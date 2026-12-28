@@ -118,8 +118,9 @@ for (const [language, appearance] of [
       await setPageSize(page, { width: 1280, height: 800 });
       const { fullName, first } = PERSON[language];
       await page.evaluate(
-        (name) =>
+        async (name) =>
           window.applycalm.saveContact({
+            mark: (await window.applycalm.getProfile()).marks.contact,
             name,
             email: "",
             headline: "",

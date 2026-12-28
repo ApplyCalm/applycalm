@@ -12,7 +12,7 @@ import { profileDesk } from "../phone.ts";
 import { type FormDraft, isChanged } from "../profile/form-draft.ts";
 import { type FormOf, readForm } from "../profile/forms.ts";
 import type { Screens } from "../screens.ts";
-import { useLanguage } from "../theme/look.tsx";
+import { useBeside, useLanguage } from "../theme/look.tsx";
 import { type FormNow, useProfileForm } from "../use.ts";
 import { Leaving } from "./Leaving.tsx";
 import { saveWords } from "./profile/form-words.ts";
@@ -36,15 +36,18 @@ interface OpenedProps {
   readonly of: FormOf;
   readonly now: FormNow;
   readonly draft: FormDraft;
+  readonly onAnew: () => void;
 }
 
 /** The form, with one Save for all of it and the way to remove its row at the foot. */
-function Opened({ of, now, draft }: OpenedProps) {
+function Opened({ of, now, draft, onAnew }: OpenedProps) {
   const { t } = useTranslation();
   const [tries, setTries] = useState(0);
   const [asking, setAsking] = useState(false);
   const { open, old, sending, end } = now;
   const { base, fields } = draft;
+  // At huge text the line that names the fields scrolls with the page, which goes to that line.
+  const clashes = useBeside() === "row" ? draft.clashes : 0;
   const read = readForm(of, base, fields);
   const problems = "problems" in read ? read.problems : {};
   const gone = end === "gone";
@@ -60,13 +63,14 @@ function Opened({ of, now, draft }: OpenedProps) {
   };
   return (
     <Page
-      pinned={<FormPinned now={now} />}
+      pinnedScrolls
+      pinned={<FormPinned {...{ of, now, onAnew }} />}
       footer={<Button kind="main" label={saveWords(t, of.kind)} disabled={off} onPress={save} />}
     >
       <Leaving unsaved={isChanged(draft)} help={t("profile.dropHelp")} onDrop={open.drop} />
       <Owner draft={draft} />
       <FormFields
-        {...{ of, draft, problems, tries }}
+        {...{ of, draft, problems, tries, clashes }}
         off={sending !== undefined}
         write={open.write}
       />
@@ -84,7 +88,7 @@ function Opened({ of, now, draft }: OpenedProps) {
           cvs={cvs}
           onYes={() => {
             setAsking(false);
-            void open.save(cvs.map(({ id }) => id));
+            void open.save(cvs);
           }}
           onNo={() => setAsking(false)}
         />
@@ -106,8 +110,15 @@ export function ProfileForm({ route, navigation }: NativeStackScreenProps<Screen
   useEffect(() => () => profileDesk.close(open), [open]);
   if (over) return <View style={{ flex: 1 }} />;
   // What the person typed stays in sight once its row is gone, until they leave it.
-  if (draft !== undefined && (end === undefined || isChanged(draft)))
-    return <Opened {...{ of, now, draft }} />;
+  if (draft !== undefined && (end === undefined || isChanged(draft))) {
+    const { anew } = now;
+    const onAnew = () => {
+      if (anew === undefined) return;
+      open.startAnew();
+      navigation.setParams({ of: anew });
+    };
+    return <Opened {...{ of, now, draft, onAnew }} />;
+  }
   return (
     <Page>
       {end === "gone" ? (

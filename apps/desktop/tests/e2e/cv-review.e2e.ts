@@ -51,9 +51,15 @@ async function editOpenCv(page: Page, language: "en" | "ar") {
   await untilEnded(page, "ended");
   // Save through the profile bridge so the card stays open with its original wording.
   await page.evaluate(async (text) => {
-    const [job] = (await window.applycalm.getProfile()).jobs;
+    const { jobs, marks } = await window.applycalm.getProfile();
+    const [job] = jobs;
     if (!job?.work) throw new Error("The imported job has no work.");
-    await window.applycalm.saveJobWork({ jobId: job.id, text, skills: job.work.skills });
+    await window.applycalm.saveJobWork({
+      jobId: job.id,
+      text,
+      skills: job.work.skills,
+      mark: marks.rows[job.id]?.row ?? "",
+    });
   }, revised[language]);
   await shown(page.getByText(LUMEN[language].line, { exact: true }));
   return page.getByRole("button", { name: say("workspace.approveCv") });
@@ -157,6 +163,7 @@ void test("a contact-only edit needs review before the new email prints", LIMIT,
     const email = "revised@example.com";
     await page.evaluate(async (address) => {
       await window.applycalm.saveContact({
+        mark: (await window.applycalm.getProfile()).marks.contact,
         name: "Rana Example",
         email: address,
         headline: "",

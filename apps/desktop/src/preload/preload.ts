@@ -36,7 +36,7 @@ import {
   parsePictureAddress,
   parsePicturesAnswer,
 } from "../shared/job-pictures.ts";
-import { parseJobId, parseProfileView } from "../shared/profile.ts";
+import { parseMarkedProfile, parseProfileChange, parseProfileView } from "../shared/profile.ts";
 import { parseRecord } from "../shared/record.ts";
 import {
   parseCliCatalog,
@@ -140,22 +140,24 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     const raw: unknown = await ipcRenderer.invoke(CHANNELS.getTabState);
     return raw === null ? undefined : parseTabState(raw);
   },
-  getProfile: async () => parseProfileView(await ipcRenderer.invoke(CHANNELS.getProfile)),
+  getProfile: async () => parseMarkedProfile(await ipcRenderer.invoke(CHANNELS.getProfile)),
   saveContact: async (input) =>
-    parseProfileView(await ipcRenderer.invoke(CHANNELS.saveContact, input)),
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveContact, input)),
   savePreferences: async (input) =>
-    parseProfileView(await ipcRenderer.invoke(CHANNELS.savePreferences, input)),
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.savePreferences, input)),
   saveSetupFacts: async (input) =>
     parseProfileView(await ipcRenderer.invoke(CHANNELS.saveSetupFacts, input)),
-  saveJob: async (input) => parseJobId(await ipcRenderer.invoke(CHANNELS.saveJob, input)),
-  saveEntry: async (input) => parseProfileView(await ipcRenderer.invoke(CHANNELS.saveEntry, input)),
+  saveJob: async (input) => parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveJob, input)),
+  saveEntry: async (input) =>
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveEntry, input)),
   saveJobWork: async (input) =>
-    parseProfileView(await ipcRenderer.invoke(CHANNELS.saveJobWork, input)),
-  saveStudy: async (input) => parseProfileView(await ipcRenderer.invoke(CHANNELS.saveStudy, input)),
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveJobWork, input)),
+  saveStudy: async (input) =>
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveStudy, input)),
   saveCertification: async (input) =>
-    parseProfileView(await ipcRenderer.invoke(CHANNELS.saveCertification, input)),
-  removeFromProfile: async (id) =>
-    parseProfileView(await ipcRenderer.invoke(CHANNELS.removeFromProfile, id)),
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.saveCertification, input)),
+  removeFromProfile: async (input) =>
+    parseProfileChange(await ipcRenderer.invoke(CHANNELS.removeFromProfile, input)),
   listCvs: async () => parseCvRows(await ipcRenderer.invoke(CHANNELS.listCvs)),
   cvToEdit: async (id) => parseCvToEdit(await ipcRenderer.invoke(CHANNELS.cvToEdit, id)),
   saveCv: async (input) => parseCvSaved(await ipcRenderer.invoke(CHANNELS.saveCv, input)),

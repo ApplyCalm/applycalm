@@ -123,7 +123,7 @@ async function waiting() {
 void test("an entry excluded while tailoring waits never reaches the agent", async () => {
   const { workspace, entry, cv, scope } = await waiting();
   await workspace(
-    changeEntry(entry.id, { ...entry, useInCvs: false, bullets: [privateLine] }, [cv.id]),
+    changeEntry(entry.id, { ...entry, useInCvs: false, bullets: [privateLine] }, [cv]),
   );
   const task = await taskOf(scope);
   assert.ok(task.includes("Draw maps."));
@@ -238,7 +238,7 @@ void test("the tool refuses a citation excluded after setup and before the task 
   const { workspace, application, entry, cv, scope, keep } = await waiting();
   const server = await startTools(scope, await workspace(startRun(application, "codex")));
   try {
-    await workspace(changeEntry(entry.id, { ...entry, useInCvs: false }, [cv.id]));
+    await workspace(changeEntry(entry.id, { ...entry, useInCvs: false }, [cv]));
     await taskOf(scope);
     const agent = await connect(server);
     const patch = { kind: "replace_summary", text: "Map editor", cites: [entry.id] };

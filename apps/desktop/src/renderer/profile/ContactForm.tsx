@@ -1,19 +1,21 @@
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import type { Contact } from "../../shared/profile.ts";
+import type { Contact, Marked } from "../../shared/profile.ts";
 import type { ContactInput } from "@applycalm/core/profile-inputs";
 import { PageHeader, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { readContact } from "@applycalm/core/profile-forms";
-import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
+import { type Save, SaveRow, useProblemText } from "./use-submit.tsx";
+import { type Opened, useRowForm } from "./use-row-form.tsx";
 
 interface ContactFormProps {
   readonly route: string;
   /** The facts saved before, or undefined when the person gives them for the first time. */
   readonly contact: Contact | undefined;
   readonly state: SettingsState;
-  readonly save: Save<ContactInput>;
+  readonly opened: Opened;
+  readonly save: Save<Marked<ContactInput>>;
 }
 
 /** The facts of one line, two to a line. */
@@ -63,10 +65,10 @@ function LineFacts({ contact }: { readonly contact: Contact | undefined }) {
 }
 
 /** The person's contact facts. Short facts sit two to a line, and a fact of several lines takes a box. */
-export function ContactForm({ route, contact, state, save }: ContactFormProps) {
+export function ContactForm({ route, contact, state, opened, save }: ContactFormProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
-  const { problems, failed, onSubmit } = useSubmit(readContact, save);
+  const { problems, failed, onSubmit, clash } = useRowForm(readContact, save, opened);
   const problem = useProblemText();
   return (
     <AppFrame screen={route} current="profile" state={state}>
@@ -91,6 +93,7 @@ export function ContactForm({ route, contact, state, save }: ContactFormProps) {
             />
             <ShortFacts contact={contact} />
             <LineFacts contact={contact} />
+            {clash}
             <SaveRow label={t("contact.save")} failed={failed} />
           </div>
         </div>

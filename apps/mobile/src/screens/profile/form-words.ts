@@ -5,9 +5,10 @@ import type { Problem } from "@applycalm/core/profile-forms";
 import { ENTRY_TEXT_MAX } from "@applycalm/core/profile-inputs";
 import type { TFunction } from "i18next";
 import type { Language } from "../../languages.ts";
+import type { FormDraft } from "../../profile/form-draft.ts";
 import type { FormOf, Fields } from "../../profile/forms.ts";
 import { LOCALE } from "../../when.ts";
-import type { Keys } from "../cv/TextPart.tsx";
+import type { Fills, Keys } from "../cv/TextPart.tsx";
 
 type Type = "line" | "text" | "box" | "currency" | "per";
 
@@ -18,6 +19,8 @@ export interface FormField {
   readonly type: Type;
   /** The keyboard for what goes in, where that is no text in a language. */
   readonly keys?: Keys;
+  /** What the phone can fill in by itself. */
+  readonly fills?: Fills;
   /** The name of the group that begins with it. */
   readonly group?: { readonly title: string; readonly note: string };
 }
@@ -37,6 +40,13 @@ const titles = (t: TFunction, added: boolean): Readonly<Record<Kind, string>> =>
 export const titleOf = (t: TFunction, of: FormOf): string =>
   titles(t, "id" in of && of.id === null)[of.kind];
 
+/** What adds a row again as a new one, once the one the form is about is gone. */
+export function anewWords(t: TFunction, kind: Kind): string {
+  if (kind === "job") return t("profile.anew.job");
+  if (kind === "study") return t("profile.anew.study");
+  return kind === "certification" ? t("profile.anew.certification") : t("profile.anew.entry");
+}
+
 const saves = (t: TFunction): Readonly<Record<Kind, string>> => ({
   contact: t("profile.saveContact"),
   preferences: t("profile.savePreferences"),
@@ -49,12 +59,12 @@ const saves = (t: TFunction): Readonly<Record<Kind, string>> => ({
 export const saveWords = (t: TFunction, kind: Kind): string => saves(t)[kind];
 
 const contact = (t: TFunction): readonly FormField[] => [
-  { name: "name", label: t("profile.fullName"), type: "line" },
+  { name: "name", label: t("profile.fullName"), type: "line", fills: "name" },
   { name: "headline", label: t("profile.headline"), hint: t("profile.headlineHint"), type: "line" },
-  { name: "email", label: t("profile.email"), type: "line", keys: "email" },
-  { name: "phone", label: t("profile.phone"), type: "line", keys: "phone" },
+  { name: "email", label: t("profile.email"), type: "line", keys: "email", fills: "email" },
+  { name: "phone", label: t("profile.phone"), type: "line", keys: "phone", fills: "tel" },
   { name: "place", label: t("profile.place"), type: "line" },
-  { name: "notice", label: t("profile.notice"), type: "line" },
+  { name: "notice", label: t("profile.notice"), hint: t("profile.noticeHint"), type: "line" },
   {
     name: "links",
     label: t("profile.links"),
@@ -119,7 +129,7 @@ function job(t: TFunction, fields: Fields): readonly FormField[] {
 }
 
 const entry = (t: TFunction): readonly FormField[] => [
-  { name: "name", label: t("profile.name"), type: "line" },
+  { name: "name", label: t("profile.name"), hint: t("profile.nameHint"), type: "line" },
   ...words(t),
   { name: "use", label: t("profile.use"), type: "box" },
 ];
@@ -155,6 +165,14 @@ const FIELDS: Readonly<Record<Kind, ToFields>> = {
 /** The fields of a form in their order, as `fields` stand now. */
 export const fieldsFor = (t: TFunction, kind: Kind, fields: Fields): readonly FormField[] =>
   FIELDS[kind](t, fields);
+
+/** The names of the fields that both sides changed, in the form's order. */
+export const clashing = (t: TFunction, kind: Kind, { fields, theirs }: FormDraft): string[] =>
+  fieldsFor(t, kind, fields).flatMap(({ name, label }) => {
+    if (theirs[name] === undefined) return [];
+    // The switch stands for the end of the job, which is a year on the other side.
+    return [name === "current" ? t("profile.to") : label];
+  });
 
 interface Mending {
   readonly name: string;

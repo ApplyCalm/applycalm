@@ -88,7 +88,12 @@ export function Wishes({ contact, preferences, opens }: PhoneProfile & Opens) {
   const { t } = useTranslation();
   const language = useLanguage();
   const edit = () => opens({ kind: "preferences" });
-  if (contact === undefined) return null;
+  if (contact === undefined)
+    return (
+      <Card title={t("profile.preferences")}>
+        <None>{t("profile.contactFirst")}</None>
+      </Card>
+    );
   if (preferences === undefined)
     return (
       <Card title={t("profile.preferences")}>

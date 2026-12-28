@@ -55,7 +55,8 @@ import type {
   JobWorkInput,
   StudyInput,
 } from "@applycalm/core/profile-inputs";
-import type { SetupFacts, Profile } from "./profile.ts";
+import type { SetupFacts, Profile, Marked, MarkedProfile } from "./profile.ts";
+import type { ProfileChange } from "@applycalm/core/phone-link/profile";
 import type { KeptRecord, Move } from "./record.ts";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type {
@@ -309,26 +310,27 @@ export interface ApplyCalmBridge
   readonly onTabState: (listener: (state: TabState | undefined) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */
   readonly getTabState: () => Promise<TabState | undefined>;
-  /** My profile as saved, empty before the person saves anything. */
-  readonly getProfile: () => Promise<Profile>;
-  /** Saves the contact facts and answers with the profile as saved. */
-  readonly saveContact: (input: ContactInput) => Promise<Profile>;
-  /** Saves what the person looks for. Fails before their contact facts are saved. */
-  readonly savePreferences: (input: Preferences) => Promise<Profile>;
+  /** My profile as saved, empty before the person saves anything, with the marks its forms name. */
+  readonly getProfile: () => Promise<MarkedProfile>;
+  /** Saves the contact facts. This and the saves below name the mark of what their form was opened on,
+   * and change nothing once that is another one or gone. */
+  readonly saveContact: (input: Marked<ContactInput>) => Promise<ProfileChange>;
+  /** Saves what the person looks for, once their contact facts are saved. */
+  readonly savePreferences: (input: Marked<Preferences>) => Promise<ProfileChange>;
   /** Saves the facts the set-up's Preferences show, and leaves the profile's others as they are. */
   readonly saveSetupFacts: (input: SetupFacts) => Promise<Profile>;
-  /** Adds or changes a job and answers with its id. */
-  readonly saveJob: (input: JobInput) => Promise<string>;
-  /** Adds or changes an entry and answers with the profile as saved. */
-  readonly saveEntry: (input: EntryInput) => Promise<Profile>;
-  /** Changes the lines and skills kept on a job itself and answers with the profile as saved. */
-  readonly saveJobWork: (input: JobWorkInput) => Promise<Profile>;
-  /** Adds or changes a study and answers with the profile as saved. */
-  readonly saveStudy: (input: StudyInput) => Promise<Profile>;
-  /** Adds or changes a certification and answers with the profile as saved. */
-  readonly saveCertification: (input: CertificationInput) => Promise<Profile>;
-  /** Removes a row, with a job's entries, from the profile and its CVs. Answers with the profile. */
-  readonly removeFromProfile: (id: string) => Promise<Profile>;
+  /** Adds or changes a job. */
+  readonly saveJob: (input: Marked<JobInput>) => Promise<ProfileChange>;
+  /** Adds or changes an entry. */
+  readonly saveEntry: (input: Marked<EntryInput>) => Promise<ProfileChange>;
+  /** Changes the lines and skills kept on a job itself. */
+  readonly saveJobWork: (input: Marked<JobWorkInput>) => Promise<ProfileChange>;
+  /** Adds or changes a study. */
+  readonly saveStudy: (input: Marked<StudyInput>) => Promise<ProfileChange>;
+  /** Adds or changes a certification. */
+  readonly saveCertification: (input: Marked<CertificationInput>) => Promise<ProfileChange>;
+  /** Removes a row, with a job's entries, from the profile and its CVs. Its mark covers all of them. */
+  readonly removeFromProfile: (input: Marked<{ readonly id: string }>) => Promise<ProfileChange>;
   /** Starts the CV import over with no files, setting aside what it held. */
   readonly startCvImport: (from: StartFrom) => Promise<void>;
   /** Opens the system's file dialog, reads what the person chose, and answers with every file. */

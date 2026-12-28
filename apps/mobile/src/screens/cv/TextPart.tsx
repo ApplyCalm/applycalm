@@ -25,6 +25,7 @@ const KEYS = {
   } as const),
 } as const;
 export type Keys = keyof typeof KEYS;
+export type Fills = "name" | "email" | "tel";
 
 interface TextPartProps {
   readonly label: string;
@@ -35,6 +36,8 @@ interface TextPartProps {
   readonly maxLength?: number;
   /** What it is, where that is no text in a language. */
   readonly keys?: Keys;
+  /** What the phone knows of the person that can fill it in. */
+  readonly fills?: Fills;
   readonly editable: boolean;
   /** Why it cannot be saved like this. */
   readonly problem?: string | undefined;
@@ -52,7 +55,7 @@ const onOneLine = (text: string) => text.replaceAll(/\s*[\r\n]+\s*/g, " ");
 /** One text of the CV under its name, which the page keeps over the keyboard while it is typed. */
 export function TextPart(props: TextPartProps) {
   const { label, hint, value, short = false, maxLength, editable, problem, theirs } = props;
-  const { tries = 0, keys, onChange } = props;
+  const { tries = 0, keys, fills, onChange } = props;
   const { t } = useTranslation();
   const { part, onLayout, brings, typing } = useOverKeyboard();
   const [typed, setTyped] = useState(false);
@@ -74,6 +77,7 @@ export function TextPart(props: TextPartProps) {
       <Field
         label={label}
         {...(keys === undefined ? {} : KEYS[keys])}
+        {...(fills === undefined ? {} : { autoComplete: fills })}
         {...(hint === undefined ? {} : { accessibilityHint: hint })}
         {...(maxLength === undefined ? {} : { maxLength })}
         {...(short ? { onSubmit: () => Keyboard.dismiss(), enter: "done" as const } : {})}
@@ -93,7 +97,7 @@ export function TextPart(props: TextPartProps) {
           </Said>
         </Outside>
       )}
-      {hint === undefined ? null : (
+      {hint === undefined || problem !== undefined ? null : (
         <Outside>
           <Words size="meta" tone="inkMuted">
             {hint}

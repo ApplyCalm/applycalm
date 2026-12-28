@@ -46,6 +46,10 @@ const profile = Effect.gen(function* () {
   return { role, pages, support, writing, short };
 });
 
+/** CVs by the names the person was told. */
+const told = (names: Readonly<Record<string, number>>) =>
+  Object.entries(names).map(([name, id]) => ({ id, name }));
+
 const left = Effect.gen(function* () {
   const entries = yield* listEntries;
   const cvs = yield* listCvs;
@@ -59,7 +63,10 @@ void test("an entry kept out of CVs leaves each CV that shows it, when those CVs
   inFolder(async (folder) => {
     const ids = await run(storageLayer(folder), profile);
     const keptOut = { ...pagesOf(ids.role), useInCvs: false };
-    await run(storageLayer(folder), changeEntry(ids.pages, keptOut, [ids.writing, ids.support]));
+    await run(
+      storageLayer(folder),
+      changeEntry(ids.pages, keptOut, told({ Writing: ids.writing, Support: ids.support })),
+    );
     assert.deepEqual(await run(storageLayer(folder), left), {
       entries: [
         ["Support engineer", true],
@@ -80,7 +87,7 @@ void test("a CV's order of skills forgets those of an entry kept out of it, and 
     await run(store, updateCv(ids.support, { ...showing, skillOrder: ["Welding", "Rust", "SQL"] }));
     const order = async () =>
       (await run(store, listCvs)).find(({ id }) => id === ids.support)?.skillOrder;
-    const named = [ids.support, ids.writing];
+    const named = told({ Support: ids.support, Writing: ids.writing });
     await run(store, changeEntry(ids.pages, { ...pages, useInCvs: false }, named));
     assert.deepEqual(await order(), ["Rust", "SQL"]);
     await run(store, changeEntry(ids.role, { ...ROLE, skills: ["SQL"] }, []));
@@ -104,10 +111,13 @@ void test("one confirmation removes all already excluded entries from only the n
     await run(store, updateEntry(pages, excluded));
     await run(store, updateEntry(search, { ...second, useInCvs: false }));
     const before = await run(store, left);
-    const refused = await run(store, Effect.flip(changeEntry(pages, excluded, [support])));
+    const refused = await run(
+      store,
+      Effect.flip(changeEntry(pages, excluded, told({ Support: support }))),
+    );
     assert.ok(refused instanceof CvsNotNamed);
     assert.deepEqual(await run(store, left), before);
-    await run(store, changeEntry(pages, excluded, [support, writing]));
+    await run(store, changeEntry(pages, excluded, told({ Support: support, Writing: writing })));
     assert.deepEqual(await run(store, left), {
       entries: before.entries,
       cvs: { Support: [extra, role], Writing: [], Short: [role, search] },
@@ -120,7 +130,11 @@ void test("an entry is not kept out while the CVs named are not the ones that sh
     const before = await run(storageLayer(folder), left);
     const keptOut = { ...pagesOf(ids.role), title: "Help centre", useInCvs: false };
     const showing = [ids.support, ids.writing];
-    for (const named of [[], [ids.support], [...showing, ids.short]]) {
+    const both = { Support: ids.support, Writing: ids.writing };
+    const wrong = [{}, { Support: ids.support }, { ...both, Short: ids.short }];
+    // The person was told another name than the CV has now.
+    const renamed = { Support: ids.support, Letters: ids.writing };
+    for (const named of [...wrong, renamed].map(told)) {
       const failed = await run(
         storageLayer(folder),
         Effect.flip(changeEntry(ids.pages, keptOut, named)),

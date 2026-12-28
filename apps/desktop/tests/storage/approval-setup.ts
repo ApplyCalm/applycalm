@@ -56,7 +56,7 @@ async function profile(workspace: Workspace, language: string) {
         text: hidden,
         skills: [],
         useInCvs: false,
-        losing: [String(cv)],
+        losing: [{ id: String(cv), name: "Maps" }],
       }),
     );
   return { cv, role, exclude };

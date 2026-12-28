@@ -635,13 +635,14 @@
     "told": {
       "saved": "Saved. Your computer has the changes.",
       "changedSince": "This CV changed on your computer, so your last press did nothing. Below is the CV as it is now.",
-      "changedForm": "This CV or an entry it shows changed since you opened it, so nothing was saved. The form has that change now, and yours too. Check it and press Save CV again.",
+      "changedForm": "This CV or an entry it shows changed since you opened it, and your changes are not saved yet. The form has that change now, and yours too. Check it and press Save CV.",
       "notArrived": "Your computer has not taken this. Press it again.",
       "notRemoved": "This CV changed on your computer, so it was not removed. Look at it again before you remove it.",
       "notRemovedFile": "This CV changed on your computer, so it was not removed. It has your file {{file}} now. Look at it again before you remove it.",
       "savedMade": "Saved. Employers now get ApplyCalm’s PDF, because your own file does not have the change. You can choose your file again under File employers get.",
-      "changedBoth": "This CV changed since you opened it, so nothing was saved. Where a part changed both here and on your computer, the computer’s words stand under yours. To keep yours, press Save CV again.",
-      "nothingLeft": "This CV changed since you opened it, so your last press did nothing. Below is the CV as it is now."
+      "changedBoth": "This CV changed since you opened it, and your changes are not saved yet. Changed both here and on your computer: {{names}}. The computer’s words stand under yours. To keep yours, press Save CV.",
+      "nothingLeft": "This CV changed since you opened it, so your last press did nothing. Below is the CV as it is now.",
+      "goneTyped": "This CV was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it."
     },
     "pageLater": "This page shows once your computer is reached again.",
     "usedMore": "Applications that used this CV: {{total}}. The last {{shown}} are here, and the others are on your computer.",
@@ -683,7 +684,7 @@
   "clash": {
     "take": "Use the computer’s version",
     "ask": "Use the computer’s version?",
-    "help": "What you changed here goes, and this form shows what your computer has now."
+    "help": "You lose what you changed here. The form then shows what your computer has now."
   },
   "profile": {
     "title": "My profile",
@@ -696,7 +697,7 @@
     "notGiven": "Your computer did not send this again, so it may be old.",
     "tooOld": "ApplyCalm on your computer is too old to show your profile here. Update it, then open this app again.",
     "gone": "This is no longer in your profile",
-    "goneHelp": "It was removed on your computer.",
+    "goneHelp": "It was removed.",
     "back": "Back to My profile",
     "contact": "Contact",
     "contactTitle": "Contact facts",
@@ -765,7 +766,7 @@
     "removeEntry": "Remove entry",
     "name": "Name",
     "text": "What you did",
-    "textHint": "Write what you did and what came of it. A tailored CV says nothing its entries do not.",
+    "textHint": "Write what you did and what came of it. A tailored CV says only what its entries say.",
     "skills": "Skills",
     "skillsHint": "Separate the skills with commas",
     "use": "Let the agent use this entry in tailored CVs",
@@ -788,10 +789,10 @@
     "certification": "Certification",
     "issuer": "Given by",
     "year": "Year",
-    "removeEntries": "Its entries go with it: {{names}}",
+    "removeEntries": "Its entries are removed too: {{names}}",
     "removeCvs": "It also comes out of these CVs: {{names}}",
     "removeNoCvs": "None of your saved CVs shows it.",
-    "removeFinal": "It goes from your computer too, and this cannot be undone.",
+    "removeFinal": "This also removes it from your computer, and it cannot be undone.",
     "keepOutAsk": "Take {{name}} out of your CVs?",
     "keepOutCvs": "These CVs will no longer include this entry or any others you’ve already excluded: {{names}}",
     "keepOutFinal": "If you let the agent use the entry again later, it does not come back to these CVs by itself.",
@@ -799,12 +800,16 @@
     "dropHelp": "What you changed on this form has not been saved.",
     "told": {
       "removed": "Removed from your profile, on your computer too.",
-      "changedBoth": "This changed on your computer, so nothing was saved. Where a part changed both here and there, the computer’s words stand under yours. To keep yours, press Save again.",
+      "changedBoth": "This changed on your computer, so nothing was saved. Changed both here and there: {{names}}. The computer’s words stand under yours. To keep yours, press Save again.",
       "changedForm": "This changed on your computer, so nothing was saved. The form has that change now, and yours too. Check it and press Save again.",
       "nothingLeft": "This changed on your computer, so your last press did nothing. Below is what your computer has now.",
       "notRemoved": "This changed on your computer, so it was not removed. Look at it again before you remove it.",
       "notArrived": "Your computer has not taken this. Press it again.",
-      "goneTyped": "This was removed on your computer, so nothing can be saved here. What you typed stays until you go back, so you can copy it."
+      "goneTyped": "This was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it.",
+      "sameName": "Your computer has not taken this. Something with the same name was added there meanwhile, and it says other things. Press Save again only if you want both.",
+      "stopped": "Employers now get ApplyCalm’s PDF for these CVs, because your own file does not have the change: {{names}}. You can choose your file again on the CV’s page.",
+      "goneAnew": "This was removed, so it can’t be saved here. You can add it again with what you typed.",
+      "goneJob": "The job of this entry was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it."
     },
     "problem": {
       "required": "Fill this in",
@@ -825,6 +830,20 @@
       "leastMonth": "From {{amount}} a month",
       "mostYear": "Up to {{amount}} a year",
       "mostMonth": "Up to {{amount}} a month"
+    },
+    "noticeHint": "How long before you can start, such as one month",
+    "nameHint": "What you call this piece of work, such as a project or a result",
+    "leftIn": "Left in {{year}}",
+    "currencyAlone": "Without an amount, the currency is not saved.",
+    "contactFirst": "Add your contact facts first, in the card above. You can then say what you look for.",
+    "noEntries": "No entries yet. Add what you did here, one piece of work at a time.",
+    "keptOut": "Not used in tailored CVs",
+    "openCv": "Open {{name}}",
+    "anew": {
+      "job": "Add as a new job",
+      "entry": "Add as a new entry",
+      "study": "Add as new education",
+      "certification": "Add as a new certification"
     }
   }
 }

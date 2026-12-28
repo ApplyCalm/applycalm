@@ -9,9 +9,10 @@ import { allowed } from "../jobs/cv-here.ts";
 import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
 import { here, LIMIT } from "../link/phone-here.ts";
 import { until } from "../link/test-computer.ts";
-import { answers, ENTRY, JOB, knows, openedForm, PROFILE, returns } from "./profile-here.ts";
+import { answers, ENTRY, JOB, knows, openedForm, PROFILE, returns, STUDY } from "./profile-here.ts";
 
 const OF = { kind: "entry", id: "2" } as const;
+const SAVED = { stopped: [] };
 const NEXT = { ...ENTRY, mark: "9".repeat(64) };
 const types = (form: OpenForm, change: Record<string, string>) => {
   const { draft } = form.shown();
@@ -25,7 +26,7 @@ void test("a save sends the form with its mark once, and closes the form", LIMIT
     void form.save();
     void form.save();
     assert.equal(form.shown().sending, "save");
-    assert.deepEqual(await answers(guest, ["saveEntry", 1], "done"), {
+    assert.deepEqual(await answers(guest, ["saveEntry", 1], SAVED), {
       jobId: "1",
       entryId: "2",
       name: "Day map",
@@ -35,7 +36,10 @@ void test("a save sends the form with its mark once, and closes the form", LIMIT
       mark: ENTRY.mark,
     });
     const now = await shown(({ end }) => end !== undefined);
-    assert.deepEqual([now.end, now.draft, done], ["saved", undefined, ["saved"]]);
+    assert.deepEqual(
+      [now.end, now.draft, done],
+      ["saved", undefined, [{ how: "saved", stopped: [] }]],
+    );
     assert.equal(callsOf(guest, "saveEntry").length, 1);
   }),
 );
@@ -55,9 +59,11 @@ void test("a form nobody changed closes, and one that cannot be saved sends noth
 void test("a save that keeps an entry out of CVs names those the person was told of", LIMIT, () =>
   openedForm([OF, ENTRY], async ({ guest, form }) => {
     types(form, { use: "" });
-    void form.save(["7"]);
+    void form.save([{ id: "7", name: "Maps" }]);
     const { input } = await callTo(guest, "saveEntry");
-    assert.ok(JSON.stringify(input).includes(`"useInCvs":false,"losing":["7"]`));
+    assert.ok(
+      JSON.stringify(input).includes(`"useInCvs":false,"losing":[{"id":"7","name":"Maps"}]`),
+    );
   }),
 );
 
@@ -119,23 +125,60 @@ void test("a save whose answer was lost is told from what the computer has", LIM
       await answers(await back, ["profileRow", 1], value);
       const now = await shown(({ sending }) => sending === undefined);
       assert.equal(now.end ?? now.told, how);
-      assert.deepEqual(done, how === "saved" ? ["saved"] : []);
+      assert.deepEqual(done, how === "saved" ? [{ how: "saved", stopped: [] }] : []);
       assert.equal(now.draft === undefined, how === "saved");
     });
 });
 
+const MSC = { id: "9", what: "MSc", where: "Hill School", from: 2020 };
+const WITH_MSC = { ...PROFILE, studies: [...PROFILE.studies, MSC] };
+const { to: _to, ...UNENDED } = STUDY;
+const mscRow = (from: number) => ({ ...UNENDED, ...MSC, from });
+
 void test("a new row whose answer was lost is not added twice", LIMIT, () =>
   openedForm([{ kind: "study", id: null }, PROFILE], async ({ at, guest, form, done, shown }) => {
-    types(form, { what: "MSc", where: "Hill School" });
+    types(form, { what: "MSc", where: "Hill School", from: "2020" });
     void form.save();
     const { input } = await callTo(guest, "saveStudy");
     assert.equal(JSON.stringify(input).includes("mark"), false);
     const back = await returns(at);
-    const added = { id: "9", what: "MSc", where: "Hill School" };
-    await answers(back, ["getProfile", 1], { ...PROFILE, studies: [...PROFILE.studies, added] });
+    await answers(back, ["getProfile", 1], WITH_MSC);
+    assert.equal(await answers(back, ["profileRow", 1], mscRow(2020)), "9");
     await shown(({ end }) => end === "saved");
-    assert.deepEqual(done, ["saved"]);
+    assert.deepEqual(done, [{ how: "saved", stopped: [] }]);
     assert.equal(callsOf(back, "saveStudy").length, 0);
+  }),
+);
+
+void test("another row of the same name does not pass for the one that was lost", LIMIT, () =>
+  openedForm([{ kind: "study", id: null }, PROFILE], async ({ at, guest, form, done, shown }) => {
+    types(form, { what: "MSc", where: "Hill School", from: "2015" });
+    void form.save();
+    await callTo(guest, "saveStudy");
+    const back = await returns(at);
+    await answers(back, ["getProfile", 1], WITH_MSC);
+    await answers(back, ["profileRow", 1], mscRow(2020));
+    const now = await shown(({ sending }) => sending === undefined);
+    assert.deepEqual([now.told, now.draft?.fields["from"], done], ["sameName", "2015", []]);
+    // It is sent again only at the person's own press.
+    void form.save();
+    await callTo(back, "saveStudy");
+  }),
+);
+
+void test("a lost save waits while the row that may be it cannot be read", LIMIT, () =>
+  openedForm([{ kind: "study", id: null }, PROFILE], async ({ at, guest, form, shown }) => {
+    types(form, { what: "MSc", where: "Hill School", from: "2020" });
+    void form.save();
+    await callTo(guest, "saveStudy");
+    const back = await returns(at);
+    await answers(back, ["getProfile", 1], WITH_MSC);
+    await refuse(back, await callTo(back, "profileRow"));
+    assert.equal((await shown(({ trouble }) => trouble === "failed")).sending, "save");
+    form.look();
+    await answers(back, ["getProfile", 2], WITH_MSC);
+    await answers(back, ["profileRow", 2], mscRow(2020));
+    await shown(({ end }) => end === "saved");
   }),
 );
 
@@ -153,10 +196,10 @@ void test(
       const now = await shown(({ sending }) => sending === undefined);
       assert.deepEqual([now.told, now.draft?.base.removal?.cvs], ["notRemoved", cvs]);
       void form.remove();
-      const again = await answers(guest, ["removeFromProfile", 2], "done");
+      const again = await answers(guest, ["removeFromProfile", 2], SAVED);
       assert.deepEqual(again, { id: "1", mark: removal.mark });
       await shown(({ end }) => end === "removed");
-      assert.deepEqual(done, ["removed"]);
+      assert.deepEqual(done, [{ how: "removed", stopped: [] }]);
     }),
 );
 
@@ -166,7 +209,7 @@ void test("a removal whose answer was lost is over once the row is gone", LIMIT,
     await callTo(guest, "removeFromProfile");
     await answers(await returns(at), ["profileRow", 1], null);
     await shown(({ end }) => end === "removed");
-    assert.deepEqual(done, ["removed"]);
+    assert.deepEqual(done, [{ how: "removed", stopped: [] }]);
   }),
 );
 
@@ -192,7 +235,7 @@ void test("a press the computer refused is told, and can be made again", LIMIT, 
     await refuse(guest, await callTo(guest, "saveEntry"));
     assert.equal((await shown(({ sending }) => sending === undefined)).told, "notTaken");
     void form.save();
-    await answers(guest, ["saveEntry", 2], "done");
+    await answers(guest, ["saveEntry", 2], SAVED);
     await shown(({ end }) => end === "saved");
   }),
 );
@@ -219,4 +262,67 @@ void test("a computer from before the profile on a phone says so", LIMIT, () =>
     form.listen(() => undefined);
     await until(() => form.shown().trouble === "updateComputer");
   }),
+);
+
+void test(
+  "what was typed for a row that is gone opens as a new one at the person's word",
+  LIMIT,
+  () =>
+    openedForm([{ kind: "job", id: "1" }, JOB], async ({ guest, form, shown }) => {
+      types(form, { role: "Lead" });
+      void form.save();
+      await answers(guest, ["saveJob", 1], "gone");
+      const gone = await shown(({ end }) => end === "gone");
+      assert.deepEqual(gone.anew, { kind: "job", id: null });
+      form.startAnew();
+      await answers(guest, ["getProfile", 1], { ...PROFILE, jobs: [] });
+      const now = await shown(({ old }) => !old);
+      assert.deepEqual([now.end, now.draft?.fields["role"]], [undefined, "Lead"]);
+      void form.save();
+      const { input } = await callTo(guest, "saveJob", 2);
+      assert.deepEqual(input, {
+        jobId: null,
+        company: "Sample Geo",
+        role: "Lead",
+        from: "2021",
+        to: null,
+      });
+    }),
+);
+
+void test(
+  "an entry whose job is gone too keeps what was typed and can't be added again",
+  LIMIT,
+  () =>
+    openedForm([OF, ENTRY], async ({ guest, form, shown }) => {
+      types(form, { name: "Day map" });
+      void form.save();
+      await answers(guest, ["saveEntry", 1], "gone");
+      assert.deepEqual((await shown(({ end }) => end === "gone")).anew, {
+        kind: "entry",
+        id: null,
+        job: "1",
+      });
+      form.startAnew();
+      await answers(guest, ["getProfile", 1], { ...PROFILE, jobs: [] });
+      const now = await shown(({ end }) => end === "gone");
+      assert.deepEqual([now.anew, now.draft?.fields["name"]], [undefined, "Day map"]);
+    }),
+);
+
+void test(
+  "a save that did not arrive leaves the form with the CVs that show the entry now",
+  LIMIT,
+  () =>
+    openedForm([OF, ENTRY], async ({ at, guest, form, shown }) => {
+      types(form, { name: "Day map" });
+      void form.save();
+      await callTo(guest, "saveEntry");
+      const cvs = [{ id: "8", name: "Teaching" }];
+      const removal = { mark: "7".repeat(64), cvs };
+      await answers(await returns(at), ["profileRow", 1], { ...ENTRY, removal });
+      const now = await shown(({ sending }) => sending === undefined);
+      assert.deepEqual([now.told, now.draft?.base.removal?.cvs], ["notArrived", cvs]);
+      assert.equal(now.draft?.fields["name"], "Day map");
+    }),
 );

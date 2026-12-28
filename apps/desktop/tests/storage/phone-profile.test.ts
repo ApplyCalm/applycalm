@@ -3,12 +3,15 @@
 // workspace. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { join } from "node:path";
+import { keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
 import { addCv, updateCv } from "@applycalm/core/cvs";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { loadProfile, saveProfile } from "@applycalm/core/profile";
 import { Effect, type Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { phoneAsker, THE_PAGE } from "../../src/main/asker.ts";
+import { readMarked } from "../../src/main/profile-changes.ts";
 import {
   removeRow,
   saveContact,
@@ -29,6 +32,9 @@ const CONTACT = {
   rightToWork: ["UK: yes"],
   languages: ["Arabic, native", "English, fluent"],
 };
+const FILE = new TextEncoder().encode("%PDF-1.7 a made-up CV");
+/** A save that ended the use of no file of the person's own. */
+const SAVED = { stopped: [] };
 const WISHES = { roles: ["Cartographer"], places: ["Leeds"], remote: true };
 
 void test("the phone's profile has the facts, names and years, and no line of a job or an entry", () =>
@@ -93,29 +99,29 @@ void test("each form changes its part, and a second save needs the new mark", ()
     const { whole, value, row, now, job, entry, study, certification, workspace } = made;
     const { marks } = await whole();
     const moved = { ...CONTACT, place: "York", mark: marks.contact };
-    assert.equal(await value("saveContact", moved), "done");
+    assert.deepEqual(await value("saveContact", moved), SAVED);
     assert.equal(await value("saveContact", { ...moved, place: "Hull" }), "changedSince");
     // The preferences are another part of the same row in the file, so their mark still holds.
-    assert.equal(await value("savePreferences", { ...WISHES, mark: marks.preferences }), "done");
+    assert.deepEqual(await value("savePreferences", { ...WISHES, mark: marks.preferences }), SAVED);
     assert.equal((await workspace(loadProfile))?.preferences["someOther"], "kept as it is");
 
     const held = await row("job", job);
     const next = { jobId: job, company: "Sample Maps", role: "Lead", from: "2020", to: "2024" };
-    assert.equal(await value("saveJob", { ...next, mark: held.mark }), "done");
+    assert.deepEqual(await value("saveJob", { ...next, mark: held.mark }), SAVED);
     const work = { jobId: job, text: "Led the team.", skills: ["Leading"] };
     assert.equal(await value("saveJobWork", { ...work, mark: held.mark }), "changedSince");
     const { mark } = await row("job", job);
-    assert.equal(await value("saveJobWork", { ...work, mark }), "done");
+    assert.deepEqual(await value("saveJobWork", { ...work, mark }), SAVED);
 
     const line = await row("entry", entry);
     const text = { jobId: job, entryId: entry, name: "Day map", text: "One\nTwo", skills: [] };
-    assert.equal(await value("saveEntry", { ...text, useInCvs: true, mark: line.mark }), "done");
+    assert.deepEqual(await value("saveEntry", { ...text, useInCvs: true, mark: line.mark }), SAVED);
     const learned = { studyId: study, what: "MSc", where: "Northgate", from: null, to: "2019" };
     const studied = (await row("study", study)).mark;
-    assert.equal(await value("saveStudy", { ...learned, mark: studied }), "done");
+    assert.deepEqual(await value("saveStudy", { ...learned, mark: studied }), SAVED);
     const passed = { certificationId: certification, name: "Fellow", issuer: "", year: null };
     const certified = (await row("certification", certification)).mark;
-    assert.equal(await value("saveCertification", { ...passed, mark: certified }), "done");
+    assert.deepEqual(await value("saveCertification", { ...passed, mark: certified }), SAVED);
 
     const after = await now();
     assert.deepEqual([after.contact?.place, after.preferences], ["York", WISHES]);
@@ -135,13 +141,13 @@ void test("each form changes its part, and a second save needs the new mark", ()
 void test("a phone adds a job, an entry, a study and a certification, which need no mark", () =>
   withPhoneAndProfile(async ({ value, now, job }) => {
     const added = { jobId: null, company: "Hill Club", role: "Guide", from: "2015", to: "2017" };
-    assert.equal(await value("saveJob", added), "done");
+    assert.deepEqual(await value("saveJob", added), SAVED);
     const entry = { jobId: job, entryId: null, name: "Bus map", text: "Drew it.", skills: ["Ink"] };
-    assert.equal(await value("saveEntry", { ...entry, useInCvs: false }), "done");
+    assert.deepEqual(await value("saveEntry", { ...entry, useInCvs: false }), SAVED);
     const study = { studyId: null, what: "Diploma", where: "Hill School", from: "2012", to: null };
-    assert.equal(await value("saveStudy", study), "done");
+    assert.deepEqual(await value("saveStudy", study), SAVED);
     const passed = { certificationId: null, name: "First aid", issuer: "", year: "2022" };
-    assert.equal(await value("saveCertification", passed), "done");
+    assert.deepEqual(await value("saveCertification", passed), SAVED);
     const { jobs, studies, certifications } = await now();
     assert.deepEqual(
       jobs.map(({ role }) => role),
@@ -186,7 +192,7 @@ void test("nothing is saved over a change on the computer that the phone has not
 void test("a removal takes a job's entries and leaves the CVs without them", () =>
   withPhoneAndProfile(async ({ row, value, now, job, maps, shownBy, removals }) => {
     const { removal } = await row("job", job);
-    assert.equal(await value("removeFromProfile", { id: job, mark: removal.mark }), "done");
+    assert.deepEqual(await value("removeFromProfile", { id: job, mark: removal.mark }), SAVED);
     assert.deepEqual([(await now()).jobs, await shownBy(maps)], [[], []]);
     // What the removal left in messages put aside is marked, as after one on the computer.
     assert.deepEqual(removals, ["removed"]);
@@ -218,20 +224,69 @@ void test("a removal covers all that its question names: the entries under a job
       assert.equal((await row("job", job)).mark, mark);
     }
     const { removal } = await row("study", study);
-    assert.equal(await value("removeFromProfile", { id: study, mark: removal.mark }), "done");
+    assert.deepEqual(await value("removeFromProfile", { id: study, mark: removal.mark }), SAVED);
   }));
 
 void test("an entry leaves the CVs only when the phone named each of them", () =>
-  withPhoneAndProfile(async ({ row, value, job, entry, maps, shownBy, now }) => {
+  withPhoneAndProfile(async ({ row, value, whole, job, entry, maps, shownBy }) => {
     const { mark } = await row("entry", entry);
     const kept = { jobId: job, entryId: entry, name: "Night map", text: "Drew it.", skills: [] };
     const out = { ...kept, useInCvs: false, mark };
     assert.equal(await value("saveEntry", out), "changedSince");
-    assert.equal(await value("saveEntry", { ...out, losing: ["99"] }), "changedSince");
+    assert.equal(
+      await value("saveEntry", { ...out, losing: [{ id: "99", name: "Maps" }] }),
+      "changedSince",
+    );
+    // The question named the CV as it was called before.
+    const before = [{ id: maps, name: "Trains" }];
+    assert.equal(await value("saveEntry", { ...out, losing: before }), "changedSince");
     assert.deepEqual(await shownBy(maps), [job, entry]);
-    assert.equal(await value("saveEntry", { ...out, losing: [maps] }), "done");
+    assert.deepEqual(
+      await value("saveEntry", { ...out, losing: [{ id: maps, name: "Maps" }] }),
+      SAVED,
+    );
     assert.deepEqual(await shownBy(maps), [job]);
-    assert.equal((await now()).jobs[0]?.entries[0]?.useInCvs, false);
+    const [first] = (await whole()).jobs;
+    assert.deepEqual(first?.entries, [{ id: entry, name: "Night map", keptOut: true }]);
+  }));
+
+void test("a save names the CVs whose own file it kept from employers", () =>
+  withPhoneAndProfile(async ({ whole, row, value, workspace, data, study, maps, teaching }) => {
+    const folder = join(data, "workspace");
+    for (const cv of [maps, teaching]) {
+      const file = { name: "Rana.pdf", kind: "pdf", bytes: FILE, hasText: true } as const;
+      await workspace(withOriginals(folder, keepOriginal(folder, Number(cv), file)));
+    }
+    const { marks } = await whole();
+    const wishes = { ...WISHES, mark: marks.preferences };
+    // No CV prints what the person looks for.
+    assert.deepEqual(await value("savePreferences", wishes), SAVED);
+    const { mark } = await row("study", study);
+    const learned = { studyId: study, what: "MSc", where: "Northgate", from: null, to: null };
+    const one = { id: teaching, name: "Teaching" };
+    assert.deepEqual(await value("saveStudy", { ...learned, mark }), { stopped: [one] });
+    const moved = { ...CONTACT, place: "York", mark: marks.contact };
+    // Teaching sends ApplyCalm's PDF already.
+    assert.deepEqual(await value("saveContact", moved), { stopped: [{ id: maps, name: "Maps" }] });
+  }));
+
+void test("the computer's own page names marks too, of its parts, its rows and their removals", () =>
+  withPhoneAndProfile(async ({ workspace, whole, row, served, job, entry, study }) => {
+    const { marks, contact } = await workspace(readMarked);
+    assert.equal(contact?.name, "Rana Example");
+    const phone = (await whole()).marks;
+    assert.deepEqual([marks.contact, marks.preferences], [phone.contact, phone.preferences]);
+    for (const [kind, id] of [
+      ["job", job],
+      ["entry", entry],
+      ["study", study],
+    ] as const) {
+      const { mark, removal } = await row(kind, id);
+      assert.deepEqual(marks.rows[id], { row: mark, removal: removal.mark });
+    }
+    const late = { ...CONTACT, place: "Hull", mark: marks.contact };
+    assert.deepEqual(await served.contact({ ...late, place: "York" }, THE_PAGE), SAVED);
+    assert.equal(await served.contact(late, THE_PAGE), "changedSince");
   }));
 
 void test("a person with no profile yet starts it on the phone", () =>
@@ -243,10 +298,10 @@ void test("a person with no profile yet starts it on the phone", () =>
     assert.deepEqual([contact, preferences], [undefined, undefined]);
     // The preferences stand in the row that the contact facts start.
     assert.equal(await value("savePreferences", { ...WISHES, mark: marks.preferences }), "gone");
-    assert.equal(await value("saveContact", { ...CONTACT, mark: marks.contact }), "done");
+    assert.deepEqual(await value("saveContact", { ...CONTACT, mark: marks.contact }), SAVED);
     assert.equal((await now()).contact?.name, "Rana Example");
     assert.equal(await value("saveContact", { ...CONTACT, mark: marks.contact }), "changedSince");
-    assert.equal(await value("savePreferences", { ...WISHES, mark: marks.preferences }), "done");
+    assert.deepEqual(await value("savePreferences", { ...WISHES, mark: marks.preferences }), SAVED);
   }));
 
 void test("a call with no mark, or with input past the forms' limits, changes nothing", () =>
@@ -308,5 +363,5 @@ void test("a phone the person removed meanwhile reads and changes nothing", () =
     await assert.rejects(served.remove({ id: job, mark: removal.mark }, lost));
     assert.deepEqual(await now(), before);
     await workspace(saveProfile(PROFILE));
-    assert.equal(await served.remove({ id: job, mark: removal.mark }, THE_PAGE), "done");
+    assert.deepEqual(await served.remove({ id: job, mark: removal.mark }, THE_PAGE), SAVED);
   }));

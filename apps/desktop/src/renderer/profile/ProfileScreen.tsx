@@ -1,13 +1,14 @@
 import { useContext, useEffect, useState } from "react";
-import type { Profile as ProfileData } from "../../shared/profile.ts";
+import type { MarkedProfile } from "../../shared/profile.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Profile } from "./Profile.tsx";
 import { ProfilePages } from "./ProfilePages.tsx";
 import { formShowing, profileSaves } from "./saves.ts";
+import type { Found } from "./use-row-form.tsx";
 
-type Loaded = { readonly profile: ProfileData } | { readonly failed: true };
+type Loaded = { readonly profile: MarkedProfile } | { readonly failed: true };
 
 async function readProfile(): Promise<Loaded> {
   try {
@@ -31,7 +32,14 @@ export function ProfileScreen({
   const [form] = useState(() => formShowing(route, address.current));
   useEffect(() => form.shown(), [form]);
   // Root gives each address its own screen, so the profile is read again after each save.
-  const { loaded, again } = useRead(readProfile);
+  const { loaded, setLoaded, again } = useRead(readProfile);
+  const [there, setThere] = useState<Found & { readonly profile: MarkedProfile }>();
+  /** The refused save whose newer version the person took, so each one draws the form anew. */
+  const [taken, setTaken] = useState(0);
+  const refused = async () => {
+    const profile = await window.applycalm.getProfile();
+    setThere((before) => ({ profile, save: (before?.save ?? 0) + 1 }));
+  };
   // The person's phone can change the profile meanwhile. A form keeps what the person typed.
   const listed = route === "profile";
   useEffect(() => {
@@ -50,13 +58,22 @@ export function ProfileScreen({
       />
     );
   const path = route.split("/").slice(1);
+  const onTake = () => {
+    if (there === undefined) return;
+    setLoaded({ profile: there.profile });
+    setTaken(there.save);
+    setThere(undefined);
+  };
   return (
     <ProfilePages
+      // The fields start anew on a newer version.
+      key={taken}
       route={route}
       path={path}
       state={state}
       profile={loaded.profile}
-      saves={profileSaves(window.applycalm, form.open, address.go)}
+      saves={profileSaves(window.applycalm, { stillOpen: form.open, go: address.go, refused })}
+      elsewhere={{ there, onTake, onLeave: () => address.go("#profile") }}
     />
   );
 }

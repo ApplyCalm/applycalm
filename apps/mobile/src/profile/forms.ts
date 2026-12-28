@@ -62,7 +62,7 @@ export interface FormBase {
   readonly there: ReadonlyMap<string, string>;
 }
 
-const isNew = (of: FormOf): boolean => "id" in of && of.id === null;
+export const isNew = (of: FormOf): boolean => "id" in of && of.id === null;
 
 /** The call that gives the form what it opens with. */
 export function readOf(of: FormOf): readonly [CallName, string?] {
@@ -284,14 +284,29 @@ function asKept(of: FormOf, base: FormBase, fields: Fields): string {
   return JSON.stringify([rest, lines, Array.isArray(skills) ? [...new Set(skills)] : []]);
 }
 
-/** Whether `now` is what a save of `fields`, begun on `base`, leaves. A new row is there once a row
- * with its name is, that was not before. */
-export function isKept(
-  of: FormOf,
-  { base, fields }: { readonly base: FormBase; readonly fields: Fields },
-  now: FormBase,
-): boolean {
-  if (!isNew(of)) return asKept(of, base, fields) === asKept(of, now, now.fields);
+interface Sent {
+  readonly base: FormBase;
+  readonly fields: Fields;
+}
+
+/** Whether `now`, a row or a part of the profile, says all that a save of `fields` leaves. */
+export const isKept = (of: FormOf, { base, fields }: Sent, now: FormBase): boolean =>
+  asKept(of, base, fields) === asKept(of, now, now.fields);
+
+/** The rows of `now` that a save of a new one may have made: those of its name that were not there as
+ * its form opened. */
+export function maybeIt(of: FormOf, { base, fields }: Sent, now: FormBase): readonly string[] {
   const name = calledNow(of, (field) => fields[field] ?? "");
-  return [...now.there].some(([id, called]) => called === name && !base.there.has(id));
+  return [...now.there].flatMap(([id, called]) =>
+    called === name && !base.there.has(id) ? [id] : [],
+  );
+}
+
+/** The form that adds the row of `of` as a new one, once that is gone. An entry needs its job, and a
+ * job's own lines are no row. */
+export function newOf(of: FormOf, base: FormBase): FormOf | undefined {
+  if (of.kind === "job" || of.kind === "study" || of.kind === "certification")
+    return { kind: of.kind, id: null };
+  const job = base.owner?.job ?? null;
+  return of.kind === "entry" && job !== null ? { kind: "entry", id: null, job } : undefined;
 }

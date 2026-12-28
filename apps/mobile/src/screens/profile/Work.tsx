@@ -23,6 +23,7 @@ function JobCard({ job, opens }: { readonly job: Job } & Opens) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { id, company, role, work, entries } = job;
+  const nothing = work !== true && entries.length === 0;
   return (
     <Card>
       <LinkRow
@@ -38,10 +39,12 @@ function JobCard({ job, opens }: { readonly job: Job } & Opens) {
           onPress={() => opens({ kind: "work", id })}
         />
       ) : null}
+      {nothing ? <None>{t("profile.noEntries")}</None> : null}
       {entries.map((entry) => (
         <LinkRow
           key={entry.id}
           label={entry.name}
+          note={entry.keptOut === true ? t("profile.keptOut") : undefined}
           hint={t("profile.editEntry")}
           onPress={() => opens({ kind: "entry", id: entry.id })}
         />
@@ -76,16 +79,21 @@ export function Jobs({ jobs, opens }: Pick<PhoneProfile, "jobs"> & Opens) {
 /** The entries an import saved at a company with no job on the profile. */
 export function Others({ others, opens }: Pick<PhoneProfile, "others"> & Opens) {
   const { t } = useTranslation();
+  const language = useLanguage();
   if (others.length === 0) return null;
+  const about = ({ company, keptOut }: PhoneProfile["others"][number]) => {
+    const words = given([company, keptOut === true ? t("profile.keptOut") : undefined]);
+    return words.length === 0 ? undefined : joined(words, language);
+  };
   return (
     <Card title={t("profile.others")}>
-      {others.map(({ id, name, company }) => (
+      {others.map((entry) => (
         <LinkRow
-          key={id}
-          label={name}
-          note={company === "" ? undefined : company}
+          key={entry.id}
+          label={entry.name}
+          note={about(entry)}
           hint={t("profile.editEntry")}
-          onPress={() => opens({ kind: "entry", id })}
+          onPress={() => opens({ kind: "entry", id: entry.id })}
         />
       ))}
     </Card>

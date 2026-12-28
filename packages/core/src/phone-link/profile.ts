@@ -11,6 +11,12 @@ export type Named = typeof Named.Type;
 /** Names what the person read. A change that names another is refused. */
 const mark = Schema.String;
 
+/** An entry, and whether the person keeps it out of tailored CVs. */
+const Listed = Schema.Struct({
+  ...Named.fields,
+  keptOut: Schema.optionalKey(Schema.Literal(true)),
+});
+
 /** Each fact is left out until the person gives it. */
 const Contact = Schema.Struct({
   name: Schema.String,
@@ -47,11 +53,11 @@ export const PhoneProfile = Schema.Struct({
       ...job,
       /** An import kept lines or skills on the job itself. */
       work: Schema.optionalKey(Schema.Literal(true)),
-      entries: Schema.Array(Named),
+      entries: Schema.Array(Listed),
     }),
   ),
   /** The entries an import saved at a company with no job on the profile. */
-  others: Schema.Array(Schema.Struct({ ...Named.fields, company: Schema.String })),
+  others: Schema.Array(Schema.Struct({ ...Listed.fields, company: Schema.String })),
   studies: Schema.Array(Schema.Struct(study)),
   certifications: Schema.Array(Schema.Struct(certification)),
 });
@@ -92,11 +98,12 @@ export const PhoneProfileRow = Schema.NullOr(
 );
 export type PhoneProfileRow = NonNullable<typeof PhoneProfileRow.Type>;
 
-/** What a change from the phone came to. */
-export const ProfileChange = Schema.Literals([
-  "done",
-  /** It is another than the phone showed, so nothing changed. */
-  "changedSince",
-  "gone",
+/** What a change came to, from the computer's own page too. */
+export const ProfileChange = Schema.Union([
+  /** It is saved. `stopped` are the CVs whose own file went to employers until then, and no longer
+   * does, as it lacks the change. ApplyCalm's PDF goes now. */
+  Schema.Struct({ stopped: Schema.Array(Named) }),
+  /** It is another than the person was shown, so nothing changed. */
+  Schema.Literals(["changedSince", "gone"]),
 ]);
 export type ProfileChange = typeof ProfileChange.Type;

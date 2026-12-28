@@ -98,7 +98,10 @@ for (const [language, appearance] of [
         await setPageSize(page, { width: 1280, height: 900 });
         await openProfile(page);
         assert.equal(await page.getByText(say("preferences.none")).count(), 0);
-        await page.evaluate((contact) => window.applycalm.saveContact(contact), CONTACT);
+        await page.evaluate(async (contact) => {
+          const { marks } = await window.applycalm.getProfile();
+          await window.applycalm.saveContact({ ...contact, mark: marks.contact });
+        }, CONTACT);
         await page.evaluate(() => {
           location.hash = "#applications";
         });

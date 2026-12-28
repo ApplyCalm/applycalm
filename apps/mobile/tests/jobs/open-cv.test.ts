@@ -112,6 +112,56 @@ void test("a form takes what the person changed in My profile, and keeps their t
 );
 
 void test(
+  "a part changed here and on the computer is told as the person comes back from My profile",
+  LIMIT,
+  () =>
+    openedCv(async ({ guest, cv, shown }) => {
+      types(cv, "Teacher");
+      cv.renew();
+      await answers(guest, ["cvToEdit", 2], { ...NEXT, title: "Map maker" });
+      const { draft } = await shown((now) => now.draft?.base.mark === NEXT.mark);
+      assert.deepEqual([draft?.theirs, draft?.clashed], [{ title: "Map maker" }, true]);
+      assert.equal(draft?.form.title, "Teacher");
+    }),
+);
+
+void test("a form dropped before the CV came again takes nothing into the next one", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    types(cv, "Teacher");
+    cv.renew();
+    cv.drop();
+    types(cv, "Driver");
+    await answers(guest, ["cvToEdit", 2], { ...NEXT, title: "Map maker" });
+    const { draft } = await shown((now) => now.cv?.mark === NEXT.mark);
+    assert.deepEqual([draft?.base.mark, draft?.theirs], [MAPS.mark, {}]);
+  }),
+);
+
+void test(
+  "what the person typed stays when the CV was removed on the computer",
+  LIMIT,
+  async () => {
+    const ends = [(cv: OpenCv) => cv.renew(), (cv: OpenCv) => void cv.save()];
+    for (const [at, press] of ends.entries())
+      await openedCv(async ({ guest, cv, shown }) => {
+        types(cv, "Teacher");
+        press(cv);
+        if (at === 1) await answers(guest, ["saveCv", 1], "gone");
+        await answers(guest, ["cvToEdit", 2], null);
+        const now = await shown(({ end }) => end === "gone");
+        assert.deepEqual([now.draft?.form.title, now.sending], ["Teacher", undefined]);
+        // Nothing more can be sent about it.
+        await cv.save();
+        await cv.remove();
+        assert.equal(callsOf(guest, "saveCv").length, at);
+        assert.equal(callsOf(guest, "removeCv").length, 0);
+        cv.drop();
+        assert.equal(cv.shown().draft, undefined);
+      });
+  },
+);
+
+void test(
   "a CV read again under an open form leaves the form and its mark as they were",
   LIMIT,
   () =>

@@ -1,9 +1,11 @@
 // The phone app's own code for the person's profile against the whole app (ARCHITECTURE §8): the
 // profile as it lists it, a fact changed there that the computer's open page then shows, a new entry,
-// a change on both that is not saved over, and a removal with the CVs that lose it. The AI is the
-// scripted stand-in. Made-up data only (AGENTS.md, rule 8).
+// a change on both that is not saved over, a form left open on the computer, and a removal with the CVs
+// that lose it. The AI is the scripted stand-in. Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-profile
 import assert from "node:assert/strict";
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { PhoneProfile } from "@applycalm/core/phone-link/profile";
 import type { Page } from "playwright-core";
@@ -15,12 +17,16 @@ import { MyProfile } from "../../../mobile/src/profile/my-profile.ts";
 import type { FormShown } from "../../../mobile/src/profile/open-form.ts";
 import { ProfileDesk } from "../../../mobile/src/profile/profile-desk.ts";
 import { LIMIT, shown, watchFront } from "./app.ts";
-import { importTurn } from "./fit-steps.ts";
+import { messagesOf } from "./messages.ts";
+import { attachmentShot, importTurn } from "./fit-steps.ts";
 import { startPhone } from "./phone-app.ts";
 import { withPhone } from "./phone-person.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
+const shots = join(import.meta.dirname, "../../dist/e2e/phone-profile");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
 
 /** The profile on the phone, and its forms as the person opens them. */
 function profileOn(link: PhoneLink) {
@@ -47,6 +53,54 @@ function profileOn(link: PhoneLink) {
 }
 
 const there = (page: Page) => page.evaluate(() => window.applycalm.getProfile());
+/** The CVs whose own file goes to employers. */
+const sending = (page: Page) =>
+  page.evaluate(async () =>
+    (await window.applycalm.listCvs()).flatMap(({ name, original }) =>
+      original?.goes === true ? [name] : [],
+    ),
+  );
+
+/** A form left open on the computer while the phone changes what it is about: nothing goes over the
+ * phone's change, and the person takes that or saves over it. */
+async function leftOpen(page: Page, opens: ReturnType<typeof profileOn>["opens"]): Promise<void> {
+  const say = messagesOf("en");
+  const place = page.getByLabel(say("profile.place"), { exact: true });
+  const notice = page.getByLabel(say("profile.notice"), { exact: true });
+  const save = page.getByRole("button", { name: say("contact.save") });
+  const clash = page.locator("[data-part=profile-clash]");
+  const moves = async (to: string) => {
+    const contact = await opens({ kind: "contact" });
+    contact.types({ place: to });
+    await contact.form.save();
+    await contact.settled("the move", ({ end }) => end === "saved");
+  };
+  await page.goto("applycalm://app/index.html#profile/contact");
+  await shown(place);
+  await notice.fill("Two months");
+  await moves("Hill End");
+  await save.click();
+  await shown(clash.getByText("Hill End", { exact: true }));
+  assert.equal(await notice.inputValue(), "Two months");
+  assert.equal((await there(page)).contact?.notice, undefined);
+  // Enter in a field is the form's usual Save, which never chooses between the two.
+  await notice.press("Enter");
+  assert.equal((await there(page)).contact?.place, "Hill End");
+  await attachmentShot(page, join(shots, "en-left-open.png"));
+  await clash.getByRole("button", { name: say("profile.clash.take") }).click();
+  await until(
+    "the newer version",
+    async () => (await place.inputValue()) === "Hill End" || undefined,
+  );
+  assert.equal(await notice.inputValue(), "");
+  await notice.fill("Three months");
+  await moves("Port Merrow");
+  await save.click();
+  await shown(clash.getByText("Port Merrow", { exact: true }));
+  await clash.getByRole("button", { name: say("cvs.clash.over") }).click();
+  await shown(page.getByText("Three months", { exact: true }));
+  assert.equal((await there(page)).contact?.place, "Hill End");
+}
 
 /** The names the phone has for the currencies are those of the app's own page. */
 async function namesFit(page: Page): Promise<void> {
@@ -71,7 +125,10 @@ async function clashes(
   const edit = await opens({ kind: "job", id: job.id });
   const { id: jobId, company } = job;
   const input = { jobId, company, role: "Role from there", from: "2020", to: null };
-  await page.evaluate((next) => window.applycalm.saveJob(next), input);
+  await page.evaluate(async (next) => {
+    const mark = (await window.applycalm.getProfile()).marks.rows[next.jobId]?.row ?? "";
+    await window.applycalm.saveJob({ ...next, mark });
+  }, input);
   edit.types({ role: "Role from the phone" });
   await edit.form.save();
   const refused = await edit.settled("the refusal", ({ told }) => told === "changedSince");
@@ -126,11 +183,15 @@ void test(
       contact.types({ place: "Port Merrow", links: "example.org/rana" });
       await contact.form.save();
       await contact.settled("the save", ({ end }) => end === "saved");
-      assert.equal(profile.shown().told, "saved");
+      // The import keeps each CV's file, which lacks the new address.
+      const { how, stopped = [] } = profile.shown().told ?? {};
+      assert.deepEqual([how, stopped.map(({ name }) => name)], ["saved", ["Maps", "Support"]]);
+      assert.deepEqual(await sending(page), []);
       // My profile was open all along. It reads again as its window comes back to the front.
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await shown(page.getByText("Port Merrow", { exact: true }));
 
+      await leftOpen(page, opens);
       const entry = await opens({ kind: "entry", id: null, job: job.id });
       entry.types({ name: "Bus map", text: "Drew it.", skills: "Ink" });
       await entry.form.save();

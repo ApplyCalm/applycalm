@@ -140,7 +140,10 @@ void test("a removed CV still in use loses an entry the person removes or keeps 
     await later(folder, chooseCv(application, maps, "en"));
     await later(folder, removeCv(maps));
     const entry = (await later(folder, everyCv))[0]?.entryIds[0] ?? assert.fail();
-    await later(folder, changeEntry(entry, { ...ROLE, useInCvs: false }, [support]));
+    await later(
+      folder,
+      changeEntry(entry, { ...ROLE, useInCvs: false }, [{ id: support, name: "Support" }]),
+    );
     const shown = async () => (await later(folder, everyCv)).map((cv) => cv.entryIds);
     assert.deepEqual(await shown(), [[], []]);
     await later(folder, removeEntry(entry));

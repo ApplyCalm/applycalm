@@ -22,8 +22,10 @@ void test("the profile is read as the person comes to it, and again each time th
     const profile = new MyProfile(at.link);
     assert.equal(callsOf(guest, "getProfile").length, 0);
     profile.watched(true);
+    assert.equal(profile.shown().looking, true);
     assert.equal(await answers(guest, ["getProfile", 1], named("Rana")), undefined);
     await until(() => nameIn(profile) === "Rana");
+    await until(() => !profile.shown().looking);
     profile.watched(false);
     profile.watched(true);
     await answers(guest, ["getProfile", 2], named("Mina"));
@@ -39,9 +41,9 @@ void test("what a form did is said as the person comes back from it, until they 
     await answers(guest, ["getProfile", 1], PROFILE);
     await until(() => profile.shown().profile);
     profile.watched(false);
-    profile.tells("saved");
+    profile.tells({ how: "saved", stopped: [] });
     profile.watched(true);
-    assert.equal(profile.shown().told, "saved");
+    assert.equal(profile.shown().told?.how, "saved");
     profile.watched(false);
     assert.equal(profile.shown().told, undefined);
   }),

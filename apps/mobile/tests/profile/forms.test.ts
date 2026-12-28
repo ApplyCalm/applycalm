@@ -7,12 +7,12 @@ import {
   type FormBase,
   type FormOf,
   isKept,
+  maybeIt,
   readForm,
-  readOf,
-  saveCallOf,
 } from "../../src/profile/forms.ts";
 import { ENTRY, JOB, PROFILE, STUDY } from "./profile-here.ts";
 
+const STUDY_FIELDS = { what: "BSc Geography", where: "Northgate College", from: "" };
 const base = (of: FormOf, value: unknown): FormBase =>
   Option.getOrThrow(baseOf(of, value)) ?? assert.fail("It is there");
 const sends = (of: FormOf, value: unknown, change: Record<string, string> = {}) => {
@@ -117,13 +117,6 @@ void test("a list the computer would refuse is named before it is sent", () => {
   });
 });
 
-void test("each form reads with one call and saves with its own", () => {
-  assert.deepEqual(readOf({ kind: "contact" }), ["getProfile"]);
-  assert.deepEqual(readOf({ kind: "job", id: null }), ["getProfile"]);
-  assert.deepEqual(readOf({ kind: "work", id: "1" }), ["profileRow", "1"]);
-  assert.equal(saveCallOf({ kind: "work", id: "1" }), "saveJobWork");
-});
-
 void test("a row of another kind, or none, is gone, and what is no row is not understood", () => {
   const of = { kind: "study", id: "1" } as const;
   assert.equal(Option.getOrThrow(baseOf(of, JOB)), null);
@@ -140,13 +133,30 @@ void test("what the computer has is the save's own, an empty line and a double s
   assert.equal(isKept(of, { base: opened, fields }, opened), false);
 });
 
-void test("a new row is there once one with its name is that was not before", () => {
+void test("rows of a new one's name that were not there before are the ones it may be", () => {
   const of = { kind: "study", id: null } as const;
   const opened = base(of, PROFILE);
-  const same = { ...opened.fields, what: "BSc Geography ", where: "Northgate College" };
-  assert.equal(isKept(of, { base: opened, fields: same }, opened), false);
+  const draft = { base: opened, fields: { what: "BSc Geography ", where: "Northgate College" } };
+  assert.deepEqual(maybeIt(of, draft, opened), []);
   const added = { id: "9", what: "BSc Geography", where: "Northgate College" };
   const now = base(of, { ...PROFILE, studies: [...PROFILE.studies, added] });
-  assert.equal(isKept(of, { base: opened, fields: same }, now), true);
-  assert.equal(isKept(of, { base: opened, fields: { ...same, what: "MSc" } }, now), false);
+  assert.deepEqual(maybeIt(of, draft, now), ["9"]);
+  assert.deepEqual(maybeIt(of, { ...draft, fields: { ...draft.fields, what: "MSc" } }, now), []);
+});
+
+void test("a new row is the one there when that says all of it, and not its name alone", () => {
+  const study = { kind: "study", id: null } as const;
+  const typed = { base: base(study, PROFILE), fields: { ...STUDY_FIELDS, to: "2019" } };
+  assert.equal(isKept(study, typed, base({ kind: "study", id: "4" }, STUDY)), true);
+  const other = { ...STUDY, to: 2018 };
+  assert.equal(isKept(study, typed, base({ kind: "study", id: "4" }, other)), false);
+  const entry = { kind: "entry", id: null, job: "1" } as const;
+  const words = { name: "Night map", text: "Drew it.", skills: "Ink", use: "on" };
+  const drawn = { base: base(entry, PROFILE), fields: words };
+  assert.equal(isKept(entry, drawn, base({ kind: "entry", id: "2" }, ENTRY)), true);
+  for (const change of [{ text: "Sold it." }, { skills: ["Oil"] }, { useInCvs: false }])
+    assert.equal(
+      isKept(entry, drawn, base({ kind: "entry", id: "2" }, { ...ENTRY, ...change })),
+      false,
+    );
 });

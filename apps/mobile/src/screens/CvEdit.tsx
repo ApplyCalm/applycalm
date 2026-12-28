@@ -110,18 +110,13 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
     setTries(tries + 1);
     if (!problems.name && !problems.summary) void open.save();
   };
+  const off = old || sending !== undefined || end === "gone";
   const part = { draft, write: open.write, off: sending !== undefined };
   return (
     <Page
+      pinnedScrolls
       pinned={<CvPinned now={now} onForm />}
-      footer={
-        <Button
-          kind="main"
-          label={t("cvs.save")}
-          disabled={old || sending !== undefined}
-          onPress={save}
-        />
-      }
+      footer={<Button kind="main" label={t("cvs.save")} disabled={off} onPress={save} />}
     >
       <Leaving unsaved={isChanged(draft)} help={t("cvs.dropHelp")} onDrop={open.drop} />
       <Texts {...part} tries={tries} />
@@ -140,7 +135,7 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
         </Words>
       </Outside>
       <OwnFile base={draft.base} old={old} />
-      <RemoveCv cv={draft.base} open={open} off={old || sending !== undefined} />
+      <RemoveCv cv={draft.base} open={open} off={off} />
     </Page>
   );
 }

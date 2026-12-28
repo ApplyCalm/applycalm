@@ -1,21 +1,23 @@
 import { useTranslation } from "react-i18next";
 import { isolated, year } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { Certification } from "../../shared/profile.ts";
+import type { Certification, Marked } from "../../shared/profile.ts";
 import type { CertificationInput } from "@applycalm/core/profile-inputs";
 import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { readCertification } from "@applycalm/core/profile-forms";
 import { FormPage } from "./FormPage.tsx";
 import { Removal, type Removing } from "./Removal.tsx";
-import { type Save, SaveRow, useProblemText, useSubmit } from "./use-submit.tsx";
+import { type Save, SaveRow, useProblemText } from "./use-submit.tsx";
+import { type Opened, useRowForm } from "./use-row-form.tsx";
 
 interface CertificationFormProps {
   readonly route: string;
   readonly state: SettingsState;
+  readonly opened: Opened;
   /** The certification to edit, or undefined for a new one. */
   readonly certification?: Certification;
-  readonly save: Save<CertificationInput>;
+  readonly save: Save<Marked<CertificationInput>>;
   readonly removing?: Removing;
 }
 
@@ -23,15 +25,17 @@ interface CertificationFormProps {
 export function CertificationForm({
   route,
   state,
+  opened,
   certification,
   save,
   removing,
 }: CertificationFormProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { problems, failed, onSubmit } = useSubmit(
+  const { problems, failed, onSubmit, clash } = useRowForm(
     (get) => readCertification(get, certification?.id ?? null),
     save,
+    opened,
   );
   const problem = useProblemText();
   const given = certification?.year;
@@ -72,6 +76,7 @@ export function CertificationForm({
           error={problem(problems.year)}
         />
       </div>
+      {clash}
       <SaveRow label={t("certification.save")} failed={failed} remove={remove} />
     </FormPage>
   );

@@ -1,7 +1,7 @@
 // What My profile shows, and what the set-up sends to the main process (rule 26). What the forms of
 // My profile send is in core's profile-inputs.ts, as a phone sends it too.
 import { Preferences } from "@applycalm/core/preferences";
-import { RowIdSchema } from "@applycalm/core/profile-inputs";
+import { ProfileChange } from "@applycalm/core/phone-link/profile";
 import { Schema } from "effect";
 
 /** Bounds on what the set-up may send, as profile-inputs.ts in core has them for the forms. */
@@ -100,6 +100,22 @@ export const ProfileViewSchema = Schema.Struct({
 });
 export type Profile = typeof ProfileViewSchema.Type;
 
+/** The marks of what the page shows (core's profile-seen.ts). A form names the one it was opened on. */
+const ProfileMarksSchema = Schema.Struct({
+  contact: Schema.String,
+  preferences: Schema.String,
+  /** Of each row by its id: the row itself, and all that its removal takes. */
+  rows: Schema.Record(Schema.String, Schema.Struct({ row: Schema.String, removal: Schema.String })),
+});
+export type ProfileMarks = typeof ProfileMarksSchema.Type;
+const MarkedProfileSchema = Schema.Struct({
+  ...ProfileViewSchema.fields,
+  marks: ProfileMarksSchema,
+});
+export type MarkedProfile = typeof MarkedProfileSchema.Type;
+/** What a form sends with its input: the mark of what it was opened on, or none for a new row. */
+export type Marked<Input> = Input & { readonly mark?: string };
+
 /** The facts the set-up's Preferences show. The profile keeps every other one as it is. */
 export const SetupFactsSchema = Schema.Struct({
   /** Asked for only while there is no profile. */
@@ -112,4 +128,5 @@ export const SetupFactsSchema = Schema.Struct({
 export type SetupFacts = typeof SetupFactsSchema.Type;
 
 export const parseProfileView = Schema.decodeUnknownSync(ProfileViewSchema);
-export const parseJobId = Schema.decodeUnknownSync(RowIdSchema);
+export const parseMarkedProfile = Schema.decodeUnknownSync(MarkedProfileSchema);
+export const parseProfileChange = Schema.decodeUnknownSync(ProfileChange);

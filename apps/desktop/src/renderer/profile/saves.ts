@@ -1,5 +1,7 @@
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
+import type { ProfileChange } from "@applycalm/core/phone-link/profile";
 import type { ProfileSaves } from "./ProfilePages.tsx";
+import type { Saved } from "./save-gate.ts";
 
 type Bridge = Pick<
   ApplyCalmBridge,
@@ -30,50 +32,38 @@ export function formShowing(route: string, address: () => string) {
   };
 }
 
+interface After {
+  /** Whether the form is still on the screen. */
+  readonly stillOpen: () => boolean;
+  readonly go: (address: string) => void;
+  /** Nothing was saved, as what the form was opened on is another one by now or gone. */
+  readonly refused: () => Promise<void>;
+}
+
 /**
  * The forms' saves and the removal. After each one the page goes back to My profile, which reads
- * the profile again, unless the person left the form's screen while it saved.
+ * the profile again, unless the person left the form's screen while it saved. One that changed nothing
+ * leaves the form as it is.
  */
-export function profileSaves(
-  bridge: Bridge,
-  stillOpen: () => boolean,
-  go: (address: string) => void,
-): ProfileSaves {
-  const back = () => {
+export function profileSaves(bridge: Bridge, { stillOpen, go, refused }: After): ProfileSaves {
+  const ends = async (saving: Promise<ProfileChange>): Promise<Saved> => {
+    if (typeof (await saving) === "string") {
+      await refused();
+      return "stays";
+    }
     if (stillOpen()) go("#profile");
+    return undefined;
   };
   return {
-    contact: async (input) => {
-      await bridge.saveContact(input);
-      back();
-    },
-    preferences: async (input) => {
-      await bridge.savePreferences(input);
-      back();
-    },
-    job: async (input) => {
-      await bridge.saveJob(input);
-      back();
-    },
-    entry: async (input) => {
-      await bridge.saveEntry(input);
-      back();
-    },
-    work: async (input) => {
-      await bridge.saveJobWork(input);
-      back();
-    },
-    study: async (input) => {
-      await bridge.saveStudy(input);
-      back();
-    },
-    certification: async (input) => {
-      await bridge.saveCertification(input);
-      back();
-    },
-    remove: async (id) => {
-      await bridge.removeFromProfile(id);
-      back();
+    contact: (input) => ends(bridge.saveContact(input)),
+    preferences: (input) => ends(bridge.savePreferences(input)),
+    job: (input) => ends(bridge.saveJob(input)),
+    entry: (input) => ends(bridge.saveEntry(input)),
+    work: (input) => ends(bridge.saveJobWork(input)),
+    study: (input) => ends(bridge.saveStudy(input)),
+    certification: (input) => ends(bridge.saveCertification(input)),
+    remove: async (input) => {
+      await ends(bridge.removeFromProfile(input));
     },
   };
 }

@@ -1,4 +1,4 @@
-// My profile on the workspace's SQLite file (ARCHITECTURE §6), for the IPC handlers.
+// My profile on the workspace's SQLite file (ARCHITECTURE §6), for the IPC handlers (profile-changes.ts).
 import { saveFilledProfile } from "@applycalm/core/cv-originals";
 import { listCvs } from "@applycalm/core/cvs";
 import {
@@ -23,7 +23,7 @@ import type {
   JobWorkInput,
   StudyInput,
 } from "@applycalm/core/profile-inputs";
-import type { Profile, SetupFacts } from "../shared/profile.ts";
+import type { SetupFacts } from "../shared/profile.ts";
 import {
   certificationEntry,
   editedCertification,
@@ -40,7 +40,6 @@ import {
   studyEntry,
   workEntry,
 } from "./profile-view.ts";
-import type { Workspace } from "./workspace.ts";
 
 /** The page named a job or an entry that is not in the profile. */
 export class NotInProfile extends Data.TaggedError("NotInProfile")<{ readonly id: string }> {}
@@ -94,7 +93,7 @@ export const saveEntry = (input: EntryInput) =>
       // An entry under no job is always one the form changes, so a new one has its job.
       const { job, before } = found;
       // One the form keeps out of CVs leaves the CVs the person was told of, or nothing is saved.
-      const losing = (input.losing ?? []).map(Number);
+      const losing = (input.losing ?? []).map(({ id, name }) => ({ id: Number(id), name }));
       if (before !== undefined)
         return yield* changeEntry(before.id, editedEntry(input, before), losing);
       if (job !== undefined) return yield* addEntry(workEntry(input, job));
@@ -169,33 +168,3 @@ export const saveCertification = (input: CertificationInput) =>
 
 /** Removes a row, with a job's entries, and takes them out of every CV (ARCHITECTURE §6.2). */
 export const removeRow = (id: string) => thenRead(removeEntry(Number(id)));
-
-export interface ProfileStore {
-  readonly read: () => Promise<Profile>;
-  readonly saveContact: (input: ContactInput) => Promise<Profile>;
-  readonly savePreferences: (input: Preferences) => Promise<Profile>;
-  readonly saveSetupFacts: (input: SetupFacts) => Promise<Profile>;
-  /** Adds or changes the job, and answers with its id, so the page can add its entries. */
-  readonly saveJob: (input: JobInput) => Promise<string>;
-  readonly saveEntry: (input: EntryInput) => Promise<Profile>;
-  readonly saveJobWork: (input: JobWorkInput) => Promise<Profile>;
-  readonly saveStudy: (input: StudyInput) => Promise<Profile>;
-  readonly saveCertification: (input: CertificationInput) => Promise<Profile>;
-  readonly remove: (id: string) => Promise<Profile>;
-}
-
-/** My profile on the workspace's file. */
-export function openProfileStore(workspace: Workspace): ProfileStore {
-  return {
-    read: () => workspace(readProfile),
-    saveContact: (input) => workspace(saveContact(input)),
-    savePreferences: (input) => workspace(savePreferences(input)),
-    saveSetupFacts: (input) => workspace(saveSetupFacts(input)),
-    saveJob: (input) => workspace(saveJob(input)),
-    saveEntry: (input) => workspace(saveEntry(input)),
-    saveJobWork: (input) => workspace(saveJobWork(input)),
-    saveStudy: (input) => workspace(saveStudy(input)),
-    saveCertification: (input) => workspace(saveCertification(input)),
-    remove: (id) => workspace(removeRow(id)),
-  };
-}

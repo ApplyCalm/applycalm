@@ -6,10 +6,10 @@ import { type FormDone, OpenForm } from "./open-form.ts";
 
 export class ProfileDesk {
   readonly #link: PhoneLink;
-  readonly #done: (how: FormDone) => void;
+  readonly #done: (done: FormDone) => void;
   readonly #forms = new Map<string, OpenForm>();
 
-  constructor(link: PhoneLink, done: (how: FormDone) => void) {
+  constructor(link: PhoneLink, done: (done: FormDone) => void) {
     this.#link = link;
     this.#done = done;
     link.listen(() => {

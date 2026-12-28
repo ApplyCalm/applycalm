@@ -56,7 +56,7 @@ export function KeepOut({ keeping, send }: KeepOutProps) {
       cancel={t("keepOut.cancel")}
       onConfirm={() => {
         setOpen(false);
-        send({ ...asking, losing: losing.map((cv) => cv.id) });
+        send({ ...asking, losing: losing.map(({ id, name }) => ({ id, name })) });
       }}
     >
       <div>
