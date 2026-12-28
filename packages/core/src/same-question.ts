@@ -42,7 +42,7 @@ const wordsOf = (question: string): string =>
   question.replaceAll(ARABIC_MARKS, "").replaceAll(SIGNS, " ").trim().toLowerCase();
 
 /** A choice as it is compared. Its marks stay, as "<1 year" is another than "1 year". */
-const plainChoice = (option: string): string =>
+export const plainChoice = (option: string): string =>
   option
     .normalize("NFKC")
     .replaceAll(/\p{Cf}/gu, "")

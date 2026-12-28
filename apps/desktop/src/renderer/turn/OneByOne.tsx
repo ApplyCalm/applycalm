@@ -1,4 +1,4 @@
-// The CV changes, the questions and the forms, one application at a time. The one in hand stays
+// The CV changes and the forms, one application at a time. The one in hand stays
 // until it waits no more, and then the one behind it takes its place.
 import { Button } from "@applycalm/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -20,12 +20,12 @@ interface PlaceProps {
 }
 
 /** Which of how many it is, with the way to the one before and after it. */
-function Place({ at, total, onMove }: PlaceProps) {
+export function Place({ at, total, onMove }: PlaceProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const [first, last] = [at === 0, at === total - 1];
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-part="place" className="flex flex-wrap items-center gap-2">
       <p className="me-auto text-small text-ink-muted tabular-nums">
         {t("turn.place", { at: count(at + 1, locale), total: count(total, locale) })}
       </p>
@@ -51,9 +51,9 @@ function Place({ at, total, onMove }: PlaceProps) {
   );
 }
 
-interface OneByOneProps {
+export interface OneByOneProps {
   readonly rows: readonly WaitingJob[];
-  readonly kind: Exclude<TurnKind, "rest" | "addresses">;
+  readonly kind: Exclude<TurnKind, "rest" | "addresses" | "questions">;
   /** The application the page was opened for, if any, and what led there. */
   readonly asked: string | undefined;
   readonly ask: string;

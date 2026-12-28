@@ -34,6 +34,7 @@ import { NothingWaits } from "./NothingWaits.tsx";
 import { OneByOne } from "./OneByOne.tsx";
 import { OpenedAgain } from "./opened-again.ts";
 import { OtherSteps } from "./OtherSteps.tsx";
+import { Questions } from "./Questions.tsx";
 import { TurnTabs } from "./TurnTabs.tsx";
 import {
   askOf,
@@ -44,6 +45,7 @@ import {
   turnRoute,
 } from "./turn-route.ts";
 import { type Opens, useOpens } from "./use-opens.ts";
+import { type SharedAnswers, useSharedAnswers } from "./use-shared-answers.ts";
 import { type SiteAnswers, useSiteAnswers } from "./use-site-answers.ts";
 
 function headWords(t: TFunction, kind: TurnKind, rows: readonly WaitingJob[]) {
@@ -112,19 +114,20 @@ interface BodyProps {
   readonly place: TurnPlace;
   readonly waiting: readonly WaitingJob[];
   readonly answers: SiteAnswers;
+  readonly shared: SharedAnswers;
   readonly ticking: ReturnType<typeof useTicks>;
   readonly opens: Opens;
   readonly state: SettingsState;
 }
 
-function Body({ place, waiting, answers, ticking, opens, state }: BodyProps) {
+function Body({ place, waiting, answers, shared, ticking, opens, state }: BodyProps) {
   const { t } = useTranslation();
   const ask = askOf(place, use(OpenedAgain));
   const { shown, pick } = usePlace(place.kind, ask, waiting);
   const sections = useMemo(() => waitingBySection(waiting), [waiting]);
   const rows = sections.find(({ kind }) => kind === shown)?.rows ?? [];
   const heading = useHeading(`${shown ?? ""} ${rows.map(({ id }) => id).join(" ")}`);
-  const said = <AnswerSaid said={answers.said} dismiss={answers.dismiss} />;
+  const said = <AnswerSaid said={answers.said} dismiss={answers.dismiss} shared={shared} />;
   if (shown === undefined)
     return (
       <>
@@ -147,6 +150,8 @@ function Body({ place, waiting, answers, ticking, opens, state }: BodyProps) {
         <Addresses {...common} ticking={ticking} place={place} />
       ) : shown === "rest" ? (
         <OtherSteps rows={rows} />
+      ) : shown === "questions" ? (
+        <Questions {...{ ...common, waiting, shared, ask }} asked={place.id} />
       ) : (
         <OneByOne key={shown} {...common} kind={shown} asked={place.id} ask={ask} />
       )}
@@ -227,7 +232,10 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
   const answers = useSiteAnswers(ticking.drop);
   const { opens, onClickCapture } = useOpens();
   const { kept } = answers;
-  const waiting = useMemo(() => listed && untilRead(listed, kept), [listed, kept]);
+  const shared = useSharedAnswers(answers.tell);
+  const now = useMemo(() => listed && untilRead(listed, kept), [listed, kept]);
+  // While one answer goes to several forms, none of them leaves the page before the last has it.
+  const waiting = shared.sending?.waiting ?? now;
   const beside = place.kind === "addresses" ? place.id : undefined;
   const closes = useCloseAnswered(beside, waiting);
   const parent = { name: t("frame.applications"), href: `${base}applications` };
@@ -255,7 +263,7 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
           {listFailed === true && readAgain !== undefined ? (
             <ReadFailed words={t("applications.readFailed")} again={readAgain} />
           ) : waiting === undefined ? null : (
-            <Body {...{ place, waiting, answers, ticking, opens, state }} />
+            <Body {...{ place, waiting, answers, shared, ticking, opens, state }} />
           )}
         </div>
       </div>

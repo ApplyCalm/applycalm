@@ -7,7 +7,11 @@ interface AnswerDraft {
   readonly save: boolean;
 }
 
-const answers = keptStore<AnswerDraft | undefined>(undefined, (answer) => answer === undefined);
+/** Every answer begun on a question's own card, by its application and its number. */
+export const answers = keptStore<AnswerDraft | undefined>(
+  undefined,
+  (answer) => answer === undefined,
+);
 
 /** The answer to question `number` as the person left it, which starts as the agent's `draft`. */
 export function useAnswerDraft(number: number | undefined, draft: string) {
