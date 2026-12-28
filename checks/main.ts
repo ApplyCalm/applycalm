@@ -13,6 +13,7 @@ import { findHookFaults, findLanguageFaults } from "./one-language.ts";
 import { findPinFaults } from "./pins.ts";
 import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
 import { findSteadyTestFaults, isAppTest } from "./steady-tests.ts";
+import { findTempFolderFaults } from "./temp-folders.ts";
 import { findThemeTokenFaults, THEME_STYLESHEET } from "./theme-tokens.ts";
 import { findTokenFaults, isTokenCode } from "./tokens.ts";
 import { findToolSchemaFaults, HARNESS_SRC } from "./tool-schemas.ts";
@@ -61,6 +62,7 @@ const findings: Finding[] = [
   ...findLayoutFaults(files.filter(isAppCode).map((path) => ({ path, text: read(path) }))),
   ...findTokenFaults(files.filter(isTokenCode).map((path) => ({ path, text: read(path) }))),
   ...findSteadyTestFaults(files.filter(isAppTest).map((path) => ({ path, text: read(path) }))),
+  ...findTempFolderFaults(files.filter(isAppTest).map((path) => ({ path, text: read(path) }))),
   ...findJourneyFaults(
     files.filter(isScreenCode).map((path) => ({ path, text: read(path) })),
     files.filter((file) => file.endsWith(".e2e.ts")).map((path) => ({ path, text: read(path) })),
