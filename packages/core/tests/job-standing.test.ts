@@ -227,6 +227,26 @@ void test("a no to a job leaves its employer's other opening with the same words
     );
   }));
 
+void test("two openings with the same words stay two jobs, and an application is for one of them", () =>
+  inFolder(async (folder) => {
+    // The employer's system shows them on two hosts of its own.
+    const second = "https://boards.lever.example/kestrel-maps/k-2";
+    const both = await listWith(folder, [jobAt(PAGE, NAMED), jobAt(second, NAMED)]);
+    assert.equal(both.fresh, 2);
+    const theirs = addApplication({
+      ...KESTREL,
+      company: NAMED.company,
+      roleTitle: "Map Editor",
+      location: NAMED.place,
+      sourceUrl: PAGE,
+    });
+    const application = await on(folder, theirs);
+    assert.deepEqual(
+      (await rowsOf(folder, both.search)).map((row) => row.application),
+      [application, null],
+    );
+  }));
+
 void test("a job site's repost stays refused, though the AI read the pay of the first", () =>
   inFolder(async (folder) => {
     const { search } = await listWith(folder, [jobAt(boardAt(1), { ...NAMED, pay: "€60,000" })]);

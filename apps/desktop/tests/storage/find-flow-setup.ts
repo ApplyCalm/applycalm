@@ -172,6 +172,8 @@ export interface Given {
   readonly atOpen?: () => void;
   /** Runs as a page is read, as the person may go elsewhere by then. */
   readonly atRead?: (seen: Seen) => void;
+  /** Runs as the page hears of a change in the look. */
+  readonly atChange?: (seen: Seen) => void;
   readonly offline?: boolean;
   /** Runs as the app asks whether there is internet, right before a web search. */
   readonly atOnline?: () => void;
@@ -381,6 +383,7 @@ export async function flowOn(given: Given = {}) {
     online: after(given.atOnline, () => given.offline !== true),
     changed: () => {
       seen.changes += 1;
+      given.atChange?.(seen);
     },
     followedChanged: () => {
       seen.joined += 1;

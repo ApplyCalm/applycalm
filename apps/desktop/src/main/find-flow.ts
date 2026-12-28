@@ -332,7 +332,7 @@ function starters(
     const search = Number(ask.search);
     const agent = options.agentOf(undefined);
     const own = { ...options, agentOf: () => agent };
-    const joined = await joinsFollowed(own, ask, stepsOf(own, search).judges);
+    const joined = await joinsFollowed(own, ask, stepsOf(own, search).judgesBut);
     if ("kind" in joined) return joined;
     const begun = await beginsAgain({ options: own, listed, passwords, ...joined }, ask, stop);
     if (begun.kind !== "begins") return begun;

@@ -104,7 +104,7 @@ interface Kept extends Met {
  * employer's system, or one from another site, where only one is like it. One the person said no to
  * counts on its own site too, as a site posts it anew. A list that gives no pay can't tell those apart,
  * as the AI may have read the pay of the first. An employer can have two openings with the same words,
- * so a no to one leaves any other that a system tells apart from it alone.
+ * so one that a system tells apart from `job` is never it.
  */
 function twinOf(
   job: ReadJob,
@@ -117,7 +117,7 @@ function twinOf(
   /** Whether both have a place, which differs here, so an employer's system tells them apart. */
   const toldApart = (each: Kept) =>
     place !== undefined && addressesOf(each).some((own) => placeOf(own) !== undefined);
-  const alike = jobs.filter((each) => sameJob(job, each) && !(each.no && toldApart(each)));
+  const alike = jobs.filter((each) => sameJob(job, each) && !toldApart(each));
   const refused = alike.find(({ no, pay }) => no && (job.pay === "" || pay === job.pay));
   if (refused !== undefined) return refused;
   const elsewhere = alike.filter((each) => onOtherSites([job.address], addressesOf(each)));

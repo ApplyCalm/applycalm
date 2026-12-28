@@ -198,6 +198,54 @@ void test("a Stop while a page is read leaves the jobs of employers to the next 
   assert.deepEqual([found, titlesOf(jobs), await waits()], [2, ALL, 0]);
 });
 
+void test("a Stop right after the last page proved unreadable leaves the jobs of employers waiting", async () => {
+  const on: { stops?: Promise<void> | undefined; armed: boolean } = { armed: false };
+  const atChange: Given["atChange"] = (seen) => {
+    if (!on.armed) return;
+    on.armed = false;
+    on.stops = seen.stop?.();
+  };
+  const { flow, look, search, again, page, turnsSince, waits } = await withPage(
+    [TESTER_READ, turn(judged(2))],
+    { atChange },
+  );
+  page.reads = () => ({ refused: "unreadable" });
+  on.armed = true;
+  await flow.here(again);
+  await on.stops;
+  const { jobs, stage } = await look(search);
+  assert.deepEqual([stage, jobs.length, turnsSince(), await waits()], ["done", 2, 0, 2]);
+});
+
+void test("a look again compares no job that an earlier Stop left of an employer not chosen", async () => {
+  const stops: (() => Promise<void>)[] = [];
+  const { flow, look, search, again, seen, page, employers, turnsSince } = await withPage([
+    () =>
+      fakeHarness([lists([])], {}, async () => {
+        stops.push(seen.stop ?? (() => Promise.resolve()));
+        void seen.stop?.();
+      }),
+    turn(lists([row(1, "Editor 5")])),
+    turn(judged(1)),
+  ]);
+  page.reads = () => ({ refused: "unreadable" });
+  // The two of Kestrel Maps join, and the Stop comes before anything compared them.
+  await flow.here(again);
+  const unjudged = async () =>
+    titlesOf((await look(search)).jobs.filter(({ verdict }) => verdict === null));
+  assert.deepEqual([await unjudged(), stops.length], [["Map Editor", "Map Tester"], 1]);
+  // The pages alone, and then with the other employer, whose jobs are all in the list.
+  page.reads = (had) => pageOf([5, 1], { address: MAPS_AT, had });
+  const { followed: _theirs, ...alone } = again;
+  await flow.here(alone);
+  assert.deepEqual([await unjudged(), turnsSince()], [["Map Editor", "Map Tester"], 3]);
+  const other = asks(employers.slice(1), { search: String(search) });
+  await flow.here({ ...other, again: true });
+  assert.deepEqual(await unjudged(), ["Map Editor", "Map Tester"]);
+  // The list's own press still compares them.
+  started(await flow.judge(String(search)));
+});
+
 void test("jobs of employers go into no other list", async () => {
   const { flow, workspace, employers, waits } = await following();
   const other = await workspace(addLook("Maps", []));
