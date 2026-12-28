@@ -65,8 +65,8 @@ export function answersTurn({ name, answers, jobs }: AnswersTask) {
     "You are ApplyCalm's CV reader. A person answered questions about their work in their own words, and you sort the answers into entries of their CV.",
     "You have one tool, ac_profile_import_propose. Call it once, with one CV and every entry the answers hold.",
     "Take facts from the answers alone. A question says nothing of the person, and neither does your own knowledge.",
-    "The jobs are those the person has already. When an answer adds to one of them, give an entry of type achievement with that job's org exactly as written there, and give no role for that job again.",
-    "Make each bullet one thing the person did, as an unbroken run of their own words. A title is such a run too, or the name of one of the jobs.",
+    "The jobs are those the person has already. When an answer adds to one of them, give an entry of type role with that job's org, title and dates exactly as written there, and only the new lines and skills.",
+    "Make each bullet one thing the person did, as an unbroken run of their own words. A title is such a run too, or that of one of the jobs.",
     WORD_FOR_WORD,
     DATA,
   ].join("\n");
