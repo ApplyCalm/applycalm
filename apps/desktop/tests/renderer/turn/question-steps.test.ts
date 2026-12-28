@@ -31,7 +31,6 @@ const NONE: PersonSet = {
   ticks: new Map(),
   begunFor: new Map(),
   begun: () => false,
-  holds: () => false,
 };
 
 /** The steps by their names, and the one in hand, once the page has settled. */
@@ -135,12 +134,18 @@ void test("a question that left the own card in hand is followed to the shared o
   assert.equal(later.hand?.id, togetherId("notice"));
 });
 
-void test("a shared card stays for one form whose own card can't take all that was typed", () => {
+void test("a shared answer that was begun keeps its card, down to its last form and with no tick", () => {
   const begunFor = new Map([["notice", new Set(["1/1", "2/1"])]]);
-  const set = { ...NONE, begunFor, ticks: new Map([["1/1", true]]) };
-  assert.deepEqual(page(["1"], [ask("1")], { set }).steps[0]?.kind, "own");
-  const holds = { ...set, holds: () => true };
-  assert.deepEqual(page(["1"], [ask("1")], { set: holds }).steps[0]?.kind, "together");
+  const set = { ...NONE, begunFor };
+  assert.deepEqual(
+    page(["1"], [ask("1")], { set }).steps.map(({ kind }) => kind),
+    ["together"],
+  );
+  const ticks = new Map([["1/1", false]]);
+  assert.deepEqual(
+    page(["1"], [ask("1")], { set: { ...set, ticks } }).steps.map(({ kind }) => kind),
+    ["together", "own"],
+  );
 });
 
 const words = (one: AskedQuestion) => ({ text: one.draft, own: false });

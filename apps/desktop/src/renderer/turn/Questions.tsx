@@ -2,7 +2,14 @@
 // questions of each application. The one in hand stays until it waits no more.
 import { Button } from "@applycalm/ui";
 import { MessagesSquare } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { AskedQuestion } from "../../shared/asked-questions.ts";
 import { count } from "../format.ts";
@@ -12,7 +19,6 @@ import { type OneByOneProps, Place } from "./OneByOne.tsx";
 import {
   applicationOf,
   askKey,
-  goesAlong,
   type Hand,
   handOf,
   type OwnStep,
@@ -24,14 +30,9 @@ import {
   togetherId,
 } from "./question-steps.ts";
 import { bringUp } from "./next-card.ts";
-import {
-  ownWords,
-  type SharedDraft,
-  sharedDrafts,
-  useSharedDrafts,
-  useWithFiles,
-} from "./shared-drafts.ts";
+import { sharedDrafts, usePersonSet, useWithFiles } from "./shared-drafts.ts";
 import { SharedQuestion } from "./SharedQuestion.tsx";
+import { useAside } from "./aside.ts";
 import { Reading, TurnJob } from "./TurnJob.tsx";
 import { type Asked, useAsked } from "./use-asked.ts";
 import type { SharedAnswers } from "./use-shared-answers.ts";
@@ -82,32 +83,6 @@ function useHand({ applications, questions, set, asked, ask, round }: HandWith) 
   const together = (same: string) =>
     setHeld({ ask, round, hand: { id: togetherId(same), at: now?.hand.at ?? 0 } });
   return { steps, now, move, together };
-}
-
-/**
- * Gives the words of a shared answer to the one form that is left with its question, as each such
- * question has its own card again. Where that card has words of its own, the shared one stays
- * (question-steps.ts), so nothing is dropped but what a form is known to ask no more.
- */
-function useLeftWords(
-  steps: readonly QuestionStep[],
-  { questions, read, failed }: Asked,
-  { drafts, set }: ReturnType<typeof useSharedDrafts>,
-) {
-  useEffect(() => {
-    if (failed) return;
-    const open = new Set(questions.map(askKey));
-    const isOver = (key: string) => read.has(applicationOf(key)) && !open.has(key);
-    for (const [same, draft] of drafts) {
-      if (steps.some((step) => step.kind === "together" && step.same === same)) continue;
-      const left = questions.filter((ask) => ask.same === same);
-      const only = left.find((ask) => goesAlong(ask, set));
-      // One that was put aside is not read, and its words wait for it. So they do for a tick.
-      const over = left.length === 0 && [...draft.seen].every(isOver);
-      if (only !== undefined && ownWords(only) === undefined) sharedDrafts.alone(only, draft);
-      if (only !== undefined || over) sharedDrafts.drop(same);
-    }
-  });
 }
 
 /**
@@ -186,43 +161,62 @@ interface StepsProps extends QuestionsProps {
   readonly again: () => Promise<void>;
 }
 
-/** The questions that count now: those of a row on the page that have no answer yet. */
-function useOpen({ rows, all, shared }: Pick<StepsProps, "rows" | "all" | "shared">) {
+/**
+ * The questions that count now: those of a row on the page that have no answer yet. One that a shared
+ * answer was begun for stays with it, also where an employer that came to wait took its key.
+ */
+function useOpen(
+  { rows, all, shared }: Pick<StepsProps, "rows" | "all" | "shared">,
+  { begunFor }: PersonSet,
+) {
+  const begun = new Map(
+    [...begunFor].flatMap(([same, seen]) => [...seen].map((key) => [key, same])),
+  );
   // While an answer is on its way the page stays as it was, so nothing goes from under the person.
-  const read = shared.sending?.asked ?? all.questions;
+  const asked = shared.sending?.asked ?? all.questions;
   const here = new Set(rows.map(({ id }) => id));
   // One that was put aside has no row, so it is in no step and gets no answer unseen.
-  const listed = read.filter(({ application }) => here.has(application));
+  const listed = asked.filter(({ application }) => here.has(application));
   const withFiles = useWithFiles(listed);
   const questions = listed
     .filter((one) => !shared.over.has(askKey(one)))
-    .map(({ same, ...one }) =>
-      same === undefined || withFiles.has(askKey(one)) ? one : { ...one, same },
-    );
+    .map(({ same: read, ...one }) => {
+      const same = begun.get(askKey(one)) ?? read;
+      return same === undefined || withFiles.has(askKey(one)) ? one : { ...one, same };
+    });
   // The list has an application a moment longer than its last question.
   const done = (id: string) => {
     const own = listed.filter(({ application }) => application === id);
     return own.length > 0 && own.every((one) => shared.over.has(askKey(one)));
   };
   const applications = rows.map(({ id }) => id).filter((id) => all.read.has(id) && !done(id));
-  return { questions, applications };
+  const [aside, open] = [useAside(), new Set(questions.map(askKey))];
+  const isOver = (key: string): boolean => {
+    const application = applicationOf(key);
+    if (!here.has(application)) return !aside(application);
+    return all.read.has(application) && !open.has(key);
+  };
+  return { questions, applications, isOver };
 }
 
 function Steps({ rows, all, again, asked, ask, shared, waiting, ...rest }: StepsProps) {
   const { t } = useTranslation();
-  const known = useSharedDrafts();
+  const set = usePersonSet();
   const part = useRef<HTMLDivElement>(null);
-  const { questions, applications } = useOpen({ rows, all, shared });
+  const { questions, applications, isOver } = useOpen({ rows, all, shared }, set);
   const { round, sending } = shared;
-  const hand = useHand({ applications, questions, set: known.set, asked, ask, round });
+  const hand = useHand({ applications, questions, set, asked, ask, round });
   const { steps, now, move } = hand;
-  useLeftWords(steps, { ...all, questions }, known);
+  useLayoutEffect(() => {
+    if (all.failed || sending !== undefined) return;
+    const along = steps.flatMap((step) => (step.kind === "together" ? step.to.map(askKey) : []));
+    const held = now?.step.kind === "together" ? now.step.same : "";
+    sharedDrafts.settle(isOver, new Set(along), held);
+  });
   useNextCard(part, { id: now?.step.id, round, steps });
   if (now === undefined) return null;
   const { step } = now;
   const row = rows.find(({ id }) => id === step.id);
-  const draft: SharedDraft | undefined =
-    step.kind === "together" ? known.drafts.get(step.same) : undefined;
   return (
     <div ref={part} className="flex flex-col gap-4">
       {all.failed ? <ReadFailed words={t("turn.together.unread")} again={again} /> : null}
@@ -240,7 +234,6 @@ function Steps({ rows, all, again, asked, ask, shared, waiting, ...rest }: Steps
           key={step.id}
           step={step}
           rows={rows}
-          draft={draft}
           seen={now.hand.showed ?? new Set()}
           done={sending?.done}
           retrying={shared.retrying !== undefined}

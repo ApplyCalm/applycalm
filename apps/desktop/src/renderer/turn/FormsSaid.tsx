@@ -5,6 +5,7 @@ import { AppWindow, Bookmark, Check, CircleAlert, type LucideIcon, RotateCcw } f
 import { useTranslation } from "react-i18next";
 import { useFrameData } from "../frame/frame-data.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
+import { useAside } from "./aside.ts";
 import { useName, useNames } from "./form-names.ts";
 import { leadsThere, type Result, type ResultLine, resultLines } from "./form-results.ts";
 import { SaidLine } from "./SaidLine.tsx";
@@ -30,6 +31,7 @@ const LOOKS: Readonly<Record<Result, Look>> = {
   gone: TROUBLE,
   unread: TROUBLE,
   failed: FAILED,
+  aside: FAILED,
 };
 
 const wordsOf = (t: TFunction, result: Result, count: number, names: string): string =>
@@ -42,6 +44,7 @@ const wordsOf = (t: TFunction, result: Result, count: number, names: string): st
     gone: t("turn.said.form.gone", { count, names }),
     unread: t("turn.said.form.unread", { count, names }),
     failed: t("turn.said.form.failed", { name: names }),
+    aside: t("turn.said.form.aside", { name: names }),
   })[result];
 
 export interface FormsSaidProps {
@@ -91,14 +94,19 @@ export function FormsSaid({ forms, shared }: FormsSaidProps) {
   const { t } = useTranslation();
   const { line } = useFrameData();
   const names = useNames(forms.map(({ row }) => row));
-  // One can have come into the line since it was read.
-  const lines = resultLines(forms, (next, application) => followsNow(next, application, line));
+  const aside = useAside();
+  // One can have come into the line since it was read, or been put aside.
+  const lines = resultLines(forms, {
+    next: (after, application) => followsNow(after, application, line),
+    aside,
+  });
   return (
     <>
       {lines.map(({ result, forms: own }) => (
         <SaidLine
           key={askKey(own[0].ask)}
           {...LOOKS[result]}
+          kept={own.map(({ ask }) => askKey(ask)).join(" ")}
           words={wordsOf(t, result, own.length, names(own.map(({ ask }) => ask)))}
         >
           {result === "failed" ? <TryAgain form={own[0]} {...{ forms, shared }} /> : null}

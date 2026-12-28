@@ -32,9 +32,13 @@ void test("forms with one result share a line, and each that failed has its own"
       form("4", { how: "failed" }),
       form("5", kept("goesOn")),
       form("6", { how: "already" }),
+      form("7", { how: "failed" }),
     ],
-    // The first one came into the line since it was read.
-    (next, application) => (application === "1" ? "waits" : next),
+    {
+      // The first one came into the line since it was read, and the last was put aside.
+      next: (after, application) => (application === "1" ? "waits" : after),
+      aside: (application) => application === "7",
+    },
   );
   assert.deepEqual(
     lines.map(({ result, forms }) => [result, forms.map(({ row }) => row.id).join("+")]),
@@ -44,11 +48,12 @@ void test("forms with one result share a line, and each that failed has its own"
       ["failed", "4"],
       ["goesOn", "5"],
       ["already", "6"],
+      ["aside", "7"],
     ],
   );
 });
 
 void test("a form that asks more or took no answer leads to its application", () => {
-  const leads = (["more", "already", "gone", "unread"] as const).every(leadsThere);
+  const leads = (["more", "already", "gone", "unread", "aside"] as const).every(leadsThere);
   assert.ok(leads && !leadsThere("goesOn") && !leadsThere("failed"));
 });

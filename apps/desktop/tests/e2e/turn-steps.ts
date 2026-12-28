@@ -273,7 +273,7 @@ const asksBoth = (folder: string, job: Job, yes: string, no: string) =>
     { question: LICENCE, draft: yes, options: [yes, no] },
   ]);
 
-/** Two forms that ask the same two questions, with drafts that agree on both. */
+/** Three forms that ask the same two questions, with drafts that agree on both. */
 export const seedLicence = (folder: string) =>
   inWorkspace(
     folder,
@@ -281,6 +281,7 @@ export const seedLicence = (folder: string) =>
       return {
         harbour: yield* asksBoth(folder, HARBOUR, "Yes", "No"),
         quarry: yield* asksBoth(folder, QUARRY, "YES", "NO"),
+        paper: yield* asksBoth(folder, PAPER, "Yes", "No"),
       };
     }),
   );
@@ -297,11 +298,11 @@ export const refusesToKeep = (folder: string, application: number, on: boolean) 
       const sql = yield* SqlClient.SqlClient;
       yield* on
         ? sql`
-            CREATE TRIGGER refuses_to_keep BEFORE UPDATE ON agent_runs
+            CREATE TRIGGER ${sql(`refuses_${String(application)}`)} BEFORE UPDATE ON agent_runs
             WHEN NEW.application_id = ${sql.literal(String(application))}
             BEGIN SELECT RAISE(ABORT, 'refused by the test'); END
           `
-        : sql`DROP TRIGGER refuses_to_keep`;
+        : sql`DROP TRIGGER ${sql(`refuses_${String(application)}`)}`;
     }),
   );
 
