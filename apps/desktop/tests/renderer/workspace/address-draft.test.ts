@@ -4,11 +4,13 @@ import { test } from "node:test";
 import {
   answered,
   atAnotherTab,
+  isAnotherTab,
   NEW_FIELD,
   NO_DRAFT,
   opened,
   typed,
   tabMoved,
+  whileAt,
 } from "../../../src/renderer/workspace/address-draft.ts";
 
 const SENT = "https://orchard-lane.example/jobs/7";
@@ -49,26 +51,50 @@ const typing = (field: typeof NEW_FIELD, text: string) => ({
 
 void test("the answer to an address sent says whether it was one, and opens it", () => {
   const field = typing(NEW_FIELD, "orchard");
-  const sent = { stay: field.stay, address: "orchard", moved: false };
+  const sent = { address: "orchard", moved: false };
   assert.deepEqual(answered(field, { ...sent, opens: false }), { ...field, refused: true });
   const opens = answered({ ...field, refused: true }, { ...sent, opens: true });
   assert.deepEqual(opens, { ...field, draft: { typed: "orchard", sent: "orchard" } });
 });
 
-// Next 1050, found by CodeRabbit on #550.
-void test("an answer that comes once the person is at another tab changes nothing there", () => {
-  const sent = { stay: NEW_FIELD.stay, address: SENT, moved: true };
-  const other = atAnotherTab(typing(NEW_FIELD, SENT));
-  assert.deepEqual([other.draft, other.refused], [NO_DRAFT, false], "it starts with none of it");
-  const refused = { ...typing(other, "orchard"), refused: true };
-  assert.equal(answered(refused, { ...sent, opens: true }), refused, "its red line stays");
-  const same = typing(other, SENT);
-  assert.equal(
-    answered(same, { ...sent, opens: true }),
-    same,
-    "the same address typed there stays",
-  );
-  assert.equal(answered(same, { ...sent, opens: false }), same, "it was not refused there");
-  const back = atAnotherTab(other);
-  assert.equal(answered(back, { ...sent, opens: false }), back, "nor once they are back");
+/** The tabs `ids` with the one at `shown` on show. */
+const tabsOf = (ids: readonly number[], shown = 0) => ({
+  tabs: ids.map((id) => ({ id, title: "", address: "", visit: 0 })),
+  shown,
+});
+
+void test("another tab on show, or none any more, is another stay, and the first tab to come is not", () => {
+  assert.equal(isAnotherTab(1, tabsOf([1, 2])), false);
+  assert.equal(isAnotherTab(1, tabsOf([1, 2], 1)), true);
+  // A change of the browser profile takes the tabs away before it brings others.
+  assert.equal(isAnotherTab(1, undefined), true);
+  assert.equal(isAnotherTab(undefined, undefined), false);
+  assert.equal(isAnotherTab(undefined, tabsOf([3])), false, "what they type opens it");
+  assert.equal(isAnotherTab(undefined, tabsOf([3, 4], 1)), true, "the plus brought both");
+});
+
+void test("the next stay starts with nothing typed or refused", () => {
+  const next = atAnotherTab({ ...typing(NEW_FIELD, SENT), refused: true });
+  assert.deepEqual(next, { ...NEW_FIELD, stay: NEW_FIELD.stay + 1 });
+});
+
+// Next 1050, found by CodeRabbit on #550, and the council on the repair of it.
+void test("an answer or a failure is heard only while the person is at the tab it was sent from", async () => {
+  const heard: string[] = [];
+  const hears = {
+    answered: (opens: boolean) => heard.push(`${opens}`),
+    failed: () => heard.push("failed"),
+  };
+  let stay = 1;
+  const now = () => stay;
+  await whileAt(now, Promise.resolve(true), hears);
+  await whileAt(now, Promise.reject(new Error("The window is gone")), hears);
+  assert.deepEqual(heard, ["true", "failed"]);
+  const late = [Promise.withResolvers<boolean>(), Promise.withResolvers<boolean>()] as const;
+  const waits = late.map(({ promise }) => whileAt(now, promise, hears));
+  stay = 2;
+  late[0].resolve(false);
+  late[1].reject(new Error("The window is gone"));
+  await Promise.all(waits);
+  assert.equal(heard.length, 2, "nothing of them reaches the tab they went to");
 });
