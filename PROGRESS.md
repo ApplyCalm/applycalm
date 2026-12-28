@@ -2,14 +2,13 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560), Find jobs on the phone (#561), a window of `desktop:dev` that draws the app again (#562) and an agent picker with a Done button (#563).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560), Find jobs on the phone (#561), a window of `desktop:dev` that draws the app again (#562), an agent picker with a Done button (#563) and read-only boxes that are filled or named (#565).
 
 In work:
 
-- The release run on `main`. It publishes nothing. The first one, of 2026-12-28, has found two old tests so far, which #564 repaired. Next: read the second one and repair what fails there, one pull request at a time.
-- Read-only boxes (`fix/read-only-boxes`): one that opens with the focus is filled, and one that only a calendar fills is named to the person when the agent hands over. After it: pick a day in the calendar a page draws (Next 1193).
+- The release run on `main`. It publishes nothing. The first two runs of 2026-12-28 found three old tests, which #564 and `fix/release-run-2` repair, and GitHub had no Mac for most of the second. Next: start a new run once the last repair is merged, and repair what fails there, one pull request at a time.
 
-After it come the open boxes of the roadmap that need nothing from the owner.
+After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
 Only the owner can do these: ten real applications, the signing certificates, five testers, and the phone app on a real phone.
 
