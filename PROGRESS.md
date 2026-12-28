@@ -7,7 +7,7 @@
 In work:
 
 - The window of `desktop:dev` draws the app again (#562, `fix/dev-window`). It waits for its checks.
-- The agent picker says how it ends (#563, `feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. Next: the council and a design walk.
+- The agent picker says how it ends (#563, `feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. The council and a design walk are reading it.
 After them comes the release run.
 - The empty window of `bun run desktop:dev` (`fix/dev-window`, #562).
 
