@@ -95,16 +95,16 @@ export class FileChecks {
   readonly #running = new Map<string, Promise<unknown>>();
 
   /** Runs `check`, which every `settled` of the same phone and CV waits for from now on. */
-  async during<T>(sent: Sent, check: () => Promise<T>): Promise<T> {
+  during<T>(sent: Sent, check: () => Promise<T>): Promise<T> {
     const name = nameOf(sent);
     const checking = check();
     const all = Promise.allSettled([this.#running.get(name), checking]);
     this.#running.set(name, all);
-    try {
-      return await checking;
-    } finally {
+    // An earlier check can outlast this one, and is still waited for then.
+    void all.finally(() => {
       if (this.#running.get(name) === all) this.#running.delete(name);
-    }
+    });
+    return checking;
   }
 
   /** Ends once no file is checked for that CV. It never fails. */
