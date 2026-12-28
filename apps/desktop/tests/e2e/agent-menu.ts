@@ -37,8 +37,7 @@ export async function pickAgent(page: Page, model: string, pick: Pick = {}) {
 }
 
 /** Picks the person's own Codex on a computer that has none, so no model of it is listed. */
-export const pickCodex = (page: Page, say: Say) =>
-  pickAgent(page, say("settings.providers.modelDefault"), { shows: say("composer.ownCodex") });
+export const pickCodex = (page: Page, say: Say) => pickAgent(page, say("composer.ownCodex"));
 
 /** The row of a provider's page that says whether new applications start with it. */
 export const runsRow = (page: Page) => page.locator("[data-part=provider-detail] [data-part=runs]");

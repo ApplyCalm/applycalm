@@ -2,16 +2,13 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560) and Find jobs on the phone (#561).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560) Find jobs on the phone (#561) and a window of `desktop:dev` that draws the app again (#562).
 
 In work:
 
-- The window of `desktop:dev` draws the app again (#562, `fix/dev-window`). It waits for its checks.
-- The agent picker says how it ends (#563, `feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. The council and a design walk are reading it.
-After them comes the release run.
-- The empty window of `bun run desktop:dev` (`fix/dev-window`, #562).
+- The agent picker says how it ends (#563, `feat/picker-done`), as the owner asked on 2026-12-28: Done, a button that stays in sight, and one row for each model. The council and a design walk have read it, and their points are being fixed. Next: a second round, then the merge.
 
-After it comes the release run. Every feature before it is built.
+After it comes the release run.
 
 Only the owner can do these: ten real applications, the signing certificates, five testers, and the phone app on a real phone.
 

@@ -42,6 +42,7 @@ for (const [language, appearance] of [
           [{ width: 960, height: 640 }, say("composer.ownCodex")],
         ] as const) {
           await setPageSize(page, size);
+          const place = await agentPicker(page).boundingBox();
           await agentPicker(page).click();
           const row = popup.getByRole("option", { name, exact: true });
           await shown(row);
@@ -56,10 +57,18 @@ for (const [language, appearance] of [
             () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
           );
           assert.equal(over, 0);
+          // An account whose models cannot be read has its row in its own tab too.
+          const rail = popup.locator("[data-part=agent-providers]");
+          await rail.getByRole("button", { name: new RegExp(WORK.name) }).click();
+          await shown(popup.getByRole("option", { name: WORK.name, exact: true }));
+          assert.equal(await popup.getByRole("option").count(), 1);
+          await rail.getByRole("button", { name: say("composer.allModels") }).click();
           await row.click();
           await shown(agentPicker(page).getByText(name, { exact: true }));
           await page.screenshot({ path: join(shots, `${language}-${size.width}.png`) });
           await pressDone(page, say);
+          // The page is back where it was, with what stands over the box in sight.
+          assert.equal((await agentPicker(page).boundingBox())?.y, place?.y);
         }
       } finally {
         await app.close();

@@ -57,7 +57,7 @@ export function modelRows(overview: CodexOverview | undefined, model: string | n
  * The change that moves the agent to another account. The model goes back to that account's own, as
  * its catalog may lack this one. Effort and speed stay, and the run drops what the model does not offer.
  */
-export const onAccount = (agent: Agent, account: string | null): Partial<Agent> =>
+export const onAccount = (agent: Pick<Agent, "account">, account: string | null): Partial<Agent> =>
   account === agent.account ? {} : { account, model: null };
 
 /**

@@ -126,7 +126,7 @@ async function retrySearch(
   await page.screenshot({ path: join(shots, language + "-job.png") });
   await picker.click();
   const popup = page.locator("[data-part=agent-popup]");
-  const own = popup.getByRole("option", { name: say("settings.providers.modelDefault") });
+  const own = popup.getByRole("option", { name: say("composer.ownCodex"), exact: true });
   await shown(own);
   await page.screenshot({ path: join(shots, language + "-picker.png") });
   await own.click();

@@ -2,8 +2,11 @@ import { useRef, useState } from "react";
 import type { Agent } from "../../shared/job.ts";
 import type { PickPart } from "./AgentTraits.tsx";
 
+/** An agent whose model is not known yet, as an account just picked takes the one it had before. */
+export type Picked = Omit<Agent, "model"> & { readonly model: string | null | undefined };
+
 /** The setup an agent runs on, as the agent menu lists it (sources.ts). */
-export const sourceOf = (agent: Agent): string =>
+export const sourceOf = (agent: Omit<Agent, "model">): string =>
   agent.account ?? agent.cli ?? (agent.pi ? "pi" : agent.openCode ? "openCode" : "codex");
 
 /** Whether `id` is the person's own Codex or an account they added to it. */
@@ -30,12 +33,12 @@ export function usePickResult(pick: PickPart) {
 }
 
 export function pendingPicks() {
-  const pending: { choice: Agent; accepted: boolean; anyModel: boolean }[] = [];
+  const pending: { choice: Picked; accepted: boolean }[] = [];
   let displayed: Agent | undefined;
-  const matches = ({ choice, anyModel }: (typeof pending)[number]) =>
+  const matches = ({ choice }: (typeof pending)[number]) =>
     displayed !== undefined &&
     sourceOf(choice) === sourceOf(displayed) &&
-    (anyModel || choice.model === displayed.model);
+    (choice.model === undefined || choice.model === displayed.model);
   return {
     latest: () => pending.at(-1)?.choice,
     shown(agent: Agent) {
@@ -44,8 +47,8 @@ export function pendingPicks() {
       if (first?.accepted && matches(first)) pending.shift();
     },
     async save(change: Partial<Agent>, pick: PickPart) {
-      const choice = { account: null, model: null, effort: null, serviceTier: null, ...change };
-      const next = { choice, accepted: false, anyModel: change.model === undefined };
+      const none = { account: null, effort: null, serviceTier: null };
+      const next = { choice: { ...none, ...change, model: change.model }, accepted: false };
       pending.push(next);
       try {
         next.accepted = (await pick(change)) !== false;

@@ -290,11 +290,34 @@ const boxOf = (trigger: HTMLElement | null) =>
 /** The picker's height with its gaps, which holds T3 Code's 346 px of list over a usual foot. */
 const ROOM = 488;
 
-/** Scrolls the page until its box is at the top, where neither side of it has room for the picker. */
-function makeRoom(box: Element | null): void {
-  if (box === null) return;
+/** The larger room over or under a box. */
+function roomBeside(box: Element): number {
   const { top, bottom } = box.getBoundingClientRect();
-  if (Math.max(top, innerHeight - bottom) < ROOM) box.scrollIntoView({ block: "start" });
+  return Math.max(top, innerHeight - bottom);
+}
+
+/** The part of the page that scrolls `box`. */
+function scrollerOf(box: Element): Element | null {
+  const outer = box.parentElement;
+  if (outer === null) return null;
+  const scrolls = ["auto", "scroll"].includes(getComputedStyle(outer).overflowY);
+  return scrolls && outer.scrollHeight > outer.clientHeight ? outer : scrollerOf(outer);
+}
+
+/**
+ * Where neither side of its box has room for the picker, scrolls the page until the box is at its
+ * top, if that gives more. Returns what puts the page back once the picker closes.
+ */
+function makeRoom(box: Element | null): (() => void) | undefined {
+  const page = box === null ? null : scrollerOf(box);
+  if (box === null || page === null) return undefined;
+  const [room, place] = [roomBeside(box), page.scrollTop];
+  if (room >= ROOM) return undefined;
+  const back = () => page.scrollTo({ top: place, behavior: "instant" });
+  box.scrollIntoView({ block: "start", behavior: "instant" });
+  if (roomBeside(box) > room) return back;
+  back();
+  return undefined;
 }
 
 /**
@@ -310,11 +333,13 @@ function PickerPopup({ name, choices, trigger, popupRef }: PopupProps) {
   const attach = useCallback(
     (shown: HTMLDivElement | null) => {
       popupRef.current = shown;
-      if (shown !== null && place === AT_FIELD) makeRoom(boxOf(trigger.current));
+      const back =
+        shown !== null && place === AT_FIELD ? makeRoom(boxOf(trigger.current)) : undefined;
       const letGo = hold(shown);
       return () => {
         popupRef.current = null;
         letGo?.();
+        back?.();
       };
     },
     [hold, popupRef, place, trigger],

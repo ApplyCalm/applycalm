@@ -218,6 +218,8 @@ async function pickSlow(page: Page, say: Say, name: string): Promise<void> {
   await shown(menuOf(page).getByText(say("composer.noEffort")));
   await shown(speedOf(page, say));
   assert.deepEqual(await speedsOutside(page), []);
+  // The row under the pointer gives its star some of the name's room.
+  await page.mouse.move(0, 0);
   assert.deepEqual(await cutItems(page), [LONG_ACCOUNT.name, WIDE, SLOW_SPEED]);
   assert.deepEqual(await cutAtStart(page), []);
   assert.deepEqual(await untoldItems(page), []);

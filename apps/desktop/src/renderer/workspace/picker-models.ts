@@ -9,7 +9,7 @@ import type { CodexView } from "../settings/providers/provider-status.ts";
 import { type Coloured, colourIn } from "../colour-in.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import type { PickChoice, PickPart } from "./AgentTraits.tsx";
-import { isCodexSource, pendingPicks, sourceOf } from "./pending-picks.ts";
+import { isCodexSource, type Picked, pendingPicks, sourceOf } from "./pending-picks.ts";
 import { codexModel, onAccount } from "./agent-pick.ts";
 import { cliChoices, cliNotes, type CliPicker, cliStatus, useCliPicker } from "./cli-picker.ts";
 import { type AccountStatus, useCatalogs } from "./codex-catalogs.ts";
@@ -25,7 +25,7 @@ import { useInMenu } from "./in-menu.ts";
 import { toolInUse } from "./tool-in-use.ts";
 import { addedTo, cliOfSource, entrySource, keyOf, onSetup, setupOf } from "./sources.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
-import { onlyAccount, useGroups } from "./picker-groups.ts";
+import { besideAccounts, onlyAccount, useGroups } from "./picker-groups.ts";
 import { starredGroups } from "./starred-models.ts";
 
 export interface Source {
@@ -93,10 +93,10 @@ function useSources(props: ModelProps, cli: CliPicker): Source[] {
 }
 
 /** With no model picked, the one in use is Codex's own: its row in the list, or else the first. */
-const namesModel = ({ model }: Agent, { value, own }: Item) =>
+const namesModel = ({ model }: Pick<Picked, "model">, { value, own }: Item) =>
   model === null ? value === "" || own === true : value === model;
 
-export const selected = (agent: Agent, item: Item) =>
+export const selected = (agent: Picked, item: Item) =>
   item.source.id === sourceOf(agent) && (item.kind === "account" || namesModel(agent, item));
 
 export function preferred<T extends { readonly id: string }>(
@@ -112,18 +112,19 @@ export function preferred<T extends { readonly id: string }>(
 export function changeFor(
   agent: Agent,
   item: Item,
-  pending?: Agent,
+  pending?: Picked,
   unset = false,
 ): Partial<Agent> | undefined {
-  const latest = pending ?? agent;
+  const latest: Picked = pending ?? agent;
   const account = setupOf(item.source.id);
   if (selected(latest, item)) {
     if (!unset || pending !== undefined) return undefined;
     // Named whole, as the next click compares with this pick before Settings has it.
-    if (item.kind === "account") return { account, model: latest.model };
+    if (item.kind === "account") return { account, model: agent.model };
   }
   if (item.kind === "account" && isCodexSource(sourceOf(latest))) return onAccount(latest, account);
-  const model = item.value || null;
+  // The row of Codex's own model follows Codex, also once Codex runs another one by itself.
+  const model = item.own ? null : item.value || null;
   const setup = onSetup(item.source.id);
   if (item.kind === "pi") return { pi: true, ...setup, model };
   if (item.kind === "openCode") return { openCode: true, ...setup, model };
@@ -140,9 +141,12 @@ function usePending({ agent, none, gone, usual }: ModelProps) {
   const other = usual !== undefined && !sameModel(usual, agent);
   const [pending] = useState(pendingPicks);
   useEffect(() => pending.shown(agent), [agent, pending]);
+  /** Makes the pick, and tells the model the agent then has, or nothing where it was not kept. */
   const change = async (item: Item, pick: PickPart) => {
+    const latest = pending.latest() ?? agent;
     const changed = changeFor(agent, item, pending.latest(), unset || other);
-    return changed ? pending.save(changed, pick) : true;
+    if (changed === undefined) return { model: latest.model };
+    return (await pending.save(changed, pick)) ? { model: changed.model } : undefined;
   };
   return { unset, change };
 }
@@ -183,6 +187,47 @@ function viewStatus(
         : undefined,
     status: cli?.state === "loading" ? cli.state : direct.status,
     cli,
+  };
+}
+
+interface Shown {
+  readonly view: string;
+  readonly current: string;
+  readonly only: string | undefined;
+  readonly sources: readonly Source[];
+  /** The setups that hold a star. */
+  readonly saved: readonly Source[];
+  /** The setups whose Codex accounts a search looks through. */
+  readonly active: readonly Source[];
+}
+
+interface Readings {
+  readonly direct: DirectPicker;
+  readonly statusOf: ReturnType<typeof useCatalogs>["statusOf"];
+  readonly cli: ReturnType<typeof cliStatus>;
+}
+
+/** What the setups in view say, and what those a search looks through say. */
+function statusesOf(shown: Shown, { direct, statusOf, cli }: Readings) {
+  const { view, current, only, sources, saved, active } = shown;
+  const check = view === "all" ? current : view;
+  const visible = view === "favorites" ? saved : sources.filter(({ id }) => id === check);
+  const directStatus = viewStatus(view === "all" ? sources : visible, direct, {
+    ...statusOf(visible),
+    cli,
+  });
+  const searchDirect = viewStatus(sources, direct, statusOf(active));
+  // The only Codex account pushes the models of the provider in use down once it is read. What
+  // else it says waits until the person looks at it.
+  const waits =
+    view === "all" && statusOf(sources.filter(({ id }) => id === only)).codex === "loading";
+  const said = ({ status, codex }: ReturnType<typeof viewStatus>) =>
+    waits ? "loading" : combinedStatus(status, codex);
+  return {
+    directStatus,
+    searchDirect,
+    status: said(directStatus),
+    searchStatus: said(searchDirect),
   };
 }
 
@@ -248,25 +293,23 @@ export function useModelBrowser(
   const active = preferred(sources, current).filter(inUse);
   // The only Codex account has no row of its own, so its models are the way back to it.
   const only = onlyAccount(sources);
-  const reads = sources.filter((source) => inUse(source) || source.id === only);
+  const initial = favorites.entries.length ? "favorites" : "all";
+  const view =
+    tab && ["all", "favorites", ...sources.map(({ id }) => id)].includes(tab) ? tab : initial;
+  const reads = sources.filter((source) => inUse(source) || (view === "all" && source.id === only));
   const { catalogs, statusOf } = useCatalogs(read, preferred(reads, current), open);
   const direct = useDirectPicker(props, open, favorites.entries);
   const choices = (source: Source) => toolRows(source, props, { cli, direct }, favorites.entries);
   const groups = useInMenu(useGroups(props, sources, catalogs, choices), props, favorites.entries);
   const starred = starredGroups(groups.models, favorites);
   const saved = sources.filter(({ id }) => holdsStar(id));
-  const initial = favorites.entries.length ? "favorites" : "all";
-  const view =
-    tab && ["all", "favorites", ...sources.map(({ id }) => id)].includes(tab) ? tab : initial;
-  const { searchGroups, shown } = visibleGroups(groups, { current, only, reads, view });
+  const inView = { current, only, reads, view, everyAccount };
+  const { searchGroups, shown } = visibleGroups(groups, inView);
   const catalog = catalogs[current] ?? "loading";
   const notes = cliNotes(props.agent, cli);
-  const check = view === "all" ? current : view;
-  const visible = view === "favorites" ? saved : sources.filter(({ id }) => id === check);
-  const inView = view === "all" ? sources : visible;
-  const said = withStatus(
-    viewStatus(inView, direct, { ...statusOf(visible), cli: cliStatus(view, cli) }),
-    viewStatus(sources, direct, statusOf(active)),
+  const said = statusesOf(
+    { view, current, only, sources, saved, active },
+    { direct, statusOf, cli: cliStatus(view, cli) },
   );
   const retained = keepFavorites(
     favorites.entries,
@@ -293,17 +336,9 @@ export function useModelBrowser(
   };
 }
 
-type ViewStatus = ReturnType<typeof viewStatus>;
-
-/** What the setups in view say, and what those a search looks through say. */
-const withStatus = (directStatus: ViewStatus, searchDirect: ViewStatus) => ({
-  directStatus,
-  searchDirect,
-  status: combinedStatus(directStatus.status, directStatus.codex),
-  searchStatus: combinedStatus(searchDirect.status, searchDirect.codex),
-});
-
 interface InView {
+  /** Whether the list drops the rows of the accounts, so that each needs one of its own. */
+  readonly everyAccount: boolean;
   readonly current: string;
   /** The only Codex account, whose models show beside those of another provider in use. */
   readonly only: string | undefined;
@@ -313,21 +348,25 @@ interface InView {
 
 function visibleGroups(
   groups: ReturnType<typeof useGroups>,
-  { current, only, reads, view }: InView,
+  { current, only, reads, view, everyAccount }: InView,
 ) {
+  const accounts = everyAccount ? [] : groups.accounts.items;
   const all = [
     groups.accounts,
     ...groups.models
       .filter(({ id }) => id === current || id === only || !isCodexSource(id))
+      .map((group) => besideAccounts(group, accounts))
       .map((group) =>
         group.id === current && isCodexSource(current) ? { ...group, label: groups.label } : group,
       ),
   ];
   const searchGroups = [
     groups.accounts,
-    ...preferred(groups.models, current, view).filter(
-      (group) => reads.some(({ id }) => id === group.id) || !isCodexSource(group.id),
-    ),
+    ...preferred(groups.models, current, view)
+      .filter(
+        ({ id }) => id === only || reads.some((source) => source.id === id) || !isCodexSource(id),
+      )
+      .map((group) => besideAccounts(group, accounts)),
   ];
   return {
     searchGroups,
