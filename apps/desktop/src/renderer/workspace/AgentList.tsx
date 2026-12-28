@@ -34,13 +34,14 @@ interface AgentListProps {
 /**
  * Keeps the picked row in sight: once the list is read, as the models of another provider may stand
  * over it, and as a taller foot takes room from the list. The model's row comes after its account's.
+ * A search leads to its first row instead.
  */
-function usePickedInSight(status: ModelBrowser["status"]) {
+function usePickedInSight(status: ModelBrowser["status"], searching: boolean) {
   const list = useRef<HTMLDivElement>(null);
-  const reading = status === "loading";
+  const waits = status === "loading" || searching;
   useEffect(() => {
     const shown = list.current;
-    if (reading || shown === null) return undefined;
+    if (waits || shown === null) return undefined;
     // It also answers once by itself, when the picker has its place and its height.
     const resized = new ResizeObserver(() => {
       const picked = [...shown.querySelectorAll("[role=option][aria-selected=true]")];
@@ -48,7 +49,7 @@ function usePickedInSight(status: ModelBrowser["status"]) {
     });
     resized.observe(shown);
     return () => resized.disconnect();
-  }, [reading]);
+  }, [waits]);
   return list;
 }
 
@@ -295,7 +296,7 @@ export function AgentList(props: AgentListProps) {
     props.searchRef,
   );
   const pick = usePick(props);
-  const rows = usePickedInSight(browser.status);
+  const rows = usePickedInSight(browser.status, list.searching);
   const select = (id: string) => {
     browser.browse(id);
     props.search.setQuery("");
