@@ -97,7 +97,7 @@ void test("a new job of another shape under a known one on top is read on from",
   assert.deepEqual([found.found, found.goesOn, seen.shown], [1, "end", 1]);
 });
 
-void test("each list opens in the browser profile it was read in", async () => {
+void test("each list is handed on with the browser profile it was read in", async () => {
   const { flow, look, again, seen, search } = await searched(
     { [LIST]: [1], [ORCHARD]: [1] },
     { profiles: { [LIST]: "work", [ORCHARD]: "home" }, turns: [NOTHING, NOTHING] },

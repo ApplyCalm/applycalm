@@ -164,7 +164,23 @@ void test("a page says why it was not read, until it is", () =>
 const pressedAt = (at: number) => new Date(NOW + at * MINUTE).toISOString();
 const again = (at: number) => ({ at: 1, of: 1, from: pressedAt(at), begins: true });
 const beforeNow = async (folder: string, search: number, row = 1) =>
-  [...(await inStore(folder, beforeOn(search, row)))].map((address) => address.split("/").at(-1));
+  [...(await inStore(folder, beforeOn(search, row, pressedAt(60))))].map((address) =>
+    address.split("/").at(-1),
+  );
+
+void test("for a list no look read to its end yet, only what the search had at the press is from before", () =>
+  inFolder(async (folder) => {
+    const search = await inStore(folder, addLook("Maps", ["Maps"]));
+    await reads(folder, search, [1]);
+    // One read before anyone noted when.
+    const second = { address: "https://orchard.example.com/jobs", title: "Orchard", why: "" };
+    await inStore(folder, keepPages(search, [second]));
+    await reads(folder, search, [2], { at: 2, ends: "seen", again: again(1) });
+    assert.deepEqual(
+      [...(await inStore(folder, beforeOn(search, 2, pressedAt(1))))],
+      [jobAt(1).address],
+    );
+  }));
 
 void test("jobs of a look again that stopped early are not from before to the next one", () =>
   inFolder(async (folder) => {
@@ -246,4 +262,27 @@ void test("a page taken off a search leaves the jobs it gave", () =>
     await inStore(folder, dropPage(search, 1));
     const { pages, jobs } = await lookNow(folder, search);
     assert.deepEqual([pages.length, jobs.length], [0, 1]);
+  }));
+
+void test("a page taken off after a look again is none of the pages that look had", () =>
+  inFolder(async (folder) => {
+    const search = await inStore(folder, addLook("Maps", ["Maps"]));
+    const second = "https://orchard.example.com/jobs";
+    const unread = { address: "https://saffron.example.com/jobs", title: "Saffron", why: "" };
+    await reads(folder, search, [1]);
+    await reads(folder, search, [2], { address: second });
+    await inStore(folder, keepPages(search, [unread]));
+    const both = { of: 2, from: pressedAt(1) };
+    await reads(folder, search, [1], { at: 1, again: { ...both, at: 1, begins: true } });
+    await reads(folder, search, [2], {
+      address: second,
+      at: 1,
+      again: { ...both, at: 2, begins: false },
+    });
+    const countNow = async () => (await lookNow(folder, search)).againOf;
+    // The look had none that nobody read.
+    await inStore(folder, dropPage(search, 3));
+    assert.equal(await countNow(), 2);
+    await inStore(folder, dropPage(search, 2));
+    assert.equal(await countNow(), 1);
   }));

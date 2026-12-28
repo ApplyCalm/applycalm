@@ -12,16 +12,18 @@ import {
   noteTrouble,
   pagesAgain,
 } from "@applycalm/core/look-again";
-import { asksSignIn, type PageTrouble } from "@applycalm/core/look-pages";
+import type { PageTrouble } from "@applycalm/core/look-pages";
 import { siteAgreed } from "@applycalm/core/look-sites";
 import type { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
 import type { FindFlowOptions } from "./find-flow.ts";
 import { followsFrom, type HereRead, type PageHere, readHere, refused } from "./find-here.ts";
+import type { PageHold } from "./find-hold.ts";
 import type { listedPages } from "./find-listed.ts";
-import type { Left, ListBehind, NotOpened } from "./find-open.ts";
+import type { Left, ListBehind, ListIn, NotOpened } from "./find-open.ts";
+import type { OpenPage } from "./find-page.ts";
 import { readsList } from "./find-reads.ts";
-import type { signIns } from "./find-sign-in.ts";
+import { leadsToSignIn, type signIns } from "./find-sign-in.ts";
 import type { Rest } from "./find-steps.ts";
 import { watched } from "./find-watch.ts";
 
@@ -32,7 +34,7 @@ type PageAgain = Look["pages"][number];
 /** The pages of one press. */
 interface Round {
   readonly search: number;
-  /** Which of them comes next, from 1 on, and how many there are. */
+  /** Which of them is read, from 1 on, and how many there are. */
   readonly at: number;
   readonly of: number;
   /** When the person pressed. */
@@ -44,9 +46,13 @@ interface Round {
   /** Those left after it. */
   readonly rest: readonly PageAgain[];
   /** The tab opened for the page before it, which goes as the next one opens. */
-  readonly last?: Pick<ListBehind, "tab" | "closes"> | undefined;
-  /** Every address the jobs of the search were met at before the press. */
-  readonly had: ReadonlySet<string>;
+  readonly last: LastTab;
+}
+
+/** With no `took`, nobody can tell a move of the person's there from one of the page's own. */
+interface LastTab extends Pick<ListBehind, "tab" | "closes"> {
+  /** How the person took it, if they did. */
+  readonly took: (() => Left | undefined) | undefined;
 }
 
 /** What to note of a page that was not read, or nothing where the press itself ended. */
@@ -71,24 +77,33 @@ type Unread =
 
 /** Notes on the row of page `id` why it was not read, so the person can see to it. */
 async function notesUnread(
-  { workspace, changed }: Pick<FindFlowOptions, "workspace" | "changed">,
+  { options: { workspace, changed }, passwords }: Pick<AgainOptions, "options" | "passwords">,
   search: number,
   { id, came }: { readonly id: number; readonly came: Unread },
 ): Promise<void> {
-  if (came.kind === "signIn") await workspace(asksSignIn(search, id));
-  else {
-    const trouble: PageTrouble | undefined = came.kind === "ask" ? "needsYes" : TROUBLE[came.why];
-    if (trouble !== undefined) await workspace(noteTrouble(search, id, trouble));
-  }
+  // The tab it asks in is that page's, once the person has signed in there.
+  if (came.kind === "signIn")
+    return passwords.notes({ search: String(search), page: String(id) }, came.page);
+  const trouble: PageTrouble | undefined = came.kind === "ask" ? "needsYes" : TROUBLE[came.why];
+  if (trouble !== undefined) await workspace(noteTrouble(search, id, trouble));
   changed();
+}
+
+/** What a page is that `hold` has the tab of, once it went on by itself to another address. */
+async function wentOn(page: OpenPage, hold: Pick<PageHold, "stands">, stop: AbortSignal) {
+  if (await leadsToSignIn(page, { hold, stop })) return { kind: "signIn", page } as const;
+  if (stop.aborted) return refused("cancelled");
+  return refused(hold.stands() ? "unreadable" : "away");
 }
 
 type Workspace = Pick<FindFlowOptions, "workspace">;
 
-/** Whether the pages left are not looked at: the person has the browser, or the press its jobs. */
-async function isOver({ workspace }: Workspace, { search, counted }: Round): Promise<boolean> {
-  const { found, goesOn } = await workspace(lookOf(search));
-  return found - counted >= JOBS_MAX || goesOn === "taken" || goesOn === "away";
+const lastOf = ({ left, ...tab }: ListBehind): LastTab => ({ ...tab, took: left });
+
+/** How the person took the list read last, if they did. A page may also go on by itself. */
+function tookLast({ goesOn }: Look, { took }: LastTab): Left | undefined {
+  if (goesOn === "taken" || (goesOn === "away" && took === undefined)) return goesOn;
+  return took?.();
 }
 
 /** Whether the look read a page, and each it read down to jobs from before or to its end. */
@@ -136,16 +151,20 @@ async function opensNext(
     return { came: { kind: "ask", site, title, address } };
   }
   const profile = next.profile ?? (await workspace(lookOf(search))).profile;
-  const opened = await openBehind(to, profile, { stop, after: last?.tab });
+  const opened = await openBehind(to, profile, { stop, after: last.tab });
   if (typeof opened === "string")
     return stop.aborted ? "stopped" : { came: { kind: "refused", why: opened } };
   if (!("hold" in opened)) return { took: opened.left };
-  last?.closes().catch(failed);
+  last.closes().catch(failed);
   const { hold, page } = opened;
   const row = { search: String(search), page: String(next.id) };
   const ask = { ...row, wishes: [], agreed: null, more: false, again: true, skip: [] };
   try {
-    const came = await readHere({ ...options, page: () => page }, ask, { hold, stop });
+    const reads = () => readHere({ ...options, page: () => page }, ask, { hold, stop });
+    const read = hold.stands() ? await reads() : refused("away");
+    const isGone = read.kind === "refused" && read.why === "away";
+    const stays = { stands: () => opened.left() === undefined };
+    const came = isGone ? await wentOn(page, stays, stop) : read;
     const left = opened.left();
     if (came.kind === "read" && !stop.aborted && left === undefined) return { read: came, opened };
     if (came.kind === "read") came.watch.end();
@@ -154,19 +173,24 @@ async function opensNext(
       return "stopped";
     }
     if (left !== undefined || came.kind === "read") return { took: left ?? "away" };
-    return came.kind === "refused" && came.why === "away" ? { took: "away" } : { came, opened };
+    return { came, opened };
   } finally {
     hold.end();
   }
 }
 
+/** The pages of `rest` the search still has, as the person may take one off while a look waits. */
+const stillIn = ({ pages }: Look, rest: readonly PageAgain[]): readonly PageAgain[] =>
+  rest.filter(({ id }) => pages.some((page) => page.id === id));
+
 /** The steps of a look again: what it gives reads the page that is open, and then opens the rest. */
-function looksAgain(options: FindFlowOptions, judges: Rest) {
+function looksAgain({ options, passwords, judges }: Omit<AgainOptions, "listed">) {
   const { workspace, changed } = options;
   /** Reads the list of the page `id`, and goes on with the next one. */
   const reads = async (round: Round, id: number, { page, read, watch }: HereRead) => {
-    const { search, at, of, from, begins, had, counted } = round;
-    const before = await workspace(beforeOn(search, id));
+    const { search, at, of, from, begins, counted } = round;
+    const before = await workspace(beforeOn(search, id, from));
+    const had = await workspace(addressesBy(search, null));
     const { address, title } = read;
     const again = { at, of, from, begins };
     await workspace(beginRead(search, { address, title, profile: page.profile, row: id, again }));
@@ -176,28 +200,40 @@ function looksAgain(options: FindFlowOptions, judges: Rest) {
     const follow = followsFrom(options, page.stays(watch));
     const list = { read, later: false, known: false, follow };
     const known = { before, had, fresh: found - counted, noList };
-    const next = goesOn({ ...round, at: at + 1, begins: false });
+    const next = goesOn({ ...round, begins: false });
     return readsList(options, search, { ...list, again: known }, next);
   };
   const goesOn =
-    ({ rest: [next, ...rest], ...round }: Round): Rest =>
+    (round: Round): Rest =>
     async (how) => {
-      const { search, at, last } = round;
+      const { search, last, counted } = round;
+      const look = await workspace(lookOf(search));
+      const [next, ...rest] = stillIn(look, round.rest);
       const end = finishes(options, search, judges);
-      if (next === undefined || (await isOver(options, { ...round, rest }))) return end(how);
+      if (next === undefined || look.found - counted >= JOBS_MAX) return end(how);
+      const leaves = async (took: Left) => {
+        await workspace(leavesAgain(search, took));
+        changed();
+        return end(how);
+      };
+      const took = tookLast(look, last);
+      if (took !== undefined) return leaves(took);
+      const at = look.pages.filter(({ inLook }) => inLook).length + 1;
       await workspace(nextAgain(search, at));
       changed();
       const came = await opensNext(options, { search, last }, { next, stop: how.stop });
       if (came === "stopped") return { stage: "stopped" };
-      if ("took" in came) {
-        await workspace(leavesAgain(search, came.took));
-        changed();
-        return end(how);
-      }
-      const now = { ...round, rest, last: came.opened ?? last };
+      if ("took" in came) return leaves(came.took);
+      const now = {
+        ...round,
+        at,
+        of: look.againOf ?? round.of,
+        rest,
+        last: came.opened ? lastOf(came.opened) : last,
+      };
       if ("read" in came) return (await reads(now, next.id, came.read))(how);
-      await notesUnread(options, search, { id: next.id, came: came.came });
-      return goesOn({ ...now, at: at + 1 })(how);
+      await notesUnread({ options, passwords }, search, { id: next.id, came: came.came });
+      return goesOn(now)(how);
     };
   return reads;
 }
@@ -222,7 +258,11 @@ interface ToLookAt extends Pick<Round, "of" | "from" | "begins" | "counted"> {
 }
 
 /** Every page of the search: the one whose card `ask` answers first, and none it said no to. */
-async function toLookAt({ workspace }: Workspace, look: Look, ask: LookHere): Promise<ToLookAt> {
+async function toLookAt(
+  { workspace, changed }: Pick<FindFlowOptions, "workspace" | "changed">,
+  look: Look,
+  ask: LookHere,
+): Promise<ToLookAt> {
   const { againAt, againOf, againFrom, found, id } = look;
   const alone = ask.again ? undefined : missedPage(look, ask);
   if (alone !== undefined && againFrom !== null) {
@@ -231,6 +271,7 @@ async function toLookAt({ workspace }: Workspace, look: Look, ask: LookHere): Pr
   }
   const from = new Date().toISOString();
   for (const no of ask.skip) await workspace(noteTrouble(id, Number(no), "needsYes"));
+  if (ask.skip.length > 0) changed();
   const all = await workspace(pagesAgain(id));
   const left = all.filter((each) => !ask.skip.includes(String(each.id)));
   const named = left.filter((each) => String(each.id) === ask.page);
@@ -246,38 +287,59 @@ interface AgainOptions {
   readonly judges: Rest;
 }
 
+/** Opens the page `ask` names and reads it, and gives the tab it is in where that tells its use. */
+async function opensFirst(
+  { options, listed }: Pick<AgainOptions, "options" | "listed">,
+  ask: LookHere,
+  stop: AbortSignal,
+) {
+  const on: { list?: ListIn | undefined } = {};
+  const read = await listed.reads(ask, stop, (opened) => {
+    const list = opened?.hold.list;
+    // They may have used the page before they said yes for it, as to close its question on cookies.
+    const isTheirs = ask.agreed !== null && list?.left() !== undefined;
+    on.list = isTheirs ? undefined : list;
+    return readHere(options, ask, opened);
+  });
+  const { list } = on;
+  const page = options.page();
+  const isGone = read.kind === "refused" && read.why === "away";
+  if (!isGone || list === undefined || page?.tabId !== list.tab) return { page: read, list };
+  const stands = () => list.left() === undefined && options.page()?.tabId === list.tab;
+  return { page: await wentOn(page, { stands }, stop), list };
+}
+
 /**
  * Opens the first list of the search that can be read, and gives what is left to do from there on.
  * Where a site needs the person's yes, that is its card, as for any other press.
  */
 export async function beginsAgain(
-  { options, listed, passwords, judges }: AgainOptions,
+  { listed, ...parts }: AgainOptions,
   ask: LookHere,
   stop: AbortSignal,
 ): Promise<LookStarted | { readonly kind: "begins"; readonly rest: Rest }> {
+  const { options } = parts;
   const { workspace, changed } = options;
   const search = Number(ask.search);
-  const had = await workspace(addressesBy(search, null));
   const { pages, first, ...round } = await toLookAt(options, await workspace(lookOf(search)), ask);
   let unread: LookStarted = refused("cancelled");
   for (const [at, { id }] of pages.entries()) {
     // Their yes is for the page of its card, and says nothing of the next one.
     const agreed = ask.page === String(id) ? ask.agreed : null;
     const one = { ...ask, page: String(id), again: true, agreed };
-    const page = await listed.reads(one, stop, (opened) => readHere(options, one, opened));
+    const { page, list } = await opensFirst({ options, listed }, one, stop);
     if (page.kind === "ask") return { ...page, page: one.page };
     if (page.kind === "read") {
       // Its tab stays, and the next list comes on show in its place.
-      const last = { tab: page.page.tabId, closes: () => Promise.resolve() };
+      const last = { tab: page.page.tabId, took: list?.left, closes: () => Promise.resolve() };
       const rest = pages.slice(at + 1);
-      const reads = looksAgain(options, judges);
-      const begins = () => reads({ ...round, search, at: first + at, had, last, rest }, id, page);
+      const reads = looksAgain(parts);
+      const begins = () => reads({ ...round, search, at: first + at, last, rest }, id, page);
       return { kind: "begins", rest: await watched(page.watch, begins) };
     }
     unread = refused(page.kind === "signIn" ? "signIn" : page.why);
-    if (page.kind === "signIn") await passwords.notes(one, page.page);
-    else if (page.why === "away" || page.why === "cancelled") return unread;
-    else await notesUnread(options, search, { id, came: page });
+    if (page.kind === "refused" && (page.why === "away" || page.why === "cancelled")) return unread;
+    await notesUnread(parts, search, { id, came: page });
   }
   if (pages.length === 0 || !round.begins) return unread;
   // The list says why of each, with what the person can do.

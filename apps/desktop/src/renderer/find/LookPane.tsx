@@ -12,7 +12,7 @@ import { useSeesLook } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
 import { SearchWaits } from "../turn/WaitingLinks.tsx";
 import type { SettingsState } from "../use-settings.ts";
-import { FindHereContext } from "./find-here.ts";
+import { coversList, FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
 import { answersTo, foundList, type FoundList, newIn } from "./found-list.ts";
 import { FoundPages } from "./FoundPages.tsx";
@@ -258,7 +258,7 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
   // A press on Look again brought them here, and what waited is still new beside what it finds. The
   // card of a site stands over the list.
   const here = use(FindHereContext);
-  useSeesLook(look, here?.again !== look.id && here?.asks === undefined);
+  useSeesLook(look, here?.again !== look.id && !coversList(here?.asks, look.id));
   const actions = useLookActions(look, list.unjudged);
   const { jobs, chosen, gone, tick, made, setMade, began } = useChosen(look, list);
   // The jobs as the person pressed, so one that gets its application meanwhile stays in the question.

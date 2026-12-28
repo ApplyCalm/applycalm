@@ -18,14 +18,17 @@ const KINDS = new Set(
 // The note that a job is open to every gender, as "(m/w/d)", which some sites leave out.
 const FOR_ALL = /[([]\s*\p{L}(?:\s*[/|*]\s*(?:\p{L}|div))+\s*[)\]]/giu;
 
-/** The words of `text`, as "C++" and "C#" are two of them, without the marks over a letter. */
-const wordsOf = (text: string): readonly string[] =>
+/** `text` in small letters without the marks over them, as one site writes "Zurich" for "Zürich". */
+const plain = (text: string): string =>
   text
-    .normalize("NFKC")
+    .normalize("NFKD")
     .toLowerCase()
     .replaceAll(FOR_ALL, " ")
-    .replaceAll(/\p{M}|ـ/gu, "")
-    .match(/[\p{L}\p{N}+#]+/gu) ?? [];
+    .replaceAll(/\p{M}|ـ/gu, "");
+
+// "C++" and "C#" are two words.
+const WORD = /[\p{L}\p{N}+#]+/gu;
+const wordsOf = (text: string): readonly string[] => plain(text).match(WORD) ?? [];
 
 function companyOf(text: string): readonly string[] {
   const words = wordsOf(text);
@@ -45,14 +48,23 @@ export function nameOf({
   return role.length === 0 || by.length === 0 ? undefined : `${role.join(" ")}\n${by.join(" ")}`;
 }
 
+// A mark that ends a place's name. A dash or an apostrophe between two letters stands inside one, as
+// in "Stratford-upon-Avon" and "King's Lynn".
+const NAME_ENDS = /^(?:\s+[\p{P}\p{S}]|[^\s\p{L}\p{N}'’‐-])/u;
+
 /**
- * Whether one place is the other with more said of it, as "Berlin" and "Berlin, Germany" are. One
- * that nobody says proves nothing.
+ * Whether one place is the other with more said of it, as "Berlin" and "Berlin, Germany" are. With no
+ * mark after the name it is another place, as "London Bridge" is not "London". One that nobody says
+ * proves nothing.
  */
 export function samePlace(one: string, other: string): boolean {
-  const [short, long] = [wordsOf(one), wordsOf(other)].toSorted((a, b) => a.length - b.length);
+  const [short, long] = [one, other].toSorted((a, b) => wordsOf(a).length - wordsOf(b).length);
   if (short === undefined || long === undefined) return false;
-  return short.length > 0 && begins(short, long);
+  const [words, longer] = [wordsOf(short), wordsOf(long)];
+  if (words.length === 0 || !begins(words, longer)) return false;
+  if (words.length === longer.length) return true;
+  const last = [...plain(long).matchAll(WORD)][words.length - 1];
+  return last !== undefined && NAME_ENDS.test(plain(long).slice(last.index + last[0].length));
 }
 
 export function sameJob(one: NamedJob, other: NamedJob): boolean {

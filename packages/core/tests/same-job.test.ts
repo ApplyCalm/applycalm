@@ -18,6 +18,28 @@ void test("two sites write one job in their own way", () => {
   assert.ok(sameJob(arabic, { ...arabic, title: "مهندس واجهات", place: "القاهرة" }));
 });
 
+const at = (one: string, other: string) =>
+  sameJob({ ...JOB, place: one }, { ...JOB, place: other });
+
+void test("one place with more said of it has a mark after its name, or is another place", () => {
+  for (const more of ["Berlin (Remote)", "Berlin - Mitte", "Berlin/Germany", "Berlin | Hybrid"])
+    assert.ok(at("Berlin", more) && at(more, "Berlin"), more);
+  for (const [one, other] of [
+    ["London", "London Bridge"],
+    ["York", "York Harbor"],
+    ["King", "King's Lynn"],
+    ["Stratford", "Stratford-upon-Avon, UK"],
+  ] as const)
+    assert.ok(!at(one, other) && !at(other, one), other);
+  assert.ok(at("New York", "New-York, NY"));
+});
+
+void test("a letter with a mark over it is that letter, as some sites leave the mark out", () => {
+  const other = { title: "Frontend Engineer", company: "Kestrel Maps", place: "Zurich" };
+  assert.ok(sameJob({ ...JOB, place: "Zürich, Schweiz" }, other));
+  assert.ok(sameJob({ ...other, company: "Café Kestrel" }, { ...other, company: "Cafe Kestrel" }));
+});
+
 void test("a job that differs in its title, company or place is another one", () => {
   for (const other of [
     { ...JOB, title: "Senior Frontend Engineer" },

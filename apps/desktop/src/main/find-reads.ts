@@ -40,7 +40,10 @@ export interface ToRead {
 export interface Again {
   /** The addresses of the jobs from before for this list, where its reading ends. */
   readonly before: ReadonlySet<string>;
-  /** Those of every job the search had as the person pressed, some of it from a look cut short. */
+  /**
+   * Those of every job the search had as this list began: from a look cut short, and from the lists
+   * this press read before it, which may share a part with it.
+   */
   readonly had: ReadonlySet<string>;
   /** How many new jobs the pages before this one gave. */
   readonly fresh: number;
@@ -106,6 +109,8 @@ interface Kept {
   readonly left: number;
   /** Whether the agent gave all it may, which is a press's share. */
   readonly full: boolean;
+  /** Whether some were left out for want of room, though those taken may have been no new jobs. */
+  readonly cutOff: boolean;
 }
 
 const addressesOf = (jobs: readonly { readonly address: string }[]) =>
@@ -145,7 +150,8 @@ async function readsPage(
   const kept = { ...found, questions: asks, jobs, onPage, leftOnPage, later: at.later, room };
   // Also with none to list, as the page may have jobs with no link of their own.
   at.fresh += await workspace(keepRead(search, kept));
-  return none ? { over: "noList" } : { fresh: taken.size, left: leftOnPage, full };
+  if (none) return { over: "noList" };
+  return { fresh: taken.size, left: leftOnPage, full, cutOff: beyond > 0 };
 }
 
 /** The list as it goes on, until `stop` aborts. */
@@ -189,15 +195,15 @@ function endsThere(at: Stand): ListGoesOn | undefined {
     at.passed += 1;
     return at.passed > KNOWN_MAX ? "more" : undefined;
   }
-  // A look cut short had them, and what comes after them was not read yet.
+  // A look cut short had them, or a list read before this one, and what comes after was not read.
   if (at.again !== undefined && !at.brought.isDisjointFrom(at.again.had)) return undefined;
   return at.came === "next page" && !at.now.page.had ? "empty" : "end";
 }
 
 /** Whether the last job the page shows is one from before the press, as lists begin with the newest. */
-function meetsSeen({ now: { page }, before = new Set(), found }: Stand): boolean {
+function meetsSeen({ now: { page }, before = new Set(), found, again }: Stand): boolean {
   // A new job may have an address of another shape than those before it.
-  const jobs = page.jobLinks(before.union(found));
+  const jobs = page.jobLinks(before.union(found).union(again?.had ?? new Set()));
   let last: string | undefined;
   for (let link = 1, to = page.address(link); to !== undefined; to = page.address(++link))
     if (jobs.has(to)) last = to;
@@ -213,6 +219,7 @@ async function comesNext(
 ): Promise<ListNext> {
   const { ahead, stop } = goesOn;
   if (kept !== undefined) {
+    if (kept.cutOff) return { ends: "more" };
     const hasThem = HAS_ITS_JOBS(at, kept);
     if (hasThem && (kept.left > 0 || ahead === undefined)) return { ends: "more" };
     const had = allAddresses((await options.workspace(lookOf(search))).jobs);

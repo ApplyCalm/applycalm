@@ -25,6 +25,10 @@ export interface AsksSite extends Omit<Asks, "kind"> {
   readonly onNo: () => void;
 }
 
+/** Whether the card of a site stands over the list of the search `id`, and not over another one. */
+export const coversList = (asks: Pick<AsksSite, "search"> | undefined, id: string): boolean =>
+  asks !== undefined && (asks.search === undefined || asks.search === id);
+
 export interface FindHere {
   /** Reads the page on show into the open search, or into a new one. */
   readonly press: () => void;

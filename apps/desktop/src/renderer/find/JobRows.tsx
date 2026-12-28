@@ -220,13 +220,14 @@ function Sites({ job, actions }: JobPartProps) {
 /** That the person said no, with the way to take it back. */
 function SaidNo({ job, actions }: JobPartProps) {
   const { t } = useTranslation();
-  if (!job.no || job.application !== null) return null;
+  if (!job.no) return null;
   return (
     <p className="flex items-center gap-2 text-small text-ink-muted">
       <span>{t("findAgain.saidNo")}</span>
       <Button
         size="small"
         icon={Undo2}
+        pointing
         aria-label={t("findAgain.undoNamed", { title: isolated(job.title) })}
         onClick={() => actions.sayNo(job.id, false)}
       >
