@@ -1,16 +1,18 @@
-// The list of followed employers' jobs: its Look again, which asks whose new jobs to compare, and the
-// line that says how many wait.
+// The list of followed employers' jobs: its press for more, which asks whose new jobs to compare, and
+// the line that says how many wait.
 import { Button } from "@applycalm/ui";
 import { Scale } from "lucide-react";
-import { type ReactNode, use, useCallback, useEffect, useState } from "react";
+import { type ReactNode, use, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, lookWorks } from "../../shared/find-jobs.ts";
 import type { StartsWith } from "../../shared/shown-agent.ts";
 import { useFollowed } from "../employers/use-followed.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { asksAnew, FindHereContext } from "./find-here.ts";
 import { asksWhose, FollowedAskContext, waitingJobs } from "./followed-ask.ts";
 import { FollowedDialog } from "./FollowedDialog.tsx";
+import { canLookAgain } from "./page-list.ts";
 
 interface FollowedAskProps {
   readonly look: Look;
@@ -22,18 +24,35 @@ interface FollowedAskProps {
 
 /** Gives the parts of a list the question about followed employers, where the list is theirs. */
 export function FollowedAsk({ look, agent, cover, children }: FollowedAskProps) {
-  const [open, setOpen] = useState(false);
-  const ask = useCallback(() => setOpen(true), []);
-  const asks = asksWhose(look, waitingJobs(useFollowed().followed));
+  const [pressed, setPressed] = useState(false);
+  const here = use(FindHereContext);
+  const changed = look.follows && asksAnew(here?.refusal);
+  const isOpen = pressed || changed;
+  const pages = canLookAgain(look);
+  const asks = asksWhose({ follows: look.follows, pages }, waitingJobs(useFollowed().followed));
+  const question = useMemo(
+    () => (asks ? { pages, open: () => setPressed(true) } : undefined),
+    [asks, pages],
+  );
   useEffect(() => {
-    if (!open) return undefined;
+    if (!isOpen) return undefined;
     cover(true);
     return () => cover(false);
-  }, [open, cover]);
+  }, [isOpen, cover]);
   return (
-    <FollowedAskContext value={asks ? ask : undefined}>
+    <FollowedAskContext value={question}>
       {children}
-      {open ? <FollowedDialog look={look} agent={agent} onClose={() => setOpen(false)} /> : null}
+      {isOpen ? (
+        <FollowedDialog
+          list={{ id: look.id, pages }}
+          agent={agent}
+          changed={changed}
+          onClose={() => {
+            setPressed(false);
+            if (changed) here?.dismiss();
+          }}
+        />
+      ) : null}
     </FollowedAskContext>
   );
 }
@@ -42,16 +61,16 @@ export function FollowedAsk({ look, agent, cover, children }: FollowedAskProps) 
 export function FollowedWait({ look }: { readonly look: Look }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const ask = use(FollowedAskContext);
+  const question = use(FollowedAskContext);
   const waiting = waitingJobs(useFollowed().followed);
-  if (ask === undefined || waiting === 0 || lookWorks(look)) return null;
+  if (question === undefined || waiting === 0 || lookWorks(look)) return null;
   return (
     <div data-part="followed-wait" className="flex items-start justify-between gap-3">
       {/* Words of two lines begin level with the button beside them. */}
       <p role="status" className="min-w-0 py-1.5 text-small wrap-anywhere">
         {t("findFollowed.wait", { count: waiting, n: count(waiting, locale) })}
       </p>
-      <Button size="small" icon={Scale} aria-haspopup="dialog" onClick={ask}>
+      <Button size="small" icon={Scale} aria-haspopup="dialog" onClick={question.open}>
         {t("findFollowed.press")}
       </Button>
     </div>

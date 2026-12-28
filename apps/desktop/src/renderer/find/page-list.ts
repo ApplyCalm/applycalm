@@ -10,6 +10,16 @@ const waitsIn = ({ signIn, trouble }: ListedPage): boolean => signIn || trouble 
 export const lookedAgain = ({ stage, againOf }: Pick<Look, "stage" | "againOf">): boolean =>
   stage === "done" && againOf !== null;
 
+/** Whether a list's last work compared new jobs of followed employers, with no page looked at. */
+export const comparedTheirs = ({
+  follows,
+  stage,
+  againOf,
+  goesOn,
+  searched,
+}: Pick<Look, "follows" | "stage" | "againOf" | "goesOn" | "searched">): boolean =>
+  follows && stage === "done" && againOf === null && goesOn === null && !searched;
+
 /** What came of the pages of the last look again. */
 export function roundOf({ pages, againOf }: Pick<Look, "pages" | "againOf">) {
   const met = pages.filter(({ inLook }) => inLook);
@@ -69,13 +79,14 @@ interface Gave {
   readonly count: number;
 }
 
-type Read = Pick<Look, "pages" | "searched" | "found" | "againOf" | "stage">;
+type Read = Pick<Look, "pages" | "searched" | "found" | "againOf" | "stage" | "follows" | "goesOn">;
 
 /** The new jobs of the listed page read last, or undefined when it gave none. */
 export function gaveJobs(look: Read): Gave | undefined {
   const { pages, searched, found, againOf } = look;
   const last = showsPages(look) ? pages.find((page) => page.last) : undefined;
-  // A look again says how many its pages gave together.
+  // A look again says how many its pages gave together, and jobs of employers are from no page.
   if (last === undefined || searched || found === 0 || againOf !== null) return undefined;
+  if (comparedTheirs(look)) return undefined;
   return { title: last.title, count: found };
 }

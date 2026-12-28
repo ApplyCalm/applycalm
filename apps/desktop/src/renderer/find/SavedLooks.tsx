@@ -24,7 +24,7 @@ import { useLocale } from "../i18n.ts";
 import { whenWords } from "../when-words.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
-import { waitingJobs } from "./followed-ask.ts";
+import { asksWhose, type TheirList, waitingJobs } from "./followed-ask.ts";
 import { FollowedDialog } from "./FollowedDialog.tsx";
 import { Turning } from "./Turning.tsx";
 import { useLooks } from "./use-looks.ts";
@@ -49,7 +49,7 @@ function Row({ href, name, about, end, button }: RowProps) {
           <span dir="auto" className="text-body font-medium wrap-anywhere">
             {name}
           </span>
-          <span className="text-small text-ink-muted">{about}</span>
+          <span className="text-small text-ink-muted empty:hidden">{about}</span>
         </span>
         {end === undefined ? null : (
           <span className="shrink-0 text-small text-ink-muted">{end}</span>
@@ -108,6 +108,10 @@ function About({ look }: { readonly look: ListedLook }) {
 
 interface LookRowProps {
   readonly look: ListedLook;
+  /** How many new jobs of followed employers wait. */
+  readonly waiting: number;
+  /** Asks whose new jobs to compare, for the list of theirs. */
+  readonly onCompare: (list: TheirList) => void;
   /** Opens the page its list was read from, beside the list. */
   readonly onOpen: (search: string) => void;
   /** Asks whether to remove the search, and hears the button that asked. */
@@ -130,13 +134,22 @@ function JobCount({ look: { jobs, fresh } }: Pick<LookRowProps, "look">) {
   );
 }
 
-/** Looks again at the pages of a search, or opens its page where none can be looked at again. */
-function RowPress({ look, onOpen }: Pick<LookRowProps, "look" | "onOpen">) {
+/**
+ * Looks again at the pages of a search, or opens its page where none can be looked at again. The list
+ * of followed employers' jobs first asks the same as its own button does.
+ */
+function RowPress({
+  look,
+  waiting,
+  onCompare,
+  onOpen,
+}: Pick<LookRowProps, "look" | "waiting" | "onCompare" | "onOpen">) {
   const { t } = useTranslation();
   const here = use(FindHereContext);
   const { id, name, site, read, follows } = look;
   // The row of the employers has the press that compares their new jobs.
   if (looksNow(look) || (follows && read === 0)) return null;
+  const asks = asksWhose({ follows, pages: read > 0 }, waiting);
   if (read > 0 && here !== undefined)
     return (
       <Button
@@ -144,7 +157,8 @@ function RowPress({ look, onOpen }: Pick<LookRowProps, "look" | "onOpen">) {
         icon={RefreshCw}
         aria-label={t("findAgain.pressNamed", { name: isolated(name) })}
         disabled={here.pressing}
-        onClick={() => here.lookAgain(id)}
+        aria-haspopup={asks ? "dialog" : undefined}
+        onClick={() => (asks ? onCompare({ id, pages: true }) : here.lookAgain(id))}
       >
         {t("findAgain.press")}
       </Button>
@@ -161,7 +175,7 @@ function RowPress({ look, onOpen }: Pick<LookRowProps, "look" | "onOpen">) {
   );
 }
 
-function LookRow({ look, onOpen, onRemove }: LookRowProps) {
+function LookRow({ look, onRemove, ...press }: LookRowProps) {
   const { t } = useTranslation();
   const { id, name, jobs } = look;
   return (
@@ -172,7 +186,7 @@ function LookRow({ look, onOpen, onRemove }: LookRowProps) {
       end={jobs === 0 ? undefined : <JobCount look={look} />}
       button={
         <div className="flex items-center gap-1 px-4 py-2">
-          <RowPress look={look} onOpen={onOpen} />
+          <RowPress look={look} {...press} />
           <IconButton
             icon={Trash2}
             name={t("findJobs.removeSearch", { name: isolated(name) })}
@@ -185,32 +199,49 @@ function LookRow({ look, onOpen, onRemove }: LookRowProps) {
   );
 }
 
-/** The employers the person follows, and the press that compares their new jobs. */
-function EmployersRow({ onCompare }: { readonly onCompare: () => void }) {
+type EmployersRowProps = ReturnType<typeof useFollowed> & { readonly onCompare: () => void };
+
+/** How many employers the person follows and how many of their jobs are new, once that was read. */
+function EmployersAbout({ followed }: Pick<EmployersRowProps, "followed">) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { followed } = useFollowed();
-  const many = followed !== undefined && "employers" in followed ? followed.employers.length : 0;
+  if (followed === undefined) return null;
+  if ("failed" in followed)
+    return (
+      <span role="alert" className="text-danger">
+        {t("employers.readFailed")}
+      </span>
+    );
+  const many = followed.employers.length;
+  if (many === 0) return t("findJobs.noEmployers");
   const waiting = waitingJobs(followed);
   const employers = t("findJobs.employers", { count: many, n: count(many, locale) });
   const wait =
     waiting === 0
       ? t("findFollowed.noneWait")
       : t("findFollowed.toCompare", { count: waiting, n: count(waiting, locale) });
+  return [employers, wait].join(" · ");
+}
+
+/** The employers the person follows, and the press that compares their new jobs. */
+function EmployersRow({ followed, again, onCompare }: EmployersRowProps) {
+  const { t } = useTranslation();
+  const failed = followed !== undefined && "failed" in followed;
+  const press = failed ? (
+    <Button size="small" icon={RotateCcw} onClick={() => void again()}>
+      {t("findJobs.tryAgain")}
+    </Button>
+  ) : waitingJobs(followed) === 0 ? undefined : (
+    <Button size="small" icon={Scale} aria-haspopup="dialog" onClick={onCompare}>
+      {t("findFollowed.press")}
+    </Button>
+  );
   return (
     <Row
       href={`#${EMPLOYERS_ROUTE}`}
       name={t("employers.title")}
-      about={many === 0 ? t("findJobs.noEmployers") : [employers, wait].join(" · ")}
-      button={
-        waiting === 0 ? undefined : (
-          <div className="px-4 py-2">
-            <Button size="small" icon={Scale} aria-haspopup="dialog" onClick={onCompare}>
-              {t("findFollowed.press")}
-            </Button>
-          </div>
-        )
-      }
+      about={<EmployersAbout followed={followed} />}
+      button={press && <div className="px-4 py-2">{press}</div>}
     />
   );
 }
@@ -239,7 +270,8 @@ export function SavedLooks({ settings }: { readonly settings: Settings }) {
   const { now, again } = useLooks();
   const { failed, open } = useListPage();
   const { searches } = useFrameData();
-  const [compares, setCompares] = useState(false);
+  const employers = useFollowed();
+  const [compares, setCompares] = useState<{ readonly list?: TheirList }>();
   // The question of its folder's menu in the sidebar.
   const { ask, dialog } = useSearchActions(settings);
   const remove = (id: string, anchor: HTMLElement) => {
@@ -267,12 +299,25 @@ export function SavedLooks({ settings }: { readonly settings: Settings }) {
       ) : null}
       <ul className="overflow-hidden rounded-card border border-line bg-raised">
         {looks.map((look) => (
-          <LookRow key={look.id} look={look} onOpen={open} onRemove={remove} />
+          <LookRow
+            key={look.id}
+            look={look}
+            waiting={waitingJobs(employers.followed)}
+            onCompare={(list) => setCompares({ list })}
+            onOpen={open}
+            onRemove={remove}
+          />
         ))}
-        <EmployersRow onCompare={() => setCompares(true)} />
+        <EmployersRow {...employers} onCompare={() => setCompares({})} />
       </ul>
       {dialog}
-      {compares ? <FollowedDialog agent={settings} onClose={() => setCompares(false)} /> : null}
+      {compares === undefined ? null : (
+        <FollowedDialog
+          list={compares.list}
+          agent={settings}
+          onClose={() => setCompares(undefined)}
+        />
+      )}
     </section>
   );
 }

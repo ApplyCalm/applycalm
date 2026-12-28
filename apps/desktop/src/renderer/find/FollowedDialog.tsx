@@ -3,10 +3,9 @@
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { Button, CheckboxField, Dialog, FOCUS, Icon } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { LoaderCircle, RotateCcw, Scale } from "lucide-react";
+import { LoaderCircle, RefreshCw, RotateCcw, Scale } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Look } from "../../shared/find-jobs.ts";
 import type { FollowedEmployer } from "../../shared/scout.ts";
 import type { StartsWith } from "../../shared/shown-agent.ts";
 import { listState } from "../employers/list-state.ts";
@@ -15,13 +14,13 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { lookHash } from "./find-route.ts";
-import { waitingJobs } from "./followed-ask.ts";
-import { canLookAgain } from "./page-list.ts";
+import { type TheirList, waitingJobs } from "./followed-ask.ts";
 import { recipientOf } from "./recipient.ts";
+import { Turning } from "./Turning.tsx";
 import { type CompareTrouble, useCompare } from "./use-compare.ts";
 
-/** Who gets the jobs and the profile, and that nothing else is asked for them. */
-function toldWords(t: TFunction, agent: StartsWith): readonly string[] {
+/** Who gets the jobs and the profile, and which pages open for the press. */
+function toldWords(t: TFunction, agent: StartsWith, pages: boolean): readonly string[] {
   const { name, vendor, byAccount } = recipientOf(t, agent);
   const unnamed = byAccount
     ? t("findFollowed.codex", { name })
@@ -30,7 +29,7 @@ function toldWords(t: TFunction, agent: StartsWith): readonly string[] {
     vendor === undefined ? unnamed : t("findFollowed.vendor", { vendor, name }),
     t("findJobs.site.profile"),
     t("findJobs.site.compared"),
-    t("findFollowed.noPage"),
+    pages ? t("findFollowed.pagesToo") : t("findFollowed.noPage"),
   ];
 }
 
@@ -135,23 +134,26 @@ function Unread({ again }: { readonly again: () => void }) {
 }
 
 interface FollowedDialogProps {
-  /** Their list, where the question is asked beside it. */
-  readonly look?: Look | undefined;
+  /** Their list, where the press for more on it asks. */
+  readonly list?: TheirList | undefined;
   /** The AI the jobs go to. */
   readonly agent: StartsWith;
+  /** Whether it comes again, as the AI it named is no longer the one at work. */
+  readonly changed?: boolean;
   readonly onClose: () => void;
 }
 
-/** What the question says once the employers are read. */
-function Asks({
-  employers,
-  look,
-  agent,
-  children,
-}: Omit<FollowedDialogProps, "onClose"> & {
+interface AsksProps extends Pick<FollowedDialogProps, "agent"> {
   readonly employers: readonly FollowedEmployer[];
+  /** How many new jobs the ticked ones have. */
+  readonly ticked: number;
+  /** Whether the pages of the list are looked at too. */
+  readonly pages: boolean;
   readonly children: ReactNode;
-}) {
+}
+
+/** What the question says once the employers are read. */
+function Asks({ employers, ticked, pages, agent, children }: AsksProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (waitingJobs({ employers }) === 0) return <NothingWaits employers={employers} />;
@@ -159,13 +161,14 @@ function Asks({
     <>
       {children}
       <div className="flex flex-col gap-2 text-small text-ink-muted">
-        {toldWords(t, agent).map((words) => (
-          <p key={words}>{words}</p>
-        ))}
-        {waitingJobs({ employers }) > JOBS_MAX ? (
+        {ticked === 0 && pages ? (
+          <p>{t("findFollowed.pagesAlone")}</p>
+        ) : (
+          toldWords(t, agent, pages).map((words) => <p key={words}>{words}</p>)
+        )}
+        {ticked > JOBS_MAX ? (
           <p>{t("findFollowed.most", { max: count(JOBS_MAX, locale) })}</p>
         ) : null}
-        {look !== undefined && canLookAgain(look) ? <p>{t("findFollowed.pagesToo")}</p> : null}
       </div>
     </>
   );
@@ -176,13 +179,16 @@ interface AnswersProps {
   readonly starting: boolean;
   /** How many jobs the press compares, or undefined where no job waits. */
   readonly many: number | undefined;
+  /** Whether the press also looks at pages, so it does that alone with no employer ticked. */
+  readonly pages: boolean;
   readonly onClose: () => void;
   readonly onCompare: () => void;
 }
 
-function Answers({ cancel, starting, many, onClose, onCompare }: AnswersProps) {
+function Answers({ cancel, starting, many, pages, onClose, onCompare }: AnswersProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const alone = pages && many === 0;
   if (many === undefined)
     return (
       <Button ref={cancel} onClick={onClose}>
@@ -200,26 +206,53 @@ function Answers({ cancel, starting, many, onClose, onCompare }: AnswersProps) {
           {t("findJobs.start.starting")}
         </Button>
       ) : (
-        <Button kind="main" icon={Scale} disabled={many === 0} onClick={onCompare}>
-          {many === 0
-            ? t("findFollowed.compareNone")
-            : t("findFollowed.compare", { count: many, n: count(many, locale) })}
+        <Button
+          kind="main"
+          icon={alone ? RefreshCw : Scale}
+          disabled={many === 0 && !pages}
+          onClick={onCompare}
+        >
+          {alone
+            ? t("findFollowed.lookAlone")
+            : many === 0
+              ? t("findFollowed.compareNone")
+              : t("findFollowed.compare", { count: many, n: count(many, locale) })}
         </Button>
       )}
     </>
   );
 }
 
-export function FollowedDialog({ look, agent, onClose }: FollowedDialogProps) {
+/** What the dialog holds: the mark of work, that the employers were not read, or the question. */
+function Body({
+  followed,
+  again,
+  children,
+}: Pick<ReturnType<typeof useFollowed>, "followed" | "again"> & { readonly children: ReactNode }) {
+  const { t } = useTranslation();
+  if (followed === undefined)
+    return (
+      <p role="status" className="flex items-center gap-2 text-small text-ink-muted">
+        <Turning />
+        {t("findFollowed.loading")}
+      </p>
+    );
+  return "failed" in followed ? <Unread again={() => void again()} /> : children;
+}
+
+export function FollowedDialog({ list, agent, changed = false, onClose }: FollowedDialogProps) {
   const { t } = useTranslation();
   const cancel = useRef<HTMLButtonElement>(null);
   const { followed, again } = useFollowed();
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
-  const { starting, trouble, press } = useCompare(look, agent, onClose);
-  const employers = followed !== undefined && "employers" in followed ? followed.employers : [];
+  const { starting, trouble, press } = useCompare(list, agent, onClose);
+  const pages = list?.pages === true;
+  const isRead = followed !== undefined && "employers" in followed;
+  const employers = isRead ? followed.employers : [];
   const waits = employers.filter(({ waiting }) => waiting > 0);
   const chosen = waits.filter(({ id }) => !off.has(id));
-  const many = Math.min(waitingJobs({ employers: chosen }), JOBS_MAX);
+  const ticked = waitingJobs({ employers: chosen });
+  const many = waits.length === 0 ? undefined : Math.min(ticked, JOBS_MAX);
   const change = (id: string, on: boolean) =>
     setOff(new Set(on ? [...off].filter((each) => each !== id) : [...off, id]));
   return (
@@ -230,25 +263,24 @@ export function FollowedDialog({ look, agent, onClose }: FollowedDialogProps) {
         if (!starting) onClose();
       }}
       focusFirst={cancel}
-      title={t("findFollowed.title")}
+      title={isRead && waits.length === 0 ? t("findFollowed.titleNone") : t("findFollowed.title")}
       footer={
         <Answers
           cancel={cancel}
           starting={starting}
-          many={waits.length === 0 ? undefined : many}
+          many={many}
+          pages={pages}
           onClose={onClose}
           onCompare={() => void press(chosen.map(({ id }) => id))}
         />
       }
     >
-      {followed === undefined ? null : "failed" in followed ? (
-        <Unread again={() => void again()} />
-      ) : (
-        <Asks employers={employers} look={look} agent={agent}>
+      <Body followed={followed} again={again}>
+        <Asks employers={employers} ticked={ticked} pages={pages} agent={agent}>
           <Choice employers={waits} off={off} disabled={starting} onChange={change} />
         </Asks>
-      )}
-      <Trouble trouble={trouble} />
+      </Body>
+      <Trouble trouble={trouble ?? (changed ? { kind: "agentChanged" } : undefined)} />
     </Dialog>
   );
 }

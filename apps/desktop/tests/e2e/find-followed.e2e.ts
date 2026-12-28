@@ -32,7 +32,8 @@ const shots = join(import.meta.dirname, "../../dist/e2e/find-followed");
 mkdirSync(shots, { recursive: true });
 const WINDOW = { width: 1280, height: 800 };
 const EXACT = { exact: true } as const;
-const UNKNOWN = ["unknown", "unknown", "unknown"] as const;
+/** Each job is where the person looks for one, and says nothing of the role and the pay. */
+const HOLDS = ["unknown", "yes", "unknown"] as const;
 
 interface Way {
   readonly page: Page;
@@ -53,8 +54,8 @@ const numbered = ({ say, language }: Way, key: string, many: number) =>
 
 /** The turns of the AI: the two of each comparison, those of the board's page, and an application. */
 function turnsFor(language: Language) {
-  const { editor, office, planner, painter, kestrel, orchard, millpond, needs, german } =
-    WORDS[language];
+  const { editor, office, planner, keeper, painter } = WORDS[language];
+  const { kestrel, orchard, millpond, needs, german } = WORDS[language];
   const rows = {
     editor: {
       ...editor,
@@ -78,6 +79,13 @@ function turnsFor(language: Language) {
       fits: { text: planner.title, quote: planner.title },
       gap: null,
     },
+    keeper: {
+      ...keeper,
+      company: orchard,
+      verdict: "good" as const,
+      fits: { text: keeper.title, quote: keeper.title },
+      gap: null,
+    },
     painter: {
       ...painter,
       company: millpond,
@@ -88,12 +96,16 @@ function turnsFor(language: Language) {
   };
   const onBoard = [{ ...editor, company: kestrel }, rows.painter];
   return [
-    listedTurn([rows.office, rows.editor], UNKNOWN, [german.label]),
+    listedTurn([rows.office, rows.editor], HOLDS, [german.label]),
     judgedTurn([rows.office, rows.editor]),
-    listedTurn([rows.planner], UNKNOWN),
+    listedTurn([rows.planner], HOLDS),
     judgedTurn([rows.planner]),
-    listedTurn(onBoard, UNKNOWN),
+    listedTurn(onBoard, HOLDS),
     judgedTurn([rows.painter]),
+    // The board has nothing new, and then the last job of an employer comes.
+    listedTurn(onBoard, HOLDS),
+    listedTurn([rows.keeper], HOLDS),
+    judgedTurn([rows.keeper]),
     applicationTurn("https://jobs.example.com/apply", rows.editor),
   ];
 }
@@ -124,6 +136,9 @@ async function compared(way: Way) {
   await shown(jobRow(page, editor.title).getByText(needs, EXACT));
   await shown(jobRow(page, office.title));
   await shown(main(page).getByRole("heading", { name: say("findFollowed.listName") }));
+  await shown(main(page).getByText(numbered(way, "findFollowed.found", 2), EXACT));
+  const line = page.locator("[data-part=looked-again]");
+  await shown(line.getByRole("button", { name: say("findPages.seeJobs") }));
   await picture("list");
   const [reading = "", judging = ""] = toldTasks(userData);
   assert.ok(reading.includes(german.quote) && judging.includes(german.quote));
@@ -165,18 +180,20 @@ async function refuses({ page, say, language }: Way) {
   await shown(jobRow(page, office.title).getByText(say("findAgain.saidNo"), EXACT));
 }
 
-/** Look again asks for the rest, and only the new job is marked. */
+/** The press for more asks for the rest, and only the new job is marked. */
 async function looksAgain(way: Way) {
   const { page, say, language, picture } = way;
   const { planner, editor } = WORDS[language];
-  await button(page, say("findAgain.press")).click();
+  await button(page, say("findFollowed.pressNew")).click();
   await inDialog(page, numbered(way, "findFollowed.compare", 1)).click();
   const isNew = say("findPages.isNew");
   await shown(jobRow(page, planner.title).getByText(isNew, EXACT), { timeout: STEP_MS });
   assert.equal(await jobRow(page, editor.title).getByText(isNew, EXACT).count(), 0);
-  await shown(button(page, say("findAgain.press")), { timeout: STEP_MS });
+  await shown(button(page, say("findFollowed.pressNew")), { timeout: STEP_MS });
+  await shown(main(page).getByText(numbered(way, "findAgain.new", 1), EXACT));
   await picture("again");
-  await button(page, say("findAgain.press")).click();
+  await button(page, say("findFollowed.pressNew")).click();
+  await shown(page.getByRole("heading", { name: say("findFollowed.titleNone") }));
   await shown(page.getByRole("dialog").getByText(say("findFollowed.none")));
   await picture("nothing-new");
   await inDialog(page, say("findFollowed.close")).click();
@@ -194,7 +211,8 @@ async function follows({ page, say, language, systems, picture }: Way) {
     name: say("findFollowed.follow", { name: isolated(millpond) }),
   });
   await shown(button(page, say("findAgain.press")), { timeout: STEP_MS });
-  await follow.click();
+  // A second quick press says nothing else.
+  await follow.dblclick();
   const line = page.locator("[data-part=just-followed]");
   await shown(line);
   await shown(follow, { state: "detached" });
@@ -202,11 +220,48 @@ async function follows({ page, say, language, systems, picture }: Way) {
   const kept = () =>
     page.evaluate(async () => (await window.applycalm.listFollowed()).map(({ name }) => name));
   assert.ok((await kept()).includes(millpond));
-  await line.getByRole("button", { name: /./u }).first().click();
+  await shown(line.getByRole("link", { name: say("employers.title") }));
+  await line.getByRole("button", { name: /./u }).first().dblclick();
   await shown(follow);
+  assert.equal(await main(page).getByText(say("findJobs.look.saveFailed")).count(), 0);
   // The line's button went, so the keys stand on the job's row.
   assert.ok(await row.evaluate((element) => element.contains(document.activeElement)));
   assert.ok(!(await kept()).includes(millpond));
+}
+
+/** With a page in the list too, one press looks there and compares, or looks there alone. */
+async function looksAtPages(way: Way) {
+  const { page, say, language, picture } = way;
+  const { orchard, keeper, painter } = WORDS[language];
+  await page.evaluate(async (name) => {
+    const employer = (await window.applycalm.listFollowed()).find((each) => each.name === name);
+    if (employer === undefined) throw new Error("The employer is not followed.");
+    await window.applycalm.changeFollowedWords({ employer: employer.id, words: "" });
+  }, orchard);
+  await shown(main(page).getByText(numbered(way, "findFollowed.wait", 1), EXACT));
+  // The start asks the same.
+  const list = new URL(page.url()).hash;
+  await goTo(page, "#find");
+  const named = { name: isolated(say("findFollowed.listName")) };
+  await button(page, say("findAgain.pressNamed", named)).click();
+  await shown(inDialog(page, numbered(way, "findFollowed.compare", 1)));
+  await inDialog(page, say("findJobs.site.no")).click();
+  await goTo(page, list);
+  await button(page, say("findAgain.press")).click();
+  const dialog = page.getByRole("dialog");
+  await shown(dialog.getByText(say("findFollowed.pagesToo"), EXACT));
+  assert.equal(await dialog.getByText(say("findFollowed.noPage")).count(), 0);
+  await dialog.getByText(orchard, EXACT).click();
+  await shown(inDialog(page, say("findFollowed.lookAlone")));
+  await picture("pages-alone");
+  await dialog.getByText(orchard, EXACT).click();
+  await inDialog(page, numbered(way, "findFollowed.compare", 1)).click();
+  const isNew = say("findPages.isNew");
+  await shown(jobRow(page, keeper.title).getByText(isNew, EXACT), { timeout: STEP_MS });
+  await shown(main(page).getByText(numbered(way, "findAgain.new", 1), EXACT), { timeout: STEP_MS });
+  assert.equal(await jobRow(page, painter.title).getByText(isNew, EXACT).count(), 0);
+  await shown(page.locator("[data-part=followed-wait]"), { state: "detached" });
+  await picture("with-pages");
 }
 
 /** A job started in the list leaves the employers' page. */
@@ -248,6 +303,7 @@ for (const [language, appearance] of [
         await refuses(way);
         await looksAgain(way);
         await follows(way);
+        await looksAtPages(way);
         await starts(way);
       } catch (error) {
         await picture("failed");

@@ -1,24 +1,23 @@
 // The press that compares the new jobs of followed employers, and why one did not begin.
 import { use, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Look } from "../../shared/find-jobs.ts";
 import { shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
-import { canLookAgain } from "./page-list.ts";
+import type { TheirList } from "./followed-ask.ts";
 import { wishesOf } from "./wishes.ts";
 
 export type CompareTrouble =
   | { readonly kind: "failed" | "agentChanged" | "nothingNew" }
   | { readonly kind: "busy"; readonly search: string };
 
-/** The list of followed employers' jobs, where the question is asked beside it. */
-type Beside = Pick<Look, "id" | "pages"> | undefined;
-
-/** Compares the new jobs of `employers`, and calls `done` once that began. */
-export function useCompare(look: Beside, agent: StartsWith, done: () => void) {
+/**
+ * Compares the new jobs of `employers`, and calls `done` once that began. It also looks at the pages of
+ * the `list` it is asked for, where that has any, and at those alone with no employer named.
+ */
+export function useCompare(list: TheirList | undefined, agent: StartsWith, done: () => void) {
   const { t } = useTranslation();
   const language = useLanguage();
   const locale = useLocale();
@@ -28,10 +27,10 @@ export function useCompare(look: Beside, agent: StartsWith, done: () => void) {
   const [trouble, setTrouble] = useState<CompareTrouble>();
   const begins = async (employers: readonly string[]): Promise<CompareTrouble | undefined> => {
     const followed = { employers, to: shownAgentOf(agent), name: t("findFollowed.listName") };
-    if (look !== undefined && canLookAgain(look) && here !== undefined) {
+    if (list?.pages === true && here !== undefined) {
       // Its pages open beside it, so what keeps one from being read is said there.
       done();
-      here.lookAgain(look.id, followed);
+      here.lookAgain(list.id, employers.length === 0 ? undefined : followed);
       return undefined;
     }
     const { preferences } = await window.applycalm.getProfile();
