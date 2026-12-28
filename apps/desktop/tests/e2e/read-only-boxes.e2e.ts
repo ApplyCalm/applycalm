@@ -58,6 +58,18 @@ void test("what a page sends as a read-only box is reached or left waits", LIMIT
   const address = own.pageUrl("read-only-sends");
   const saw = await typedSendsInHost(freshFolder("read-only-sends"), address, "typed-shut");
   assert.deepEqual(saw, {
+    // The list asks for its options, which makes no address one the page saves to.
+    kinds: { answer: { refused: "read_only" }, held: 0, ended: 0 },
+    // A box that holds an answer until it is cleared leaves its form whole.
+    cleared: WAITS,
+    // The box opens as its page sends the form, and nothing is typed then.
+    opened: WAITS,
+    jam: "",
+    leaves: WAITS,
+    // The tick stays on, so its answer is kept.
+    shared: { ...WAITS, answer: { handoff: "button_needs_human", pagePosted: true } },
+    // A page may ask its site for days as the box opens, while its form still misses an answer.
+    asks: { answer: { acted: true }, held: 0, ended: 0 },
     itself: WAITS,
     reached: WAITS,
     gone: WAITS,
@@ -70,5 +82,11 @@ void test("what a page sends as a read-only box is reached or left waits", LIMIT
     nickname: "",
     moves: WAITS,
   });
-  assert.deepEqual(own.typed, []);
+  assert.deepEqual(
+    own.typed.map(({ path, words }) => [path, words]),
+    [
+      ["/typed/shared", '{"asks":"loaf_kind"}'],
+      ["/typed/days", '{"asks":"roll_day"}'],
+    ],
+  );
 });

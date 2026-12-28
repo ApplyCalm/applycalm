@@ -68,6 +68,6 @@ export async function stepsFirst(
     if (last === "goesOn") return { left: true };
   }
   if (text === null) return undefined;
-  const came = await openBox(element, text, working);
+  const came = await openBox(element, { text, list: opensDrawnList(control) }, working);
   return came === "ready" ? { opened: true } : { refused: came };
 }
