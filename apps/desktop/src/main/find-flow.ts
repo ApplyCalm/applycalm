@@ -81,6 +81,8 @@ export interface FindFlow {
   readonly stop: (search: string) => Promise<void>;
   /** Removes `search`, once what is at work on it has ended. */
   readonly remove: (search: string) => Promise<void>;
+  /** The search a press or a look is at work on now, if any. */
+  readonly busy: () => number | undefined;
   /** Whether the listed page whose card waits is still the one on show. */
   readonly holds: (page: PageRowId) => boolean;
   /** Counts each look the app left at work when it closed as stopped. */
@@ -348,6 +350,15 @@ function starters(
   return { here, judge };
 }
 
+/** The provider the look of `search` waits for a yes to, as the person reads it. */
+const askedBy =
+  (work: ReturnType<typeof works>): FindFlow["asks"] =>
+  (search) => {
+    const provider = work.waits(search)?.ask.provider;
+    if (provider === undefined) return null;
+    return { places: providerLabel(provider), eachTime: provider.service !== undefined };
+  };
+
 export function findFlow(options: FindFlowOptions): FindFlow {
   const { workspace } = options;
   const work = works(options);
@@ -378,11 +389,7 @@ export function findFlow(options: FindFlowOptions): FindFlow {
       ),
     judge: (search) => free(() => inTurn(() => judge(search))),
     addWish: (add) => free(() => inTurn(() => addsWish(add))),
-    asks: (search) => {
-      const provider = work.waits(search)?.ask.provider;
-      if (provider === undefined) return null;
-      return { places: providerLabel(provider), eachTime: provider.service !== undefined };
-    },
+    asks: askedBy(work),
     confirm: (search) => free(() => inTurn(() => confirms(options, work, search))),
     stop: async (search) => {
       await listed.stop(search);
@@ -396,6 +403,10 @@ export function findFlow(options: FindFlowOptions): FindFlow {
         await workspace(removeSearch(Number(search)));
         work.drop(Number(search));
       });
+    },
+    busy: () => {
+      const opens = listed.busy();
+      return opens === undefined ? work.busy() : Number(opens);
     },
     holds: listed.holds,
     start: () => workspace(stopLeftLooks),

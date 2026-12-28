@@ -170,6 +170,8 @@ export interface Given {
   readonly opening?: Promise<unknown>;
   /** Runs as the browser begins to open a listed page. */
   readonly atOpen?: () => void;
+  /** Runs once a listed page has opened, as its address may have led to another site. */
+  readonly atSettled?: (seen: Seen) => void;
   /** Runs as a page is read, as the person may go elsewhere by then. */
   readonly atRead?: (seen: Seen) => void;
   /** Runs as the page hears of a change in the look. */
@@ -232,7 +234,7 @@ const TAB = 7;
 
 /** Opens a listed page as the browser does: held, until the person goes to another one. */
 const opensIn =
-  (seen: Seen, { opens, opening, atOpen, used }: Given): FindFlowOptions["openPage"] =>
+  (seen: Seen, { opens, opening, atOpen, atSettled, used }: Given): FindFlowOptions["openPage"] =>
   async (address, profile, { stop } = {}) => {
     seen.address = undefined;
     seen.used = used;
@@ -247,6 +249,7 @@ const opensIn =
     if (stop?.aborted) return "cancelled";
     if (opens !== undefined) return opens;
     seen.onShow = address;
+    atSettled?.(seen);
     seen.held += 1;
     return {
       list: { tab: TAB, left: () => seen.used, closes },

@@ -312,13 +312,12 @@ function serveJobRuns(
   limits = serveLimits(window, { ...served, failed: caught.actionFailed });
   serveDelete(window, { ...served, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
-  const takes = takeOnShow(setup.openJob, runs.takeControl);
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
-    takes(fill).catch(caught.takeFailed),
+    takeOnShow(setup.openJob, runs.takeControl)(fill).catch(caught.takeFailed),
   );
   serveScout(window, { workspace, start: runs.start, changed: setup.changed });
   const looks = { ...setup, workspace, jobs: runs, goOnAt: limits.wait };
-  finds = serveFinds(window, { ...looks, failed: caught.actionFailed });
+  finds = serveFinds(window, { ...looks, failed: caught.actionFailed }, () => phones);
   stops.push(finds.quit);
   return runs;
 }
@@ -346,10 +345,11 @@ const tellingIn = (
 /** Phone access, with the window that can close while it is on. */
 const phonesIn = (
   window: BrowserWindow,
-  of: Omit<AwayOptions, "addresses" | "files" | "icon" | "toFront">,
+  of: Omit<AwayOptions, "addresses" | "files" | "icon" | "toFront" | "finds">,
 ) =>
   servePhonesAway(window, {
     ...of,
+    finds: () => finds,
     addresses,
     files: here,
     icon: inBackground ? iconByFile(app.getPath("userData")) : undefined,

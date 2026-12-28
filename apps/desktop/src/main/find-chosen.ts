@@ -4,6 +4,7 @@ import { listCvs } from "@applycalm/core/cvs";
 import { lookOf, toStart } from "@applycalm/core/job-looks";
 import { goingOn, takeGoOn } from "@applycalm/core/job-yes";
 import type { ChosenStarted, StartChosen } from "../shared/find-jobs.ts";
+import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
 import type { StartResult, StartsAs } from "./job-start.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { agentIn, type StandIns, stillShown } from "./stand-in.ts";
@@ -21,8 +22,11 @@ export interface Chosen {
   /**
    * Starts each chosen job no application stands on yet, and answers how many that were. It ends
    * at once where they would go to another AI than the person was told, or a CV of theirs is gone.
+   * Those a phone chose stand in the line as its own, and none starts once it is not allowed.
    */
-  readonly start: (chosen: StartChosen) => Promise<ChosenStarted>;
+  readonly start: (chosen: StartChosen, asker?: Asker) => Promise<ChosenStarted>;
+  /** Ends once every yes given so far has started its jobs. */
+  readonly settled: () => Promise<unknown>;
   readonly jobChanged: (application?: number) => Promise<void>;
   /** Asks for the waits an app that closed left out. */
   readonly resume: () => Promise<void>;
@@ -33,12 +37,16 @@ export function startsChosen(options: ChosenOptions): Chosen {
   // A second press finds the applications of the first.
   const starts = oneAtATime();
   const looks = oneAtATime();
-  const startAll = async (chosen: StartChosen): Promise<ChosenStarted> => {
+  /** Whether the phone that chose an application is still allowed, for those of this run of the app. */
+  const phones = new Map<number, () => boolean>();
+  const startAll = async (chosen: StartChosen, asker: Asker): Promise<ChosenStarted> => {
     const { search, jobs, adjust, goOn, to } = chosen;
     const cvOf = new Map(jobs.map(({ job, cv }) => [Number(job), Number(cv)]));
     const cvs = (await workspace(listCvs)).map(({ id }) => id);
     if ([...cvOf.values()].some((cv) => !cvs.includes(cv))) return { kind: "cvGone" };
     const { profile } = await workspace(lookOf(Number(search)));
+    const { phone, still } = asker;
+    const by = phone === undefined ? {} : { by: { phone, allowed: still } };
     let count = 0;
     for (const { id, address, title, gap } of await workspace(
       toStart(Number(search), [...cvOf.keys()]),
@@ -48,25 +56,32 @@ export function startsChosen(options: ChosenOptions): Chosen {
       // Two rows can be of one job, and one started on the employers' page meanwhile is started.
       if ((await workspace(toStart(Number(search), [id]))).length === 0) continue;
       if (!stillShown(await agentIn(options, search), to)) return { kind: "agentChanged", count };
+      checkStill(asker);
       const started = await start(address, {
+        ...by,
         roleTitle: title,
         search: Number(search),
         profile: profile ?? undefined,
         yes: { cv, adjust, gap: gap?.text ?? null, goOn },
       });
       if (started.kind !== "started") continue;
+      if (phone !== undefined) phones.set(started.application, still);
       changed(started.application);
       count += 1;
     }
     return { kind: "started", count };
   };
   const goesOn = async (application: number) => {
+    // Its page has the button to go on, once the person removed the phone that asked for it.
+    if (phones.get(application)?.() === false) return;
     const run = await workspace(takeGoOn(application));
     // One refused has the button on its page.
     if (run !== undefined) await goOnAt(application, run);
   };
   return {
-    start: (chosen) => starts.inTurn(() => startAll(chosen)),
+    start: (chosen, asker = THE_PAGE) =>
+      queueOf(starts, asker).inTurn(() => startAll(chosen, asker)),
+    settled: starts.idle,
     jobChanged: async (application) => {
       if (application !== undefined) await looks.inTurn(() => goesOn(application));
     },

@@ -48,6 +48,8 @@ export interface NeedsOptions {
   readonly line: () => Promise<WaitingLine | undefined>;
   /** Whether the person's own setup keeps every phone off the live tab. */
   readonly tabLocked: () => boolean;
+  /** What is new in the searches for jobs, or nothing while nothing is. */
+  readonly newJobs?: (() => Promise<NeedsYou["newJobs"]>) | undefined;
 }
 
 /** What an application waits on, and since when, where its events say so. */
@@ -132,7 +134,14 @@ export class PhoneNeeds {
       }
     }
     const lined = lineOf(line, names);
-    return { type: "needsYou", waiting, ...lined, ...(atWork.length === 0 ? {} : { atWork }) };
+    const newJobs = await this.#options.newJobs?.();
+    return {
+      type: "needsYou",
+      waiting,
+      ...lined,
+      ...(atWork.length === 0 ? {} : { atWork }),
+      ...(newJobs === undefined ? {} : { newJobs }),
+    };
   }
 
   async #knownOf(id: number): Promise<Known> {

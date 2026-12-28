@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after } from "node:test";
 import type { PagesHand } from "@applycalm/core/attention";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
+import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { waitsNow } from "../../src/main/waits-now.ts";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
 import { PhoneCalls } from "../../src/main/phone-calls.ts";
@@ -29,6 +30,8 @@ interface Tabs {
 /** What the app's turns say of the line, with none under way until a test says so. */
 interface Turns {
   line: WaitingLine;
+  /** What is new in the searches for jobs. `looksChanged` tells of a change. */
+  newJobs: NeedsYou["newJobs"];
   readonly busy: Set<number>;
   /** The applications whose tab the person has since its last turn, and how they came to it. */
   readonly page: Map<number, PagesHand>;
@@ -55,6 +58,7 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
   const nobody: WaitingLine = { running: null, pages: 0, entries: [] };
   const turns: Turns = {
     line: nobody,
+    newJobs: undefined,
     busy: new Set(),
     page: new Map(),
     removed: async () => undefined,
@@ -69,6 +73,7 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
       changed,
     }),
     line: async () => turns.line,
+    newJobs: async () => turns.newJobs,
     removed: (phone: number) => turns.removed(phone),
   };
   const moment = () => {

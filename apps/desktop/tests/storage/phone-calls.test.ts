@@ -12,14 +12,7 @@ import { type Asker, queueOf, Refused, THE_PAGE } from "../../src/main/asker.ts"
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-import {
-  CV_PAGE,
-  PHONE_CVS,
-  PHONE_PROFILE,
-  PhoneCalls,
-  RENAME_PHONE,
-  START_LINK,
-} from "../../src/main/phone-calls.ts";
+import { CV_PAGE, PhoneCalls, RENAME_PHONE, START_LINK } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
@@ -34,6 +27,7 @@ import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { CV_CALLS } from "./phone-cvs-setup.ts";
+import { FIND_CALLS, givesList, PHONE_ONLY } from "./phone-find-setup.ts";
 import { PROFILE_CALLS } from "./phone-profile-setup.ts";
 import { type Desk, isAllowed, isRefused, liveWith, paired, withPhones } from "./phone-desk.ts";
 import { readOf, viewOf } from "./phone-view.ts";
@@ -62,6 +56,7 @@ const ON_TAB = ["takeControl", "handBack", "sendHeldForm", "goBack", "goForward"
 const ALLOWED: Readonly<Record<string, string>> = {
   ...CV_CALLS,
   ...PROFILE_CALLS,
+  ...FIND_CALLS,
   answerQuestion: CHANNELS.answerQuestion,
   answerSite: CHANNELS.answerSite,
   approveCv: CHANNELS.approveCv,
@@ -110,17 +105,11 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const reached = new Set<string>();
     const failed = await failedFill(workspace, data);
     const seen = await viewOf(workspace, failed);
-    const phones = [
-      ...Object.values(PHONE_CVS),
-      ...Object.values(PHONE_PROFILE),
-      CV_PAGE,
-      START_LINK,
-      RENAME_PHONE,
-    ];
+    const phones = [...PHONE_ONLY, START_LINK, RENAME_PHONE];
     for (const channel of [...Object.values(CHANNELS), ...Object.values(LINE_CHANNELS), ...phones])
       calls.serve(channel, async () => {
         reached.add(channel);
-        if (channel === CHANNELS.listApplications || channel === CHANNELS.listCvs) return [];
+        if (givesList(channel)) return [];
         return channel === CHANNELS.getJob ? seen : undefined;
       });
     const approval = { revision: "a".repeat(64), kept: [], own: false, dropped: [] };

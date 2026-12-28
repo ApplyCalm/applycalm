@@ -135,6 +135,16 @@ const finishes =
 
 const siteOf = (address: string): string => URL.parse(address)?.host ?? "";
 
+/**
+ * Where a look opens a page of the search, and the site that needs the person's yes. A listed address
+ * may lead to another site, which the yes was for, so that one opens and no other.
+ */
+export function opensAt({ address, ledTo }: Pick<PageAgain, "address" | "ledTo">) {
+  const led = ledTo ?? address;
+  const to = siteOf(led) === siteOf(address) ? address : led;
+  return { to, site: siteOf(to) };
+}
+
 /** What came of the next page: its list in the tab it opened in, or why there is none. */
 type Next =
   | { readonly read: HereRead; readonly opened: ListBehind }
@@ -149,11 +159,8 @@ async function opensNext(
   { next, stop }: { readonly next: PageAgain; readonly stop: AbortSignal },
 ): Promise<Next> {
   const { workspace, openBehind, failed } = options;
-  // With no yes for it, a site does not see the person come, with their sign-in there. A listed
-  // address may lead to another site, which the yes was for, so that one opens and no other.
-  const led = next.ledTo ?? next.address;
-  const to = siteOf(led) === siteOf(next.address) ? next.address : led;
-  const site = siteOf(to);
+  // With no yes for it, a site does not see the person come, with their sign-in there.
+  const { to, site } = opensAt(next);
   if (!(await workspace(siteAgreed(site)))) {
     const { title, address } = next;
     return { came: { kind: "ask", site, title, address } };

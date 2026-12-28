@@ -59,14 +59,16 @@ export interface StartsAs {
 }
 
 /**
- * Adds a new application, with the agent and the CV chosen for it if there are. A phone's opens in the
- * default browser profile, as a pick at the computer is for the next there.
+ * Adds a new application, with the agent and the CV chosen for it if there are. A phone's link opens in
+ * the default browser profile, as a pick at the computer is for the next there. A job chosen in a list
+ * has the list's own.
  */
 function addsOf(
   { adds, workspace }: NextTurns,
-  { chosen, yes, by }: Pick<StartsAs, "chosen" | "yes" | "by">,
+  { chosen, yes, by, profile }: Pick<StartsAs, "chosen" | "yes" | "by" | "profile">,
 ): AddsApplication {
-  const add = (by === undefined ? adds : undefined) ?? ((adding) => workspace(adding));
+  const own = by === undefined || profile !== undefined ? adds : undefined;
+  const add = own ?? ((adding) => workspace(adding));
   return (adding, from) => {
     const withAgent = chosen === undefined ? adding : addedWith(chosen, adding);
     if (yes === undefined) return add(withAgent, from);

@@ -6,6 +6,7 @@ import { app, type BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { AnswerPhoneSchema, PHONE_CHANNELS, PhoneIdSchema } from "../shared/phones.ts";
 import type { ServedBrowser } from "./browser.ts";
+import type { ServedFinds } from "./find-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
@@ -21,6 +22,8 @@ interface PhonesOptions extends Pick<
   readonly addresses: (() => readonly string[]) | undefined;
   /** Hears that Phone access may be on or off now. */
   readonly turned: () => void;
+  /** The searches for jobs, once they are served. */
+  readonly finds: () => Pick<ServedFinds, "newJobs" | "phonesChanged"> | undefined;
   readonly browser: Pick<ServedBrowser, "liveTabs">;
   readonly runs: Pick<JobRuns, "tabActivity" | "takeControl" | "ownSetupWorks" | "line">;
 }
@@ -35,7 +38,10 @@ const liveOf = ({ browser, runs, settings }: PhonesOptions) =>
     watchTab,
   });
 
-export interface ServedPhones extends Pick<PhoneAccess, "allowed" | "tabsChanged"> {
+export interface ServedPhones extends Pick<
+  PhoneAccess,
+  "allowed" | "tabsChanged" | "looksChanged"
+> {
   /** Tells the phones that `application` changed, or else the settings. */
   readonly jobChanged: (application?: number) => void;
   /** Whether Phone access is on now. */
@@ -46,7 +52,7 @@ export interface ServedPhones extends Pick<PhoneAccess, "allowed" | "tabsChanged
 
 /** Listens for phones when the person had Phone access on. Every call it lists is served by then. */
 export function servePhones(window: BrowserWindow, options: PhonesOptions): ServedPhones {
-  const { workspace, settings, failed, waits, addresses, turned } = options;
+  const { workspace, settings, failed, waits, addresses, turned, finds } = options;
   const { line } = options.runs;
   const access = new PhoneAccess({
     data: app.getPath("userData"),
@@ -56,11 +62,13 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     makeCall: (call, caller) => phoneCalls.make(call, caller, { workspace, waits }),
     live: liveOf(options),
     waits,
+    newJobs: async () => finds()?.newJobs(),
     line: async () => line?.view(),
     removed: async (phone) => line?.leaveOf(phone),
     addresses: addresses ?? phoneAddresses,
     changed: () => {
       turned();
+      finds()?.phonesChanged();
       if (!window.isDestroyed()) window.webContents.send(PHONE_CHANNELS.phonesChanged);
     },
   });
@@ -83,6 +91,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
       application === undefined ? access.tabsChanged() : access.jobChanged(application),
     allowed: (phone) => access.allowed(phone),
     tabsChanged: () => access.tabsChanged(),
+    looksChanged: () => access.looksChanged(),
     quit: () => access.quit(),
   };
 }
