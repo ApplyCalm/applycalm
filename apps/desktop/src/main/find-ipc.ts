@@ -5,6 +5,7 @@ import { sayNo } from "@applycalm/core/job-standing";
 import { seeList } from "@applycalm/core/look-again";
 import { dropPage } from "@applycalm/core/look-pages";
 import { forgetSite, listSites, siteAgreed } from "@applycalm/core/look-sites";
+import { followSettings } from "@applycalm/core/search-agents";
 import { renameSearch } from "@applycalm/core/searches";
 import { type BrowserWindow, net, type WebContents } from "electron";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
@@ -29,7 +30,12 @@ import {
   StartChosenSchema,
 } from "../shared/find-jobs.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
-import { RenameSearchSchema, SearchIdSchema, searchNameOf } from "../shared/searches.ts";
+import {
+  RenameSearchSchema,
+  SearchAgentPickSchema,
+  SearchIdSchema,
+  searchNameOf,
+} from "../shared/searches.ts";
 import { checkStill } from "./asker.ts";
 import { type Chosen, type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
@@ -44,6 +50,7 @@ import { listedLook, shownLook } from "./find-view.ts";
 import { listTellsOf, watched, watchOf } from "./find-watch.ts";
 import { followedJobs } from "./followed-jobs.ts";
 import { handle, handlePhone } from "./ipc.ts";
+import { type PickServices, pickSearchAgent } from "./job-agent.ts";
 import type { TabUsers } from "./job-readers.ts";
 import { jobsTold } from "./jobs-told.ts";
 import type { LimitWatch } from "./limit-watch.ts";
@@ -67,6 +74,14 @@ interface FindServices
       | "agentOf"
     >,
     Pick<ChosenOptions, "agentOf"> {
+  /** The models each AI offers, which a pick for a search is checked against. */
+  readonly providers: Pick<PickServices, "directModels"> & {
+    readonly piCatalog: { readonly levels: PickServices["piLevels"] };
+    readonly cliCatalog: {
+      readonly listed: PickServices["cliListed"];
+      readonly levels: PickServices["cliLevels"];
+    };
+  };
   /** The watch of the usage limits, which goes on with an application at a reset. */
   readonly limits: Pick<LimitWatch, "wait" | "phonesChanged">;
   readonly find: ListTabs;
@@ -180,6 +195,29 @@ function serveNames(window: BrowserWindow, { flow, workspace, told, ...tells }: 
     told();
     changed();
     followedChanged();
+  });
+}
+
+/** The AI of a search is another one, which its page and a phone name before the person's yes. */
+function serveAgents(
+  window: BrowserWindow,
+  { providers, ...services }: FindServices,
+  { told, changed }: Pick<Naming, "told" | "changed">,
+) {
+  const { directModels, piCatalog, cliCatalog } = providers;
+  const { levels: piLevels } = piCatalog;
+  const { listed: cliListed, levels: cliLevels } = cliCatalog;
+  const picks = { ...services, directModels, piLevels, cliListed, cliLevels };
+  handle(window, CHANNELS.pickSearchAgent, SearchAgentPickSchema, async (pick) => {
+    const accepted = await pickSearchAgent(picks, pick);
+    told();
+    changed();
+    return accepted;
+  });
+  handle(window, CHANNELS.dropSearchAgent, SearchIdSchema, async (search) => {
+    await services.workspace(followSettings(Number(search)));
+    told();
+    changed();
   });
 }
 
@@ -330,12 +368,12 @@ export function serveFinds(
   phonesNow: () => Pick<ServedPhones, "looksChanged"> | undefined,
 ): ServedFinds {
   const { workspace, jobs, look: told, failed } = services;
-  const news = newsOf(window, () => phonesNow()?.looksChanged());
-  const { tell, changed, changes, followedChanged } = news;
+  const { tell, changes, ...both } = newsOf(window, () => phonesNow()?.looksChanged());
+  const { changed, followedChanged } = both;
   const standIn = systemsStandIn(process.env, APPLYCALM_TEST_BUILD);
   const followed = followedJobs(workspace, standIn);
   const browser = { ...webOf(services), ...pagesOf(services) };
-  const flow = findFlow({ ...services, ...browser, standIn, changed, followedChanged, told });
+  const flow = findFlow({ ...services, ...browser, standIn, ...both, told });
   const chosen = startsChosen({ ...services, start: jobs.start, goOnAt: services.limits.wait });
   const jobTold = jobsTold(workspace, followedChanged);
   const phones = servePhones(services, { flow, started: chosen.settled, changed });
@@ -364,8 +402,9 @@ export function serveFinds(
     return answer;
   });
   serveWork(window, own);
-  const both = { changed, followedChanged };
-  serveNames(window, { flow, workspace, told: () => tell(CHANNELS.searchesChanged), ...both });
+  const names = { told: () => tell(CHANNELS.searchesChanged), ...both };
+  serveNames(window, { flow, workspace, ...names });
+  serveAgents(window, services, names);
   serveSites(window, workspace);
   serveChoices(window, { workspace }, both);
   serveStart(window, chosen, both);
