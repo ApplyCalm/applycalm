@@ -961,7 +961,13 @@ The numbers from 1055 to 1059 are left for other branches.
 1065. Say the title of an application once on Your turn. A CV card and a ready card have it three times (`TurnJob.tsx`).
 1066. Lead back to Your turn after a sign-in or another step in the application, and keep the ticks of the addresses when the person leaves the page (`TurnScreen.tsx`).
 
-The numbers from 1067 to 1119 are left for other branches.
+The numbers from 1067 to 1079 are left for other branches.
+
+1080. Let the person correct the full name, the email and the summary in the review of a CV built with the agent. Its Save takes only the offered choices for a contact detail and the summary as the text says it (`cv-import-save.ts`), so they correct it on My profile and on the CV afterwards.
+1081. Tell two people apart whose addresses share a part, as `/people/engineering/alice` and `/people/engineering/bob`. The yes to one page about the person holds for the other now, as `/in/rana/details/…` has to stay one person (`personIn` in `private-page.ts`).
+1082. Keep a line that an import of files adds to a job kept out of CVs out of them too. A CV built with the agent does so since its second council round, and the import of files still saves such a line as one for CVs (`saveEntries` in `cv-import-save.ts`).
+
+The numbers from 1083 to 1119 are left for other branches.
 
 1120. Done. The desktop's forms of My profile and their Remove name the mark of what they were opened on, so one left open there saves nothing over a change from the phone (`profile-changes.ts`, `use-row-form.tsx`).
 1121. Keep the month of a job's or a study's dates when only another field of its form changes. The form shows the year alone and its save writes the year alone, on the desktop and the phone (`editedRole` in `profile-view.ts`).
@@ -976,9 +982,3 @@ The numbers from 1126 to 1129 are left for other branches.
 1131. Close the windows that pages of an archived application's first tab opened as another application gets the tabs. They stand in its strip now (`child-tabs.ts`).
 1132. Close the pages in the tabs an archived application's person opened with the plus after a while. They stay until another application gets the tabs (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
-1067. Let the person correct the full name, the email and the summary in the review of a CV built with the agent. Its Save takes only the offered choices for a contact detail and the summary as the text says it (`cv-import-save.ts`), so they correct it on My profile and on the CV afterwards.
-The numbers from 1067 to 1079 are left for other branches.
-
-1080. Let the person correct the full name, the email and the summary in the review of a CV built with the agent. Its Save takes only the offered choices for a contact detail and the summary as the text says it (`cv-import-save.ts`), so they correct it on My profile and on the CV afterwards.
-1081. Tell two people apart whose addresses share a part, as `/people/engineering/alice` and `/people/engineering/bob`. The yes to one page about the person holds for the other now, as `/in/rana/details/…` has to stay one person (`personIn` in `private-page.ts`).
-1082. Keep a line that an import of files adds to a job kept out of CVs out of them too. A CV built with the agent does so since its second council round, and the import of files still saves such a line as one for CVs (`saveEntries` in `cv-import-save.ts`).

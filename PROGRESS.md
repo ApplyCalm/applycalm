@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The kept draft of a CV built with the agent has the next number among the changes of the database.
 - 2026-12-28 A phone number in Arabic digits reads from its first digit in an answer about a CV, and what was wrong with a year a job ended goes once it is mended (Next 883).
 - 2026-12-28 What a CV built with the agent adds to a job kept out of CVs stays out of them and goes to no agent, its review comes back after a start that failed, a job can end in a year the person writes, and Ask me works again after the agent changed elsewhere (Next 883, council round 2).
 - 2026-12-28 A question about a CV that holds only blanks is dropped, and spaces around one make it no other question (Next 883, council round 2).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A check refuses a test file that makes a folder in the temp folder and removes none.
 - 2026-12-28 A test that needs a folder in the computer's temp folder gets it from one helper, which removes it as the test ends. Sixteen files left theirs there (Next 1047).
 - 2026-12-28 Two tests of how long the reader of questions reads count the guard's reads on a clock of their own, so a slow computer of GitHub's fails neither.
-- 2026-12-28 Your turn says what came of each answer in sight and whether the agent goes on now or when its turn comes, marks the row whose page is open, closes that page by its name, and a notification of an address goes to its row.
