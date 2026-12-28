@@ -29,7 +29,7 @@ import {
   untilEnded,
 } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
-import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import {
   addsProfile,
@@ -57,6 +57,7 @@ const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const POPUPS = forms.pageUrl("popups");
 const SENDS = forms.pageUrl("person-sends");
+const BESIDE = `${SENDS}#loads`;
 const WORK = "Quince work";
 const LONG = "Quince work and the Orchard Lane board";
 const SIGNED_IN = "session=made-up-session";
@@ -232,43 +233,51 @@ void test("the page a form led to is not asked for again in the other profile", 
   }
 });
 
-const SECOND_TURN = {
-  calls: firstTurnCalls(FORM).map((call) =>
-    call.name === "ac_job_record" ? { ...call, arguments: { ...JOB, role: "Map Designer" } } : call,
-  ),
-};
-
 void test(
-  "a tab left beside the page of another application is asked about too",
+  "a window goes with the tabs it stands in, unless the person typed there",
   LIMIT,
   async () => {
-    const app = await appWith("profile-beside", "en", [FIRST_TURN, SECOND_TURN]);
+    const app = await appWith("profile-beside", "en", [FIRST_TURN, FIRST_TURN, FIRST_TURN]);
     const { page } = app;
     const say = messagesOf("en");
-    try {
-      await addsProfile(page, say, WORK);
+    /** Begins an application, whose turn ends at its site card. */
+    const begins = async () => {
       await newWorkspace(page);
       await send(page, say, LINK);
       await siteCard(page, say, FORM);
       await untilEnded(page, "ended");
-      const first = shownId(page);
-      await (await siteTab(app, LINK)).evaluate((address) => void window.open(address), POPUPS);
-      await untilTabs(page, [LINK, POPUPS]);
-      // The next application's agent works in the same tabs, as no page there waits.
-      await newWorkspace(page);
-      await send(page, say, LINK);
-      await siteCard(page, say, FORM);
-      await untilTabs(page, [LINK, POPUPS]);
-      await page.goto(`applycalm://app/index.html#workspace/${first}`);
-      await shown(mark(page, say("settings.profiles.first")), { timeout: STEP_MS });
+      await untilTabs(page, [LINK]);
+      return shownId(page);
+    };
+    const opensBeside = async (address: string) => {
+      await (await siteTab(app, LINK)).evaluate((to) => void window.open(to), address);
+      await untilTabs(page, [LINK, address]);
+    };
+    try {
+      await addsProfile(page, say, WORK);
+      await begins();
+      await opensBeside(POPUPS);
+      // The next application takes the same tabs, as nothing there waits, and the window closes.
+      const typedFor = await begins();
+      assert.equal(tabsAt(page, POPUPS), 0);
+      await opensBeside(BESIDE);
+      const name = tabPage(app, BESIDE).getByRole("textbox", { name: "Full name" });
+      await name.click();
+      await name.pressSequentially("Rana Haddad");
+      // What was typed keeps these tabs, so the next one gets others.
+      const last = await begins();
+      await page.goto(`applycalm://app/index.html#workspace/${typedFor}`);
+      await untilTabs(page, [LINK, BESIDE]);
+      assert.equal(await name.inputValue(), "Rana Haddad");
       await picks(page, say, WORK);
-      const title = say("browser.profileInstead", { name: isolated(WORK) });
-      await shown(page.getByRole("alertdialog", { name: title }));
+      await shown(page.getByRole("alertdialog"));
       await attachmentShot(page, join(shots, "beside-en-light.png"));
-      await changes(page, say, ["profileTabs"]);
+      await changes(page, say, ["profileReloads", "profileOthers"]);
       await shown(mark(page, WORK));
-      assert.deepEqual([tabsAt(page, POPUPS), tabsAt(page, LINK)], [0, 1]);
-      assert.notEqual(await profileOf(page, first), "1");
+      await untilTabs(page, [BESIDE]);
+      assert.notEqual(await profileOf(page, typedFor), "1");
+      assert.equal(await profileOf(page, last), "1", "the others stay in theirs");
+      assert.equal(tabsAt(page, LINK), 1);
     } finally {
       await app.close();
     }
