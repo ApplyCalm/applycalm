@@ -68,7 +68,7 @@ for (const source of ["pi", "openCode"] as const) {
         await trigger(page).click();
         const picker = menu(page);
         await picker.getByRole("button", { name: say("composer.favorite", { model: id }) }).click();
-        await picker.getByRole("option", { name: say("settings.providers.modelDefault") }).click();
+        await picker.getByRole("option", { name: say("composer.ownCodex"), exact: true }).click();
         await shown(trigger(page).filter({ hasText: say("composer.ownCodex") }));
         await page.keyboard.press("Escape");
         await shown(picker, { state: "hidden" });

@@ -32,20 +32,22 @@ interface AgentListProps {
 }
 
 /**
- * Brings the picked row into sight once the list is read, as the models of another provider may
- * stand over it. The model's row comes after its account's.
+ * Keeps the picked row in sight: once the list is read, as the models of another provider may stand
+ * over it, and as a taller foot takes room from the list. The model's row comes after its account's.
  */
 function usePickedInSight(status: ModelBrowser["status"]) {
   const list = useRef<HTMLDivElement>(null);
   const reading = status === "loading";
   useEffect(() => {
-    if (reading) return undefined;
-    // The picker has its place and its height a frame after it opens.
-    const frame = requestAnimationFrame(() => {
-      const picked = list.current?.querySelectorAll("[role=option][aria-selected=true]");
-      [...(picked ?? [])].at(-1)?.scrollIntoView({ block: "nearest" });
+    const shown = list.current;
+    if (reading || shown === null) return undefined;
+    // It also answers once by itself, when the picker has its place and its height.
+    const resized = new ResizeObserver(() => {
+      const picked = [...shown.querySelectorAll("[role=option][aria-selected=true]")];
+      picked.at(-1)?.scrollIntoView({ block: "nearest" });
     });
-    return () => cancelAnimationFrame(frame);
+    resized.observe(shown);
+    return () => resized.disconnect();
   }, [reading]);
   return list;
 }
@@ -66,8 +68,8 @@ function usePick(props: AgentListProps) {
     const { browser } = props;
     const attempt = { view, query };
     latest.current = attempt;
-    const accepted = await browser.change(item, props.onPick);
-    if (!accepted || latest.current !== attempt) return;
+    const kept = await browser.change(item, props.onPick);
+    if (kept === undefined || latest.current !== attempt) return;
     if (query) props.search.setQuery("");
     if (
       query &&
@@ -75,9 +77,7 @@ function usePick(props: AgentListProps) {
       (browser.view !== "favorites" || !browser.favorites.has(favoriteOf(item)))
     )
       browser.browse(item.source.id);
-    // Codex's own model stays unnamed when it is picked again.
-    const model = selected(props.agent, item) ? props.agent.model : item.value || null;
-    if (item.kind !== "account") props.onModelPicked(model, setupOf(item.source.id));
+    if (item.kind !== "account") props.onModelPicked(kept.model ?? null, setupOf(item.source.id));
   };
   return (item: Item | undefined) => {
     if (item && !item.unavailable) void choose(item);
@@ -165,6 +165,8 @@ function useVisible(props: AgentListProps) {
       items: group.items.filter(
         (item) =>
           contains(item.label.normalize("NFC"), query) ||
+          // Codex's models do not say whose they are, as other providers' do.
+          (isCodexSource(item.source.id) && contains(item.source.name.normalize("NFC"), query)) ||
           (item.alias && contains(item.alias.normalize("NFC"), query)),
       ),
     }))

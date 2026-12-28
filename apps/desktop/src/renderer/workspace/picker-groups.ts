@@ -32,27 +32,29 @@ export const accountRows = (sources: readonly Source[]): Item[] =>
 interface Account {
   /** The model the agent runs on it, or null for Codex's own. */
   readonly model: string | null;
-  /** Whether no row of the accounts leads to it. */
-  readonly only: boolean;
+  readonly source: Source;
 }
 
 /**
- * The models of a Codex account. Its own model stands once, noted as the default. Where no row of
- * the list tells it, a row of Codex's default leads them, unless it would only repeat the account's.
+ * The models of a Codex account. Its own model stands once, noted as the default. Until a list
+ * tells it, the account's name leads the rows, as on the button, or the way back to the default.
  */
 export function codexRows(
   t: TFunction,
   reading: CodexView,
-  { model, only }: Account,
+  { model, source }: Account,
 ): PickChoice[] {
-  if (reading === "loading") return [];
+  const account = { value: "", label: source.name, typed: source.id !== "codex" };
+  if (reading === "loading") return model === null ? [account] : [];
   const { named, listed, missing } = modelRows(ready(reading), model);
-  const label =
+  const unnamed =
+    model === null ? account : { value: "", label: t("settings.providers.modelDefault") };
+  const lead =
     named === null
-      ? t("settings.providers.modelDefault")
-      : t("settings.providers.modelDefaultNamed", { model: named });
+      ? unnamed
+      : { value: "", label: t("settings.providers.modelDefaultNamed", { model: named }) };
   return [
-    ...(listed.some(({ own }) => own) || (named === null && !only) ? [] : [{ value: "", label }]),
+    ...(listed.some(({ own }) => own) ? [] : [lead]),
     ...listed.map((item) => ({
       value: item.id,
       label: item.name,
@@ -62,6 +64,18 @@ export function codexRows(
     ...(missing === null ? [] : [{ value: missing, label: missing, fromCodex: true }]),
   ];
 }
+
+/** The rows of `group` in a list that also shows `accounts`, whose names none of them repeats. */
+export const besideAccounts = (group: ItemGroup, accounts: readonly Item[]): ItemGroup =>
+  accounts.length === 0
+    ? group
+    : {
+        ...group,
+        items: group.items.filter(
+          ({ kind, value, label, source }) =>
+            kind !== "model" || value !== "" || label !== source.name,
+        ),
+      };
 
 export function useGroups(
   { agent }: ModelProps,
@@ -74,7 +88,7 @@ export function useGroups(
     source.kind === "model"
       ? codexRows(t, catalogs[source.id] ?? "loading", {
           model: source.id === sourceOf(agent) ? agent.model : null,
-          only: source.id === onlyAccount(sources),
+          source,
         })
       : providerChoices(source);
   const accounts: ItemGroup = {

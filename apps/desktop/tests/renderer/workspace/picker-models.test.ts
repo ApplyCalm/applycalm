@@ -51,6 +51,30 @@ void test("Codex's own model is the one in use while the person picked no other"
   assert.equal(selected({ ...own, model: "luna" }, row), false);
 });
 
+void test("the row of Codex's own model follows Codex, whatever was picked before", () => {
+  const row: Item = { ...model, own: true };
+  const follows = { account: null, model: null };
+  assert.deepEqual(changeFor({ ...agent, model: "luna" }, row), follows);
+  assert.deepEqual(changeFor({ ...agent, cli: "claude", model: "claude/opus" }, row), follows);
+  // As a first fallback, or where new applications start with another agent.
+  assert.deepEqual(changeFor({ ...agent, model: null }, row, undefined, true), follows);
+});
+
+void test("Codex's own model picked right after its account is saved too", async () => {
+  const claude: Agent = { ...agent, cli: "claude", model: "claude/opus" };
+  const pending = pendingPicks();
+  const change = changeFor(claude, onAccount("codex"));
+  assert.deepEqual(change, { account: null });
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const saving = pending.save(change ?? {}, () => promise);
+  // The app gives the account the model Codex had there before, which the picker does not know yet.
+  const row: Item = { ...model, own: true };
+  assert.deepEqual(changeFor(claude, row, pending.latest()), { account: null, model: null });
+  assert.equal(changeFor(claude, onAccount("codex"), pending.latest()), undefined);
+  resolve(true);
+  await saving;
+});
+
 const onAccount = (id: string): Item => ({
   ...model,
   kind: "account",
