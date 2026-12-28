@@ -40,6 +40,10 @@ interface SearchWaysProps {
   readonly onSite?: (() => void) | undefined;
 }
 
+/** Whether every page is one the person opened, so no web search was made for it. */
+const neverSearched = ({ searched, pages }: Look): boolean =>
+  !searched && pages.every(({ own }) => own);
+
 function WriteFirst({ onWrite }: { readonly onWrite: () => void }) {
   const { t } = useTranslation();
   return (
@@ -77,7 +81,7 @@ export function SearchWays({ look, state, wordsFirst, menu, onSite }: SearchWays
       disabled={!can || opens || pick.saving || web.asking || !looksFor(look)}
       onClick={() => void web.ask({ search: look.id, wishes: [] })}
     >
-      {look.pages.every(({ own }) => own) ? t("findAgain.web") : t("findPages.again")}
+      {neverSearched(look) ? t("findAgain.web") : t("findPages.again")}
     </Button>
   );
   const words = (

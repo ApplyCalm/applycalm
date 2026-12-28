@@ -32,6 +32,7 @@ const job = (id: string, given: Partial<FoundJob> = {}): FoundJob => ({
   gap: null,
   cv: null,
   application: null,
+  came: null,
   no: false,
   fresh: false,
   sites: [{ place: null, site: "jobs.example.com" }],

@@ -2,6 +2,7 @@
 // are what its page showed, and never the agent's.
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { ApplicationStatus } from "./applications.ts";
 import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
 import { Fact, Holds, Verdict } from "./job-groups.ts";
 import { nameOf, type NamedJob, sameJob, samePlace } from "./same-job.ts";
@@ -53,6 +54,7 @@ const Applied = Schema.Struct({
   title: Schema.String,
   company: Schema.String,
   place: Schema.String,
+  status: ApplicationStatus,
 });
 
 /** The applications there are, with where each one's job is as far as any list said it. */
@@ -62,7 +64,7 @@ const applied = Effect.gen(function* () {
     Request: Schema.Void,
     Result: Applied,
     execute: () => sql`
-      SELECT a.id, COALESCE(a.role_title, '') AS title, COALESCE(a.company, '') AS company,
+      SELECT a.id, a.status, COALESCE(a.role_title, '') AS title, COALESCE(a.company, '') AS company,
         COALESCE(a.location,
           (SELECT f.place FROM found_jobs f WHERE f.address = a.source_url LIMIT 1), '') AS place,
         (SELECT json_group_array(value) FROM json_each(json_array(a.source_url, a.apply_url))
@@ -89,7 +91,7 @@ const onOtherSites = (one: readonly string[], other: readonly string[]): boolean
 
 /**
  * Finds the latest application of a job, by its addresses or else by its words on another site, or
- * null. A link the person pasted follows them too, so both are compared without that, where it
+ * nothing. A link the person pasted follows them too, so both are compared without that, where it
  * tells no two of these `jobs` apart.
  */
 const appliedTo = (jobs: readonly Met[]) =>
@@ -107,16 +109,16 @@ const appliedTo = (jobs: readonly Met[]) =>
       const key = jobAddress(address);
       return shared.has(key) ? plain.get(plainAddress(address)) : short.get(key);
     };
-    return (job: Met): number | null => {
+    const byId = new Map(applications.map((each) => [each.id, each]));
+    return (job: Met) => {
       const own = addressesOf(job);
       const known = own.flatMap((address) => at(address) ?? []);
-      if (known.length > 0) return Math.max(...known);
+      if (known.length > 0) return byId.get(Math.max(...known));
       const name = nameOf(job);
       const named = name === undefined ? [] : (byName.get(name) ?? []);
-      const same = named.findLast(
+      return named.findLast(
         ({ place, addresses }) => samePlace(job.place, place) && onOtherSites(addresses, own),
       );
-      return same?.id ?? null;
     };
   });
 
@@ -150,7 +152,10 @@ export const jobsOf = (search: number) =>
       places: places.flatMap(({ id, job: of, address }) => (of === job.id ? { id, address } : [])),
     }));
     const applicationOf = yield* appliedTo(jobs);
-    return jobs.map((job) => ({ ...job, application: applicationOf(job) }));
+    return jobs.map((job) => {
+      const { id: application = null, status: came = null } = applicationOf(job) ?? {};
+      return { ...job, application, came };
+    });
   });
 
 /** Every address the jobs of a list were met at. */

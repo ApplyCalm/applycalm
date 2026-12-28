@@ -2,6 +2,7 @@
 // names a job by its id alone.
 import { ASKS, type listLooks, type lookOf } from "@applycalm/core/job-looks";
 import type { Effect } from "effect";
+import { listedStatus } from "./listed-status.ts";
 import { type ListedLook, type Look, parseLook } from "../shared/find-jobs.ts";
 import type { LookNow, SavedSearch } from "../shared/searches.ts";
 
@@ -65,7 +66,7 @@ export function searchLook(look: Listed | undefined): SavedSearch["look"] {
 }
 
 /** The sites a job is on, each once, by the address it has there. */
-function sitesOf({ address, places }: Stored["jobs"][number]) {
+function sitesOf({ address, places }: Pick<Stored["jobs"][number], "address" | "places">) {
   const all = [
     { place: null, site: siteOf(address) ?? "" },
     ...places.map(({ id, address: at }) => ({ place: String(id), site: siteOf(at) ?? "" })),
@@ -100,9 +101,10 @@ export const shownLook = (look: Stored, asks: Look["provider"]): Look | null => 
       goesOn: listed.goesOn,
       inLook: listed.inLook,
     })),
-    jobs: jobs.map(({ application, cv, places, ...job }) => ({
+    jobs: jobs.map(({ application, came, cv, places, ...job }) => ({
       ...job,
-      sites: sitesOf({ ...job, application, cv, places }),
+      came: came && listedStatus(came),
+      sites: sitesOf({ address: job.address, places }),
       id: String(job.id),
       cv: cv === null ? null : String(cv),
       application: application === null ? null : String(application),

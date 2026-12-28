@@ -127,17 +127,19 @@ function Facts({ row }: { readonly row: ListRow }) {
 }
 
 /** How far a job's application came, as the row of Applications says it. */
-function Started({ id }: { readonly id: string }) {
+function Started({ id, came }: { readonly id: string; readonly came: FoundJob["came"] }) {
   const { t } = useTranslation();
   const application = startedRow(id, useFrameData());
-  if (application === undefined) return null;
-  if (application.waiting !== undefined || application.agent)
+  if (application !== undefined && (application.waiting !== undefined || application.agent))
     return <NextStep application={application} />;
-  const { icon, tone } = statusMark(application.status);
+  // One that was sent or put away is on no list of the frame.
+  const status = came ?? application?.status;
+  if (status === undefined) return null;
+  const { icon, tone } = statusMark(status);
   return (
     <span className="flex items-center gap-1 text-meta text-ink-muted">
       <Icon icon={icon} className={tone} />
-      {statusWord(t, application.status)}
+      {statusWord(t, status)}
     </span>
   );
 }
@@ -171,7 +173,7 @@ function Tick({ job, actions }: { readonly job: FoundJob; readonly actions: RowA
         {title}
       </span>
       <span className="ms-6 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <Started id={job.application} />
+        <Started id={job.application} came={job.came} />
         <a
           href={`#workspace/${job.application}`}
           aria-label={t("findJobs.look.startedNamed", { title: isolated(job.title) })}

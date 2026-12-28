@@ -153,6 +153,7 @@ void test("a page read keeps its jobs in their order, its count and the question
         fresh: true,
         places: [],
         application: null,
+        came: null,
       })),
     );
   }));
