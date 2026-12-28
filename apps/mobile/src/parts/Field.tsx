@@ -6,6 +6,7 @@ interface FieldProps extends Pick<
   TextInputProps,
   | "accessibilityHint"
   | "autoCapitalize"
+  | "autoComplete"
   | "autoCorrect"
   | "autoFocus"
   | "editable"
@@ -40,6 +41,7 @@ export function Field(props: FieldProps) {
   const direction = useDirection();
   return (
     <TextInput
+      autoComplete="off"
       {...input}
       {...(onSubmit === undefined
         ? {}
@@ -49,7 +51,6 @@ export function Field(props: FieldProps) {
       // An iPhone moves the page to the caret only for a field that does not scroll by itself.
       scrollEnabled={false}
       placeholderTextColor={colours.inkMuted}
-      autoComplete="off"
       onChangeText={onChange}
       style={{
         minHeight: short ? TOUCH : TOUCH * 2,

@@ -14,3 +14,10 @@ void test("a currency is found by its name or its code, in either language", () 
   assert.ok(currenciesWith("جنيه", "ar").length > 1);
   assert.deepEqual(currenciesWith("no such thing", "en"), []);
 });
+
+void test("the chosen currency and the one of the phone's region come first, once each", () => {
+  const ids = currenciesWith("", "en", ["GBP", "GBP", "EGP", "not one"]).map(({ id }) => id);
+  assert.deepEqual(ids.slice(0, 2), ["GBP", "EGP"]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(ids.length, currenciesWith("", "en").length);
+});
