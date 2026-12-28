@@ -70,6 +70,8 @@ interface Stand {
   before: ReadonlySet<string> | undefined;
   /** Whether the reading ends where the list comes to those. */
   readonly again: boolean;
+  /** Why the tab is the person's again, once it is. */
+  left: ListGoesOn | undefined;
   readonly seen: Set<string>;
 }
 
@@ -87,6 +89,7 @@ const beginsWith = ({ read, later, known, again }: ToRead): Stand => ({
   ends: undefined,
   before: again?.before,
   again: again !== undefined,
+  left: undefined,
   seen: new Set([read.address]),
 });
 
@@ -210,7 +213,7 @@ async function comesNext(
     // The agent was given the first part of a long page alone.
     if (at.now.page.cut && kept.left > 0 && kept.fresh > 0)
       return ahead === undefined ? { ends: "more" } : ahead.again({ had, stop });
-    if (at.again && meetsSeen(at)) return { ends: "seen" };
+    if (at.again && meetsSeen(at)) return { ends: at.left ?? "seen" };
   }
   return showsMore(options, search, at, goesOn);
 }
@@ -223,10 +226,11 @@ const foundNothing = ({ fresh, before, ends }: Stand): boolean =>
 async function tellsLeft(
   { workspace, changed, failed }: ReadsOptions,
   search: number,
-  follows: Promise<ListAhead | undefined>,
+  { follows, at }: { readonly follows: Promise<ListAhead | undefined>; readonly at: Stand },
 ): Promise<ListAhead | undefined> {
   const ahead = await follows;
   ahead?.onLeft((why) => {
+    at.left = why;
     workspace(leftList(search, why)).then(changed, failed);
   });
   return ahead;
@@ -278,7 +282,7 @@ export function readsList(
     held ??= begun.follow(at.now.address);
     let over: LookEnd | Asked | undefined;
     try {
-      over = await reads(tellsLeft(options, search, held), how);
+      over = await reads(tellsLeft(options, search, { follows: held, at }), how);
     } catch (error) {
       await ends();
       throw error;

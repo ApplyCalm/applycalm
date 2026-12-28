@@ -51,6 +51,8 @@ export interface OpenPage {
   readonly agentAtWork: boolean;
   /** Its tab, which stays the same as the page in it changes. */
   readonly tab: object;
+  /** The id of the page in that tab. */
+  readonly tabId: number;
   /** Whether it asks for a password now. */
   readonly asksSignIn: () => Promise<boolean>;
   /** Reads it without the rows of the jobs the search `had`, by their addresses. */

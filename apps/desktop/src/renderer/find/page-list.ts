@@ -1,6 +1,7 @@
 // What the pages a web search listed say of a list (ARCHITECTURE §6.6). It all comes from saved
 // facts.
 import type { ListedPage, Look } from "../../shared/find-jobs.ts";
+import { newIn } from "./found-list.ts";
 
 /**
  * The pages to show over the list. A single one the person opened by themselves is the list's own
@@ -16,6 +17,10 @@ export const canLookAgain = ({ pages }: Pick<Look, "pages">): boolean =>
 /** Whether a look again has to say how it ended, with no other work since. */
 export const lookedAgain = ({ stage, againOf }: Pick<Look, "stage" | "againOf">): boolean =>
   stage === "done" && againOf !== null;
+
+/** Whether its card says that nothing is new, and has the ways on. */
+export const nothingNew = (look: Pick<Look, "stage" | "againOf" | "problem" | "jobs">): boolean =>
+  lookedAgain(look) && look.problem === "nothingNew" && newIn(look).count === 0;
 
 /** The pages the last look again could not read. */
 export const missedIn = (pages: readonly ListedPage[]): number =>

@@ -10,7 +10,8 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { FindHereContext } from "./find-here.ts";
-import { lookedAgain, missedIn, pagesShown } from "./page-list.ts";
+import { newIn } from "./found-list.ts";
+import { lookedAgain, missedIn, nothingNew } from "./page-list.ts";
 import { SearchWays } from "./SearchWays.tsx";
 
 interface AgainProps {
@@ -62,7 +63,7 @@ function Missed({ look }: { readonly look: Look }) {
   );
 }
 
-/** Nothing is new, with the ways on where the pages under it do not have them. */
+/** Nothing is new, with the ways on. */
 function NothingNew({ look, state }: { readonly look: Look; readonly state: SettingsState }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -82,11 +83,9 @@ function NothingNew({ look, state }: { readonly look: Look; readonly state: Sett
           : t("findAgain.none", { count: read, n })}
       </p>
       <Missed look={look} />
-      {pagesShown(pages).length === 0 ? (
-        <div className="mt-2">
-          <SearchWays look={look} state={state} />
-        </div>
-      ) : null}
+      <div className="mt-2">
+        <SearchWays look={look} state={state} />
+      </div>
     </Notice>
   );
 }
@@ -103,10 +102,12 @@ export function LookedAgain({ look, state, onSee }: LookedAgainProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (!lookedAgain(look)) return null;
-  const { found, goesOn, problem } = look;
-  if (problem === "nothingNew") return <NothingNew look={look} state={state} />;
-  if (found === 0) return null;
-  const n = count(found, locale);
+  const { found, goesOn } = look;
+  // Those of an earlier look that the person did not see yet are new to them too.
+  const { count: fresh } = newIn(look);
+  if (nothingNew(look)) return <NothingNew look={look} state={state} />;
+  if (fresh === 0) return null;
+  const n = count(fresh, locale);
   const isWhole = goesOn === null || goesOn === "seen" || goesOn === "end";
   return (
     <div data-part="looked-again" className="flex items-start justify-between gap-3">
@@ -115,8 +116,8 @@ export function LookedAgain({ look, state, onSee }: LookedAgainProps) {
           {found >= JOBS_MAX
             ? t("findAgain.newMost", { n })
             : isWhole
-              ? t("findAgain.new", { count: found, n })
-              : t("findAgain.newSoFar", { count: found, n })}
+              ? t("findAgain.new", { count: fresh, n })
+              : t("findAgain.newSoFar", { count: fresh, n })}
         </p>
         {goesOn === "more" ? <PagesLeft look={look} /> : null}
         <Missed look={look} />

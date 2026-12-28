@@ -140,7 +140,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
     unreadable: t("findJobs.here.unreadable"),
     noTab: t("findPages.noTab"),
     notOpened: t("findPages.notOpened"),
-    away: t("findPages.away"),
+    away: refusal.again ? t("findAgain.away") : t("findPages.away"),
     noWords: t("findPages.noWords"),
     agentChanged: t("findPages.agentChanged"),
   };
@@ -151,7 +151,8 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
 const helpsAgain = (refusal: Refusal): boolean =>
   refusal.kind === "failed" ||
   (refusal.kind === "refused" &&
-    ["agentAtWork", "unreadable", "notOpened", "noTab"].includes(refusal.why));
+    ((refusal.why === "away" && refusal.again === true) ||
+      ["agentAtWork", "unreadable", "notOpened", "noTab"].includes(refusal.why)));
 
 /** Under the toolbar: why the page was not read. */
 export function FindHereRow() {

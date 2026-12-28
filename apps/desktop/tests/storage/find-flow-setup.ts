@@ -184,6 +184,8 @@ const nothingSeen = () => ({
   followed: 0,
   changes: 0,
   opened: [] as string[],
+  /** Which tab each of them took the place of, in a look again. */
+  after: [] as (number | undefined)[],
   /** The tabs that closed again. */
   closed: [] as string[],
   failures: [] as unknown[],
@@ -226,8 +228,9 @@ const opensIn =
 /** Opens a page of a look again in a tab of its own, as a page of the browser that is not on show. */
 const opensBehind =
   (seen: Seen, given: Given): FindFlowOptions["openBehind"] =>
-  async (address, _profile, { stop }) => {
+  async (address, _profile, { stop, after }) => {
     seen.opened.push(address);
+    seen.after.push(after);
     given.atBehind?.(seen);
     if (stop.aborted) return "cancelled";
     const page = given.behind?.[address] ?? {};
@@ -261,6 +264,7 @@ const pageFor = (seen: Seen, given: Given): OpenPage => ({
   profile: "work",
   agentAtWork: false,
   tab: {},
+  tabId: 7,
   asksSignIn: () => Promise.resolve(false),
   watches: () => {
     seen.watches += 1;

@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- A made-up list of jobs that has new ones on top "today". The address says which of the two
+     lists it is and in which language, and a test begins today with a mark in the page's storage,
+     as the next day of a real board would. One job of the second list is one of the first list's
+     under another link, and the first list posts one of its jobs anew. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jobs</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        color: #1d2733;
+        background: #fff;
+      }
+      main {
+        padding: 16px 24px;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        border: 1px solid #d5dbe1;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin: 0 0 12px;
+      }
+      li p {
+        margin: 4px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1></h1>
+      <ul></ul>
+    </main>
+    <script>
+      const [name, language] = location.search.slice(1).split("-");
+      const arabic = language === "ar";
+      const LISTS = {
+        en: {
+          board: {
+            title: "Berlin job list",
+            today: [
+              ["board-4", "UI Engineer", "Tallbird Health · Remote"],
+              ["board-3", "Office Manager", "Kestrel Maps · Vienna"],
+            ],
+            before: [
+              ["board-2", "Map Editor", "Kestrel Maps · Berlin"],
+              ["board-1", "Office Manager", "Kestrel Maps · Vienna"],
+            ],
+          },
+          careers: {
+            title: "Work at Orchard Lane",
+            today: [
+              ["careers-3", "Map Editor (m/w/d)", "Kestrel Maps GmbH · Berlin, Germany"],
+              ["careers-2", "Data Editor", "Orchard Lane · Leeds"],
+            ],
+            before: [["careers-1", "Tile Engineer", "Orchard Lane · Leeds"]],
+          },
+        },
+        ar: {
+          board: {
+            title: "قائمة وظائف القاهرة",
+            today: [
+              ["board-4", "مهندسة واجهات", "عيادات النخيل · عن بُعد"],
+              ["board-3", "مديرة مكتب", "خرائط العاصفة · الجيزة"],
+            ],
+            before: [
+              ["board-2", "محرّرة خرائط", "خرائط العاصفة · القاهرة"],
+              ["board-1", "مديرة مكتب", "خرائط العاصفة · الجيزة"],
+            ],
+          },
+          careers: {
+            title: "العمل في بستان الحي",
+            today: [
+              ["careers-3", "محررة خرائط", "خرائط العاصفة · القاهرة، مصر"],
+              ["careers-2", "محرّرة بيانات", "بستان الحي · طنطا"],
+            ],
+            before: [["careers-1", "مهندسة خرائط", "بستان الحي · طنطا"]],
+          },
+        },
+      };
+      if (arabic) {
+        document.documentElement.lang = "ar";
+        document.documentElement.dir = "rtl";
+      }
+      const { title, today, before } = LISTS[language][name];
+      document.title = title;
+      document.querySelector("h1").textContent = title;
+      const jobs = localStorage.getItem("today") === null ? before : [...today, ...before];
+      document.querySelector("ul").append(
+        ...jobs.map(([id, job, about]) => {
+          const row = document.createElement("li");
+          const link = document.createElement("a");
+          link.href = `employer?job=${id}`;
+          link.textContent = job;
+          const line = document.createElement("p");
+          line.textContent = about;
+          row.append(link, line);
+          return row;
+        }),
+      );
+    </script>
+  </body>
+</html>

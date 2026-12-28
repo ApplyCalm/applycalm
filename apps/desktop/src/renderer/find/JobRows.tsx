@@ -33,6 +33,8 @@ export interface RowActions {
   readonly tick: (job: string) => void;
   readonly openJob: (job: string, place?: string | null) => void;
   readonly sayNo: (job: string, no: boolean) => void;
+  /** Whether a new job is marked, as others stand beside it. */
+  readonly marked: boolean;
 }
 
 interface FactProps {
@@ -217,7 +219,7 @@ function SaidNo({ job, actions }: JobPartProps) {
   if (!job.no || job.application !== null) return null;
   return (
     <p className="flex items-center gap-2 text-small text-ink-muted">
-      {t("findAgain.saidNo")}
+      <span>{t("findAgain.saidNo")}</span>
       <Button
         size="small"
         icon={Undo2}
@@ -271,7 +273,7 @@ function JobRow({ row, actions }: { readonly row: ListRow; readonly actions: Row
         <Tick job={job} actions={actions} />
         <div className="flex flex-col gap-1 ps-6">
           <p className="text-small text-ink-muted wrap-anywhere">
-            {job.fresh ? (
+            {job.fresh && actions.marked ? (
               <span className="me-2 rounded-chip bg-lit px-1.5 py-0.5 text-meta font-medium text-link">
                 {t("findPages.isNew")}
               </span>

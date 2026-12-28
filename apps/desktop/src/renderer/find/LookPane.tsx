@@ -1,7 +1,7 @@
 // The pane of one search: its head, what it has to say, the one question, the list and its foot.
 import { Button, FOCUS } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHOSEN_MAX, type FoundJob, type Look } from "../../shared/find-jobs.ts";
 import { startsWith } from "../../shared/shown-agent.ts";
@@ -12,8 +12,9 @@ import { useSeesLook } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
 import { SearchWaits } from "../turn/WaitingLinks.tsx";
 import type { SettingsState } from "../use-settings.ts";
+import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
-import { answersTo, foundList, type FoundList } from "./found-list.ts";
+import { answersTo, foundList, type FoundList, newIn } from "./found-list.ts";
 import { FoundPages } from "./FoundPages.tsx";
 import { JobGroup, LeftOut, type RowActions } from "./JobRows.tsx";
 import { JustRefused } from "./JustRefused.tsx";
@@ -251,7 +252,9 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
   const { t } = useTranslation();
   const { searches } = useFrameData();
   const list = foundList(look);
-  useSeesLook(look);
+  // A press on Look again brought them here, and what waited is still new beside what it finds.
+  const opens = use(FindHereContext)?.again === look.id;
+  useSeesLook(look, !opens);
   const actions = useLookActions(look, list.unjudged);
   const { jobs, chosen, gone, tick, made, setMade, began } = useChosen(look, list);
   // The jobs as the person pressed, so one that gets its application meanwhile stays in the question.
@@ -262,7 +265,7 @@ export function LookPane({ look, state, cover }: LookPaneProps) {
   }, [asks, cover]);
   const gave = look.stage === "reading" ? undefined : gaveJobs(look);
   const { sayNo, says } = useNo(look, actions);
-  const rows = { chosen, tick, openJob: actions.openJob, sayNo };
+  const rows = { chosen, tick, openJob: actions.openJob, sayNo, marked: newIn(look).marked };
   const { scroller, groups, toJobs } = useInView(look);
   return (
     <>

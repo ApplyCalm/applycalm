@@ -9,7 +9,15 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { searchesWeb } from "./can-search.ts";
-import { lookedAgain, missedIn, nextPage, pagesShown, searchEnded, unreadIn } from "./page-list.ts";
+import {
+  lookedAgain,
+  missedIn,
+  nextPage,
+  nothingNew,
+  pagesShown,
+  searchEnded,
+  unreadIn,
+} from "./page-list.ts";
 import { PageRow } from "./PageRow.tsx";
 import { SearchNote } from "./SearchNote.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
@@ -87,8 +95,8 @@ function PageRows({ look, state }: FoundPagesProps) {
           />
         ))}
       </ul>
-      {/* A search that ended with none has these ways in its notice over the pages. */}
-      {lookWorks(look) || searchEnded(look) ? null : (
+      {/* One that ended with none, or with nothing new, has these ways in its notice over the pages. */}
+      {lookWorks(look) || searchEnded(look) || nothingNew(look) ? null : (
         <div className="px-4 py-3">
           <SearchWays look={look} state={state} />
         </div>

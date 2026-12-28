@@ -80,13 +80,13 @@ export function lookUnseen(
 export const useSeen = (): Visits => readVisits(useSyncExternalStore(watch, kept));
 
 /** Counts the list of a look that ended as seen, once the person has it in view. */
-export function useSeesLook({ id, endedAt }: Pick<Look, "id" | "endedAt">): void {
+export function useSeesLook({ id, endedAt }: Pick<Look, "id" | "endedAt">, sees: boolean): void {
   const shown = usePageShown();
   useEffect(() => {
-    if (!shown || endedAt === null) return;
+    if (!shown || !sees || endedAt === null) return;
     keep(withVisit(visitsNow(), lookKey(id), endedAt));
     window.applycalm.seeLook(id).catch((error: unknown) => window.reportError(error));
-  }, [shown, id, endedAt]);
+  }, [shown, sees, id, endedAt]);
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   lookedAgain,
   missedIn,
   nextPage,
+  nothingNew,
   pagesShown,
   rowsHavePage,
   searchEnded,
@@ -74,6 +75,13 @@ void test("a look again says how it ended until the next step, with the pages it
     page("4", { signIn: true }),
   ];
   assert.equal(missedIn(pages), 2);
+});
+
+void test("nothing is new only once the person has seen what an earlier look found too", () => {
+  const ended = { stage: "done", againOf: 1, problem: "nothingNew", jobs: [] } as const;
+  assert.ok(nothingNew(ended));
+  assert.ok(!nothingNew({ ...ended, problem: null }));
+  assert.ok(!nothingNew({ ...ended, againOf: null }));
 });
 
 void test("the pane's head leaves the page of the list to its own row", () => {

@@ -48,6 +48,12 @@ function offersOf({ label, count, must, plus }: CountedFact): readonly Offer[] {
   ];
 }
 
+/** How many jobs are new to the person, and whether others stand beside them, so a mark says it. */
+export function newIn({ jobs }: Pick<Look, "jobs">) {
+  const { length } = jobs.filter(({ fresh }) => fresh);
+  return { count: length, marked: length < jobs.length };
+}
+
 /** The new jobs first, and each kind in the order its pages showed them. */
 const newestFirst = (jobs: readonly FoundJob[]) =>
   jobs.toSorted((one, other) => Number(other.fresh) - Number(one.fresh));

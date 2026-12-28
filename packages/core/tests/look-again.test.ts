@@ -106,8 +106,8 @@ void test("a job is new until the person sees the list, and marked so until the 
   inFolder(async (folder) => {
     const search = await inStore(folder, addLook("Maps", ["Maps"]));
     await reads(folder, search, [1, 2]);
-    // Beside no job from before, a mark says nothing.
-    assert.deepEqual([await waiting(folder), await freshIn(folder, search)], [2, []]);
+    const first = ["Editor 1", "Editor 2"];
+    assert.deepEqual([await waiting(folder), await freshIn(folder, search)], [2, first]);
     const sees = (at: number) => atTime(folder, NOW + at * MINUTE, seeList(search));
     assert.equal(await sees(1), true);
     assert.equal(await sees(2), false);

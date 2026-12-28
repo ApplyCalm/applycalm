@@ -4,7 +4,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { jobAddress, plainAddress, sharedIn } from "./job-address.ts";
 import { Fact, Holds, Verdict } from "./job-groups.ts";
-import { type NamedJob, sameJob } from "./same-job.ts";
+import { nameOf, type NamedJob, sameJob, samePlace } from "./same-job.ts";
 
 /** A line on why a job fits or what it lacks, with the posting's words it stands on. */
 export const Line = Schema.Struct({ text: Schema.String, quote: Schema.String });
@@ -38,7 +38,7 @@ const StoredJob = Schema.Struct({
   cv: Schema.NullOr(Schema.Int),
   /** Whether the person said no to it. */
   no: Schema.BooleanFromBit,
-  /** Whether it came since the person had the list in view before its last look. */
+  /** Whether it came since the person had the list in view before its last look, if they ever had. */
   fresh: Schema.BooleanFromBit,
 });
 
@@ -101,6 +101,7 @@ const appliedTo = (jobs: readonly Met[]) =>
         plain.set(plainAddress(address), id);
         short.set(jobAddress(address), id);
       }
+    const byName = Map.groupBy(applications, (each) => nameOf(each));
     const shared = sharedIn(jobs.flatMap(addressesOf));
     const at = (address: string): number | undefined => {
       const key = jobAddress(address);
@@ -110,10 +111,12 @@ const appliedTo = (jobs: readonly Met[]) =>
       const own = addressesOf(job);
       const known = own.flatMap((address) => at(address) ?? []);
       if (known.length > 0) return Math.max(...known);
-      const named = applications.findLast(
-        (each) => sameJob(job, each) && onOtherSites(each.addresses, own),
+      const name = nameOf(job);
+      const named = name === undefined ? [] : (byName.get(name) ?? []);
+      const same = named.findLast(
+        ({ place, addresses }) => samePlace(job.place, place) && onOtherSites(addresses, own),
       );
-      return named?.id ?? null;
+      return same?.id ?? null;
     };
   });
 
@@ -129,7 +132,7 @@ export const jobsOf = (search: number) =>
           f.wishes_json AS wishes, f.facts_json AS facts, f.verdict, f.fits_json AS fits,
           f.gap_json AS gap, f.said_no_at IS NOT NULL AS no,
           (SELECT c.id FROM cvs c WHERE c.id = f.cv_id AND c.removed_at IS NULL) AS cv,
-          l.new_since IS NOT NULL AND f.found_at > l.new_since AS fresh
+          f.found_at > COALESCE(l.new_since, '') AS fresh
         FROM found_jobs f JOIN job_looks l ON l.search_id = f.search_id
         WHERE f.search_id = ${id} ORDER BY f.id
       `,

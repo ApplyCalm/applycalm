@@ -12,7 +12,7 @@ import { type Tongue, wishesOf } from "./wishes.ts";
 type Asks = Extract<LookStarted, { readonly kind: "ask" }>;
 
 export type Refusal =
-  | { readonly kind: "refused"; readonly why: LookRefused }
+  | { readonly kind: "refused"; readonly why: LookRefused; readonly again?: boolean }
   | { readonly kind: "busy"; readonly search: string }
   | { readonly kind: "failed" };
 
@@ -181,6 +181,10 @@ interface Opens {
   readonly again?: string | undefined;
 }
 
+/** Why a press read nothing, with whether it was one on Look again. */
+const refusedBy = (why: Refusal, { again }: Opens): Refusal =>
+  why.kind === "refused" ? { ...why, again: again !== undefined } : why;
+
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
 function usePressing() {
   const address = use(PageAddressContext);
@@ -230,7 +234,7 @@ function usePressing() {
         const result = await window.applycalm.lookHere(ask);
         if (result.kind === "looking") {
           if (stays().route) address.go(lookHash(result.search));
-        } else if (result.kind !== "ask") refuses(result);
+        } else if (result.kind !== "ask") refuses(refusedBy(result, opens));
         else if (shownHere(result, stays()))
           setCard({ ask: { ...ask, page: result.page }, about: result, from });
       } catch (error) {
