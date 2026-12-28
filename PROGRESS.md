@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Find jobs on the phone after its second review: a phone that was removed starts nothing at the reset of a usage limit, not from the line, not straight away and not after a restart.
 - 2026-12-28 2026-12-28 A phone with a search open hears that it got another name or was removed at the computer.
 - 2026-12-28 2026-12-28 The phone says why a search ended in words of its own for each cause, and names Look again only where that button does the work over (Next 1184 is new).
 - 2026-12-28 2026-12-28 The phone tells rightly whether a lost press on a search came, and tells the computer again of a list the person saw.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The phone knows a CV file that arrived by its checksum too, and one that breaks on the way ends with a message in place of a Stop that does nothing.
 - 2026-12-28 A file picked on Android is copied into the app first, so one that comes as a stream from a cloud or a mail app arrives too, and Stop works while it comes.
 - 2026-12-28 A phone that reads a CV waits for every file of its own still being checked for it, also when a later one was done first.
-- 2026-12-28 The page of a CV on the phone keeps the room of its first page while the computer is away, so why a file was not added stays in view.

@@ -14,6 +14,13 @@ import { leavesTab, ownTab, type TabNow } from "./phone-retry.ts";
 import { type RunAgent, shownAgent } from "./run-agent.ts";
 import { type StoredJob, storedJob } from "./stored-job.ts";
 
+/** Whether the phone whose yes a wait is by is still allowed, by the run that ended at the limit. */
+export type YesPhones = Map<number, () => boolean>;
+
+/** Whether the person allows no more the phone that said yes after `afterRun`. */
+export const phoneGone = (phones: YesPhones | undefined, afterRun: number): boolean =>
+  phones?.get(afterRun)?.() === false;
+
 /** The agent the last run of `job` ran with. */
 export const lastAgent = (job: Pick<StoredJob, "runs">): AgentUsed | undefined =>
   job.runs.at(-1)?.events.find((event) => event.kind === "agentUsed");
@@ -44,14 +51,18 @@ export async function agentStands(
 
 /** What the turn of the yes that followed `afterRun` asks right before its run is kept. */
 export const atResetOf = (
-  asks: Pick<JobRunOptions, "workspace" | "signedInSince"> & { readonly tab: () => TabNow },
+  asks: Pick<JobRunOptions, "workspace" | "signedInSince" | "yesPhones"> & {
+    readonly tab: () => TabNow;
+  },
   application: number,
   afterRun: number,
 ): AtReset => ({
   afterRun,
   holds: async (agent) =>
     (await agentStands(asks, await asks.workspace(storedJob(application)), agent)) &&
-    leavesTab(asks.workspace, application, asks.tab).stands(),
+    (await leavesTab(asks.workspace, application, asks.tab).stands()) &&
+    // Asked last, as the person can remove the phone while the others are read.
+    !phoneGone(asks.yesPhones, afterRun),
 });
 
 /**

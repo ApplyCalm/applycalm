@@ -104,6 +104,7 @@ function deskOf(run: Workspace, at: string, setTime: (time: number) => Promise<v
       state.broken -= 1;
       throw new Error("The workspace is busy");
     },
+    yesPhones: new Map(),
     agentOf,
     signedInSince: async () => state.signedIn,
     tabNow: () => ({

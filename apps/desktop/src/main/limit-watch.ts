@@ -10,7 +10,7 @@ import { Clock, Effect } from "effect";
 import { LONGEST_WAIT_MS } from "./follow-up-watch.ts";
 import type { GoesOnAtReset } from "./job-resume.ts";
 import type { JobRunOptions } from "./job-run.ts";
-import { agentStands, atResetOf, lastAgent } from "./limit-stands.ts";
+import { agentStands, atResetOf, lastAgent, phoneGone, type YesPhones } from "./limit-stands.ts";
 import type { TabNow } from "./phone-retry.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { storedJob } from "./stored-job.ts";
@@ -27,6 +27,8 @@ const LATEST_MS = 24 * 60 * 60 * 1000;
 export interface LimitWatchOptions extends Pick<JobRunOptions, "signedInSince"> {
   readonly workspace: Workspace;
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
+  /** The phones whose yes waits, which the runs ask too as a turn starts. */
+  readonly yesPhones: YesPhones;
   readonly tabNow: (application: number) => TabNow;
   readonly goOn: GoesOnAtReset;
   /** Tells the page that `application` changed. */
@@ -71,12 +73,8 @@ function asksOf(options: LimitWatchOptions) {
   const now = () => workspace(Clock.currentTimeMillis);
   const resetOf = ({ application, afterRun }: Starts) =>
     atResetOf({ ...options, tab: () => tabNow(application) }, application, afterRun);
-  /** Whether the phone whose yes a wait is by is still allowed, by the run that ended at the limit. */
-  const phones = new Map<number, () => boolean>();
-  const phoneGone = ({ afterRun }: Starts) => phones.get(afterRun)?.() === false;
   /** Whether the turn of `one` could start on the agent it is due to run with. */
   const holds = async (one: Starts) => {
-    if (phoneGone(one)) return false;
     const { picked } = await workspace(storedJob(one.application));
     return resetOf(one).holds(agentOf(picked));
   };
@@ -85,8 +83,6 @@ function asksOf(options: LimitWatchOptions) {
   };
   return {
     now,
-    phones,
-    phoneGone,
     resetOf,
     holds,
     lapses,
@@ -170,19 +166,22 @@ function waitActs(options: LimitWatchOptions, asks: Asks, again: () => Promise<v
 }
 
 /** How the person gives a yes, and what ends the yeses of a phone or an account. */
-function yesActs({ workspace }: Pick<LimitWatchOptions, "workspace">, asks: Asks) {
-  const { phones, phoneGone, holds, lapses } = asks;
+function yesActs(
+  { workspace, yesPhones }: Pick<LimitWatchOptions, "workspace" | "yesPhones">,
+  { holds, lapses }: Asks,
+) {
   return {
     wait: async (application: number, run: number, still?: () => boolean) => {
       // The person's own press at the computer takes the place of a phone's.
-      if (still === undefined) phones.delete(run);
-      else phones.set(run, still);
+      if (still === undefined) yesPhones.delete(run);
+      else yesPhones.set(run, still);
       return (
         (await holds({ application, afterRun: run })) && workspace(waitForReset(application, run))
       );
     },
     phonesChanged: async () => {
-      for (const one of await workspace(limitYeses)) if (phoneGone(one)) await lapses(one);
+      for (const one of await workspace(limitYeses))
+        if (phoneGone(yesPhones, one.afterRun)) await lapses(one);
     },
     signInChanged: async (ofAccount: (used: AgentUsed) => boolean) => {
       for (const one of await workspace(limitYeses)) {
