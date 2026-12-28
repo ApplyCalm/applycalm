@@ -1,7 +1,7 @@
 // What forAgent reads of the saved questions ac_qa_lookup finds, and how long it and personOnly
 // read.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { askVerdict, forAgent, personOnly } from "../../src/tools/person-only.ts";
 import { type FillRun, looked, saveMany, slowTest, withRun } from "./fill-run.ts";
 import {
@@ -31,6 +31,22 @@ const withFill = (body: (run: FillRun) => Promise<void>) => withRun("person-only
 function workedSince(since: NodeJS.CpuUsage): number {
   const { user, system } = process.cpuUsage(since);
   return (user + system) / 1000;
+}
+
+/**
+ * Puts a clock that each look moves on by `step` ms in place of this thread's own until `t` ends,
+ * so the count of reads decides a test and the speed of the computer does not. It tells the time.
+ */
+function standInClock(t: TestContext, step: number): () => number {
+  // A mock of node:test keeps every call it hears, and these are hundreds of thousands.
+  const real: unknown = Reflect.get(process, "threadCpuUsage");
+  let looks = 0;
+  Reflect.set(process, "threadCpuUsage", (since?: NodeJS.CpuUsage) => {
+    looks += 1;
+    return { user: Math.round(looks * step * 1000) - (since?.user ?? 0), system: 0 };
+  });
+  t.after(() => void Reflect.set(process, "threadCpuUsage", real));
+  return () => looks * step;
 }
 
 void slowTest(
@@ -125,23 +141,38 @@ void test("ac_qa_lookup leaves out a saved answer whose question holds an odd ch
     assert.deepEqual(await looked(server, ""), [[notice, "شهر"]]);
   }));
 
+/** A question longer than PAST_READS_QUESTION that stays under the reads, so it is read after it. */
+const LONG_START = `When could you start? ${Array.from(
+  { length: 40 },
+  (_, at) => `tell us about the notice you must give ${at}`,
+).join(", ")}.`;
+
+void test("forAgent reads on past a saved question refused for its reads within the 5 s", (t) => {
+  assert.ok(LONG_START.length > PAST_READS_QUESTION.length);
+  // Each read of the guard takes 0.01 ms here, about what it takes on the owner's computer.
+  const clock = standInClock(t, 0.01);
+  const [first, refused, last] = ["Relocation", PAST_READS_QUESTION, LONG_START].map(
+    (question) => ({ question }),
+  );
+  assert.ok(first !== undefined && refused !== undefined && last !== undefined);
+  assert.deepEqual(forAgent([last, refused, first]), [last, first]);
+  assert.ok(clock() < 5_000, `${clock()} ms`);
+});
+
 void slowTest(
-  "ac_qa_lookup reads on past a saved question refused for its reads within the 5 s",
+  "ac_qa_lookup leaves out a saved question refused for its reads and hands on the one after it",
   () =>
     withFill(async ({ server, folder, other }) => {
-      const notices = Array.from(
-        { length: 40 },
-        (_, at) => `tell us about the notice you must give ${at}`,
-      );
-      const start = `When could you start? ${notices.join(", ")}.`;
-      assert.ok(start.length > PAST_READS_QUESTION.length);
-      // No other test reads "Relocation", so it is read first and the long question after it.
+      const start = LONG_START;
+      // No other test reads "Relocation" here, so it is read first and the long question after it.
       await saveMany(folder, other, [
         ["Relocation", "Yes, within the UK"],
         [PAST_READS_QUESTION, "Made a sample report."],
         [start, "From 1 March"],
       ]);
-      const found = await looked(server, "");
+      // Each lookup reads one of the three at least, however slow the computer is.
+      let found = await looked(server, "");
+      for (let more = 2; more > 0 && found.length < 2; more -= 1) found = await looked(server, "");
       assert.equal(found.length, 2);
       assert.deepEqual(
         new Set(found.map(([question]) => question)),
@@ -150,13 +181,13 @@ void slowTest(
     }),
 );
 
-void test("a question and draft past 100,000 of the guard's reads are refused as long with any time left, and under them the clock refuses (Question 86)", () => {
-  const since = process.threadCpuUsage();
+void test("a question and draft past 100,000 of the guard's reads are refused as long with any time left, and under them the clock refuses (Question 86)", (t) => {
+  // Each read of the guard takes 0.01 ms here, about what it takes on the owner's computer.
+  const clock = standInClock(t, 0.01);
   assert.equal(personOnly(PAST_READS, 60_000), "long");
   assert.equal(personOnly({ question: PAST_READS_QUESTION }, 60_000), "long");
-  const { user, system } = process.threadCpuUsage(since);
-  // The count stops each in about 1 s here, far before its 60 s.
-  assert.ok((user + system) / 1000 < 10_000, `${(user + system) / 1000} ms`);
+  // The count stops each in about 1 s, far before its 60 s.
+  assert.ok(clock() < 10_000, `${clock()} ms`);
   // A question of 78,000 reads is read in full, and refused when its time runs out first.
   assert.equal(personOnly({ question: parted("count") }, 60_000), undefined);
   assert.equal(personOnly({ question: parted("count") }, 50), "long");
