@@ -8,6 +8,7 @@ import { fieldNames } from "../shared/import-fields.ts";
 import type {
   FindAnswer,
   FindResult,
+  ImportReview,
   ImportSave,
   Saved,
   SaveResult,
@@ -20,7 +21,9 @@ import type {
   StartFrom,
 } from "../shared/import-state.ts";
 import type { Agent } from "../shared/job.ts";
-import { type CvImport, openCvImport, type ReadCvFile } from "./cv-files.ts";
+import { type CvImport, openCvImport, type ReadSource } from "./cv-files.ts";
+import { type GivenText, isGiven } from "./cv-given.ts";
+import type { GivenDraft } from "./cv-given-draft.ts";
 import type { ImportFlow } from "./cv-import-flow.ts";
 import { ranBy, type RunAgent, shownAgent } from "./run-agent.ts";
 
@@ -43,6 +46,10 @@ interface KeptOptions {
   readonly atWork: (application: number) => Promise<boolean>;
   /** Tells the page that the import moved on. */
   readonly changed: () => void;
+  /** Hears the CVs of a Save that a CV built with the agent goes on from. */
+  readonly built?: (cvs: readonly number[]) => void;
+  /** Keeps a page or answers over a restart, with what was found in them, or nothing any more. */
+  readonly draft?: (draft: GivenDraft | undefined) => void;
 }
 
 type Rows = readonly CvFileRow[];
@@ -79,6 +86,15 @@ export interface KeptImport {
   readonly stop: () => void;
   readonly keep: (field: ImportField) => void;
   readonly save: (input: ImportSave) => Promise<SaveResult>;
+  /**
+   * Takes the page or the answers of a CV built with the agent in the place of files. False while
+   * the AI reads, or a review waits.
+   */
+  readonly give: (given: GivenText) => boolean;
+  /** The page or the answers it holds, if it was given any. */
+  readonly given: () => GivenText | undefined;
+  /** Takes back what `draft` kept before the app closed. */
+  readonly restore: (draft: GivenDraft) => Promise<void>;
 }
 
 const FILES: Phase = { kind: "files" };
@@ -167,12 +183,17 @@ function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "ch
   // The AI's programs at work, with one the person stopped until it has ended.
   const programs = new Set<Promise<unknown>>();
 
+  const reviewed = (review: ImportReview, values: Iterable<readonly [string, string]>): Phase => {
+    reviews += 1;
+    const fields = fieldNames(review);
+    const kept = new Map([...values].filter(([name]) => fields.has(name)));
+    return { kind: "review", id: reviews, fields, values: kept, saveFailed: false };
+  };
+
   const after = (result: FindResult, agent: RunAgent): Phase => {
     if (result.kind === "cancelled") return FILES;
     if (result.kind !== "found") return { kind: "answered", result, agent };
-    reviews += 1;
-    const fields = fieldNames(result.review);
-    return { kind: "review", id: reviews, fields, values: new Map(), saveFailed: false };
+    return reviewed(result.review, []);
   };
 
   /** Holds `program` as at work until it ends. The page hears when it was one the person stopped. */
@@ -188,7 +209,7 @@ function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "ch
 
   /** One run. A Stop, a new file or a new import moves the import on, and then it brings nothing. */
   const run = async (
-    find: (files: readonly ReadCvFile[], agent: RunAgent) => Promise<FindResult>,
+    find: (files: readonly ReadSource[], agent: RunAgent) => Promise<FindResult>,
   ): Promise<FindResult> => {
     const mine: Phase = { kind: "reading", since: new Date().toISOString() };
     // The one the person pressed for. The run, and the words of its failure, are of this one.
@@ -216,23 +237,31 @@ function readsOf(hand: InHand, { flow, changed }: Pick<KeptOptions, "flow" | "ch
   return {
     ...changes,
     run,
+    reviewed,
     stopping: () => hand.phase().kind === "files" && programs.size > 0,
   };
 }
 
 type Reads = ReturnType<typeof readsOf>;
 
+/** Whether the import has files, or is past them. */
+const isUnderWay = (hand: InHand, reads: Reads): boolean =>
+  reads.opening() || hand.files().list().length > 0 || hand.phase().kind !== "files";
+
+/** Where a Save leads back to. A search that is gone says so on its own page. */
+async function backTo(
+  from: ImportFor,
+  atWork: KeptOptions["atWork"],
+): Promise<Pick<Saved, "application" | "find" | "build">> {
+  if (typeof from !== "number") return from ?? {};
+  return (await atWork(from)) ? { application: from } : {};
+}
+
 /** Save, and the application or the search it leads back to. */
-function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed }: KeptOptions) {
+function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: KeptOptions) {
   let cameFrom: ImportFor = null;
   let saving: Promise<SaveResult> | undefined;
   let last: { readonly review: number; readonly result: Saved } | undefined;
-
-  /** Where a Save leads back to. A search that is gone says so on its own page. */
-  const backTo = async (from: ImportFor): Promise<Pick<Saved, "application" | "find">> => {
-    if (typeof from !== "number") return from ?? {};
-    return (await atWork(from)) ? { application: from } : {};
-  };
 
   const saveOnce = async (input: ImportSave): Promise<SaveResult> => {
     const mine = hand.phase();
@@ -249,12 +278,13 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed }: KeptOpti
       mine.saveFailed = true;
     };
     try {
-      const back = await backTo(from);
+      const back = await backTo(from, atWork);
       const result = await flow.save(input);
       if (result.kind !== "saved") {
         refuse();
         return result;
       }
+      if ("build" in back) built?.(result.cvs);
       const saved: Saved = { ...result, leftOut: [...given], ...back };
       if (mine.kind === "review") last = { review: mine.id, result: saved };
       if (hand.phase() === mine) {
@@ -273,9 +303,10 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed }: KeptOpti
     settled: () => saving && Promise.allSettled([saving]).then(() => undefined),
     /** An import opened for itself, with nothing under way, leads back to nothing. */
     openedFrom: (from: ImportFor) => {
-      const held = reads.opening() || hand.files().list().length > 0;
-      const underWay = held || hand.phase().kind !== "files";
-      if (from !== null || !underWay) cameFrom = from;
+      const underWay = isUnderWay(hand, reads);
+      // What the agent builds a CV from leads back to that, whichever page the person came by.
+      if (hand.files().read().some(isGiven)) cameFrom = { build: true };
+      else if (from !== null || !underWay) cameFrom = from;
     },
     save: (input: ImportSave) => {
       // A second press, as after coming back while the first one saves, joins it.
@@ -350,23 +381,83 @@ function opensOf(hand: InHand, reads: Reads, saves: Saves, flow: ImportFlow): Ke
   };
 }
 
-export function keptImport(options: KeptOptions): KeptImport {
-  const { flow } = options;
+/** What a restart brings back of the page or the answers `hand` holds, or nothing of files. */
+function draftIn(hand: InHand, flow: ImportFlow): GivenDraft | undefined {
+  const given = hand.files().read().find(isGiven);
+  if (given === undefined) return undefined;
+  const phase = hand.phase();
+  const found = phase.kind === "review" ? flow.found() : undefined;
+  if (phase.kind !== "review" || found === undefined) return { given };
+  const { proposal, unsaid = [] } = found;
+  return { given, found: { proposal, unsaid, values: Object.fromEntries(phase.values) } };
+}
+
+/** The page or the answers of a CV built with the agent, in the place of files. */
+function givesOf(hand: InHand, reads: Reads, saves: Saves, { flow }: KeptOptions) {
+  const takes = (given: GivenText) => {
+    hand.startOver();
+    hand.files().give(given);
+    saves.openedFrom({ build: true });
+  };
+  const held = () => hand.files().read().find(isGiven);
+  return {
+    given: held,
+    give: (given: GivenText) => {
+      const { kind } = hand.phase();
+      const free = (kind === "files" && !reads.opening()) || (held() && kind !== "review");
+      if (!free || kind === "reading" || saves.settled() !== undefined) return false;
+      takes(given);
+      return true;
+    },
+    restore: async ({ given, found }: GivenDraft) => {
+      takes(given);
+      if (found === undefined) return;
+      const { proposal, unsaid, values } = found;
+      flow.restore({ proposal, unsaid, files: [given] });
+      const review = await flow.review();
+      if (review !== undefined) hand.move(reads.reviewed(review, Object.entries(values)));
+    },
+  };
+}
+
+/** Tells `keep` what a restart brings back, and nothing of an import that never had any. */
+function draftsOf({ draft: keep, flow }: KeptOptions) {
+  let drafted = false;
+  return (hand: InHand) => {
+    const draft = draftIn(hand, flow);
+    if (draft !== undefined || drafted) keep?.(draft);
+    drafted = draft !== undefined;
+  };
+}
+
+/** What a quit now would lose. What a CV is built from with the agent is there after a restart. */
+function lost(hand: InHand, given: GivenText | undefined): "reading" | "review" | undefined {
+  const { kind } = hand.phase();
+  if (given !== undefined || (kind !== "reading" && kind !== "review")) return undefined;
+  return kind;
+}
+
+export function keptImport(given: KeptOptions): KeptImport {
+  const { flow } = given;
+  const drafts = draftsOf(given);
+  const changed = () => {
+    drafts(hand);
+    given.changed();
+  };
+  const options: KeptOptions = { ...given, changed };
   const hand = inHand(options);
   const reads = readsOf(hand, options);
   const saves = savesOf(hand, reads, options);
+  const gives = givesOf(hand, reads, saves, options);
   const switched = agentWatch(flow);
   return {
+    ...gives,
     open: opensOf(hand, reads, saves, flow),
     status: () => statusIn(hand.phase()),
     settingsSaved: () => {
       if (outdated(hand.phase(), flow, switched())) hand.backToFiles();
     },
-    loses: () => {
-      const { kind } = hand.phase();
-      if (kind === "reading") return "reading";
-      return kind === "review" ? "review" : undefined;
-    },
+    loses: () => lost(hand, gives.given()),
     settled: saves.settled,
     quit: async () => {
       await Promise.all([flow.quit(), saves.settled()]);
@@ -390,8 +481,9 @@ export function keptImport(options: KeptOptions): KeptImport {
     keep: ({ review, field, value }) => {
       const phase = hand.phase();
       // The page may still tell of a review that ended meanwhile.
-      if (phase.kind === "review" && phase.id === review && phase.fields.has(field))
-        phase.values.set(field, value);
+      if (phase.kind !== "review" || phase.id !== review || !phase.fields.has(field)) return;
+      phase.values.set(field, value);
+      drafts(hand);
     },
     save: saves.save,
   };

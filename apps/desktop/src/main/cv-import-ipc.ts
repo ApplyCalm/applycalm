@@ -22,6 +22,9 @@ import {
 import { AgentSchema } from "../shared/settings.ts";
 import { addChosen } from "./cv-chosen.ts";
 import type { CvImport } from "./cv-files.ts";
+import type { ServedBuild } from "./cv-build-ipc.ts";
+import { draftsOf } from "./cv-drafts.ts";
+import { GivenDraftSchema } from "./cv-given-draft.ts";
 import { importFlow, type ImportFlowOptions } from "./cv-import-flow.ts";
 import { type KeptImport, keptImport } from "./cv-import-kept.ts";
 import { handle } from "./ipc.ts";
@@ -43,25 +46,59 @@ const atWork = (id: number) =>
     Effect.catchTag("ApplicationNotFound", () => Effect.succeed(false)),
   );
 
-export type ServedImport = Pick<KeptImport, "quit" | "loses" | "settled">;
+export interface ServedImport extends Pick<KeptImport, "quit" | "loses" | "settled"> {
+  readonly kept: KeptImport;
+  /** Tells every page that the import moved on, or the CV built with the agent did. */
+  readonly tell: () => void;
+  /** Names the CV built with the agent, which is served after the browser it reads. */
+  readonly goesOnWith: (build: ServedBuild) => void;
+}
 
 /** Serves the one CV import, which goes on while the person is on another page. */
-export function serveCvImport(
+export async function serveCvImport(
   window: BrowserWindow,
   text: i18n,
-  options: ImportFlowOptions & Pick<SettingsKeeper, "onSaved">,
-): ServedImport {
+  options: ImportFlowOptions &
+    Pick<SettingsKeeper, "onSaved"> & { readonly failed: (error: unknown) => void },
+): Promise<ServedImport> {
+  const { workspace, failed } = options;
+  const drafts = draftsOf({ workspace, part: "import", schema: GivenDraftSchema, failed });
+  let build: ServedBuild | undefined;
+  const tell = () => {
+    if (!window.isDestroyed()) window.webContents.send(IMPORT_CHANNELS.changed);
+  };
   const kept = keptImport({
     flow: importFlow(options),
     atWork: (id) => options.workspace(atWork(id)),
-    changed: () => {
-      if (!window.isDestroyed()) window.webContents.send(IMPORT_CHANNELS.changed);
-    },
+    changed: tell,
+    draft: drafts.keep,
+    built: (cvs) => build?.saved(cvs),
   });
+  const before = await drafts.load();
+  if (before !== undefined) await kept.restore(before);
   options.onSaved(kept.settingsSaved);
+  const status = () => kept.status() ?? build?.status() ?? null;
+  handle(window, IMPORT_CHANNELS.status, Schema.Undefined, status);
+  serveSteps(window, text, kept);
+  return {
+    kept,
+    tell,
+    goesOnWith: (served) => {
+      build = served;
+    },
+    quit: async () => {
+      await kept.quit();
+      await drafts.settled();
+    },
+    loses: kept.loses,
+    settled: kept.settled,
+  };
+}
+
+/** What the buttons of the import's page do. */
+function serveSteps(window: BrowserWindow, text: i18n, kept: KeptImport) {
   handle(window, IMPORT_CHANNELS.open, ImportForSchema, kept.open);
   handle(window, IMPORT_CHANNELS.keep, ImportFieldSchema, kept.keep);
-  handle(window, IMPORT_CHANNELS.status, Schema.Undefined, kept.status);
   handle(window, CHANNELS.startCvImport, StartFromSchema, kept.startOver);
   handle(window, CHANNELS.findCvEntries, AgentSchema, kept.find);
   handle(window, CHANNELS.confirmCodexProvider, Schema.Undefined, kept.confirmProvider);
@@ -85,5 +122,4 @@ export function serveCvImport(
       (run) => addChosen(run, paths),
     );
   });
-  return { quit: kept.quit, loses: kept.loses, settled: kept.settled };
 }

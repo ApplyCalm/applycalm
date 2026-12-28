@@ -4,6 +4,7 @@
 import { type CvKind, textOf } from "@applycalm/resume-engine/extract";
 import { isBrokenPdf } from "@applycalm/resume-engine/pdf-text";
 import { CV_FILES_MAX, type CvFileRow, type CvFileState } from "../shared/import.ts";
+import type { GivenText } from "./cv-given.ts";
 
 /** A file the import read, with the text the agent will sort into CVs and entries. */
 export interface ReadCvFile {
@@ -13,9 +14,12 @@ export interface ReadCvFile {
   readonly text: string;
 }
 
+/** What an import reads: files, or the page or the answers of a CV built with the agent. */
+export type ReadSource = ReadCvFile | GivenText;
+
 interface Kept {
   readonly row: CvFileRow;
-  readonly read: ReadCvFile | undefined;
+  readonly read: ReadSource | undefined;
 }
 
 export interface CvImport {
@@ -25,13 +29,15 @@ export interface CvImport {
   readonly addTooBig: (file: TooBigFile) => Promise<CvFileRow[]>;
   /** Keeps a file that could not be read, or one of a held name, unread, and gives every file. */
   readonly addUnread: (name: string, size: number | null) => CvFileRow[];
+  /** Takes the page or the answers a CV is built from, which an import holds alone. */
+  readonly give: (given: GivenText) => void;
   /** Whether the import holds a file of this name. */
   readonly holds: (name: string) => boolean;
   readonly remove: (id: string) => CvFileRow[];
   /** Every file of the import so far. */
   readonly list: () => CvFileRow[];
-  /** Every file that was read, in the order the person added them. */
-  readonly read: () => ReadCvFile[];
+  /** All that was read, in the order the person added it. */
+  readonly read: () => ReadSource[];
 }
 
 /** A file past the size limit: its name, its size and its first bytes, which tell a PDF. */
@@ -79,7 +85,7 @@ export function openCvImport(): CvImport {
   const kept: Kept[] = [];
   let next = 1;
   const rows = () => kept.map((file) => file.row);
-  const keep = (row: Omit<CvFileRow, "id">, read?: ReadCvFile) => {
+  const keep = (row: Omit<CvFileRow, "id">, read?: ReadSource) => {
     kept.push({ row: { id: String(next++), ...row }, read });
   };
   const read = () => kept.flatMap((file) => file.read ?? []);
@@ -118,6 +124,9 @@ export function openCvImport(): CvImport {
     addUnread: (name, size) => {
       keep({ name, size, state: held(name) ? "added" : "unopened" });
       return rows();
+    },
+    give: (given) => {
+      keep({ name: given.name, kind: given.kind, size: null, state: "read" }, given);
     },
     holds: held,
     remove: (id) => {

@@ -53,7 +53,8 @@ export type CvFileState = typeof CvFileStateSchema.Type;
 export const CvFileRowSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
-  kind: Schema.optionalKey(Schema.Literals(["pdf", "docx"])),
+  /** `page` and `answers` are what a CV built with the agent is made from (cv-build.ts). */
+  kind: Schema.optionalKey(Schema.Literals(["pdf", "docx", "page", "answers"])),
   /** Null for a file that was never opened. */
   size: Schema.NullOr(Schema.Number),
   state: CvFileStateSchema,

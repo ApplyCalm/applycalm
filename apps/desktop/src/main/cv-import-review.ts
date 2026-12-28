@@ -5,6 +5,7 @@ import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../shared/import-review.ts";
 import { type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
+import { type GivenText, joinedBy } from "./cv-given.ts";
 
 export const CONTACT_FIELDS: readonly ContactChoice["field"][] = [
   "fullName",
@@ -22,6 +23,26 @@ function contactChoices(proposal: ImportProposal, profile: StoredProfile | undef
     );
     return choices.length > 1 ? [{ field, choices }] : [];
   });
+}
+
+/**
+ * Each contact fact a page or answers give that My profile lacks or has otherwise. The person sees
+ * every one, and an empty choice leaves out a fact a CV can do without.
+ */
+function contactGiven(proposal: ImportProposal, profile: StoredProfile | undefined) {
+  return CONTACT_FIELDS.flatMap((field): ContactChoice[] => {
+    const given = proposal.cvs[0]?.contact[field]?.trim() ?? "";
+    const held = profile?.[field]?.trim() ?? "";
+    if (given === "" || same(given) === same(held)) return [];
+    if (held !== "") return [{ field, choices: [held, given] }];
+    return [{ field, choices: field === "fullName" ? [given] : [given, ""] }];
+  });
+}
+
+/** What a CV built with the agent was made from, and what of it that did not say. */
+export interface Given {
+  readonly source: GivenText;
+  readonly unsaid: readonly string[];
 }
 
 const reviewEntry = (found: ProposedEntry) => ({
@@ -71,20 +92,35 @@ function newSkills(groups: readonly ReviewGroup[], stored: readonly StoredEntry[
   );
 }
 
+/** The CVs as the review names them. Answers about a saved CV make no other. */
+const cvsOf = ({ cvs }: ImportProposal, given: Given | undefined): ImportReview["cvs"] =>
+  joinedBy(given?.source) !== undefined
+    ? []
+    : cvs.map(({ file, language, name, title, summary }) => ({
+        file,
+        language,
+        name,
+        title,
+        ...(given === undefined || summary === "" ? {} : { summary }),
+      }));
+
 /** What the page shows of `proposal`, against the profile and entries My profile holds. */
 export function reviewOf(
   proposal: ImportProposal,
   profile: StoredProfile | undefined,
   stored: readonly StoredEntry[],
+  given?: Given,
 ): ImportReview {
   const groups = groupsOf(proposal.entries, stored);
   return {
-    cvs: proposal.cvs.map(({ file, language, name, title }) => ({ file, language, name, title })),
-    contact: contactChoices(proposal, profile),
+    cvs: cvsOf(proposal, given),
+    contact:
+      given === undefined ? contactChoices(proposal, profile) : contactGiven(proposal, profile),
     groups,
     newSkills: newSkills(groups, stored),
     nameMissing: ![profile?.fullName, ...proposal.cvs.map((cv) => cv.contact.fullName)].some(
       (name) => name?.trim(),
     ),
+    ...(given === undefined ? {} : { unsaid: given.unsaid }),
   };
 }

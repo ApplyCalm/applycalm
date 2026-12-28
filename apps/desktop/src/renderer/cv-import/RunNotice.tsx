@@ -90,6 +90,12 @@ export interface AgainProps {
   readonly off?: boolean | undefined;
 }
 
+/** The same press by another name, and what stands after it, on a CV built with the agent. */
+interface OwnWords {
+  readonly name?: string | undefined;
+  readonly help?: string | undefined;
+}
+
 function Again({ again, off = false, name }: AgainProps & { readonly name?: string | undefined }) {
   const { t } = useTranslation();
   if (again === undefined) return null;
@@ -101,7 +107,7 @@ function Again({ again, off = false, name }: AgainProps & { readonly name?: stri
 }
 
 /** What a run other than the CV import says in its own words. */
-interface RefusedWords {
+export interface RefusedWords {
   /** The button that runs it again. */
   readonly again: string;
   readonly usageLimit: string;
@@ -205,26 +211,27 @@ export function RunRefused(props: RunRefusedProps) {
 }
 
 /** The usual agent changed since the page named one, so nobody got the files. */
-export function AgentChanged({ again, off }: AgainProps) {
+export function AgentChanged({ again, off, name, help }: AgainProps & OwnWords) {
   const { t } = useTranslation();
   return (
     <Notice icon={CircleAlert} iconClass="text-attention" title={t("import.agentChangedTitle")}>
-      <p className="text-small text-ink-muted">{t("import.agentChangedHelp")}</p>
+      <p className="text-small text-ink-muted">{help ?? t("import.agentChangedHelp")}</p>
       <div className="mt-2 empty:hidden">
-        <Again again={again} off={off} />
+        <Again again={again} off={off} name={name} />
       </div>
     </Notice>
   );
 }
 
 /** The run ended and the agent handed back no entry, as when the files hold none or it stopped early. */
-export function NothingFound({ again, off }: AgainProps) {
+export function NothingFound(props: AgainProps & OwnWords & { readonly title?: string }) {
+  const { again, off, name, help, title } = props;
   const { t } = useTranslation();
   return (
-    <Notice icon={FileSearch} iconClass="text-ink-muted" title={t("import.nothing")}>
-      <p className="text-small text-ink-muted">{t("import.nothingHelp")}</p>
+    <Notice icon={FileSearch} iconClass="text-ink-muted" title={title ?? t("import.nothing")}>
+      <p className="text-small text-ink-muted">{help ?? t("import.nothingHelp")}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Again again={again} off={off} />
+        <Again again={again} off={off} name={name} />
         <PageLink icon={UserRound} to="profile" words={t("import.openProfile")} />
       </div>
     </Notice>
@@ -232,12 +239,12 @@ export function NothingFound({ again, off }: AgainProps) {
 }
 
 /** The person's Stop has ended the run. */
-export function Stopped() {
+export function Stopped({ words }: { readonly words?: string | undefined }) {
   const { t } = useTranslation();
   return (
     <p role="status" className="flex items-center gap-2 text-small">
       <Icon icon={CircleStop} className="text-ink-muted" />
-      {t("import.stopped")}
+      {words ?? t("import.stopped")}
     </p>
   );
 }
@@ -268,15 +275,15 @@ export function NotRead({ again }: Pick<AgainProps, "again">) {
 }
 
 /** A step failed in the app itself: nothing was saved, and Read my CVs starts again. */
-export function StepFailed({ again, off }: AgainProps) {
+export function StepFailed({ again, off, name, help }: AgainProps & OwnWords) {
   const { t } = useTranslation();
   return (
     <Notice icon={CircleAlert} iconClass="text-danger" title={t("import.failedTitle")}>
       <p className="text-small text-ink-muted">
-        {again === undefined ? t("import.failedFiles") : t("import.failedHelp")}
+        {help ?? (again === undefined ? t("import.failedFiles") : t("import.failedHelp"))}
       </p>
       <div className="mt-2 empty:hidden">
-        <Again again={again} off={off} />
+        <Again again={again} off={off} name={name} />
       </div>
     </Notice>
   );

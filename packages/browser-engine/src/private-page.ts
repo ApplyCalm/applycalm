@@ -18,6 +18,10 @@ const ALWAYS = wordsIn(
 );
 // A site may keep its jobs under one of these, as an employer's profile page does.
 const ACCOUNT = wordsIn("account accounts myaccount profile me feed user users dashboard people");
+// Of those, and beside them, what is no page about the person who reads it (ownPageRefused).
+const NOT_ABOUT = wordsIn(
+  "account accounts myaccount feed dashboard search activity posts comments",
+);
 // Work an employer hires for, so right below a part that means jobs each is the name of a list.
 const FIELDS = wordsIn("security billing payment payments checkout wallet network accounts people");
 // The part after one of these is a person's name.
@@ -88,6 +92,35 @@ const isPersons = (parts: readonly string[]): boolean =>
     // An employer's profile may hold its jobs, and a person may call themselves a recruiter.
     return !parts.slice(at + 1).some(startsWithJobs);
   });
+
+/** The part of `address` that names the person its page is about, or undefined when none does. */
+export function personIn(address: string): string | undefined {
+  const parts = partsIn(new URL(address).pathname);
+  const at = parts.findIndex((part) => part.startsWith("@") || NAMED.has(part));
+  const [kind, name] = [parts[at], parts[at + 1]];
+  if (kind === undefined) return undefined;
+  if (kind.startsWith("@")) return kind;
+  return name === undefined ? undefined : `${kind}/${name}`;
+}
+
+const isOff = (part: string) => isOne(part, ALWAYS) || isOne(part, NOT_ABOUT);
+
+/**
+ * Whether `address` is no page a person has about themselves: messages, their network, an account,
+ * a search or a list of posts. Whose profile it is no address tells, so the person says that.
+ */
+export function ownPageRefused(address: string): boolean {
+  const { hostname, pathname, hash, origin, searchParams } = new URL(address);
+  const inside = /^#!?(\/.*)$/.exec(hash)?.[1];
+  if (inside !== undefined && URL.canParse(inside, origin)) {
+    if (ownPageRefused(new URL(inside, origin).href)) return true;
+  }
+  const hosts = hostname.split(".").slice(0, -2);
+  if (hosts.some((host) => MAIL.has(host) || NOT_ABOUT.has(host))) return true;
+  if (hostname.split(".").some((host) => CHATS.has(host))) return true;
+  const named = [...searchParams].filter(([name]) => PAGES.has(name.toLowerCase()));
+  return [pathname, ...named.map(([, value]) => value)].some((path) => partsIn(path).some(isOff));
+}
 
 /** Whether `parts` lead to a private page. On a host `ofJobs` they stand below the word for jobs. */
 function isPrivatePath(parts: readonly string[], ofJobs = false): boolean {

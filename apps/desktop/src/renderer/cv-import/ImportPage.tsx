@@ -12,6 +12,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { Button, PageHeader } from "@applycalm/ui";
 import { CameLate } from "./CameLate.tsx";
 import { ChooseFiles } from "./ChooseFiles.tsx";
+import { givenIn, useGivenNote, useGivenRefusal } from "./given-words.ts";
 import { ImportAgent, useImportPick } from "./ImportAgent.tsx";
 import type { EntryEditing } from "./FoundRow.tsx";
 import { type ProblemsByField, readSave } from "./live.ts";
@@ -121,6 +122,7 @@ function Review({ view, actions, editing, fields }: ReviewProps) {
       <ReviewFound
         review={view.review}
         leftOut={view.leftOut}
+        given={view.given}
         startOver={actions?.startOver}
         saving={view.saving === true}
         editing={editing}
@@ -133,6 +135,9 @@ function Review({ view, actions, editing, fields }: ReviewProps) {
 }
 
 function StepBody(props: StepProps) {
+  const { t } = useTranslation();
+  const note = useGivenNote(props.state.settings);
+  const given = givenIn(props.view) !== undefined;
   const { view, actions, editing, fields, openCodeModel, piModel, cli, state, pick } = props;
   if (view.step === "choose")
     return <ChooseFiles actions={actions} opening={view.opening === true} />;
@@ -155,12 +160,18 @@ function StepBody(props: StepProps) {
     <div className="flex flex-col gap-6">
       {view.step === "ready" ? (
         view.stopped ? (
-          <Stopped />
+          <Stopped words={given ? t("import.given.stopped") : undefined} />
         ) : null
       ) : (
         <RunNotice view={view} actions={actions} pick={pick} />
       )}
-      {actions === undefined ? null : <ImportAgent state={state} onPick={pick.onPick} />}
+      {actions === undefined ? null : (
+        <ImportAgent
+          state={state}
+          onPick={pick.onPick}
+          {...(given ? { name: t("cvBuild.agent"), applies: t("cvBuild.agentApplies") } : {})}
+        />
+      )}
       {piModel || openCodeModel || cli || asking ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
@@ -175,6 +186,7 @@ function StepBody(props: StepProps) {
         cli={cli}
         piModel={piModel}
         openCodeModel={openCodeModel}
+        note={given && !asking ? note : undefined}
       />
     </div>
   );
@@ -184,11 +196,14 @@ type NoticeProps = Pick<StepProps, "view" | "actions" | "pick">;
 
 function RunNotice({ view, actions, pick }: NoticeProps) {
   const { t } = useTranslation();
+  const refusal = useGivenRefusal();
+  const given = givenIn(view) !== undefined;
+  const name = given ? refusal.again : undefined;
   const off = pick.saving;
   if (view.step === "provider")
     return (
       <ProviderQuestion
-        title={t("import.providerTitle")}
+        title={given ? t("import.given.providerTitle") : t("import.providerTitle")}
         provider={view.provider}
         eachTime={view.eachTime}
         confirm={actions?.confirmProvider}
@@ -197,10 +212,23 @@ function RunNotice({ view, actions, pick }: NoticeProps) {
     );
   const again = canFind(view) ? () => actions?.find() : undefined;
   if (view.step === "refused")
-    return <RunRefused refused={view} {...view.ran} {...{ again, off }} />;
-  if (view.step === "agentChanged") return <AgentChanged again={again} off={off} />;
-  if (view.step === "failed") return <StepFailed again={again} off={off} />;
-  return <NothingFound again={again} off={off} />;
+    return (
+      <RunRefused
+        refused={view}
+        {...view.ran}
+        {...{ again, off }}
+        {...(given ? { words: refusal } : {})}
+      />
+    );
+  const own = { again, off, name };
+  if (view.step === "agentChanged")
+    return <AgentChanged {...own} help={given ? t("import.given.changedHelp") : undefined} />;
+  if (view.step === "failed")
+    return <StepFailed {...own} help={given ? t("import.given.failedHelp") : undefined} />;
+  if (!given) return <NothingFound {...own} />;
+  return (
+    <NothingFound {...own} title={t("import.given.nothing")} help={t("import.given.nothingHelp")} />
+  );
 }
 
 const isOpening = (view: ImportView): boolean => view.step === "ready" && view.opening === true;
@@ -250,7 +278,7 @@ function MainAction({ view, actions, editing, fields, pick }: StepProps) {
       disabled={pick.saving || isOpening(view)}
       onClick={actions?.find}
     >
-      {t("import.find")}
+      {givenIn(view) ? t("import.given.find") : t("import.find")}
     </Button>
   );
 }
@@ -260,13 +288,14 @@ function CvsPage({
   state,
   action,
   body,
-}: ImportParts & Pick<ImportPageProps, "route" | "state">) {
+  title,
+}: ImportParts & Pick<ImportPageProps, "route" | "state"> & { readonly title: string }) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
-        <PageHeader title={t("import.title")} parent={{ name: t("frame.cv"), href: `${base}cv` }}>
+        <PageHeader title={title} parent={{ name: t("frame.cv"), href: `${base}cv` }}>
           {action}
         </PageHeader>
         {/* Positioned, so the fields' hidden words scroll with their fields. */}
@@ -281,6 +310,7 @@ function CvsPage({
 /** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
 export function ImportPage(props: ImportPageProps) {
   const { route, actions, opened, state, view, around } = props;
+  const { t } = useTranslation();
   const fields = useReviewFields(view?.step === "review" ? view : undefined, actions);
   const [open, setOpen] = useState(opened);
   const step = {
@@ -303,5 +333,7 @@ export function ImportPage(props: ImportPageProps) {
         </div>
       ),
   };
-  return around === undefined ? <CvsPage route={route} state={state} {...parts} /> : around(parts);
+  const title = givenIn(view) ? t("import.given.title") : t("import.title");
+  if (around !== undefined) return around(parts);
+  return <CvsPage {...{ route, state, title }} {...parts} />;
 }

@@ -35,7 +35,7 @@ void test("a PDF and a DOCX are read, and the page sees each file's name, kind a
   );
   assert.equal(shown[0]?.size, readFileSync(join(fixtures, "cv.pdf")).length);
   assert.ok(shown.every((row) => !("text" in row)));
-  const texts = run.read();
+  const texts = run.read().flatMap((read) => ("bytes" in read ? [read] : []));
   assert.deepEqual(
     texts.map((read) => read.name),
     ["rana.pdf", "رنا.docx"],

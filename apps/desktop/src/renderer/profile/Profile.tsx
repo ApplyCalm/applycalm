@@ -3,6 +3,7 @@ import { FilePlus, Pencil, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { BuildLink } from "../cv-build/BuildLink.tsx";
 import { ImportUnderWay } from "../cv-import/ImportUnderWay.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { useLocale } from "../i18n.ts";
@@ -75,6 +76,8 @@ function FromCv() {
     <div className="flex flex-col items-start gap-3">
       <p className="text-body">{t("profile.fromCv")}</p>
       <PageLink kind="main" size="usual" icon={FilePlus} to="cv/import" words={t("cvs.add")} />
+      <p className="text-body">{t("cvBuild.offerCv")}</p>
+      <BuildLink />
     </div>
   );
 }

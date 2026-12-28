@@ -1,18 +1,20 @@
-import { FileText } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ContactChoice, ImportReview, ReviewGroup } from "../../shared/import-review.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
-import { ChoiceGroup, Dot, Icon, PAGE_ICON, TextField } from "@applycalm/ui";
+import { ChoiceGroup, ContentText, Dot, TextField } from "@applycalm/ui";
 import type { Fields } from "@applycalm/core/profile-forms";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";
+import { isolated, listed } from "../format.ts";
 import { NoCvFrom } from "./NoCvFrom.tsx";
 import { useProblemWords } from "./problem-words.ts";
+import { SourceIcon } from "./ReadingFiles.tsx";
 import { StartOver } from "./StartOver.tsx";
+import type { GivenKind } from "./view.ts";
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   const id = useId();
@@ -34,12 +36,13 @@ interface FieldsProps {
 }
 
 interface CvToKeepProps extends FieldsProps {
+  readonly given: GivenKind | undefined;
   readonly cv: ImportReview["cvs"][number];
   readonly at: number;
 }
 
 /** A file the import keeps as a CV, with the name and title the agent read from it. */
-function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
+function CvToKeep({ cv, at, given, fields, change, problems }: CvToKeepProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const wordsOf = useProblemWords();
@@ -49,7 +52,7 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
   return (
     <li className="flex flex-col gap-3 rounded-card border border-line bg-raised p-4">
       <p className="flex min-w-0 items-center gap-2 text-small text-ink-muted">
-        <Icon icon={FileText} className={PAGE_ICON.pink} />
+        <SourceIcon given={given} />
         <bdi className="min-w-0 truncate">{t("import.fromFile", { file: cv.file })}</bdi>
         <Dot />
         <span className="shrink-0">{nameOfLanguage(cv.language, language)}</span>
@@ -70,6 +73,12 @@ function CvToKeep({ cv, at, fields, change, problems }: CvToKeepProps) {
           error={wordsOf(problems[title])}
         />
       </div>
+      {cv.summary === undefined ? null : (
+        <div className="flex flex-col gap-1">
+          <p className="text-small text-ink-muted">{t("import.given.summary")}</p>
+          <ContentText className="text-body wrap-anywhere">{cv.summary}</ContentText>
+        </div>
+      )}
     </li>
   );
 }
@@ -95,6 +104,7 @@ function JobYears({ group }: { readonly group: ReviewGroup }) {
 }
 
 interface FoundJobProps extends FieldsProps {
+  readonly given: GivenKind | undefined;
   readonly group: ReviewGroup;
   readonly editing: EntryEditing;
 }
@@ -150,8 +160,15 @@ function FoundJobEntries({ group, ...rest }: FoundJobProps) {
 }
 
 /** The label of a fact the files give differently, each by its whole key (rule 23). */
-function useChoiceLabels(): Record<ContactChoice["field"], string> {
+function useChoiceLabels(given: boolean): Record<ContactChoice["field"], string> {
   const { t } = useTranslation();
+  if (given)
+    return {
+      fullName: t("import.given.fullName"),
+      email: t("import.given.email"),
+      phone: t("import.given.phone"),
+      location: t("import.given.location"),
+    };
   return {
     fullName: t("import.fullNameChoice"),
     email: t("import.emailChoice"),
@@ -162,11 +179,13 @@ function useChoiceLabels(): Record<ContactChoice["field"], string> {
 
 interface ContactChoiceProps extends Omit<FieldsProps, "problems"> {
   readonly choice: ContactChoice;
+  readonly given: GivenKind | undefined;
 }
 
 /** A fact the files give differently: the person knows which one to keep. */
-function ContactChoiceField({ choice, fields, change }: ContactChoiceProps) {
-  const labels = useChoiceLabels();
+function ContactChoiceField({ choice, given: from, fields, change }: ContactChoiceProps) {
+  const { t } = useTranslation();
+  const labels = useChoiceLabels(from !== undefined);
   const name = FIELD.contact(choice.field);
   return (
     <ChoiceGroup
@@ -175,13 +194,19 @@ function ContactChoiceField({ choice, fields, change }: ContactChoiceProps) {
       onChange={(value) => change(name, value)}
       choices={choice.choices.map((given) => ({
         value: given,
-        label: <bdi dir={choice.field === "phone" ? "ltr" : undefined}>{given}</bdi>,
+        label:
+          given === "" ? (
+            t("import.given.leaveOut")
+          ) : (
+            <bdi dir={choice.field === "phone" ? "ltr" : undefined}>{given}</bdi>
+          ),
       }))}
     />
   );
 }
 
 interface GroupsProps extends FieldsProps {
+  readonly given: GivenKind | undefined;
   readonly title: string;
   readonly groups: readonly ReviewGroup[];
   readonly editing: EntryEditing;
@@ -204,13 +229,13 @@ function Groups({ title, groups, ...rest }: GroupsProps) {
 }
 
 /** The person's name, asked for when no file and no profile gives it. */
-function NameField({ fields, change, problems }: FieldsProps) {
+function NameField({ given, fields, change, problems }: FieldsProps & Pick<GroupsProps, "given">) {
   const { t } = useTranslation();
   const wordsOf = useProblemWords();
   return (
     <TextField
       label={t("contact.name")}
-      description={t("import.nameMissing")}
+      description={given ? t("import.given.nameMissing") : t("import.nameMissing")}
       defaultValue={fields(FIELD.fullName)}
       onChange={(value) => change(FIELD.fullName, value)}
       error={wordsOf(problems[FIELD.fullName])}
@@ -218,18 +243,36 @@ function NameField({ fields, change, problems }: FieldsProps) {
   );
 }
 
+type IntroProps = Pick<ReviewFoundProps, "review" | "startOver" | "saving" | "given">;
+
 /** What the review holds and asks of the person, and the way back to the files. */
-function FoundIntro({ startOver, saving }: Pick<ReviewFoundProps, "startOver" | "saving">) {
+function FoundIntro({ review, startOver, saving, given }: IntroProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
+  const { unsaid = [], cvs } = review;
+  const again = { title: t("import.given.startOverTitle"), body: t("import.given.startOverBody") };
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-body">{t("import.found")}</p>
+      <p className="text-body">
+        {given ? t("import.given.found") : t("import.found")}
+        {given && cvs.length === 0 ? ` ${t("import.given.joins")}` : null}
+      </p>
       <p className="text-small text-ink-muted">{t("import.leftOut")}</p>
+      {unsaid.length === 0 ? null : (
+        <p data-part="unsaid" className="text-small text-pretty wrap-anywhere">
+          {t("import.given.unsaid", {
+            parts: listed(
+              unsaid.map((part) => isolated(part.replace(/[.。؟?!]+$/u, ""))),
+              language,
+            ),
+          })}
+        </p>
+      )}
       <div className="mt-2 flex items-start gap-3">
         <p className="min-w-0 flex-1 text-small text-pretty text-ink-muted">
-          {t("import.keptHere")}
+          {given ? t("import.given.keptHere") : t("import.keptHere")}
         </p>
-        <StartOver held={saving} startOver={startOver} />
+        <StartOver held={saving} startOver={startOver} words={given && again} />
       </div>
     </div>
   );
@@ -244,32 +287,59 @@ interface ReviewFoundProps extends FieldsProps {
   readonly startOver: (() => void) | undefined;
   /** Save is under way. */
   readonly saving: boolean;
+  /** For a CV built with the agent, what it was made from. */
+  readonly given?: GivenKind | undefined;
+}
+
+/** The skills no entry of My profile names yet, or nothing without one. */
+function NewSkills({ skills }: { readonly skills: readonly string[] }) {
+  const { t } = useTranslation();
+  if (skills.length === 0) return null;
+  return (
+    <Section title={t("import.newSkills")}>
+      <ul className="flex flex-wrap gap-1">
+        {skills.map((skill) => (
+          <li
+            key={skill}
+            className="rounded-chip border border-line px-1.5 text-meta text-ink-muted"
+          >
+            <bdi>{skill}</bdi>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
 }
 
 /** What the agent found in the files, for the person to check before anything is saved. */
 export function ReviewFound(props: ReviewFoundProps) {
-  const { review, leftOut, editing, startOver, saving, ...state } = props;
+  const { review, leftOut, editing, startOver, saving, given, ...state } = props;
   const { t } = useTranslation();
   const { fields, change } = state;
   return (
     <div className="flex flex-col gap-8">
-      <FoundIntro startOver={startOver} saving={saving} />
-      <Section title={t("import.cvs")}>
-        <ul className="flex flex-col gap-3">
-          {review.cvs.map((cv, at) => (
-            <CvToKeep key={cv.file} cv={cv} at={at} {...state} />
-          ))}
-        </ul>
-        <NoCvFrom files={leftOut} />
-        <p className="text-small text-pretty text-ink-muted">{t("import.cvsKeepFile")}</p>
-      </Section>
+      <FoundIntro {...{ review, startOver, saving, given }} />
+      {review.cvs.length === 0 && given ? null : (
+        <Section title={given ? t("import.given.cv") : t("import.cvs")}>
+          <ul className="flex flex-col gap-3">
+            {review.cvs.map((cv, at) => (
+              <CvToKeep key={cv.file} cv={cv} at={at} given={given} {...state} />
+            ))}
+          </ul>
+          <NoCvFrom files={leftOut} />
+          {given ? null : (
+            <p className="text-small text-pretty text-ink-muted">{t("import.cvsKeepFile")}</p>
+          )}
+        </Section>
+      )}
       {review.contact.length === 0 && !review.nameMissing ? null : (
         <Section title={t("profile.contact")}>
-          {review.nameMissing ? <NameField {...state} /> : null}
+          {review.nameMissing ? <NameField given={given} {...state} /> : null}
           {review.contact.map((choice) => (
             <ContactChoiceField
               key={choice.field}
               choice={choice}
+              given={given}
               fields={fields}
               change={change}
             />
@@ -280,28 +350,17 @@ export function ReviewFound(props: ReviewFoundProps) {
         title={t("profile.experience")}
         groups={review.groups.filter((group) => group.role !== "")}
         editing={editing}
+        given={given}
         {...state}
       />
       <Groups
         title={t("import.otherEntries")}
         groups={review.groups.filter((group) => group.role === "")}
         editing={editing}
+        given={given}
         {...state}
       />
-      {review.newSkills.length === 0 ? null : (
-        <Section title={t("import.newSkills")}>
-          <ul className="flex flex-wrap gap-1">
-            {review.newSkills.map((skill) => (
-              <li
-                key={skill}
-                className="rounded-chip border border-line px-1.5 text-meta text-ink-muted"
-              >
-                <bdi>{skill}</bdi>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      <NewSkills skills={review.newSkills} />
     </div>
   );
 }

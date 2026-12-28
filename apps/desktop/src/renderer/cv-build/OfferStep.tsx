@@ -1,0 +1,150 @@
+// The CV is saved, and the agent can look at it for what is missing. Nothing goes to it before the
+// person presses Ask me.
+import { Button, Icon } from "@applycalm/ui";
+import {
+  Check,
+  CircleAlert,
+  FileSearch,
+  LoaderCircle,
+  MessageCircleQuestion,
+  Square,
+} from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { BuildStep } from "../../shared/cv-build.ts";
+import { defaultAgent } from "../../shared/fallback.ts";
+import { ImportAgent, useImportPick } from "../cv-import/ImportAgent.tsx";
+import { Notice, ProviderQuestion, RunRefused } from "../cv-import/RunNotice.tsx";
+import { useLocale } from "../i18n.ts";
+import type { SettingsState } from "../use-settings.ts";
+import { whenWords } from "../when-words.ts";
+import type { BuildSteps } from "./use-build.ts";
+
+type Offer = Extract<BuildStep, { readonly kind: "offer" }>;
+
+interface OfferStepProps {
+  readonly state: SettingsState;
+  readonly step: Offer;
+  readonly steps: BuildSteps;
+}
+
+const reported = (work: Promise<void>) => {
+  work.catch((error: unknown) => window.reportError(error));
+};
+const confirm = () => reported(window.applycalm.confirmCvBuild());
+const stop = () => reported(window.applycalm.stopCvBuild());
+
+interface EndedProps {
+  readonly step: Offer;
+  readonly again: () => void;
+  readonly off: boolean;
+}
+
+/** How the last look for questions ended, with what to do about it. */
+function Ended({ step: { ended, ran }, again, off }: EndedProps) {
+  const { t } = useTranslation();
+  if (ended === undefined) return null;
+  if (ended.kind === "provider")
+    return (
+      <ProviderQuestion
+        title={t("cvBuild.offer.providerTitle")}
+        provider={ended.provider}
+        eachTime={ended.eachTime}
+        confirm={confirm}
+        off={off}
+      />
+    );
+  const { reason } = ended.kind === "refused" ? ended : {};
+  if (ended.kind === "refused" && reason !== undefined && reason !== "provider") {
+    const { resetsAt, step } = ended;
+    const words = {
+      again: t("cvBuild.offer.again"),
+      usageLimit: t("cvBuild.offer.usageLimit"),
+      usageLimitAt: (when: string) => t("cvBuild.offer.usageLimitAt", { when }),
+      stopped: t("cvBuild.offer.stopped"),
+      kept: t("cvBuild.offer.kept"),
+    };
+    const refused = {
+      reason,
+      ...(resetsAt === undefined ? {} : { resetsAt: new Date(resetsAt) }),
+      ...(step === undefined ? {} : { stoppedAt: step }),
+    };
+    return <RunRefused refused={refused} words={words} {...ran} {...{ again, off }} />;
+  }
+  const words = {
+    nothing: t("cvBuild.offer.nothing"),
+    agentChanged: t("cvBuild.offer.changed"),
+    failed: t("cvBuild.failed"),
+    refused: t("cvBuild.failed"),
+  };
+  return (
+    <Notice
+      icon={ended.kind === "nothing" ? FileSearch : CircleAlert}
+      iconClass="text-attention"
+      title={words[ended.kind]}
+    >
+      {null}
+    </Notice>
+  );
+}
+
+export function OfferStep({ state, step, steps }: OfferStepProps) {
+  const { t } = useTranslation();
+  const pick = useImportPick(state);
+  const { run } = steps;
+  const off = pick.saving || steps.busy;
+  // The turn goes on after the press, and the page hears of each step of it.
+  const ask = () => reported(window.applycalm.askCvBuild(defaultAgent(state.settings)));
+  return (
+    <section aria-labelledby="build-offer" className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h2 id="build-offer" className="flex items-center gap-2 text-heading font-medium">
+          <Icon icon={Check} className="text-success" />
+          {t("cvBuild.offer.title")}
+        </h2>
+        <p className="text-body text-pretty">{t("cvBuild.offer.text")}</p>
+      </div>
+      <Ended {...{ step, off }} again={ask} />
+      <ImportAgent
+        state={state}
+        onPick={pick.onPick}
+        name={t("cvBuild.agent")}
+        applies={t("cvBuild.agentApplies")}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button kind="main" icon={MessageCircleQuestion} disabled={off} onClick={ask}>
+          {step.ended === undefined ? t("cvBuild.offer.ask") : t("cvBuild.offer.again")}
+        </Button>
+        <Button disabled={off} onClick={() => void run(() => window.applycalm.finishCvBuild())}>
+          {t("cvBuild.offer.finish")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** The agent reads the saved CV for what is missing. */
+export function AskingStep({ since }: { readonly since: Date }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const [now] = useState(() => new Date());
+  return (
+    <section aria-labelledby="build-asking" className="flex items-start gap-3">
+      <Icon
+        icon={LoaderCircle}
+        className="mt-1 animate-spin text-link motion-reduce:animate-none"
+      />
+      <div role="status" className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 id="build-asking" className="text-heading font-medium">
+          {t("cvBuild.asking.title")}
+        </h2>
+        <p className="text-small text-ink-muted">
+          {t("cvBuild.asking.since", { when: whenWords(t, since, now, locale).when })}
+        </p>
+      </div>
+      <Button icon={Square} onClick={stop}>
+        {t("cvBuild.asking.stop")}
+      </Button>
+    </section>
+  );
+}

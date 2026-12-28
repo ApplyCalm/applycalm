@@ -1,22 +1,28 @@
-import { FileSearch } from "lucide-react";
+import { FileSearch, WandSparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ImportStatus } from "../../shared/import-state.ts";
+import { BUILD_ROUTE } from "../cv-build/build-route.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 
-/** Stands over the CVs, or where an empty page asks for one, while an import reads or waits. */
+/** Stands over the CVs, or where an empty page asks for one, while an import or a CV built with the agent is under way. */
 export function ImportUnderWay({ status }: { readonly status: NonNullable<ImportStatus> }) {
   const { t } = useTranslation();
+  const words = {
+    reading: t("import.elsewhereReads"),
+    waits: t("import.elsewhereWaits"),
+    asking: t("cvBuild.elsewhereAsking"),
+    build: t("cvBuild.elsewhereBuild"),
+  };
+  const builds = status === "asking" || status === "build";
   return (
     <div role="status" className="flex flex-col items-start gap-3">
-      <p className="text-body">
-        {status === "reading" ? t("import.elsewhereReads") : t("import.elsewhereWaits")}
-      </p>
+      <p className="text-body">{words[status]}</p>
       <PageLink
         kind="main"
         size="usual"
-        icon={FileSearch}
-        to="cv/import"
-        words={t("import.elsewhereOpen")}
+        icon={builds ? WandSparkles : FileSearch}
+        to={builds ? BUILD_ROUTE : "cv/import"}
+        words={builds ? t("cvBuild.elsewhereOpen") : t("import.elsewhereOpen")}
       />
     </div>
   );

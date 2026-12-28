@@ -32,8 +32,8 @@ import { runAgent } from "./run-agent.ts";
 import { runHarness, toolsHere } from "./run-harness.ts";
 import { runSettings } from "./run-settings.ts";
 import { facesIn } from "./cv-fonts.ts";
-import { serveCvImport } from "./cv-import-ipc.ts";
 import { askBeforeQuit } from "./cv-import-quit.ts";
+import { serveCvWays } from "./cv-ways.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
 import { placeDownloads } from "./downloads.ts";
@@ -405,7 +405,7 @@ async function start(): Promise<void> {
   const heard = await runSetup(playbooks, settings);
   const setup = { ...serveUsage(window, heard, last), ...browser, held, changed, look };
   serveCodexAccounts(window, { ...setup.providers, workspace }, settings, signIns);
-  const imports = serveCvImport(window, text, { ...setup, workspace, folder });
+  const imports = await serveCvWays(window, text, { ...setup, ...last, jobs: () => runs });
   serveCvs(window, { ...last, messages: text, faces, drawing: join(here, "pdf-page") });
   serveApplications(window, workspace, folder, tell);
   serveAnswers(window, workspace);

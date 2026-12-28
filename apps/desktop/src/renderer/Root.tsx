@@ -10,6 +10,8 @@ import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { searchOfNew } from "./applications/search-route.ts";
 import { EmployersScreen } from "./employers/EmployersScreen.tsx";
 import { EMPLOYERS_ROUTE } from "./employers/use-followed.ts";
+import { isBuild } from "./cv-build/build-route.ts";
+import { BuildScreen } from "./cv-build/BuildScreen.tsx";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { useImportStatus } from "./cv-import/use-import-status.ts";
 import { CvFormScreen } from "./cvs/CvFormScreen.tsx";
@@ -81,7 +83,8 @@ const hashOf = (route: string): string => (route === "" ? "" : `#${route}`);
 const openedIn = (route: string): string | undefined => /^workspace\/(\d{1,9})$/.exec(route)?.[1];
 
 /** The pages the small view of the agent's tab may lie over. One beside a page has a tab of its own. */
-const FLOATS_OVER = /^((applications(?!\/turn\/addresses\/\d)|cv|answers|profile)(\/|$)|find$)/;
+const FLOATS_OVER =
+  /^((applications(?!\/turn\/addresses\/\d)|cv(?!\/build)|answers|profile)(\/|$)|find$)/;
 
 interface PageProps {
   readonly route: string;
@@ -145,6 +148,7 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
 function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   if (route === "cv/import" || route.startsWith("cv/import/"))
     return <ImportScreen route={route} state={state} />;
+  if (isBuild(route)) return <BuildScreen route={route} state={state} />;
   if (route === "find") return <FindScreen route={route} state={state} />;
   if (route.startsWith("find/")) return <ListScreen key={route} route={route} state={state} />;
   if (route === EMPLOYERS_ROUTE) return <EmployersScreen route={route} state={state} />;
