@@ -22,6 +22,8 @@ export interface PageLinkProps {
   /** The page, such as `applications`. */
   readonly to: string;
   readonly words: string;
+  /** Words read aloud after them, which tell this link from another with the same words. */
+  readonly detail?: string | undefined;
   /** Runs as the link is pressed, as a menu that holds it closes. */
   readonly onPress?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }
@@ -32,6 +34,7 @@ export function PageLink({
   size = "small",
   to,
   words,
+  detail,
   onPress,
 }: PageLinkProps) {
   const { base } = useFrameData();
@@ -43,6 +46,7 @@ export function PageLink({
     >
       {icon === undefined ? null : <Icon icon={icon} />}
       {words}
+      {detail === undefined ? null : <span className="sr-only"> {detail}</span>}
     </a>
   );
 }

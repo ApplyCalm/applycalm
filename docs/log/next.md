@@ -991,7 +991,7 @@ The numbers from 1126 to 1129 are left for other branches.
 1132. Done. The pages in the tabs an archived application's person opened with the plus close a minute after the archive, and so do the windows its pages opened. Undo within that minute brings them back (`undo-pages.ts`).
 1133. Have the room of the line count only the tabs that can make way. It counts free ones with another page beside the first, which never do, so a seventh set can open and stay (`kept-tabs.ts`).
 The numbers from 1134 to 1149 are left for other branches.
-1150. Done. Your turn asks a question that several forms share once and sends one answer to those the person leaves ticked. Each form says what came of it, and one that failed has its own Try again (`same-question.ts`, `Questions.tsx`).
+1150. Done. Your turn asks a question that several forms share once and uses one answer in those the person leaves ticked. Forms with one result share a line, and one that failed has its own Try again (`same-question.ts`, `Questions.tsx`).
 1151. Ask the same question once on the phone too. It needs the read of the open questions in the phone's calls, a card with the employers' ticks, and the answer sent for each application (`phone-calls.ts`, `NeedsYou.tsx`).
 1152. Let one answer with files go to several forms. Files stay on a form's own card now, as each application has its own limits and its own yes to a site (`shared-drafts.ts`).
 1153. Keep one saved answer for a question that forms write with other marks, as "What is your notice period?" and the same with a star. Saved answers keeps two when the person saves both, as it compares the words with their marks (`saveAnswer` in `questions.ts`).

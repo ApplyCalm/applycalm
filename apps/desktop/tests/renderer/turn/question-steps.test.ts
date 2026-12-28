@@ -10,6 +10,7 @@ import {
   type PersonSet,
   stepFor,
   stepsOf,
+  togetherId,
 } from "../../../src/renderer/turn/question-steps.ts";
 import type { AskedQuestion } from "../../../src/shared/asked-questions.ts";
 
@@ -26,7 +27,12 @@ const own = (application: string, number = 1): AskedQuestion => {
   const { same: _, ...alone } = ask(application, number, { question: "Why here?" });
   return alone;
 };
-const NONE: PersonSet = { ticks: new Map(), begunFor: new Map(), begun: () => false };
+const NONE: PersonSet = {
+  ticks: new Map(),
+  begunFor: new Map(),
+  begun: () => false,
+  holds: () => false,
+};
 
 /** The steps by their names, and the one in hand, once the page has settled. */
 function page(
@@ -118,17 +124,72 @@ void test("a shared card in hand stays as forms go, down to the last one", () =>
   assert.equal(page(["3"], [own("3", 2)], { hand: before.hand }).hand?.id, "3");
 });
 
-const words = (one: AskedQuestion) => one.draft;
+void test("a question that left the own card in hand is followed to the shared one", () => {
+  const asked = [own("0"), ask("1"), own("3")];
+  const before = page(["0", "1", "3"], asked, { hand: { id: "1", at: 1 } });
+  assert.equal(before.hand?.id, "1");
+  // Its form was ticked before, so another that asks the same makes them one.
+  const set = { ...NONE, ticks: new Map([["1/1", true]]) };
+  const later = page(["0", "1", "2", "3"], [...asked, ask("2")], { set, hand: before.hand });
+  assert.deepEqual(later.names, ["1+2", "0", "3"]);
+  assert.equal(later.hand?.id, togetherId("notice"));
+});
+
+void test("a shared card stays for one form whose own card can't take all that was typed", () => {
+  const begunFor = new Map([["notice", new Set(["1/1", "2/1"])]]);
+  const set = { ...NONE, begunFor, ticks: new Map([["1/1", true]]) };
+  assert.deepEqual(page(["1"], [ask("1")], { set }).steps[0]?.kind, "own");
+  const holds = { ...set, holds: () => true };
+  assert.deepEqual(page(["1"], [ask("1")], { set: holds }).steps[0]?.kind, "together");
+});
+
+const words = (one: AskedQuestion) => ({ text: one.draft, own: false });
+const all = (...asks: readonly AskedQuestion[]) => ({ asks, to: asks });
 
 void test("a draft all forms share is there at once, and others are picked by their employer", () => {
   const month = ask("1", 1, { draft: "One month" });
-  assert.deepEqual(draftsFor([month, ask("2", 1, { draft: "One month " })], words), {
+  assert.deepEqual(draftsFor(all(month, ask("2", 1, { draft: "One month " })), words), {
     agreed: "One month",
     differ: [],
   });
-  assert.deepEqual(draftsFor([month, ask("2")], words), {
+  assert.deepEqual(draftsFor(all(month, ask("2")), words), {
     agreed: "",
-    differ: [{ text: "One month", asks: [month] }],
+    differ: [{ text: "One month", own: false, asks: [month] }],
   });
-  assert.deepEqual(draftsFor([ask("1"), ask("2")], words), { agreed: "", differ: [] });
+  assert.deepEqual(draftsFor(all(ask("1"), ask("2")), words), { agreed: "", differ: [] });
+});
+
+void test("a tick takes no draft from the list", () => {
+  const [month, weeks] = [ask("1", 1, { draft: "One month" }), ask("2", 1, { draft: "4 weeks" })];
+  const { agreed, differ } = draftsFor({ asks: [month, weeks], to: [month] }, words);
+  assert.equal(agreed, "One month");
+  assert.deepEqual(
+    differ.map(({ text }) => text),
+    ["One month", "4 weeks"],
+  );
+  assert.equal(draftsFor({ asks: [month, weeks], to: [] }, words).agreed, "");
+});
+
+void test("a choice is one draft in each form's own case, and free text is not", () => {
+  const yes = ask("1", 1, { draft: "Yes", options: ["Yes", "No"] });
+  const loud = ask("2", 1, { draft: "YES", options: ["YES", "NO"] });
+  assert.deepEqual(draftsFor(all(yes, loud), words), { agreed: "Yes", differ: [] });
+  const free = all(ask("1", 1, { draft: "Yes" }), ask("2", 1, { draft: "YES" }));
+  assert.equal(draftsFor(free, words).differ.length, 2);
+});
+
+void test("the agent's words and the person's own stand apart, also where they are the same", () => {
+  const forms = all(...["1", "2", "3"].map((id) => ask(id, 1, { draft: "One month" })));
+  const { differ } = draftsFor(forms, ({ application }) => ({
+    text: application === "3" ? "4 weeks" : "One month",
+    own: application !== "1",
+  }));
+  assert.deepEqual(
+    differ.map(({ text, own: theirs }) => [text, theirs]),
+    [
+      ["One month", false],
+      ["One month", true],
+      ["4 weeks", true],
+    ],
+  );
 });

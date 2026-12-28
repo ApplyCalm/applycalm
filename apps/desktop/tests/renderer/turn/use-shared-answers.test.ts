@@ -6,6 +6,8 @@ import { draftOf, sharedDrafts } from "../../../src/renderer/turn/shared-drafts.
 import {
   answeredAll,
   answeredForm,
+  givenAgain,
+  keepsAgain,
   keepsFailed,
 } from "../../../src/renderer/turn/use-shared-answers.ts";
 import { answers } from "../../../src/renderer/workspace/answer-draft.ts";
@@ -101,6 +103,22 @@ void test("one that failed, was answered or asks no more says so, and the rest g
   assert.equal(sent.length, 5);
 });
 
+void test("the same words given elsewhere meanwhile are no answer of this press", async () => {
+  const { calls } = forms({ 1: [asked(), answer(GIVEN.text, true)], 2: [asked()] });
+  const came = await answeredAll(calls, [ask("1"), ask("2")], { ...GIVEN, save: true });
+  assert.deepEqual(
+    came.map((one) => one.came),
+    [{ how: "already" }, { how: "kept", next: "nothing", saved: true }],
+  );
+});
+
+void test("it tells how many forms are done after each", async () => {
+  const done: number[] = [];
+  const { calls } = forms({ 1: [asked()], 2: [asked()] }, { fail: ["1"] });
+  await answeredAll(calls, [ask("1"), ask("2")], GIVEN, (many) => done.push(many));
+  assert.deepEqual(done, [1, 2]);
+});
+
 void test("an answer that was sent is not called unsaved as the read after it fails", async () => {
   const { calls } = forms({ 1: [asked()] });
   const unread = { ...calls, getJob: () => Promise.reject(new Error("not read")) };
@@ -161,14 +179,41 @@ const cameOf = (failed: readonly string[], took: readonly string[], saved: boole
   ];
 };
 
+const NOTICE = "notice";
+const FIELD = "field";
+
 void test("a form that failed keeps the words, and asks to save them only while nothing did", () => {
-  keepsFailed("notice", cameOf(["21"], ["22"], true));
+  keepsFailed(NOTICE, cameOf(["21"], ["22"], true));
   assert.deepEqual(answers.get("21/1"), { text: "One month", save: false });
-  keepsFailed("notice", cameOf(["23"], [], false));
+  keepsFailed(NOTICE, cameOf(["23"], [], false));
   assert.deepEqual(answers.get("23/1"), { text: "One month", save: true });
   // Two that failed stay together on the shared card.
-  sharedDrafts.draft("notice", new Set(["24/1", "25/1"]), { text: "One month", save: true });
-  keepsFailed("notice", cameOf(["24", "25"], ["26"], true));
-  assert.deepEqual([draftOf("notice")?.text, draftOf("notice")?.save], ["One month", false]);
-  sharedDrafts.drop("notice");
+  const seen = new Set(["24/1", "25/1"]);
+  sharedDrafts.write(NOTICE, seen, "One month", FIELD);
+  sharedDrafts.save(NOTICE, seen, true);
+  keepsFailed(NOTICE, cameOf(["24", "25"], ["26"], true));
+  assert.deepEqual([draftOf(NOTICE)?.text, draftOf(NOTICE)?.save], ["One month", false]);
+  sharedDrafts.drop(NOTICE);
+});
+
+void test("the own card of a form that failed has the sent words, whatever stood there", () => {
+  answers.change("27/1", () => ({ text: "4 weeks", save: false }));
+  keepsFailed(NOTICE, cameOf(["27"], ["28"], false));
+  assert.equal(givenAgain(ask("27")).text, "One month");
+});
+
+void test("Try again sends what is on show now, the words and whether to save them", () => {
+  keepsFailed(NOTICE, cameOf(["31"], [], false));
+  answers.change("31/1", () => ({ text: " Two months ", save: false }));
+  assert.deepEqual(givenAgain(ask("31")), { text: "Two months", save: false });
+  // The agent's draft was sent unchanged to two, and the person corrects it on the shared card.
+  const failed = cameOf(["32", "33"], [], false);
+  keepsFailed(NOTICE, failed);
+  assert.deepEqual(givenAgain(ask("32")), { text: "One month", save: true });
+  sharedDrafts.write(NOTICE, new Set(), "Two months", FIELD);
+  assert.deepEqual(givenAgain(ask("33")), { text: "Two months", save: true });
+  // Once one saved it, the other asks for that no more, and its words stay.
+  keepsAgain({ ask: ask("32"), came: { how: "kept", next: "nothing", saved: true } });
+  assert.deepEqual(givenAgain(ask("33")), { text: "Two months", save: false });
+  sharedDrafts.drop(NOTICE);
 });

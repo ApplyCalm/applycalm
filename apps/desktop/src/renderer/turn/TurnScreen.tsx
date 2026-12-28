@@ -256,8 +256,8 @@ export function TurnScreen({ route, place, state }: TurnScreenProps) {
         ref={list}
         data-part="your-turn"
         onClickCapture={onClickCapture}
-        // What the page scrolls to stays clear of the answer's line at its top.
-        className={`relative min-h-0 flex-1 page-scroll overflow-y-auto ${answers.said ? "scroll-pt-36" : ""}`}
+        // What the page scrolls to stays clear of the answer's line at its top, and of a card's foot.
+        className={`relative min-h-0 flex-1 page-scroll overflow-y-auto has-[[data-part=shared-foot]]:scroll-pb-20 ${answers.said ? "scroll-pt-36" : ""}`}
       >
         <div className={`flex flex-col gap-4 ${beside ? "p-4" : "mx-auto max-w-4xl px-6 py-6"}`}>
           {listFailed === true && readAgain !== undefined ? (

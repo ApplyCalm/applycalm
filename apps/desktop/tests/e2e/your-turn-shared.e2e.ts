@@ -1,6 +1,7 @@
 // One answer for the same question of several forms (Your turn): the question comes once, with a tick
 // for each employer, a form that asks later joins with no tick, and each form says what came of the
-// answer. One the app could not keep it for has a way to try again, and none is lost with it.
+// answer. One the app could not keep it for has a way to try again, and none is lost with it. After
+// an answer the next question comes up at its top, and a second press there gives it no answer.
 // The AI is the scripted stand-in and every employer is made up.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts your-turn-shared
 import assert from "node:assert/strict";
@@ -8,8 +9,9 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { closeForms } from "./approval-steps.ts";
-import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
+import { closeForms, stopClock } from "./approval-steps.ts";
+import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
@@ -17,6 +19,7 @@ import {
   asksNotice,
   HARBOUR,
   jobShown,
+  LICENCE,
   MAPS,
   NOTICE,
   PAPER,
@@ -24,6 +27,7 @@ import {
   QUESTIONS,
   refusesToKeep,
   said,
+  seedLicence,
   seedNotice,
   turnPage,
 } from "./turn-steps.ts";
@@ -37,6 +41,7 @@ mkdirSync(shots, { recursive: true });
 
 // Made-up data only (AGENTS.md, rule 8).
 const ANSWER = "One month, counted from the end of a month";
+const CORRECTED = "Two months";
 const NARROW = { width: 960, height: 640 };
 const USUAL = { width: 1280, height: 900 };
 
@@ -59,12 +64,19 @@ const saves = (page: Page, say: Say) =>
   card(page).getByRole("checkbox", { name: say("question.save") });
 const button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
 
+type Speaks = Pick<Way, "say" | "language">;
 /** The words with a number of `many`, in the language's own form. */
-function counted({ say, language }: Way, key: string, many: number): string {
+function counted({ say, language }: Speaks, key: string, many: number, more = {}): string {
   const n = new Intl.NumberFormat(language).format(many);
-  return say(`${key}_${new Intl.PluralRules(language).select(many)}`, { n });
+  return say(`${key}_${new Intl.PluralRules(language).select(many)}`, { n, ...more });
 }
-const sendWords = (way: Way, many: number) => counted(way, "turn.together.send", many);
+/** The words about `jobs`, named in the language's own list. */
+const namedIn = (way: Speaks, key: string, jobs: readonly { readonly company: string }[]) => {
+  const list = new Intl.ListFormat(way.language, { type: "conjunction" });
+  const names = list.format(jobs.map(({ company }) => isolated(company)));
+  return counted(way, key, jobs.length, { names });
+};
+const sendWords = (way: Speaks, many: number) => counted(way, "turn.together.send", many);
 
 const answersOf = (page: Page, id: number) =>
   page.evaluate(async (of) => {
@@ -80,6 +92,17 @@ const rested = (page: Page) =>
     (await turnPage(page).locator("[data-moved]").count()) === 0 ? true : undefined,
   );
 
+/** The same draft picked again is what the field shows, and the words it took the place of stay. */
+async function keepsTyped({ page, say }: Way) {
+  const typed = "Six weeks";
+  const drafts = card(page).locator("[data-part=drafts] li");
+  await field(page, say).fill(typed);
+  await drafts.first().getByRole("button").click();
+  assert.equal(await field(page, say).inputValue(), "One month");
+  assert.equal(await drafts.count(), 3);
+  await shown(drafts.last().getByText(typed, { exact: true }));
+}
+
 /** The question comes once for three forms, and no draft is in the field while they differ. */
 async function asksOnce(way: Way) {
   const { page, say, ids, shot } = way;
@@ -90,20 +113,18 @@ async function asksOnce(way: Way) {
   for (const id of [ids.harbour, ids.quarry, ids.paper])
     assert.equal(await tick(page, id).getAttribute("aria-checked"), "true");
   assert.equal(await field(page, say).inputValue(), "");
-  assert.ok(await button(page, sendWords(way, 3)).isDisabled());
-  const both = new Intl.ListFormat(way.language, { type: "conjunction" }).format(
-    [HARBOUR, PAPER].map(({ company }) => isolated(company)),
-  );
+  assert.ok(await button(page, say("turn.together.writeFirst")).isDisabled());
   const drafts = card(page).locator("[data-part=drafts] li");
-  await shown(drafts.getByText(say("turn.together.draftFor", { name: both }), { exact: true }));
+  const both = namedIn(way, "turn.together.draftFor", [HARBOUR, PAPER]);
+  await shown(drafts.getByText(both, { exact: true }));
   assert.equal(await drafts.count(), 2);
   await shot("question");
   await rested(page);
-  await drafts
-    .first()
-    .getByRole("button", { name: say("turn.together.use") })
-    .click();
+  const first = drafts.first();
+  await first.getByRole("button").click();
   assert.equal(await field(page, say).inputValue(), "One month");
+  await shown(first.getByText(say("turn.together.inUse"), { exact: true }));
+  await keepsTyped(way);
   await field(page, say).fill(ANSWER);
   await rested(page);
   await saves(page, say).click();
@@ -125,22 +146,54 @@ async function comesLater(way: Way) {
   assert.equal(await tick(page, maps).getAttribute("aria-checked"), "false");
   assert.equal(await field(page, say).inputValue(), ANSWER);
   await rested(page);
+  const listed = await card(page).locator("[data-part=drafts] li").count();
   await tick(page, ids.paper).click();
   await shown(button(page, sendWords(way, 2)));
+  assert.equal(await card(page).locator("[data-part=drafts] li").count(), listed);
   await tick(page, ids.paper).click();
   await shown(button(page, sendWords(way, 3)));
   await shot("later");
   await setPageSize(page, NARROW);
-  await shown(button(page, sendWords(way, 3)));
+  // The button is in sight in the smallest window too, before the person scrolls to it.
+  await turnPage(page).evaluate((list) => list.scrollTo(0, 0));
+  const foot = await card(page).locator("[data-part=shared-foot]").boundingBox();
+  assert.ok(foot && foot.y + foot.height <= NARROW.height, JSON.stringify(foot));
   await shot("narrow");
   await setPageSize(page, USUAL);
   return maps;
 }
 
-const line = ({ page, say }: Way, key: string, company: string) =>
-  shown(said(page).getByText(say(key, { name: isolated(company) }), { exact: true }), {
-    timeout: STEP_MS,
-  });
+const line = (page: Page, words: string) =>
+  shown(said(page).getByText(words, { exact: true }), { timeout: STEP_MS });
+const failedLine = ({ page, say }: Way, company: string) =>
+  line(page, say("turn.said.form.failed", { name: isolated(company) }));
+
+/** Keeps every text the button had, as the answer goes to one form after another. */
+const watchesButton = (page: Page) =>
+  card(page)
+    .locator("[data-part=shared-foot]")
+    .evaluate((foot) => {
+      const texts: string[] = [];
+      new MutationObserver(() => {
+        texts.push(foot.querySelector("button")?.textContent ?? "");
+        document.body.dataset["told"] = texts.join("|");
+      }).observe(foot, { subtree: true, childList: true, characterData: true });
+    });
+
+/** The card that came up after an answer stands just under its message and has the focus. */
+const cameUp = (page: Page, part: "turn-job" | "shared-question") =>
+  shownWhen(
+    page,
+    ({ part: name }) => {
+      const next = document.querySelector(`[data-part=your-turn] [data-part=${String(name)}]`);
+      const told = document.querySelector("[data-part=answer-said]");
+      if (next === null || told === null) return false;
+      const room = next.getBoundingClientRect().top - told.getBoundingClientRect().bottom;
+      return room >= 0 && room < 200 && document.activeElement === next;
+    },
+    { part },
+    { timeout: STEP_MS },
+  );
 
 /** One press sends to all three. One is not kept, which the page says beside a way to try again. */
 async function sendsToAll(way: Way) {
@@ -148,10 +201,14 @@ async function sendsToAll(way: Way) {
   assert.equal(await saves(page, say).getAttribute("aria-checked"), "true", "it is still ticked");
   await refusesToKeep(userData, ids.harbour, true);
   await rested(page);
+  await watchesButton(page);
   await button(page, sendWords(way, 3)).click();
-  await line(way, "turn.said.form.failed", HARBOUR.company);
-  await line(way, "turn.said.form.more", QUARRY.company);
-  await line(way, "turn.said.form.goesOn", PAPER.company);
+  await failedLine(way, HARBOUR.company);
+  await line(page, namedIn(way, "turn.said.form.more", [QUARRY]));
+  await line(page, namedIn(way, "turn.said.form.goesOn", [PAPER]));
+  const told = await page.evaluate(() => document.body.dataset["told"] ?? "");
+  const digit = (many: number) => new Intl.NumberFormat(way.language).format(many);
+  assert.ok(told.includes(counted(way, "turn.together.sending", 3, { done: digit(1) })), told);
   await shown(said(page).getByText(say("turn.said.form.saved"), { exact: true }));
   assert.deepEqual(await answersOf(page, ids.quarry), [ANSWER]);
   assert.deepEqual(await answersOf(page, ids.paper), [ANSWER]);
@@ -161,18 +218,23 @@ async function sendsToAll(way: Way) {
   assert.equal(await jobShown(page).getAttribute("data-application"), String(ids.harbour));
   const own = jobShown(page).getByRole("textbox", { name: say("question.answer") });
   assert.equal(await own.inputValue(), ANSWER);
+  await cameUp(page, "turn-job");
   await shot("said");
   await refusesToKeep(userData, ids.harbour, false);
 }
 
-/** Try again sends the same answer to that form alone. */
+/** Try again sends what stands on that form's card now, to that form alone. */
 async function triesAgain(way: Way, maps: number) {
   const { page, say, ids } = way;
-  await said(page)
-    .getByRole("button", { name: say("run.tryAgain"), exact: true })
-    .click();
-  await line(way, "turn.said.form.waits", HARBOUR.company);
-  assert.deepEqual(await answersOf(page, ids.harbour), [ANSWER]);
+  const again = (words: string) =>
+    said(page).getByRole("button", { name: say(words), exact: true });
+  const own = jobShown(page).getByRole("textbox", { name: say("question.answer") });
+  await own.fill("");
+  assert.ok(await again("turn.said.form.writeFirst").isDisabled());
+  await own.fill(CORRECTED);
+  await again("run.tryAgain").click();
+  await line(page, namedIn(way, "turn.said.form.waits", [HARBOUR]));
+  assert.deepEqual(await answersOf(page, ids.harbour), [CORRECTED]);
   assert.deepEqual(await answersOf(page, maps), []);
 }
 
@@ -186,13 +248,13 @@ async function answersTogether(way: Way, maps: number) {
   await shown(button(page, sendWords(way, 2)), { timeout: STEP_MS });
   assert.equal(await field(page, say).inputValue(), ANSWER);
   // Their own words are not told as the agent's.
-  const yours = say("turn.together.yoursFor", { name: isolated(HARBOUR.company) });
+  const yours = namedIn(way, "turn.together.yoursFor", [HARBOUR]);
   await shown(card(page).getByText(yours, { exact: true }));
   await shot("together");
   await rested(page);
   await button(page, sendWords(way, 2)).click();
-  await line(way, "turn.said.form.waits", HARBOUR.company);
-  await line(way, "turn.said.form.waits", MAPS.company);
+  // The two have one result, so they share a line.
+  await line(page, namedIn(way, "turn.said.form.waits", [HARBOUR, MAPS]));
   for (const id of [ids.harbour, maps]) assert.deepEqual(await answersOf(page, id), [ANSWER]);
 }
 
@@ -240,5 +302,58 @@ for (const [language, appearance] of [
       await app.close();
     }
   });
+
+void test("a second press leaves the next question with no answer", LIMIT, async () => {
+  const ends = join(shots, "next-turn-ends");
+  const works = { calls: [], endsWhen: ends, says: "I opened the form." };
+  const app = await appWith("your-turn-shared-next", "en", [importTurn("en"), works], "light");
+  const { page, userData } = app;
+  const say = messagesOf("en");
+  const way = { say, language: "en" } as const;
+  try {
+    await importCvs(page);
+    const { harbour, quarry } = await seedLicence(userData);
+    await setPageSize(page, NARROW);
+    await goTo(page, `#applications/turn/questions/${quarry}`);
+    const gives = button(page, sendWords(way, 2));
+    await shown(gives, { timeout: STEP_MS });
+    await rested(page);
+    const box = await gives.boundingBox();
+    assert.ok(box);
+    const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    await stopClock(page);
+    await page.mouse.click(...at);
+    await shown(card(page).getByText(LICENCE, { exact: true }), { timeout: STEP_MS });
+    await cameUp(page, "shared-question");
+    // The agent's drafts agree, so the button of the next question is on where the last one was.
+    assert.ok(await gives.isEnabled());
+    await page.mouse.click(...at);
+    await page.clock.runFor(HOLD_MS);
+    await rested(page);
+    for (const id of [harbour, quarry]) assert.deepEqual(await answersOf(page, id), ["One month"]);
+    const no = card(page).getByRole("button", { name: "No", exact: true });
+    const other = card(page).getByRole("textbox", { name: say("question.other") });
+    await no.click();
+    await other.fill("Only for a scooter");
+    await no.scrollIntoViewIfNeeded();
+    const stood = await no.boundingBox();
+    await no.click();
+    await shown(card(page).getByText(say("turn.together.mine"), { exact: true }));
+    assert.deepEqual(await no.boundingBox(), stood, "the choice stays under the pointer");
+    assert.equal(await other.inputValue(), "", "the field holds nothing beside the choice");
+    assert.equal(await no.getAttribute("aria-pressed"), "true");
+    await attachmentShot(page, join(shots, "en-light-choice.png"));
+    await rested(page);
+    await gives.click();
+    await until("both answers", async () =>
+      (await answersOf(page, quarry)).length === 2 ? true : undefined,
+    );
+    assert.deepEqual(await answersOf(page, harbour), ["One month", "No"]);
+    assert.deepEqual(await answersOf(page, quarry), ["One month", "NO"]);
+  } finally {
+    writeFileSync(ends, "");
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -1,6 +1,7 @@
 // The questions of Your turn, one step at a time: first each question that several forms ask, once,
 // and then each application with the questions that are its own. The step in hand keeps what it
 // showed, so a form that comes to ask the same takes nothing from under the person.
+import { plainChoice } from "@applycalm/core/same-question";
 import type { AskedQuestion } from "../../shared/asked-questions.ts";
 import { type InHand, rowShown } from "./turn-route.ts";
 
@@ -10,6 +11,9 @@ type Named = Pick<AskedQuestion, "application" | "number">;
 export const askKey = ({ application, number }: Named): string =>
   `${application}/${String(number)}`;
 
+/** The application whose question has `key`. */
+export const applicationOf = (key: string): string => key.slice(0, key.indexOf("/"));
+
 /** What the person set and wrote so far. */
 export interface PersonSet {
   /** Their ticks, by question: whether its form goes with the others. */
@@ -18,6 +22,8 @@ export interface PersonSet {
   readonly begunFor: ReadonlyMap<string, ReadonlySet<string>>;
   /** Whether they began an answer to it on its own card. */
   readonly begun: (ask: AskedQuestion) => boolean;
+  /** Whether its own card can't take what they typed for several forms and keep all of it. */
+  readonly holds: (ask: AskedQuestion) => boolean;
 }
 
 /** One answer for several forms. `asks` are all that ask it, and `to` those it goes to. */
@@ -49,7 +55,7 @@ export interface Hand extends InHand {
 export const togetherId = (same: string): string => `same ${same}`;
 
 /** Whether `ask` goes with the others: as the person ticked it, or while nothing speaks for its own. */
-function goesAlong(ask: AskedQuestion, set: PersonSet, hand: Hand | undefined): boolean {
+export function goesAlong(ask: AskedQuestion, set: PersonSet, hand?: Hand): boolean {
   const [key, same = ""] = [askKey(ask), ask.same];
   const ticked = set.ticks.get(key);
   if (ticked !== undefined) return ticked;
@@ -60,7 +66,10 @@ function goesAlong(ask: AskedQuestion, set: PersonSet, hand: Hand | undefined): 
   return hand?.id !== ask.application || hand.showed?.has(key) !== true;
 }
 
-/** The questions that several forms ask. The one in hand stays while a form waits with it. */
+/**
+ * The questions that several forms ask. The one in hand stays while a form waits with it, and so does
+ * one whose words the last form's own card has no room for.
+ */
 function togetherSteps(
   asked: readonly AskedQuestion[],
   set: PersonSet,
@@ -73,7 +82,8 @@ function togetherSteps(
   return [...shared].flatMap(([same, asks]): TogetherStep[] => {
     const to = asks.filter((ask) => goesAlong(ask, set, hand));
     const id = togetherId(same);
-    return to.length > 1 || hand?.id === id ? [{ kind: "together", id, same, asks, to }] : [];
+    const stays = hand?.id === id || (to.length === 1 && to.some(set.holds));
+    return to.length > 1 || stays ? [{ kind: "together", id, same, asks, to }] : [];
   });
 }
 
@@ -123,13 +133,24 @@ function showedOf(step: QuestionStep, hand: Hand | undefined, set: PersonSet): R
   return before ?? set.begunFor.get(step.same) ?? new Set(step.asks.map(askKey));
 }
 
+/** The shared step that took a question from the own card in hand, as another form asks it too. */
+const tookFrom = (steps: readonly QuestionStep[], hand: Hand | undefined) =>
+  steps.some(({ id }) => id === hand?.id)
+    ? undefined
+    : steps.find(
+        (step) =>
+          step.kind === "together" &&
+          step.to.some((ask) => hand?.showed?.has(askKey(ask)) === true),
+      );
+
 /** The step to show after `hand`: the same while it is there, or the one that took its place. */
 export function handOf(
   steps: readonly QuestionStep[],
   set: PersonSet,
   hand: Hand | undefined,
 ): { readonly step: QuestionStep; readonly hand: Hand } | undefined {
-  const shown = rowShown(steps, hand);
+  const took = tookFrom(steps, hand);
+  const shown = rowShown(steps, took === undefined ? hand : { id: took.id, at: 0 });
   const step = steps.find(({ id }) => id === shown?.id);
   if (shown === undefined || step === undefined) return undefined;
   return { step, hand: { ...shown, showed: showedOf(step, hand, set) } };
@@ -142,25 +163,40 @@ export const sameHand = (one: Hand | undefined, other: Hand): boolean =>
   one.at === other.at &&
   one.showed?.size === other.showed?.size;
 
-/** An answer to start from, and whose form it was written for. */
-export interface DraftFor {
+/** The words there are for a form, and whether the person wrote them on its own card. */
+export interface FormWords {
   readonly text: string;
+  readonly own: boolean;
+}
+
+/** An answer to start from, and the forms it was written for. */
+export interface DraftFor extends FormWords {
   readonly asks: readonly AskedQuestion[];
 }
 
+/** What compares two answers. A form writes its choices in its own case. */
+export const comparedIn = (asks: readonly AskedQuestion[]): ((text: string) => string) =>
+  asks.some(({ options = [] }) => options.length > 0) ? plainChoice : (text) => text.trim();
+
 /**
- * The drafts for `to`, which `words` gives for each form. One that all of them share is `agreed`.
- * Where they differ, or a form has none, the person picks one by its employer.
+ * The drafts for all that ask, which `words` gives for each form. One that the forms the answer goes
+ * to share is `agreed`. Where any differ, or a form has none, the person picks one by its employer.
+ * A tick takes no row from that list, so nothing moves under the pointer.
  */
 export function draftsFor(
-  to: readonly AskedQuestion[],
-  words: (ask: AskedQuestion) => string,
+  { asks, to }: Pick<TogetherStep, "asks" | "to">,
+  words: (ask: AskedQuestion) => FormWords,
 ): { readonly agreed: string; readonly differ: readonly DraftFor[] } {
-  const drafts = [...Map.groupBy(to, (ask) => words(ask).trim())].map(([text, asks]) => ({
-    text,
-    asks,
-  }));
-  const [only] = drafts;
-  if (drafts.length <= 1) return { agreed: only?.text ?? "", differ: [] };
-  return { agreed: "", differ: drafts.filter(({ text }) => text !== "") };
+  const compared = comparedIn(asks);
+  const of = (ask: AskedQuestion) => compared(words(ask).text);
+  const [first] = to;
+  const agrees = first !== undefined && to.every((ask) => of(ask) === of(first));
+  const groups = Map.groupBy(asks, (ask) => `${String(words(ask).own)} ${of(ask)}`);
+  const drafts = [...groups.values()].flatMap((own): DraftFor[] =>
+    own.slice(0, 1).map((one) => ({ ...words(one), text: words(one).text.trim(), asks: own })),
+  );
+  return {
+    agreed: agrees ? words(first).text.trim() : "",
+    differ: new Set(asks.map(of)).size > 1 ? drafts.filter(({ text }) => text !== "") : [],
+  };
 }
