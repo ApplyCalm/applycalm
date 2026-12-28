@@ -7,7 +7,7 @@ import { SqlClient } from "effect/sql";
 import savedSearches from "../../src/migrations/0024_saved_searches.ts";
 import followedEmployers from "../../src/migrations/0030_followed_employers.ts";
 import jobLooks from "../../src/migrations/0043_job_looks.ts";
-import followedList from "../../src/migrations/0049_followed_list.ts";
+import followedList from "../../src/migrations/0048_followed_list.ts";
 import threadState from "../../src/migrations/0011_thread_state.ts";
 import applications from "../../src/migrations/0006_applications.ts";
 import cvs from "../../src/migrations/0005_cvs.ts";
@@ -61,7 +61,7 @@ void test("jobs found before have no words, and no list from before takes those 
       const refused = yield* sql`SELECT place FROM refused_jobs`;
       return { jobs: plain(jobs), looks: plain(looks), refused: plain(refused) };
     });
-    const after = layerOf(folder, { ...EARLIER, "0049_followed_list": followedList });
+    const after = layerOf(folder, { ...EARLIER, "0048_followed_list": followedList });
     assert.deepEqual(await run(after, read), {
       jobs: [
         { job: "k-1", state: "new", words: "" },

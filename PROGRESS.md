@@ -2,12 +2,11 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557) and a CV file from the phone (#558).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558) and one answer for the same question in several forms (#559).
 
 In work, each on a branch of its own:
 
-- One answer for the same question in several forms (`feat/one-answer`).
-- The new jobs of followed employers in Find jobs (`feat/followed-in-list`), and after it Find jobs on the phone (`feat/find-on-phone`). Both had their last review, and their builders have the last list.
+- The new jobs of followed employers in Find jobs (`feat/followed-in-list`), and after it Find jobs on the phone (`feat/find-on-phone`). Both had their last review.
 
 After them comes the release run.
 
