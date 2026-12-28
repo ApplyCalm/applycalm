@@ -90,13 +90,22 @@ void test("a word is read the same with its accents apart, wide, or with vowel m
   assert.equal(onlyHow("Bitte wählen Sie Ihr Geburtsjahr"), false);
 });
 
-// Both reads go through the same code, so what slows one, as a count of the lines run, slows both. A
-// reader that looks at the marks again from each one takes four times as long for twice as many.
-speedTest("twice as many marks inside a hint take about twice as long to read", 45, () => {
-  for (const mark of ["\t", ".", "…", "- "]) {
-    const label = JSON.stringify(mark);
-    const read = (count: number) =>
-      fewestMs(() => asksNothing(`Wählen${mark.repeat(count)}x`), label);
-    within(read(32_000), read(16_000), 20, label);
-  }
-});
+/** The time to read a hint with `count` times `inside` in it. */
+const read = (inside: string, count: number) =>
+  fewestMs(() => asksNothing(`Wählen${inside.repeat(count)}x`), JSON.stringify(inside));
+
+// Each read goes through the same loops, so what slows one, as a count of the lines run, slows the
+// others. A reader that looks at the marks again from each one takes four times as long for twice as
+// many. The words are as many characters as the marks, and "…" costs most, as NFKC makes it three.
+speedTest(
+  "many marks inside a hint take twice as long as half of them, and about as long as words",
+  45,
+  () => {
+    const words = read("Ihr ", 32_000);
+    for (const mark of ["\t", ".", "…", "- "]) {
+      const all = read(mark, 128_000);
+      within(all, read(mark, 64_000), 20, `${JSON.stringify(mark)} against half as many`);
+      within(all, words, 20, `${JSON.stringify(mark)} against words`);
+    }
+  },
+);

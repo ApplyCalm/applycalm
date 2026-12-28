@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The first review of the small repairs: two more clock tests read a stand-in clock, many marks in a hint are compared with half as many and with words, and each test of the temp folder stands alone.
 - 2026-12-28 The first review of the small repairs: a new tab takes the focus only from where it was pressed, a late answer or failure of an address reaches no other tab, and a change of the browser profile starts the address field anew (Next 1050 and 1051).
 - 2026-12-28 The part Now names what main holds, what is in work, what comes after and what only the owner can do.
 - 2026-12-28 The test of many marks inside a hint compares the read of 32,000 with that of 16,000, so a count of the lines run no longer fails it.
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The X of the browser tab with a job list ends the reading, keeps the jobs and offers the page again, now with an end-to-end test. Next 1000 to 1005 hold what the last review left for later.
 - 2026-12-28 A job list read in an application's own browser tab is read on past its first page. A press in the page counts from the first read on, a next page that asks to sign in says so, no link that signs the person out is pressed, and the whole list goes to the AI at work at the press.
 - 2026-12-28 A notice that says why the reading of a job list stopped has the only button for the next step, and the end-to-end tests cover a site that still loads, a list opened again and a next page with no job.
-- 2026-12-28 Showing more of a job list, after its first review and first walk: one tab is read and pressed to the end, a site that still loads is waited for, a page counts as read only once the AI read it, and the list says how it ended with one button for the next step.
