@@ -45,6 +45,7 @@ import { followedJobs } from "./followed-jobs.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import type { TabUsers } from "./job-readers.ts";
 import { jobsTold } from "./jobs-told.ts";
+import type { LimitWatch } from "./limit-watch.ts";
 import { PHONE_FINDS } from "./phone-calls.ts";
 import { phoneFind, type PhoneFindOptions } from "./phone-find.ts";
 import { newJobsIn } from "./phone-looks.ts";
@@ -64,7 +65,9 @@ interface FindServices
       | "told"
       | "agentOf"
     >,
-    Pick<ChosenOptions, "goOnAt" | "agentOf"> {
+    Pick<ChosenOptions, "agentOf"> {
+  /** The watch of the usage limits, which goes on with an application at a reset. */
+  readonly limits: Pick<LimitWatch, "wait" | "phonesChanged">;
   readonly find: ListTabs;
   /** The applications at work, whose start and page reads this uses. */
   readonly jobs: Pick<ChosenOptions, "start"> & Pick<TabUsers, "readOnce">;
@@ -316,7 +319,7 @@ export function serveFinds(
   const followed = followedJobs(workspace, standIn);
   const browser = { ...webOf(services), ...pagesOf(services) };
   const flow = findFlow({ ...services, ...browser, standIn, changed, followedChanged, told });
-  const chosen = startsChosen({ ...services, start: jobs.start });
+  const chosen = startsChosen({ ...services, start: jobs.start, goOnAt: services.limits.wait });
   const jobTold = jobsTold(workspace, followedChanged);
   const phones = servePhones(services, { flow, started: chosen.settled, changed });
   handle(window, FIND_CHANNELS.list, Schema.Undefined, async () =>
@@ -363,7 +366,10 @@ export function serveFinds(
       tell(FIND_CHANNELS.changed);
     },
     newJobs: () => newJobs(workspace, changes()),
-    phonesChanged: phones.phonesChanged,
+    phonesChanged: () => {
+      phones.phonesChanged();
+      void services.limits.phonesChanged().catch(failed);
+    },
     quit: flow.quit,
   };
 }
