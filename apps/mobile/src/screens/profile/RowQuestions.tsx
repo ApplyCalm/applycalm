@@ -53,7 +53,8 @@ export function RemoveRow({ kind, removal, off, onRemove }: RemoveRowProps) {
           setAsking(true);
         }}
       />
-      {asking ? (
+      {/* A press that can't be sent is not offered, as when the computer goes away meanwhile. */}
+      {asking && !off ? (
         <Question
           danger
           title={

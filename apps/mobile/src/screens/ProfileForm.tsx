@@ -78,7 +78,7 @@ function Opened({ of, now, draft }: OpenedProps) {
           onRemove={() => void open.remove()}
         />
       )}
-      {asking ? (
+      {asking && !off ? (
         <KeepOut
           name={fields["name"] ?? ""}
           cvs={cvs}

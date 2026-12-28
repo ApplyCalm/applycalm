@@ -139,7 +139,7 @@ export function EntriesPart({ draft, write, off, onProfile }: EntriesProps) {
             onPress={() => navigation.navigate("cvEntries", { id: base.id })}
           />
         )}
-        <LinkRow label={t("profile.title")} disabled={off} onPress={onProfile} />
+        <LinkRow label={t("cvs.openProfile")} disabled={off} onPress={onProfile} />
       </OrderCard>
       {lost.length === 0 ? null : (
         <Outside>
