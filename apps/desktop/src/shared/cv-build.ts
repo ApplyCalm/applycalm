@@ -27,6 +27,8 @@ const PagePartSchema = Schema.Struct({
   address: Schema.String,
   /** It was longer than ApplyCalm takes, so its end is missing. */
   cut: Schema.Boolean,
+  /** Its text went to an agent once. */
+  sent: Schema.Boolean,
 });
 export type PagePart = typeof PagePartSchema.Type;
 
@@ -162,8 +164,8 @@ export interface BuildBridge {
   readonly dropCvPage: (id: string) => Promise<void>;
   /** Gives the pages or the answers to the CV import, which has `to` sort them. */
   readonly sendCvBuild: (to: Agent) => Promise<BuildSent>;
-  /** Has the agent look for what the CV is missing. */
-  readonly askCvBuild: (to: Agent) => Promise<void>;
+  /** Has the agent look for what the CV is missing. False when Settings name another one by now. */
+  readonly askCvBuild: (to: Agent) => Promise<boolean>;
   readonly confirmCvBuild: () => Promise<void>;
   readonly stopCvBuild: () => Promise<void>;
   readonly answerCvBuild: (answer: BuildAnswer) => Promise<void>;

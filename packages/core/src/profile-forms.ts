@@ -49,7 +49,7 @@ export function latinDigits(text: string): string {
   return text.replaceAll(/[٠-٩۰-۹]/g, (digit) => String((digit.codePointAt(0) ?? 0) % 16));
 }
 
-const isYear = (text: string): boolean => /^\d{4}$/.test(text);
+export const isYear = (text: string): boolean => /^\d{4}$/.test(text);
 
 function done<I, K extends string>(input: I, problems: Partial<Record<K, Problem>>): Read<I, K> {
   return Object.keys(problems).length === 0 ? { input } : { problems };

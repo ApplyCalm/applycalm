@@ -91,7 +91,12 @@ export async function serveCvImport(
       await drafts.settled();
     },
     loses: () => kept.loses() ?? (build?.loses() ? "review" : undefined),
-    settled: kept.settled,
+    settled: () => {
+      const under = [kept.settled(), drafts.settled(), build?.settled()].flatMap(
+        (one) => one ?? [],
+      );
+      return under.length === 0 ? undefined : Promise.all(under).then(() => undefined);
+    },
   };
 }
 

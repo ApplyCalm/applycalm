@@ -196,6 +196,20 @@ void test("a CV prints the person's name and contact facts, its own title and su
   );
 });
 
+void test("what adds only skills to a job prints them and no line", () => {
+  const tools = entry({
+    id: 9,
+    type: "achievement",
+    org: LUMEN.org,
+    title: LUMEN.title,
+    skills: ["Figma"],
+    roleId: LUMEN.id,
+  });
+  const printed = printableCv(cv([1, 9]), PROFILE, [...ENTRIES, tools], WORDS);
+  assert.deepEqual(printed.sections[0]?.entries[0]?.bullets, LUMEN.bullets);
+  assert.ok(printed.skills.includes("Figma"));
+});
+
 void test("an Arabic CV prints right to left, and a section with no entry is left out", () => {
   const printed = printableCv({ ...cv([5]), language: "ar" }, PROFILE, ENTRIES, WORDS);
   assert.equal(printed.direction, "rtl");

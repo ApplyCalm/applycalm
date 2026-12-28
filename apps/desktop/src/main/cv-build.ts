@@ -24,12 +24,14 @@ import {
   type BuildWords,
   givenBy,
   holdsWork,
+  isFull,
   newDraft,
   skippedAll,
   stepIn,
   withAnswer,
   withoutPart,
   withPart,
+  withSent,
 } from "./cv-build-draft.ts";
 import {
   type AgentTurnOptions,
@@ -73,7 +75,8 @@ export interface CvBuild {
   readonly read: (read: ReadPart) => Promise<PartRead>;
   readonly drop: (id: string) => void;
   readonly send: (to: Agent) => BuildSent;
-  readonly ask: (to: Agent) => Promise<void>;
+  /** False when Settings name another agent than the page did, so nothing was sent. */
+  readonly ask: (to: Agent) => Promise<boolean>;
   readonly confirm: () => Promise<void>;
   readonly stop: () => void;
   readonly answer: (answer: BuildAnswer) => void;
@@ -152,6 +155,8 @@ async function look(
   const { workspace } = options;
   const id = hand.now()?.cv ?? null;
   const cv = id === null ? undefined : await workspace(cvToAsk(id));
+  // The person stopped it, or began another CV.
+  if (how.stop.aborted) return undefined;
   if (cv === undefined) {
     hand.finish();
     return undefined;
@@ -208,12 +213,13 @@ function asksOf(hand: InHand, options: CvBuildOptions) {
       if (asking?.kind === "asking") move(undefined);
     },
     ask: async (to: Agent) => {
-      if (hand.now()?.cv == null || asking?.kind === "asking") return;
+      if (hand.now()?.cv == null || asking?.kind === "asking") return true;
       const agent = options.agentOf(undefined);
       const now = shownAgent(agent);
-      // The page named another AI, so nothing is sent.
-      if (!sameFallback(now, to)) move({ kind: "ended", ended: { kind: "agentChanged", now } });
-      else await run(agent, () => Promise.resolve({}));
+      const named = sameFallback(now, to);
+      if (named) await run(agent, () => Promise.resolve({}));
+      else move({ kind: "ended", ended: { kind: "agentChanged", now } });
+      return named;
     },
     confirm: async () => {
       const ask = asking?.kind === "ended" ? asking.ask : undefined;
@@ -294,6 +300,8 @@ async function readsPart(
 ): Promise<PartRead> {
   const [before, nth] = [hand.now(), hand.nth()];
   if (before === undefined) return { kind: "refused", why: "noPage" };
+  const shown = page();
+  if (shown !== undefined && isFull(before, shown.address)) return { kind: "refused", why: "full" };
   // The pages the person said yes to for this CV, by site and person.
   const yes = new Set(before.parts.map(({ address }) => whose(address)));
   const agent = () => agentOf(undefined);
@@ -309,12 +317,12 @@ async function readsPart(
 }
 
 /** Gives what the person had read or answered to the import, which has `to` read it. */
-function sends({ imports, words, changed, failed }: CvBuildOptions, hand: InHand, to: Agent) {
+function sends({ imports, words, failed }: CvBuildOptions, hand: InHand, to: Agent) {
   const draft = hand.now();
   const given = draft && givenBy(draft, words);
   if (given === undefined) return "nothing";
   if (!imports.give(given)) return "importOpen";
-  changed();
+  hand.change(withSent);
   // The import's page shows the run, and each way it can end.
   void imports.find(to).catch(failed);
   return "sent";

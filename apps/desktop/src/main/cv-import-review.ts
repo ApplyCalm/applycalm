@@ -52,6 +52,8 @@ const reviewEntry = (found: ProposedEntry, given: Given | undefined) => ({
   text: found.bullets.join("\n"),
   skills: found.skills,
   files: found.files,
+  // The review of files shows no date of an entry.
+  ...(given && { from: found.startDate, to: found.endDate }),
   ...endAsked(given?.openEnds[found.id]),
 });
 
@@ -85,6 +87,7 @@ function groupsOf(
         from: shown?.startDate ?? null,
         to: shown?.endDate ?? null,
         known: job.held !== undefined,
+        ...(given && job.held?.useInCvs === false ? { keptOut: true } : {}),
         entries: [
           ...detailsOf(job, given),
           ...job.entries.map((found) => reviewEntry(found, given)),

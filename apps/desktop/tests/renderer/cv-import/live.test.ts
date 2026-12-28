@@ -327,3 +327,37 @@ void test("an entry the person did not touch never holds Save up, whatever its s
   const changed = readSave(review, startedWith(review, { [FIELD.entryText("help")]: "Wrote." }));
   assert.ok("problems" in changed && changed.problems[FIELD.entrySkills("help")]);
 });
+
+void test("an end nobody wrote is the agent's, now, or a year read as the job form reads one", () => {
+  const job = {
+    id: "orchard",
+    type: "role",
+    title: "Support engineer",
+    text: "",
+    skills: [],
+    files: [],
+    from: "2021-03",
+    to: "2024",
+    askedEnd: "2024",
+  } as const;
+  const group = { org: "Orchard Lane", role: job.title, from: job.from, to: job.to, known: false };
+  const review: ImportReview = {
+    cvs: [],
+    contact: [],
+    groups: [{ ...group, entries: [job] }],
+    newSkills: [],
+    nameMissing: false,
+  };
+  const [end, year] = [FIELD.entryEnd("orchard"), FIELD.entryEndYear("orchard")];
+  const saved = (changed: Record<string, string>) => {
+    const read = readSave(review, startedWith(review, changed));
+    return "input" in read ? read.input.ends : read.problems;
+  };
+  assert.deepEqual(saved({}), { [end]: "required" });
+  assert.deepEqual(saved({ [end]: "ended" }), [{ id: "orchard", end: "ended" }]);
+  assert.deepEqual(saved({ [end]: "now" }), [{ id: "orchard", end: "now" }]);
+  assert.deepEqual(saved({ [end]: "other", [year]: " ٢٠٢٣ " }), [{ id: "orchard", end: "2023" }]);
+  assert.deepEqual(saved({ [end]: "other" }), { [year]: "year" });
+  assert.deepEqual(saved({ [end]: "other", [year]: "23" }), { [year]: "year" });
+  assert.deepEqual(saved({ [end]: "other", [year]: "2019" }), { [year]: "toBeforeFrom" });
+});

@@ -45,8 +45,9 @@ const proposal = (entries: readonly ProposedEntry[], cv: object = {}): ImportPro
   ],
   entries,
 });
-const read = (given: ImportProposal, words = WORDS, known: readonly string[] = []) =>
-  onlySaid(given, { words, known });
+type Jobs = Parameters<typeof onlySaid>[1]["jobs"];
+const read = (given: ImportProposal, words = WORDS, jobs: Jobs = []) =>
+  onlySaid(given, { words, jobs });
 
 void test("what the text says stays as it is, and nothing is named as left out", () => {
   const given = proposal([ROLE]);
@@ -104,6 +105,8 @@ void test("a date stays as far as the text writes it, in names, numbers and othe
     ["2021-04", "إبريل 2021"],
     ["2021-08", "غشت 2021"],
     ["2021-07", "جويلية 2021"],
+    ["2021-03", "آذار، 2021"],
+    ["2021-03", "2021، آذار"],
   ];
   for (const [date, words] of written) assert.equal(dated(date, words), date, words);
   assert.equal(dated("2021-03", "2021"), "2021");
@@ -185,6 +188,38 @@ void test("the name of a job the person has counts as said in an answer about it
     skills: [],
   };
   const words = "I led four people there";
-  assert.equal(read(proposal([led]), words, ["Harbor Books"]).proposal.entries[0]?.org, led.org);
+  const shop = { org: "Harbor Books", title: "Clerk", startDate: "2018", endDate: "2020" };
+  assert.equal(read(proposal([led]), words, [shop]).proposal.entries[0]?.org, led.org);
   assert.equal(read(proposal([led]), words).proposal.entries[0]?.org, "");
+});
+
+void test("the dates of a job the person has, copied as told, are no omission and no question", () => {
+  const job = { org: "Harbor Books", title: "Clerk", startDate: "2018-04", endDate: "2020" };
+  const more = { ...ROLE, ...job, bullets: ["led four people"], skills: [] };
+  const { proposal: kept, unsaid, openEnds } = read(proposal([more]), "I led four people", [job]);
+  assert.deepEqual([kept.entries[0]?.startDate, kept.entries[0]?.endDate], ["2018-04", "2020"]);
+  assert.deepEqual(openEnds, {});
+  assert.ok(!unsaid.includes("2018-04"));
+  // Other dates are the agent's own.
+  const other = read(proposal([{ ...more, startDate: "2015" }]), "I led four people", [job]);
+  assert.ok(other.unsaid.includes("2015"));
+});
+
+/** Whether a text that writes a phone number as `written` says the one the agent gave. */
+const dials = (written: string, phone: string) =>
+  read(proposal([ROLE], { contact: { ...contact, phone } }), `${WORDS}\n${written}`).proposal.cvs[0]
+    ?.contact.phone === phone;
+
+void test("a phone number counts by its digits, however the text writes it", () => {
+  const mark = String.fromCodePoint(0x200e);
+  for (const [written, phone] of [
+    ["(+20) 100 123 4567", "+20 100 123 4567"],
+    ["+20 100 123 4567", "(+20) 100 123 4567"],
+    ["0100 123 4567 / 0111 222 3333", "0111 222 3333"],
+    ["0100 123 4567 / 0111 222 3333", "0100 123 4567"],
+    ["030/1234 5678", "030 12345678"],
+    [`${mark}+20 ${mark}100 123 4567`, "+20 100 123 4567"],
+  ] as const)
+    assert.ok(dials(written, phone), written);
+  assert.ok(!dials("0100 123 4567 / 0111 222 3333", "0100 123 4568"));
 });

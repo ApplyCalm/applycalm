@@ -29,10 +29,10 @@ const languagesOf = (language: string): string[] => {
 
 // "March 2021", "March 15, 2021", "March of 2021" and "Mar '21".
 const YEAR_AFTER =
-  /^[ .,/-]*(?:\d{1,2}(?:st|nd|rd|th)?[ .,]+)?(?:(?:of|de|del|عام|سنة|من) +)?(?:(\d{4})|'(\d{2}))(?!\d)/u;
+  /^[ .,،/-]*(?:\d{1,2}(?:st|nd|rd|th)?[ .,،]+)?(?:(?:of|de|del|عام|سنة|من) +)?(?:(\d{4})|'(\d{2}))(?!\d)/u;
 // "March to June 2021", where both months are of one year.
 const SHARED_YEAR = /^[ .]*(?:-|to|until|till|الى|حتى|bis|à|a) *(?:\p{L}+\.? +){1,2}(\d{4})(?!\d)/u;
-const YEAR_BEFORE = /(?<!\d)(\d{4})[ ,/]*$/u;
+const YEAR_BEFORE = /(?<!\d)(\d{4})[ ,،/]*$/u;
 
 /** A year written with its last two digits, as in '21. */
 const inFull = (short: string): string => `${Number(short) <= 40 ? "20" : "19"}${short}`;

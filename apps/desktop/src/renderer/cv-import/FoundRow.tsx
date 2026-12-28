@@ -13,9 +13,10 @@ import {
   TextField,
 } from "@applycalm/ui";
 import { FIELD } from "../../shared/import-fields.ts";
+import { EntryDates } from "./EntryDates.tsx";
 import type { ProblemsByField } from "./live.ts";
 import { useProblemWords } from "./problem-words.ts";
-import { listed, monthYear } from "../format.ts";
+import { listed, monthYear, year } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { SourceIcon } from "./ReadingFiles.tsx";
 import { type GivenKind, sourceOf } from "./view.ts";
@@ -102,8 +103,9 @@ type EndAskedProps = Pick<FoundRowProps, "entry" | "problems" | "fields" | "chan
 function EndAsked({ entry: { id, askedEnd }, problems, fields, change }: EndAskedProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const wordsOf = useProblemWords();
   if (askedEnd === undefined) return null;
-  const name = FIELD.entryEnd(id);
+  const [name, yearName] = [FIELD.entryEnd(id), FIELD.entryEndYear(id)];
   const date = monthYear(askedEnd, locale);
   return (
     <div data-part="end-asked" className="flex flex-col items-start gap-2 py-1">
@@ -113,9 +115,19 @@ function EndAsked({ entry: { id, askedEnd }, problems, fields, change }: EndAske
         onChange={(value) => change(name, value)}
         choices={[
           { value: "ended", label: t("import.given.endGiven", { date }) },
+          { value: "other", label: t("import.given.endOther") },
           { value: "now", label: t("import.given.endNow") },
         ]}
       />
+      {fields(name) === "other" ? (
+        <TextField
+          label={t("import.given.endYear")}
+          description={t("job.yearHint", { example: year(2022, locale) })}
+          defaultValue={fields(yearName)}
+          onChange={(value) => change(yearName, value)}
+          error={wordsOf(problems[yearName])}
+        />
+      ) : null}
       {problems[name] === undefined || fields(name) !== "" ? null : (
         <p role="alert" className="text-small text-danger">
           {t("import.given.endNeeded")}
@@ -205,6 +217,7 @@ export function FoundRow(props: FoundRowProps) {
           />
         </span>
         <div className="flex flex-col gap-1 ps-6">
+          {given ? <EntryDates {...{ entry, fields }} /> : null}
           <EndAsked {...{ entry, problems, fields, change }} />
           {/* Open, the row says where the entry came from first, so Done ends it. */}
           {open ? (

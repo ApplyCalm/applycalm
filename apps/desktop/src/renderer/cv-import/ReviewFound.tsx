@@ -11,10 +11,11 @@ import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
 import { ChoiceGroup, ContentText, Dot, TextField } from "@applycalm/ui";
 import type { Fields } from "@applycalm/core/profile-forms";
+import { useJobTime } from "./EntryDates.tsx";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";
-import { isolated, listed, monthYear } from "../format.ts";
+import { isolated, listed } from "../format.ts";
 import { NoCvFrom } from "./NoCvFrom.tsx";
 import { useProblemWords } from "./problem-words.ts";
 import { SourceIcon } from "./ReadingFiles.tsx";
@@ -113,6 +114,7 @@ function JobYears({ group }: { readonly group: ReviewGroup }) {
 interface HeadingProps {
   readonly group: ReviewGroup;
   readonly given: GivenKind | undefined;
+  readonly fields: Fields;
 }
 
 interface FoundJobProps extends FieldsProps {
@@ -122,19 +124,9 @@ interface FoundJobProps extends FieldsProps {
 }
 
 /** When a job ran, with the months that are saved, which a CV built with the agent shows. */
-function JobMonths({ group: { from, to } }: { readonly group: ReviewGroup }) {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const [start, end] = [from, to].map((date) =>
-    date === null ? undefined : monthYear(date, locale),
-  );
-  if (start === undefined && end === undefined) return null;
-  const shown =
-    start === undefined
-      ? end
-      : end === undefined
-        ? t("profile.toNow", { from: start })
-        : t("profile.years", { from: start, to: end });
+function JobMonths({ group, fields }: Omit<HeadingProps, "given">) {
+  const shown = useJobTime(group, fields);
+  if (shown === undefined) return null;
   return (
     <>
       <Dot />
@@ -144,14 +136,14 @@ function JobMonths({ group: { from, to } }: { readonly group: ReviewGroup }) {
 }
 
 /** A job's heading: where, the role, its years, and whether My profile holds it. */
-function JobHeading({ group, given }: HeadingProps) {
+function JobHeading({ group, given, fields }: HeadingProps) {
   const { t } = useTranslation();
   return (
     <h3 className="flex flex-wrap items-center gap-x-2 text-body font-medium">
       <bdi>{group.org}</bdi>
       <Dot />
       <bdi className="font-normal text-ink-muted">{group.role}</bdi>
-      {given ? <JobMonths group={group} /> : <JobYears group={group} />}
+      {given ? <JobMonths {...{ group, fields }} /> : <JobYears group={group} />}
       <span className="ms-auto rounded-chip border border-line px-1.5 text-meta font-normal text-ink-muted">
         {group.known ? t("import.knownJob") : t("import.newJob")}
       </span>
@@ -160,8 +152,9 @@ function JobHeading({ group, given }: HeadingProps) {
 }
 
 // An entry under no job has its organisation as its heading, or none when the files name none.
-function GroupHeading({ group, given }: HeadingProps) {
-  if (group.role !== "") return <JobHeading group={group} given={given} />;
+function GroupHeading(props: HeadingProps) {
+  const { group } = props;
+  if (group.role !== "") return <JobHeading {...props} />;
   if (group.org === "") return null;
   return (
     <h3 className="text-body font-medium">
@@ -182,7 +175,10 @@ function FoundJobEntries(props: FoundJobProps) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2">
-      <GroupHeading group={group} given={rest.given} />
+      <GroupHeading group={group} given={rest.given} fields={rest.fields} />
+      {group.keptOut ? (
+        <p className="text-small text-pretty text-ink-muted">{t("import.given.keptOut")}</p>
+      ) : null}
       <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">
         {group.entries.map((entry) => (
           <FoundRow

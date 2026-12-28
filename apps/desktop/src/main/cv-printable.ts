@@ -76,12 +76,21 @@ const printed = (found: StoredEntry, words: CvWords, bullets: readonly string[])
 const isWork = (found: StoredEntry): boolean =>
   found.type === "project" || found.type === "achievement";
 
-/** The name a project or an achievement under a job prints as its line, when it has none. */
-export const nameLine = (found: StoredEntry): readonly string[] =>
-  isWork(found) && found.roleId !== null && found.bullets.length === 0 ? [found.title] : [];
+/**
+ * The name a project or an achievement under a job prints as its line, when it has none. One with
+ * the job's own title only adds skills to it, and that title stands over the lines already.
+ */
+export function nameLine(found: StoredEntry, entries: readonly StoredEntry[]): readonly string[] {
+  if (!isWork(found) || found.roleId === null || found.bullets.length > 0) return [];
+  const job = entries.find(({ id }) => id === found.roleId);
+  return job?.title === found.title ? [] : [found.title];
+}
 
 /** A project's or an achievement's lines under its job, or its name when it has none. */
-const linesOf = (found: StoredEntry): readonly string[] => [...nameLine(found), ...found.bullets];
+const linesOf = (found: StoredEntry, entries: readonly StoredEntry[]): readonly string[] => [
+  ...nameLine(found, entries),
+  ...found.bullets,
+];
 
 /** The CV's entries in its order, each found in the profile, or a failure naming the first missing. */
 function listed(cv: StoredCv, entries: readonly StoredEntry[]): StoredEntry[] {
@@ -106,7 +115,9 @@ function jobsOf(shown: readonly StoredEntry[], entries: readonly StoredEntry[], 
     if (role === undefined) throw new Error(`Entry ${roleId} is no job the profile holds`);
     // The job's own lines come first, wherever the CV lists the job among its entries.
     const own = under.some((found) => found.id === roleId) ? role.bullets : [];
-    const theirs = under.filter((found) => found.id !== roleId).flatMap(linesOf);
+    const theirs = under
+      .filter((found) => found.id !== roleId)
+      .flatMap((found) => linesOf(found, entries));
     return printed(role, words, [...own, ...theirs]);
   });
 }

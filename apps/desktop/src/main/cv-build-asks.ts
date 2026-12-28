@@ -16,7 +16,9 @@ export const cvToAsk = (id: number) =>
   Effect.gen(function* () {
     const cv = (yield* listCvs).find((one) => one.id === id);
     if (cv === undefined) return undefined;
-    const entries = (yield* listEntries).filter((entry) => cv.entryIds.includes(entry.id));
+    const entries = (yield* listEntries).filter(
+      (entry) => entry.useInCvs && cv.entryIds.includes(entry.id),
+    );
     const profile = yield* loadProfile;
     const { language, title, summary } = cv;
     return {

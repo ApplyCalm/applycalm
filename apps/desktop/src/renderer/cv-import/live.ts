@@ -14,7 +14,7 @@ import {
   type ReviewEntry,
 } from "../../shared/import-review.ts";
 import type { ImportState } from "../../shared/import-state.ts";
-import { type Fields, linesOf, skillsOf } from "@applycalm/core/profile-forms";
+import { type Fields, isYear, latinDigits, linesOf, skillsOf } from "@applycalm/core/profile-forms";
 import type { ImportFile, ImportView } from "./view.ts";
 
 const KINDS = { pdf: "PDF", docx: "DOCX" } as const;
@@ -98,6 +98,8 @@ export async function droppedFile(file: File): Promise<DroppedFile> {
 /** What Save cannot take in a field: nothing in it, or more than `max` of something. */
 export type FieldProblem =
   | "required"
+  | "year"
+  | "toBeforeFrom"
   | { readonly over: "text" | "line" | "lines" | "skill" | "skills"; readonly max: number };
 export type ProblemsByField = Readonly<Record<string, FieldProblem>>;
 
@@ -157,14 +159,29 @@ const entryChecks = (entries: readonly ReviewEntry[], get: Fields): Checked[] =>
   });
 
 /** The kept entries whose end the person has to give, and a job with an entry kept under it. */
-const endsAsked = (review: ImportReview, keep: readonly ReviewEntry[]): string[] =>
+const endsAsked = (review: ImportReview, keep: readonly ReviewEntry[]): ReviewEntry[] =>
   review.groups.flatMap(({ entries }) => {
     const holds = entries.some((entry) => keep.includes(entry));
     return entries
       .filter((entry) => entry.askedEnd !== undefined)
-      .filter((entry) => keep.includes(entry) || (entry.type === "role" && holds))
-      .map(({ id }) => id);
+      .filter((entry) => keep.includes(entry) || (entry.type === "role" && holds));
   });
+
+/** The end the person gives `entry`: "ended", "now", or the year they wrote. Empty before they chose. */
+export function endOf({ id }: ReviewEntry, get: Fields): string {
+  const chosen = get(FIELD.entryEnd(id));
+  return chosen === "other" ? latinDigits(get(FIELD.entryEndYear(id)).trim()) : chosen;
+}
+
+/** What is wrong with the end of `entry`, by the field the person mends it in. */
+function endCheck(entry: ReviewEntry, get: Fields): Checked {
+  const { id, from } = entry;
+  if (get(FIELD.entryEnd(id)) !== "other")
+    return [FIELD.entryEnd(id), endOf(entry, get) === "" ? "required" : undefined];
+  const year = endOf(entry, get);
+  const early = from != null && year < from.slice(0, 4);
+  return [FIELD.entryEndYear(id), !isYear(year) ? "year" : early ? "toBeforeFrom" : undefined];
+}
 
 /** What Save sends from the review's fields, or what it cannot take, by its field. */
 export function readSave(review: ImportReview, get: Fields): SaveRead {
@@ -184,10 +201,7 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
     ]),
     [FIELD.fullName, review.nameMissing ? nameProblem(fullName, IMPORT_MAX.fullName) : undefined],
     ...entryChecks(edited, get),
-    ...endsAsked(review, keep).map((id): Checked => [
-      FIELD.entryEnd(id),
-      get(FIELD.entryEnd(id)) === "" ? "required" : undefined,
-    ]),
+    ...endsAsked(review, keep).map((entry) => endCheck(entry, get)),
   ];
   const problems = checks.flatMap(([field, problem]) =>
     problem === undefined ? [] : [[field, problem] as const],
@@ -203,9 +217,7 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
   ]);
   const ids = keep.map((entry) => entry.id);
   const edits = editsOf(edited, get);
-  const ends = endsAsked(review, keep).map((id) => {
-    return { id, now: get(FIELD.entryEnd(id)) === "now" };
-  });
+  const ends = endsAsked(review, keep).map((entry) => ({ id: entry.id, end: endOf(entry, get) }));
   const more = { ...(edits.length > 0 && { edits }), ...(ends.length > 0 && { ends }) };
   return { input: { cvs, contact, keep: ids, ...more } };
 }

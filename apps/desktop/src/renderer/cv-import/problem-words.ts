@@ -1,6 +1,6 @@
 // What Save cannot take in a field of the import's review, in the person's language.
 import { useTranslation } from "react-i18next";
-import { count } from "../format.ts";
+import { count, year } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { FieldProblem } from "./live.ts";
 
@@ -11,6 +11,8 @@ export function useProblemWords(): (problem: FieldProblem | undefined) => string
   return (problem) => {
     if (problem === undefined) return undefined;
     if (problem === "required") return t("form.required");
+    if (problem === "year") return t("form.year", { example: year(2022, locale) });
+    if (problem === "toBeforeFrom") return t("import.given.endBeforeStart");
     const max = count(problem.max, locale);
     // Each limit's words by its whole key, so every message is found where it is used.
     const words: Record<typeof problem.over, string> = {

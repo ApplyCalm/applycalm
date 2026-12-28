@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-const PHONES = /(\+?\d[\d ()./-]{5,}\d)/u;
+const PHONES = /(\+?\p{Nd}[\p{Nd} ()./-]{5,}\p{Nd})/u;
 
 /** `text` with each phone number from left to right, as one starts with its + in Arabic too. */
 export function SaysPhone({ text }: { readonly text: string }) {

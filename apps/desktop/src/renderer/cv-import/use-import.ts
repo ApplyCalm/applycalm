@@ -6,7 +6,7 @@ import type { ImportSave, Saved } from "../../shared/import-review.ts";
 import type { ImportFor, ImportState } from "../../shared/import-state.ts";
 import type { Agent } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
-import type { SettingsState } from "../use-settings.ts";
+import { type SettingsState, showsAnew } from "../use-settings.ts";
 import { droppedFile } from "./live.ts";
 import { type Failed, type Read, savedHere, shownView } from "./shown-view.ts";
 import type { ImportActions, ImportView } from "./view.ts";
@@ -100,10 +100,9 @@ async function saveReview(input: ImportSave): Promise<void> {
 }
 
 /** Reads the CVs with `to`. A page that named another agent than the usual one shows that one. */
-async function findWith(to: Agent, { saveWith }: SettingsState): Promise<void> {
+async function findWith(to: Agent, state: SettingsState): Promise<void> {
   const result = await window.applycalm.findCvEntries(to);
-  if (result.kind === "agentChanged")
-    await saveWith(async () => (await window.applycalm.getSettings()).settings);
+  if (result.kind === "agentChanged") await showsAnew(state);
 }
 
 /** The steps the page has under way or that failed on their way, and how each kind of step runs. */

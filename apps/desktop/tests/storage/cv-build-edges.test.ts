@@ -146,10 +146,31 @@ void test(
     const { review } = await reviewOf(app);
     assert.equal(review.groups[0]?.entries[0]?.askedEnd, "2023");
     assert.equal((await app.kept.save(PAGE_SAVE)).kind, "refused", "no answer, no save");
-    await app.kept.save({ ...PAGE_SAVE, ends: [{ id: "orchard", now: false }] });
+    await app.kept.save({ ...PAGE_SAVE, ends: [{ id: "orchard", end: "ended" }] });
     assert.equal((await entriesIn(app))[0]?.endDate, "2023");
   },
 );
+
+void test("the person names another year for an end the agent only thought", LIMIT, async () => {
+  const app = await appIn(newFolder(), {
+    turns: [[propose(SITE, { entries: [{ ...ROLE, endDate: "2024" }] })]],
+  });
+  await readsPage(app);
+  await reviewOf(app);
+  const saves = (id: string, end: string) =>
+    app.kept.save({
+      ...PAGE_SAVE,
+      ends: [
+        { id: "orchard", end: "ended" },
+        { id, end },
+      ],
+    });
+  assert.equal((await saves("nobody", "2023")).kind, "refused", "no such end was asked for");
+  const says = (end: string) => app.kept.save({ ...PAGE_SAVE, ends: [{ id: "orchard", end }] });
+  assert.equal((await says("2020")).kind, "refused", "it began in 2021");
+  assert.equal((await says("2023")).kind, "saved");
+  assert.equal((await entriesIn(app))[0]?.endDate, "2023");
+});
 
 void test("a new job shows with a tick, and one that is off is not saved", LIMIT, async () => {
   const plain = { ...ROLE, bullets: [] };
@@ -243,7 +264,7 @@ for (const fails of [false, true])
   );
 
 void test(
-  "a quit warns while the last write of the draft failed, until the next one",
+  "a quit waits for the write of a change, warns when it failed, and no more once the next is good",
   LIMIT,
   async () => {
     const { gate, through } = held();
@@ -254,6 +275,7 @@ void test(
     assert.equal(app.kept.loses(), undefined);
     gate.fails = true;
     app.kept.keep({ review: id, field: "cv-0-name", value: "Help" });
+    assert.equal(app.kept.loses(), "review", "the write can still fail");
     await app.closes();
     assert.equal(app.kept.loses(), "review");
     assert.equal(app.heard.length, 1, "the person hears of it too");

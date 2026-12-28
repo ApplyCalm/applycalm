@@ -15,10 +15,10 @@ export interface Drafts<T> {
   readonly keep: (draft: T | undefined) => void;
   /** The draft of before a restart. One this version can't read is dropped, and `failed` hears. */
   readonly load: () => Promise<T | undefined>;
-  /** Whether the newest draft is on the disk, or on its way there. */
+  /** Whether the newest draft is on the disk. One on its way there can still fail. */
   readonly safe: () => boolean;
-  /** Ends once the last draft is on the disk, or could not be written. */
-  readonly settled: () => Promise<void>;
+  /** The write under way, if any, which ends once the last draft is on the disk or failed. */
+  readonly settled: () => Promise<void> | undefined;
 }
 
 export function draftsOf<T>({ workspace, part, schema, failed }: DraftOptions<T>): Drafts<T> {
@@ -57,9 +57,7 @@ export function draftsOf<T>({ workspace, part, schema, failed }: DraftOptions<T>
       await workspace(keepDraft(part, undefined));
       return undefined;
     },
-    safe: () => written,
-    settled: async () => {
-      await writing;
-    },
+    safe: () => written && writing === undefined,
+    settled: () => writing,
   };
 }

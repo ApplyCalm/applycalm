@@ -14,7 +14,7 @@ import type { BuildStep } from "../../shared/cv-build.ts";
 import { defaultAgent } from "../../shared/fallback.ts";
 import { useImportPick } from "../cv-import/ImportAgent.tsx";
 import { Notice, ProviderQuestion, RunRefused } from "../cv-import/RunNotice.tsx";
-import type { SettingsState } from "../use-settings.ts";
+import { type SettingsState, showsAnew } from "../use-settings.ts";
 import type { BuildSteps } from "./use-build.ts";
 import { useRunning } from "./use-running.ts";
 import { WhoGets } from "./WhoGets.tsx";
@@ -97,7 +97,10 @@ export function OfferStep({ state, step, steps }: OfferStepProps) {
   const { run } = steps;
   const off = pick.saving || steps.busy;
   // The turn goes on after the press, and the page hears of each step of it.
-  const ask = () => reported(window.applycalm.askCvBuild(defaultAgent(state.settings)));
+  const asks = async () => {
+    if (!(await window.applycalm.askCvBuild(defaultAgent(state.settings)))) await showsAnew(state);
+  };
+  const ask = () => reported(asks());
   return (
     <section aria-labelledby="build-offer" className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">

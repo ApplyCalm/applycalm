@@ -13,7 +13,7 @@ export const plain = (text: string): string =>
   text
     .normalize("NFKC")
     .toLowerCase()
-    .replaceAll(/\p{M}|ـ/gu, "")
+    .replaceAll(/\p{M}|\p{Bidi_Control}|ـ/gu, "")
     .replaceAll(/\p{Nd}/gu, plainDigit)
     .replaceAll(/[أإآٱ]/gu, "ا")
     .replaceAll(/[‐-―−]/gu, "-")
@@ -56,12 +56,18 @@ export const saysEmail = (words: string, email: string): boolean =>
       !/[\p{L}\p{N}._%+@-]$/u.test(before) && !/^(?:[\p{L}\p{N}_%+@-]|\.[\p{L}\p{N}])/u.test(after),
   );
 
-/** A number without what parts its digits, and with the + of a country. */
-const dialled = (number: string): string =>
-  `${number.trim().startsWith("+") ? "+" : ""}${number.replaceAll(/\D/g, "")}`;
+const digitsOf = (number: string): string => number.replaceAll(/\D/g, "");
+/** The fewest digits of a number that stands alone. A shorter part is the code of an area. */
+const WHOLE_NUMBER = 7;
+
+/** The phone numbers of `run`, where a / can stand in one number or between two. */
+function numbersIn(run: string): string[] {
+  const parts = run.split("/").map(digitsOf);
+  return parts.every(({ length }) => length >= WHOLE_NUMBER) ? parts : [digitsOf(run)];
+}
 
 /** Whether `words` write that phone number, however either parts its digits. */
 export const saysPhone = (words: string, phone: string): boolean =>
-  [...words.matchAll(/\+?\d[\d ()./-]*\d/g)].some(
-    ([number]) => dialled(number) === dialled(plain(phone)),
+  [...words.matchAll(/\d[\d ()./-]*\d/g)].some(([run]) =>
+    numbersIn(run).includes(digitsOf(plain(phone))),
   );

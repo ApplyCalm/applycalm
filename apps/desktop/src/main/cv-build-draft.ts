@@ -20,6 +20,8 @@ const PartSchema = Schema.Struct({
   title: Schema.String,
   text: Schema.String,
   cut: Schema.Boolean,
+  /** Whether it went to an agent once, as it is or as it was read before. */
+  sent: Schema.Boolean,
 });
 
 export const BuildDraftSchema = Schema.Struct({
@@ -56,11 +58,22 @@ export const newDraft = (start: BuildStart, from: BuildFor): BuildDraft => ({
 
 /** `draft` with the part read, which takes the place of the same page read before. */
 export function withPart(draft: BuildDraft, page: OwnPageRead): BuildDraft | undefined {
+  if (isFull(draft, page.address)) return undefined;
   const others = draft.parts.filter(({ address }) => address !== page.address);
-  if (others.length >= PARTS_MAX) return undefined;
   const id = String(1 + Math.max(0, ...draft.parts.map((part) => Number(part.id))));
-  return { ...draft, parts: [...others, { id, ...page }] };
+  const sent = draft.parts.some((part) => part.address === page.address && part.sent);
+  return { ...draft, parts: [...others, { id, sent, ...page }] };
 }
+
+/** Whether `draft` has no place for the page at `address`. One it has takes its own place. */
+export const isFull = ({ parts }: BuildDraft, address: string): boolean =>
+  parts.length >= PARTS_MAX && !parts.some((part) => part.address === address);
+
+/** `draft` with every part it holds known as sent. */
+export const withSent = (draft: BuildDraft): BuildDraft => ({
+  ...draft,
+  parts: draft.parts.map((part) => ({ ...part, sent: true })),
+});
 
 export const withoutPart = (draft: BuildDraft, id: string): BuildDraft => ({
   ...draft,
@@ -89,7 +102,7 @@ export function stepIn({ start, parts, cv, asks, at }: BuildDraft): BuildStep {
   if (cv !== null) return { kind: "offer" };
   // The files are the import's own, so the person may still start from something else.
   if (start === "file") return { kind: "start" };
-  const shown = parts.map(({ id, title, address, cut }) => ({ id, title, address, cut }));
+  const shown = parts.map(({ text: _text, ...part }) => part);
   return { kind: "page", parts: shown };
 }
 
