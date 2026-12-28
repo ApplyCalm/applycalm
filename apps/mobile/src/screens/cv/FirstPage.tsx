@@ -56,6 +56,9 @@ function Picture({ pages, cv: { mark }, open, old, onOpen }: PictureProps) {
   }, [other, open]);
   const offline = useOffline();
   const page = shown.pictures.get(1);
+  const [sheet, setSheet] = useState(SHEET);
+  const drawn = page === undefined ? sheet : page.width / page.height;
+  if (drawn !== sheet) setSheet(drawn);
   if (shown.failed.has(1))
     return (
       <View style={{ gap: SPACE.m, padding: SPACE.l }}>
@@ -64,9 +67,9 @@ function Picture({ pages, cv: { mark }, open, old, onOpen }: PictureProps) {
       </View>
     );
   if (shown.none === "noPicture") return <Instead text={t("job.pages.noneHelp")} />;
-  const shape = { aspectRatio: page === undefined ? SHEET : page.width / page.height };
-  // It keeps the page's room, or what the person was at further down would move out of sight, as when
-  // Android puts the app away for its box of files.
+  // A page that is away for a while keeps its room, or what the person was at further down would move
+  // out of sight, as when Android puts the app away for its box of files.
+  const shape = { aspectRatio: sheet };
   if (page === undefined && offline)
     return (
       <View style={{ ...shape, justifyContent: "center" }}>
