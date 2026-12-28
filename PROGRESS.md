@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 2026-12-28 The first page of a look again opens at the site that has the person's yes, as the later ones do.
 - 2026-12-28 2026-12-28 An application a phone started no longer goes on at a usage limit's reset once the person removed that phone, also when it waits in the line.
 - 2026-12-28 The phone shows the searches for jobs from Needs you, with each job's fit and address, and starts up to ten with one yes. A press whose answer was lost is asked about first, so no job starts twice (Next 1180).
 - 2026-12-28 An allowed phone may list and open the searches for jobs, look again at one, stop that, say no to a job and start up to ten with one yes. The first yes for a site stays at the computer, and a removed phone ends the look it began.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The computer finishes checking a CV's file from a phone before that phone reads the CV again, so the phone hears what became of it. The CV names the file's checksum, and a late answer drops no other file.
 - 2026-12-28 A page stays for ten seconds after the last answer to what a press of the person's sent, so a form can follow its file, also in a tab of an application that left work. Every archive starts its minute, and the page the person types in stays while it is on show (council round 2).
 - 2026-12-28 A tab opened after an application left work comes back with it, with what was typed there, and has a minute of its own. A window with something typed stays as the tabs go to another application, and a page whose form goes in parts stays until all of it is sent.
-- 2026-12-28 The tabs a person opened in an application, and the windows its pages opened, close a minute after an archive when nobody goes back to it, and those windows stand in no other application's strip any more (Next 1131 and 1132).

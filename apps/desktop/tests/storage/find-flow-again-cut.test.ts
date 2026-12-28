@@ -191,6 +191,28 @@ void test("a page whose site leads to another one opens where the person's yes i
   assert.deepEqual(seen.opened, [LIST]);
 });
 
+void test("the first page of a look again opens where the person's yes is as well", async () => {
+  const MOVED = "https://careers.example.org/maps";
+  const { flow, look, workspace, again, seen, search } = await searched(
+    { [LIST]: [1] },
+    {
+      turns: [NOTHING, NOTHING],
+      atSettled: (now) => {
+        if (now.onShow === LIST) now.onShow = MOVED;
+      },
+    },
+  );
+  await workspace(agreeToSite(new URL(MOVED).host));
+  await flow.here(again);
+  assert.equal((await look(search)).pages[0]?.ledTo, MOVED);
+  // The site it left may have no yes any more, and hears of no visit.
+  await workspace(forgetSite(SITE));
+  seen.opened.length = 0;
+  await flow.here(again);
+  await look(search);
+  assert.deepEqual(seen.opened, [MOVED]);
+});
+
 void test("a look that can read none of its pages ends, and says it of each", async () => {
   const { flow, look, again, seen, search } = await searched(
     { [LIST]: [1], [ORCHARD]: [1] },
