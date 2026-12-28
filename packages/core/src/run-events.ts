@@ -308,6 +308,8 @@ export const NewRunEvent = Schema.Union([
     needsHandBack: Schema.optionalKey(Schema.Literal(true)),
     /** The person took back their yes in Settings and asked for the card again (site-again.ts). */
     again: Schema.optionalKey(Schema.Literal(true)),
+    /** On a copy's card, they took back their yes to the site for the one it came from (fork-start.ts). */
+    takenBack: Schema.optionalKey(Schema.Literal(true)),
     /** Whether a page the agent read for the job led to this site (asked-link.ts). Older cards say nothing. */
     linked: Schema.optionalKey(Schema.Boolean),
     ...at,

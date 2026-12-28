@@ -13,6 +13,7 @@
     "./cv-skills": "./src/cv-skills.ts",
     "./closed-pages": "./src/closed-pages.ts",
     "./site-again": "./src/site-again.ts",
+    "./site-host": "./src/site-host.ts",
     "./form-pictures": "./src/form-pictures.ts",
     "./recordings": "./src/recordings.ts",
     "./next-step": "./src/next-step.ts",

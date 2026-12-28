@@ -62,6 +62,7 @@
     "./guard/site": "./src/guard/site.ts"
   },
   "dependencies": {
+    "@applycalm/core": "workspace:*",
     "effect": "4.2.1",
     "playwright-core": "1.66.0"
   },

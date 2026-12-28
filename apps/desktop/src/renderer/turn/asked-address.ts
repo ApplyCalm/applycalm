@@ -1,4 +1,5 @@
 // The address an application waits on, as Your turn lists it, and what came of the person's answer.
+import { siteHost } from "@applycalm/core/site-host";
 import type { FeedEvent, JobView, SiteAnswer } from "../../shared/job.ts";
 import { addressDoubts, type AskedAddress } from "./address-doubts.ts";
 
@@ -18,6 +19,18 @@ const chosenIn = (view: JobView): boolean =>
   view.suggestedAt === undefined &&
   !eventsOf(view).some(isFound);
 
+/**
+ * Whether the person said before that the site of `domain` is not the employer's. A no to a job
+ * board, a portal or a frame says that they fill it themselves.
+ */
+const refusedIn = (events: readonly FeedEvent[], domain: string): boolean =>
+  events.filter(isAbout).some((event, at, all) => {
+    if (event.kind !== "site" || kindOf(event) !== "site") return false;
+    const answer = all[at + 1];
+    const no = answer?.kind === "siteAnswer" && !answer.confirmed;
+    return no && siteHost(event.domain) === siteHost(domain);
+  });
+
 function kindOf({ portal, board, framed }: SiteEvent): AskedAddress["kind"] {
   if (portal) return "portal";
   if (board) return "board";
@@ -26,18 +39,23 @@ function kindOf({ portal, board, framed }: SiteEvent): AskedAddress["kind"] {
 
 /** The address `view`'s last site card asks about, or undefined while none waits. */
 export function askedAddress(view: JobView): AskedAddress | undefined {
-  const last = eventsOf(view).findLast(isAbout);
+  const events = eventsOf(view);
+  const last = events.findLast(isAbout);
   if (last?.kind !== "site") return undefined;
-  const { address, domain, at, ashby, again, linked } = last;
+  const { address, domain, at, ashby, again, takenBack, linked } = last;
   const { company } = view.application;
-  const facts = { company: company ?? "", address, linked, again: again === true };
+  const facts = { company: company ?? "", address, linked, refused: refusedIn(events, domain) };
   return {
     kind: kindOf(last),
     domain,
     address,
     at,
     ...(ashby ? { ashby } : {}),
-    doubts: addressDoubts({ ...facts, chosen: chosenIn(view) }),
+    doubts: addressDoubts({
+      ...facts,
+      again: again === true || takenBack === true,
+      chosen: chosenIn(view),
+    }),
   };
 }
 

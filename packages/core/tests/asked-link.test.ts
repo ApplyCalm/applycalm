@@ -7,7 +7,6 @@ import {
   addRunEvent,
   answerSite,
   askSite,
-  confirmedHosts,
   endRun,
   proposeRoute,
   runsOf,
@@ -23,6 +22,21 @@ async function asked(folder: string) {
   await atTime(folder, NOW, proposeRoute(run, ON_SITE));
   await atTime(folder, NOW, askSite(run, HOST));
   return { application, run };
+}
+
+/** The person answers the card asked at `NOW`, and the next run asks about its site once more. */
+async function comesBack(
+  folder: string,
+  { application, run }: Awaited<ReturnType<typeof asked>>,
+  confirmed: boolean,
+) {
+  const answer = { domain: HOST, asked: iso(NOW), confirmed };
+  await atTime(folder, NOW, answerSite(application, answer));
+  await atTime(folder, NOW, endRun(run, "ended"));
+  const next = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+  await atTime(folder, NOW + MINUTE, proposeRoute(next, ON_SITE));
+  await atTime(folder, NOW + MINUTE, askSite(next, HOST));
+  await inStore(folder, noteLinked({ application, run: next }, []));
 }
 
 const cards = async (folder: string, application: number) =>
@@ -78,21 +92,28 @@ void test("a site an earlier card of the application was led to stays one a page
   inFolder(async (folder) => {
     const { application, run } = await asked(folder);
     await inStore(folder, noteLinked({ application, run }, [HOST]));
-    const no = { domain: HOST, asked: iso(NOW), confirmed: false };
-    await atTime(folder, NOW, answerSite(application, no));
-    await atTime(folder, NOW, endRun(run, "ended"));
-    const next = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
-    await atTime(folder, NOW + MINUTE, proposeRoute(next, ON_SITE));
-    await atTime(folder, NOW + MINUTE, askSite(next, HOST));
-    await inStore(folder, noteLinked({ application, run: next }, []));
+    await comesBack(folder, { application, run }, true);
     assert.deepEqual(await cards(folder, application), [true, true]);
   }));
 
-void test("the person's yes still answers the card they saw before that was known", () =>
+void test("a card the person said no to leads nowhere, so its site comes back as unlinked", () =>
   inFolder(async (folder) => {
     const { application, run } = await asked(folder);
+    await inStore(folder, noteLinked({ application, run }, [HOST]));
+    await comesBack(folder, { application, run }, false);
+    assert.deepEqual(await cards(folder, application), [true, false]);
+  }));
+
+void test("a site is one with and without www and the dot that ends a whole name", () =>
+  inFolder(async (folder) => {
+    for (const led of [`www.${HOST}`, `${HOST}.`, `WWW.${HOST}.`]) {
+      const { application, run } = await asked(folder);
+      await inStore(folder, noteLinked({ application, run }, [led]));
+      assert.deepEqual(await cards(folder, application), [true], led);
+    }
+    const { application, run } = await asked(folder);
+    const step = { kind: "step", step: "openedJob", detail: `www.${HOST}/jobs/7` } as const;
+    await atTime(folder, NOW, addRunEvent(run, step));
     await inStore(folder, noteLinked({ application, run }, []));
-    const card = { domain: HOST, asked: iso(NOW), confirmed: true };
-    await atTime(folder, NOW + MINUTE, answerSite(application, card));
-    assert.deepEqual(await inStore(folder, confirmedHosts(application)), [HOST]);
+    assert.deepEqual(await cards(folder, application), [true]);
   }));

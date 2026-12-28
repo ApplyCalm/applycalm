@@ -1,17 +1,17 @@
 // The sites the pages of an application led to: what a link names on a page of another site. A site
 // that names itself says nothing of how anyone came to it.
+import { siteHost, siteOf } from "@applycalm/core/site-host";
 
 // A host's name, without the dot a fully written name ends with, as the guard reads it.
 export const hostOf = (address: string): string =>
   URL.parse(address)?.hostname.replace(/\.$/, "") ?? "";
 
-/** `host` with no www, which a site often adds to its own name. */
-const bare = (host: string) => host.replace(/^www\./, "");
-
 /** The hosts `links` of the page at `address` name, but for the page's own. */
 export function ledFrom(links: ReadonlyMap<string, string>, address: string): readonly string[] {
-  const own = bare(hostOf(address));
-  const named = [...links.values()].map(hostOf).filter((host) => host !== "" && bare(host) !== own);
+  const own = siteOf(address);
+  const named = [...links.values()]
+    .map(hostOf)
+    .filter((host) => host !== "" && siteHost(host) !== own);
   return [...new Set(named)];
 }
 

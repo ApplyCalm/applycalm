@@ -9,6 +9,7 @@ import type { SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import { noteLinked } from "@applycalm/core/asked-link";
 import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { addRunEvent } from "@applycalm/core/runs";
+import { siteOf } from "@applycalm/core/site-host";
 import type { AfterLook, BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { CallHeard } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
@@ -160,13 +161,8 @@ export function sitesLinked(
 ): CallHeard {
   return async (tool, done) => {
     if (tool === "ac_site_confirm" && done) {
-      const own = URL.parse(link)?.hostname;
-      await workspace(
-        noteLinked({ application, run }, [
-          ...(own === undefined ? [] : [own]),
-          ...readers.ledHosts(application),
-        ]),
-      );
+      const led = [siteOf(link), ...readers.ledHosts(application)];
+      await workspace(noteLinked({ application, run }, led));
     }
     await heard(tool, done);
   };

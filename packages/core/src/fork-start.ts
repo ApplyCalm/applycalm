@@ -12,6 +12,8 @@ type Question = Extract<RunEvent, { kind: "question" }>;
 export interface Way {
   readonly route: string | null;
   readonly address: string | null;
+  /** The hosts whose yes stands now for the one it is made of. */
+  readonly confirmed: readonly string[];
 }
 
 /** The questions the person answered, numbered from 1, each with its answer, and the new numbers. */
@@ -78,7 +80,7 @@ function cards(runs: readonly StoredRun[], at: string): NewRunEvent[] {
  */
 export function siteCard(
   runs: readonly StoredRun[],
-  { route, address }: Way,
+  { route, address, confirmed }: Way,
   at: string,
 ): NewRunEvent[] {
   const words = siteWords(runs.flatMap((run) => run.events));
@@ -100,10 +102,24 @@ export function siteCard(
   if (!fillsForm(route) || address === null) return [];
   const board = route === "board_form" ? { board: true as const } : {};
   const domain = new URL(address).hostname;
-  const before = words.findLast((event) => event.kind === "site" && event.domain === domain);
-  const linked =
-    before?.kind === "site" && before.linked !== undefined ? { linked: before.linked } : {};
-  return [{ kind: "site", address, domain, ...board, ...linked, at }];
+  const facts = knownOf(words, domain, confirmed);
+  return [{ kind: "site", address, domain, ...board, ...facts, at }];
+}
+
+/** What the last card about `domain` in `words` and its answer say of the site, for a new card. */
+function knownOf(words: readonly RunEvent[], domain: string, confirmed: readonly string[]) {
+  const place = words.findLastIndex((event) => event.kind === "site" && event.domain === domain);
+  const before = words[place];
+  if (before?.kind !== "site") return {};
+  const answer = words[place + 1];
+  const said = answer?.kind === "siteAnswer" ? answer.confirmed : undefined;
+  const { linked, again, takenBack } = before;
+  const gone = again || takenBack || (said === true && !confirmed.includes(domain));
+  return {
+    // A card the person said no to leads nowhere (asked-link.ts).
+    ...(linked === undefined || said === false ? {} : { linked }),
+    ...(gone ? { takenBack: true as const } : {}),
+  };
 }
 
 /** Whether an agent found the job, also before the one with `events` was made a fork. */

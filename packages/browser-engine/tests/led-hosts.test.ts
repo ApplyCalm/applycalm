@@ -20,4 +20,5 @@ void test("a site with and without www is one site, which names itself", () => {
   const page = links("https://www.kestrel.example/jobs", "https://jobs.kestrel.example/7");
   assert.deepEqual(ledFrom(page, "https://kestrel.example"), ["jobs.kestrel.example"]);
   assert.deepEqual(ledFrom(links("https://kestrel.example/7"), "https://www.kestrel.example"), []);
+  assert.deepEqual(ledFrom(links("https://kestrel.example./7"), "https://kestrel.example"), []);
 });

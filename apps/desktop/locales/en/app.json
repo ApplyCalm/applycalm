@@ -2714,6 +2714,7 @@
     "confirming": "Confirming",
     "doubts": {
       "takenBack": "You took back your yes to this site before.",
+      "refused": "You said before that this is not the employer's site.",
       "found": "The agent found this job itself. You did not give its link.",
       "notLinked": "No page the agent read for this job links to this address.",
       "notKnown": "ApplyCalm did not keep how the agent came to this address.",

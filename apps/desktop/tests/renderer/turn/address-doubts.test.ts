@@ -8,6 +8,7 @@ const REACHED = {
   address: "https://jobs.kestrel.example/apply/7",
   linked: true,
   again: false,
+  refused: false,
   chosen: true,
 };
 
@@ -23,17 +24,13 @@ void test("each fact that speaks against an address is a reason of its own", () 
   assert.deepEqual(doubt({ company: "" }), ["noEmployer"]);
   assert.deepEqual(doubt({ chosen: false }), ["found"]);
   assert.deepEqual(doubt({ again: true }), ["takenBack"]);
+  assert.deepEqual(doubt({ refused: true }), ["refused"]);
   assert.deepEqual(doubt({ again: true, chosen: false, linked: false, company: "Osprey" }), [
     "takenBack",
     "found",
     "notLinked",
     "noName",
   ]);
-});
-
-void test("a card that does not say how the agent came to its address is no reached one", () => {
-  const { linked: _unknown, ...older } = REACHED;
-  assert.deepEqual(addressDoubts(older), ["notKnown"]);
 });
 
 void test("the employer's name counts wherever the host or the path has it", () => {
@@ -46,7 +43,8 @@ void test("the employer's name counts wherever the host or the path has it", () 
 
 void test("a short name counts only as a whole part, and the search part of an address never", () => {
   assert.equal(namesEmployer("Blue Harbor", "https://blueocean.example/7"), false);
-  assert.equal(namesEmployer("Blue Harbor", "https://blue.example/7"), true);
+  assert.equal(namesEmployer("Blue Harbor", "https://blue.example/7"), false);
+  assert.equal(namesEmployer("ABC Ltd", "https://abc.example"), true);
   assert.equal(namesEmployer("ABC", "https://abcdef.example"), false);
   assert.equal(namesEmployer("Kestrel", "https://other.example/apply?for=kestrel"), false);
 });
@@ -57,6 +55,52 @@ void test("a name with no Latin letters can't be compared, which is a fact of it
     assert.deepEqual(doubt({ company, address: "https://jobs.example/24" }), ["notCompared"]);
   }
   assert.equal(namesEmployer("1024", "https://1024.example/jobs"), true);
+});
+
+void test("no public suffix, language folder or common word of an address names the employer", () => {
+  for (const [company, address] of [
+    ["CO Analytics", "https://other.co.uk/form"],
+    ["AI Analytics", "https://other.ai/form"],
+    ["US Analytics", "https://other.example/en-us/form"],
+    ["New Harbour", "https://other.example/new"],
+    ["Apply Kites", "https://other.example/apply"],
+    ["Green Energy", "https://boards.greenhouse.io/other/7"],
+    ["US", "https://other.example/us/form"],
+    ["Uk", "https://jobs.other.uk"],
+    ["Health", "https://health.other.example"],
+  ] as const)
+    assert.equal(namesEmployer(company, address), false, `${company} at ${address}`);
+});
+
+void test("the first word alone counts only when it is whole and long enough", () => {
+  assert.equal(namesEmployer("Kestrel Maps", "https://kestrel-jobs.example"), true);
+  assert.equal(namesEmployer("Kestrel Maps", "https://jobs.example/kestrel/7"), true);
+  assert.equal(namesEmployer("Kestrel Maps", "https://kestrelfood.example"), false);
+  assert.equal(namesEmployer("Apple", "https://pineapple.example"), false);
+  assert.equal(namesEmployer("US Foods", "https://bonusfoods.example"), false);
+});
+
+void test("a name of single letters is compared joined, and no letter of it counts alone", () => {
+  assert.equal(namesEmployer("O'Reilly", "https://other.example/a/apply"), false);
+  assert.equal(namesEmployer("O’Reilly Media", "https://other.example/o/7"), false);
+  assert.equal(namesEmployer("O’Reilly Media", "https://oreilly.example/7"), true);
+  assert.equal(namesEmployer("T-Mobile", "https://other.example/t/7"), false);
+  assert.equal(namesEmployer("T-Mobile", "https://t-mobile.example/7"), true);
+  assert.equal(namesEmployer("J.P. Morgan", "https://other.example/j/p"), false);
+  assert.equal(namesEmployer("J.P. Morgan", "https://careers.jpmorgan.example"), true);
+  assert.equal(namesEmployer("X", "https://x.example"), false);
+});
+
+void test("the whole name counts with or without what stands between its words", () => {
+  assert.equal(namesEmployer("Kestrel Labs", "https://kestrel-labs.example"), true);
+  assert.equal(namesEmployer("Kestrel Labs", "https://boards.greenhouse.io/kestrellabs"), true);
+  assert.equal(namesEmployer("US Foods", "https://careers.usfoods.example"), true);
+  assert.equal(namesEmployer("Green Energy", "https://green-energy.example/7"), true);
+});
+
+void test("an address that can't be read names nobody", () => {
+  assert.equal(namesEmployer("Kestrel", "kestrel"), false);
+  assert.equal(namesEmployer("Kestrel", "other?for=kestrel"), false);
 });
 
 void test("a common first word alone does not name the employer", () => {
