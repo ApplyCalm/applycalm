@@ -14,7 +14,7 @@ import {
 } from "@applycalm/ui";
 import { FIELD } from "../../shared/import-fields.ts";
 import { EntryDates } from "./EntryDates.tsx";
-import type { ProblemsByField } from "./live.ts";
+import { endCheck, type ProblemsByField } from "./live.ts";
 import { useProblemWords } from "./problem-words.ts";
 import { listed, monthYear, year } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
@@ -100,12 +100,15 @@ function EntryFacts({ entry, fields, given }: EntryFactsProps) {
 type EndAskedProps = Pick<FoundRowProps, "entry" | "problems" | "fields" | "change">;
 
 /** Asks when an entry ended whose end the page or the answers don't write, so it is no work of now. */
-function EndAsked({ entry: { id, askedEnd }, problems, fields, change }: EndAskedProps) {
+function EndAsked({ entry, problems, fields, change }: EndAskedProps) {
+  const { id, askedEnd } = entry;
   const { t } = useTranslation();
   const locale = useLocale();
   const wordsOf = useProblemWords();
   if (askedEnd === undefined) return null;
   const [name, yearName] = [FIELD.entryEnd(id), FIELD.entryEndYear(id)];
+  // What Save found wrong goes as soon as the person has mended it.
+  const [, wrong] = endCheck(entry, fields);
   const date = monthYear(askedEnd, locale);
   return (
     <div data-part="end-asked" className="flex flex-col items-start gap-2 py-1">
@@ -125,10 +128,10 @@ function EndAsked({ entry: { id, askedEnd }, problems, fields, change }: EndAske
           description={t("job.yearHint", { example: year(2022, locale) })}
           defaultValue={fields(yearName)}
           onChange={(value) => change(yearName, value)}
-          error={wordsOf(problems[yearName])}
+          error={wordsOf(problems[yearName] && wrong)}
         />
       ) : null}
-      {problems[name] === undefined || fields(name) !== "" ? null : (
+      {problems[name] === undefined || wrong !== "required" ? null : (
         <p role="alert" className="text-small text-danger">
           {t("import.given.endNeeded")}
         </p>
