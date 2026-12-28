@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { createServer as createPageServer } from "vite";
 import {
   assertNoShaderData,
   freshFolder,
@@ -63,4 +65,32 @@ void test("a dev build loads its page from the dev server on this machine", LIMI
 
 void test("a dev build keeps its data in a folder of its own", LIMIT, () => {
   assert.ok(existsSync(`${userData} Dev`), "the dev build's data folder");
+});
+
+// Vite serves each file whole, with nothing dropped as a build does. On 2026-12-27 a screen began to
+// import a file that writes to the disk: the build left that part out, and the dev window was empty.
+void test("the app's own page draws from Vite's dev server", LIMIT, async () => {
+  const desktop = join(import.meta.dirname, "../..");
+  const data = freshFolder("dev-page-own");
+  rmSync(`${data} Dev`, { recursive: true, force: true });
+  const vite = await createPageServer({
+    configFile: join(desktop, "vite.config.ts"),
+    root: join(desktop, "src/renderer"),
+    cacheDir: join(data, "vite"),
+    logLevel: "silent",
+    server: { host: "127.0.0.1", watch: null },
+  });
+  try {
+    await vite.listen();
+    const address = vite.resolvedUrls?.local[0];
+    assert.ok(address !== undefined);
+    const own = await startDevApp(data, address);
+    try {
+      await shown(own.page.getByRole("navigation").first(), { timeout: STEP_MS });
+    } finally {
+      await own.close();
+    }
+  } finally {
+    await vite.close();
+  }
 });

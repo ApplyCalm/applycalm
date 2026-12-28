@@ -13,12 +13,10 @@ import {
   PlaceOf,
   refuseAt,
 } from "./job-standing.ts";
+import { Line } from "./look-kinds.ts";
 import { sameJob } from "./same-job.ts";
 
 export { allAddresses } from "./job-standing.ts";
-
-/** A line on why a job fits or what it lacks, with the posting's words it stands on. */
-export const Line = Schema.Struct({ text: Schema.String, quote: Schema.String });
 
 const Wishes = Schema.Record(Schema.String, Holds);
 const read = {

@@ -13,7 +13,7 @@ import {
   noteTrouble,
   pagesAgain,
 } from "@applycalm/core/look-again";
-import type { PageTrouble } from "@applycalm/core/look-pages";
+import type { PageTrouble } from "@applycalm/core/look-kinds";
 import { siteAgreed } from "@applycalm/core/look-sites";
 import type { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";

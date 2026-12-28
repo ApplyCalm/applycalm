@@ -4,20 +4,10 @@ import { join } from "node:path";
 import { removeFilesSync, writePrivateFileSync } from "./private-file.ts";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { ApplicationStatus } from "./application-status.ts";
 import { canonicalCode, LanguageCode } from "./languages.ts";
 
-/** Where an application stands, as the PRD's Applications screen names the statuses. */
-export const ApplicationStatus = Schema.Literals([
-  "inbox",
-  "in_progress",
-  "needs_you",
-  "ready",
-  "applied",
-  "interview",
-  "offer",
-  "archived",
-]);
-export type ApplicationStatus = typeof ApplicationStatus.Type;
+export { ApplicationStatus } from "./application-status.ts";
 
 /** The statuses of an application the agent works on, which the Workspace opens. */
 export const AT_WORK: readonly ApplicationStatus[] = ["in_progress", "needs_you", "ready"];

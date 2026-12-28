@@ -4,6 +4,8 @@
 
 `main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559) and the new jobs of followed employers in Find jobs (#560).
 
+- Find jobs on the phone (`feat/find-on-phone`, #561), which waits for GitHub's macOS run.
+- The empty window of `bun run desktop:dev` (`fix/dev-window`).
 In work:
 
 - Find jobs on the phone (`feat/find-on-phone`), the last feature before the release run. It had its last review.
@@ -34,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The window of `bun run desktop:dev` draws the app again. Since the first list of jobs in Find jobs the page loaded files of the core that write to the disk, which a build leaves out and the dev server does not. The end-to-end test of the dev build now opens the app's own page from Vite.
 - 2026-12-28 A job chosen in a list keeps the AI its yes was for, also when the search gets another one as it starts. Removing a phone stops no look of the computer and ends no wait asked for there, whichever came first (CodeRabbit's review of Find jobs on the phone).
 - 2026-12-28 The phone shows the list of followed employers' jobs too, says when it was looked at, and hears when one of them is dismissed or an employer is followed at the computer.
 - 2026-12-28 Find jobs on the phone after its second review: a phone that was removed starts nothing at the reset of a usage limit, not from the line, not straight away and not after a restart of the app. A page that led to a site with no yes, or that asked for a password, says so by the right name. The phone names only buttons that are there. It hears when a search gets another AI.
@@ -63,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Your turn asks what several forms share once and sends one answer to each employer that is ticked, with a line for each on what came of it. A press that comes with the person's own scroll is no longer dropped there.
 - 2026-12-28 The branch of the shared question holds the migration of the look again as main does.
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 40 languages, and never joins one about the job, the employer, a place, a date or who the person is.
-- 2026-12-28 The phone knows a CV file that arrived by its checksum too, and one that breaks on the way ends with a message in place of a Stop that does nothing.

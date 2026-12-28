@@ -1,8 +1,7 @@
 // Finding jobs on a page the person opened, as the page sees it (ARCHITECTURE §6.6).
 import { Fact, Filter, Holds, Verdict, Wish, WISHES_MAX } from "@applycalm/core/job-groups";
-import { Line, LookStage } from "@applycalm/core/job-looks";
+import { Line, LookStage, PageTrouble } from "@applycalm/core/look-kinds";
 import { ListGoesOn } from "@applycalm/core/look-more";
-import { PageTrouble } from "@applycalm/core/look-pages";
 import { CHOSEN_MAX } from "@applycalm/core/phone-link/find-jobs";
 import { Schema } from "effect";
 import { StatusSchema } from "./applications.ts";

@@ -5,7 +5,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addressesBy } from "./found-jobs.ts";
 import { forgetAsked } from "./job-looks.ts";
 import type { ListGoesOn } from "./look-more.ts";
-import { pagesOf, type PageTrouble } from "./look-pages.ts";
+import type { PageTrouble } from "./look-kinds.ts";
+import { pagesOf } from "./look-pages.ts";
 
 const momentNow = Effect.map(Clock.currentTimeMillis, (now) => new Date(now).toISOString());
 
