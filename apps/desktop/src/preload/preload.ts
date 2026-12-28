@@ -1,6 +1,7 @@
 // Runs in the page's sandbox before the page. It hands the page these calls and nothing else.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { parseSavedAnswers } from "../shared/answers.ts";
+import { parseAskedQuestions } from "../shared/asked-questions.ts";
 import { parseListedApplications } from "../shared/applications.ts";
 import { CHANNELS, type ApplyCalmBridge } from "../shared/bridge.ts";
 import {
@@ -242,6 +243,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   takeControl: (application, turnId) => done(CHANNELS.takeControl, { application, turnId }),
   handBack: (application) => done(CHANNELS.handBack, application),
   sendHeldForm: (send) => done(CHANNELS.sendHeldForm, send),
+  getAskedQuestions: async (applications) =>
+    parseAskedQuestions(await ipcRenderer.invoke(CHANNELS.getAskedQuestions, applications)),
   answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),
   answerQuestionPictures: async (answer) =>
     parsePicturesAnswer(await ipcRenderer.invoke(CHANNELS.answerQuestionPictures, answer)),
