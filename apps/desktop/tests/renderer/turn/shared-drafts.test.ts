@@ -6,10 +6,9 @@ import {
   draftOf,
   hasFiles,
   notAgain,
-  onShow,
   ownWords,
-  setOf,
   sharedDrafts,
+  shownFor,
 } from "../../../src/renderer/turn/shared-drafts.ts";
 import { answers } from "../../../src/renderer/workspace/answer-draft.ts";
 import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
@@ -34,17 +33,6 @@ void test("words count as the person's once they differ from the agent's draft",
   assert.equal(ownWords(ask("1", "One month")), "Two months");
 });
 
-void test("a form's own card takes the words it is given, and its tick for the others goes", () => {
-  sharedDrafts.tick(ask("2"), true);
-  sharedDrafts.alone(ask("2"), { text: "Six weeks", save: true });
-  assert.deepEqual(answers.get("2/1"), { text: "Six weeks", save: true });
-  writes("3", "My own words");
-  sharedDrafts.alone(ask("3"), { text: "Six weeks", save: false });
-  assert.equal(ownWords(ask("3")), "Six weeks");
-  sharedDrafts.alone(ask("4"), { text: undefined, save: true });
-  assert.equal(answers.get("4/1"), undefined);
-});
-
 void test("an answer that was kept leaves no words behind", () => {
   writes("5", "Two weeks");
   sharedDrafts.answered([ask("5")]);
@@ -61,9 +49,9 @@ void test("an answer with files is known by them", () => {
 const SEEN = new Set(["7/1", "8/1"]);
 const NOTICE = "notice";
 /** Forgets all of the shared answer, as each test begins with none. */
-const forget = (...applications: string[]) => {
-  sharedDrafts.drop(NOTICE);
-  sharedDrafts.answered(applications.map((id) => ask(id)));
+const forget = () => {
+  sharedDrafts.settle(() => true, new Set(), "");
+  sharedDrafts.answered(["7", "8", "9"].map((id) => ask(id)));
 };
 
 void test("a tick and words that come one upon the other keep each other", () => {
@@ -106,7 +94,7 @@ void test("an answer brought from a form's own card has its words and its tick",
   sharedDrafts.together(ask("7"), [ask("7"), ask("8")]);
   const { text, save } = draftOf(NOTICE) ?? {};
   assert.deepEqual([text, save], ["Three weeks", true]);
-  forget("7", "8");
+  forget();
 });
 
 void test("one brought over a shared answer keeps the words that stood there", () => {
@@ -115,41 +103,85 @@ void test("one brought over a shared answer keeps the words that stood there", (
   sharedDrafts.together(ask("9"), [ask("7"), ask("8"), ask("9")]);
   const { text, mine } = draftOf(NOTICE) ?? {};
   assert.deepEqual([text, mine], ["Three weeks", ["Six weeks"]]);
-  forget("7", "8", "9");
+  forget();
 });
 
-const holds = (application: string) => {
-  const draft = draftOf(NOTICE);
-  return setOf(new Map(), new Map(draft && [[NOTICE, draft]])).holds(ask(application));
-};
-
-void test("words typed for several forms go to a form's own card only where none are lost", () => {
+void test("one brought from a card with the agent's draft, or with Save alone, has what stood there", () => {
+  sharedDrafts.together(ask("7", "One month"), [ask("7", "One month"), ask("8", "4 weeks")]);
+  const { text, from } = draftOf(NOTICE) ?? {};
+  assert.deepEqual([text, from], ["One month", "7/1"]);
+  assert.deepEqual(shownFor(ask("8", "4 weeks")), { text: "One month", save: false });
+  forget();
+  answers.change("7/1", () => ({ text: "One month", save: true }));
+  sharedDrafts.together(ask("7", "One month"), [ask("7", "One month"), ask("8")]);
+  assert.deepEqual(shownFor(ask("8")), { text: "One month", save: true });
+  forget();
+  // An empty card takes no words away from the shared one.
   sharedDrafts.write(NOTICE, SEEN, "Six weeks", "field");
-  assert.equal(holds("7"), false, "its card is empty");
-  writes("7", "4 weeks");
-  assert.equal(holds("7"), true, "its card has other words");
-  sharedDrafts.put(NOTICE, SEEN, "One month", "8/1");
-  assert.equal(holds("8"), true, "the list has words with no place there");
-  forget("7", "8");
-  sharedDrafts.put(NOTICE, SEEN, "One month", "8/1");
-  assert.equal(holds("8"), false, "the agent's draft is on its card");
+  sharedDrafts.together(ask("9"), [ask("9"), ask("8")]);
+  assert.deepEqual([draftOf(NOTICE)?.text, draftOf(NOTICE)?.seen.size], ["Six weeks", 3]);
   forget();
 });
 
 void test("what is on show for a form is the shared answer, or that of its own card", () => {
   const one = ask("7", "One month");
-  assert.deepEqual(onShow(one), { text: "One month", save: false });
-  sharedDrafts.write(NOTICE, SEEN, "Six weeks", "field");
+  assert.deepEqual(shownFor(one), { text: "One month", save: false });
   sharedDrafts.save(NOTICE, SEEN, true);
-  assert.deepEqual(onShow(one), { text: "Six weeks", save: true });
+  assert.deepEqual(shownFor(one), { text: "One month", save: true }, "the draft they agree on");
+  sharedDrafts.write(NOTICE, SEEN, "Six weeks", "field");
+  assert.deepEqual(shownFor(one), { text: "Six weeks", save: true });
   sharedDrafts.tick(one, false);
-  assert.deepEqual(onShow(one), { text: "One month", save: false });
+  assert.deepEqual(shownFor(one), { text: "One month", save: false });
   writes("7", "4 weeks");
-  assert.deepEqual(onShow(one), { text: "4 weeks", save: true });
-  // Its own words again as the agent wrote them are what stands there.
+  assert.deepEqual(shownFor(one), { text: "4 weeks", save: true });
+  // Their words again as the agent wrote them are what stands there.
   writes("7", "One month");
-  assert.equal(onShow(one).text, "One month");
-  forget("7");
+  assert.equal(shownFor(one).text, "One month");
+  forget();
+});
+
+const isOver =
+  (...over: string[]) =>
+  (key: string) =>
+    over.includes(key);
+
+void test("a shared answer waits for a form that was put aside, and ends with the last of its own", () => {
+  sharedDrafts.write(NOTICE, SEEN, "Six weeks", "field");
+  sharedDrafts.settle(isOver("7/1"), new Set(), "");
+  assert.deepEqual(
+    [draftOf(NOTICE)?.text, [...(draftOf(NOTICE)?.seen ?? [])]],
+    ["Six weeks", ["8/1"]],
+  );
+  // Its own card is no matter of the shared one, which knows of no answer sent there.
+  writes("8", "4 weeks");
+  // A form that asked later and has no tick keeps no old words alive.
+  sharedDrafts.settle(isOver("8/1"), new Set(), "");
+  assert.deepEqual([draftOf(NOTICE), ownWords(ask("8"))], [undefined, "4 weeks"]);
+  sharedDrafts.answered([ask("8")]);
+});
+
+void test("one with a tick is among its own, and the card in hand keeps its words", () => {
+  sharedDrafts.write(NOTICE, SEEN, "Six weeks", "field");
+  sharedDrafts.tick(ask("9"), true);
+  sharedDrafts.settle(isOver("7/1", "8/1"), new Set(["9/1"]), "");
+  assert.equal(shownFor(ask("9")).text, "Six weeks");
+  sharedDrafts.settle(isOver("9/1"), new Set(), NOTICE);
+  assert.equal(draftOf(NOTICE)?.text, "Six weeks");
+  forget();
+});
+
+void test("a tick ends with its shared card, and one taken out stays out", () => {
+  sharedDrafts.tick(ask("7"), true);
+  sharedDrafts.tick(ask("8"), false);
+  sharedDrafts.settle(isOver(), new Set(["7/1"]), "");
+  sharedDrafts.save(NOTICE, new Set(), true);
+  assert.equal(shownFor(ask("7")).save, true, "it is on the card");
+  sharedDrafts.settle(isOver(), new Set(), NOTICE);
+  assert.equal(shownFor(ask("7")).save, false, "its card went");
+  sharedDrafts.save(NOTICE, SEEN, true);
+  assert.equal(shownFor(ask("8")).save, false);
+  sharedDrafts.answered([ask("7"), ask("8")]);
+  forget();
 });
 
 void test("an empty card has nothing to send again, and one with files sends them itself", () => {
@@ -158,5 +190,5 @@ void test("an empty card has nothing to send again, and one with files sends the
   writes("7", "  ");
   assert.equal(notAgain(ask("7")), "empty");
   assert.equal(notAgain(ask("6")), "files");
-  forget("7");
+  forget();
 });

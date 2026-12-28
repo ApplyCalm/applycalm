@@ -7,7 +7,7 @@ import type { WaitingJob } from "../frame/waiting-now.ts";
 import { unansweredQuestions } from "../workspace/live-questions.ts";
 import { plainChoice } from "@applycalm/core/same-question";
 import { askKey } from "./question-steps.ts";
-import { draftOf, notAgain, onShow, sharedDrafts } from "./shared-drafts.ts";
+import { draftOf, notAgain, sharedDrafts, shownFor } from "./shared-drafts.ts";
 
 /** What the agent does once a form has its answer. "more" is another question of that form. */
 export type AfterAnswer = "goesOn" | "waits" | "more" | "nothing";
@@ -126,43 +126,28 @@ export interface SharedAnswers {
 const waitsStill = ({ came: { how } }: Pick<FormCame, "came">) => how === "failed";
 
 /**
- * Leaves a failed answer where the person finds it: on the shared card, or on the form's own, whose
- * words it takes the place of, as the person sent these for that form.
+ * Leaves the words of an answer that went out for the forms that have it not: those that failed, and
+ * one that was put aside. The list of what the person typed stays for a form without a tick too.
  */
-export function keepsFailed(same: string, forms: readonly FormCame[]) {
-  sharedDrafts.answered(forms.filter((form) => !waitsStill(form)).map(({ ask }) => ask));
+export function keepsLeft(same: string, forms: readonly FormCame[]) {
   const failed = forms.filter(waitsStill);
-  const [only] = failed;
-  // Once it is saved for later, a form left over asks for that no more.
-  const saved = savedBy(forms);
-  if (failed.length > 1) {
+  const [first] = failed;
+  sharedDrafts.answered(forms.filter((form) => !waitsStill(form)).map(({ ask }) => ask));
+  // The agent's draft that they sent unchanged has to stand there too, as what Try again sends.
+  if (first !== undefined && draftOf(same)?.text === undefined) {
     const seen = new Set(failed.map(({ ask }) => askKey(ask)));
-    // The agent's draft that they sent unchanged has to stand there too, as what Try again sends.
-    if (draftOf(same)?.text === undefined && only !== undefined)
-      sharedDrafts.put(same, seen, only.given.text);
-    sharedDrafts.save(same, seen, only?.given.save === true && !saved);
-    return;
+    sharedDrafts.put(same, seen, first.given.text);
+    sharedDrafts.save(same, seen, first.given.save);
   }
-  if (only !== undefined) {
-    const { text, save } = only.given;
-    sharedDrafts.alone(only.ask, { text, save: save && !saved });
-  }
-  sharedDrafts.drop(same);
+  // Once it is saved for later, a form left over asks for that no more.
+  if (savedBy(forms) && draftOf(same) !== undefined) sharedDrafts.save(same, new Set(), false);
+  sharedDrafts.ends(same);
 }
 
 /** What Try again sends for the form of `ask`: the words and the choice to save that are on show. */
 export function givenAgain(ask: AskedQuestion): SharedAnswer {
-  const { text, save } = onShow(ask);
+  const { text, save } = shownFor(ask);
   return { text: text.trim(), save };
-}
-
-/** Forgets the words of a form that has its answer now. Once it is saved, the rest ask that no more. */
-export function keepsAgain(form: Pick<FormCame, "ask" | "came">) {
-  const { ask } = form;
-  if (waitsStill(form)) return;
-  sharedDrafts.answered([ask]);
-  if (ask.same !== undefined && draftOf(ask.same) !== undefined && savedBy([form]))
-    sharedDrafts.save(ask.same, new Set(), false);
 }
 
 /** Sends the answers, and gives `tell` what came of each form. */
@@ -193,7 +178,7 @@ export function useSharedAnswers(tell: (forms: readonly FormCame[]) => void): Sh
       const row = rows.get(one.ask.application);
       return row === undefined ? [] : [{ ...one, row, given }];
     });
-    keepsFailed(same, forms);
+    keepsLeft(same, forms);
     setSending(undefined);
     setRound((now) => now + 1);
     ended(forms, forms);
@@ -205,7 +190,7 @@ export function useSharedAnswers(tell: (forms: readonly FormCame[]) => void): Sh
     busy.current = true;
     setRetrying(askKey(ask));
     const again = { ...form, given, came: await answeredForm(window.applycalm, ask, given) };
-    keepsAgain(again);
+    keepsLeft(ask.same ?? "", [again]);
     setRetrying(undefined);
     ended(
       [again],

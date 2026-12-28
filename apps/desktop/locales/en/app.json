@@ -2826,6 +2826,7 @@
         "unread_one": "Your answer for {{names}} was sent, but this page couldn't read the application after it.",
         "unread_other": "Your answer for {{names}} was sent, but this page couldn't read the applications after it.",
         "failed": "Your answer for {{name}} could not be saved. The question still waits for you.",
+        "aside": "Your answer for {{name}} could not be saved, and you put that application aside since. Open it to answer.",
         "trying": "Trying again",
         "writeFirst": "Write an answer first",
         "withFiles": "Send it from its own card",

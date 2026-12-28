@@ -20,15 +20,13 @@ import {
   draftsFor,
   type TogetherStep,
 } from "./question-steps.ts";
-import { ownWords, type SharedDraft, sharedDrafts } from "./shared-drafts.ts";
+import { draftOf, onShared, ownWords, sharedDrafts, wordsOf } from "./shared-drafts.ts";
 import { SharedFoot } from "./SharedFoot.tsx";
 import { SharedForms } from "./SharedForms.tsx";
 
 interface SharedQuestionProps {
   readonly step: TogetherStep;
   readonly rows: readonly WaitingJob[];
-  /** What the person began, if anything. */
-  readonly draft: SharedDraft | undefined;
   /** The forms that asked as the card came up, by askKey. */
   readonly seen: ReadonlySet<string>;
   /** How many forms are done while the answer is on its way. */
@@ -116,22 +114,22 @@ function Drafts({ drafts, rows, mine, inUse, onPick }: DraftsProps) {
 }
 
 /** What the field holds: the person's words, or the draft that every ticked form shares. */
-function useAnswer({ step, draft, seen }: Pick<SharedQuestionProps, "step" | "draft" | "seen">) {
+function useAnswer({ step, seen }: Pick<SharedQuestionProps, "step" | "seen">) {
   const { same, asks, to } = step;
-  const { agreed, differ } = draftsFor(step, (ask) => {
-    const own = ownWords(ask);
-    return { text: own ?? ask.draft, own: own !== undefined };
-  });
+  const draft = draftOf(same);
+  const { agreed, differ } = draftsFor(step, wordsOf);
   const compared = comparedIn(asks);
   // The forms offer the same choices, in the words of the first.
   const options = asks[0]?.options ?? [];
-  const text = draft?.text ?? agreed;
+  const { text, save } = onShared(same, agreed);
   // A field takes other words from outside only as a new one, and typing makes none.
   const start = `agreed ${agreed}`;
   const field = draft?.field ?? start;
   const from = field === start ? to[0] : asks.find((ask) => askKey(ask) === draft?.from);
   return {
     text,
+    save,
+    mine: draft?.mine ?? [],
     options,
     differ,
     field,
@@ -142,7 +140,7 @@ function useAnswer({ step, draft, seen }: Pick<SharedQuestionProps, "step" | "dr
       sharedDrafts.put(same, seen, words, first && askKey(first));
     },
     write: (words: string) => sharedDrafts.write(same, seen, words, field),
-    onSave: (save: boolean) => sharedDrafts.save(same, seen, save),
+    onSave: (on: boolean) => sharedDrafts.save(same, seen, on),
     // Words the person wrote on a form's own card came from no saved answer.
     original:
       from === undefined || text.trim() === "" || ownWords(from) !== undefined
@@ -182,12 +180,11 @@ const focusPicked = (form: RefObject<HTMLFormElement | null>) =>
   form.current?.querySelector<HTMLElement>("[data-choice][aria-pressed=true], textarea")?.focus();
 
 function AnswerForm(props: SharedQuestionProps & { readonly prompt: string }) {
-  const { step, rows, draft, seen, done, retrying, send, prompt } = props;
+  const { step, rows, seen, done, retrying, send, prompt } = props;
   const { t } = useTranslation();
   const form = useRef<HTMLFormElement>(null);
-  const { text, options, chosen, differ, field, inUse, pick, write, onSave, original } =
+  const { text, save, mine, options, chosen, differ, field, inUse, pick, write, onSave, original } =
     useAnswer(props);
-  const save = draft?.save ?? false;
   const sending = done !== undefined;
   const free = options.length === 0;
   // A pick changes this part, so it stands under all that is picked, and nothing moves under a press.
@@ -196,7 +193,7 @@ function AnswerForm(props: SharedQuestionProps & { readonly prompt: string }) {
       <Drafts
         drafts={differ}
         rows={rows}
-        mine={draft?.mine ?? []}
+        mine={mine}
         inUse={inUse}
         onPick={(words, of) => {
           flushSync(() => pick(words, of));

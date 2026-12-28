@@ -3,20 +3,30 @@
 import type { AfterAnswer, AnswerCame, FormCame } from "./use-shared-answers.ts";
 
 /** What a line says: what the agent does with the form, or why it has no answer. */
-export type Result = AfterAnswer | Exclude<AnswerCame["how"], "kept">;
+export type Result = AfterAnswer | Exclude<AnswerCame["how"], "kept"> | "aside";
 
 export interface ResultLine {
   readonly result: Result;
   readonly forms: readonly [FormCame, ...FormCame[]];
 }
 
-/** The lines for `forms`, the first result first. `next` gives what the agent does with each now. */
+/** What is known of an application by now. */
+interface Now {
+  /** What the agent does with it. */
+  readonly next: (after: AfterAnswer, application: string) => AfterAnswer;
+  /** The person put it aside, so no card of the page shows what would go out. */
+  readonly aside: (application: string) => boolean;
+}
+
+/** The lines for `forms`, the first result first. */
 export function resultLines(
   forms: readonly FormCame[],
-  next: (after: AfterAnswer, application: string) => AfterAnswer,
+  { next, aside }: Now,
 ): readonly ResultLine[] {
-  const result = ({ came, row }: FormCame): Result =>
-    came.how === "kept" ? next(came.next, row.id) : came.how;
+  const result = ({ came, row }: FormCame): Result => {
+    if (came.how === "kept") return next(came.next, row.id);
+    return came.how === "failed" && aside(row.id) ? "aside" : came.how;
+  };
   const lines = Map.groupBy(forms, (form) =>
     form.came.how === "failed" ? `failed ${form.ask.application}` : result(form),
   );
@@ -27,4 +37,4 @@ export function resultLines(
 
 /** Whether the person may want to look at the form: it asks more, or it did not take the answer. */
 export const leadsThere = (result: Result): boolean =>
-  result === "more" || result === "already" || result === "gone" || result === "unread";
+  ["more", "already", "gone", "unread", "aside"].includes(result);

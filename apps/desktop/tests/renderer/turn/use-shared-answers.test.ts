@@ -7,8 +7,7 @@ import {
   answeredAll,
   answeredForm,
   givenAgain,
-  keepsAgain,
-  keepsFailed,
+  keepsLeft,
 } from "../../../src/renderer/turn/use-shared-answers.ts";
 import { answers } from "../../../src/renderer/workspace/answer-draft.ts";
 import type { AskedQuestion } from "../../../src/shared/asked-questions.ts";
@@ -181,39 +180,66 @@ const cameOf = (failed: readonly string[], took: readonly string[], saved: boole
 
 const NOTICE = "notice";
 const FIELD = "field";
+const seenOf = (...ids: string[]) => new Set(ids.map((id) => `${id}/1`));
+const forget = () => sharedDrafts.settle(() => true, new Set(), "");
 
 void test("a form that failed keeps the words, and asks to save them only while nothing did", () => {
-  keepsFailed(NOTICE, cameOf(["21"], ["22"], true));
-  assert.deepEqual(answers.get("21/1"), { text: "One month", save: false });
-  keepsFailed(NOTICE, cameOf(["23"], [], false));
-  assert.deepEqual(answers.get("23/1"), { text: "One month", save: true });
-  // Two that failed stay together on the shared card.
-  const seen = new Set(["24/1", "25/1"]);
-  sharedDrafts.write(NOTICE, seen, "One month", FIELD);
-  sharedDrafts.save(NOTICE, seen, true);
-  keepsFailed(NOTICE, cameOf(["24", "25"], ["26"], true));
-  assert.deepEqual([draftOf(NOTICE)?.text, draftOf(NOTICE)?.save], ["One month", false]);
-  sharedDrafts.drop(NOTICE);
+  keepsLeft(NOTICE, cameOf(["21"], ["22"], true));
+  assert.deepEqual(givenAgain(ask("21")), { text: "One month", save: false });
+  forget();
+  keepsLeft(NOTICE, cameOf(["23", "24"], [], false));
+  assert.deepEqual(givenAgain(ask("24")), { text: "One month", save: true });
+  forget();
 });
 
-void test("the own card of a form that failed has the sent words, whatever stood there", () => {
+void test("the words that were sent stand for a form that failed, whatever its own card holds", () => {
   answers.change("27/1", () => ({ text: "4 weeks", save: false }));
-  keepsFailed(NOTICE, cameOf(["27"], ["28"], false));
+  sharedDrafts.tick(ask("27"), true);
+  sharedDrafts.write(NOTICE, seenOf("27", "28"), "One month", FIELD);
+  keepsLeft(NOTICE, cameOf(["27"], ["28"], false));
   assert.equal(givenAgain(ask("27")).text, "One month");
+  forget();
 });
 
 void test("Try again sends what is on show now, the words and whether to save them", () => {
-  keepsFailed(NOTICE, cameOf(["31"], [], false));
-  answers.change("31/1", () => ({ text: " Two months ", save: false }));
-  assert.deepEqual(givenAgain(ask("31")), { text: "Two months", save: false });
-  // The agent's draft was sent unchanged to two, and the person corrects it on the shared card.
-  const failed = cameOf(["32", "33"], [], false);
-  keepsFailed(NOTICE, failed);
-  assert.deepEqual(givenAgain(ask("32")), { text: "One month", save: true });
-  sharedDrafts.write(NOTICE, new Set(), "Two months", FIELD);
-  assert.deepEqual(givenAgain(ask("33")), { text: "Two months", save: true });
+  const [one, other] = [ask("32", { draft: "4 weeks" }), ask("33", { draft: "3 weeks" })];
+  // The person brought it from the own card of the first as the agent wrote it.
+  sharedDrafts.together(one, [one, other]);
+  assert.equal(givenAgain(other).text, "4 weeks");
+  sharedDrafts.write(NOTICE, new Set(), "One month", FIELD);
+  keepsLeft(NOTICE, cameOf(["32", "33"], [], false));
+  sharedDrafts.write(NOTICE, new Set(), " Two months ", FIELD);
+  sharedDrafts.save(NOTICE, new Set(), true);
+  assert.deepEqual(givenAgain(one), { text: "Two months", save: true });
   // Once one saved it, the other asks for that no more, and its words stay.
-  keepsAgain({ ask: ask("32"), came: { how: "kept", next: "nothing", saved: true } });
-  assert.deepEqual(givenAgain(ask("33")), { text: "Two months", save: false });
-  sharedDrafts.drop(NOTICE);
+  keepsLeft(NOTICE, cameOf([], ["32"], true));
+  assert.deepEqual(givenAgain(other), { text: "Two months", save: false });
+  sharedDrafts.tick(other, false);
+  assert.deepEqual(givenAgain(other), { text: "3 weeks", save: false });
+  forget();
+});
+
+void test("the person's list stays for a form with no tick, and an answer that is used up does not", () => {
+  const begun = () => {
+    sharedDrafts.write(NOTICE, seenOf("41", "42"), "One month", FIELD);
+    sharedDrafts.tick(ask("42"), false);
+  };
+  begun();
+  keepsLeft(NOTICE, cameOf([], ["41"], false));
+  assert.equal(draftOf(NOTICE), undefined);
+  begun();
+  sharedDrafts.put(NOTICE, new Set(), "One month", "41/1");
+  sharedDrafts.write(NOTICE, new Set(), "Six weeks", FIELD);
+  sharedDrafts.put(NOTICE, new Set(), "One month", "41/1");
+  keepsLeft(NOTICE, cameOf([], ["41"], false));
+  assert.deepEqual(draftOf(NOTICE)?.mine, ["One month", "Six weeks"]);
+  keepsLeft(NOTICE, cameOf([], ["42"], false));
+  assert.equal(draftOf(NOTICE), undefined, "every form has its answer");
+});
+
+void test("words wait for a form that was put aside as the others were sent", () => {
+  sharedDrafts.write(NOTICE, seenOf("51", "52"), "Six weeks", FIELD);
+  keepsLeft(NOTICE, cameOf([], ["51"], false));
+  assert.equal(givenAgain(ask("52")).text, "Six weeks");
+  forget();
 });

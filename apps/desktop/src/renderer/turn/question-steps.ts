@@ -18,12 +18,10 @@ export const applicationOf = (key: string): string => key.slice(0, key.indexOf("
 export interface PersonSet {
   /** Their ticks, by question: whether its form goes with the others. */
   readonly ticks: ReadonlyMap<string, boolean>;
-  /** The questions a shared answer was begun for, by what they share. */
+  /** The open questions a shared answer was begun for, by what they share. */
   readonly begunFor: ReadonlyMap<string, ReadonlySet<string>>;
   /** Whether they began an answer to it on its own card. */
   readonly begun: (ask: AskedQuestion) => boolean;
-  /** Whether its own card can't take what they typed for several forms and keep all of it. */
-  readonly holds: (ask: AskedQuestion) => boolean;
 }
 
 /** One answer for several forms. `asks` are all that ask it, and `to` those it goes to. */
@@ -68,7 +66,7 @@ export function goesAlong(ask: AskedQuestion, set: PersonSet, hand?: Hand): bool
 
 /**
  * The questions that several forms ask. The one in hand stays while a form waits with it, and so does
- * one whose words the last form's own card has no room for.
+ * one with an answer begun, down to its last form, as its words stand nowhere else.
  */
 function togetherSteps(
   asked: readonly AskedQuestion[],
@@ -82,7 +80,7 @@ function togetherSteps(
   return [...shared].flatMap(([same, asks]): TogetherStep[] => {
     const to = asks.filter((ask) => goesAlong(ask, set, hand));
     const id = togetherId(same);
-    const stays = hand?.id === id || (to.length === 1 && to.some(set.holds));
+    const stays = hand?.id === id || set.begunFor.has(same);
     return to.length > 1 || stays ? [{ kind: "together", id, same, asks, to }] : [];
   });
 }

@@ -213,45 +213,49 @@ async function sendsToAll(way: Way) {
   assert.deepEqual(await answersOf(page, ids.quarry), [ANSWER]);
   assert.deepEqual(await answersOf(page, ids.paper), [ANSWER]);
   assert.deepEqual(await answersOf(page, ids.harbour), []);
-  // The form that has none keeps the question for itself, with the words that were sent.
-  await shown(jobShown(page).getByText(NOTICE), { timeout: STEP_MS });
-  assert.equal(await jobShown(page).getAttribute("data-application"), String(ids.harbour));
-  const own = jobShown(page).getByRole("textbox", { name: say("question.answer") });
-  assert.equal(await own.inputValue(), ANSWER);
-  await cameUp(page, "turn-job");
+  // The form that has none keeps the shared card, with the words that were sent.
+  await cameUp(page, "shared-question");
+  assert.equal(await field(page, say).inputValue(), ANSWER);
+  assert.equal(await tick(page, ids.harbour).getAttribute("aria-checked"), "true");
+  assert.equal(await saves(page, say).getAttribute("aria-checked"), "false", "it is saved");
   await shot("said");
   await refusesToKeep(userData, ids.harbour, false);
 }
 
-/** Try again sends what stands on that form's card now, to that form alone. */
+/** Try again sends what stands on the card now, to that form alone. */
 async function triesAgain(way: Way, maps: number) {
   const { page, say, ids } = way;
   const again = (words: string) =>
     said(page).getByRole("button", { name: say(words), exact: true });
-  const own = jobShown(page).getByRole("textbox", { name: say("question.answer") });
-  await own.fill("");
+  await field(page, say).fill("");
   assert.ok(await again("turn.said.form.writeFirst").isDisabled());
-  await own.fill(CORRECTED);
+  await field(page, say).fill(CORRECTED);
   await again("run.tryAgain").click();
   await line(page, namedIn(way, "turn.said.form.waits", [HARBOUR]));
   assert.deepEqual(await answersOf(page, ids.harbour), [CORRECTED]);
   assert.deepEqual(await answersOf(page, maps), []);
 }
 
-/** From the form's own card, one press asks both again at once, with what was written there. */
+/** From a form's own card, one press asks both at once, with what stood there. No words are lost. */
 async function answersTogether(way: Way, maps: number) {
   const { page, say, ids, shot } = way;
+  await until("the own card of the last form", async () => {
+    const own = page.locator(`[data-part=turn-job][data-application="${maps}"]`);
+    if ((await own.count()) === 1) return true;
+    await turnPage(page).locator("[data-part=place] button").last().click();
+    return undefined;
+  });
   const also = jobShown(page).locator("[data-part=also-asked]");
   await shown(also.getByText(counted(way, "turn.together.alsoAsked", 1), { exact: true }));
   await rested(page);
   await also.getByRole("button", { name: say("turn.together.answer"), exact: true }).click();
   await shown(button(page, sendWords(way, 2)), { timeout: STEP_MS });
-  assert.equal(await field(page, say).inputValue(), ANSWER);
-  // Their own words are not told as the agent's.
-  const yours = namedIn(way, "turn.together.yoursFor", [HARBOUR]);
-  await shown(card(page).getByText(yours, { exact: true }));
+  assert.equal(await field(page, say).inputValue(), "Two months");
   await shot("together");
   await rested(page);
+  const before = card(page).locator("[data-part=drafts] li").filter({ hasText: ANSWER });
+  await before.getByRole("button").click();
+  assert.equal(await field(page, say).inputValue(), ANSWER);
   await button(page, sendWords(way, 2)).click();
   // The two have one result, so they share a line.
   await line(page, namedIn(way, "turn.said.form.waits", [HARBOUR, MAPS]));
@@ -312,10 +316,10 @@ void test("a second press leaves the next question with no answer", LIMIT, async
   const way = { say, language: "en" } as const;
   try {
     await importCvs(page);
-    const { harbour, quarry } = await seedLicence(userData);
+    const { harbour, quarry, paper } = await seedLicence(userData);
     await setPageSize(page, NARROW);
     await goTo(page, `#applications/turn/questions/${quarry}`);
-    const gives = button(page, sendWords(way, 2));
+    const gives = button(page, sendWords(way, 3));
     await shown(gives, { timeout: STEP_MS });
     await rested(page);
     const box = await gives.boundingBox();
@@ -330,7 +334,8 @@ void test("a second press leaves the next question with no answer", LIMIT, async
     await page.mouse.click(...at);
     await page.clock.runFor(HOLD_MS);
     await rested(page);
-    for (const id of [harbour, quarry]) assert.deepEqual(await answersOf(page, id), ["One month"]);
+    for (const id of [harbour, quarry, paper])
+      assert.deepEqual(await answersOf(page, id), ["One month"]);
     const no = card(page).getByRole("button", { name: "No", exact: true });
     const other = card(page).getByRole("textbox", { name: say("question.other") });
     await no.click();
@@ -355,5 +360,60 @@ void test("a second press leaves the next question with no answer", LIMIT, async
     await app.close();
   }
 });
+
+/** The lines of the message, each for the forms with one result. */
+const lines = (page: Page) => said(page).locator("[data-kept] [data-kept]");
+
+void test(
+  "a second press on Try again is held from the line that came to its place",
+  LIMIT,
+  async () => {
+    const app = await appWith("your-turn-shared-lines", "en", [importTurn("en")], "light");
+    const { page, userData } = app;
+    const say = messagesOf("en");
+    const way = { say, language: "en" } as const;
+    try {
+      await importCvs(page);
+      const { harbour, quarry, paper } = await seedLicence(userData);
+      await setPageSize(page, USUAL);
+      await goTo(page, `#applications/turn/questions/${harbour}`);
+      for (const id of [quarry, paper]) await refusesToKeep(userData, id, true);
+      const gives = button(page, sendWords(way, 3));
+      await shown(gives, { timeout: STEP_MS });
+      await rested(page);
+      await gives.click();
+      await shown(lines(page).nth(2), { timeout: STEP_MS });
+      await rested(page);
+      for (const id of [quarry, paper]) await refusesToKeep(userData, id, false);
+      const again = lines(page).getByRole("button", { name: say("run.tryAgain"), exact: true });
+      const box = await again.first().boundingBox();
+      assert.ok(box);
+      const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+      await stopClock(page);
+      await page.mouse.click(...at);
+      // The form joins the line of the first, so the line of the last comes to its place.
+      await line(page, namedIn(way, "turn.said.form.more", [HARBOUR, QUARRY]));
+      const next = await again.boundingBox();
+      assert.ok(
+        next && at[1] > next.y && at[1] < next.y + next.height,
+        JSON.stringify({ at, next }),
+      );
+      await page.mouse.click(...at);
+      await page.clock.runFor(HOLD_MS);
+      assert.deepEqual(await answersOf(page, paper), []);
+      // One that is put aside has no card here, so nothing shows what would go to it.
+      await page.clock.resume();
+      const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+      await page.evaluate((input) => window.applycalm.setSnoozed(input), {
+        application: String(paper),
+        until: tomorrow,
+      });
+      await line(page, say("turn.said.form.aside", { name: isolated(PAPER.company) }));
+      assert.equal(await again.count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
