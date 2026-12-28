@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-28 ApplyCalm tells the same question of several forms by its words, its kind of field, its choices and its language, in 39 languages, and never joins one about the job, the employer, a place, a date or who the person is.
+- 2026-12-28 Your turn joins no question about the right to work, where the person works or lives, who they are, or what they write for one employer, by words of each subject in 40 languages.
 - 2026-12-28 A press on Your turn no longer lands on a row that came down as the end of the list went away.
 - 2026-12-28 Your turn asks what several forms share once and sends one answer to each employer that is ticked, with a line for each on what came of it. A press that comes with the person's own scroll is no longer dropped there.
 - 2026-12-28 The branch of the shared question holds the migration of the look again as main does.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A job in Find jobs whose application was sent or put away says so, where its row said nothing, and an end-to-end test stops a look again, restarts the app and goes on.
 - 2026-12-28 The first review of the look again: each page keeps what was from before, so a look cut short goes on where it stopped, a page the person uses is theirs at once, and one card says which pages could not be read and why.
 - 2026-12-28 The look again after its first run in the app: a list that is open loads anew in its tab, a press in the page ends the whole look, and the card for nothing new has the ways on.
-- 2026-12-28 Look again at a saved search with one press: each page it was read from opens and is read until it shows jobs from before, a no is remembered, a job on two sites is one row, and the start page says how many jobs are new.
