@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <!-- Each sends itself once whole, as it hears what it waits for. -->
+      <form data-sends="left" data-hears="change" method="post" action="/applications">
+        <label>Shop name <input name="shop_name" required /></label>
+        <label>Shop town <input name="shop_town" required /></label>
+      </form>
+      <form data-sends="reached" data-hears="focusin" method="post" action="/applications">
+        <label>Cake name <input name="cake_name" value="Mira Haddad" required /></label>
+        <label>Cake day <input name="cake_day" readonly /></label>
+      </form>
+      <form data-sends="gone" data-hears="focusout" method="post" action="/applications">
+        <label>Pie name <input name="pie_name" value="Mira Haddad" required /></label>
+        <label>Pie day <input name="pie_day" readonly /></label>
+      </form>
+      <form data-sends="beside" data-hears="change" method="post" action="/applications">
+        <label>Bread name <input name="bread_name" required /></label>
+      </form>
+      <form data-sends="moves" data-hears="change" method="post" action="/applications">
+        <label>Moving name <input name="moving_name" required /></label>
+      </form>
+      <form method="post" action="/applications">
+        <label>Oven day <input name="oven_day" readonly /></label>
+        <label>First name <input name="first_name" readonly data-opens="text" /></label>
+        <label>Nickname <input name="nickname" readonly data-opens="password" /></label>
+      </form>
+    </main>
+    <script>
+      const whole = (form) => [...form.elements].every((one) => !one.required || one.value !== "");
+      const hears = ({ type, target }) => {
+        const form = target.closest("form");
+        const { sends } = form?.dataset ?? {};
+        if (sends === undefined || form.dataset.hears !== type || !whole(form)) return;
+        // A box the page has gone to shows no day, and the form goes without one.
+        if (["reached", "gone"].includes(sends) && !target.readOnly) return;
+        const body = new FormData(form);
+        if (sends === "moves") location.assign(`/links?${new URLSearchParams(body)}`);
+        else void fetch(`/typed/${sends}`, { method: "POST", body }).catch(() => undefined);
+      };
+      for (const type of ["change", "focusin", "focusout"]) document.addEventListener(type, hears);
+      for (const box of document.querySelectorAll("[data-opens]"))
+        box.addEventListener("focus", () => {
+          box.type = box.dataset.opens;
+          box.readOnly = false;
+        });
+    </script>
+  </body>
+</html>
