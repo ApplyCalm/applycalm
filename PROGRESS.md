@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 Four small repairs in the browser pane: a tab whose first page did not open stays, a crashed page that won't open again keeps Hand back, a late answer about an address stays out of the next tab, and the plus leaves the focus where the person went (Next 1048 to 1051).
 - 2026-12-28 A check refuses a test file that makes a folder in the temp folder and removes none.
 - 2026-12-28 A test that needs a folder in the computer's temp folder gets it from one helper, which removes it as the test ends. Sixteen files left theirs there (Next 1047).
 - 2026-12-28 Two tests of how long the reader of questions reads count the guard's reads on a clock of their own, so a slow computer of GitHub's fails neither.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The end-to-end test of failed saves names the control that gets the focus back after each of them.
 - 2026-12-28 The question before a page closes waits for the news of its tab, Try again after a failed Archive or Delete says that it was saved, and the focus is given back for two seconds at most.
 - 2026-12-28 A form the person began by hand keeps its tab from another application's turn, a page that hangs as it closes stops no turn for more than five seconds, and a saved change ends a failed undo of the same application.
-- 2026-12-28 The end-to-end test of the row menu expects a row with no company to be as high as the others, as #539 made it.

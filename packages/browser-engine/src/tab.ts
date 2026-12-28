@@ -67,6 +67,8 @@ export interface TabName {
   readonly visit: number;
   /** Set while a page is on its way there, on show or not. */
   readonly loading?: true;
+  /** Set while the last page asked for there did not open, on show or not. */
+  readonly failed?: true;
 }
 
 /** What the page shows of the tabs: the tab on show, and the name of each. */
@@ -252,6 +254,7 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
       ...pageName(one),
       visit: visitOf(one),
       ...(preparing(one) || one.isLoading() ? { loading: true } : {}),
+      ...(tabs.failed.has(one) ? { failed: true } : {}),
     })),
     shown: tabs.shown,
     look: lookOf(page),

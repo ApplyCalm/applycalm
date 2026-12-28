@@ -99,9 +99,13 @@ export const stands = (said: Said, { tabs, full }: Pick<TabState, "tabs" | "full
 const browserPane = () => document.querySelector("[data-part=browser]");
 const toAddress = () => browserPane()?.querySelector("input")?.focus();
 
-/** Whether the person is still in the browser, or nowhere since their button went. */
-const stillThere = (): boolean =>
+/**
+ * Whether the person is still in the browser, or where they were as they pressed, which `from` can
+ * give, or nowhere since their button went.
+ */
+const stillThere = (from?: Element | null): boolean =>
   document.activeElement === document.body ||
+  document.activeElement === from ||
   browserPane()?.contains(document.activeElement) === true;
 
 /** The X that had the focus goes with the page, and the next step is another address, or `next`. */
@@ -171,9 +175,11 @@ export function usePageClosing(state: TabState | undefined, onLast?: () => void)
   const open = () =>
     once(async () => {
       setSaid(undefined);
+      // The key for a new tab works from the message box too.
+      const from = document.activeElement;
       const what = await opensTab();
-      if (what === undefined) toAddress();
-      else setSaid({ tab: 0, visit: 0, what });
+      if (what !== undefined) setSaid({ tab: 0, visit: 0, what });
+      else if (stillThere(from)) toAddress();
     });
   const keptBy = (tab: number) => kept.find((one) => one.tab === tab)?.why;
   const about = tabs.find(({ id }) => id === said?.tab);

@@ -5,7 +5,7 @@ import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
-import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
+import { answered, atAnotherTab, NEW_FIELD, tabMoved, typed } from "./address-draft.ts";
 import { ROW } from "./PointBar.tsx";
 
 interface FieldOptions {
@@ -32,8 +32,7 @@ interface AddressField {
 export function useAddressField(options: FieldOptions): AddressField {
   const { tabs, beside, shown, onTrouble, onAnswer } = options;
   const tab = tabs?.tabs[tabs.shown]?.id;
-  const [draft, setDraft] = useState(NO_DRAFT);
-  const [refused, setRefused] = useState(false);
+  const [field, setField] = useState(NEW_FIELD);
   const [lastShown, setLastShown] = useState(shown);
   const [lastTab, setLastTab] = useState(tab);
   const [lastBeside, setLastBeside] = useState(beside);
@@ -43,35 +42,32 @@ export function useAddressField(options: FieldOptions): AddressField {
   if (tab !== lastTab) setLastTab(tab);
   if (beside !== lastBeside) setLastBeside(beside);
   if (shown !== lastShown) setLastShown(shown);
-  if (another || beside !== lastBeside) {
-    setDraft(NO_DRAFT);
-    setRefused(false);
-  } else if (shown !== lastShown) setDraft(tabMoved(draft));
-  const text = draft.typed ?? shown;
+  if (another || beside !== lastBeside) setField(atAnotherTab(field));
+  else if (shown !== lastShown) setField({ ...field, draft: tabMoved(field.draft) });
+  const text = field.draft.typed ?? shown;
   // The address the tab shows now, which a send compares once it answers.
   const nowShown = useRef(shown);
   useEffect(() => {
     nowShown.current = shown;
   }, [shown]);
   const submit = async () => {
-    const sending = text;
+    const sent = { stay: field.stay, address: text };
     const before = shown;
     // The bridge refuses an address it cannot take, which is the person's mistake, not a trouble.
-    if (!Schema.is(AddressTextSchema)(sending)) {
-      setRefused(true);
+    if (!Schema.is(AddressTextSchema)(sent.address)) {
+      setField((now) => ({ ...now, refused: true }));
       return;
     }
-    const done = await window.applycalm.openPage(sending);
-    setRefused(!done);
-    if (done) setDraft((now) => opened(now, sending, nowShown.current !== before));
+    const opens = await window.applycalm.openPage(sent.address);
+    const moved = nowShown.current !== before;
+    setField((now) => answered(now, { ...sent, opens, moved }));
     onAnswer();
   };
   return {
     text,
-    refused,
+    refused: field.refused,
     edit: (next) => {
-      setDraft((now) => typed(now, next));
-      setRefused(false);
+      setField((now) => ({ ...now, draft: typed(now.draft, next), refused: false }));
     },
     send: () => {
       submit().catch(onTrouble);

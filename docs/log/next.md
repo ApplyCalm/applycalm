@@ -906,7 +906,7 @@ The numbers from 972 to 979 are left for other branches.
 985. Say in the set-up that Skip leaves a CV import at work, and where the person finds it again.
 986. Let a close of the window in the seconds while the app already quits do nothing. It hides the window or asks once more now (`window-close.ts`, `quit-ask.ts`).
 987. Keep a still picture of the page behind the question "Close this page?", as More does, in place of the empty pane.
-988. Close a browser tab with the middle button of the mouse, as browsers do.
+988. Done. The middle button of the mouse closes a browser tab, as in browsers, and is refused where its X is (`Tabs` in `BrowserPane.tsx`).
 989. Show a sign on Try again over the page while a change is saved once more. It is off meanwhile, and a slow disk shows nothing (`SaveNotice.tsx`).
 990. Let a web search for pages, and a look at a list, go on by themselves once a usage limit resets. Both wait for the person's press now, and the notice says so. An application has such a wait (`goOnAt` in `find-chosen.ts`), and a look has none (`find-flow.ts`).
 991. Stop a public page from sending the tab on to an address in the person's own network, for every page the person or the agent opens. Today such a page may be asked for, though ApplyCalm never reads it or sends it to the AI (`will-redirect` in `tab.ts`).
@@ -932,7 +932,21 @@ The numbers from 1006 to 1009 are left for other branches.
 1012. Mark the agent's tab in the strip, so the person sees which one it works in without reading the driving mark (`Tabs` in `BrowserPane.tsx`).
 1013. Show that a full strip of tabs goes on past its edge, with a fade or arrows (`Tabs` in `BrowserPane.tsx`).
 1014. Keep room for the message under a button of an empty browser tab, so the button stays where it is as the message comes (`EmptyPane.tsx`).
+The numbers from 1015 to 1039 are left for other branches.
 
+1040. Let an untouched page close with no question after the agent pressed a link that led there. The mark of a started form can land on that page (`job-fill.ts`).
+1041. Answer that the page moved when another address opens in the first tab while its X closes it. The answer is that it closed now (`job-page-close.ts`).
+1042. Keep the focus on show after the Try again of a failed save. It can go to a row of the hidden sidebar and is lost there (`focus-after.ts`).
+1043. Lead the Undo of a move that was tried again to the search of now. It keeps the search from before the first try (`move-items.ts`, `ApplicationsScreen.tsx`).
+1044. Dim the X of a new application's page as its request starts. It does so only once it is pressed now (`page-closing.ts`, `on-their-way.ts`).
+1045. Leave a fill in the waiting line when the close of the first tab fails. The line has lost it by then (`barMoved` in `job-page-close.ts`).
+1046. Keep the newer Try again when the same change of one application runs twice at once. The older one's answer can take it away (`save-failure.ts`).
+1047. Done. A test's folder in the computer's temp folder goes as the test ends (`tempFolder` in `apps/desktop/tests/temp-folder.ts`), and `checks/temp-folders.ts` refuses a test file that removes none.
+1048. Done. A tab of the person's own whose first page did not open counts as a page, so another application's turn no longer closes it (`isBlank` in `tabs-told.ts`).
+1049. Done. Hand back is in the toolbar when the agent's page crashed and then did not open again. It stood nowhere before (`hand-back-place.ts`).
+1050. Done. A late answer about an address changes nothing in the tab the person went to since. It could take that tab's red line or typed text away before (`answered` in `address-draft.ts`).
+1051. Done. A tab that opens by the plus or its key leaves the focus where the person went meanwhile (`open` in `page-closing.ts`).
+1052. Offer Send it for a form that opens a new window while ten tabs are open. The person's own tabs count toward the ten, and the engine keeps nothing of a form it had no tab for (`opened` in `tab.ts`).
 The numbers from 1015 to 1059 are left for other branches.
 
 1060. Follow a job board's redirect link to the employer when the page asks whether the job led there. Real boards link to a page of their own that sends on, so an employer's address stands among the doubtful ones now (`asked-link.ts`, `led-hosts.ts`). First of the lines up to 1066.

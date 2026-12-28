@@ -19,11 +19,12 @@ interface Pane {
 
 /**
  * The application whose Hand back the page area offers, as the agent's tab has no page or a crashed
- * one. For none, the button is the toolbar's.
+ * one. For none, the button is the toolbar's, as for a page that did not open, crashed before or not.
  */
 export function refillsAt({ tabs, control, trouble, refills, application }: Pane) {
   const offered = refills && control !== undefined && "handBack" in control;
   if (!offered || trouble || !isFirst(tabs)) return undefined;
   const page = tabWithPage(tabs);
-  return page === undefined || page.crashed === true ? application : undefined;
+  const crashed = page?.crashed === true && page.failed === undefined;
+  return page === undefined || crashed ? application : undefined;
 }

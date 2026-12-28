@@ -285,6 +285,36 @@ void test(
 );
 
 void test(
+  "a tab that opens leaves the keys where the person went since they pressed the plus",
+  LIMIT,
+  async () => {
+    const { app, page, say } = await appWith("new-tab-keys", LOOKS[0], [{ calls: [] }]);
+    try {
+      const box = page.getByRole("textbox", { name: say("composer.label") });
+      const pressed = await plus(page, say).elementHandle();
+      assert.ok(pressed);
+      const stayed = await box.evaluate(async (to, from) => {
+        if (!(from instanceof HTMLElement)) throw new Error("The plus is no button");
+        from.focus();
+        from.click();
+        to.focus();
+        // The app answers in order, so the new tab's answer came before the second of these.
+        await window.applycalm.getTabState();
+        await window.applycalm.getTabState();
+        return document.activeElement === to;
+      }, pressed);
+      await untilTabs(page, 2, 1);
+      assert.equal(stayed, true);
+      await page.keyboard.type("Hello");
+      assert.equal(await box.inputValue(), "Hello");
+      assert.equal(await address(page, say).inputValue(), "");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "the browser beside a list of jobs opens a tab, whose page turns Find jobs here on",
   LIMIT,
   async () => {

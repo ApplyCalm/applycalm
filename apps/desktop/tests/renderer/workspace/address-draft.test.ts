@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  answered,
+  atAnotherTab,
+  NEW_FIELD,
   NO_DRAFT,
   opened,
   typed,
@@ -36,4 +39,36 @@ void test("a draft typed while the sent address redirected stays", () => {
   const sending = typed(NO_DRAFT, SENT);
   const draft = opened(typed(sending, "https://orchard-lane.example/apply"), SENT, true);
   assert.equal(draft.typed, "https://orchard-lane.example/apply");
+});
+
+/** The field with `text` typed in it. */
+const typing = (field: typeof NEW_FIELD, text: string) => ({
+  ...field,
+  draft: typed(field.draft, text),
+});
+
+void test("the answer to an address sent says whether it was one, and opens it", () => {
+  const field = typing(NEW_FIELD, "orchard");
+  const sent = { stay: field.stay, address: "orchard", moved: false };
+  assert.deepEqual(answered(field, { ...sent, opens: false }), { ...field, refused: true });
+  const opens = answered({ ...field, refused: true }, { ...sent, opens: true });
+  assert.deepEqual(opens, { ...field, draft: { typed: "orchard", sent: "orchard" } });
+});
+
+// Next 1050, found by CodeRabbit on #550.
+void test("an answer that comes once the person is at another tab changes nothing there", () => {
+  const sent = { stay: NEW_FIELD.stay, address: SENT, moved: true };
+  const other = atAnotherTab(typing(NEW_FIELD, SENT));
+  assert.deepEqual([other.draft, other.refused], [NO_DRAFT, false], "it starts with none of it");
+  const refused = { ...typing(other, "orchard"), refused: true };
+  assert.equal(answered(refused, { ...sent, opens: true }), refused, "its red line stays");
+  const same = typing(other, SENT);
+  assert.equal(
+    answered(same, { ...sent, opens: true }),
+    same,
+    "the same address typed there stays",
+  );
+  assert.equal(answered(same, { ...sent, opens: false }), same, "it was not refused there");
+  const back = atAnotherTab(other);
+  assert.equal(answered(back, { ...sent, opens: false }), back, "nor once they are back");
 });

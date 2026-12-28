@@ -31,6 +31,14 @@ void test("the page area has the button while the agent's tab is empty or its pa
   assert.equal(refillsAt({ ...PANE, refills: false }), undefined);
 });
 
+// The pane says then that the page did not open, whose words name no Hand back.
+void test("a crashed page that did not open again leaves the button to the toolbar", () => {
+  const page = { ...EMPTY, address: "https://orchard-lane.example/apply" };
+  const failed = { ...page, crashed: true, failed: "ERR_FAILED" } as const;
+  assert.equal(refillsAt({ ...PANE, tabs: failed }), undefined);
+  assert.equal(refillsAt({ ...PANE, tabs: { ...failed, address: "" } }), undefined);
+});
+
 void test("while the page area says that a call failed, the button is the toolbar's", () => {
   assert.equal(refillsAt({ ...PANE, trouble: true }), undefined);
 });
