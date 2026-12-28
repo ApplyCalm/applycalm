@@ -85,6 +85,8 @@ export interface FindFlow {
   readonly busy: () => number | undefined;
   /** Whether the listed page whose card waits is still the one on show. */
   readonly holds: (page: PageRowId) => boolean;
+  /** Lets go of that page, as nobody is to answer its card. */
+  readonly lets: (page: PageRowId) => void;
   /** Counts each look the app left at work when it closed as stopped. */
   readonly start: () => Promise<void>;
   /** Ends once no look is at work. */
@@ -404,11 +406,9 @@ export function findFlow(options: FindFlowOptions): FindFlow {
         work.drop(Number(search));
       });
     },
-    busy: () => {
-      const opens = listed.busy();
-      return opens === undefined ? work.busy() : Number(opens);
-    },
+    busy: () => searchNumber(listed.busy() ?? null) ?? work.busy(),
     holds: listed.holds,
+    lets: listed.lets,
     start: () => workspace(stopLeftLooks),
     settled: async () => {
       await presses.idle();

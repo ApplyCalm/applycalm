@@ -74,24 +74,41 @@ function stillHeld(held: Held | undefined, { search, page }: Omit<Held, "hold">)
   return same && held.hold.stands() ? held.hold : "away";
 }
 
-/** The page Read its jobs opened last, and the press that opens or reads one now. */
-export function listedPages(options: OpensListed) {
+/** The one page that stays held while its site's card waits. */
+function heldPage() {
   let held: Held | undefined;
-  let now: Pressed | undefined;
-  let closed = false;
   const drop = () => {
     held?.hold.end();
     held = undefined;
   };
+  return {
+    drop,
+    keeps: (one: Held) => {
+      held = one;
+    },
+    /** The page of a yes to the card of `row`, while it still stands. */
+    still: (row: Omit<Held, "hold">) => stillHeld(held, row),
+    /** Lets go of the page of `row`, as nobody answers its card. Its tab stays. */
+    lets: ({ search, page }: Omit<Held, "hold">): void => {
+      if (held?.search === search && held.page === page) drop();
+    },
+  };
+}
+
+/** The page Read its jobs opened last, and the press that opens or reads one now. */
+export function listedPages(options: OpensListed) {
+  const { drop, keeps, still, lets } = heldPage();
+  let now: Pressed | undefined;
+  let closed = false;
   /** Opens the page of `ask`. Their yes to its site finds it open, and never another. */
   const open = async (
     { search, page, agreed, again }: LookHere & { readonly page: string },
     stop: AbortSignal,
   ): Promise<PageOpened> => {
-    if (agreed !== null) return stillHeld(held, { search, page });
+    if (agreed !== null) return still({ search, page });
     drop();
     const opened = await opensListed(options, { search, page }, { stop, anew: again });
-    if (typeof opened !== "string") held = { search, page, hold: opened };
+    if (typeof opened !== "string") keeps({ search, page, hold: opened });
     return opened;
   };
   return {
@@ -128,7 +145,8 @@ export function listedPages(options: OpensListed) {
       return page;
     },
     /** Whether the page `page` of `search`, whose card waits, is still the one on show. */
-    holds: (row: Omit<Held, "hold">): boolean => typeof stillHeld(held, row) !== "string",
+    holds: (row: Omit<Held, "hold">): boolean => typeof still(row) !== "string",
+    lets,
     /** Ends the press for `search`, or any, and answers once it has ended. */
     stop: async (search?: string) => {
       if (now === undefined || (search !== undefined && now.search !== search)) return;

@@ -34,6 +34,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 2026-12-28 A phone gets the new jobs of a long search before its old ones, and a page that waits for a yes names the site it opens at.
+- 2026-12-28 2026-12-28 Look again on the phone no longer gets stuck after a failure, its Stop counts from the first moment, and it leaves the computer's own look alone.
 - 2026-12-28 2026-12-28 The first page of a look again opens at the site that has the person's yes, as the later ones do.
 - 2026-12-28 2026-12-28 An application a phone started no longer goes on at a usage limit's reset once the person removed that phone, also when it waits in the line.
 - 2026-12-28 The phone shows the searches for jobs from Needs you, with each job's fit and address, and starts up to ten with one yes. A press whose answer was lost is asked about first, so no job starts twice (Next 1180).
@@ -62,5 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A CV file from a phone that the computer gave up on is not read later, so no phone can fill the line of documents.
 - 2026-12-28 A CV file picked on the phone stays with the computer it was picked for, one goes at a time, and the phone knows its own file by its checksum. The card says when the phone reads the file, when nothing can be stopped any more and what a first file does.
 - 2026-12-28 The computer finishes checking a CV's file from a phone before that phone reads the CV again, so the phone hears what became of it. The CV names the file's checksum, and a late answer drops no other file.
-- 2026-12-28 A page stays for ten seconds after the last answer to what a press of the person's sent, so a form can follow its file, also in a tab of an application that left work. Every archive starts its minute, and the page the person types in stays while it is on show (council round 2).
-- 2026-12-28 A tab opened after an application left work comes back with it, with what was typed there, and has a minute of its own. A window with something typed stays as the tabs go to another application, and a page whose form goes in parts stays until all of it is sent.

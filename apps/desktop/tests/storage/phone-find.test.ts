@@ -3,16 +3,21 @@
 // SQLite and the scripted harness. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listLooks, lookOf, setFilter } from "@applycalm/core/job-looks";
+import { endLook, listLooks, lookOf, setFilter } from "@applycalm/core/job-looks";
 import { sayNo } from "@applycalm/core/job-standing";
 import { seeList } from "@applycalm/core/look-again";
-import { forgetSite } from "@applycalm/core/look-sites";
-import { type LookAsked, PhoneLook, PhoneLooks } from "@applycalm/core/phone-link/find-jobs";
+import { agreeToSite, forgetSite } from "@applycalm/core/look-sites";
+import {
+  JOBS_ON_PHONE,
+  type LookAsked,
+  PhoneLook,
+  PhoneLooks,
+} from "@applycalm/core/phone-link/find-jobs";
 import { Schema } from "effect";
 import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import { listedLook } from "../../src/main/find-view.ts";
-import { phoneFind } from "../../src/main/phone-find.ts";
-import { newJobsIn, phoneLooks } from "../../src/main/phone-looks.ts";
+import { phoneFind, pressedHere } from "../../src/main/phone-find.ts";
+import { newJobsIn, phoneLook, phoneLooks } from "../../src/main/phone-looks.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import {
@@ -37,10 +42,13 @@ const ASKED: LookAsked = { kind: "looking" };
 async function withPhone(first: Shows, given: Given = {}, settings = SETTINGS) {
   const made = await searched(first, given);
   const { flow, workspace, seen, look, search } = made;
-  const now = { allowed: true };
+  const now = { allowed: true, busy: false };
   const failures: unknown[] = [];
   const phones = phoneFind({
-    workspace,
+    workspace: async (effect) => {
+      if (now.busy) throw new Error("The workspace is busy");
+      return workspace(effect);
+    },
     flow,
     agentOf: () => runAgent("", settings, undefined),
     started: () => Promise.resolve(),
@@ -137,7 +145,7 @@ void test(
 );
 
 void test("with no yes for any site nothing opens, and the phone hears why", LIMIT, async () => {
-  const { phones, asker, id, over, seen, workspace } = await withPhone({ [LIST]: [1] });
+  const { flow, phones, asker, id, over, seen, workspace } = await withPhone({ [LIST]: [1] });
   await workspace(forgetSite(SITE));
   assert.deepEqual(await phones.again(id, asker), ASKED);
   const shown = await over();
@@ -146,9 +154,46 @@ void test("with no yes for any site nothing opens, and the phone hears why", LIM
     shown.missed.map(({ why }) => why),
     ["needsYes"],
   );
-  // The person looks again at the computer, which says for itself what comes of it.
-  phones.pressed(id);
+  // Whatever they press at the computer says for itself what comes of it.
+  await pressedHere(flow, phones).judge(id);
   assert.equal((await over()).refused, undefined);
+});
+
+void test("a press the store fails on leaves the way to the next one", LIMIT, async () => {
+  const { phones, asker, id, now, over } = await withPhone({ [LIST]: [1] }, { turns: [NOTHING] });
+  now.busy = true;
+  await assert.rejects(phones.again(id, asker), /busy/);
+  now.busy = false;
+  assert.deepEqual(await phones.again(id, asker), ASKED);
+  assert.deepEqual((await over()).round, { read: 1, remaining: 0, whole: true });
+});
+
+void test("a Stop before any page opens keeps every page shut", LIMIT, async () => {
+  const { flow, phones, asker, id, over, seen } = await withPhone(
+    { [LIST]: [1] },
+    { turns: [NOTHING] },
+  );
+  await phones.again(id, asker);
+  await pressedHere(flow, phones).stop(id);
+  const shown = await over();
+  assert.deepEqual([seen.opened, shown.refused], [[], undefined]);
+});
+
+void test("a press the computer was before leaves the computer's look alone", LIMIT, async () => {
+  const opening = Promise.withResolvers<void>();
+  const { flow, phones, again, id, asker, now, look, search, read } = await withPhone(
+    { [LIST]: [1, 2] },
+    { opening: opening.promise, turns: [NOTHING] },
+  );
+  const asked = phones.again(id, asker);
+  const own = flow.here(again);
+  await asked;
+  while ((await read()).refused === undefined) await new Promise((next) => setImmediate(next));
+  now.allowed = false;
+  phones.phonesChanged();
+  opening.resolve();
+  assert.equal((await own).kind, "looking");
+  assert.equal((await look(search)).stage, "done");
 });
 
 void test("an address with a yes that leads to a site with none is passed too", LIMIT, async () => {
@@ -214,6 +259,68 @@ void test("a search that is gone reads as none, and no look of it begins", LIMIT
   assert.deepEqual(await phones.again(id, asker), { kind: "gone" });
   assert.deepEqual(seen.opened, []);
 });
+
+void test(
+  "a page passed for the site it led to names that site, and is let go of",
+  LIMIT,
+  async () => {
+    const led = "https://elsewhere.example.com/jobs";
+    const { phones, asker, id, over, seen, workspace } = await withPhone(
+      { [LIST]: [1] },
+      {
+        turns: [NOTHING],
+        atSettled: (now) => {
+          now.onShow = led;
+        },
+      },
+    );
+    await phones.again(id, asker);
+    await over();
+    assert.equal(seen.held, 0);
+    // With the yes for where it leads, the list is read there. Then that yes is taken back.
+    await workspace(agreeToSite(new URL(led).host));
+    await phones.again(id, asker);
+    await over();
+    await workspace(forgetSite(new URL(led).host));
+    await phones.again(id, asker);
+    assert.deepEqual(
+      (await over()).missed.map(({ site }) => site),
+      [new URL(led).host],
+    );
+  },
+);
+
+void test("work the person added since is there for the phone as for the page", LIMIT, async () => {
+  const { read, search, workspace } = await withPhone({ [LIST]: [1] });
+  await workspace(endLook(search, { stage: "failed", problem: "noProfile" }));
+  const shown = await read();
+  assert.deepEqual([shown.problem, shown.now], [null, "found"]);
+});
+
+void test(
+  "a new job is never cut before an old one, and each stands in its group",
+  LIMIT,
+  async () => {
+    const { search, workspace } = await withPhone({ [LIST]: [1] });
+    const look = await workspace(lookOf(search));
+    const [job = assert.fail("It has one")] = look.jobs;
+    const many = JOBS_ON_PHONE + 5;
+    const jobs = Array.from({ length: many }, (_none, at) => ({
+      ...job,
+      id: at + 1,
+      fresh: at >= many - 2,
+      no: at === many - 1,
+    }));
+    const how = { opening: false, refused: undefined, agent: null };
+    const shown = readLook(phoneLook({ ...look, jobs }, how)) ?? assert.fail("It is there");
+    assert.equal(shown.jobs.length, JOBS_ON_PHONE);
+    assert.deepEqual(
+      [shown.jobs[0]?.id, shown.jobs.at(-1)?.id, shown.jobs.at(-1)?.group],
+      [String(many - 1), String(many), "out"],
+    );
+    assert.deepEqual(shown.counts, { good: 0, look: many - 1, open: 0, out: 1 });
+  },
+);
 
 void test(
   "the list of searches says how many new jobs wait until the person saw them",
