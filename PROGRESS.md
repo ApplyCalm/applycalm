@@ -35,7 +35,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-28 The release run's test of a tab beside another application's page says what the app does since #557: an untouched window goes as the next application takes the tabs, and one the person typed in keeps them, until they move it to another profile (`profile-tabs`).
+- 2026-12-28 The question about a tab beside another application's page has its end-to-end test again: a window in use stays there once its application was marked as applied (`profile-windows`).
+- 2026-12-28 The release run's test of a tab beside another application's page says what the app does since #557: an untouched window goes as the next application takes the tabs, and one the person typed in keeps them, until they move it to another profile (`profile-windows`).
 - 2026-12-28 An act that stops because a form waits as its read-only box is reached ends at once, where the app stood still before.
 - 2026-12-28 A read-only box that holds an answer already, a list that loads its choices as it opens and a page that goes away as its box is reached each wait for the person as any typing does, and a page that only asks for days is no longer taken for a form, all from the council's second look at #565.
 - 2026-12-28 Going to a read-only box is a step of its own: what the page sends for it waits for the person, the guard judges the box again once it opens, and nothing is typed while a form waits. The council found the first version sent, typed and hung there.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A job's standing is read in a fifth of a second where it took one or two in a big workspace. An application counts at every address of its job, a no to one opening leaves another with the same words alone, and the page of followed employers hears of an application that begins or is deleted.
 - 2026-12-28 The question about followed employers says that new jobs are compared with the profile and which pages open, a comparison says how many are new, and a failure to read the employers has Try again.
 - 2026-12-28 A no, its undo, a dismissal and a start hold for a job in every list and on the page of followed employers, whichever had it first. On a look again with pages, the jobs of employers are compared once whatever comes of the pages, and wait at a card or a Stop.
-- 2026-12-28 One odd field in an employer's public list costs a job that field alone, and a text whose script never ends is read as fast as any other. A second press on the undo of a follow changes nothing.
