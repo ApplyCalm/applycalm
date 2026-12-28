@@ -279,11 +279,18 @@ export const countRead = (
     `;
   });
 
-/** Takes a page off the search. The jobs it gave stay. */
+/**
+ * Takes a page off the search. The jobs it gave stay. A look again counts every page that was read
+ * before, so it has one less.
+ */
 export const dropPage = (search: number, row: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`UPDATE job_looks SET page_id = NULL WHERE search_id = ${search} AND page_id = ${row}`;
+    yield* sql`
+      UPDATE job_looks SET again_of = again_of - 1 WHERE search_id = ${search} AND EXISTS (
+        SELECT 1 FROM look_pages WHERE id = ${row} AND search_id = ${search} AND read_at IS NOT NULL)
+    `;
     yield* sql`DELETE FROM look_pages WHERE id = ${row} AND search_id = ${search}`;
   });
 

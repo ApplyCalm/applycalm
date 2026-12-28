@@ -66,7 +66,8 @@ type Uses = Pick<Watch, "why" | "end">;
 /** The tab a list opened in. */
 interface Made<P extends Page> {
   readonly page: P;
-  readonly loads: () => boolean;
+  /** Whether it loads now, and whether its last load failed. */
+  readonly state: () => { readonly loading: boolean; readonly failed: boolean };
   /** What the tab shows by now, or nothing once it is gone. */
   readonly now: () => Shown<P> | undefined;
   /** How the person took it since, if they did. */
@@ -172,7 +173,10 @@ const opensLists = <T extends ListTab, P extends Page>(
       await tab.close(old);
     return {
       page,
-      loads: () => names()[at(own)]?.loading === true,
+      state: () => {
+        const { loading = false, failed = false } = names()[at(own)] ?? {};
+        return { loading, failed };
+      },
       left: used.why,
       now: () => {
         const name = names()[at(own)];

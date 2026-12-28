@@ -987,3 +987,5 @@ The numbers from 1067 to 1099 are left for other branches.
 1100. Done. Look again at a search: one press opens every page it was read from, reads each until it shows jobs from before, and says how many are new. A no is remembered, a job on two sites is one row, and a job with an application says so by any of its links (step 3 of Next 884).
 1101. Give a job that joined a refused one of its own site a row of its own once the person takes the no back. It stays a second address of that row now (`twinOf` in `found-jobs.ts`).
 1102. Say of a list on an address in the person's own network that Look again opens public sites only. It says to check the internet connection now (`offWeb` in `find-open.ts`).
+1103. Keep the posting the person looks at on show when the next page of a look again is in another browser profile. The pane goes to the tabs of that profile now (`standsIn` in `find-tabs.ts`).
+1104. Say on a page's row under Pages why the reading of its list stopped early, once a look again came to a later page. Only the last page's reason is told now (`PageRow.tsx`).

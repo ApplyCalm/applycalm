@@ -3,8 +3,7 @@
 import { lookOf } from "@applycalm/core/job-looks";
 import { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
-import type { PageHold } from "./find-hold.ts";
-import type { ListBehind, NotBehind, OpenHow, PageOpened } from "./find-open.ts";
+import type { ListBehind, NotBehind, OpenedPage, OpenHow, PageOpened } from "./find-open.ts";
 import type { OpenPage } from "./find-page.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -50,11 +49,11 @@ interface Pressed {
   readonly done: Promise<unknown>;
 }
 
-type Held = Pick<LookHere, "search" | "page"> & { readonly hold: PageHold };
+type Held = Pick<LookHere, "search" | "page"> & { readonly hold: OpenedPage };
 
 /** The listed page the app opened, and what stops its read. */
 export interface Opened {
-  readonly hold: PageHold;
+  readonly hold: OpenedPage;
   readonly stop: AbortSignal;
 }
 

@@ -22,8 +22,17 @@ const POLL_MS = 100;
  * the person went to another page, tab or application while it loaded. `cancelled`: they stopped it.
  */
 export type NotOpened = "noTab" | "notOpened" | "away" | "cancelled";
+/** The tab a list opened in, by its page's id, and how the person took it since, if they did. */
+export interface ListIn {
+  readonly tab: number;
+  readonly left: () => Left | undefined;
+}
+/** A page that opened. One opened anew says which tab it is in. */
+export interface OpenedPage extends PageHold {
+  readonly list?: ListIn;
+}
 /** The page that opened, held until it is read, or why it did not. */
-export type PageOpened = PageHold | NotOpened;
+export type PageOpened = OpenedPage | NotOpened;
 
 /** How a page opens: until `stop` aborts, and `anew` where a tab may show it as it was before. */
 export interface OpenHow {
@@ -35,11 +44,9 @@ export interface OpenHow {
 export type Left = "taken" | "away";
 
 /** A list that opened in a tab of its own for a look that goes on by itself. */
-export interface ListBehind {
+export interface ListBehind extends ListIn {
+  /** Stands no more once the page went on to another one by itself. */
   readonly hold: PageHold;
-  /** Its page's id. */
-  readonly tab: number;
-  readonly left: () => Left | undefined;
   /** Closes that tab, unless it was there before or the person used it. */
   readonly closes: () => Promise<void>;
 }
@@ -170,38 +177,20 @@ type Tabs = Omit<Parameters<typeof findTabs<BrowserTab, WebContents>>[0], "uses"
   readonly profiles: { readonly resolveIn: (profile: string) => Resolve };
 };
 
-// Chromium's word for a load that another one took the place of.
-const ABORTED = -3;
-
 type Made = NonNullable<Awaited<ReturnType<FindTabs["openList"]>>>;
 
-/** Hears why the page of `made` did not load, until `end`. */
-function failureOf({ page }: Pick<Made, "page">) {
-  let failed: string | undefined;
-  const hears = (...failure: readonly [unknown, number, string, string, boolean, ...unknown[]]) => {
-    const [, code, reason, , isMainFrame] = failure;
-    if (isMainFrame && code !== ABORTED) failed = reason;
-  };
-  page.on("did-fail-load", hears);
-  return {
-    why: () => failed,
-    end: () => {
-      if (!page.isDestroyed()) page.off("did-fail-load", hears);
-    },
-  };
-}
+/** The hold on a page that went on by itself, with nobody's press, and so may ask to sign in. */
+const WENT_ON: PageHold = { stands: () => false, end: () => undefined };
 
 /** Opens a list in a tab of its own, whatever the pane shows. */
 const opensBehind =
   (find: FindTabs, profiles: Tabs["profiles"]): ListTabs["openBehind"] =>
   async (address, profile, { stop, after }) => {
     let made: Made | undefined;
-    let failure: ReturnType<typeof failureOf> | undefined;
     const opener: Opener = {
       resolve: profiles.resolveIn(profile),
       open: async (one) => {
         made = await find.openList(one, profile, { after });
-        failure = made && failureOf(made);
         return made !== undefined;
       },
       holds: (one) => {
@@ -212,15 +201,16 @@ const opensBehind =
       },
       shown: () => {
         if (made === undefined || made.page.isDestroyed()) return undefined;
-        const failed = failure?.why();
-        const loading = made.loads();
-        return { loading, address: made.page.getURL(), ...(failed ? { failed } : {}) };
+        const { loading, failed } = made.state();
+        // Why it failed is shown nowhere, only that it did.
+        return { loading, address: made.page.getURL(), ...(failed ? { failed: "failed" } : {}) };
       },
       reload: () => undefined,
     };
-    const hold = await opensPage(opener, address, { stop });
-    failure?.end();
-    if (hold === "away") return { left: made?.left() ?? "away" };
+    const came = await opensPage(opener, address, { stop });
+    const left = made?.left();
+    if (came === "away" && left !== undefined) return { left };
+    const hold = came === "away" ? WENT_ON : came;
     const shown = made?.now();
     if (typeof hold !== "string" && made !== undefined && shown !== undefined)
       return { hold, tab: made.page.id, left: made.left, closes: made.closes, shown };
@@ -257,14 +247,16 @@ export function listTabsOf(options: Tabs): ListTabs {
   const isOpen = (address: string) =>
     states.get(own())?.tabs.some((one) => one.address === address) === true;
   const openPage: ListTabs["openPage"] = async (address, profile, { stop, anew } = {}) => {
+    let made: Made | undefined;
     const opened = await opensPage(
       {
         resolve: options.profiles.resolveIn(profile),
         // A tab that is there may show the list as it was yesterday.
-        open: async (one) =>
-          anew
-            ? (await find.openList(one, profile, "on show")) !== undefined
-            : find.openJob(places.last(one, isOpen), profile),
+        open: async (one) => {
+          if (!anew) return find.openJob(places.last(one, isOpen), profile);
+          made = await find.openList(one, profile, "on show");
+          return made !== undefined;
+        },
         holds,
         shown,
         reload: () => own().reload(),
@@ -272,7 +264,11 @@ export function listTabsOf(options: Tabs): ListTabs {
       address,
       stop === undefined ? {} : { stop },
     );
-    return typeof opened === "string" ? opened : places.follow(address, opened);
+    const list = made && { tab: made.page.id, left: made.left };
+    const isThere = list !== undefined && list.left() === undefined && idOnShow() === list.tab;
+    if (opened === "away" && isThere) return { ...WENT_ON, list };
+    if (typeof opened === "string") return opened;
+    return { ...places.follow(address, opened), ...(list && { list }) };
   };
   return { ...find, openPage, openBehind: opensBehind(find, options.profiles) };
 }

@@ -55,7 +55,7 @@ export function signIns({ workspace, changed }: SignInOptions) {
   return {
     /** Notes that `page`, the listed one `ask` names, asks for one. */
     notes: async (
-      { search, page: listed }: LookHere,
+      { search, page: listed }: Pick<LookHere, "search" | "page">,
       page: Pick<OpenPage, "tab" | "address">,
     ): Promise<void> => {
       if (search === null || listed === null) return;

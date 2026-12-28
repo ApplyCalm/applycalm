@@ -1,7 +1,7 @@
 // What came of a press on Find jobs here, once the person may have gone on (ARCHITECTURE §6.6).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pressNow, shownHere } from "../../../src/renderer/find/find-here.ts";
+import { coversList, pressNow, shownHere } from "../../../src/renderer/find/find-here.ts";
 
 const why = (reason: "unreadable" | "private" | "signIn") =>
   ({ kind: "refused", why: reason }) as const;
@@ -34,6 +34,13 @@ void test("after the yes to a site, a page that moved on by itself says that it 
     assert.ok(!shownHere(why(reason), { route: false, page: false, agreed: true }), reason);
   }
   assert.ok(!shownHere(ASK, { ...moved, agreed: true }));
+});
+
+void test("a card of another search leaves this list in view, and one of the page on show covers it", () => {
+  assert.ok(coversList({ search: "1" }, "1"));
+  assert.ok(coversList({ search: undefined }, "1"));
+  assert.ok(!coversList({ search: "2" }, "1"));
+  assert.ok(!coversList(undefined, "1"));
 });
 
 const list = (now: "searching" | "reading" | "comparing" | "ended") => ({

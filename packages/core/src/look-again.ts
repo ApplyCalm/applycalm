@@ -28,8 +28,10 @@ export const noteTrouble = (search: number, row: number, trouble: PageTrouble) =
 /**
  * The addresses of the jobs that are from before for the list of page `row`: those the search had
  * once that list was last read down to them. A later look that stopped early left the rest unread.
+ * For a list no look did that with yet, they are those the search had at `from`, as the person
+ * pressed. What the press found on the pages before this one is new here too.
  */
-export const beforeOn = (search: number, row: number) =>
+export const beforeOn = (search: number, row: number, from: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findAll({
@@ -38,7 +40,7 @@ export const beforeOn = (search: number, row: number) =>
       execute: (id) => sql`SELECT done_at AS doneAt FROM look_pages WHERE id = ${id}`,
     });
     const [page] = yield* find(row);
-    return yield* addressesBy(search, page?.doneAt ?? null);
+    return yield* addressesBy(search, page?.doneAt ?? from);
   });
 
 /** A look again comes to its page number `at`, which opens now. */

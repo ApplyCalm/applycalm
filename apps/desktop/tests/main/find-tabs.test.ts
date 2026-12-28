@@ -1,7 +1,7 @@
 // The browser beside a look for jobs (ARCHITECTURE §6.6). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { TabState } from "@applycalm/browser-engine/tab";
+import type { TabName, TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { findTabs, type ListTab } from "../../src/main/find-tabs.ts";
 
@@ -73,11 +73,15 @@ void test("a list read in an application's tab goes on beside its jobs, in that 
 
 const NEXT = "https://orchard.example.com/jobs";
 
+/** `names` with what `change` says of the tab `id`. */
+const changedIn = (names: readonly TabName[], id: number | undefined, change: Partial<TabName>) =>
+  names.map((one) => (one.id === id ? { ...one, ...change } : one));
+
 /** The tabs of no application, which open a page in a tab after the others as the engine does. */
 function strip(addresses: readonly string[], onShow: number, opens = true) {
   const states = new Map<ListTab, TabState>();
   const names = addresses.map((address, at) => ({ id: at + 1, address, title: "", visit: 1 }));
-  const shows = (now: typeof names, shown: number) =>
+  const shows = (now: readonly TabName[], shown: number) =>
     states.set(tab, { ...OFF, address: "", look: "system", shown, tabs: now });
   const now = () => states.get(tab)?.tabs ?? [];
   const onShowNow = () => states.get(tab)?.shown ?? 0;
@@ -91,11 +95,7 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
       const { id } = now()[onShowNow()] ?? {};
       loads.push([id, url.href]);
       // Its site leads on to an address of its own.
-      const moved = `${url.href}?all`;
-      shows(
-        now().map((one) => (one.id === id ? { ...one, address: moved } : one)),
-        onShowNow(),
-      );
+      shows(changedIn(now(), id, { address: `${url.href}?all` }), onShowNow());
     },
     openSource: async (url) => {
       if (opens) {
@@ -133,7 +133,9 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
     uses: ({ id }) => ({ why: () => (used.has(id) ? "taken" : undefined), end: () => undefined }),
   });
   const shown = () => now()[onShowNow()]?.id;
-  return { tabs, shown, used, loads, show: tab.show, ids: () => now().map(({ id }) => id) };
+  /** The engine tells that the page of the tab `id` could not even begin to load. */
+  const fails = (id: number) => shows(changedIn(now(), id, { failed: true }), onShowNow());
+  return { tabs, shown, used, loads, fails, show: tab.show, ids: () => now().map(({ id }) => id) };
 }
 
 void test("the next list of a look again takes the place of the one before it, and closes again", async () => {
@@ -151,6 +153,15 @@ void test("a posting the person looks at stays on show while the next list opens
   const { tabs, shown, ids } = strip([LIST, "https://jobs.example.com/job/4"], 1);
   const opened = await tabs.openList(NEXT, "work", { after: 1 });
   assert.deepEqual([opened?.page.id, shown(), ids()], [50, 2, [1, 2, 50]]);
+});
+
+void test("a list whose page never began to load says that it failed, on show or not", async () => {
+  const { tabs, fails, show } = strip([LIST], 0);
+  const opened = await tabs.openList(NEXT, "work", { after: 1 });
+  assert.deepEqual(opened?.state(), { loading: false, failed: false });
+  show(0);
+  fails(50);
+  assert.deepEqual(opened?.state(), { loading: false, failed: true });
 });
 
 void test("a tab the person used stays, with what they typed there", async () => {

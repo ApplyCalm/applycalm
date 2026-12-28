@@ -32,6 +32,7 @@ export function JustRefused({ job, onUndo, onDismiss }: JustRefusedProps) {
         <Button
           size="small"
           icon={Undo2}
+          pointing
           aria-label={t("findAgain.undoNamed", { title })}
           onClick={onUndo}
         >

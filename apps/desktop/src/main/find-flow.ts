@@ -276,6 +276,8 @@ function starters(
     const { search, wishes } = ask;
     const known = searchNumber(search);
     const look = await workspace(openLook(known));
+    // The person removed the search, and there is nothing to tell of it.
+    if (ask.again && look === undefined) return refused("cancelled");
     if (ask.again || (look !== undefined && missedPage(look, ask) !== undefined))
       return lookAgain(ask, stop);
     // The whole list goes to the AI at work now, which the site's card named, and to no other.

@@ -9,7 +9,7 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { ConfirmedProvider } from "../../src/main/cv-import-run.ts";
 import { findFlow, type FindFlowOptions } from "../../src/main/find-flow.ts";
 import type { Asked, ListNext } from "../../src/main/find-more.ts";
-import type { NotBehind, NotOpened } from "../../src/main/find-open.ts";
+import type { Left, NotBehind, NotOpened } from "../../src/main/find-open.ts";
 import type { Held, OpenPage, PageRead } from "../../src/main/find-page.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
@@ -51,6 +51,7 @@ export const pageOf = (
     had = new Set(),
     after = [],
     at = jobAt,
+    about,
   }: {
     address?: string;
     had?: ReadonlySet<string>;
@@ -58,6 +59,8 @@ export const pageOf = (
     after?: readonly string[];
     /** Where the job of a number is. */
     at?: (job: number) => string;
+    /** What each row says of its job beside the title. */
+    about?: string;
   } = {},
 ) => {
   const tree = [
@@ -65,6 +68,7 @@ export const pageOf = (
     ...jobs.flatMap((job) => [
       `  - listitem [ref=e${String(job)}0]:`,
       `    - link "Editor ${String(job)}" [ref=e${String(job)}1]`,
+      ...(about === undefined ? [] : [`    - text: ${about}`]),
     ]),
     ...after,
   ].join("\n");
@@ -133,6 +137,9 @@ export const HERE = {
   skip: [],
 };
 
+/** A page of a look again. One that `wentOn` sent itself to another address since it loaded. */
+type Behind = Partial<OpenPage> & { readonly wentOn?: true };
+
 export interface Given {
   /** What each turn runs on, the last one for every turn after. */
   readonly turns?: readonly ((
@@ -148,7 +155,9 @@ export interface Given {
   /** What stands after a list the look has enough of. */
   readonly after?: "more" | "end";
   /** The pages of a look again after its first one, by their address, or why one does not open. */
-  readonly behind?: Readonly<Record<string, Partial<OpenPage> | NotBehind>>;
+  readonly behind?: Readonly<Record<string, Behind | NotBehind>>;
+  /** How the person used the tab of the first page of a look again while it opened. */
+  readonly used?: Left;
   /** Runs as one of those opens. */
   readonly atBehind?: (seen: Seen) => void;
   /** Whether the page on show is the listed one opened last. */
@@ -212,10 +221,14 @@ const nothingSeen = () => ({
 });
 type Seen = ReturnType<typeof nothingSeen>;
 
+/** The id of the page in the tab on show. */
+const TAB = 7;
+
 /** Opens a listed page as the browser does: held, until the person goes to another one. */
 const opensIn =
-  (seen: Seen, { opens, opening, atOpen }: Given): FindFlowOptions["openPage"] =>
+  (seen: Seen, { opens, opening, atOpen, used }: Given): FindFlowOptions["openPage"] =>
   async (address, profile, { stop } = {}) => {
+    seen.address = undefined;
     seen.opened.push(address);
     seen.profiles.push(profile);
     atOpen?.();
@@ -228,6 +241,7 @@ const opensIn =
     seen.onShow = address;
     seen.held += 1;
     return {
+      list: { tab: TAB, left: () => used },
       stands: () => seen.address === undefined,
       end: () => {
         seen.held -= 1;
@@ -252,7 +266,7 @@ const opensBehind =
     };
     return {
       page: { ...pageFor(seen, given), address, ...page },
-      hold: { stands: () => true, end },
+      hold: { stands: () => page.wentOn !== true, end },
       tab: seen.opened.length,
       left: () => undefined,
       closes: async () => {
@@ -276,7 +290,7 @@ const pageFor = (seen: Seen, given: Given): OpenPage => ({
   profile: "work",
   agentAtWork: false,
   tab: {},
-  tabId: 7,
+  tabId: TAB,
   asksSignIn: () => Promise.resolve(false),
   watches: () => {
     seen.watches += 1;
@@ -353,7 +367,8 @@ export async function flowOn(given: Given = {}) {
       if (given.noPage) return undefined;
       const address = seen.address ?? (given.follows ? seen.onShow : undefined) ?? page.address;
       const profile = given.profiles?.[address] ?? page.profile;
-      return { ...page, address, profile, tab: seen.tab ?? page.tab };
+      const other = seen.tab && { tab: seen.tab, tabId: TAB + 1 };
+      return { ...page, address, profile, ...other };
     },
     openPage: opensIn(seen, given),
     openBehind: opensBehind(seen, given),
