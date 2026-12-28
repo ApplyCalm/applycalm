@@ -7,6 +7,7 @@ import { Effect, Layer } from "effect";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { type BrowserRun, browserHandlers, BrowserToolkit } from "./browser.ts";
+import { type CvAskRun, cvAskHandlers, CvAskToolkit } from "./cv-ask.ts";
 import { emailHandlers, EmailToolkit } from "./email.ts";
 import {
   judgeHandlers,
@@ -197,6 +198,11 @@ export function serveTools(
 /** The tool of one import, which takes the agent's proposal for the files `run` names. */
 export function startImportTools(run: ImportRun): Promise<ToolServer> {
   return serveTools(McpServer.toolkit(ImportToolkit).pipe(Layer.provide(importHandlers(run))));
+}
+
+/** The one tool of a turn that asks what a new CV is missing. It has no browser and saves nothing. */
+export function startCvAskTools(run: CvAskRun): Promise<ToolServer> {
+  return serveTools(McpServer.toolkit(CvAskToolkit).pipe(Layer.provide(cvAskHandlers(run))));
 }
 
 /** The one tool of a turn that reads a page for its jobs. It has no browser and no profile. */
