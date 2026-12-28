@@ -7,6 +7,7 @@ import type { CvTold } from "../../jobs/open-cv.ts";
 import { Banner } from "../../parts/Banner.tsx";
 import { Button } from "../../parts/Button.tsx";
 import { QUIET_MS, type CvNow, useHeld, useLink } from "../../use.ts";
+import { Clash } from "../Clash.tsx";
 import { isOutdated, OldBanner, OutdatedBanner } from "../Unreached.tsx";
 
 function toldWords(t: TFunction, told: CvTold, { cv, draft }: CvNow): string {
@@ -19,9 +20,7 @@ function toldWords(t: TFunction, told: CvTold, { cv, draft }: CvNow): string {
   if (told === "saved") return t("cvs.told.saved");
   if (told === "savedMade") return t("cvs.told.savedMade");
   if (told === "changedSince") {
-    if (draft === undefined) return t("cvs.told.changedSince");
-    const both = Object.keys(draft.theirs).length > 0;
-    return both ? t("cvs.told.changedBoth") : t("cvs.told.changedForm");
+    return draft === undefined ? t("cvs.told.changedSince") : t("cvs.told.nothingLeft");
   }
   if (told === "notTaken") return t("job.told.notTaken");
   return told === "lost" ? t("job.told.lost") : t("cvs.told.notArrived");
@@ -40,7 +39,7 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
   const connection = view.state === "paired" ? view.connection : "away";
   const closed = useHeld(connection !== "open", QUIET_MS);
   const slow = useHeld(now.sending !== undefined && connection === "open", QUIET_MS);
-  const { cv, told, trouble, open } = now;
+  const { cv, draft, told, trouble, sending, open } = now;
   const lost = told === "lost";
   const saved = told === "saved" || told === "savedMade";
   const away = connection === "away";
@@ -48,6 +47,9 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
   if (isOutdated(connection)) return <OutdatedBanner app={connection} />;
   // A press the lost connection took with it tells of both, so one banner says so.
   if (closed && lost && away) return <OldBanner away text={t("job.told.lost")} />;
+  const chooses = onForm && draft?.clashed === true && sending === undefined;
+  const clash = chooses && (told === undefined || told === "changedSince");
+  const both = draft !== undefined && Object.keys(draft.theirs).length > 0;
   const notGiven = cv !== undefined && trouble !== undefined && !closed;
   return (
     <>
@@ -60,7 +62,12 @@ export function CvPinned({ now, onForm = false }: CvPinnedProps) {
           <Button label={t("action.again")} onPress={open.look} />
         </Banner>
       ) : null}
-      {told === undefined ? null : (
+      {clash ? (
+        <Clash
+          text={both ? t("cvs.told.changedBoth") : t("cvs.told.changedForm")}
+          onTake={open.takeTheirs}
+        />
+      ) : told === undefined ? null : (
         <Banner
           icon={saved ? CircleCheck : CircleAlert}
           tone={saved ? "success" : told === "notTaken" ? "danger" : "attention"}

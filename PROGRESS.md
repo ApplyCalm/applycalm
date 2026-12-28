@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-28 The phone has My profile, opened from its CVs tab, with a form for each part and for a new row. A form that changed on the computer offers the computer's version, in the CV's form too, and asks before what was typed goes (Next 948).
 - 2026-12-28 An allowed phone may read, add to, change and remove the person's profile, by the same forms and limits as the desktop, and saves nothing over a change it has not shown. My profile on the desktop reads again as its window comes to the front.
 - 2026-12-28 Any answer to an address ends the trouble that the browser pane shows, also once the person went to another tab meanwhile.
 - 2026-12-28 Each archive has a minute of its own in which Undo brings back what was typed, from wherever it was archived, the next application leaves those tabs alone while there is room, and the X on a first tab with an opened form asks the line again (council round 1).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A form held in a tab the person opened leaves the first tab to the agent, and the tabs an archived application left stay out of a new one (Next 890, council round 2).
 - 2026-12-28 Why a job's link stays closed stands under its button in the empty browser tab, in a wide pane too (Next 890).
 - 2026-12-28 A tab opened with the plus is the person's own: the agent never hears of it, its X and the phone work beside a fill, and it stays behind as the tabs pass to another application (Next 890, council round 1).
-- 2026-12-28 A form begun in the browser of a new application keeps its tab from another application's turn while it shows (Next 1010).

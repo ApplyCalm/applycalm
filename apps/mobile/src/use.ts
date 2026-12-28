@@ -11,6 +11,9 @@ import type { ListShown } from "./jobs/application-list.ts";
 import type { SentCv } from "./jobs/cv-covers.ts";
 import type { CvsShown } from "./jobs/cv-list.ts";
 import type { CvShown, OpenCv } from "./jobs/open-cv.ts";
+import type { FormOf } from "./profile/forms.ts";
+import type { ProfileShown } from "./profile/my-profile.ts";
+import type { FormShown, OpenForm } from "./profile/open-form.ts";
 import type { JobTabs } from "./live/tabs.ts";
 import {
   applicationList,
@@ -22,6 +25,8 @@ import {
   link,
   livePage,
   liveTabs,
+  myProfile,
+  profileDesk,
   settings,
 } from "./phone.ts";
 import type { SettingsView } from "./settings/app-settings.ts";
@@ -116,6 +121,24 @@ export function useCovers(cvs: readonly SentCv[]) {
 export type CvNow = CvShown & { readonly open: OpenCv };
 export function useCv(id: string): CvNow {
   const open = cvDesk.cv(id);
+  return { ...useSyncExternalStore(open.listen, open.shown), open };
+}
+
+const leavesProfile = () => myProfile.watched(false);
+/** The person's profile, read as they come to the screen. */
+export function useProfile(): ProfileShown {
+  const watched = useBefore(leavesProfile);
+  useEffect(() => {
+    myProfile.watched(watched);
+    return leavesProfile;
+  }, [watched]);
+  return useSyncExternalStore(myProfile.listen, myProfile.shown);
+}
+
+/** A form of My profile as the person has it open. */
+export type FormNow = FormShown & { readonly open: OpenForm };
+export function useProfileForm(of: FormOf): FormNow {
+  const [open] = useState(() => profileDesk.form(of));
   return { ...useSyncExternalStore(open.listen, open.shown), open };
 }
 

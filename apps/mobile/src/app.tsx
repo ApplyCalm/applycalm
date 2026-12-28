@@ -34,6 +34,10 @@ import { groupOf } from "./screens/group.ts";
 import { Languages } from "./screens/Languages.tsx";
 import { Live } from "./screens/Live.tsx";
 import { SettingsPage } from "./screens/Settings.tsx";
+import { Profile } from "./screens/Profile.tsx";
+import { ProfileCurrency } from "./screens/ProfileCurrency.tsx";
+import { ProfileForm } from "./screens/ProfileForm.tsx";
+import { titleOf } from "./screens/profile/form-words.ts";
 import { settingsPages } from "./screens/settings/pages.ts";
 import { Unreadable } from "./screens/Unreadable.tsx";
 import { Welcome } from "./screens/Welcome.tsx";
@@ -58,6 +62,23 @@ const cvScreens = (t: TFunction) => (
   </>
 );
 
+/** My profile, its forms, and the list one of them opens. */
+const profileScreens = (t: TFunction) => (
+  <>
+    <Stack.Screen name="profile" component={Profile} options={{ title: t("profile.title") }} />
+    <Stack.Screen
+      name="profileForm"
+      component={ProfileForm}
+      options={({ route }) => ({ title: titleOf(t, route.params.of) })}
+    />
+    <Stack.Screen
+      name="profileCurrency"
+      component={ProfileCurrency}
+      options={{ title: t("profile.currency") }}
+    />
+  </>
+);
+
 /** The screens of a phone that has a computer. */
 const pairedScreens = (t: TFunction) => (
   <>
@@ -66,6 +87,7 @@ const pairedScreens = (t: TFunction) => (
     <Stack.Screen name="languages" component={Languages} options={{ title: t("fit.language") }} />
     <Stack.Screen name="cvPages" component={CvPages} options={{ title: t("sentFile.made") }} />
     {cvScreens(t)}
+    {profileScreens(t)}
     <Stack.Screen
       name="live"
       component={Live}

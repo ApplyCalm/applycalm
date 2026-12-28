@@ -17,6 +17,9 @@ export interface CvDraft {
   readonly theirs: Partial<CvForm>;
   /** The entries that left the form, by name, as no CV may show them any more. */
   readonly lost: List;
+  /** The computer turned a press away, as it has another CV, and the person's form still differs from
+   * that one. */
+  readonly clashed: boolean;
 }
 
 const formOf = (cv: PhoneCv): CvForm => {
@@ -32,6 +35,7 @@ export const draftOf = (base: PhoneCv): CvDraft => ({
   form: formOf(base),
   theirs: {},
   lost: [],
+  clashed: false,
 });
 
 /** The draft with what the person changed of it now. */
@@ -67,7 +71,7 @@ const sameForm = (one: CvForm, other: CvForm): boolean =>
   one.template === other.template &&
   sameList(one.entries, other.entries);
 
-export const isChanged = ({ base, form }: CvDraft): boolean =>
+export const isChanged = ({ base, form }: Pick<CvDraft, "base" | "form">): boolean =>
   !sameForm(formOf(base), form) || !sameList(base.skillOrder, form.skillOrder);
 
 const trimmed = (form: CvForm): CvForm => ({
@@ -136,17 +140,19 @@ export function onto({ base, form, theirs }: CvDraft, now: PhoneCv): CvDraft {
   const may = new Set(now.choices.map(({ id }) => id));
   const { name, language, title, summary, entries, skillOrder, template } = parts;
   const gone = entries.value.filter((id) => !may.has(id));
+  const next = {
+    name: name.value,
+    language: language.value,
+    title: title.value,
+    summary: summary.value,
+    entries: entries.value.filter((id) => may.has(id)),
+    skillOrder: skillOrder.value,
+    template: template.value,
+  };
   return {
     base: now,
-    form: {
-      name: name.value,
-      language: language.value,
-      title: title.value,
-      summary: summary.value,
-      entries: entries.value.filter((id) => may.has(id)),
-      skillOrder: skillOrder.value,
-      template: template.value,
-    },
+    form: next,
+    clashed: isChanged({ base: now, form: next }),
     theirs: {
       ...(name.theirs === undefined ? {} : { name: name.theirs }),
       ...(language.theirs === undefined ? {} : { language: language.theirs }),

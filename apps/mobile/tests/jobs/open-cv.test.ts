@@ -77,6 +77,40 @@ void test("a CV that changed on the computer is not saved over, and the typing s
   }),
 );
 
+void test("the computer's CV takes the place of what was typed at the person's word", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    types(cv, "Teacher");
+    void cv.save();
+    // While the save is on its way nothing takes its place.
+    cv.takeTheirs();
+    assert.equal(cv.shown().draft?.form.title, "Teacher");
+    await answers(guest, ["saveCv", 1], "changedSince");
+    await answers(guest, ["cvToEdit", 2], { ...NEXT, title: "Map maker" });
+    const now = await shown(({ sending }) => sending === undefined);
+    assert.equal(now.draft?.clashed, true);
+    cv.takeTheirs();
+    const { draft, told } = cv.shown();
+    assert.deepEqual(
+      [draft?.form.title, draft?.theirs, draft?.clashed, told],
+      ["Map maker", {}, false, undefined],
+    );
+    assert.equal(draft?.base.mark, NEXT.mark);
+  }),
+);
+
+void test("a form takes what the person changed in My profile, and keeps their typing", LIMIT, () =>
+  openedCv(async ({ guest, cv, shown }) => {
+    types(cv, "Teacher");
+    cv.renew();
+    const choices = [...MAPS.choices, { id: "3", name: "Guide", org: "Hill Club", skills: [] }];
+    await answers(guest, ["cvToEdit", 2], { ...NEXT, choices });
+    const now = await shown(({ draft }) => draft?.base.mark === NEXT.mark);
+    assert.deepEqual([now.draft?.form.title, now.draft?.base.choices], ["Teacher", choices]);
+    // Nothing was refused, so there is nothing to choose between.
+    assert.deepEqual([now.draft?.clashed, now.told], [false, undefined]);
+  }),
+);
+
 void test(
   "a CV read again under an open form leaves the form and its mark as they were",
   LIMIT,

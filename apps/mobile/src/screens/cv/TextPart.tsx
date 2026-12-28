@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Keyboard, View } from "react-native";
+import { Keyboard, Platform, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
 import { Field } from "../../parts/Field.tsx";
 import { Outside } from "../../parts/Outside.tsx";
@@ -10,6 +10,22 @@ import { useEndOfTyping, useOverKeyboard } from "../../parts/use-over-keyboard.t
 import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 
+const PLAIN = { autoCapitalize: "none", autoCorrect: false, code: true } as const;
+/** The keyboard for what goes in. On an iPhone the one with digits alone has no Done. */
+const KEYS = {
+  email: { ...PLAIN, keyboardType: "email-address" },
+  addresses: { ...PLAIN, keyboardType: "url" },
+  phone: Platform.select({
+    ios: { ...PLAIN, keyboardType: "numbers-and-punctuation" },
+    default: { ...PLAIN, keyboardType: "phone-pad" },
+  } as const),
+  digits: Platform.select({
+    ios: { keyboardType: "numbers-and-punctuation" },
+    default: { keyboardType: "numeric" },
+  } as const),
+} as const;
+export type Keys = keyof typeof KEYS;
+
 interface TextPartProps {
   readonly label: string;
   readonly hint?: string;
@@ -17,6 +33,8 @@ interface TextPartProps {
   /** One line, whose keyboard ends the typing. */
   readonly short?: boolean;
   readonly maxLength?: number;
+  /** What it is, where that is no text in a language. */
+  readonly keys?: Keys;
   readonly editable: boolean;
   /** Why it cannot be saved like this. */
   readonly problem?: string | undefined;
@@ -34,7 +52,7 @@ const onOneLine = (text: string) => text.replaceAll(/\s*[\r\n]+\s*/g, " ");
 /** One text of the CV under its name, which the page keeps over the keyboard while it is typed. */
 export function TextPart(props: TextPartProps) {
   const { label, hint, value, short = false, maxLength, editable, problem, theirs } = props;
-  const { tries = 0, onChange } = props;
+  const { tries = 0, keys, onChange } = props;
   const { t } = useTranslation();
   const { part, onLayout, brings, typing } = useOverKeyboard();
   const [typed, setTyped] = useState(false);
@@ -55,6 +73,7 @@ export function TextPart(props: TextPartProps) {
       </Outside>
       <Field
         label={label}
+        {...(keys === undefined ? {} : KEYS[keys])}
         {...(hint === undefined ? {} : { accessibilityHint: hint })}
         {...(maxLength === undefined ? {} : { maxLength })}
         {...(short ? { onSubmit: () => Keyboard.dismiss(), enter: "done" as const } : {})}

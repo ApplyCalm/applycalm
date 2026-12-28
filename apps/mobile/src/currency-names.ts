@@ -1,0 +1,17 @@
+// The currencies a salary may be in, by name in the app's language. The desktop asks the platform for
+// the names (renderer/profile/currencies.ts), and the phone's JavaScript engine has none to give.
+import NAMES from "./currency-names.json" with { type: "json" };
+import { plain } from "./language-choices.ts";
+import type { Language } from "./languages.ts";
+
+/** A currency's name with its code, so a search finds it by either. */
+export function currencyName(code: string, language: Language): string {
+  const name = new Map(Object.entries(NAMES[language])).get(code);
+  return name === undefined || name === code ? code : `${name} (${code})`;
+}
+
+/** The currencies whose name or code holds what the person typed, by name. */
+export const currenciesWith = (typed: string, language: Language) =>
+  Object.keys(NAMES[language])
+    .map((id) => ({ id, label: currencyName(id, language) }))
+    .filter(({ label }) => plain(label).includes(plain(typed)));

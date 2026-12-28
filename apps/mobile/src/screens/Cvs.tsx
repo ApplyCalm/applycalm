@@ -1,5 +1,8 @@
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import FileText from "lucide-react-native/icons/file-text";
+import UserRound from "lucide-react-native/icons/user-round";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { coverOf } from "../jobs/cv-covers.ts";
@@ -8,11 +11,13 @@ import type { Connection } from "../link/phone-link.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
+import { AFTER_SQUARE, LinkRow, Square } from "../parts/LinkRow.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Outside } from "../parts/Outside.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Words } from "../parts/Words.tsx";
 import { cvList } from "../phone.ts";
+import type { Screens } from "../screens.ts";
 import { QUIET_MS, useCovers, useCvs, useHeld, useLink } from "../use.ts";
 import { useAfterInitial } from "./ApplicationRow.tsx";
 import { TooOld } from "./cv/NoCv.tsx";
@@ -20,6 +25,23 @@ import { CvRow } from "./cvs/CvRow.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { whyOld } from "./pinned.ts";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
+
+/** The way to the facts every CV is written from. */
+function ToProfile() {
+  const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
+  return (
+    <Card inset={AFTER_SQUARE}>
+      <LinkRow
+        strong
+        mark={<Square icon={UserRound} colour="green" />}
+        label={t("profile.title")}
+        note={t("profile.about")}
+        onPress={() => navigation.navigate("profile")}
+      />
+    </Card>
+  );
+}
 
 function List({ rows }: { readonly rows: readonly ListedCv[] }) {
   const { t } = useTranslation();
@@ -104,6 +126,7 @@ export function Cvs() {
     );
   return (
     <Page large={t("cvs.title")} pinned={<MayBeOld {...{ connection, list }} />}>
+      <ToProfile />
       <Inside {...{ connection, list }} />
     </Page>
   );
