@@ -20,7 +20,7 @@ import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.t
 import { watchBoxes } from "./boxes.ts";
 import { partitionOf } from "./browser-profiles.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
-import { leaveOwn, leaveSources, registerChildTab } from "./child-tabs.ts";
+import { leaveOwn, leaveSources, registerChildTab, type Stays } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, setLook } from "./look.ts";
@@ -111,8 +111,11 @@ export interface BrowserTab extends KeyTab, TabLooks {
   /** Opens an empty tab of the person's own and shows it, or gives false with too many open. */
   readonly openNew: () => boolean;
   readonly closeOtherSources: (application: number | undefined) => void;
-  /** Closes the person's own tabs of another application, as these tabs pass to `application`. */
-  readonly closeOtherOwn: (application: number | undefined) => void;
+  /**
+   * Closes the person's own tabs of another application and the windows of one that left work, as
+   * these tabs pass to `application`, or as the time of those that no more `stays` is over.
+   */
+  readonly closeOtherOwn: (application: number | undefined, stays?: Stays) => void;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void | Promise<void>;
@@ -514,7 +517,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     },
     openNew: () => openNew(tabs, () => isolatedView(options, own)),
     closeOtherSources: (application) => leaveSources(tabs, application, () => report(tabs)),
-    closeOtherOwn: (application) => leaveOwn(tabs, application, () => report(tabs)),
+    closeOtherOwn: (to, stays) => leaveOwn(tabs, to, () => report(tabs), stays),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () =>

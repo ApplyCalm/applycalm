@@ -81,6 +81,8 @@ export async function moved(
   let kept = true;
   if (AT_WORK.includes(to)) {
     await move();
+    // It is back by itself, so its next leave of work is no archive that Undo takes back.
+    services.runs.archivedFrom.delete(id);
     services.runs.returnToWork(id);
   } else kept = await services.runs.leaveWork(id, move, latest);
   // The row menu should name a failed save only when the move itself failed.
