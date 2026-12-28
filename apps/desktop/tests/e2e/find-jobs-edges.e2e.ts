@@ -165,11 +165,11 @@ void test(
   },
 );
 
-/** Starts a search for `words` from the box of Find jobs. */
+/** Starts a search for `words` whose list the person opens on a site, so the web is not searched. */
 async function searches(page: Page, say: Say, words: string) {
   await goTo(page, "#find");
   await main(page).getByRole("textbox").first().fill(words);
-  await button(page, say("findJobs.next")).click();
+  await button(page, say("findJobs.siteOpen")).click();
   await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
 }
 
