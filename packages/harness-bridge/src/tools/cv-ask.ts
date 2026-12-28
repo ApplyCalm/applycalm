@@ -70,6 +70,7 @@ async function mayAsk(words: string, signal: AbortSignal): Promise<boolean> {
  */
 async function askable({ question, why }: CvAsk, signal: AbortSignal): Promise<CvAsk | undefined> {
   if (!(await mayAsk(question, signal))) return undefined;
+  if (why === "") return { question, why };
   const both = (await mayAsk(why, signal)) && (await mayAsk(`${question} ${why}`, signal));
   return { question, why: both ? why : "" };
 }
@@ -83,8 +84,9 @@ export function cvAskHandlers({ keep }: CvAskRun) {
         if (taken) return yield* Effect.fail({ message: "The person has your questions already." });
         taken = true;
         const asked: CvAsk[] = [];
-        for (const ask of questions) {
-          if (asked.some(({ question }) => question === ask.question)) continue;
+        for (const { question, why } of questions) {
+          const ask = { question: question.trim(), why: why.trim() };
+          if (ask.question === "" || asked.some((one) => one.question === ask.question)) continue;
           const may = yield* Effect.promise((signal) => askable(ask, signal));
           if (may !== undefined) asked.push(may);
         }

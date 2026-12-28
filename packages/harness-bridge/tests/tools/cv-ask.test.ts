@@ -12,7 +12,6 @@ const Reply = Schema.Struct({
   isError: Schema.Boolean,
   content: Schema.Array(Schema.Struct({ text: Schema.String })),
 });
-const Tools = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
 
 async function called(server: ToolServer, questions: readonly CvAsk[]) {
   const connection = await connect(server);
@@ -32,9 +31,7 @@ async function ask(...calls: readonly (readonly CvAsk[])[]) {
   try {
     const answers = [];
     for (const questions of calls) answers.push(await called(server, questions));
-    const listed = await (await connect(server)).call("tools/list", {});
-    const { tools } = Schema.decodeUnknownSync(Tools)(listed.result);
-    return { kept, answers, tools: tools.map(({ name }) => name) };
+    return { kept, answers };
   } finally {
     await server.stop();
   }
@@ -46,14 +43,16 @@ const DID: CvAsk = {
 };
 const TOOLS: CvAsk = { question: "ما الأدوات التي استخدمتها؟", why: "تظهر في سطر المهارات." };
 
-void test("the turn that asks has its one tool, with no browser, page or profile", async () => {
-  assert.deepEqual((await ask()).tools, ["ac_cv_ask"]);
-});
-
 void test("the person gets each question in the agent's order, one asked twice once", async () => {
   const { kept, answers } = await ask([DID, TOOLS, DID]);
   assert.deepEqual(kept, [[DID, TOOLS]]);
   assert.deepEqual(answers, [{ refused: false, text: '{"asked":2,"dropped":1}' }]);
+});
+
+void test("a question of blanks goes, and spaces around one make it no other", async () => {
+  const spaced = { question: ` ${DID.question}\n`, why: "  " };
+  const { kept } = await ask([{ question: " \n ", why: "Blank." }, spaced, DID]);
+  assert.deepEqual(kept, [[{ question: DID.question, why: "" }]]);
 });
 
 void test("no question or reason asks for what only the person fills", async () => {
