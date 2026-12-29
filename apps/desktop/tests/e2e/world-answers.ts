@@ -26,6 +26,8 @@ export interface WorldForm {
   readonly steps: Steps;
   /** What the page's fields hold after the steps, written the page's own way. */
   readonly kept: Readonly<Record<string, string>>;
+  /** The boxes the page writes its own way as they are typed in, not once they are left. */
+  readonly rewrites?: readonly string[];
 }
 
 export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
@@ -121,6 +123,7 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
     },
   },
   "pt-br": {
+    rewrites: ["Celular com DDD *", "Pretensão salarial *"],
     steps: [
       type("Nome completo *", "full name", "Rana Conceição"),
       type("E-mail *", "email address", "rana@example.com"),
@@ -289,6 +292,7 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
     },
   },
   ko: {
+    rewrites: ["휴대폰 번호 *"],
     steps: [
       type("이름 *", "full name", "과라나"),
       type("영문 이름 (성, 이름 순)", "name in English", "Gwa, Rana"),

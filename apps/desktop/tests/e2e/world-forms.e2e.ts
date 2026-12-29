@@ -14,12 +14,14 @@ after(() => forms.close());
 
 for (const name of WORLD)
   void test(`a form in ${name} is filled the way its country writes it`, LIMIT, async () => {
-    const { steps, kept } = WORLD_FORMS[name];
+    const { steps, kept, rewrites = [] } = WORLD_FORMS[name];
     const address = forms.pageUrl(`world/${name}`);
     const done = await actsInHost(freshFolder(`world-${name}`), address, steps);
     const failed = done.answers.flatMap((answer, at) => {
       const step = steps[at];
-      return JSON.stringify(answer) === '{"acted":true}' ? [] : [[step?.name, answer]];
+      const rewritten = rewrites.includes(step?.name ?? "") ? { rewritten: true } : {};
+      const expected = JSON.stringify({ acted: true, ...rewritten });
+      return JSON.stringify(answer) === expected ? [] : [[step?.name, answer]];
     });
     assert.deepEqual(failed, []);
     assert.deepEqual(done.kept, kept);

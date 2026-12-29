@@ -161,6 +161,19 @@ void test("the fill prompt reads the profile, fills, attaches the CV and ends th
   assert.doesNotMatch(prompt, /ac_site_confirm|ac_job_record|ac_route_propose|ac_resume/);
 });
 
+// A box that is rewritten only once it is left shows no sign in the act's own answer.
+void test("the fill prompt compares each typed value with its box, and types a wrong one once more", () => {
+  const { prompt } = fillTurn({
+    job: JOB,
+    form: FORM,
+    cv: "resume.pdf",
+    answers: [],
+    ...NOTHING,
+  });
+  assert.match(prompt, /compare each value you typed with what its box shows/);
+  assert.match(prompt, /type it once more in the box's own way, then leave it to the person/);
+});
+
 void test("the fill prompt never guesses an answer, presses only a step's buttons and leaves Submit to the person", () => {
   const { prompt } = fillTurn({
     job: JOB,
