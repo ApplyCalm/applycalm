@@ -162,6 +162,17 @@ void test("two applications for one job on one day each get a folder of their ow
     assert.equal(other, `${one}-${second}`);
   }));
 
+void test("a job gets a folder of its own when another one's name ends in its number", () =>
+  inFolder(async (folder) => {
+    const dirs: string[] = [];
+    for (const role of ["Analyst", "Analyst 3", "Analyst"]) {
+      const id = await run(withClock(folder), atTime(NOW, addApplication(UNREAD)));
+      dirs.push(await run(storageLayer(folder), recordJob(folder, id, { ...JOB, role })));
+    }
+    const first = join("applications", "2026-12-02-kestrel-maps-analyst");
+    assert.deepEqual(dirs, [first, `${first}-3`, `${first}-3-2`]);
+  }));
+
 void test("a job in Arabic keeps its letters in the folder's name", () =>
   inFolder(async (folder) => {
     const id = await run(withClock(folder), atTime(NOW, addApplication(UNREAD)));

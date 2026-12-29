@@ -162,11 +162,16 @@ export const keepJobs = (search: number, jobs: readonly ReadJob[]) =>
     const had: Kept[] = [...(yield* jobsOf(search))];
     const [placeOf, refused] = [yield* PlaceOf, yield* isRefused];
     let fresh = 0;
-    for (const job of jobs) {
+    // A listing that changed since goes first, so no other job is taken for the one it was.
+    const known = new Set(had.map(({ address }) => address));
+    const inOrder = jobs.toSorted(
+      (a, b) => Number(known.has(b.address)) - Number(known.has(a.address)),
+    );
+    for (const job of inOrder) {
       const { address } = job;
-      const isRow = had.some((each) => each.address === address);
-      if (!isRow && allAddresses(had).has(address)) continue;
-      const twin = isRow ? undefined : twinOf(job, had, placeOf);
+      const met = had.find((each) => each.address === address);
+      if (met === undefined && allAddresses(had).has(address)) continue;
+      const twin = met === undefined ? twinOf(job, had, placeOf) : undefined;
       if (twin !== undefined) {
         const found_at = new Date(yield* Clock.currentTimeMillis).toISOString();
         const row = { job_id: twin.id, search_id: search, address, found_at };
@@ -176,7 +181,10 @@ export const keepJobs = (search: number, jobs: readonly ReadJob[]) =>
         continue;
       }
       const id = yield* keepJob(search, job);
-      if (isRow) continue;
+      if (met !== undefined) {
+        had[had.indexOf(met)] = { ...met, ...job };
+        continue;
+      }
       const no = refused([address]);
       had.push({ ...job, id, places: [], no });
       if (!no) fresh += 1;

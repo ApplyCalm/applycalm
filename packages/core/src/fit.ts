@@ -478,8 +478,9 @@ export const recordedJob = (workspace: string, application: number) =>
     const dir = yield* applicationFolder(application);
     if (dir === null) return yield* new JobNotRecorded({ id: application });
     const file = yield* Effect.promise(() => readFile(join(workspace, dir, "job.md"), "utf8"));
-    // The head is one line of JSON, so the posting's own text cannot end it.
-    const [, head = "", description = ""] = /^---\n(.*)\n---\n\n([\s\S]*)\n$/.exec(file) ?? [];
+    // The head is one line of JSON, so the posting's own text cannot end it. JSON keeps U+2028 as
+    // it is, where a dot stops.
+    const [, head = "", description = ""] = /^---\n([^\n]*)\n---\n\n([\s\S]*)\n$/.exec(file) ?? [];
     const language = (yield* applicationLanguage(application)) ?? languageOf(description);
     return { ...(yield* decodeHead(head)), description, language };
   });

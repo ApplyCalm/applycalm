@@ -218,16 +218,17 @@ const taken = (cause: unknown) =>
 function makeFolder(workspace: string, name: string, id: number): string {
   mkdirSync(join(workspace, "applications"), { recursive: true });
   const first = join("applications", name);
-  try {
-    mkdirSync(join(workspace, first));
-    return first;
-  } catch (cause) {
-    // Two applications for one job on one day each keep a folder of their own.
-    if (!taken(cause)) throw cause;
+  // Two applications for one job on one day each keep a folder of their own. The name with the
+  // number can be taken too, by a job whose title ends in it.
+  for (let nth = 0; ; nth += 1) {
+    const dir = [first, ...(nth > 0 ? [id] : []), ...(nth > 1 ? [nth] : [])].join("-");
+    try {
+      mkdirSync(join(workspace, dir));
+      return dir;
+    } catch (cause) {
+      if (!taken(cause)) throw cause;
+    }
   }
-  const second = `${first}-${id}`;
-  mkdirSync(join(workspace, second));
-  return second;
 }
 
 /** job.md: the job as data first, so the file holds no words of the interface. */
