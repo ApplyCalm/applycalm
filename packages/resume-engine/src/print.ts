@@ -1,6 +1,6 @@
 // The page a CV is printed from (ARCHITECTURE §7, step 4): one column, text a reader can select,
 // in the CV's own language and direction. Its words, headings and dates come from the caller.
-import { lineDirection } from "./line-direction.ts";
+import { lineDirection, RIGHT_TO_LEFT } from "./line-direction.ts";
 import { looksOf } from "./print-looks.ts";
 import type { CvTemplate } from "./templates.ts";
 
@@ -67,11 +67,9 @@ function fontFace(font: FontFile): string {
   return `@font-face { font-family: "${text(font.family)}"; font-weight: ${font.weight}; src: url("${font.source}") format("woff2");${rangeOf(font)} }`;
 }
 
-const strong = /[A-Za-z\u00C0-\u024F]|((?=\p{L})[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF])/u;
-
 /** The direction of a line's first letter, or left to right for one with none, such as a phone. */
 export const directionOf = (line: string): "ltr" | "rtl" =>
-  strong.exec(line)?.[1] ? "rtl" : "ltr";
+  RIGHT_TO_LEFT.test(/\p{L}/u.exec(line)?.[0] ?? "") ? "rtl" : "ltr";
 
 /** A contact line in the direction of its first letter, so a phone number reads left to right. */
 const contactLine = (line: string) => `<bdi dir="${directionOf(line)}">${text(line)}</bdi>`;
