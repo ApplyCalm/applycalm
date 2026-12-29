@@ -10,7 +10,12 @@ import type { ListedApplication, Status } from "../shared/applications.ts";
 import type { CvRow } from "../shared/cvs.ts";
 
 /** Once the person applied, a closed posting stops nothing. */
-const BEFORE_APPLYING: ReadonlySet<Status> = new Set(["inbox", "inProgress", "needsYou", "ready"]);
+export const BEFORE_APPLYING: ReadonlySet<Status> = new Set([
+  "inbox",
+  "inProgress",
+  "needsYou",
+  "ready",
+]);
 
 /** Whether `one` comes after the row `last` in the list, which `listApplications` puts in order. */
 const comesAfter =
