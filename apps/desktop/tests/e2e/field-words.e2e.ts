@@ -37,6 +37,23 @@ void test(
 );
 
 void test(
+  "a name as on an ID is the agent's where the placeholder is the box's only name",
+  LIMIT,
+  async () => {
+    const { answers, kept } = await actsInHost(
+      freshFolder("field-words-inside"),
+      pageOf("inside"),
+      [
+        type("Nama Sesuai KTP", "Rana Haddad", "full name as on ID card"),
+        type("Alamat Sesuai KTP", "1 Orchard Lane", "address as on ID card"),
+      ],
+    );
+    assert.deepEqual(answers, [ACTED, THEIRS]);
+    assert.deepEqual(kept, ["Rana Haddad", ""]);
+  },
+);
+
+void test(
   "a name asked for as on a document's number, on two things or on a card of no kind is the person's",
   LIMIT,
   async () => {

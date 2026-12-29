@@ -71,6 +71,30 @@ void test("what the agent says of a field counts in English too, and names it wi
   assert.equal(verdictOf(typed("value"), field("Kennitala")), "refuse:needs_meaning");
 });
 
+void test("a name as on an ID is filled once the agent says what it asks, and nothing else is", () => {
+  const name = "Nama Sesuai KTP";
+  const boxes = [
+    field(name),
+    field(name, { placeholder: name }),
+    field(name, { placeholder: name, beside: "Nama Lengkap" }),
+  ];
+  for (const box of boxes) {
+    for (const means of ["full name", "full name as on ID card"])
+      assert.equal(verdictOf(typed(means), box), "allow", means);
+    for (const means of ["ID card number", "address as on ID card", "date of birth"])
+      assert.equal(verdictOf(typed(means), box), "refuse:sensitive_field", means);
+  }
+  const theirs = [
+    field(name, { placeholder: "Nomor KTP" }),
+    field(name, { placeholder: name, groups: ["Paspor"] }),
+    field("Alamat Sesuai KTP", { placeholder: "Alamat Sesuai KTP" }),
+    field(name, { role: "combobox", tag: "select" }),
+  ];
+  for (const box of theirs)
+    for (const means of ["full name", "full name as on ID card"])
+      assert.equal(verdictOf(typed(means), box), "refuse:sensitive_field", means);
+});
+
 void test("a choice, a tick and a moving key wait for the field's meaning as typing does", () => {
   const list = field("Mkoa", { role: "combobox", tag: "select" });
   const box = field("Nakubali masharti", { role: "checkbox", type: "checkbox" });

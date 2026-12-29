@@ -198,13 +198,15 @@ function inOneScript(field: OddWords): OddWords {
 
 /**
  * `field` as the guard reads its words: a text box for a name as it is on an ID asks for the name
- * alone, unless a group around it names a document.
+ * alone, unless a group around it or the words beside it name a document. So does its placeholder
+ * when it says the same.
  */
-function lessTheId(field: OddWords): OddWords {
-  const { name, role, tag = "input", type = "text", groups = [] } = field;
+export function lessTheId<Field extends OddWords>(field: Field): Field {
+  const { name, role, tag = "input", type = "text", groups = [], placeholder, beside = "" } = field;
   const isTextBox = role === "textbox" && /^(?:input|textarea)$/i.test(tag) && /^text$/i.test(type);
-  const asked = isTextBox && !groups.some(namesADocument) ? nameAsOn(name) : undefined;
-  return asked === undefined ? field : { ...field, name: asked };
+  const asked = isTextBox && ![...groups, beside].some(namesADocument) ? nameAsOn(name) : undefined;
+  if (asked === undefined) return field;
+  return { ...field, name: asked, ...(placeholder === name ? { placeholder: asked } : {}) };
 }
 
 /**
@@ -214,9 +216,10 @@ function lessTheId(field: OddWords): OddWords {
  */
 export function isPersonsField(shown: OddWords): boolean {
   const field = inOneScript(shown);
-  if (field.under !== undefined || oddWords(field) || isSensitive(lessTheId(field))) return true;
+  const read = lessTheId(field);
+  if (field.under !== undefined || oddWords(field) || isSensitive(read)) return true;
   const { beside, groups = [], name } = field;
   if (beside === undefined) return false;
-  if (holdsOdd(beside) || isSensitive({ ...field, name: beside })) return true;
+  if (holdsOdd(beside) || isSensitive({ ...read, name: beside })) return true;
   return isShortName(name) && isSensitive({ ...field, groups: [...groups, beside] });
 }

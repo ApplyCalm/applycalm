@@ -22,7 +22,14 @@
             return `<option${value}${text === chosen ? " selected" : ""}>${text}</option>`;
           })
           .join("")}</select></p>`;
+      // A box with no label tied to it, as many forms write one: the words above it and a placeholder.
+      const loose = (above, inside) =>
+        `<div><label>${above}</label><input type="text" placeholder="${inside}" /></div>`;
       const SHOWN = {
+        inside: [
+          loose("Nama Lengkap", "Nama Sesuai KTP"),
+          loose("Alamat Lengkap", "Alamat Sesuai KTP"),
+        ],
         names: [
           "Full name (as on ID card)",
           "Birth name (as on ID card)",
