@@ -1,5 +1,5 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
+import { type KeyboardEvent, type RefObject, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
@@ -37,20 +37,21 @@ interface AgentListProps {
  * A search leads to its first row instead.
  */
 function usePickedInSight(status: ModelBrowser["status"], searching: boolean) {
-  const list = useRef<HTMLDivElement>(null);
   const waits = status === "loading" || searching;
-  useEffect(() => {
-    const shown = list.current;
-    if (waits || shown === null) return undefined;
-    // It also answers once by itself, when the picker has its place and its height.
-    const resized = new ResizeObserver(() => {
-      const picked = [...shown.querySelectorAll("[role=option][aria-selected=true]")];
-      picked.at(-1)?.scrollIntoView({ block: "nearest" });
-    });
-    resized.observe(shown);
-    return () => resized.disconnect();
-  }, [waits]);
-  return list;
+  // Hung on the list itself, as a change of the favourites puts another one in its place.
+  return useCallback(
+    (shown: HTMLDivElement | null) => {
+      if (waits || shown === null) return undefined;
+      // It also answers once by itself, when the picker has its place and its height.
+      const resized = new ResizeObserver(() => {
+        const picked = [...shown.querySelectorAll("[role=option][aria-selected=true]")];
+        picked.at(-1)?.scrollIntoView({ block: "nearest" });
+      });
+      resized.observe(shown);
+      return () => resized.disconnect();
+    },
+    [waits],
+  );
 }
 
 /** What a pick of an item does: the agent takes it, and the picker stays open. */

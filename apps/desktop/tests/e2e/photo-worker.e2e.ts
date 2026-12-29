@@ -17,7 +17,7 @@ import { FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls, shownId } from "./job-steps.ts";
 import { openNew, openRow } from "./draft-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { checkShortName, holdWorker } from "./photo-tile.ts";
+import { checkDoubleClick, checkShortName, holdWorker } from "./photo-tile.ts";
 import { checkReplacement } from "./interrupted-steps.ts";
 import { drawnPng, held, holds, pick, png, refusal } from "./picture-steps.ts";
 
@@ -91,36 +91,41 @@ void test(
   },
 );
 
-void test("an animated picture can be removed during preparation", LIMIT, async () => {
-  const app = await open("photo-animated-remove", "en");
-  const say = messagesOf("en");
-  try {
-    const { page } = app;
-    await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
-    await importCvs(page);
-    await toFitCard(page, say, { link, form });
-    const frames = readFileSync(join(desktop, "tests/fixtures/two-frames.png"));
-    await page.evaluate(() => {
-      const watch = new MutationObserver(() => {
-        const first = document.querySelector("[data-part=preparing-photo]");
-        if (!first) return;
-        watch.disconnect();
-        if (first.querySelector("bdi")?.textContent === "frames.png")
-          first.closest("li")?.querySelector("button")?.click();
+void test(
+  "an animated picture and the last one ready can be removed during preparation",
+  LIMIT,
+  async () => {
+    const app = await open("photo-animated-remove", "en");
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await shown(page.locator("[data-screen]"), { timeout: STEP_MS });
+      await importCvs(page);
+      await toFitCard(page, say, { link, form });
+      const frames = readFileSync(join(desktop, "tests/fixtures/two-frames.png"));
+      await page.evaluate(() => {
+        const watch = new MutationObserver(() => {
+          const first = document.querySelector("[data-part=preparing-photo]");
+          if (!first) return;
+          watch.disconnect();
+          if (first.querySelector("bdi")?.textContent === "frames.png")
+            first.closest("li")?.querySelector("button")?.click();
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
       });
-      watch.observe(document.body, { childList: true, subtree: true });
-    });
-    await pick(page, [
-      png("frames.png", [...frames]),
-      png("next.png", await drawnPng(page, "Next")),
-    ]);
-    await shown(page.getByRole("img", { name: "next.png" }));
-    assert.deepEqual(await held(page, say), ["next.png"]);
-    assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
-  } finally {
-    await app.close();
-  }
-});
+      await pick(page, [
+        png("frames.png", [...frames]),
+        png("next.png", await drawnPng(page, "Next")),
+      ]);
+      await shown(page.getByRole("img", { name: "next.png" }));
+      assert.deepEqual(await held(page, say), ["next.png"]);
+      assert.equal(await page.locator("[data-part=attach-refused]").textContent(), "");
+      await checkDoubleClick(page, say, blocks, "next.png");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("removing the preparing photo clears the earlier batch warning", LIMIT, async () => {
   const app = await open("photo-clear", "en");

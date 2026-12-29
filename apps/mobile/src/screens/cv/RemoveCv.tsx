@@ -30,6 +30,7 @@ export function RemoveCv({ cv: { name, file }, open, off }: RemoveCvProps) {
         <Question
           danger
           title={t("cvs.removeAsk", { name: isolated(name) })}
+          off={off}
           help={goes === undefined ? t("cvs.removeHelp") : `${goes}\n\n${t("cvs.removeHelp")}`}
           yes={t("cvs.removeNow")}
           onYes={() => {

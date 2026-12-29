@@ -32,6 +32,10 @@ export function isNewWorkspaceHash(hash: string): boolean {
   );
 }
 
+/** Whether it still points to a new application in `search`, or in none when null. */
+export const isNewIn = (hash: string, search: string | null): boolean =>
+  isNewWorkspaceHash(hash) && searchOfNew(hash) === search;
+
 /** Sends one link at a time while the page stays open, ignoring duplicate or post-leave replies. */
 export function linkStarter(options: LinkStarterOptions): LinkStarter {
   let left = false;

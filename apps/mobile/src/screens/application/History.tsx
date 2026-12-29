@@ -1,11 +1,11 @@
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Card } from "../../parts/Card.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useBeside, useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
+import { useToday } from "../../use.ts";
 import { whenShort } from "../../when.ts";
 import { pastWords } from "./past-words.ts";
 
@@ -48,7 +48,7 @@ function Past({ words, about, when }: PastProps) {
 export function History({ past }: { readonly past: NonNullable<PhoneJob["history"]> }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [now] = useState(() => new Date());
+  const now = useToday();
   const known = past.toReversed().flatMap(({ what, at, about }) => {
     const words = pastWords(t, what);
     if (words === undefined) return [];

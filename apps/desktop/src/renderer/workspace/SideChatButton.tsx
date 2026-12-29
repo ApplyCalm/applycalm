@@ -12,10 +12,10 @@ import { SideChatContext } from "./use-side-chat.ts";
 
 export function SideChatButton({ application }: { readonly application: string }) {
   const { t } = useTranslation();
-  const questions = use(SideChatContext);
+  const { questions, failed } = use(SideChatContext);
   const [{ open, seen }, change] = useKept(sides, application);
-  if (questions === undefined) return null;
-  const mark = open ? undefined : sideMark(questions, seen);
+  if (questions === undefined && !failed) return null;
+  const mark = open || questions === undefined ? undefined : sideMark(questions, seen, failed);
   const names = { working: t("side.openWorking"), new: t("side.openNew") };
   const press = () => {
     if (!open) return change((now) => ({ ...now, open: true }));

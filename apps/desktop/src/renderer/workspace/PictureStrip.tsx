@@ -125,7 +125,10 @@ function Tile({
         name={t("composer.removePicture", { name: picture.name })}
         size="small"
         shape="round"
-        onClick={() => onRemove(picture.key)}
+        // The second click of a double click may be meant for the picture that was here before.
+        onClick={(event) => {
+          if (event.detail <= 1) onRemove(picture.key);
+        }}
         className="absolute end-1 top-1 border border-line bg-raised"
       />
     </>

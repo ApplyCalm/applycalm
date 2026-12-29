@@ -33,6 +33,7 @@ function whyOf(t: TFunction, why: Trouble, control: Control | undefined): string
 interface LiveTabsProps extends ClosingProps {
   readonly state: TabState | undefined;
   readonly onTrouble: () => void;
+  readonly onAnswer: () => void;
 }
 
 const NO_TAB: TabState["tabs"] = [{ id: 0, title: "", address: "", visit: 0 }];
@@ -41,12 +42,13 @@ const NO_TAB: TabState["tabs"] = [{ id: 0, title: "", address: "", visit: 0 }];
  * The tabs: the agent's first, then those its pages opened (ARCHITECTURE §4.5). Once the person
  * closed the first one's page, that tab shows only while it is the one on show.
  */
-export function LiveTabs({ state, onTrouble, closing, control }: LiveTabsProps) {
+export function LiveTabs({ state, onTrouble, onAnswer, closing, control }: LiveTabsProps) {
   const { t } = useTranslation();
   const skipped = state?.emptied === true && state.shown > 0 ? 1 : 0;
   const tabs = (state?.tabs ?? NO_TAB).slice(skipped);
   const on = (state?.shown ?? 0) - skipped;
-  const show = (index: number) => void window.applycalm.showTab(index + skipped).catch(onTrouble);
+  const show = (index: number) =>
+    void window.applycalm.showTab(index + skipped).then(onAnswer, onTrouble);
   return (
     <Tabs
       tabs={tabs.map(({ title, address }) => ({

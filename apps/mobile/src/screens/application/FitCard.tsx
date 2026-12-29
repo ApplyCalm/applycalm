@@ -150,6 +150,7 @@ function Answer({ job: { application }, open, off, fit, picked }: FitProps) {
       {skipping ? (
         <Question
           title={t("job.skip.ask")}
+          off={off}
           help={t("job.skip.help")}
           yes={t("fit.skip")}
           onYes={skip}

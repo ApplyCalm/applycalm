@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StartJobResult } from "../../../src/shared/job.ts";
 import type { StartJob } from "../../../src/shared/shown-agent.ts";
-import { isNewWorkspaceHash, linkStarter } from "../../../src/renderer/workspace/new-start.ts";
+import {
+  isNewIn,
+  isNewWorkspaceHash,
+  linkStarter,
+} from "../../../src/renderer/workspace/new-start.ts";
 
 const CODEX = { provider: "codex", model: null } as const;
 
@@ -132,4 +136,14 @@ void test("the job goes to the AI the page showed, and a changed one is told to 
   const pi = { provider: "pi", model: "openai/sample" } as const;
   assert.equal(await starter.send("Orchard Lane, support", pi), undefined);
   assert.deepEqual([asked, opened], [[CODEX, pi], ["8"]]);
+});
+
+void test("a start in one job search opens nothing over a new application in another", () => {
+  assert.equal(isNewIn("#workspace/new/1", "1"), true);
+  assert.equal(isNewIn("#workspace/new/2", "1"), false);
+  assert.equal(isNewIn("#workspace/new", "1"), false);
+  assert.equal(isNewIn("#workspace/new/1", null), false);
+  assert.equal(isNewIn("", null), true);
+  assert.equal(isNewIn("#workspace/new", null), true);
+  assert.equal(isNewIn("#applications", null), false);
 });
