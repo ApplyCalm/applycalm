@@ -1441,10 +1441,11 @@
     "lookedNoName": "an application with no name yet",
     "problem": "The agent ran into a problem with ApplyCalm.",
     "problemFailed": "One of its tools gave an error when it should have worked.",
-    "problemWrong": "One of its tools gave a wrong answer.",
+    "problemWrong": "One of ApplyCalm's tools told it something that was not right.",
     "problemCannot": "The work needed something its tools can't do.",
     "problemUnclear": "It could not tell what to do from what a tool said.",
-    "problemNext": "ApplyCalm wrote a report of it that holds nothing of this application. Read it, and send it only if you want to.",
+    "problemCalm": "You don't have to do anything.",
+    "problemNext": "If you want to help fix it, you can post ApplyCalm's report on GitHub, where anyone can read it. It says nothing of this application.",
     "problemRead": "Read the report",
     "suggested": "The agent suggested this job and you added it.",
     "suggestedOutside": "An agent outside ApplyCalm suggested this job and you added it.",
@@ -4104,10 +4105,11 @@
     "notCopied": "The report could not be copied. Try again.",
     "failed": "ApplyCalm could not check this report, so GitHub was not opened. Press Copy report, then paste it into a new issue at github.com/ApplyCalm/applycalm.",
     "agent": {
-      "failed": "{{tool}} gave an error when it should have worked",
-      "wrong": "{{tool}} gave a wrong answer",
+      "failed": "{{tool}} gave an error instead of working",
+      "wrong": "{{tool}} told the agent something that was not right",
       "cannot": "The agent needed something {{tool}} can't do",
-      "unclear": "{{tool}} does not tell the agent what to do",
+      "unclear": "The agent can't tell from {{tool}} what to do",
+      "tools": "ApplyCalm's tools",
       "happened": "Tool: {{tool}}\nProblem: {{problem}}\n\nThe AI agent picked these two from fixed lists, and ApplyCalm wrote the text."
     },
     "terms": "bug issue feedback GitHub"

@@ -25,3 +25,9 @@ void test("the agent's report opens as the person left it, and as new once they 
   of("one", draft("One")).set(NO_REPORT);
   assert.equal(of("one", draft("One")).get().title, "One");
 });
+
+void test("a report nobody changed opens in the language of now", () => {
+  const { of } = keptDrafts();
+  of("one", draft("One"));
+  assert.equal(of("one", draft("واحد")).get().title, "واحد");
+});

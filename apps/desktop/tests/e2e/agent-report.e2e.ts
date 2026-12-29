@@ -51,13 +51,21 @@ const PERSON = {
   languages: [],
 };
 const MET = { tool: "ac_browser_snapshot", problem: "wrong_answer" };
+const OTHER = { tool: "other", problem: "cannot" };
 
 const report = (args: object) => ({ name: "ac_problem_report", arguments: args });
 /** The job's first turn, in which the agent tells of a problem, first in words of its own. */
 const calls = () => {
   const usual = firstTurnCalls(FORM);
   const wordy = report({ ...MET, problem: `${JOB.company} would not take ${PERSON.email}` });
-  return [...usual.slice(0, -1), wordy, report(MET), report(MET), ...usual.slice(-1)];
+  return [
+    ...usual.slice(0, -1),
+    wordy,
+    report(MET),
+    report(MET),
+    report(OTHER),
+    ...usual.slice(-1),
+  ];
 };
 
 const linksOf = (userData: string): readonly URL[] => {
@@ -67,7 +75,9 @@ const linksOf = (userData: string): readonly URL[] => {
   return lines.filter((line) => line !== "").map((line) => new URL(line));
 };
 
-const lineOf = (page: Page) => page.locator("[data-part=tool-problem]");
+const linesOf = (page: Page) => page.locator("[data-part=tool-problem]");
+const lineOf = (page: Page, say: Say, key = "feed.problemWrong") =>
+  linesOf(page).filter({ hasText: say(key) });
 const dialogOf = (page: Page, say: Say) =>
   page.getByRole("dialog", { name: say("report.title"), exact: true });
 const field = (page: Page, say: Say, key: string) =>
@@ -77,8 +87,8 @@ const press = (page: Page, say: Say, key: string) =>
     .getByRole("button", { name: say(key), exact: true })
     .click();
 
-async function readReport(page: Page, say: Say): Promise<void> {
-  await lineOf(page)
+async function readReport(page: Page, say: Say, key?: string): Promise<void> {
+  await lineOf(page, say, key)
     .getByRole("button", { name: say("feed.problemRead"), exact: true })
     .click();
   await shown(dialogOf(page, say), { timeout: STEP_MS });
@@ -109,19 +119,20 @@ interface Shown {
   readonly userData: string;
 }
 
-/** One line for the problem, whatever the agent wrote and however often it told of it. */
-async function oneLine({ page, say, name }: Shown): Promise<void> {
-  const line = lineOf(page);
+/** One line for each problem, whatever the agent wrote and however often it told of it. */
+async function oneLineEach({ page, say, name }: Shown): Promise<void> {
+  const line = lineOf(page, say);
   await shown(line);
-  assert.equal(await line.count(), 1);
-  await shown(line.getByText(say("feed.problemWrong")));
-  await hears(page, say("feed.problem"));
+  await shown(lineOf(page, say, "feed.problemCannot"));
+  assert.equal(await linesOf(page).count(), 2);
+  await hears(page, say("feed.problemWrong"));
+  await hears(page, say("feed.problemCalm"));
   const events = (await runsShown(page)).flatMap((run) => run.events);
   assert.deepEqual(
     events.flatMap((event) =>
       event.kind === "toolProblem" ? [{ tool: event.tool, problem: event.problem }] : [],
     ),
-    [MET],
+    [MET, OTHER],
   );
   for (const [size, box] of Object.entries(SIZES)) {
     await setPageSize(page, box);
@@ -129,6 +140,16 @@ async function oneLine({ page, say, name }: Shown): Promise<void> {
     await shown(line);
     await attachmentShot(page, join(shots, `${name}-${size}-line.png`));
   }
+}
+
+/** A problem of no one tool speaks of ApplyCalm's tools, and has a report of its own. */
+async function otherReport({ page, say, name }: Shown): Promise<void> {
+  await readReport(page, say, "feed.problemCannot");
+  const tool = say("report.agent.tools");
+  const title = await field(page, say, "report.titleField").inputValue();
+  assert.equal(title, say("report.agent.cannot", { tool }));
+  await attachmentShot(page, join(shots, `${name}-other-dialog.png`));
+  await closed(page, say);
 }
 
 /** The app's words in the dialog, which come back after Clear, beside the person's own report. */
@@ -195,7 +216,8 @@ for (const [language, appearance] of [
         await closed(page, say);
         await send(page, say, forms.pageUrl("employer"));
         await siteCard(page, say, FORM);
-        await oneLine(now);
+        await oneLineEach(now);
+        await otherReport(now);
         await besideOwn(now);
         await sentByPerson(now);
       } finally {

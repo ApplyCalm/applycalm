@@ -13,6 +13,8 @@ import { type OpenReport, useReport } from "./use-report.ts";
 function Fields({ report }: { readonly report: OpenReport }) {
   const { t } = useTranslation();
   const { draft, details, change } = report;
+  // A field that opens with text shows it all, and keeps its size while the person types.
+  const [rows] = useState(draft.happened === "" ? 2 : 5);
   return (
     <>
       <TextField
@@ -25,7 +27,7 @@ function Fields({ report }: { readonly report: OpenReport }) {
       />
       <TextField
         multiline
-        rows={2}
+        rows={rows}
         label={t("report.happened")}
         defaultValue={draft.happened}
         maxLength={PART_MAX}

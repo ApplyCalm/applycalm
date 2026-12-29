@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 import { NO_REPORT, type ReportDraft } from "./draft.ts";
 
 export function agentReport(t: TFunction, { tool, problem }: ToolProblem): ReportDraft {
-  const about = { tool: tool === "other" ? "ApplyCalm" : tool };
+  const about = { tool: tool === "other" ? t("report.agent.tools") : tool };
   const titles: Record<ProblemKind, string> = {
     failed: t("report.agent.failed", about),
     wrong_answer: t("report.agent.wrong", about),

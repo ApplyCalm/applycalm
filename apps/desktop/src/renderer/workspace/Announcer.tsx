@@ -16,6 +16,7 @@ import { rowWords } from "./call-words.ts";
 import { useFeedFocus } from "./feed-focus.ts";
 import { helperEnd, taskOf } from "./helper-words.ts";
 import { type Heard, newsOf } from "./feed-news.ts";
+import { problemWords } from "./problem-words.ts";
 import { joined, shortened, type Voice, voiceOn } from "./voice.ts";
 
 /** A card that waits: its heading, and the job of one that suggests an application. */
@@ -55,7 +56,8 @@ function useEntryWords() {
     if (item.kind === "cleared") return clearedWords(t, item);
     if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
     if (item.kind === "lookedAt") return lookWords(t, item);
-    if (item.kind === "toolProblem") return t("feed.problem");
+    if (item.kind === "toolProblem")
+      return joined([t("feed.problem"), problemWords(t, item.problem), t("feed.problemCalm")]);
     if (item.kind === "provider") return t("import.providerTitle");
     if (item.kind === "pack") return t("pack.heading");
     if (item.kind === "emailDraft") return t("emailDraft.heading");
