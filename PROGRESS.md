@@ -8,7 +8,7 @@ In work:
 
 - A slider whose number the agent types, as a text field, in place of a key press for each step. A cookie notice that keeps the keyboard then stops it no more, as on the saved form of Teamtailor. Branch `fix/slider-number`. Next: the council, then the merge.
 
-- The findings of the code audit of 29 December, one pull request for each group of bugs. #579 and #583 are merged: files of packs and CVs that no longer matched what the app says of them, answers that went out in an older draft, and found jobs that were lost. Branch `fix/audit-cv-facts`: the dates and words of a CV read from a page or from answers. Next: the merge. After it comes what a site's answer to a form says.
+- The findings of the code audit of 29 December, one pull request for each group of bugs. #579, #583 and #584 are merged: files of packs and CVs that no longer matched what the app says of them, answers that went out in an older draft, found jobs that were lost, and the dates and words of a CV read from a page or from answers. Branch `fix/audit-outcome`: what a site's answer to a form says. Next: the merge. After it comes how the app reads the links of jobs and forms.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 A receipt on a page counts as one only where no question, step or error beside it speaks against it, in any writing: a full-width question mark, "3/10" in another language, a sign-in error and an Urdu sentence that something remains (audit P17 to P20).
 - 2026-12-29 A CV that goes with the last application that used it leaves no copy in an export that holds its file and not its row: the delete's rows and files are one step for an export, as the removal of a CV is (council on #579, second round).
 - 2026-12-29 An export holds a change of a CV's file back only while it copies the database and the CV files, not for its whole length, and a CV removed as it begins leaves no file without its row in the copy (council on #579).
 - 2026-12-29 A phone asks about a form that left after its posting closed too, as the computer does, and an end-to-end test now sends words typed after a late form was ticked through Try again (council on P03 to P08).
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 An upload no longer presses a button that reads "Apply now" and is named "Upload CV" for screen readers only, and gives no CV where the button or the label of the field asks for a photo. Names such as "上传CV" work. The second round of the council found these (Next 1200 and 1201 are new).
 - 2026-12-29 An upload presses a button only when each word of its name is one the lists know for giving a file, so "Upload CV and finish" stays the person's. A field for a photo alone gets no CV, and an upload stops at once when the person takes the tab after the press. The council found all three (Next 1199 is new).
 - 2026-12-29 The agent attaches a CV by a button that only takes a file, on any confirmed site and in 40 languages, as the owner chose. Many pages make their file field only once such a button is pressed. ApplyCalm presses it as it presses Next, takes the field the page opens, has the guard judge it, and puts the file in. A button that also sends stays the person's. The saved German form fills 14 of 14 required fields, up from 13.
-- 2026-12-29 The whole release check passed in one run on this Mac: the Mac and Linux apps started, the Windows one was packed and not opened, and all 259 end-to-end files passed
