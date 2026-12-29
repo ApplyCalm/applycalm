@@ -42,8 +42,8 @@ function Points({ title, points, icon, tone }: PointsProps) {
       <Words weight="strong" heading>
         {title}
       </Words>
-      {points.map((point) => (
-        <OwnSide key={point} of={point}>
+      {points.map((point, at) => (
+        <OwnSide key={`${at} ${point}`} of={point}>
           <Marked size="body" {...{ icon, tone }} text={point} />
         </OwnSide>
       ))}

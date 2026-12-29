@@ -117,13 +117,27 @@ interface ListWays<T extends ListTab, P extends Page> {
   readonly shownOn: (tab: T, on: Pick<Shown<P>, "page" | "title">) => Shown<P>;
 }
 
+interface Opened {
+  readonly address: string;
+  readonly uses: Uses;
+}
+
 /** The tabs looks opened, each for the address of its list, until the person uses one. */
-function openedTabs() {
-  const opened = new Map<number, { readonly address: string; readonly uses: Uses }>();
+function openedTabs(isThere: (id: number) => boolean) {
+  const opened = new Map<number, Opened>();
+  const forgets = (id: number) => {
+    opened.get(id)?.uses.end();
+    opened.delete(id);
+  };
   return {
-    notes: (id: number, address: string, uses: Uses) => {
-      opened.get(id)?.uses.end();
-      opened.set(id, { address, uses });
+    /** Notes the tab `id`, and forgets each that is gone. Those of other profiles stay open. */
+    notes: (id: number, of: Opened) => {
+      for (const one of opened.keys()) if (one === id || !isThere(one)) forgets(one);
+      opened.set(id, of);
+    },
+    closes: async (tab: ListTab, id: number) => {
+      await tab.close(id);
+      forgets(id);
     },
     /** The tab among `ids` that opened `address`, and that nobody used since. */
     unused: (address: string, ids: readonly number[]): number | undefined =>
@@ -138,7 +152,7 @@ const opensLists = <T extends ListTab, P extends Page>(
   { tabs, follow, states, pageOf, uses }: Tabs<T, P>,
   { standsIn, shownOn }: ListWays<T, P>,
 ): FindTabs<P>["openList"] => {
-  const opened = openedTabs();
+  const opened = openedTabs((id) => pageOf(id) !== undefined);
   return async (address, profile, how) => {
     const url = addressToOpen(address);
     if (url === undefined) return undefined;
@@ -177,10 +191,11 @@ const opensLists = <T extends ListTab, P extends Page>(
     if (!opens || page === undefined) return undefined;
     const since = uses(page, url.href);
     const used: Uses = { why: () => pressed ?? since.why(), end: since.end };
-    opened.notes(own, url.href, used);
+    opened.notes(own, { address: url.href, uses: used });
     // The look opened it, nobody used it, and the new one took its place on show.
     const isFree = old !== undefined && opened.unused(url.href, [old]) === old;
-    if (isFree && again === undefined && !staysOn && old !== tab.page.id) await tab.close(old);
+    if (isFree && again === undefined && !staysOn && old !== tab.page.id)
+      await opened.closes(tab, old);
     return {
       page,
       state: () => {
@@ -193,7 +208,7 @@ const opensLists = <T extends ListTab, P extends Page>(
         return name && shownOn(tab, { page, title: name.title });
       },
       closes: async () => {
-        if (isNew(own) && used.why() === undefined && at(own) >= 0) await tab.close(own);
+        if (isNew(own) && used.why() === undefined && at(own) >= 0) await opened.closes(tab, own);
       },
     };
   };

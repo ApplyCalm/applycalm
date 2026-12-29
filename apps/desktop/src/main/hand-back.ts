@@ -38,12 +38,19 @@ export interface HandsBack {
 // The application each page was given back for while its turn waits, as long as it shows. A page
 // the site leads to meanwhile is one the person never saw as they gave the tab back.
 const givenLater = new WeakMap<WebContents, number>();
+/** The pages whose next move is awaited already, as a person may give one back again and again. */
+const awaited = new WeakSet<WebContents>();
 
 /** The person's presses in `page` before Hand back count no more. Its turn may read it later. */
 function givesLater(page: WebContents, application: number): void {
   personHandsBack(page);
   givenLater.set(page, application);
-  page.once("did-navigate", () => givenLater.delete(page));
+  if (awaited.has(page)) return;
+  awaited.add(page);
+  page.once("did-navigate", () => {
+    awaited.delete(page);
+    givenLater.delete(page);
+  });
 }
 
 /** Makes `page` the application's to read if it still shows what the person gave back before. */

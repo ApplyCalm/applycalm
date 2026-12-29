@@ -19,10 +19,15 @@ export function agentTakes(
 ): void {
   const turn = runs.working.get(application);
   if (turn === undefined) return;
-  onTab.set(application, () => {
+  const has = () => {
     const works = runs.working.get(application) === turn && turn.pollUnsafe() === undefined;
     const persons = runs.driven.get(application)?.owner.isPersons() === true;
     return works && !runs.stoppedBy.has(turn) && !persons;
+  };
+  onTab.set(application, has);
+  // The next turn may have the tabs by the time this one is over.
+  turn.addObserver(() => {
+    if (onTab.get(application) === has) onTab.delete(application);
   });
 }
 

@@ -145,7 +145,7 @@ type InHand = ReturnType<typeof inHand>;
 /** The changes to the files, by the import they were made for. */
 function changesOf(hand: InHand, changed: () => void) {
   // A run waits for the files of its import still being read, which another visit may have added.
-  const adding = new WeakMap<CvImport, Promise<unknown>>();
+  const adding = new WeakMap<CvImport, Promise<void>>();
   // The import of each change under way, as one set aside meanwhile keeps none of its files.
   const changing: CvImport[] = [];
 
@@ -155,7 +155,9 @@ function changesOf(hand: InHand, changed: () => void) {
     hand.noneLate();
     hand.backToFiles();
     const edited = Promise.resolve(edit(of));
-    adding.set(of, Promise.allSettled([adding.get(of), edited]));
+    // The run needs no more than the end of each, and what one came to would stay with the import.
+    const over = Promise.allSettled([adding.get(of), edited]).then(() => undefined);
+    adding.set(of, over);
     try {
       return await edited;
     } finally {

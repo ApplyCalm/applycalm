@@ -205,7 +205,7 @@ export function CvSheet({ item, settled, rows }: SheetProps) {
       </div>
       {item.sections.map((section, at) => (
         <section
-          key={section.heading}
+          key={`${at} ${section.heading}`}
           style={rows === undefined ? undefined : { gridRow: 1 + (rows[at] ?? 0) }}
           className="mt-4 min-w-0"
         >
@@ -213,10 +213,11 @@ export function CvSheet({ item, settled, rows }: SheetProps) {
             <Heading text={section.heading} sheet={sheet} />
           </h3>
           <ul className="mt-2 flex flex-col gap-2">
-            {section.lines.map((line) => (
+            {section.lines.map((line, nth) => (
               // A line moved is one removed and one added with the same words, so the change counts.
+              // Lines of no change may read the same, and their place keeps them apart.
               <Line
-                key={`${line.change?.index} ${line.text}`}
+                key={`${line.change?.index ?? `at ${nth}`} ${line.text}`}
                 line={line}
                 settled={settled}
                 sheet={sheet}

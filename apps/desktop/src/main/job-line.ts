@@ -100,16 +100,19 @@ export interface JobLine extends LineCalls {
   readonly forget: (application: number) => void;
 }
 
-/** The person's presses in the pages of each application, counted as each arrives. */
+/** The person's presses in the pages of each application: a mark that each of them changes. */
 function pageUses() {
-  const uses = new Map<number, number>();
-  const of = (application: number) => uses.get(application) ?? 0;
+  const marks = new Map<number, symbol>();
+  const add = (application: number) => void marks.set(application, Symbol("use"));
   return {
-    add: (application: number) => void uses.set(application, of(application) + 1),
+    add,
     unusedSince: (application: number) => {
-      const before = of(application);
-      return () => of(application) === before;
+      if (!marks.has(application)) add(application);
+      const before = marks.get(application);
+      return () => marks.get(application) === before;
     },
+    /** A deleted application has no page any more, so none of them was left alone. */
+    delete: (application: number) => void marks.delete(application),
   };
 }
 
@@ -418,8 +421,8 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         if ((await entries.entry(application)) !== undefined) await entries.drop(application);
       }),
     startNow: (application, asker = THE_PAGE) => {
-      const known = asked.has(application);
-      const alone = entries.aloneSince(application);
+      // Only for one that waits, as a phone can ask for an application there is none of.
+      const alone = asked.has(application) ? entries.aloneSince(application) : undefined;
       const byPhone = asker.phone !== undefined;
       return steps.inTurn(async () => {
         checkStill(asker);
@@ -427,7 +430,7 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         const free = one && !chains.has(application) && kept.room(application);
         const keeps = free && (await keepsPress(workspace, one, byPhone));
         // The person used its page since, so it leaves the line and nothing is said of its tab.
-        if (known && !alone()) return true;
+        if (alone?.() === false) return true;
         if (!one || !keeps) return false;
         const { phone, limit: _yes, ...theirs } = one;
         const { pressed: _phones, ...asks } = asked.get(application) ?? {};
@@ -458,7 +461,7 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
 
 export function jobLine(options: LineOptions): JobLine {
   const entries = lineEntries(options);
-  const { chains, asked, left, takesPage, uses, sends } = entries;
+  const { chains, asked, left, takesPage, uses, sends, unstarted } = entries;
   const turns = lineTurns(options, entries);
   return {
     ...lineCalls(options, entries, turns),
@@ -495,8 +498,8 @@ export function jobLine(options: LineOptions): JobLine {
     },
     unusedSince: uses.unusedSince,
     forget: (application) => {
-      asked.delete(application);
-      left.delete(application);
+      for (const noted of [asked, left, takesPage, uses, sends, unstarted])
+        noted.delete(application);
     },
   };
 }

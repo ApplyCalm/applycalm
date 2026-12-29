@@ -154,8 +154,12 @@ export function CvCard(props: CvProps) {
           <Words>{t("cv.unchanged")}</Words>
         </Outside>
       ) : null}
-      {changes.sections.map((section) => (
-        <Card key={section.heading} title={joined(section.heading.split(PART), language)}>
+      {changes.sections.map((section, at) => (
+        <Card
+          // Two jobs may share a place, a title and dates.
+          key={`${String(at)} ${section.heading}`}
+          title={joined(section.heading.split(PART), language)}
+        >
           {changesUnder(section).map((change) => (
             <CvChange key={change.index} {...all} change={change} />
           ))}

@@ -56,7 +56,13 @@ async function inTurn(application: string, step: () => Promise<void>): Promise<v
   const done = (last.get(application) ?? Promise.resolve()).then(step);
   // A step that fails fails its own caller, and the next one still runs. The settling hears the
   // failure of `done`, so the caller gets another promise, which the page reports if none waits.
-  last.set(application, Promise.allSettled([done]));
+  const settled = async () => {
+    await Promise.allSettled([done]);
+    // With no step after it, nothing has to wait for it.
+    if (last.get(application) === over) last.delete(application);
+  };
+  const over = settled();
+  last.set(application, over);
   await done;
 }
 

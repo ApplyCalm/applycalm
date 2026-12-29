@@ -55,8 +55,8 @@ function Points({ points, good }: { readonly points: readonly Local[]; readonly 
   const language = useLanguage();
   return (
     <ul className="mt-1 flex flex-col gap-1">
-      {points.map((point) => (
-        <li key={point.en} className="flex gap-2 text-body">
+      {points.map((point, at) => (
+        <li key={`${at} ${point.en}`} className="flex gap-2 text-body">
           <Icon
             icon={good ? Plus : Minus}
             className={`mt-1 ${good ? "text-success" : "text-attention"}`}
@@ -72,8 +72,8 @@ function Reasons({ reasons }: { readonly reasons: readonly Local[] }) {
   const language = useLanguage();
   return (
     <ul className="mt-1 flex flex-col gap-1">
-      {reasons.map((reason) => (
-        <li key={reason.en} className="flex gap-2 text-body">
+      {reasons.map((reason, at) => (
+        <li key={`${at} ${reason.en}`} className="flex gap-2 text-body">
           <Icon icon={Check} className="mt-1 text-ink-muted" />
           <AgentLine text={wordsIn(reason, language)} />
         </li>
