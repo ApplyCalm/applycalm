@@ -18,7 +18,7 @@ export interface Reporting {
   /**
    * Opens on `draft`, a report the agent asked for, kept under `name` beside the one the person
    * began themselves, so neither takes the other's place. It opens as they left it, or as new once
-   * they cleared it.
+   * they cleared it or while they changed nothing, so it speaks the language of now.
    */
   readonly startFrom: (name: string, draft: ReportDraft) => void;
   /** `event` is what closed it, so a double click stays off the page under it. */
@@ -39,14 +39,15 @@ function keptDraft(first = NO_REPORT): KeptDraft {
 /** The person's own report, and each the agent asked for by its name. */
 export function keptDrafts() {
   const own = keptDraft();
-  const asked = new Map<string, KeptDraft>();
+  const asked = new Map<string, { readonly first: ReportDraft; readonly kept: KeptDraft }>();
   return {
     own,
     of: (name: string, draft: ReportDraft): KeptDraft => {
       const before = asked.get(name);
-      if (before !== undefined && before.get() !== NO_REPORT) return before;
+      const now = before?.kept.get();
+      if (before !== undefined && now !== before.first && now !== NO_REPORT) return before.kept;
       const kept = keptDraft(draft);
-      asked.set(name, kept);
+      asked.set(name, { first: draft, kept });
       return kept;
     },
   };

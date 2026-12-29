@@ -22,7 +22,7 @@ await i18n.init({
 void test("the report names the tool and the problem, and leaves the rest to the person", () => {
   const report = agentReport(i18n.getFixedT("en"), { tool: "ac_browser_act", problem: "failed" });
   assert.deepEqual(report, {
-    title: "ac_browser_act gave an error when it should have worked",
+    title: "ac_browser_act gave an error instead of working",
     happened:
       "Tool: ac_browser_act\nProblem: failed\n\nThe AI agent picked these two from fixed lists, and ApplyCalm wrote the text.",
     expected: "",
