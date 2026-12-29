@@ -49,11 +49,15 @@ export async function fork(job: Changed, address: PageAddress): Promise<void> {
   if (address.current() === from) address.go(`#workspace/${made}`);
 }
 
-/** Offers to undo the archiving of `job`, and goes back to its Workspace if that was open. */
+/**
+ * Offers to undo the archiving of `job`, and goes back to its Workspace if that was open. The undo
+ * answers `false` once a later change of its status stands.
+ */
 export function offerArchive(job: Changed, address: PageAddress, wasOpen: boolean): void {
   offer(job, "archived", async () => {
     const undone = await window.applycalm.undoArchive(job.id);
     if (undone && wasOpen && address.current() === `#applications/${job.id}`)
       address.go(`#workspace/${job.id}`);
+    return undone;
   });
 }

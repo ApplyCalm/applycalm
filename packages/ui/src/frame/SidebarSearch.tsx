@@ -16,6 +16,8 @@ export interface SidebarSearch {
     readonly name: string;
     /** Undefined while the search runs. */
     readonly rows: readonly QuietRow[] | undefined;
+    /** Said in place of the rows of a search that takes a while. */
+    readonly searching: string | undefined;
     /** Said in place of the rows when the search failed. */
     readonly failed: string | undefined;
     /** Said in place of the rows when nothing matched. */
@@ -54,8 +56,8 @@ interface ResultsProps {
 
 /** One flat list of what the search found, every status in it, in place of Working on. */
 export function SearchResults({ search, openId, onPick, menu }: ResultsProps) {
-  const { name, rows, failed, empty } = search.results;
-  const line = failed ?? (rows?.length === 0 ? empty : undefined);
+  const { name, rows, searching: runs, failed, empty } = search.results;
+  const line = failed ?? runs ?? (rows?.length === 0 ? empty : undefined);
   return (
     <nav aria-label={name} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
       {line === undefined ? null : (

@@ -102,6 +102,31 @@ void test("a later change that is saved ends a failed undo, which would put back
   ]);
 });
 
+void test("a deleted application leaves no failure to try again, and another one keeps its own", async () => {
+  const { save, left } = frame();
+  await save(FIRST, "pinned", failing(1).change);
+  await save(FIRST, "renamed", failing(1).change);
+  await save(SECOND, "renamed", failing(1).change);
+  await save(FIRST, "deleted", failing(1).change);
+  assert.equal(left().length, 4, "a delete that failed leaves all as it was");
+  await save(FIRST, "deleted", failing(0).change);
+  assert.deepEqual(left(), [["2", "renamed", 0]]);
+});
+
+void test("an undo that finds a later change in its place goes without a word", async () => {
+  const { now, save, left } = frame();
+  const answers = { late: false };
+  await save(FIRST, "undone", async () => {
+    if (!answers.late) throw new Error("The disk is full");
+    return false;
+  });
+  await save(FIRST, "renamed", failing(1).change);
+  answers.late = true;
+  await now.failures[0]?.again();
+  assert.deepEqual(left(), [["1", "renamed", 0]]);
+  assert.equal(now.saved, 0, "nothing was saved");
+});
+
 void test("a delete and an archive ask again, and nothing else does", () => {
   assert.deepEqual([asksAgain("deleted"), asksAgain("archived")], ["delete", "archive"]);
   assert.equal(asksAgain("pinned"), undefined);

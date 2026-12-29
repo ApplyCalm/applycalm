@@ -40,6 +40,12 @@ interface Active {
 /** A click's tremble, under which a press is no drag. */
 const TREMBLE = 2;
 
+/** Where the pointer is now, by a move or by its release. */
+function goTo(active: Active, x: number): void {
+  active.x = x;
+  if (Math.abs(x - active.startX) > TREMBLE) active.moved = true;
+}
+
 function flush(active: Active): void {
   const { session, bounds } = active;
   active.raw = session.width + outward(active.startX, active.x, active.rtl);
@@ -134,13 +140,14 @@ function createDrag() {
   const move = (event: PointerEvent<HTMLElement>) => {
     const active = ours(event);
     if (active === undefined) return;
-    active.x = event.clientX;
-    // A release the page never heard, as over another view: the buttons are already up.
+    // A release the page never heard, as over another view: the buttons are already up. A press
+    // that moved nothing before it was none of a drag, wherever the pointer comes back.
     if (event.buttons === 0) {
+      if (active.moved) goTo(active, event.clientX);
       end(true);
       return;
     }
-    if (Math.abs(active.x - active.startX) > TREMBLE) active.moved = true;
+    goTo(active, event.clientX);
     active.frame ??= requestAnimationFrame(() => {
       active.frame = undefined;
       flush(active);
@@ -149,7 +156,7 @@ function createDrag() {
   const release = (event: PointerEvent<HTMLElement>) => {
     const active = ours(event);
     if (active === undefined) return;
-    active.x = event.clientX;
+    goTo(active, event.clientX);
     end(true);
   };
   const lose = (event: PointerEvent<HTMLElement>) => {

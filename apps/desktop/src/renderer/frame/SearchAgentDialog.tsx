@@ -1,8 +1,9 @@
 // The agent a job search's new applications start with, as T3 Code's project settings pick the
 // model for new threads and go back to the default with a reset (T3_FEATURES §8).
 import { Button, Dialog } from "@applycalm/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { Agent } from "../../shared/job.ts";
 import type { SavedSearch } from "../../shared/searches.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { isolated } from "../format.ts";
@@ -16,19 +17,39 @@ interface SearchAgentDialogProps {
   readonly onClose: (event?: Event) => void;
 }
 
-export function SearchAgentDialog({ search, settings, anchor, onClose }: SearchAgentDialogProps) {
-  const { t } = useTranslation();
+/** The two ways to change the agent of `search`, and whether the reset is known to have failed. */
+function useSearchAgent({ id }: SavedSearch) {
   const [failed, setFailed] = useState(false);
-  const name = isolated(search.name);
+  // A failed reset is told until another reset begins or a pick made since is kept.
+  const reset = useRef(0);
   const follow = async () => {
+    reset.current += 1;
+    const mine = reset.current;
     setFailed(false);
     try {
-      await window.applycalm.dropSearchAgent(search.id);
+      await window.applycalm.dropSearchAgent(id);
     } catch (error) {
       console.error(error);
-      setFailed(true);
+      if (reset.current === mine) setFailed(true);
     }
   };
+  const pick = async (change: Partial<Agent>) => {
+    const before = reset.current;
+    const kept = await window.applycalm.pickSearchAgent({ search: id, ...change });
+    if (kept && reset.current === before) {
+      // The person chose another agent, so whether that reset failed no longer matters.
+      reset.current += 1;
+      setFailed(false);
+    }
+    return kept;
+  };
+  return { failed, follow, pick };
+}
+
+export function SearchAgentDialog({ search, settings, anchor, onClose }: SearchAgentDialogProps) {
+  const { t } = useTranslation();
+  const { failed, follow, pick } = useSearchAgent(search);
+  const name = isolated(search.name);
   return (
     <Dialog
       open
@@ -53,7 +74,7 @@ export function SearchAgentDialog({ search, settings, anchor, onClose }: SearchA
           agent={search.agent}
           settings={settings}
           applies={t("searches.agentApplies")}
-          onPick={(change) => window.applycalm.pickSearchAgent({ search: search.id, ...change })}
+          onPick={pick}
         />
       </div>
       <p className="text-small text-ink-muted">

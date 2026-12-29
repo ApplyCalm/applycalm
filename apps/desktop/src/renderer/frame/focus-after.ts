@@ -5,8 +5,13 @@ import type { JobFailure } from "./save-failure.ts";
 function focusAfter({ about, from }: JobFailure): HTMLElement | null {
   if (from instanceof HTMLElement && from !== document.body && from.isConnected) return from;
   const rows = document.querySelector("[data-part=sidebar]");
+  // A job search can have the application's number, and the page Workspace its address. Neither
+  // names a role.
+  const own = ["workspace", "applications"].map(
+    (page) => `a[href="#${page}/${CSS.escape(about.id)}"]:has([data-role])`,
+  );
   return (
-    rows?.querySelector<HTMLElement>(`a[href$="/${CSS.escape(about.id)}"]`) ??
+    rows?.querySelector<HTMLElement>(own.join()) ??
     rows?.querySelector<HTMLElement>('a[aria-current="page"]') ??
     document.querySelector<HTMLElement>("[data-part=sidebar-button]")
   );

@@ -43,7 +43,10 @@ export interface JobFailure {
 /** Changes the failures the frame holds, the one to show at the end. */
 export type SetFailures = (change: (now: readonly JobFailure[]) => readonly JobFailure[]) => void;
 
-/** Makes a change of an application, and keeps it for the notice when it can't be saved. */
+/**
+ * Makes a change of an application, and keeps it for the notice when it can't be saved. A change
+ * that answers `false` found nothing left to do, and says nothing.
+ */
 export type SaveJob = (about: About, what: Change, change: () => Promise<unknown>) => Promise<void>;
 
 /** The change that puts back what another one did, as one of the two is what the person wants. */
@@ -70,13 +73,17 @@ export function savesTo(set: SetFailures, { focused, saved }: Frame): SaveJob {
     const key = `${about.id} ${OPPOSITE[what] ?? what}`;
     const from = focused();
     const others = (now: readonly JobFailure[]) => now.filter((one) => one.key !== key);
-    // An undo that failed before would now put back a state older than this change.
+    // An undo that failed before would now put back a state older than this change, and nothing of
+    // an application that is gone can be tried again.
     const settled = (now: readonly JobFailure[]) =>
-      others(now).filter((one) => one.about.id !== about.id || one.what !== "undone");
-    /** Whether the change was saved. */
+      others(now).filter(
+        (one) => one.about.id !== about.id || (what !== "deleted" && one.what !== "undone"),
+      );
+    /** Whether the change was saved, now that it was made. */
     const tried = async (failed: (now: readonly JobFailure[], one: JobFailure) => JobFailure[]) => {
+      let answer: unknown;
       try {
-        await change();
+        answer = await change();
       } catch (error) {
         // The notice says so. The cause goes to the developer console.
         console.error(error);
@@ -86,8 +93,8 @@ export function savesTo(set: SetFailures, { focused, saved }: Frame): SaveJob {
         });
         return false;
       }
-      set(settled);
-      return true;
+      set(answer === false ? others : settled);
+      return answer !== false;
     };
     const again = async () => {
       set((now) => now.map((one) => (one.key === key ? { ...one, trying: true } : one)));

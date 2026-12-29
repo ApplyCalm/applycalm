@@ -6,6 +6,8 @@ import { latestReads } from "../latest.ts";
 
 type Rows = readonly ListedApplication[];
 const MINUTE = 60_000;
+/** A search that ends before this shows no word of itself. */
+const SLOW = 300;
 
 export interface FrameSearch {
   readonly query: string;
@@ -13,6 +15,8 @@ export interface FrameSearch {
   /** The newest change first. Undefined while the search runs or after a failure. */
   readonly found: { readonly rows: Rows; readonly now: Date } | undefined;
   readonly failed: boolean;
+  /** The search runs for so long that the list says so. */
+  readonly searching: boolean;
 }
 
 type Result =
@@ -32,6 +36,20 @@ async function find(query: string, cached: Rows | undefined): Promise<Result> {
     console.error(error);
     return { query, failed: true };
   }
+}
+
+/** Whether `query` has waited for its answer for a while, where it `waits` for one. */
+function useSlow(query: string, waits: boolean): boolean {
+  const [slow, setSlow] = useState<string>();
+  useEffect(() => {
+    if (!waits) return undefined;
+    const timer = setTimeout(() => setSlow(query), SLOW);
+    return () => {
+      clearTimeout(timer);
+      setSlow(undefined);
+    };
+  }, [query, waits]);
+  return waits && slow === query;
 }
 
 export function useSidebarSearch(): FrameSearch {
@@ -72,5 +90,7 @@ export function useSidebarSearch(): FrameSearch {
     }, MINUTE);
     return () => clearInterval(timer);
   }, [ticking]);
-  return { query, onQuery: setQuery, found, failed: current !== undefined && "failed" in current };
+  const searching = useSlow(trimmed, trimmed !== "" && current === undefined);
+  const failed = current !== undefined && "failed" in current;
+  return { query, onQuery: setQuery, found, failed, searching };
 }

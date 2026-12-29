@@ -82,7 +82,7 @@ function usePicture(application: string): FloatingPicture | null {
 /** Where the person put the view, and what moves it: the pointer on the bar, or the arrow keys. */
 function useMoves(room: Room, size: Size) {
   const [place, setPlace] = useState<Place>(() => keptPlace(localStorage.getItem(PLACE)));
-  const held = useRef<{ x: number; y: number; from: Place }>(undefined);
+  const held = useRef<{ pointer: number; x: number; y: number; from: Place }>(undefined);
   const moveTo = (from: Place, right: number, down: number) => {
     const rtl = document.documentElement.dir === "rtl";
     const next = placeIn(movedBy(from, right, down, rtl), room, size);
@@ -90,6 +90,9 @@ function useMoves(room: Room, size: Size) {
     setPlace(next);
   };
   const now = () => placeIn(place, room, size);
+  const letGo = (event: PointerEvent<HTMLElement>) => {
+    if (held.current?.pointer === event.pointerId) held.current = undefined;
+  };
   return {
     now,
     step: (key: string): boolean => {
@@ -99,21 +102,19 @@ function useMoves(room: Room, size: Size) {
     },
     drag: {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
-        if (event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        held.current = { x: event.clientX, y: event.clientY, from: now() };
+        // One pointer holds the view, so a second finger on the bar takes nothing over.
+        if (event.button !== 0 || held.current !== undefined) return;
+        const { pointerId: pointer, clientX: x, clientY: y } = event;
+        event.currentTarget.setPointerCapture(pointer);
+        held.current = { pointer, x, y, from: now() };
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
         const { current } = held;
-        if (current === undefined) return;
+        if (current?.pointer !== event.pointerId) return;
         moveTo(current.from, event.clientX - current.x, event.clientY - current.y);
       },
-      onPointerUp: () => {
-        held.current = undefined;
-      },
-      onLostPointerCapture: () => {
-        held.current = undefined;
-      },
+      onPointerUp: letGo,
+      onLostPointerCapture: letGo,
     },
   };
 }

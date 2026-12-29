@@ -201,6 +201,31 @@ async function moves({ app, say }: Run, view: Locator): Promise<void> {
   assert.ok(last.x >= 0 && last.y >= 0, "the view left the window");
 }
 
+/** A second finger on the bar takes nothing over from the first, which goes on with the view. */
+async function movesByTouch({ app: { page }, say }: Run, view: Locator): Promise<void> {
+  const grip = view.getByRole("button", { name: say("floating.move") });
+  const [first, held] = [await boxOf(view), await boxOf(grip)];
+  const [x, y] = [held.x + 4, held.y + 4];
+  // The bar goes on from the grip the other way in Arabic. The room for the drag is on one side.
+  const beside = held.x > first.x + first.width / 2 ? -60 : 60;
+  const finger = (id: number, by: number) => ({ id, x: x + by, y });
+  const session = await page.context().newCDPSession(page);
+  const touches = (
+    kind: "touchStart" | "touchMove" | "touchEnd",
+    ...touchPoints: ReturnType<typeof finger>[]
+  ) => session.send("Input.dispatchTouchEvent", { type: kind, touchPoints });
+  try {
+    await touches("touchStart", finger(1, 0));
+    await touches("touchStart", finger(1, 0), finger(2, beside));
+    await touches("touchMove", finger(1, 30), finger(2, beside));
+    await touches("touchMove", finger(1, 50), finger(2, beside + 30));
+    await touches("touchEnd");
+  } finally {
+    await session.detach();
+  }
+  assert.deepEqual([(await boxOf(view)).x, (await boxOf(view)).y], [first.x + 50, first.y]);
+}
+
 /** Pictures of the agent's tab come to the page, which no view shows. */
 async function comesInVain({ app: { page } }: Run, id: string, why: string): Promise<void> {
   await page.evaluate((application) => {
@@ -293,6 +318,7 @@ for (const [language, appearance] of [
       await overEveryPage(run, view);
       await leavesTheWorkspace(run, view);
       await moves(run, view);
+      await movesByTouch(run, view);
       await closes(run, id);
       await turnsOff(run, id);
     } finally {

@@ -1074,6 +1074,7 @@
     "searchLabel": "Search applications",
     "searchPlaceholder": "Search companies, roles, descriptions, and answers",
     "noMatch": "No applications match that search.",
+    "searching": "Searching…",
     "searchFailed": "Search could not be completed. Try again.",
     "pinned": "Pinned",
     "snoozed": "Snoozed",
