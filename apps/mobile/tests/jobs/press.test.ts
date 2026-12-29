@@ -22,6 +22,11 @@ const PRESSES: readonly (readonly [Press, typeof JOB, typeof JOB])[] = [
     { ...JOB, questions: JOB.questions.map((one) => ({ ...one, number: 4 })) },
   ],
   [
+    { name: "moveApplication", input: { application, status: "applied" } },
+    { ...JOB, maybeSent: { site: "jobs.example" } },
+    JOB,
+  ],
+  [
     {
       name: "answerSite",
       input: { application, domain: site.domain, asked: ASKED, confirmed: true },
