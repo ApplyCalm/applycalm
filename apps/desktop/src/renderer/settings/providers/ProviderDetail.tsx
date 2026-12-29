@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { ProviderOverview } from "../../../shared/providers.ts";
-import type { NewerAnswer } from "../../../shared/tool-calls.ts";
 import type { NamedSetup } from "../../../shared/setups.ts";
 import { ColourRow } from "./AccountLookRows.tsx";
 import { NameRow, RemoveSetupRow } from "./AccountRows.tsx";
@@ -30,6 +29,7 @@ import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
+import type { NewerView } from "./use-newer-tools.ts";
 
 /** Which of the provider's setups the page is of, and what the person can change about its look. */
 export interface SetupPlace {
@@ -53,7 +53,7 @@ interface ProviderDetailProps extends PickerAccess {
   /** The model of this setup new applications start with. */
   readonly starts: string | undefined;
   readonly slow?: boolean | undefined;
-  readonly newer?: NewerAnswer | undefined;
+  readonly newer?: NewerView | undefined;
   /** Counts the checks of every tool, each of which asks this one for its models again. */
   readonly generation?: number | undefined;
   readonly refreshing?: boolean;

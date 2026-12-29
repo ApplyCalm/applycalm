@@ -21,7 +21,7 @@ export interface ProviderRow {
   /** The colour the person gave this one, to tell it from the provider's others. */
   readonly colour?: AccountColour | undefined;
   readonly version: string;
-  /** The program behind the row, or null while none is known. */
+  /** The program behind the row, or null until its own check read one. */
   readonly path: string | null;
   readonly status: ProviderStatus;
   /** What the last check said, while a new one of this row runs. */
@@ -126,7 +126,8 @@ export function rowsOf(props: Checked): ProviderRow[] {
     const row = (key: string) => {
       const { view, status, last } = codexState(props, key);
       const now = readBy(view);
-      const path = now?.binaryPath ?? binaryPath;
+      // Another account can run another program than the person's own Codex.
+      const path = now === undefined && key === "codex" ? binaryPath : (now?.binaryPath ?? null);
       return { id, version: now?.version ?? version, path, status, last };
     };
     const colour = accounts.list.length === 0 ? undefined : colourOf(accounts.own);

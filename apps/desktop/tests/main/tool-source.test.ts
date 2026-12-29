@@ -86,13 +86,13 @@ void test("Homebrew's tool is asked for at Homebrew, whose version can be older 
     said(
       tool("codex", "/opt/homebrew/bin/codex", { real: "/opt/homebrew/Caskroom/codex/1.0/codex" }),
     ),
-    ["https://formulae.brew.sh/api/cask/codex.json", "brew upgrade --cask codex"],
+    ["https://formulae.brew.sh/api/cask/codex.json", "/opt/homebrew/bin/brew upgrade --cask codex"],
   );
   const keg =
     "/opt/homebrew/Cellar/opencode/2.1.0/libexec/lib/node_modules/@opencode/cli/bin/opencode";
   assert.deepEqual(said(tool("opencode", "/opt/homebrew/bin/opencode", { real: keg })), [
     "https://formulae.brew.sh/api/formula/opencode.json",
-    "brew upgrade opencode",
+    "/opt/homebrew/bin/brew upgrade opencode",
   ]);
   // A package that Homebrew's own Node installed is npm's.
   const node = "/opt/homebrew/Cellar/node@24/24.1.0/lib/node_modules/@openai/codex/bin/codex.js";

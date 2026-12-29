@@ -8,43 +8,61 @@ interface PagedTool extends ShownTool {
   readonly path: string | null;
 }
 
+/** What the page says of a tool's newest version. "asking" stands for a new try after a failed one. */
+export type NewerView = NewerAnswer | "asking";
+
+/** Whether `view` says that a newer version is out. */
+export const isOut = (view: NewerView | undefined) => typeof view === "object";
+
+interface Turn {
+  readonly round: number | undefined;
+  readonly visible: boolean;
+  /** The tools asked for so far, as each one's own check can end at another time. */
+  readonly asked: Set<string>;
+}
+
+interface Told {
+  readonly newer: NewerAnswer | null;
+  readonly turn: Turn;
+}
+
 const nameOf = ({ tool, version, path }: PagedTool) => `${tool} ${version} ${path ?? ""}`;
 
 /**
- * Asks for each of the `tools` while `on`, and again with each new `round`. An answer is of one
- * version of one program, so an updated tool loses its row at once. The app asks a registry once an hour at most.
+ * Asks for each of the `tools` once while `visible`, and again with each new `round`. An answer is
+ * of one version of one program, so an updated tool loses its row at once.
  */
 export function useNewerTools(
   tools: readonly PagedTool[],
-  on: boolean,
+  visible: boolean,
   round: number | undefined,
-): ReadonlyMap<ToolKey, NewerAnswer> {
-  const [answers, keep] = useState<ReadonlyMap<string, NewerAnswer | null>>(new Map());
-  const wanted = on ? tools.filter(({ version }) => version !== "") : [];
+): ReadonlyMap<ToolKey, NewerView> {
+  const [answers, keep] = useState<ReadonlyMap<string, Told>>(new Map());
+  const wanted = tools.filter(({ version, path }) => version !== "" && path !== null);
   const names = wanted.map(nameOf).join("\n");
-  const request = useMemo(() => ({ names, round }), [names, round]);
-  const askAll = useEffectEvent((kept: (one: PagedTool, newer: NewerAnswer | null) => void) => {
-    for (const one of wanted)
-      void window.applycalm.newerTool({ tool: one.tool, version: one.version }).then(
-        (newer) => kept(one, newer),
-        // Its setup was removed meanwhile, and its row goes too.
-        () => kept(one, null),
-      );
+  const turn = useMemo((): Turn => ({ round, visible, asked: new Set() }), [round, visible]);
+  const askNew = useEffectEvent((now: Turn) => {
+    for (const one of wanted) {
+      const name = nameOf(one);
+      if (now.asked.has(name)) continue;
+      now.asked.add(name);
+      const tell = (newer: NewerAnswer | null) =>
+        keep((before) => new Map(before).set(name, { newer, turn: now }));
+      // Its setup can be removed meanwhile, and its row goes too.
+      window.applycalm
+        .newerTool({ tool: one.tool, version: one.version })
+        .then(tell, () => tell(null));
+    }
   });
   useEffect(() => {
-    if (request.names === "") return undefined;
-    let current = true;
-    askAll((one, newer) => {
-      if (current) keep((before) => new Map(before).set(nameOf(one), newer));
-    });
-    return () => {
-      current = false;
-    };
-  }, [request]);
+    if (turn.visible && names !== "") askNew(turn);
+  }, [turn, names]);
   return new Map(
     wanted.flatMap((one) => {
-      const newer = answers.get(nameOf(one));
-      return newer ? [[one.tool, newer] as const] : [];
+      const told = answers.get(nameOf(one));
+      if (!told?.newer) return [];
+      const again = told.newer === "failed" && told.turn !== turn;
+      return [[one.tool, again ? "asking" : told.newer] as const];
     }),
   );
 }
