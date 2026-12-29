@@ -1,13 +1,22 @@
 // A press on the CVs page that chooses which file goes shows what is saved, the latest press last.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { thenRead } from "../../../src/renderer/cvs/own-file.ts";
+import { readAfter } from "../../../src/renderer/cvs/own-file.ts";
+import { readsAround } from "../../../src/renderer/cvs/cv-reads.ts";
+import { latestReads } from "../../../src/renderer/latest.ts";
 
 void test("a slow read of an older press does not show over the newer one", async () => {
   let saved = "none";
   const reads: (() => void)[] = [];
   const shown: string[] = [];
-  const actions = thenRead(
+  const latest = latestReads<string>((row) => shown.push(row));
+  const readSaved = () => {
+    const row = saved;
+    return new Promise<string>((resolve) => reads.push(() => resolve(row)));
+  };
+  const again = () => latest.read(readSaved);
+  const { during } = readsAround({ drop: () => undefined, read: again, again });
+  const actions = readAfter(
     {
       choose: async (_cv, own) => {
         saved = own ? "own" : "made";
@@ -15,11 +24,7 @@ void test("a slow read of an older press does not show over the newer one", asyn
       add: async () => "added",
       show: async () => undefined,
     },
-    () => {
-      const row = saved;
-      return new Promise<string>((resolve) => reads.push(() => resolve(row)));
-    },
-    (row) => shown.push(row),
+    during,
   );
   const older = actions.choose("1", true);
   await Promise.resolve();

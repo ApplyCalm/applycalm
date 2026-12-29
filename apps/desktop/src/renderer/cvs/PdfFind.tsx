@@ -14,7 +14,7 @@ import type { PDFDocumentProxy } from "@applycalm/resume-engine/pdf-view";
 import { FOCUS, IconButton } from "@applycalm/ui";
 import { year } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { pdfFindHits } from "./pdf-find.ts";
+import { pagesWith } from "./pdf-find.ts";
 
 // The longest phrase the field takes, as the thread's find.
 const LONGEST = 200;
@@ -36,13 +36,12 @@ function useFoundPages(pdf: PDFDocumentProxy, query: string) {
     if (query.trim() === "") return undefined;
     let live = true;
     const search = async (): Promise<void> => {
-      const pages: number[] = [];
-      for (let at = 0; at < pdf.numPages; at++) {
-        const { items } = await (await pdf.getPage(at + 1)).getTextContent();
-        if (!live) return;
-        if (pdfFindHits(textItemsOf(items), query).includes(true)) pages.push(at);
-      }
-      setFound({ query, pages });
+      const textOf = async (page: number) => {
+        const { items } = await (await pdf.getPage(page + 1)).getTextContent();
+        return textItemsOf(items);
+      };
+      const pages = await pagesWith(query, { pages: pdf.numPages, textOf, live: () => live });
+      if (pages !== undefined) setFound({ query, pages });
     };
     const timer = setTimeout(() => {
       search().catch((error: unknown) => {

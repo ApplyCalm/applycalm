@@ -859,6 +859,7 @@
       "failed": "Could not save this. Try again.",
       "found": "Recovered profile",
       "inUse": "These applications still use it:",
+      "wasInUse": "An application was still using this profile, so it was not removed. Nothing uses it now. Try again.",
       "unnamed": "An application with no job yet",
       "nobodys": "A page with no application",
       "freeFirst": "Open each one. Pick another profile under More in the browser, or change its status to Applied or Archived.",

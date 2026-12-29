@@ -1,10 +1,10 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { choicesOf } from "../shared/choices.ts";
-import type { MenuModels, MenuSource } from "../shared/menu-models.ts";
+import type { MenuModels } from "../shared/menu-models.ts";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { ChoicesContext } from "./choices.ts";
-import { defaultModels, entryOf, MenuModelsContext, typedModels } from "./menu-models.ts";
+import { defaultModels, menuChange, MenuModelsContext, typedModels } from "./menu-models.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { searchOfNew } from "./applications/search-route.ts";
@@ -50,6 +50,7 @@ import { HeardLimits } from "./settings/providers/LimitRow.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
 import { providerInRoute } from "./settings/providers/provider-route.ts";
 import { isSettings, sectionInRoute } from "./settings/sections.ts";
+import { type Part, useParts } from "./settings/parts.ts";
 import { SettingsContent } from "./settings/SettingsContent.tsx";
 import { SettingsWindow } from "./settings/SettingsWindow.tsx";
 import { SetupScreen } from "./setup/SetupScreen.tsx";
@@ -92,10 +93,17 @@ interface PageProps {
   readonly setAside: string | undefined;
 }
 
-/** Settings over the page that opened it, which Close goes back to. */
-function LiveSettings({ route, state, setAside, back }: PageProps & { readonly back: string }) {
+interface LiveSettingsProps extends Omit<PageProps, "state"> {
+  readonly stateOf: (part: Part) => SettingsState;
+  /** The page that opened Settings, which Close goes back to. */
+  readonly back: string;
+}
+
+/** Settings over the page that opened it. */
+function LiveSettings({ route, stateOf, setAside, back }: LiveSettingsProps) {
   const { id, rest } = providerInRoute(route);
   const section = sectionInRoute(route);
+  const providers = stateOf("providers");
   return (
     <SettingsWindow
       route={route}
@@ -107,24 +115,24 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
     >
       <SettingsContent
         section={section}
-        state={state}
+        stateOf={stateOf}
         providers={
-          <>
+          <MenuModelsContext value={{ ...use(MenuModelsContext), change: menuChange(providers) }}>
             <HeardLimits>
               <LiveProviders
                 visible={section === "providers"}
-                state={state}
+                state={providers}
                 selected={id}
                 selectedAccount={rest[0]}
               />
             </HeardLimits>
-            <FallbackAgent visible={section === "providers"} state={state} />
-          </>
+            <FallbackAgent visible={section === "providers"} state={providers} />
+          </MenuModelsContext>
         }
         usage={
           <UsagePage
             visible={section === "usage"}
-            settings={state.settings}
+            settings={providers.settings}
             actions={window.applycalm}
           />
         }
@@ -134,7 +142,7 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
         data={<DataSettings actions={window.applycalm} />}
         advanced={
           <AdvancedSettings
-            state={state}
+            stateOf={stateOf}
             visible={section === "advanced"}
             testCollector={window.applycalm.testCollector}
           />
@@ -268,16 +276,13 @@ function useBehind() {
 
 /** What the person chose in Settings, for every part of the page that follows it. */
 function Chosen({ state, children }: { state: SettingsState; readonly children: ReactNode }) {
-  const { settings, saveWith } = state;
+  const { settings } = state;
   const choices = useMemo(() => choicesOf(settings), [settings]);
   const menu = {
     entries: settings.menuModels ?? NO_ENTRIES,
     defaults: useMemo(() => defaultModels(settings), [settings]),
     ...useMemo(() => typedModels(settings), [settings]),
-    change: (source: MenuSource, edit: (entry: MenuModels) => MenuModels) =>
-      saveWith(({ menuModels }) =>
-        window.applycalm.changeSettings({ menuModels: edit(entryOf(menuModels, source)) }),
-      ),
+    change: menuChange(state),
   };
   return (
     <DirectionProvider direction={directionOf(settings.language)}>
@@ -295,7 +300,9 @@ function Chosen({ state, children }: { state: SettingsState; readonly children: 
  * #preview/ (DESIGN.md step 4).
  */
 export function Root({ initial, setAside }: RootProps) {
-  const state = useSettings(initial);
+  // What failed stays known while Settings is closed. The person menu saves what General shows.
+  const stateOf = useParts(useSettings(initial));
+  const state = stateOf("general");
   const [route, setRoute] = useState(currentRoute);
   const { behind, keep, address } = useBehind();
   const [find] = useState(findRequests);
@@ -335,7 +342,12 @@ export function Root({ initial, setAside }: RootProps) {
                 </CoveredContext>
               </CommandDismissed>
               {settings ? (
-                <LiveSettings route={route} state={state} setAside={setAside} back={`#${behind}`} />
+                <LiveSettings
+                  route={route}
+                  stateOf={stateOf}
+                  setAside={setAside}
+                  back={`#${behind}`}
+                />
               ) : (
                 <ReportDialog />
               )}

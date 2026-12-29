@@ -3,6 +3,7 @@
 // the printed forms of Arabic letters a PDF can hold as the letters a person types. The page is
 // read in the order the CV import reads it (pdf-lines.ts).
 import { type PdfPiece, type PdfTextItem, pdfReading } from "@applycalm/resume-engine/pdf-lines";
+import { inTime } from "../pdf-time.ts";
 
 // A typed straight quote finds a curly one. Final sigma folds to σ, as lowercasing a whole page
 // turns a word-final Σ into ς but a lone run's into σ.
@@ -55,4 +56,28 @@ export function pdfFindHits(items: readonly PdfTextItem[], query: string): boole
       if (item >= 0) hits[item] = true;
     }
   return hits;
+}
+
+interface Searched {
+  readonly pages: number;
+  readonly textOf: (page: number) => Promise<readonly PdfTextItem[]>;
+  /** Whether anyone still waits for the answer. */
+  readonly live: () => boolean;
+}
+
+/**
+ * The pages, from 0, that hold `query`, or undefined once nobody waits for them. It fails when one
+ * page takes too long, as PDF.js can read a damaged one without end.
+ */
+export async function pagesWith(
+  query: string,
+  { pages, textOf, live }: Searched,
+): Promise<readonly number[] | undefined> {
+  const found: number[] = [];
+  for (let page = 0; page < pages; page++) {
+    const items = await inTime(textOf(page));
+    if (!live()) return undefined;
+    if (pdfFindHits(items, query).includes(true)) found.push(page);
+  }
+  return found;
 }

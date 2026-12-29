@@ -3,7 +3,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { BackgroundActivity } from "./BackgroundActivity.tsx";
 import { BrowserSettings } from "./BrowserSettings.tsx";
 import { GeneralSettings, SaveFailed } from "./GeneralSettings.tsx";
-import { useParts } from "./parts.ts";
+import type { Part } from "./parts.ts";
 import type { Section } from "./sections.ts";
 import { FollowUpAfter } from "./FollowUpAfter.tsx";
 import { SettleAfter } from "./SettleAfter.tsx";
@@ -12,7 +12,8 @@ import { WhileWorking } from "./WhileWorking.tsx";
 
 interface SettingsContentProps {
   readonly section: Section;
-  readonly state: SettingsState;
+  /** The settings for each part, of which the one whose save failed last says so. */
+  readonly stateOf: (part: Part) => SettingsState;
   /** Providers: the person's own, or the preview's made-up ones. */
   readonly providers: ReactNode;
   /** What each AI used: the person's own counts, or the preview's made-up ones. */
@@ -30,15 +31,14 @@ interface SettingsContentProps {
 }
 
 /** General, which says that a choice was not saved once, where the person made it. */
-function General({ state }: { readonly state: SettingsState }) {
-  const partOf = useParts(state, "rest");
-  const rest = partOf("rest");
+function General({ stateOf }: Pick<SettingsContentProps, "stateOf">) {
+  const rest = stateOf("general");
   return (
     <>
       <GeneralSettings state={rest} />
       <SettleAfter state={rest} />
       <FollowUpAfter state={rest} />
-      <BackgroundActivity state={partOf("background")} />
+      <BackgroundActivity state={stateOf("background")} />
       <WhileWorking state={rest} />
     </>
   );
@@ -46,7 +46,7 @@ function General({ state }: { readonly state: SettingsState }) {
 
 /** The content of every Settings section, of which only the section in the address shows. */
 export function SettingsContent(props: SettingsContentProps) {
-  const { section, state } = props;
+  const { section, stateOf } = props;
   // Each section stays, hidden, under the one that shows, as all did on the one Settings page: a
   // sign-in, an install, a Remove that failed or an export keeps its controls and its word.
   const part = (name: Section, content: ReactNode) => (
@@ -58,12 +58,12 @@ export function SettingsContent(props: SettingsContentProps) {
         "providers",
         <div className="flex flex-col gap-3">
           {props.providers}
-          <SaveFailed state={state} />
+          <SaveFailed state={stateOf("providers")} />
         </div>,
       )}
-      {part("general", <General state={state} />)}
-      {part("shortcuts", <ShortcutsSettings state={state} />)}
-      {part("browser", <BrowserSettings state={state} sites={props.sites} />)}
+      {part("general", <General stateOf={stateOf} />)}
+      {part("shortcuts", <ShortcutsSettings state={stateOf("shortcuts")} />)}
+      {part("browser", <BrowserSettings state={stateOf("browser")} sites={props.sites} />)}
       {part("phones", props.phones)}
       {part("outside", props.outside)}
       {part("data", props.data)}

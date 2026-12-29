@@ -165,9 +165,9 @@ export function OrderList({ label, rows, onOrder, onRemove }: OrderListProps) {
     onRemove === undefined
       ? undefined
       : () => {
-          onRemove(id);
           // The pressed button goes with its row, so the list takes the focus it held.
           list.current?.focus();
+          onRemove(id);
         };
   // Holds the hidden line below in place, which would otherwise make the window scroll.
   return (

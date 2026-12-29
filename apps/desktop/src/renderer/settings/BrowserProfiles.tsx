@@ -24,6 +24,9 @@ const OFF = "aria-disabled:text-line-strong aria-disabled:hover:bg-raised";
 /** The profile whose name a dialog asks for, or a new one. */
 type Naming = BrowserProfile | "new" | undefined;
 
+/** What kept a profile: the applications at work in it, one that is done by now, or a failure. */
+type Keeps = ProfileUse["atWork"] | "over" | "failed";
+
 /** What Remove takes with the profile called `name`, which the person reads before they choose. */
 function RemoveDialog({ name, next, list, removal }: RemoveDialogProps) {
   const { t } = useTranslation();
@@ -58,7 +61,7 @@ function RemoveDialog({ name, next, list, removal }: RemoveDialogProps) {
 function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () => void) {
   const [use, setUse] = useState<ProfileUse>();
   const [open, setOpen] = useState(false);
-  const [kept, setKept] = useState<ProfileUse["atWork"] | "failed">();
+  const [kept, setKept] = useState<Keeps>();
   const read = () => window.applycalm.getProfileUse(profile.id);
   const says = ({ atWork }: ProfileUse) => setKept(atWork.length === 0 ? undefined : atWork);
   const tried = (step: () => Promise<void>) => {
@@ -92,17 +95,20 @@ function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () 
           return answer === "busy" ? undefined : answer;
         });
         // An application came to work in it since the person was asked.
-        if (busy) says(await read());
-        else if (saved) onRemoved();
+        if (busy) {
+          const { atWork } = await read();
+          setKept(atWork.length === 0 ? "over" : atWork);
+        } else if (saved) onRemoved();
         else setKept("failed");
       });
     },
   };
 }
 
-function Kept({ kept }: { readonly kept: ProfileUse["atWork"] | "failed" }) {
+function Kept({ kept }: { readonly kept: Keeps }) {
   const { t } = useTranslation();
   if (kept === "failed") return <Problem>{t("settings.profiles.failed")}</Problem>;
+  if (kept === "over") return <Problem>{t("settings.profiles.wasInUse")}</Problem>;
   return (
     <KeptList
       says={t("settings.profiles.inUse")}

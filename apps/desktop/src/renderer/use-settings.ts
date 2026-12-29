@@ -9,7 +9,8 @@ type Save = (latest: Settings) => Promise<Settings | undefined>;
 export interface SettingsState {
   readonly settings: Settings;
   readonly saveFailed: boolean;
-  readonly choose: (change: SettingsChange) => void;
+  /** Saves a choice, and calls `onFailed` when it was not kept. */
+  readonly choose: (change: SettingsChange, onFailed?: () => void) => void;
   /**
    * Shows the settings `save` answers with, as an account action saves them in the main process,
    * or nothing new when it answers with none. `save` gets the settings every save before it left,
@@ -60,8 +61,10 @@ export function useSettings(initial: Settings): SettingsState {
     return kept;
   }
 
-  const choose = (change: SettingsChange): void =>
-    void saveWith(() => window.applycalm.changeSettings(change));
+  const choose = (change: SettingsChange, onFailed?: () => void): void =>
+    void saveWith(() => window.applycalm.changeSettings(change)).then((kept) =>
+      kept ? undefined : onFailed?.(),
+    );
 
   return { settings, saveFailed, choose, saveWith };
 }
