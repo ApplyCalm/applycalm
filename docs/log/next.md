@@ -1075,3 +1075,4 @@ The numbers from 1164 to 1169 are left for other branches.
 1226. Stop offering an entry to add in the phone's CV form once the CV holds 2,000, as the computer does now (`CvParts.tsx`). The save is refused there.
 1227. Refuse, or split, a CV that grows past 2,000 entries when the answers to the agent's questions are joined to a page that is full already (`joinCv`).
 1228. Keep the mark that a CV page was sent to the AI when that page is dropped, and set it only once the text goes: a question about which provider to use marks the page as sent before anything went.
+1229. Three small points of followed employers. A follow right after a stop may ask for the list twice in a day, as the stop reads when it is due before it deletes the employer (`job-scout.ts`). A follow from an application's page is not among the presses a quit waits for (`under-way.ts`). The hourly rounds of kept postings and of the watched pages drop their failures (`main.ts`, `background.ts`).

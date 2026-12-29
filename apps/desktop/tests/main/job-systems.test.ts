@@ -3,11 +3,26 @@
 // each system documents (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardAt, feedOf, jobAt, jobPage, jobsIn, nameOf } from "../../src/main/job-systems.ts";
+import {
+  type Board,
+  boardAt,
+  feedOf,
+  jobAt,
+  jobPage,
+  jobsIn,
+  nameOf,
+} from "../../src/main/job-systems.ts";
 
 const ORCHARD = { system: "greenhouse", board: "orchardlane" } as const;
 const MILLPOND = { system: "lever", board: "millpond" } as const;
 const KESTREL = { system: "ashby", board: "Kestrel Maps" } as const;
+
+/** The jobs of a feed that is not too long. */
+function readsIn(board: Board, answer: string) {
+  const jobs = jobsIn(board, answer);
+  assert.ok(jobs !== "tooLong");
+  return jobs;
+}
 
 void test("an employer's list, a job and an application form name the employer", () => {
   const named = [
@@ -83,7 +98,7 @@ void test("Greenhouse's jobs keep their number, though the employer shows them o
       greenhouse({ id: 4018, title: " " }),
     ],
   };
-  assert.deepEqual(jobsIn(ORCHARD, JSON.stringify(feed)), [
+  assert.deepEqual(readsIn(ORCHARD, JSON.stringify(feed)), [
     { job: "4011", title: "Garden Planner", place: "Leeds" },
     { job: "4012", title: "Garden Planner", place: "Leeds" },
     { job: "4013", title: "Garden Planner", place: "" },
@@ -105,7 +120,7 @@ void test("Lever's jobs must be on the employer's own page of Lever", () => {
     leverJob("0f3a-3", "https://jobs.lever.co/other/0f3a-3"),
     leverJob("0f3a-4", "javascript:alert(1)"),
   ];
-  assert.deepEqual(jobsIn(MILLPOND, JSON.stringify(feed)), [
+  assert.deepEqual(readsIn(MILLPOND, JSON.stringify(feed)), [
     { job: "0f3a-1", title: "Orchard Keeper", place: "York", words: "Trees" },
   ]);
 });
@@ -127,7 +142,7 @@ void test("Ashby's jobs take their id from their page, and one kept off the list
       ashbyJob("8c1d-3", { location: null }),
     ],
   };
-  assert.deepEqual(jobsIn(KESTREL, JSON.stringify(feed)), [
+  assert.deepEqual(readsIn(KESTREL, JSON.stringify(feed)), [
     { job: "8c1d-1", title: "Map Editor", place: "Remote" },
     { job: "8c1d-3", title: "Map Editor", place: "" },
   ]);
@@ -136,24 +151,24 @@ void test("Ashby's jobs take their id from their page, and one kept off the list
 void test("a title loses what could hide or turn round the words beside it, and a long one is cut", () => {
   const turned = String.fromCodePoint(0x202e);
   const feed = { jobs: [greenhouse({ title: ` Garden${turned}\n\tPlanner ` })] };
-  assert.equal(jobsIn(ORCHARD, JSON.stringify(feed))?.[0]?.title, "Garden Planner");
+  assert.equal(readsIn(ORCHARD, JSON.stringify(feed))?.[0]?.title, "Garden Planner");
   const long = { jobs: [greenhouse({ title: "م".repeat(5000) })] };
-  assert.equal(jobsIn(ORCHARD, JSON.stringify(long))?.[0]?.title.length, 200);
+  assert.equal(readsIn(ORCHARD, JSON.stringify(long))?.[0]?.title.length, 200);
 });
 
 void test("an empty list is a list, and an answer in another shape is none", () => {
-  assert.deepEqual(jobsIn(ORCHARD, '{"jobs":[]}'), []);
-  assert.deepEqual(jobsIn(MILLPOND, "[]"), []);
+  assert.deepEqual(readsIn(ORCHARD, '{"jobs":[]}'), []);
+  assert.deepEqual(readsIn(MILLPOND, "[]"), []);
   // A list whose every job the system hides is empty too.
   const prospects = { jobs: [greenhouse({ internal_job_id: null })] };
-  assert.deepEqual(jobsIn(ORCHARD, JSON.stringify(prospects)), []);
+  assert.deepEqual(readsIn(ORCHARD, JSON.stringify(prospects)), []);
   const unlisted = { jobs: [ashbyJob("8c1d-1", { isListed: false })] };
-  assert.deepEqual(jobsIn(KESTREL, JSON.stringify(unlisted)), []);
+  assert.deepEqual(readsIn(KESTREL, JSON.stringify(unlisted)), []);
   for (const answer of ["", "<!doctype html>", "{}", "[]", '{"jobs":{}}', '{"jobs":[{"id":1}]}'])
-    assert.equal(jobsIn(ORCHARD, answer), undefined, answer);
+    assert.equal(readsIn(ORCHARD, answer), undefined, answer);
   // An employer renamed on Lever: none of the jobs is its own any more.
   const moved = [leverJob("0f3a-1", "https://jobs.lever.co/mill-pond/0f3a-1")];
-  assert.equal(jobsIn(MILLPOND, JSON.stringify(moved)), undefined);
+  assert.equal(readsIn(MILLPOND, JSON.stringify(moved)), undefined);
 });
 
 void test("an employer reads by its board's name until the person has a better one", () => {
@@ -197,7 +212,7 @@ void test("Lever's list gives what a job asks for before what it says of the emp
     descriptionPlain: "Millpond grows\n\nfruit.",
   };
   assert.equal(
-    jobsIn(MILLPOND, JSON.stringify([job]))?.[0]?.words,
+    readsIn(MILLPOND, JSON.stringify([job]))?.[0]?.words,
     "Trees Full-time hybrid GBP 32,000 to 38,000.5 per year salary You have: Two years of pruning A licence & a van Hidden: Millpond grows fruit.",
   );
 });
@@ -212,11 +227,11 @@ void test("an odd field of Lever's or Ashby's job costs it that field alone", ()
     descriptionPlain: "Millpond grows fruit.",
   };
   assert.equal(
-    jobsIn(MILLPOND, JSON.stringify([odd]))?.[0]?.words,
+    readsIn(MILLPOND, JSON.stringify([odd]))?.[0]?.words,
     "Full-time You need: A van Millpond grows fruit.",
   );
   const ashby = ashbyJob("8c1d-1", { team: 7, descriptionPlain: "Edits maps." });
-  assert.equal(jobsIn(KESTREL, JSON.stringify({ jobs: [ashby] }))?.[0]?.words, "Edits maps.");
+  assert.equal(readsIn(KESTREL, JSON.stringify({ jobs: [ashby] }))?.[0]?.words, "Edits maps.");
 });
 
 void test("a long part of a job's words leaves room for what it asks for", () => {
@@ -227,7 +242,7 @@ void test("a long part of a job's words leaves room for what it asks for", () =>
     ],
     descriptionPlain: "Fruit. ".repeat(100_000),
   };
-  const words = jobsIn(MILLPOND, JSON.stringify([long]))?.[0]?.words;
+  const words = readsIn(MILLPOND, JSON.stringify([long]))?.[0]?.words;
   assert.equal(words?.slice(0, 35), "Trees You need: A van Fruit. Fruit.");
   assert.equal(words?.length, 3000);
 });
@@ -241,7 +256,7 @@ void test("Ashby's list gives its description, and an odd one costs the job noth
     }),
     ashbyJob("8c1d-2", { descriptionPlain: 7 }),
   ];
-  const [first, second] = jobsIn(KESTREL, JSON.stringify({ jobs })) ?? [];
+  const [first, second] = readsIn(KESTREL, JSON.stringify({ jobs })) ?? [];
   assert.equal(first?.words?.slice(0, 32), "Full Time On Site Edits maps. Ed");
   assert.equal(first?.words?.length, 3000);
   assert.deepEqual(second, { job: "8c1d-2", title: "Map Editor", place: "Remote" });

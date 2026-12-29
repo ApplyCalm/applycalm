@@ -27,10 +27,9 @@ import { pageAt } from "./posting-request.ts";
 import { standsAt } from "./system-stand-in.ts";
 import type { Workspace } from "./workspace.ts";
 
-// The most of a feed that is read, and the most jobs one may hold. Lever's and Ashby's feeds carry
-// every job's description, so a few hundred jobs take a few million characters.
+// The most of a feed that is read. Lever's and Ashby's feeds carry every job's description, so a few
+// hundred jobs take a few million characters.
 const LONGEST_FEED = 10_000_000;
-export const MOST_JOBS = 2000;
 
 // The scout looks for a list due each hour, so each is asked for about once a day.
 const SWEEP_MS = 60 * 60 * 1000;
@@ -41,6 +40,8 @@ export interface JobScoutOptions {
   readonly start: (address: string, as: StartsAs) => Promise<StartResult>;
   /** Tells the page that the followed employers or their jobs changed. */
   readonly changed: () => void;
+  /** Hears why a round nobody waits for stopped. */
+  readonly failed: (error: unknown) => void;
   /** In a test build, the server of this computer that answers in place of every system. */
   readonly standIn?: string | undefined;
 }
@@ -48,6 +49,8 @@ export interface JobScoutOptions {
 export interface JobScout {
   /** Asks for each list due now, one at a time. */
   readonly sweep: () => Promise<void>;
+  /** The same with nobody to wait for it, so a failure goes to `failed`. */
+  readonly sweepAlone: () => void;
   /** Follows the employer at `address`, or answers false when it is on no system the scout reads. */
   readonly follow: (address: string, words: string) => Promise<boolean>;
   /** Whether the employer of `application` can be followed, or is. */
@@ -87,7 +90,7 @@ async function listAt(board: Board, address: string): Promise<Read> {
   if (answer.page.length > LONGEST_FEED) return { problem: "tooLong" };
   const jobs = jobsIn(board, answer.page);
   if (jobs === undefined) return { problem: "unreadable" };
-  return jobs.length > MOST_JOBS ? { problem: "tooLong" } : { jobs };
+  return jobs === "tooLong" ? { problem: jobs } : { jobs };
 }
 
 /** Asks for each list due now, one after the other, and keeps what each said. */
@@ -107,7 +110,7 @@ async function readDue(
     const { id, system } = employer;
     asked.add(id);
     // If the app cannot record what it asked, this throws and it stops contacting the systems.
-    await workspace(keepAsked(id));
+    if (!(await workspace(keepAsked(id)))) return;
     const list = await listAt(employer, at(employer));
     if ("problem" in list && list.problem === "refused") refused.add(system);
     const kept = await workspace(
@@ -158,7 +161,7 @@ function startsFound(
 }
 
 export function jobScout(options: JobScoutOptions): JobScout {
-  const { workspace, changed } = options;
+  const { workspace, changed, failed } = options;
   const stands = standsAt(options.standIn);
   const employerAt = employerIn(workspace, stands);
   /** The employer an application is with, by its job link or its form. */
@@ -170,14 +173,16 @@ export function jobScout(options: JobScoutOptions): JobScout {
   // more does not ask twice in a day.
   const notBefore = new Map<string, number>();
   const sweep = () => rounds.inTurn(() => readDue(options, at));
+  const sweepAlone = () => void sweep().catch(failed);
   const follow = async (employer: Employer) => {
-    const id = await workspace(followEmployer(employer, notBefore.get(listKey(employer))));
+    const followed = await workspace(followEmployer(employer, notBefore.get(listKey(employer))));
     changed();
-    void sweep();
-    return id;
+    sweepAlone();
+    return followed;
   };
   return {
     sweep,
+    sweepAlone,
     follow: async (address, words) => {
       const board = boardAt(stands.from(address.trim()));
       if (board === undefined) return false;
@@ -196,7 +201,10 @@ export function jobScout(options: JobScoutOptions): JobScout {
       const employer = await employerAt(addresses);
       if (employer === undefined || employer.followed) return undefined;
       const { board } = employer;
-      return follow({ ...board, name: company.trim() || nameOf(board), words: "" });
+      const name = company.trim() || nameOf(board);
+      const { id, isNew } = await follow({ ...board, name, words: "" });
+      // Another press may have followed it since, and then the undo is that one's.
+      return isNew ? id : undefined;
     },
     stop: async (id) => {
       const employer = (await workspace(storedEmployers)).find((each) => each.id === id);
@@ -212,6 +220,6 @@ export function jobScout(options: JobScoutOptions): JobScout {
 
 /** Asks for each list due now, then looks again each hour while the app runs. */
 export function scoutHourly(scout: JobScout): void {
-  void scout.sweep();
-  setInterval(() => void scout.sweep(), SWEEP_MS);
+  scout.sweepAlone();
+  setInterval(scout.sweepAlone, SWEEP_MS);
 }

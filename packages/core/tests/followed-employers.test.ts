@@ -40,17 +40,18 @@ const titles = async (folder: string) =>
 
 /** An employer whose list was read once and held only the planner. */
 async function readOnce(folder: string, employer: Employer = ORCHARD) {
-  const id = await atTime(folder, NOW, followEmployer(employer));
+  const { id } = await atTime(folder, NOW, followEmployer(employer));
   await atTime(folder, NOW, keepJobs(id, [PLANNER]));
   return id;
 }
 
 void test("an employer is followed once, whoever asks twice, and is due at once", () =>
   inFolder(async (folder) => {
-    const id = await atTime(folder, NOW, followEmployer(ORCHARD));
+    const { id } = await atTime(folder, NOW, followEmployer(ORCHARD));
     const again = { ...ORCHARD, board: "OrchardLane", name: "Another name", words: "planner" };
-    assert.equal(await atTime(folder, NOW + HOUR, followEmployer(again)), id);
-    assert.equal(await atTime(folder, NOW + HOUR, followEmployer(ORCHARD)), id);
+    const still = { id, isNew: false };
+    assert.deepEqual(await atTime(folder, NOW + HOUR, followEmployer(again)), still);
+    assert.deepEqual(await atTime(folder, NOW + HOUR, followEmployer(ORCHARD)), still);
     await atTime(folder, NOW, followEmployer(MILLPOND));
     assert.deepEqual(await due(folder, NOW), ["orchardlane", "millpond"]);
     // The page shows the employer followed last first, so the person sees that it was added.
@@ -83,7 +84,7 @@ void test("the jobs of the first read are not new, and those of a later one are,
 
 void test("a first read that finds nothing still makes every later job new", () =>
   inFolder(async (folder) => {
-    const id = await atTime(folder, NOW, followEmployer(ORCHARD));
+    const { id } = await atTime(folder, NOW, followEmployer(ORCHARD));
     await atTime(folder, NOW, keepJobs(id, []));
     await atTime(folder, NOW + DAY, keepJobs(id, [KEEPER]));
     assert.deepEqual(await titles(folder), ["Orchard Keeper"]);

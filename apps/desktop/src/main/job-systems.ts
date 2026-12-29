@@ -217,14 +217,19 @@ function parsed(text: string): unknown {
   }
 }
 
+/** The most jobs a feed may hold. */
+export const MOST_JOBS = 2000;
+
 /**
- * The jobs in what the feed of `board` answered, each once, or undefined when it is no feed: it is
- * in another shape, or holds jobs and none of them can be read or is the employer's own.
+ * The jobs in what the feed of `board` answered, each once, or "tooLong" when it holds too many,
+ * with those its system hides and those that can't be read. Undefined when it is no feed: it is in
+ * another shape, or holds jobs and none of them can be read or is the employer's own.
  */
-export function jobsIn(board: Board, answer: string): readonly FoundJob[] | undefined {
+export function jobsIn(board: Board, answer: string): readonly FoundJob[] | "tooLong" | undefined {
   const { list, read } = SYSTEMS[board.system];
   const all = list(parsed(answer));
   if (all === undefined) return undefined;
+  if (all.length > MOST_JOBS) return "tooLong";
   const told = all.map(read).filter((job) => job !== undefined);
   if (all.length > 0 && told.length === 0) return undefined;
   const open = told.filter((job) => job !== "hidden");

@@ -40,7 +40,7 @@ async function followsBoth(workspace: Workspace) {
     [KESTREL, [EDITOR, TESTER]],
     [ORCHARD, [PLANNER]],
   ] as const) {
-    const id = await workspace(followEmployer(employer));
+    const { id } = await workspace(followEmployer(employer));
     await workspace(keepJobs(id, []));
     await workspace(keepJobs(id, jobs));
     ids.push(String(id));

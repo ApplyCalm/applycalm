@@ -153,24 +153,38 @@ export const employersDue = Effect.gen(function* () {
 });
 
 /**
- * Follows an employer and answers with its id. Its list may be asked for from `dueAt`, or at once.
- * An employer already followed keeps its place and its jobs, and takes the new words if there are any.
+ * Follows an employer, and answers with its id and whether it was followed by this. Its list may be
+ * asked for from `dueAt`, or at once. An employer already followed keeps its place and its jobs, and
+ * takes the new words if there are any.
  */
 export const followEmployer = ({ system, board, name, words }: Employer, dueAt?: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const due = isoAt(dueAt ?? (yield* Clock.currentTimeMillis));
-    const follow = SqlSchema.findOne({
+    const row = { system, board, name, words, due_at: due };
+    const Followed = Schema.Struct({ id: Schema.Int });
+    const adds = SqlSchema.findAll({
       Request: Schema.Void,
-      Result: Schema.Struct({ id: Schema.Int }),
+      Result: Followed,
       execute: () => sql`
-        INSERT INTO followed_employers ${sql.insert({ system, board, name, words, due_at: due })}
-        ON CONFLICT (system, board)
-        DO UPDATE SET words = CASE excluded.words WHEN '' THEN words ELSE excluded.words END
-        RETURNING id
+        INSERT INTO followed_employers ${sql.insert(row)}
+        ON CONFLICT (system, board) DO NOTHING RETURNING id
       `,
     });
-    return (yield* follow()).id;
+    const takesWords = SqlSchema.findOne({
+      Request: Schema.Void,
+      Result: Followed,
+      execute: () => sql`
+        UPDATE followed_employers SET words = CASE ${words} WHEN '' THEN words ELSE ${words} END
+        WHERE system = ${system} AND board = ${board} RETURNING id
+      `,
+    });
+    const following = Effect.gen(function* () {
+      const [added] = yield* adds();
+      if (added !== undefined) return { id: added.id, isNew: true };
+      return { id: (yield* takesWords()).id, isNew: false };
+    });
+    return yield* sql.withTransaction(following);
   });
 
 const followed = (id: number) =>
@@ -202,13 +216,16 @@ export const stopFollowing = (id: number) =>
 
 /**
  * Counts the list of employer `id` as asked for now. The caller does this before the request goes
- * out, so an app that quits in the middle does not ask twice in a day.
+ * out, so an app that quits in the middle does not ask twice in a day. False means the person has
+ * stopped following it.
  */
 export const keepAsked = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const due = isoAt((yield* Clock.currentTimeMillis) + DAY);
-    yield* sql`UPDATE followed_employers SET due_at = ${due} WHERE id = ${id}`;
+    const rows = yield* sql`
+      UPDATE followed_employers SET due_at = ${due} WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
   });
 
 /**
