@@ -139,6 +139,10 @@ void test("a choice in a drawn list on the label of a native one is allowed, and
     verdictOf(choice, { ...drawn, over: { ...alone, ...over, autocomplete: "bday-year" } }),
     "refuse:sensitive_field",
   );
+  const saysYear: Element = { ...alone, ...over, hidden: true, written: ["Year of birth"] };
+  assert.equal(verdictOf(choice, { ...drawn, over: saysYear }), "refuse:sensitive_field");
+  const kept: Element = { ...saysYear, written: "unread" };
+  assert.equal(verdictOf(choice, { ...drawn, over: kept }), "refuse:sensitive_field");
   assert.equal(verdictOf(choice, { ...drawn, name: "Month of birth" }), "refuse:sensitive_field");
   assert.equal(verdictOf(choice, { ...drawn, role: "switch" }), "refuse:drawn_list");
   const type: Act = { kind: "type", ref: "e6", text: "Grafting" };

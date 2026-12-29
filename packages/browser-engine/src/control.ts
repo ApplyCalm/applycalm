@@ -276,12 +276,15 @@ function hasInteractiveDescendant(node: unknown): boolean {
 
 const TICKED_ROLES = new Set("checkbox radio switch menuitemcheckbox menuitemradio".split(" "));
 
-/** The native list in whose label `element` stands, read as the guard reads any, if there is one. */
+/**
+ * The native list in whose label `element` stands, if there is one. It is read by the name of what
+ * the page draws over it, so it counts as hidden, and the guard judges its own words as names too.
+ */
 async function drawnOver(element: ElementHandle, seen: Seen): Promise<Pick<Control, "over">> {
   const list = await listOnLabel(element);
   if (list === null) return {};
   try {
-    return { over: await controlOf(list, { ...seen, role: "combobox" }) };
+    return { over: { ...(await controlOf(list, { ...seen, role: "combobox" })), hidden: true } };
   } finally {
     await list.dispose();
   }
@@ -307,6 +310,8 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
   // A button of a choice's role is pressed as any other, an input too.
   const isButton =
     seen.role === "button" || tag.toLowerCase() === "button" || type?.toLowerCase() === "button";
+  // A native list is drawn over no other, and would be found in its own label again without end.
+  const isList = tag.toLowerCase() === "select";
   const checkClickTree = !baseElsewhere && !isFileInput && isButton;
   // A tick is a click too, which a button, a link, a summary or a label around the box hears.
   const ticks = !baseElsewhere && !isButton && TICKED_ROLES.has(seen.role);
@@ -323,7 +328,7 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     tag,
     inForm,
     actsElsewhere: baseElsewhere || clickInterferes,
-    ...(baseElsewhere ? await drawnOver(element, seen) : {}),
+    ...(baseElsewhere && !isList ? await drawnOver(element, seen) : {}),
     written,
     ...(await answerOf(element, seen)),
     ...((await opensList(element, seen.role)) ? { opensList: true } : {}),

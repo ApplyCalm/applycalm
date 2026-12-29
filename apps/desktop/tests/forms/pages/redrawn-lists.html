@@ -79,6 +79,61 @@
           </span>
           <select autocomplete="bday-year" hidden></select>
         </label>
+        <!-- The native list says so in its own name alone. -->
+        <label class="field">
+          <span id="season-name">Season</span>
+          <span
+            id="season"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="season-name"
+            aria-owns="season-list"
+            >Choose</span
+          >
+          <span id="season-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">1992</span>
+            <span role="option">1993</span>
+          </span>
+          <select aria-label="Year of birth" hidden></select>
+        </label>
+        <!-- In the labels of two native lists, of which the inner one is private. -->
+        <label class="field"
+          ><select hidden></select
+          ><label for="bed-native">
+            <span id="bed-name">Bed</span>
+            <span
+              id="bed"
+              role="combobox"
+              tabindex="0"
+              aria-labelledby="bed-name"
+              aria-owns="bed-list"
+              >Choose</span
+            >
+            <span id="bed-list" role="listbox" hidden>
+              <span role="option">Choose</span>
+              <span role="option">1994</span>
+              <span role="option">1995</span>
+            </span>
+            <select id="bed-native" autocomplete="bday-year" hidden></select> </label
+        ></label>
+        <!-- It is a button once it has the focus. -->
+        <div class="field">
+          <span id="gate-name">Gate</span>
+          <div id="gate" role="combobox" tabindex="0" aria-labelledby="gate-name">Choose</div>
+        </div>
+        <!-- Its field stands in a part of its own, inside what the page made a button of. -->
+        <div id="shed" role="button"></div>
+        <!-- A native list where the page lets a person write. -->
+        <div contenteditable="true">
+          <label
+            >Crop
+            <select id="crop">
+              <option>Choose</option>
+              <option>Pears</option>
+            </select></label
+          >
+        </div>
         <!-- Alt and the arrow open it, and it asks its site for its options then. -->
         <div class="field">
           <span id="soil-name">Soil</span>
@@ -104,7 +159,7 @@
       const kept = { typed: [], closed: {}, pressed: [] };
 
       // Any arrow key picks the next option, and only the space opens the list.
-      for (const id of ["level", "course", "pledge", "year"]) {
+      for (const id of ["level", "course", "pledge", "year", "season", "bed"]) {
         const field = byId(id);
         const list = byId(`${id}-list`);
         // It fades for a moment as it closes, and still shows meanwhile.
@@ -140,6 +195,19 @@
       for (const id of ["course-native", "agree"])
         byId(id).addEventListener("click", () => kept.pressed.push(id));
 
+      const gate = byId("gate");
+      gate.addEventListener("focus", () => gate.setAttribute("role", "button"));
+      gate.addEventListener("keydown", ({ key }) => {
+        if (key === " ") kept.pressed.push("gate");
+      });
+
+      const shed = byId("shed");
+      shed.attachShadow({ mode: "open" }).innerHTML =
+        '<div role="combobox" tabindex="0" aria-label="Shed">Choose</div>';
+      shed.addEventListener("keydown", ({ key }) => {
+        if (key === " ") kept.pressed.push("shed");
+      });
+
       byId("soil").addEventListener("keydown", ({ key, altKey }) => {
         const list = byId("soil-list");
         if (key === "Escape") list.hidden = true;
@@ -161,11 +229,12 @@
       window.kept = () => ({
         ...kept,
         ...Object.fromEntries(
-          ["level", "course", "pledge", "year", "soil", "motto"].map((id) => [
+          ["level", "course", "pledge", "year", "season", "bed", "soil", "motto"].map((id) => [
             id,
             byId(id).textContent.trim(),
           ]),
         ),
+        crop: byId("crop").value,
         agreed: byId("agree").checked,
       });
     </script>

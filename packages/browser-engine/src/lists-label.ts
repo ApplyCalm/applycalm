@@ -3,10 +3,18 @@
 import type { ElementHandle } from "playwright-core";
 import { type Kit, kitOnPage } from "./written.ts";
 
-/** The <select> each label around `node` is of, or null when one is not, or a press reaches more. */
-function listOnLabelOf(node: unknown, { call, state }: Kit): unknown {
-  const pressed =
-    'button, a, area, summary, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i]';
+/** What a press goes to, or a key, from any part inside it. */
+export const PRESSED =
+  'button, a, area, summary, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i]';
+
+/** What a walk up from a part of the page is told: its readings, and what a press goes to. */
+export interface WalkUp {
+  readonly kit: Kit;
+  readonly pressed: string;
+}
+
+/** The one <select> of every label around `node`, or null with none or when a press reaches more. */
+function listOnLabelOf(node: unknown, { kit: { call, state }, pressed }: WalkUp): unknown {
   const isHtml = (one: unknown, name: string) =>
     call("Element", "localName", one) === name &&
     call("Element", "namespaceURI", one) === "http://www.w3.org/1999/xhtml";
@@ -19,8 +27,9 @@ function listOnLabelOf(node: unknown, { call, state }: Kit): unknown {
   for (let steps = 0; at !== null && at !== undefined; steps += 1) {
     if (steps > 1000 || call("Element", "matches", at, pressed) !== false) return null;
     if (isHtml(at, "label")) {
-      list = call("HTMLLabelElement", "control", at);
-      if (!isHtml(list, "select")) return null;
+      const control = call("HTMLLabelElement", "control", at);
+      if (!isHtml(control, "select") || (list !== null && list !== control)) return null;
+      list = control;
     }
     at = call("Element", "assignedSlot", at) ?? call("Node", "parentElement", at) ?? hostOf(at);
   }
@@ -34,7 +43,7 @@ function listOnLabelOf(node: unknown, { call, state }: Kit): unknown {
 export async function listOnLabel(element: ElementHandle): Promise<ElementHandle | null> {
   const kit = await element.evaluateHandle(kitOnPage);
   try {
-    const found = await element.evaluateHandle(listOnLabelOf, kit);
+    const found = await element.evaluateHandle(listOnLabelOf, { kit, pressed: PRESSED });
     const list = found.asElement();
     if (list === null) await found.dispose();
     return list;
