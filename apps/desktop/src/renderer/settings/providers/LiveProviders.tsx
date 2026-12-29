@@ -402,13 +402,10 @@ export function useLiveProviders({
 /** Settings' Providers, which alone asks whether newer versions of the tools are out. */
 function CheckedProviders(props: LiveProvidersProps) {
   const live = useLiveProviders(props);
-  const tools = rowsOf(live).map((row) => ({
-    tool: rowKey(row),
-    version: row.version,
-    path: row.path,
-  }));
-  const on = props.visible && choicesOf(props.state.settings).toolVersions;
-  return <ProvidersSection {...live} newer={useNewerTools(tools, on, live.generation)} />;
+  const rows = choicesOf(props.state.settings).toolVersions ? rowsOf(live) : [];
+  const tools = rows.map((row) => ({ tool: rowKey(row), version: row.version, path: row.path }));
+  const newer = useNewerTools(tools, props.visible, live.generation);
+  return <ProvidersSection {...live} newer={newer} />;
 }
 
 /** A saved Codex model starts the checks again from nothing, since it changes what Codex answers. */

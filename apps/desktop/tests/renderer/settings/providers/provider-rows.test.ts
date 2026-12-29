@@ -121,6 +121,25 @@ void test("the header counts an added account's check, and a tool's on a return 
   assert.equal(headerState(rowsOf(returned)), "updating");
 });
 
+void test("an account names a program only once its own check read one", () => {
+  const read = { providers: [tool("codex")], checkedAt: NOW };
+  const paths = (view: "loading" | "failed" | CodexOverview) => {
+    const list = [{ id: WORK, name: "Work" }];
+    const accounts = { list, inUse: null, views: { [WORK]: view }, own: undefined };
+    const props = checking([], {
+      read,
+      codex: "loading",
+      accounts: { ...accounts, holder: undefined },
+    });
+    return Object.fromEntries(rowsOf(props).map((row) => [rowKey(row), row.path]));
+  };
+  assert.equal(paths("loading")[WORK], null);
+  assert.equal(paths("failed")[WORK], null);
+  assert.equal(paths({ ...codex, binaryPath: null })[WORK], null);
+  assert.equal(paths({ ...codex, binaryPath: "/made/up/work" })[WORK], "/made/up/work");
+  assert.equal(paths("loading")["codex"], "/made/up/codex");
+});
+
 void test("the header's time is that of the newest answer", () => {
   const read = { providers: [tool("grok")], checkedAt: NOW };
   assert.equal(newestCheck(checking([]))?.toISOString(), undefined);

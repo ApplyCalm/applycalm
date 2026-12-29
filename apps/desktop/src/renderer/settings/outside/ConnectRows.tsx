@@ -84,12 +84,19 @@ export function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyPro
   return { button, failed };
 }
 
+interface CodeProps {
+  readonly children: string;
+  readonly part: string;
+  /** One command, which reads from the left even where it begins with an Arabic name. */
+  readonly command?: boolean;
+}
+
 /** What an agent takes, which starts at the left in both languages. Arabic lines read from the right. */
-export const Code = ({ children, part }: { readonly children: string; readonly part: string }) => (
+export const Code = ({ children, part, command = false }: CodeProps) => (
   <p
     dir="ltr"
     data-part={part}
-    className="rounded-control bg-sunken px-3 py-2 text-small wrap-anywhere whitespace-pre-wrap select-all [unicode-bidi:plaintext]"
+    className={`rounded-control bg-sunken px-3 py-2 text-small wrap-anywhere whitespace-pre-wrap select-all ${command ? "" : "[unicode-bidi:plaintext]"}`}
   >
     {children}
   </p>

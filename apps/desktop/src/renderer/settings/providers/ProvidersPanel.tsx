@@ -4,12 +4,12 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import type { ToolKey } from "../../../shared/providers.ts";
-import type { NewerAnswer } from "../../../shared/tool-calls.ts";
 import { ColourDot } from "../../account-colour.tsx";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { placeOf, type ProviderRow, rowKey } from "./provider-rows.ts";
 import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./provider-words.ts";
 import { newsAfter, NO_NEWS } from "./row-news.ts";
+import { isOut, type NewerView } from "./use-newer-tools.ts";
 
 // The rows run to the card's edge, which clips a ring drawn outside them.
 const RING = "outline-link focus-visible:outline-2 focus-visible:-outline-offset-2";
@@ -48,8 +48,6 @@ const nameOf = (t: TFunction, { id, account }: ProviderRow) =>
   account === undefined
     ? providerName(t, id)
     : t("settings.providers.accountTitle", { provider: providerName(t, id), name: account.name });
-
-const isOut = (answer: NewerAnswer | undefined) => answer !== undefined && answer !== "failed";
 
 interface RowProps extends Pick<StatusProps, "slow"> {
   readonly row: ProviderRow;
@@ -92,8 +90,8 @@ function Row({ row, selected, slow, behind }: RowProps) {
   );
 }
 
-/** Tells a screen reader of the rows whose status a check changed, and of those with an update. */
-function News({ rows, newer }: Pick<ProvidersPanelProps, "rows" | "newer">) {
+/** Tells a screen reader of the rows whose status a check changed, and of no other. */
+function News({ rows }: Pick<ProvidersPanelProps, "rows">) {
   const { t } = useTranslation();
   const [news, tell] = useState(NO_NEWS);
   const next = newsAfter(
@@ -101,17 +99,8 @@ function News({ rows, newer }: Pick<ProvidersPanelProps, "rows" | "newer">) {
     rows.map((row) => ({ key: rowKey(row), status: row.status, last: row.last })),
   );
   if (next !== news) tell(next);
-  const behind = rows.filter((row) => isOut(newer?.get(rowKey(row))));
   return (
     <div role="status" data-part="row-news" className="sr-only">
-      {behind.map((row) => (
-        <p key={`${rowKey(row)} behind`}>
-          {t("settings.providers.changed", {
-            name: nameOf(t, row),
-            status: t("settings.providers.updateRow"),
-          })}
-        </p>
-      ))}
       {rows.map((row) => {
         const status = news.changed.get(rowKey(row));
         return status === undefined ? null : (
@@ -127,12 +116,34 @@ function News({ rows, newer }: Pick<ProvidersPanelProps, "rows" | "newer">) {
   );
 }
 
+/** Tells a screen reader of each update, and of each check for one that failed, as it comes. */
+function UpdateNews({ rows, newer }: Pick<ProvidersPanelProps, "rows" | "newer">) {
+  const { t } = useTranslation();
+  return (
+    // Only the new line is read, not the others again.
+    <div role="status" aria-atomic="false" data-part="update-news" className="sr-only">
+      {rows.map((row) => {
+        const view = newer?.get(rowKey(row));
+        if (view === undefined || view === "asking") return null;
+        const status = isOut(view)
+          ? t("settings.providers.updateRow")
+          : t("settings.providers.updateFailed");
+        return (
+          <p key={rowKey(row)}>
+            {t("settings.providers.changed", { name: nameOf(t, row), status })}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
   /** The keys of the rows that show an old answer and have waited over a second for a new one. */
   readonly slow: ReadonlySet<string>;
   /** The newer versions that are out, or that the check of one failed, by the row's key. */
-  readonly newer?: ReadonlyMap<ToolKey, NewerAnswer> | undefined;
+  readonly newer?: ReadonlyMap<ToolKey, NewerView> | undefined;
   /** The key of the row whose settings show. */
   readonly selected: string;
   /** That a check runs, or how long ago the last one was, or undefined when none answered. */
@@ -229,7 +240,8 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
             </li>
           ))}
         </ul>
-        <News rows={props.rows} newer={props.newer} />
+        <News rows={props.rows} />
+        <UpdateNews rows={props.rows} newer={props.newer} />
         <div ref={detail} data-part="provider-detail" className="flex min-w-0 flex-1 flex-col">
           {props.children}
         </div>
