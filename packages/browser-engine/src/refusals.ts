@@ -1,6 +1,7 @@
 // Why an act (act.ts) stopped, for reasons past the guard's own (ARCHITECTURE §4.4).
 import type { Element } from "./guard/act.ts";
 import type { OptionAt } from "./options.ts";
+import type { SliderNumbers } from "./slider.ts";
 
 /** What an act is about to change: the element as the page shows it now, and its frame's address. */
 export interface ActAt {
@@ -23,7 +24,7 @@ export type YesRefusal = "waits_for_yes" | "not_allowed" | "no_yes_came" | "chan
  * regular file. `no_such_option`: the <select> has no option of that value or label.
  * `answer_not_kept`: a button or an option was pressed, and the page does not show it as the answer.
  * `focus_taken`: the page moved the focus on from the element, as a notice does until it is answered.
- * `read_only`: the box takes no typing, also once it has the focus, as one that a calendar fills.
+ * `read_only`: the box takes no typing, also once it has the focus, and no day was picked for it.
  * `only_suggests`: the field takes any text, and the browser only suggests some, so nothing is chosen.
  */
 export type EngineRefusal =
@@ -37,3 +38,10 @@ export type EngineRefusal =
   | "focus_taken"
   | "read_only"
   | "only_suggests";
+
+/** A refusal that tells the agent which numbers the page takes. */
+export type NumbersRefusal =
+  /** The numbers of a slider that cannot show the one the agent typed. */
+  | ({ readonly refused: "not_on_slider" } & SliderNumbers)
+  /** The year at which the calendar of a box that takes no typing opened (calendar.ts). */
+  | { readonly refused: "read_only"; readonly shownYear: number };

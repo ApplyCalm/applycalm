@@ -38,38 +38,53 @@ export const leavesFirst = (act: Act, control: Control): boolean =>
       : !(act.kind === "select" && opensDrawnList(control));
 
 /** An act, what the guard reads of its element, and which steps of its own it took already. */
-interface Stepping {
+interface Stepping<R> {
   readonly act: Act;
   readonly control: Control;
   readonly left?: boolean;
   readonly opened?: boolean;
+  /** Asks the guard again about a box that has the focus now, and gives what stops the act. */
+  readonly judge: () => Promise<R | undefined>;
 }
 
+/** What an act answers that ends with such a step, where `R` is what the guard stopped it with. */
+type Ends<R> =
+  | R
+  | { readonly acted: true }
+  | { readonly refused: Exclude<Opened<R>, "ready" | "picked" | object> }
+  | Extract<Opened<R>, { readonly refused: "read_only" }>;
+
 /** The step an act took, or why the act ends with it. */
-type Stepped =
-  | { readonly left: true }
-  | { readonly opened: true }
-  | { readonly refused: Exclude<Opened, "ready"> };
+type Stepped<R> = { readonly left: true } | { readonly opened: true } | { readonly ends: Ends<R> };
 
 /**
  * Takes the next step before an act on `element`, which leaves the field typed in last or goes to a
- * read-only box, as that may open then. After a step the act starts again from its first check. Gives
- * nothing when no step is left. The page may send as a field is left, so the person's yes comes first.
+ * read-only box, as that may open then. After a step the act starts again from its first check, or
+ * ends with it, as once a day is picked in the box's calendar. Gives nothing when no step is left.
+ * The page may send as a field is left, so the person's yes comes first.
  */
-export async function stepsFirst(
+export async function stepsFirst<R extends object>(
   element: ElementHandle,
-  { act, control, left, opened }: Stepping,
+  { act, control, left, opened, judge }: Stepping<R>,
   working: Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents },
-): Promise<Stepped | undefined> {
+): Promise<Stepped<R> | undefined> {
   const text =
     act.kind === "type" && opened !== true && (await readOnly(element)) ? act.text : null;
   if (left !== true && (text !== null || leavesFirst(act, control))) {
     const last = await leaveLast(working, element, text !== null);
     // What the page then sent waits for the person, and so does the act.
-    if (last === "stopped") return { refused: "answer_not_kept" };
+    if (last === "stopped") return { ends: { refused: "answer_not_kept" } };
     if (last === "goesOn") return { left: true };
   }
   if (text === null) return undefined;
-  const came = await openBox(element, { text, list: opensDrawnList(control) }, working);
-  return came === "ready" ? { opened: true } : { refused: came };
+  const came = await openBox(element, { text, list: opensDrawnList(control), judge }, working);
+  if (came === "ready") return { opened: true };
+  if (typeof came === "object" && "stopped" in came) {
+    const { stopped } = came;
+    // The words of a calendar in the label of its box change its name, and the box takes no typing.
+    const renamed = "refused" in stopped && stopped.refused === "unknown_element";
+    return { ends: renamed ? { refused: "read_only" } : stopped };
+  }
+  if (typeof came === "object") return { ends: came };
+  return { ends: came === "picked" ? { acted: true } : { refused: came } };
 }

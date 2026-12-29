@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+    <style>
+      .days {
+        display: grid;
+        grid-template-columns: repeat(7, 2em);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <form method="post" action="/applications" id="fields"></form>
+    </main>
+    <script>
+      const form = document.getElementById("fields");
+      const kept = {};
+      // The calendars that stand open though they close as the focus leaves them.
+      const open = new Set();
+      const two = (number) => String(number).padStart(2, "0");
+      const persian = (number) => String(number).replace(/\d/g, (one) => "۰۱۲۳۴۵۶۷۸۹"[one]);
+      const make = (tag, text = "", on = {}) => {
+        const one = document.createElement(tag);
+        one.textContent = text;
+        for (const [kind, hears] of Object.entries(on)) one.addEventListener(kind, hears);
+        return one;
+      };
+      const choice = (entries, chosen, change) => {
+        const list = make("select", "", { change: ({ target }) => change(Number(target.value)) });
+        for (const [value, words] of entries) list.append(new Option(words, value));
+        list.value = String(chosen);
+        return list;
+      };
+      const MONTHS =
+        "January February March April May June July August September October November December";
+      const years = (from, to) =>
+        Array.from({ length: to - from + 1 }, (_, at) => [from + at, persian(from + at)]);
+
+      /**
+       * A read-only box whose calendar `draws(calendar, at, pick)` anew each time it changes. One that
+       * is `shared` serves several boxes and stays open as its box is left. One that `stays` does so
+       * too, and the focus draws it anew only when it is shut.
+       */
+      const box = (id, label, at, draws, { writes, shared, stays, ...hears }) => {
+        const { picked = () => {}, opened = () => {} } = hears;
+        const field = make("label", `${label} `);
+        const input = make("input");
+        input.id = input.name = id;
+        input.readOnly = true;
+        field.append(input);
+        const calendar = shared ?? make("div");
+        calendar.hidden = true;
+        let drawing = false;
+        const leaves = ({ relatedTarget }) => {
+          if (
+            shared ||
+            stays ||
+            drawing ||
+            calendar.contains(relatedTarget) ||
+            relatedTarget === input
+          )
+            return;
+          calendar.hidden = true;
+          open.delete(id);
+        };
+        input.addEventListener("focusout", leaves);
+        calendar.addEventListener("focusout", leaves);
+        form.append(field, calendar);
+        const pick = (day) => {
+          input.value = writes({ ...at, day });
+          calendar.hidden = true;
+          open.delete(id);
+          picked();
+        };
+        const draw = (now = {}) => {
+          Object.assign(at, now);
+          // Its own year box goes as it is drawn anew, which is no way out of it.
+          drawing = true;
+          calendar.replaceChildren();
+          draws(calendar, at, pick, draw);
+          drawing = false;
+        };
+        input.addEventListener("focus", () => {
+          if (stays && !calendar.hidden) return;
+          draw();
+          calendar.hidden = false;
+          if (!shared && !stays) open.add(id);
+          opened(field);
+        });
+        kept[id] = () => input.value;
+        return input;
+      };
+
+      // Plain parts with no role and Persian digits, whose months count from 1, drawn anew each time.
+      const persianDays = (calendar, at, pick, draw) => {
+        const top = make("div");
+        const months = Array.from({ length: 12 }, (_, month) => [month + 1, `Mah ${month + 1}`]);
+        top.append(choice(years(1300, 1420), at.year, (year) => draw({ year })));
+        top.append(choice(months, at.month, (month) => draw({ month })));
+        const days = make("div");
+        days.className = "days";
+        for (const before of [29, 30]) days.append(make("div", persian(before)));
+        for (let day = 1; day <= 30; day += 1)
+          days.append(make("div", persian(day), { click: () => pick(day) }));
+        for (const after of [1, 2, 3]) days.append(make("div", persian(after)));
+        const today = make("div", "Today", { click: () => pick(9) });
+        calendar.append(top, days, today);
+      };
+      const slashes = ({ year, month, day }) => `${year}/${two(month)}/${two(day)}`;
+      const shared = make("div");
+      box("start", "Start date", { year: 1405, month: 10 }, persianDays, {
+        writes: slashes,
+        shared,
+      });
+      box("born", "Date of birth", { year: 1405, month: 10 }, persianDays, {
+        writes: slashes,
+        shared,
+      });
+      box("typed", "Notice date", { year: 1405, month: 10 }, persianDays, {
+        writes: slashes,
+        shared,
+      });
+
+      // Months that count from 0 beside a year to type, which is heard as a key goes up.
+      const numbered = (calendar, at, pick, draw) => {
+        const top = make("div");
+        const months = MONTHS.split(" ").map((name, month) => [month, name]);
+        const list = choice(months.slice(at.least ?? 0), at.month, (month) => draw({ month }));
+        for (const one of list.options) one.disabled = Number(one.value) < (at.starts ?? 0);
+        top.append(list);
+        const year = make("input");
+        year.type = "number";
+        year.value = String(at.year);
+        // Some draw the whole calendar anew with each key.
+        if (at.redraws) year.addEventListener("input", () => draw({ year: Number(year.value) }));
+        year.addEventListener("keyup", () => {
+          at.year = Number(year.value);
+        });
+        top.append(year);
+        const days = make("div");
+        days.className = "days";
+        const count = new Date(Date.UTC(at.year, at.month + 1, 0)).getUTCDate();
+        for (let day = 1; day <= count; day += 1) {
+          const off = day === at.off;
+          // The day hears a press also when it is off, as a page that trusts the browser's own stop.
+          const cell = make("span", "", { click: () => day !== at.deaf && pick(day) });
+          cell.append(at.inner ? make("b", String(day)) : String(day));
+          if (off) cell.setAttribute("aria-disabled", "true");
+          days.append(cell);
+        }
+        calendar.append(top, days);
+      };
+      const dashes = ({ year, month, day }) => `${year}-${two(month + 1)}-${two(day)}`;
+      box("end", "End date", { year: 2026, month: 11 }, numbered, { writes: dashes });
+      box("free", "Free day", { year: 2027, month: 1, off: 12 }, numbered, { writes: dashes });
+      // Only the months still to come, so none tells by its number alone where the count starts.
+      box("trial", "Second date", { year: 2027, month: 5, least: 4 }, numbered, { writes: dashes });
+      const months = MONTHS.split(" ");
+      const spoken = ({ year, month, day }) => `${day} ${months[month].slice(0, 3)} ${year}`;
+      const linked = (calendar, at, pick, draw) => {
+        numbered(calendar, at, () => {}, draw);
+        const table = make("table");
+        const row = make("tr");
+        for (const cell of calendar.querySelectorAll("span")) {
+          const day = Number(cell.textContent);
+          const link = make("a", String(day));
+          link.href = "#";
+          const held = make("td", "", { click: () => pick(day) });
+          held.append(link);
+          row.append(held);
+        }
+        table.append(row);
+        calendar.lastElementChild.replaceWith(table);
+      };
+      box("leave", "Leaving date", { year: 2026, month: 11 }, linked, { writes: spoken });
+      // A calendar with arrows alone, which the agent leaves.
+      const arrows = (calendar, at, pick) => {
+        calendar.append(make("button", "Next"), make("b", "December 2026"));
+        calendar.firstChild.type = "button";
+        for (let day = 1; day <= 31; day += 1)
+          calendar.append(make("span", ` ${day} `, { click: () => pick(day) }));
+      };
+      box("visit", "Visit date", { year: 2026, month: 11 }, arrows, { writes: dashes });
+      box("last", "Last date", { year: 2026, month: 11 }, numbered, {
+        writes: dashes,
+        stays: true,
+      });
+      box("held", "Entry date", { year: 2026, month: 11 }, numbered, { writes: spoken }).value =
+        "9 April 2027";
+      // Its lists of a year and a month are answers of the form, beside a calendar with arrows.
+      const fields = make("div");
+      const near = make("div");
+      const taught = choice(years(1990, 2030), 2012, () => {});
+      const since = choice(
+        MONTHS.split(" ").map((name, month) => [month, name]),
+        5,
+        () => {},
+      );
+      fields.append(near, taught, since);
+      box("beside", "Other date", { year: 2026, month: 11 }, arrows, { writes: dashes });
+      near.append(form.lastElementChild);
+      form.append(fields);
+      kept.taught = () => `${taught.value} ${since.value}`;
+      // The first of its months is none, so the months count from 1.
+      const headed = (calendar, at, pick, draw) => {
+        numbered(calendar, { ...at, month: at.month - 1 }, pick, draw);
+        const names = MONTHS.split(" ").map((name, month) => [month + 1, name]);
+        const list = choice([[0, "Month"], ...names], at.month, (month) => draw({ month }));
+        const all = calendar.querySelector("select");
+        all.replaceWith(list);
+      };
+      const slashed = ({ year, month, day }) => `${year}/${two(month)}/${two(day)}`;
+      box("headed", "Joining date", { year: 2027, month: 12 }, headed, { writes: slashed });
+      box("inner", "Trip date", { year: 2026, month: 2, off: 9, inner: true }, numbered, {
+        writes: dashes,
+      });
+      box("starts", "First day", { year: 2027, month: 6, starts: 5 }, numbered, { writes: dashes });
+      box("redraws", "Final day", { year: 2026, month: 2, redraws: true }, numbered, {
+        writes: dashes,
+      });
+      // It holds the third of September, and its page takes no press on the ninth of March.
+      box("deaf", "Shift date", { year: 2027, month: 8, deaf: 9 }, numbered, {
+        writes: slashed,
+      }).value = "09/03/2027";
+      // Its page takes the day out again as the box is left.
+      const clears = box("clears", "Next date", { year: 2027, month: 2 }, numbered, {
+        writes: dashes,
+      });
+      clears.addEventListener("blur", () => {
+        clears.value = "";
+      });
+      // It asks for something else once it has the focus.
+      box("turns", "Good day", { year: 2027, month: 2 }, numbered, {
+        writes: dashes,
+        opened: (field) => {
+          field.firstChild.data = "Date of birth ";
+        },
+      });
+      const unset = (calendar, at, pick, draw) => {
+        numbered(calendar, at, pick, draw);
+        const list = choice(years(2020, 2030), "", () => {});
+        list.selectedIndex = -1;
+        calendar.querySelector("input").replaceWith(list);
+      };
+      box("unset", "Other day", { year: 2027, month: 2 }, unset, { writes: dashes });
+      kept.open = () => [...open];
+      // A page that sends its form as a day is chosen.
+      box("sends", "Interview date", { year: 2026, month: 11 }, numbered, {
+        writes: dashes,
+        picked: () => form.requestSubmit(),
+      });
+      window.kept = () =>
+        Object.fromEntries(Object.entries(kept).map(([id, value]) => [id, value()]));
+    </script>
+  </body>
+</html>

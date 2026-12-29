@@ -53,6 +53,11 @@
       <form data-sends="moves" data-hears="change" method="post" action="/applications">
         <label>Moving name <input name="moving_name" required /></label>
       </form>
+      <!-- Its calendar opens with the box, and the form goes as a day is chosen. -->
+      <form data-sends="day" data-hears="change" method="post" action="/applications">
+        <label>Party name <input name="party_name" value="Mira Haddad" required /></label>
+        <label>Party day <input name="party_day" readonly required /></label>
+      </form>
       <form method="post" action="/applications">
         <label>Oven day <input name="oven_day" readonly /></label>
         <label>First name <input name="first_name" readonly data-opens="text" /></label>
@@ -79,6 +84,29 @@
           const body = JSON.stringify({ asks: box.name });
           void fetch(`/typed/${box.dataset.asks}`, { method: "POST", body }).catch(() => undefined);
         });
+      const party = document.querySelector("[name=party_day]");
+      const calendar = document.createElement("div");
+      calendar.hidden = true;
+      const numbers = (from, to) =>
+        Array.from({ length: to - from + 1 }, (_, at) => new Option(from + at));
+      const [month, year] = [document.createElement("select"), document.createElement("select")];
+      month.append(...numbers(1, 12));
+      year.append(...numbers(2026, 2030));
+      calendar.append(month, year);
+      for (let day = 1; day <= 31; day += 1) {
+        const cell = document.createElement("span");
+        cell.textContent = String(day);
+        cell.addEventListener("click", () => {
+          party.value = [year.value, month.value, day].join("-");
+          calendar.hidden = true;
+          party.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        calendar.append(cell, " ");
+      }
+      document.querySelector("main").append(calendar);
+      party.addEventListener("focus", () => {
+        calendar.hidden = false;
+      });
       for (const box of document.querySelectorAll("[data-opens]"))
         box.addEventListener("focus", () => {
           box.type = box.dataset.opens;

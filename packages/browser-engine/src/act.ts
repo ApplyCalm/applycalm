@@ -39,10 +39,9 @@ import { PersonsTab } from "./owner.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
-import type { ActAt, EngineRefusal, YesRefusal } from "./refusals.ts";
+import type { ActAt, EngineRefusal, NumbersRefusal, YesRefusal } from "./refusals.ts";
 import { showsTyped } from "./shows-typed.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
-import type { SliderNumbers } from "./slider.ts";
 import { pressOver, pressStep } from "./step.ts";
 import { stillNamed } from "./still-named.ts";
 import { tick } from "./tick.ts";
@@ -83,8 +82,7 @@ type ActAnswer =
   | { readonly acted: true; readonly rewritten?: true }
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
   | { readonly refused: ActRefusal | EngineRefusal | YesRefusal | "persons_tab" }
-  /** The numbers of a slider that cannot show the one the agent typed. */
-  | ({ readonly refused: "not_on_slider" } & SliderNumbers)
+  | NumbersRefusal
   /** What the page's own list offers, as no read shows a closed one's, or a second list it opened. */
   | ({ readonly refused: "no_such_option" | "answer_not_kept" } & Offered)
   /**
@@ -347,7 +345,6 @@ async function stoppedNow(
   at: FrameAt,
   option: OptionAt | undefined,
 ): Promise<ActResult | undefined> {
-  if (on.before === undefined) return undefined;
   const now = await onNow(on);
   if (now === undefined) return { refused: "unknown_element" };
   const control = await readControl(element, now);
@@ -355,7 +352,7 @@ async function stoppedNow(
   if (refused !== undefined) return refused;
   stillAtWork(on.ended, on.mayDrive);
   const { address } = at;
-  const stopped = on.before({ address, control, ...(option === undefined ? {} : { option }) });
+  const stopped = on.before?.({ address, control, ...(option === undefined ? {} : { option }) });
   return stopped === undefined ? undefined : { refused: stopped };
 }
 
@@ -406,10 +403,11 @@ async function actOnElement(
     return { refused: "unknown_element" };
   const chosen = await chosenIn(element, control, on.act);
   if ("refused" in chosen) return chosen;
-  const stopped = await stoppedNow(element, on, at, chosen.option);
+  const stopped = on.before && (await stoppedNow(element, on, at, chosen.option));
   if (stopped !== undefined) return stopped;
-  const first = await stepsFirst(element, { ...on, control }, workingOf(on));
-  if (first !== undefined) return "refused" in first ? first : again(element, { ...on, ...first });
+  const judgeNow = () => stoppedNow(element, on, at, undefined);
+  const step = await stepsFirst(element, { ...on, control, judge: judgeNow }, workingOf(on));
+  if (step !== undefined) return "ends" in step ? step.ends : again(element, { ...on, ...step });
   stillAtWork(on.ended, on.mayDrive);
   // The person may take the tab while a press or a tick waits for its page.
   if (on.act.kind === "upload" && presses) {

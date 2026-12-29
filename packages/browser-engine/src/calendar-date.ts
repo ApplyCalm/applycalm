@@ -1,0 +1,151 @@
+// What a calendar a page draws says in numbers: the day the agent asks for, the run of days of one
+// month, its month and its year, and whether a box shows that day (calendar.ts). A change here is the
+// owner's to read line by line (AGENTS.md, rule 28).
+import { plainDigits } from "./guard/fold.ts";
+
+/** A day as the page's own calendar counts it, whichever that is. */
+export interface AskedDay {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+}
+
+const ASKED = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+
+/** The day `text` asks for as year-month-day, in digits of any script. */
+export function askedDay(text: string): AskedDay | undefined {
+  const [, year, month, day] = (ASKED.exec(plainDigits(text.trim())) ?? []).map(Number);
+  if (year === undefined || month === undefined || day === undefined) return undefined;
+  const fits = year >= 1000 && month >= 1 && month <= 13 && day >= 1 && day <= 32;
+  return fits ? { year, month, day } : undefined;
+}
+
+/** The number `words` are, in digits of any script, or no number at all. */
+export const numberOf = (words: string): number =>
+  /^\d+$/.test(plainDigits(words.trim())) ? Number(plainDigits(words.trim())) : Number.NaN;
+
+/**
+ * Where the days 1 to the last of the one month in `words` start, and how many they are. `words` are
+ * the short numbers a page shows, in order, where days of the months around it may stand too.
+ */
+export function monthIn(words: readonly string[]): { at: number; days: number } | undefined {
+  const numbers = words.map(numberOf);
+  const runs = numbers.flatMap((number, at) => {
+    if (number !== 1) return [];
+    let days = 1;
+    while (numbers[at + days] === days + 1) days += 1;
+    return days >= 28 && days <= 32 ? [{ at, days }] : [];
+  });
+  return runs.length === 1 ? runs[0] : undefined;
+}
+
+/** An option of a list in a calendar. One that is `off` can't be chosen. */
+interface Listed {
+  readonly value: string;
+  readonly words: string;
+  readonly off?: boolean;
+}
+
+/** A list or a box in a calendar, as its page shows it. */
+export interface CalendarField {
+  readonly value: string;
+  /** The options of a list, and nothing for a box to type in. */
+  readonly options?: readonly Listed[];
+}
+
+const isYear = (words: string) => numberOf(words) >= 1000 && numberOf(words) <= 9999;
+
+/** Whether an option is a year. One that shows another year than its value counts them in two ways. */
+const listsYear = ({ value, words }: Listed): boolean =>
+  isYear(value) && (Number.isNaN(numberOf(words)) || numberOf(words) === numberOf(value));
+
+/** Which one of `fields` holds the year, and which the month, when just one of each does. */
+export function yearAndMonth(
+  fields: readonly CalendarField[],
+): { readonly year: number; readonly month: number } | undefined {
+  const places = (holds: (field: CalendarField) => boolean) =>
+    fields.flatMap((field, at) => (holds(field) ? [at] : []));
+  const [year, ...years] = places(({ value, options }) =>
+    options === undefined ? isYear(value) : options.length > 0 && options.every(listsYear),
+  );
+  // Some calendars have a thirteenth month.
+  const [month, ...months] = places(
+    ({ options = [] }) =>
+      options.length > 0 &&
+      options.every((one) => numberOf(one.value) >= 0 && numberOf(one.value) <= 13),
+  );
+  if (year === undefined || month === undefined || years.length + months.length > 0)
+    return undefined;
+  return { year, month };
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, at) =>
+  new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" })
+    .format(new Date(Date.UTC(2027, at, 1)))
+    .toLowerCase(),
+);
+
+/** The month an English name tells, whole or cut to three letters, from 1, or 0 for no month. */
+const monthNamed = (word: string): number => {
+  const said = word.trim().toLowerCase().replace(/\.$/, "").replace("sept", "sep");
+  return 1 + MONTHS.findIndex((name) => said === name || said === name.slice(0, 3));
+};
+
+/**
+ * The value of the option of `month` in a list of months, when it can be chosen. A name that English
+ * shares, as "April", tells how far the values stand from the months. With none, a 0 and no 12 tells
+ * that the page counts from 0, and a 12 and no 0 that it counts from 1.
+ */
+export function monthValue({ options = [] }: CalendarField, month: number): string | undefined {
+  const [apart, ...others] = new Set(
+    options.flatMap(({ value, words }) =>
+      monthNamed(words) === 0 ? [] : [numberOf(value) - monthNamed(words)],
+    ),
+  );
+  if (others.length > 0) return undefined;
+  const has = (number: number) => options.some(({ value }) => numberOf(value) === number);
+  const from = has(0) === has(12) ? undefined : has(0) ? -1 : 0;
+  const by = apart ?? from;
+  if (by === undefined) return undefined;
+  const found = options.find(({ value }) => numberOf(value) === month + by);
+  return found?.off === true ? undefined : found?.value;
+}
+
+/** Whether `field`, a year or a month, shows `value` already. */
+export const holdsNumber = (field: CalendarField, value: string): boolean =>
+  numberOf(field.value) === numberOf(value);
+
+const WEEKDAY = /^(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?$/;
+const TIME = /(?<!\d)\d{1,2}(?::\d{2}){1,2}\s*(?:[ap]m\b)?/giu;
+
+/**
+ * How a box that says `value` shows `asked`: `no`, `yes`, `swapped` where the day and the month may
+ * stand the other way round, or `unnamed` where the month is in words that are no English name.
+ */
+export function showsDay(
+  value: string,
+  { year, month, day }: AskedDay,
+): "no" | "yes" | "swapped" | "unnamed" {
+  const said = plainDigits(value).replaceAll(TIME, " ");
+  const numbers = (said.match(/\d+/g) ?? []).map(Number);
+  // A year of two digits is only one where no whole year stands.
+  const short = numbers.every((one) => one < 1000);
+  const at = numbers.lastIndexOf(short ? year % 100 : year);
+  if (at < 0) return "no";
+  const others = numbers.toSpliced(at, 1);
+  if (others.length === 1) {
+    if (others[0] !== day) return "no";
+    // Words of two letters go with the day, as in "9th". "Mar" is Tuesday beside a Spanish month.
+    const words = said.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? [];
+    const names = words.filter((word) => !WEEKDAY.test(word)).map(monthNamed);
+    if (names.length === 0 && !/\p{L}/u.test(said)) return "no";
+    if (names.length === 0 || names.includes(0)) return "unnamed";
+    return names.includes(month) ? "yes" : "no";
+  }
+  const [first, second] = others;
+  const inOrder = first === month && second === day;
+  // No page writes the day right after a year that comes first.
+  if (at === 0 && !short) return inOrder ? "yes" : "no";
+  if (!inOrder && (first !== day || second !== month)) return "no";
+  return day > 12 || day === month ? "yes" : "swapped";
+}

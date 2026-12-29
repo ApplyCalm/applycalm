@@ -86,6 +86,7 @@ export const PAGES = {
   "kept-focus": { action: "/applications" },
   "mouse-lists": { action: "/applications" },
   "read-only-boxes": { action: "/applications" },
+  "calendar-days": { action: "/applications" },
   rewritten: { action: "/applications" },
   "read-only-sends": { action: "/applications" },
   picks: { action: "/applications" },

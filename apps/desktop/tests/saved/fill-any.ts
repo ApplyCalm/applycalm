@@ -63,6 +63,11 @@ async function typed(scope: FillScope, question: AnyQuestion): Promise<Done> {
   const type = (text: string) => actOf(scope, { kind: "type", ref, text });
   const text = writtenFor(question.label);
   let done: Done = { asked: text, answer: await type(text) };
+  // A box only a calendar fills takes a day of that calendar's own years.
+  if (typeof done.answer !== "string" && "shownYear" in done.answer) {
+    const asked = `${done.answer.shownYear}-06-01`;
+    return { asked, answer: await type(asked) };
+  }
   if (text !== DATES[0]) return done;
   for (const asked of DATES.slice(1)) {
     if (typeof done.answer === "string" || "refused" in done.answer) return done;
@@ -120,6 +125,8 @@ const digits = (words: string) => words.replaceAll(/\D/g, "");
 /** Whether `question` shows the answer it was given, with what a page adds to a phone number. */
 export function holdsAny(question: AnyQuestion, asked: string, shows: string): boolean {
   if (asked === "") return question.shows.includes("[checked]");
+  // A calendar writes the day it was asked for with marks of its own.
+  if (/^\d{4}-\d\d-\d\d$/.test(asked) && digits(shows) === digits(asked)) return true;
   if (/^0\d{8,}$/.test(asked)) return digits(shows).endsWith(asked.slice(1));
   // A page can part the thousands of an amount, but a number field holds 4.000 as four.
   const number = /^\d+$/.test(asked);

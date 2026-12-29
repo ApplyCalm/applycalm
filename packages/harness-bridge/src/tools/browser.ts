@@ -177,7 +177,7 @@ const ACT_REFUSALS = {
   focus_taken:
     "The page keeps the keyboard in another part of it, as a notice about cookies does until it is answered, so nobody can use that field from the keyboard now. Go on with the other fields, since you can still type into them and tick them. Name this field, and the notice when the read shows one, to the person when you hand over or end your turn. It does not hold back the handover.",
   read_only:
-    "That box takes no typing now: the page fills it itself, as from a calendar it opens for the person, or is still working on it. When the page was still loading something, read it again and try once more. When the read shows it as a combobox, use select on it. Otherwise leave the box to the person, with no question for it, since no answer would let you type there. Go on with the other fields, and name the box, with what belongs in it when you know that, to the person when you hand over or end your turn. It does not hold back the handover.",
+    "That box takes no typing now: the page fills it itself, as from a calendar it opens for the person, or is still working on it. When the page was still loading something, read it again and try once more. When the read shows it as a combobox, use select on it. When a date belongs in it and you typed that another way, type it once more as year-month-day, such as 2027-02-28, since ApplyCalm can pick that day in some calendars. Otherwise leave the box to the person, with no question for it, since no answer would let you type there. Go on with the other fields, and name the box, with what belongs in it when you know that, to the person when you hand over or end your turn. It does not hold back the handover.",
   not_a_file_field:
     "That element is neither a file field nor a button that only takes a file. Upload only to one of those in the form. When the form takes the file by nothing else, leave the file to the person, and name the button when you hand over or end your turn.",
   no_file_field:
@@ -302,6 +302,10 @@ const REWRITTEN =
 const sliderRefusal = ({ least, most, step }: Extract<ActResult, { refused: "not_on_slider" }>) =>
   `That slider takes a number from ${least} to ${most}${step === undefined ? "" : `, in steps of ${step} from ${least}`}. Type the one that is the person's true answer, in the digits 0 to 9 with no unit, and a minus sign or a decimal point where it needs one. When none is, treat the field as one you have no answer for.`;
 
+/** The words for a box that only a calendar fills, which opened at the year `shown`. */
+const calendarRefusal = (shown: number) =>
+  `That box takes no typing: its page fills it from a calendar, which opened at the year ${shown}. ApplyCalm picks a day in it when you type the date in the box as year-month-day in that same calendar, with the months counted from 1, as ${shown}-02-28. When the page counts its years another way than the date you have, as a Persian calendar does, turn the date into that calendar first. When you typed the date that way already, its calendar did not take it: leave the box to the person, with no question for it, and go on with the other fields. Name the box, with the date that belongs in it, to the person when you hand over or end your turn. It does not hold back the handover.`;
+
 /** What the act did, or why it did not, in words for the agent of a turn that `handsOver` or not. */
 function acted(result: ActResult | AfterLook, handsOver: boolean) {
   if ("acted" in result) {
@@ -313,6 +317,7 @@ function acted(result: ActResult | AfterLook, handsOver: boolean) {
     return Effect.fail({ message: offeredRefusal(result.options, result.more, nested) });
   }
   if ("least" in result) return Effect.fail({ message: sliderRefusal(result) });
+  if ("shownYear" in result) return Effect.fail({ message: calendarRefusal(result.shownYear) });
   if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
   if ("pagePosted" in result) {
     const message = handsOver ? POSTED_HANDED_OVER : PAGE_POSTED;

@@ -191,6 +191,8 @@ void test("an amount may show its thousands apart, but not as a fraction in a nu
   assert.equal(holdsAny(text, "4000", "4,000.00"), true);
   assert.equal(holdsAny(text, "4000", "4,000.50"), false);
   assert.equal(holdsAny(text, "4000", "4,000.5"), false);
+  assert.equal(holdsAny(text, "1405-06-01", "1405/06/01"), true);
+  assert.equal(holdsAny(text, "1405-06-01", "1405/06/11"), false);
 });
 
 void test("a step that asks the same words in another kind of field is a new step", () => {
