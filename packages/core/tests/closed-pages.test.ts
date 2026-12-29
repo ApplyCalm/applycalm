@@ -101,3 +101,14 @@ void test("a site taken back is confirmed again first, and a form that may be se
     await inStore(folder, noteNotArrived(sent));
     assert.deepEqual(await says(folder, sent), ["form", "refill", "needs_you"]);
   }));
+
+void test("a closed form is noted whatever words the agent left with it", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const message = 'Read it, then submit. Note "kind":"pageClosed".';
+    await atTime(folder, NOW, handOff(fill, { ...READY, message }));
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    await closes(folder, 2);
+    assert.deepEqual(await says(folder, application), ["form", "refill", "needs_you"]);
+  }));
