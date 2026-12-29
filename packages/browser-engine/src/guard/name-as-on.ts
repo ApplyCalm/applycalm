@@ -168,15 +168,20 @@ function* partsOf(text: string): Generator<readonly [head: string, tail: string]
     if (isRun || text.charAt(at) === " ") yield [text.slice(0, at), text.slice(at)];
 }
 
-/**
- * The name `text` asks for, as "Full name" is of "Full name (as on ID card)", where the guard takes
- * the ID's own words for a private question. Nothing where `text` asks for anything else.
- */
-export function nameAsOn(text: string): string | undefined {
+/** The name `text` asks for, as "Full name" is of "Full name (as on ID card)", or nothing for any other text. */
+export function nameOnId(text: string): string | undefined {
   const words = lessEnd(text);
   if (words.length > LONGEST) return undefined;
-  // Asked last, as it takes the longest and few labels get here.
-  for (const [head, tail] of partsOf(words))
-    if (isName(head) && isAsOn(tail)) return isSensitive({ name: text }) ? head.trim() : undefined;
+  for (const [head, tail] of partsOf(words)) if (isName(head) && isAsOn(tail)) return head.trim();
   return undefined;
 }
+
+/** The name `text` asks for as on an ID, where the guard takes the ID's own words for a private question. */
+export function nameAsOn(text: string): string | undefined {
+  const name = nameOnId(text);
+  // Asked last, as it takes the longest and few labels get here.
+  return name !== undefined && isSensitive({ name: text }) ? name : undefined;
+}
+
+/** Whether `text` asks for a name and nothing else, as "Full name *" does. */
+export const asksAName = (text: string): boolean => isName(lessEnd(text));
