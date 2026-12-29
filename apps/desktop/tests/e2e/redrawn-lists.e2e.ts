@@ -34,6 +34,11 @@ void test(
         select("Year", "1990"),
         select("Soil", "Clay"),
         select("Motto", "Grow"),
+        select("Season", "1992"),
+        select("Bed", "1994"),
+        select("Gate", "Open"),
+        select("Shed", "Open"),
+        select("Crop", "Pears"),
       ],
     );
     assert.deepEqual(answers, [
@@ -47,12 +52,22 @@ void test(
       { refused: "sensitive_field" },
       ACTED,
       { refused: "drawn_list" },
+      { refused: "sensitive_field" },
+      // The labels of two native lists.
+      { refused: "drawn_list" },
+      // A button once it has the focus, and a field inside a button.
+      { refused: "drawn_list" },
+      { refused: "drawn_list" },
+      { refused: "acts_elsewhere" },
     ]);
     assert.deepEqual(kept, {
       level: "Diploma",
       course: "Grafting",
       pledge: "Choose",
       year: "Choose",
+      season: "Choose",
+      bed: "Choose",
+      crop: "Choose",
       soil: "Clay",
       motto: "",
       agreed: false,

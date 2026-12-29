@@ -6,7 +6,7 @@
 
 In work:
 
-- A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`, pull request #578. The first look of the council is fixed. Next: its second look, then the merge.
+- A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`, pull request #578. Both looks of the council are fixed. Next: GitHub's checks, then the merge.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 A list that a page draws over its native one is left to the person also where only the native one's own name says that it is private. A native list in a part of the page that can be written in no longer keeps ApplyCalm from reading the page. The key that opens a list goes to no field inside a button (`redrawn-lists`).
 - 2026-12-29 The space that opens a drawn list goes to its field alone, never to a button or to what took the focus, and a list that loads its options as it opens still loads. A drawn list over a native one that asks for the person's own stays theirs.
 - 2026-12-29 The guard lets the agent choose in a drawn list that stands in the label of the page's own native list. The saved Arabic form ofoq fills all 8 required fields, up from 7.
 - 2026-12-29 Open a list whose field does not say whether it is open by the space, where the arrow key would pick an answer, and wait for a list that fades to be gone before the next choice.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The release check builds a tagged release only from the tag's own commit, with no file changed or added, and looks again before it puts the files together. GitHub's fresh copy of the code saw to that before (automatic security review).
 - 2026-12-28 GitHub runs no end-to-end test and builds no Mac or Linux installer any more, as the owner ordered. One workflow is left that somebody starts by hand before a release: it builds, installs and opens the Windows app, which a Mac cannot.
 - 2026-12-28 One command checks a release on this Mac, `bun run release:check`, as the owner no longer wants to wait for GitHub's machines. It packs the installers of all three systems, opens the Mac ones in the background with a data folder of their own and the Linux ones in a Docker container, and runs the guard release suite. The two workflows that needed a Mac at GitHub are gone. Its first run found a test of a folder dropped on the sidebar that took the application's count for its row.
-- 2026-12-28 The question about a tab beside another application's page has its end-to-end test again: a window in use stays there for a minute once its application was marked as applied (`profile-windows`).
