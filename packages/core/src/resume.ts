@@ -8,14 +8,14 @@ import { endTurn } from "./approvals.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { limitWaits } from "./limit-waits.ts";
 import { endYes } from "./limit-yes.ts";
-import { needsHandBack, saidByHand } from "./page-waits.ts";
+import { lastWord, needsHandBack, saidByHand } from "./page-waits.ts";
 import type { CallDid } from "./run-calls.ts";
 import { leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
 import { markAsked } from "./tailor-ask.ts";
 
 /** Whose tab the last event of `run` says it was as the app closed on it, if the app cut it off. */
 export function cutOff(run: Pick<StoredRun, "events"> | undefined): "agent" | "person" | undefined {
-  const last = run?.events.at(-1);
+  const last = lastWord(run?.events ?? []);
   if (last?.kind !== "ended" || !("cutOff" in last)) return undefined;
   return last.cutOff === "agent" ? "agent" : "person";
 }

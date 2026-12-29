@@ -6,7 +6,7 @@ import { type Attention, canWait } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
 import { routeOf, waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { keptOff } from "@applycalm/core/page-waits";
+import { keptOff, lastWord } from "@applycalm/core/page-waits";
 import { waitingQuestions } from "@applycalm/core/questions";
 import { waitingAsk } from "@applycalm/core/runs";
 import { waitingTailoring } from "@applycalm/core/tailor";
@@ -201,10 +201,13 @@ function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
 /** The step in hand of the application `waiting` is of. One out of work has none. */
 function stepNow(
   events: readonly FeedEvent[],
-  { atWork, route, waits, made }: ReturnType<typeof waitsOf> & Pick<Cards, "atWork" | "route">,
+  now: ReturnType<typeof waitsOf> &
+    Pick<Cards, "atWork" | "route"> & { readonly siteTaken: boolean },
 ): Pick<PhoneJob, "step"> {
+  const { atWork, route, waits, made, siteTaken } = now;
   const { cvSaved } = approvedCv(events);
-  const step = atWork ? phoneStep(events, { route, waits, made, cvSaved }) : undefined;
+  const known = { route, waits, made, cvSaved, siteTaken };
+  const step = atWork ? phoneStep(events, known) : undefined;
   return step === undefined ? {} : { step };
 }
 
@@ -234,7 +237,7 @@ export async function phoneJob(
     company: application.company,
     role: kin.get(id)?.name ?? application.role,
     ...waiting,
-    ...stepNow(events, { ...cards, ...waiting }),
+    ...stepNow(events, { ...cards, ...waiting, siteTaken: view.siteTaken === true }),
     busy,
     ...(inLine ? { inLine } : {}),
     turn: (view.working ? turnId : undefined) ?? null,
@@ -256,7 +259,7 @@ export async function phoneJob(
     cvChanges: cards.tailoring ? changesCard(view, events, cards.asked) : null,
     forms: heldForms(view, events, tab),
     ...maybeSent(events, application),
-    ended: endedOf(runs.at(-1)?.events.at(-1)),
+    ended: endedOf(lastWord(runs.at(-1)?.events ?? [])),
     ...approvedCv(events),
     history: phoneHistory(view),
   };

@@ -9,6 +9,7 @@ import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { helpersOf } from "@applycalm/core/helpers";
 import { canClear, clearsOf } from "@applycalm/core/message-clear";
 import { suggestedAt, suggestedOutside } from "@applycalm/core/message-reads";
+import { lastWord } from "@applycalm/core/page-waits";
 import { leftOver } from "@applycalm/core/resume";
 import { runsOf, type StoredRun } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
@@ -21,7 +22,7 @@ function standsFor(waits: Attention | undefined, runs: readonly StoredRun[], cvs
   if (waits === undefined || isHold(waits)) return undefined;
   const { kind } = waits;
   // Its last run noted that there was no CV, and there is one now.
-  if (kind === "agent" && cvs > 0 && runs.at(-1)?.events.at(-1)?.kind === "noCv")
+  if (kind === "agent" && cvs > 0 && lastWord(runs.at(-1)?.events ?? [])?.kind === "noCv")
     return "again" as const;
   if (waits.gone !== undefined) return waits.gone === "site" ? ("siteAgain" as const) : waits.gone;
   return kind === "failed" || kind === "agent" || kind === "form" ? kind : undefined;

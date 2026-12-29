@@ -241,6 +241,21 @@ void test("Usage counts a run once across models and stops at the first interrup
     );
   }));
 
+void test("a turn that ends before it began, as after the clock was set back, takes no time off", () =>
+  inFolder(async (folder) => {
+    const application = await inStore(folder, addApplication(KESTREL));
+    for (const [begins, ends] of [
+      [NOW, NOW + 3 * MINUTE],
+      [NOW + DAY, NOW + DAY - 60 * MINUTE],
+    ] as const) {
+      const run = await atTime(folder, begins, startRun(application, "codex"));
+      await atTime(folder, ends, endRun(run, "ended"));
+    }
+    await inStore(folder, started(turn({ application }), [counts()]));
+    const [worked] = await inStore(folder, workedOnFrom(iso(NOW)));
+    assert.equal(worked?.agentMs, 3 * MINUTE);
+  }));
+
 void test("Usage never rescans every run per job or searches for the cutoff per event", () =>
   inFolder(async (folder) => {
     const reads: Statement.Statement<unknown>[] = [];

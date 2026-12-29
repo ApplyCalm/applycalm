@@ -6,6 +6,7 @@ import type { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { askApproval } from "../src/approvals.ts";
 import { sinceOf } from "../src/attention-since.ts";
+import { noteDownload } from "../src/downloads.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv, skipFit } from "../src/fit.ts";
 import { noteHeld } from "../src/held-forms.ts";
@@ -111,6 +112,9 @@ void test("a pack waits since it was made, and a failure since the run ended", (
     assert.deepEqual(await waited(folder, application), ["ready", minute(2)]);
     const again = await next(startRun(application, "codex"));
     await next(endRun(again, "failed", { kind: "ended", reason: "stopped" }));
+    assert.deepEqual(await waited(folder, application), ["failed", minute(5)]);
+    // A file its page still gave ends no run.
+    await next(noteDownload(application, { file: "terms.pdf", kept: true }));
     assert.deepEqual(await waited(folder, application), ["failed", minute(5)]);
   }));
 

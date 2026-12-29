@@ -34,6 +34,9 @@ void test("a stopped agent, a missing CV and a provider to confirm each need the
   assert.deepEqual(shown(job("failed", stopped)), ["stopped", "needsYou"]);
   assert.deepEqual(shown(job("agent", noCv)), ["noCv", "needsYou"]);
   assert.deepEqual(shown(job("agent", provider)), ["provider", "needsYou"]);
+  const late: FeedEvent = { kind: "download", file: "terms.pdf", kept: true, at: at(9) };
+  const after = { runs: [run([noCv, late], "failed")] };
+  assert.deepEqual(shown(job("agent", noCv, after)), ["noCv", "needsYou"]);
   assert.deepEqual(shown(job("form", stopped)), ["form", "needsYou"]);
 });
 

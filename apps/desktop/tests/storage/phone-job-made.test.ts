@@ -2,6 +2,8 @@
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { noteDownload } from "@applycalm/core/downloads";
+import { noteNoCv } from "@applycalm/core/fit";
 import { forkApplication } from "@applycalm/core/forks";
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { readFromComputer, writeFromComputer } from "@applycalm/core/phone-link/messages";
@@ -10,11 +12,12 @@ import { moveApplication } from "@applycalm/core/tracking";
 import { Schema } from "effect";
 import { phoneJob } from "../../src/main/phone-job.ts";
 import { PhoneNeeds } from "../../src/main/phone-needs.ts";
+import type { JobView } from "../../src/shared/job.ts";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { approvedFill, JOB, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 import { emailMade, routed } from "./made.ts";
-import { NO_TAB, readOf, toldAt, viewOf } from "./phone-view.ts";
+import { NO_TAB, phoneViewOf, readOf, toldAt, viewOf } from "./phone-view.ts";
 
 const ON_BOARD = { url: "https://board.example/jobs/12", evidence: "It is on the board alone." };
 for (const [kind, step] of [
@@ -27,6 +30,27 @@ for (const [kind, step] of [
       const job = await phoneJob(readOf(workspace), await viewOf(workspace, application), NO_TAB);
       assert.equal(job.step, step);
     }));
+
+void test("a phone hears that a run found no CV", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(noteNoCv(application));
+    const ended = async () =>
+      (await phoneViewOf(workspace, await viewOf(workspace, application))).ended;
+    assert.deepEqual(await ended(), { reason: "noCv" });
+    await workspace(noteDownload(application, { file: "terms.pdf", kept: true }));
+    assert.deepEqual(await ended(), { reason: "noCv" });
+  }));
+
+void test("a phone goes back to the site once the person took back their yes to it", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const step = async (parts: Partial<JobView>) => {
+      const view = await viewOf(workspace, application, parts);
+      return (await phoneJob(readOf(workspace), view, NO_TAB)).step;
+    };
+    assert.deepEqual([await step({}), await step({ siteTaken: true })], ["form", "site"]);
+  }));
 
 void test("a phone hears that an email is ready on the computer, and of no step of a form", () =>
   inWorkspace(async (workspace, folder) => {

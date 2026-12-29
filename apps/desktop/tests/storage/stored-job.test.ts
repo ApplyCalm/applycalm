@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, listApplications } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
+import { noteDownload } from "@applycalm/core/downloads";
 import type { NewRunEvent } from "@applycalm/core/run-events";
 import { append, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
@@ -68,6 +69,12 @@ void test("a run with no CV to choose can be tried again once the person added o
     template: "clean-classic",
   });
   assert.equal(await needsIn("cv-added", needsAfter({ kind: "noCv", at }, adds)), "again");
+  const later = Effect.gen(function* () {
+    const [{ id } = assert.fail("The application is kept")] = yield* listApplications;
+    yield* noteDownload(id, { file: "terms.pdf", kept: true });
+    yield* adds;
+  });
+  assert.equal(await needsIn("cv-later", needsAfter({ kind: "noCv", at }, later)), "again");
   const stopped = { kind: "ended", reason: "stopped", at } as const;
   assert.equal(await needsIn("cv-there", needsAfter(stopped, adds)), "failed");
 });

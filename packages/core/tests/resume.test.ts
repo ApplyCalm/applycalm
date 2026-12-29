@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication, type NewApplication } from "../src/applications.ts";
 import { handOff } from "../src/fill.ts";
+import { noteDownload } from "../src/downloads.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { keepMessage } from "../src/messages.ts";
 import { noteHeld } from "../src/held-forms.ts";
@@ -56,6 +57,15 @@ void test("a first turn the app left at work goes on at the next start, with its
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
     await atTime(folder, NOW, startRun(application, "codex"));
+    assert.deepEqual(await goingOn(folder), [{ application, link: LINK }]);
+  }));
+
+void test("a turn the app cut off goes on though a file its page gave is noted after its end", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, LATER, endWorkingRuns);
+    await atTime(folder, LATER, noteDownload(application, { file: "terms.pdf", kept: true }));
     assert.deepEqual(await goingOn(folder), [{ application, link: LINK }]);
   }));
 

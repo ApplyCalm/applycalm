@@ -42,9 +42,12 @@ function unit(value: number, name: "minute" | "hour" | "day", locale: Locale): s
   }).format(value);
 }
 
-/** When something last changed, as short as a list row needs: 2m, 2h, Mon, or Nov 17. */
+/**
+ * When something last changed, as short as a list row needs: 2m, 2h, Mon, or Nov 17. A change dated
+ * after now, as where the computer's clock was set back, reads as just made.
+ */
 export function sinceShort(then: Date, now: Date, locale: Locale): string {
-  const ago = now.getTime() - then.getTime();
+  const ago = Math.max(0, now.getTime() - then.getTime());
   if (ago < HOUR) return unit(Math.floor(ago / MINUTE), "minute", locale);
   if (sameDay(then, now)) return unit(Math.floor(ago / HOUR), "hour", locale);
   if (ago < WEEK) return new Intl.DateTimeFormat(locale, { weekday: "short" }).format(then);
