@@ -101,6 +101,31 @@ void test("a question joins a draft of the side chat and waits for the person's 
   });
 });
 
+void test("a question joins a model picked before the side chat was closed, and waits for Send", async () => {
+  const to = { application: "16", agent: OWN, ask };
+  await openSide(to);
+  write("16", "", MODEL);
+  closeSide("16");
+  assert.equal(sides.get("16").open, false);
+  await openSide(to, { text: "Is it remote?", asks: undefined });
+  assert.deepEqual(asked, []);
+  assert.deepEqual(box("16"), { text: "Is it remote?", asks: MODEL, unsent: false });
+  await askSide(to);
+  assert.equal(asked.map(({ to: whom }) => whom).join(), "claude");
+});
+
+void test("a question that names its own model goes at once, over a model picked alone before", async () => {
+  write("17", "", MODEL);
+  const other = { agent: { ...MODEL.agent, model: "other-model" } };
+  const to = { application: "17", agent: OWN, ask };
+  await openSide(to, { text: "Is it remote?", asks: { ...MODEL, ...other } });
+  assert.deepEqual(
+    asked.map(({ agent }) => agent),
+    [other.agent],
+  );
+  assert.deepEqual(box("17"), EMPTY);
+});
+
 void test("a question written while one is on its way keeps its words and its model", async () => {
   const kept = Promise.withResolvers<SideAsked>();
   const to = { application: "10", agent: OWN, ask: () => kept.promise };

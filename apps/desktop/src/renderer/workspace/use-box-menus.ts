@@ -6,6 +6,7 @@ import { type BoxDraft, boxes, takesModel } from "./box-draft.ts";
 import { withoutMentionOf } from "./mention-draft.ts";
 import { useMenuField } from "./use-composer-menu.ts";
 import { type Asking, useModelMenu } from "./use-model-menu.ts";
+import { erasesBefore } from "./field-start.ts";
 import { type RecallOf, useRecall } from "./use-recall.ts";
 import { type Aside, type Clearing, useSlashMenu } from "./use-slash-menu.ts";
 
@@ -38,14 +39,6 @@ const NO_COMMANDS = { clearing: undefined, aside: undefined };
 
 export type BoxMenus = ReturnType<typeof useBoxMenus>;
 
-/** Whether the key takes away what stands before the words, as it would a word there. */
-function erases({ key, nativeEvent, currentTarget }: KeyboardEvent<HTMLTextAreaElement>): boolean {
-  const { selectionStart, selectionEnd } = currentTarget;
-  return (
-    key === "Backspace" && !nativeEvent.isComposing && selectionStart === 0 && selectionEnd === 0
-  );
-}
-
 export function useBoxMenus({ box, change, field, ...offered }: Box) {
   const { text, asks, mentions, held = false } = box;
   // Words on their way to a helper take no change, so no menu opens and their model stays.
@@ -75,7 +68,7 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
       if (commands.takesKey(event) || models.takesKey(event)) return true;
       if (recalls.takesKey(event)) return true;
       const last = mentions.at(-1);
-      if (held || !erases(event) || (asks ?? last) === undefined) return false;
+      if (held || !erasesBefore(event) || (asks ?? last) === undefined) return false;
       event.preventDefault();
       if (asks !== undefined) removeModel();
       // A key held to erase the words stops at what the message mentions.

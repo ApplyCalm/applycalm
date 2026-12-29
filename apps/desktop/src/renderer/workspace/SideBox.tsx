@@ -14,6 +14,7 @@ import { type BoxDraft, boxes } from "./box-draft.ts";
 import { asked, LANDED } from "./ComposerButtons.tsx";
 import { BOX, BOX_AT_REST, FIELD, FILLED, FOOT } from "./composer-look.ts";
 import { buttonsOf, enterInField, slipped } from "./composer-send.ts";
+import { erasesBefore } from "./field-start.ts";
 import { handFocus, justHanded } from "./handed-focus.ts";
 import { useKept } from "./kept.ts";
 import { wordsOf } from "./live-agent.ts";
@@ -63,10 +64,10 @@ interface SideButtonsProps extends Pick<SideBoxProps, "application" | "working">
 /** A pressed Stop of the question at work, and whether it takes a press. */
 function useStopSide({ application, working }: Pick<SideBoxProps, "application" | "working">) {
   const run = working === undefined ? undefined : String(working);
-  const { phase, press, fail } = useStopPhase(run, working !== undefined);
+  const { phase, press } = useStopPhase(run, working !== undefined);
   const stop = (event: MouseEvent) => {
     if (working === undefined) return;
-    press(event.detail > 0);
+    const fail = press(event.detail > 0);
     // The button goes off under the keys, so they go on in the field.
     handFocus(SIDE_FIELD);
     void asked(window.applycalm.stopSideChat({ application, question: working }), fail);
@@ -170,9 +171,7 @@ function useSideBox({ application, agent, settings, working }: SideBoxProps) {
     const { does } = enterInField(press, { sendKey, text, working: false }, onMac());
     if (does !== "leave") event.preventDefault();
     if (does === "send") send();
-    const { selectionStart, selectionEnd } = event.currentTarget;
-    const atStart = selectionStart === 0 && selectionEnd === 0;
-    if (key === "Backspace" && atStart && asks !== undefined && !sending) removeModel();
+    if (erasesBefore(event) && asks !== undefined && !sending) removeModel();
     return undefined;
   };
   return { box, change, field, place, models, send, removeModel, onKeyDown };

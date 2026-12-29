@@ -24,7 +24,7 @@ import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { ASKED, menuAsked } from "./menu-ask.ts";
-import { dropPick, usePickedHere } from "./picked-here.ts";
+import { pickSent, usePickedHere } from "./picked-here.ts";
 import { SearchAgentLine } from "./SearchAgentLine.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { PageLink } from "./PageLink.tsx";
@@ -149,9 +149,13 @@ function useStarter(search: string | null) {
   // Under Settings the job opens behind it, so Close goes back to the application.
   const address = use(PageAddressContext);
   useEffect(() => {
+    let dropPick: (() => void) | undefined;
     const current = linkStarter({
-      start: (sent, to) => window.applycalm.startJob(sent, to, search),
-      started: () => dropPick(search),
+      start: (sent, to) => {
+        dropPick = pickSent(search);
+        return window.applycalm.startJob(sent, to, search);
+      },
+      started: () => dropPick?.(),
       open: (application) => address.go(`#workspace/${application}`),
       stillHere: () => isNewWorkspaceHash(address.current()),
     });
@@ -222,9 +226,10 @@ function NewTools({ of, state }: { readonly of: NewAgent; readonly state: Settin
 function useSendTo(search: string | null, state: SettingsState, { agent, to, again }: NewAgent) {
   const starter = useStarter(search);
   return async (text: string) => {
+    const dropPick = pickSent(search);
     const refused = await starter.current?.send(text, to ?? shownAgentOf(startsWithAgent(agent)));
     if (refused === undefined) return undefined;
-    dropPick(search);
+    dropPick();
     await state.saveWith(async () => (await window.applycalm.getSettings()).settings);
     again();
     return refused;

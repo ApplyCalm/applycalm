@@ -99,7 +99,11 @@ export async function openSide(
 ): Promise<void> {
   const { application } = side;
   const key = sideBox(application);
-  const draft = boxes.get(key).text.trim() !== "";
+  const { text: written, asks: picked, sending = false } = boxes.get(key);
+  // A model picked alone is a draft too, unless it is the one of a question on its way, or the
+  // person names another with these words.
+  const model = asks === undefined && picked !== undefined && !sending;
+  const draft = written.trim() !== "" || model;
   sides.change(application, (now) => ({ ...now, open: true }));
   if (text === "" && asks === undefined) return;
   boxes.change(key, (now) => ({

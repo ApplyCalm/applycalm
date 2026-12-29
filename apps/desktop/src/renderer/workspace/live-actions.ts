@@ -1,6 +1,7 @@
 // What the buttons in the feed of a live application do.
 import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import type { ApplyCalmBridge } from "../../shared/bridge.ts";
 import type { JobView } from "../../shared/job.ts";
 import type { GoOnWith } from "../../shared/limits.ts";
 import { searchModelOf } from "../../shared/shown-agent.ts";
@@ -99,15 +100,21 @@ const actionsFor = (
 
 /**
  * Keeps the person's move. An application moved out of work opens its record (Questions 16),
- * unless a later move of theirs stood in its place.
+ * unless a later move of theirs stood in its place, or they went to another page meanwhile.
  */
-async function moved(job: Changed, status: Status, address: PageAddress): Promise<void> {
-  const kept = await window.applycalm.moveApplication({ application: job.id, status });
+export async function moved(
+  job: Changed,
+  status: Status,
+  address: PageAddress,
+  calls: Pick<ApplyCalmBridge, "moveApplication"> = window.applycalm,
+): Promise<void> {
+  const from = address.current();
+  const kept = await calls.moveApplication({ application: job.id, status });
   if (!kept) return;
   if (status === "archived") offerArchive(job, address, true);
   else undos.forget(job.id);
   if (status === "applied") justApplied.note(job.id);
-  if (!atWork(status)) address.go(`#applications/${job.id}`);
+  if (!atWork(status) && address.current() === from) address.go(`#applications/${job.id}`);
 }
 
 /** The run actions of application `id`, where `handBack` says the browser pane offers Hand back. */

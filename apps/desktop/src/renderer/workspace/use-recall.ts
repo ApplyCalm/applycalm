@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
-import type { BoxDraft } from "./box-draft.ts";
+import { type BoxDraft, reads } from "./box-draft.ts";
 import { caretOnLine } from "./caret-line.ts";
 import { focusFieldEnd } from "./field-end.ts";
 import { type Recalled, recallKey, sentWords, step } from "./recall.ts";
@@ -17,9 +17,16 @@ interface RecallWith extends RecallOf {
   readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
 }
 
-/** Whether the box holds more than words, which a recalled message would seem to go with. */
-const holdsMore = ({ held = false, asks, preparing, ...box }: BoxDraft) =>
+/**
+ * Whether the box `draftKey` holds more than words, which a recalled message would seem to go with,
+ * or reads a file that is to join it.
+ */
+export const holdsMore = (
+  draftKey: string,
+  { held = false, asks, preparing, ...box }: BoxDraft,
+): boolean =>
   held ||
+  reads.get(draftKey) > 0 ||
   asks !== undefined ||
   preparing !== undefined ||
   [box.pictures, box.fields, box.mentions, box.interrupted].some(({ length }) => length > 0);
@@ -33,7 +40,7 @@ export function useRecall({ draftKey, sent = [], box, change }: RecallWith) {
     const { key, shiftKey, altKey, metaKey, ctrlKey, keyCode, currentTarget } = event;
     const { isComposing } = event.nativeEvent;
     const press = { key, shiftKey, altKey, metaKey, ctrlKey, isComposing, keyCode };
-    const way = holdsMore(box) ? undefined : recallKey(press);
+    const way = holdsMore(draftKey, box) ? undefined : recallKey(press);
     if (way === undefined) return false;
     const recalled = last.current?.draftKey === draftKey ? last.current.recalled : undefined;
     const next = step(words, { text: box.text, recalled }, way);

@@ -149,14 +149,14 @@ export function ComposerButtons(props: ComposerButtonsProps) {
   const { ignoresStop, stopping } = props;
   const { t } = useTranslation();
   // Force stop is a press of its own, which the wait of the Stop before it does not hold.
-  const { phase, press, fail } = useStopPhase(ignoresStop ? forceOf(run) : run, working);
+  const { phase, press } = useStopPhase(ignoresStop ? forceOf(run) : run, working);
   const reason = useOffReason(props.why, props.max);
   // Stop stands where the queue button was, so the second press of a double press lands on it.
   const began = useRef<"submit" | "stop" | undefined>(undefined);
   const stopNow = (event: MouseEvent) => {
     if (onStop === undefined || slipped(event.detail, began.current, ignoresStop)) return;
     began.current = "stop";
-    press(event.detail > 0);
+    const fail = press(event.detail > 0);
     // The button goes off under the keys, so they go on in the field.
     if (event.detail === 0) handFocus();
     void asked(onStop(), fail);
