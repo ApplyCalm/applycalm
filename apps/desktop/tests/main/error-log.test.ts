@@ -279,6 +279,22 @@ void test("a value whose own description throws is still written and counted", (
   assert.ok(readFileSync(file, "utf8").includes("2026-12-04T11:14:03.120Z uncaughtException\n"));
 });
 
+const throws = () => {
+  throw new Error("A made-up failure to read");
+};
+
+void test("a value that throws as its prototype or its causes are read is still written and counted", () => {
+  const causes = new AggregateError([], "Take control failed");
+  Object.defineProperty(causes, "errors", { get: throws });
+  const unkind: readonly unknown[] = [new Proxy({}, { getPrototypeOf: throws }), causes];
+  for (const kind of ["unhandledRejection", "takeControl"] as const)
+    for (const error of unkind) {
+      const log = errorLog(freshFile());
+      assert.equal(log.write(error, kind, AT).written, true);
+      assert.deepEqual([log.seen()?.count, log.recent().length], [1, 1]);
+    }
+});
+
 void test("the log's folder and files are the person's own to read", () => {
   const file = freshFile();
   const log = errorLog(file);

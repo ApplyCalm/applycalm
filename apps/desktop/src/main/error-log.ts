@@ -114,7 +114,16 @@ const windowNotice = (kind: ErrorKind, seen: ErrorsSeen | undefined) =>
 
 const holdsStop = (error: unknown) =>
   isStopFailure(error) ||
-  (error instanceof AggregateError && combinedFailures(error) !== undefined);
+  (typeof error === "object" && error !== null && combinedFailures(error) !== undefined);
+
+/** The causes an aggregate names. Reading them can throw, which the handler must never do. */
+function causesOf(error: unknown): readonly unknown[] {
+  try {
+    return error instanceof AggregateError ? [...error.errors] : [];
+  } catch {
+    return [];
+  }
+}
 
 /** What a report may say of the last errors, kept while the app runs and written nowhere. */
 function lastFacts(app: string | undefined) {
@@ -135,12 +144,11 @@ export function errorLog(file: string, app?: string): ErrorLog {
   const log: ErrorLog = {
     file,
     write: (error, kind, at) => {
+      const causes = kind === "takeControl" ? causesOf(error) : [];
+      const [lookup, stop] = causes;
       // Take control, a posting check, Quit and the turn itself can await the same shutdown.
-      if (kind === "takeControl" && !isStopFailure(error) && error instanceof AggregateError) {
-        const [lookup, stop] = error.errors;
-        if (error.errors.length === 2 && isStopFailure(stop) && reported.has(stop))
-          return log.write(lookup, kind, at);
-      }
+      if (!isStopFailure(error) && causes.length === 2 && isStopFailure(stop) && reported.has(stop))
+        return log.write(lookup, kind, at);
       const fromJob = kind === "unhandledRejection" || kind === "jobAction";
       const shared = fromJob || (kind === "takeControl" && holdsStop(error));
       if (shared && typeof error === "object" && error !== null) {
@@ -173,9 +181,7 @@ export function errorLog(file: string, app?: string): ErrorLog {
       };
       if (fromJob && isStopFailure(error)) reported.set(error, seen);
       if (kind === "takeControl") {
-        const failures: readonly unknown[] =
-          error instanceof AggregateError ? [error, ...error.errors] : [error];
-        for (const cause of failures) {
+        for (const cause of [error, ...causes]) {
           if (typeof cause === "object" && cause !== null) reported.set(cause, seen);
         }
       }

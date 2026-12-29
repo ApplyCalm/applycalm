@@ -168,6 +168,14 @@ void test("an error of the app's own is not a reason, and rises", async () => {
   assert.throws(() => turnEnd(Effect.runSyncExit(Effect.die(own))), own);
 });
 
+void test("a harness that failed as its words could not be kept tells of both", async () => {
+  const [prompt, save] = [new CodexTurnFailed({ message: "Out of words" }), new Error("Disk full")];
+  const exit = await ended(
+    Effect.fail(prompt).pipe(Effect.ensuring(Effect.promise(() => Promise.reject(save)))),
+  );
+  assert.throws(() => turnEnd(exit), { errors: [prompt, save] });
+});
+
 // The tools end a turn whose page is off the public web, and the harness may finish or fail
 // before the stop reaches it, as a call that stop cut off fails (Question 77).
 for (const { what, reason } of [

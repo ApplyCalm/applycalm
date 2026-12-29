@@ -160,18 +160,20 @@ function stopped(fiber: TurnFiber, turn: TurnTools | undefined): Stopping {
     // Once the harness is gone only its tools hold up the end, and the page has no Stop.
     void Effect.runPromise(Fiber.await(fiber)).then(() => forceStop(stop, turn));
   }, PATIENCE_MS);
-  const ended = async () => {
+  const interrupted = async () => {
     try {
       await interrupt(fiber, turn);
     } finally {
       clearTimeout(patience);
       stop.ignored = false;
     }
+  };
+  const force = async () => {
     const forced = await stop.forcing;
     if (forced !== undefined) throw forced.error;
-    await turn?.work?.swept();
   };
-  const over = ended().catch((error: unknown) => {
+  // A program of the agent that still runs is told of, also when the tools did not close.
+  const over = cleanup([interrupted, force, () => turn?.work?.swept()]).catch((error: unknown) => {
     if (typeof error === "object" && error !== null) stopFailures.add(error);
     return failed(error);
   });

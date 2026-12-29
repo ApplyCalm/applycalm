@@ -19,6 +19,7 @@ import {
   reasonOf,
   stepOf,
 } from "./cv-import-run.ts";
+import { turnFailure } from "./turn-ends.ts";
 
 export type TurnEnd =
   | { readonly state: "ended"; readonly note?: RunEndNote }
@@ -155,6 +156,9 @@ export function turnEnd(
   }
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isSome(error)) return failedWith(error.value, closedOn);
+  // An error whose clean-up failed too, as the save of the agent's words, arrives as two defects.
+  const defects = exit.cause.reasons.filter(Cause.isDieReason).map((reason) => reason.defect);
+  if (defects.length > 1) throw turnFailure(defects);
   // Task preparation runs through Effect.promise, so a rejected CV arrives as a defect.
   const defect = Cause.squash(exit.cause);
   if (defect instanceof EntryKeptOut)

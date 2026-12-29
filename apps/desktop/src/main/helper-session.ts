@@ -121,7 +121,9 @@ async function atWork(helper: HelperSession, starting: Starting): Promise<void> 
   try {
     // A run whose end was not saved stays kept as working, until a Stop (`stopOne`) or the end of
     // its turn saves one.
-    await lockedSession(session, (end) => keepEnd(helper, starting, end).catch(() => undefined));
+    await lockedSession(session, (end) =>
+      keepEnd(helper, starting, end).catch(options.cleanupFailed),
+    );
   } finally {
     options.onChanged?.();
   }

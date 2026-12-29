@@ -117,7 +117,9 @@ void test("a Stop the app could not save fails for the person, ends the helper, 
   withHelperWorkspace("applycalm-job-helpers-unsaved-stop", async (at) => {
     const { runsDir, workspace, app } = at;
     let changes = 0;
+    const unsaved: unknown[] = [];
     const runner = runnerIn(at, {
+      cleanupFailed: (error) => void unsaved.push(error),
       onChanged: () => {
         changes += 1;
       },
@@ -127,6 +129,7 @@ void test("a Stop the app could not save fails for the person, ends the helper, 
       assert.ok(helper.ok);
       await workspace(refuseStop);
       await assert.rejects(runner.stopOne(helper.taskId));
+      assert.equal(unsaved.length, 1, "the error log is told that its own end was not saved");
       assert.deepEqual(readdirSync(runsDir), [], "the helper ended and left no folder");
       assert.equal(changes, 1);
       await assert.rejects(runner.stopOne(helper.taskId), "it is still not saved");
@@ -145,7 +148,9 @@ void test("a Stop on a helper whose own end was not saved keeps that the person 
   withHelperWorkspace("applycalm-job-helpers-unsaved-end", async (at) => {
     const { workspace, app } = at;
     const over = Promise.withResolvers<void>();
+    const unsaved: unknown[] = [];
     const runner = runnerIn(at, {
+      cleanupFailed: (error) => void unsaved.push(error),
       harness: () => fakeHarness([], { says: "Reviewed" }, () => workspace(refuseStop)),
       onChanged: over.resolve,
     });
@@ -154,6 +159,7 @@ void test("a Stop on a helper whose own end was not saved keeps that the person 
       assert.ok(helper.ok);
       await over.promise;
       assert.deepEqual(await statesIn(workspace, app), ["working"]);
+      assert.equal(unsaved.length, 1);
       await assert.rejects(runner.stopOne(helper.taskId), "it is still not saved");
 
       await workspace(allowStop);
