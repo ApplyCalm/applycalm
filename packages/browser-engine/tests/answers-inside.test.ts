@@ -3,37 +3,45 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answersInside } from "../src/answers-inside.ts";
 
-const namesOf = (lines: readonly string[]) => [...answersInside(lines.join("\n")).values()];
+const namesOf = (lines: readonly string[]) =>
+  answersInside(lines.join("\n")).map(({ list, seen }) => [list, seen.name]);
 
-void test("a name inside a list may be its answer, in any part that is no option", () => {
+void test("a name inside a closed list may be its answer, also where the list has the same name", () => {
   assert.deepEqual(
     namesOf([
       '- textbox "Outside" [ref=e1]',
-      "- combobox [ref=e2]:",
+      '- combobox "1990" [ref=e2]:',
       '  - textbox "1990" [ref=e3]',
-      "  - list [ref=e4]:",
-      '    - listitem "Orchard Savings" [ref=e5]:',
-      '      - button "Remove Orchard Savings" [ref=e6]: ×',
-      '- listbox "Town" [ref=e7]:',
-      '  - img "Leeds" [ref=e8]',
+      "- combobox [ref=e4]:",
+      "  - list [ref=e5]:",
+      '    - listitem "Orchard Savings" [ref=e6]:',
+      '      - button "Remove Orchard Savings" [ref=e7]:',
+      '        - img "Cross" [ref=e8]',
       '- textbox "Below" [ref=e9]',
     ]),
-    ["1990", "Orchard Savings", "Remove Orchard Savings", "Leeds"],
+    [
+      [1, "1990"],
+      [3, "Orchard Savings"],
+      [3, "Remove Orchard Savings"],
+    ],
   );
 });
 
-void test("what a list asks, how to choose in it, a sign, its options and their groups are no answer", () => {
+void test("a prompt, a choice, an option, a group and what an open list box holds are no answer", () => {
   assert.deepEqual(
     namesOf([
-      '- combobox "Bank branch" [ref=e1]:',
-      '  - textbox "Bank branch" [ref=e2]',
-      '  - textbox "Select..." [ref=e3]',
-      '  - textbox "Year of birth" [ref=e4]',
-      '  - button "×" [ref=e5]',
+      "- combobox [ref=e1]:",
+      '  - textbox "Select..." [ref=e2]',
+      '  - textbox "Year of birth" [ref=e3]',
+      '  - checkbox "Python" [ref=e4]',
+      '  - group "Banks" [ref=e5]',
       '  - listbox "Branches" [ref=e6]:',
       '    - group "Africa" [ref=e7]:',
       '      - option "Cairo" [ref=e8]:',
       '        - img "Egypt" [ref=e9]',
+      "- listbox [ref=e10]:",
+      '  - button "Add new school" [ref=e11]',
+      '  - checkbox "Java" [ref=e12]',
     ]),
     [],
   );

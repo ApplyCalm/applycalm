@@ -13,7 +13,7 @@ import {
   textOf,
 } from "./elements.ts";
 import { isPersonsField } from "./guard/odd.ts";
-import { isAnswer } from "./unpicked.ts";
+import { isAnswerIn, isAskedApart } from "./unpicked.ts";
 
 // The roles of a field whose value the read writes as its text.
 const VALUE_ROLES = new Set([
@@ -72,8 +72,11 @@ export interface Field extends ElementLine {
    * the read shows no value: the page says whether it holds one.
    */
   readonly named?: true;
-  /** True for a list that shows more than its name, which is its answer only on one a page draws. */
-  readonly drawn?: true;
+  /**
+   * True for one that may be named by its value and shows another, as a list the page draws may be
+   * named by its answer in other words.
+   */
+  readonly shows?: true;
   /** What of its name the read hides, for a button that shows an answer. */
   readonly hides?: readonly string[];
 }
@@ -116,13 +119,9 @@ export function endsOf(lines: readonly string[]): number[] {
 }
 
 /** How many lines before each index of `lines` pass `test`, so a field's lines are counted at once. */
-function countsOf(
-  lines: readonly string[],
-  test: (line: string, index: number) => boolean,
-): number[] {
+function countsOf(lines: readonly string[], test: (line: string) => boolean): number[] {
   const before = [0];
-  for (const [index, line] of lines.entries())
-    before.push((before.at(-1) ?? 0) + (test(line, index) ? 1 : 0));
+  for (const line of lines) before.push((before.at(-1) ?? 0) + (test(line) ? 1 : 0));
   return before;
 }
 
@@ -137,7 +136,7 @@ function holdsOf(role: string, inside: boolean): Field["holds"] | undefined {
 
 /**
  * Each field of `tree` that holds a value or a choice made: one that takes a value and shows one,
- * or a choice marked chosen. A list also shows one by a name inside it. Each field that takes a value
+ * or a choice marked chosen. A list may also show one by a name inside it. Each field that takes a value
  * keeps what the read showed of each choice chosen inside it, since one left unchosen tells nothing
  * of the person.
  */
@@ -146,8 +145,7 @@ export function fieldsOf(tree: string): Field[] {
   const ends = endsOf(lines);
   const values = countsOf(lines, showsValue);
   const chosen = countsOf(lines, chosenIn);
-  const answers = answersInside(tree);
-  const inside = countsOf(lines, (_, index) => answers.has(index));
+  const answered = new Set(answersInside(tree).map(({ list }) => list));
   const fields: Field[] = [];
   // The fields that take a value whose lines are open, each with the choices found inside it.
   let open: { readonly end: number; readonly choices: Seen[] }[] = [];
@@ -169,8 +167,7 @@ export function fieldsOf(tree: string): Field[] {
     // A choice is one on its own line, so a row around a chosen day is none.
     const [counts, last] = holds === "value" ? [values, end] : [chosen, index + 1];
     const shows = (counts[last] ?? 0) > (counts[index] ?? 0);
-    const answered = LISTS.has(seen.role) && (inside[end] ?? 0) > (inside[index + 1] ?? 0);
-    if (holds === undefined || !(shows || answered)) continue;
+    if (holds === undefined || !(shows || answered.has(index))) continue;
     const choices: Seen[] = [];
     fields.push({ ...element, end, holds, choices });
     if (holds === "value") open.push({ end, choices });
@@ -244,9 +241,14 @@ export function cutName(name: string, secrets: readonly string[]): string | unde
 /**
  * The lines whose names may hold what the person put in a field of theirs, as a label around it
  * does, by index, each with its name cut before the first word of theirs it holds: the names of
- * the person's fields that take a value and of each line around a field of theirs.
+ * the person's fields that take a value, of each line around a field of theirs, and of what a list of
+ * theirs holds.
  */
-function cutNames(tree: string, theirs: readonly Field[], secrets: readonly string[]) {
+function cutNames(
+  tree: string,
+  { theirs, owners }: { theirs: readonly Field[]; owners: readonly (Field | undefined)[] },
+  secrets: readonly string[],
+) {
   const lines = tree.split("\n");
   const ends = endsOf(lines);
   // How many fields of theirs start before each index.
@@ -258,7 +260,12 @@ function cutNames(tree: string, theirs: readonly Field[], secrets: readonly stri
   for (const { index, seen } of elementLinesOf(tree)) {
     const end = ends[index] ?? lines.length;
     const around = (before[end] ?? 0) > (before[index + 1] ?? 0);
-    const name = own.has(index) || around ? cutName(seen.name, secrets) : undefined;
+    // What presses something in a list may name its answer, as "Remove 1990" does. An option tells
+    // nothing by its name, and one cut would tell the choice.
+    const holds = LISTS.has(owners[index]?.seen.role ?? "");
+    const presses = seen.role === "button" || !isChoice(seen.role);
+    const name =
+      own.has(index) || around || (holds && presses) ? cutName(seen.name, secrets) : undefined;
     if (name !== undefined) cut.set(index, name);
   }
   return cut;
@@ -268,13 +275,14 @@ function cutNames(tree: string, theirs: readonly Field[], secrets: readonly stri
  * `tree` with the values and choices of `theirs` hidden, every element kept. A name that holds
  * what the person put in a field of theirs ends in [hidden] where that starts, and a field of theirs
  * named by its value reads a hidden value, as a filled one does. `unchosen` holds, by a list's
- * ref, what in it is no answer: the chosen options that list says are no choice yet, as its first
- * "Day" is, and the names of the inputs in it.
+ * ref, the chosen options that list says are no choice yet, as its first "Day" is, and `answers`
+ * the places of the parts inside lists whose names are their answers.
  */
 export function hiddenIn(
   tree: string,
   theirs: readonly Field[],
   unchosen: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  answers: ReadonlySet<number> = new Set(),
 ): string {
   const lines = tree.split("\n");
   const hide: (Hide | undefined)[] = lines.map(() => undefined);
@@ -284,26 +292,30 @@ export function hiddenIn(
     if (field.holds === "value") hide.fill("value", field.index, field.end);
   // The nearest field of theirs that takes a value around each line.
   const owners: (Field | undefined)[] = lines.map(() => undefined);
-  for (const field of theirs)
+  for (const field of theirs.toSorted((one, other) => one.index - other.index))
     if (field.holds === "value") owners.fill(field, field.index, field.end);
-  const noneOf = (owner: Field) => unchosen.get(owner.ref ?? "") ?? new Set<string>();
   const secrets = lines.flatMap((line, index) => {
     const owner = owners[index];
-    return owner === undefined ? [] : secretsOf(line, owner.seen.name, noneOf(owner));
+    if (owner === undefined) return [];
+    const none = owner.ref === undefined ? undefined : unchosen.get(owner.ref);
+    return secretsOf(line, owner.seen.name, none ?? new Set());
   });
-  const answers = [...answersInside(tree)].filter(([index, name]) => {
-    const owner = owners[index];
-    return owner !== undefined && owner.index !== index && !noneOf(owner).has(name);
+  const byIndex = new Map(theirs.map((field) => [field.index, field]));
+  // A part named as its list is names the question where the list's name does.
+  const picked = answersInside(tree).filter(({ index, list, seen }) => {
+    const field = byIndex.get(list);
+    const asks = field?.named !== true && field?.seen.name === seen.name;
+    return field !== undefined && answers.has(index) && !asks;
   });
-  secrets.push(...answers.map(([, name]) => name));
+  secrets.push(...picked.map(({ seen }) => seen.name));
   for (const { named, hides, seen } of theirs)
     secrets.push(...(hides ?? (named === true ? [seen.name] : [])));
   const names = cutNames(
     tree,
-    theirs,
+    { theirs, owners },
     [...new Set(secrets)].filter((secret) => secret !== ""),
   );
-  for (const [index] of answers) names.set(index, HIDDEN);
+  for (const { index } of picked) names.set(index, HIDDEN);
   const filled = filledLines(lines, theirs);
   return lines
     .map((line, index) => {
@@ -320,8 +332,9 @@ export function hiddenIn(
  */
 function filledLines(lines: readonly string[], theirs: readonly Field[]): Map<number, string> {
   const filled = new Map<number, string>();
+  const shown = countsOf(lines, showsValue);
   for (const { index, end, named } of theirs) {
-    if (named !== true || lines.slice(index, end).some(showsValue)) continue;
+    if (named !== true || (shown[end] ?? 0) > (shown[index] ?? 0)) continue;
     const depth = (lines[index] ?? "").search(/\S/);
     const text = `\n${" ".repeat(depth + 2)}- text: ${HIDDEN}`;
     filled.set(end - 1, end === index + 1 ? `: ${HIDDEN}` : text);
@@ -361,8 +374,8 @@ export function possibleInputsOf(
  * the field names it. One with a ref in a role that takes a value may be, whatever its name, since
  * the person may have typed on since the read. One in another of `roles`, the roles the page gives
  * its inputs and text areas, or with no ref, may be when its name is one of `values`, the values in
- * those inputs and text areas. A list the page draws may be named by its answer whatever else it
- * shows, and one with no ref is when the words beside it ask for something of the person's.
+ * those inputs and text areas. A list the page draws may be named by its answer beside another text
+ * it shows, and one with no ref is when something else than its name asks the person.
  */
 export function valueNamesOf(
   tree: string,
@@ -378,13 +391,14 @@ export function valueNamesOf(
     const empty = (shown[end] ?? 0) === (shown[index] ?? 0);
     const takes = VALUE_ROLES.has(seen.role);
     const asked = takes && ref !== undefined && seen.name !== "";
-    const list = LISTS.has(seen.role);
-    const unasked = list && ref === undefined && seen.beside !== undefined;
-    const answers = unasked && isAnswer(seen.name) && isPersonsField(seen);
-    const may = asked || answers || ((takes || roles.has(seen.role)) && values.has(seen.name));
-    if (!(empty || list) || !may) return [];
-    const drawn = empty ? {} : ({ drawn: true } as const);
-    return [{ ...element, end, holds: "value", choices: [], named: true, ...drawn }];
+    // The options of a <select> stand right under it.
+    const drawn = LISTS.has(seen.role) && !/^ *- option\b/.test(lines[index + 1] ?? "");
+    const answers = drawn && isAnswerIn(seen.name, seen);
+    const untold = answers && ref === undefined && isAskedApart(seen);
+    const may = asked || untold || ((takes || roles.has(seen.role)) && values.has(seen.name));
+    if (!(empty || answers) || !may) return [];
+    const field = { ...element, end, holds: "value", choices: [], named: true } as const;
+    return [empty ? field : { ...field, shows: true }];
   });
 }
 

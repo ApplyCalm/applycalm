@@ -64,6 +64,61 @@
         <div role="combobox" aria-expanded="false" aria-haspopup="listbox">
           <input type="text" aria-label="Search your bank" />
         </div>
+        <!-- The list and the part inside it have the same name, and the item has a number as its value. -->
+        <ul>
+          <p>Year of birth</p>
+          <li role="combobox" tabindex="0" aria-expanded="false" title="1961">
+            <span role="textbox" title="1961">1961</span>
+          </li>
+        </ul>
+        <!-- Only a picture says the answer, and takes no press. -->
+        <div>
+          <p>Bank name</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="logo"
+            ><span
+              id="logo"
+              role="img"
+              aria-label="Harbour Union"
+              style="pointer-events: none"
+            ></span
+          ></span>
+        </div>
+        <!-- Its name says the answer in other words than it shows. -->
+        <div>
+          <p>Date of birth</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-label="April 1953"
+            >04/53</span
+          >
+        </div>
+        <!-- A form's field named as a property hides the form's own. -->
+        <div>
+          <p>Year of birth</p>
+          <div role="combobox" tabindex="0" aria-expanded="false" aria-label="1948">
+            <input name="nodeName" type="hidden" />
+          </div>
+        </div>
+        <!-- Nothing is chosen in these, whatever stands in them. -->
+        <div>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-label="Bank branch"
+            ><button type="button" aria-label="Open branches"></button
+          ></span>
+        </div>
+        <div>
+          <p>Year of birth</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="year"
+            ><span id="year">YYYY</span></span
+          >
+        </div>
+        <div>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="own"
+            ><span id="own">Your date of birth</span></span
+          >
+        </div>
+        <!-- An open list with no name, of boxes the agent may tick. -->
+        <div role="listbox">
+          <span role="checkbox" tabindex="0" aria-checked="false">Python</span>
+          <span role="checkbox" tabindex="0" aria-checked="false">Java</span>
+        </div>
         <!-- An answer of an ordinary list stays on show. -->
         <div>
           <p>Trade</p>

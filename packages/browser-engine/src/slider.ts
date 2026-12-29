@@ -38,6 +38,8 @@ function decimalOf(text: string | null): Decimal | undefined {
   if (found === null || !Number.isFinite(Number(text))) return undefined;
   const [, sign, whole = "", part = "", power = "0"] = found;
   if (whole + part === "") return undefined;
+  // One too small for a browser is its zero.
+  if (Number(text) === 0) return { units: 0n, places: 0 };
   const units = BigInt(`${whole}${part}`) * (sign === "-" ? -1n : 1n);
   const places = part.length - Number(power);
   return places < 0 ? { units: units * 10n ** BigInt(-places), places: 0 } : { units, places };

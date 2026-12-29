@@ -10,15 +10,34 @@ import { actsReadInHost } from "./tab-host-run.ts";
 const forms = await startFormServer();
 after(() => forms.close());
 
+const PICKED = [
+  ..."1990 May June 1985 1961 1948".split(" "),
+  "Orchard Savings",
+  "Harbour Union",
+  "April 1953",
+  "04/53",
+];
+// What says that nothing is chosen, what a field asks, what a button does and ordinary answers.
+const SHOWN = [
+  "Select...",
+  "YYYY",
+  "Search your bank",
+  "Bank branch",
+  "Open branches",
+  "Your date of birth",
+  "Python",
+  "Java",
+  "Oak doors",
+  "Dusk",
+];
+
 void test("the read hides what the person picked in a drawn list", LIMIT, async () => {
   const { tree } = await actsReadInHost(
     freshFolder("list-answers"),
     forms.pageUrl("list-answers"),
     [],
   );
-  for (const picked of ["1990", "May", "June", "Orchard Savings", "1985"])
-    assert.ok(!tree.includes(picked), `${picked} in ${tree}`);
-  // What says that nothing is chosen, what a field asks and an ordinary answer stay.
-  for (const shown of ["Select...", "Search your bank", "Oak doors", "Dusk"])
-    assert.ok(tree.includes(`"${shown}"`), `${shown} in ${tree}`);
+  const leaks = PICKED.filter((picked) => tree.includes(picked));
+  const lost = SHOWN.filter((shown) => !tree.includes(`"${shown}"`));
+  assert.deepEqual({ leaks, lost }, { leaks: [], lost: [] }, tree);
 });
