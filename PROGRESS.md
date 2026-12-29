@@ -6,7 +6,7 @@
 
 In work:
 
-- Lists drawn by select2, which many WordPress sites use, and lists like them, which pick on the mouse's button and take their name from their own answer. The agent could choose in none of them. Branch `fix/select2-lists`. Both looks of the council are fixed. Next: the pull request, then the merge.
+- What the person picks in a list drawn by select2, as their year of birth, showed in the agent's read. Branch `fix/own-list-hidden` hides it. Next: the council, then the merge. After it comes the same for lists drawn by react-select, which show their answer beside the field (Next 1219).
 
 - The findings of the code audit of 29 December, one pull request for each group of bugs. #579, #583, #584 and #587 are merged: files of packs and CVs that no longer matched what the app says of them, answers that went out in an older draft, found jobs that were lost, the dates and words of a CV read from a page or from answers, and what a site's answer to a form says. Branch `fix/audit-links`: how the app reads the links of jobs and forms. Next: the merge. After it come the words of a CV and an email, how a turn of the AI starts and ends, late answers in Settings and beside a form, and backups.
 
@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 What the person picks in a list drawn by select2, as their year of birth or their bank, stays out of the agent's read. Its answer is only a name, of a part inside the list or of the list itself, and the read hid none of these.
 - 2026-12-29 The guard judges a slider's number as the browser rounds it too, so no card number passes it on a slider of sixteen digits (CodeRabbit on #581).
 - 2026-12-29 The agent chooses in a list drawn by select2 or Chosen: one named by its own answer alone is found again by the words inside it, which the guard judges, and an option that shows nothing of a click for half a second gets the mouse's button. The saved French form `ernest-turc` fills 5 of 5 required fields (`mouse-lists`).
 - 2026-12-29 A receipt on a page counts as one only where no question, step or error beside it speaks against it, in any writing: a full-width question mark, "3/10" in another language, a sign-in error and an Urdu sentence that something remains (audit P17 to P20).
@@ -66,3 +67,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 A name box as on an ID in a group named "Document number", and a text area beside "Nomor", stay the person's, and a very long text beside such a box no longer holds the app up. The last round of the council found these (Next 1202 is new).
 - 2026-12-29 A name box as on an ID that its placeholder names stays the person's where the words beside it ask for a number or anything but a name, and the agent's words "full name as on ID card" open no box that asks for a number. A stray space in the placeholder or a Latin "i" in a Cyrillic word no longer keeps the box from the agent. The council found these.
 - 2026-12-29 The agent fills a name box as on an ID, as "Nama Sesuai KTP", also where the placeholder is its only name, as the owner chose. It also fills one whose question it gave as "full name as on ID card", which the guard refused before. Such a box with a word such as "Passport" beside it is the person's now, as the spec says. The saved Indonesian form fills 13 of 15 required fields, up from 12.
+- 2026-12-29 An upload no longer presses a button that reads "Apply now" and is named "Upload CV" for screen readers only, and gives no CV where the button or the label of the field asks for a photo. Names such as "上传CV" work. The second round of the council found these (Next 1200 and 1201 are new).

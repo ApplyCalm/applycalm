@@ -3,9 +3,9 @@
 // owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle, Frame, Page } from "playwright-core";
 import { asksToChoose } from "./answer-words.ts";
-import { elementLinesOf, type Seen, tellsHow, withLists } from "./elements.ts";
+import { elementLinesOf, type Seen, withLists } from "./elements.ts";
 import { type Element as Control, onlyTheirs } from "./guard/act.ts";
-import { asksForOne, isIdAlone, isPartOfId } from "./guard/id-parts.ts";
+import { isIdAlone, isPartOfId } from "./guard/id-parts.ts";
 import { UNSPACED } from "./guard/private-words.ts";
 import { namesStep } from "./guard/steps.ts";
 import { controlOfRef } from "./labelled-control.ts";
@@ -21,6 +21,7 @@ import {
   marksOnPage,
   readEachMarks,
 } from "./opens-list.ts";
+import { DIGIT, isAsked, isUnpicked, WORDS } from "./unpicked.ts";
 import { cutName, endsOf, type Field, keyOf } from "./values.ts";
 import { kitOnPage } from "./written.ts";
 
@@ -106,25 +107,6 @@ async function openingOf(
   }
   return found;
 }
-
-/** Whether `words` ask for one answer of the person's, as "Month of birth" does, and hold no more. */
-function onlyAsks(words: string): boolean {
-  const each = words.split(" ");
-  const less = [each.slice(1), each.slice(0, -1)].map((some) => some.join(" "));
-  return asksForOne(words) && !less.some((some) => some !== "" && asksForOne(some));
-}
-
-const WORDS = /[\p{L}\p{N}]/u;
-// A digit in a question is an answer, as in "Number 5".
-const DIGIT = /\p{N}/u;
-// One word as short as this, or a last one of a few capitals, may be a series or a code a list
-// offers, as "AN" is, though it names a part of an ID in some language.
-const CODE = /^[\p{Lu}\p{Ll}]{1,2}$|(?:^| )\p{Lu}{1,4}$/u;
-const namesPart = (words: string): boolean => isPartOfId(words) && !CODE.test(words);
-const isAsked = (words: string): boolean =>
-  !DIGIT.test(words) && (namesPart(words) || onlyAsks(words));
-/** Whether `words` on a button are no answer: how to choose one, or only what is asked. */
-const isUnpicked = (words: string): boolean => tellsHow(words) || isAsked(words);
 
 /** Whether `words` start with what is asked, or with "ID", and go on, as "Date of birth May" does. */
 function asksAndGoesOn(words: string): boolean {

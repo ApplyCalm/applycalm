@@ -231,3 +231,53 @@ void test("a field that takes a value around a choice of the person's is theirs 
   assert.doesNotMatch(hidden, /Ref 2468/);
   assert.match(hidden, /textbox "Notes" \[ref=e2\]: Plain/);
 });
+
+void test("a list of the person's whose answer is a name inside it is a field, and that name is hidden where it stands", () => {
+  const tree = [
+    '- group "Year of birth 1990" [ref=e1]:',
+    "  - combobox [ref=e2]:",
+    '    - textbox "1990" [ref=e3]',
+    "  - combobox [ref=e4]:",
+    '    - textbox "Select..." [ref=e5]',
+  ].join("\n");
+  const fields = fieldsOf(tree);
+  assert.deepEqual(
+    fields.map(({ ref }) => ref),
+    ["e2"],
+  );
+  assert.equal(hiddenIn(tree, fields), tree.replaceAll("1990", "[hidden]"));
+  // The page says that the name is an input's, so it is what the list asks.
+  assert.equal(hiddenIn(tree, fields, new Map([["e2", new Set(["1990"])]])), tree);
+});
+
+void test("a list the page draws may be named by its answer whatever else it shows, and one with no ref is when the words beside it ask the person", () => {
+  const tree = [
+    "- text: Year of birth",
+    '- combobox "1990" [ref=e1]:',
+    '  - button "Clear" [ref=e2]: ×',
+    "- text: Month of birth",
+    '- combobox "May"',
+    "- text: Trade",
+    '- combobox "Oak doors"',
+  ].join("\n");
+  const fields = valueNamesOf(tree, new Set(), new Set());
+  assert.deepEqual(
+    fields.map(({ ref, seen, drawn }) => [ref, seen.name, drawn]),
+    [
+      ["e1", "1990", true],
+      [undefined, "May", undefined],
+    ],
+  );
+  assert.equal(
+    hiddenIn(tree, fields),
+    [
+      "- text: Year of birth",
+      '- combobox "[hidden]" [ref=e1]:',
+      '  - button "[hidden]" [ref=e2]: [hidden]',
+      "- text: Month of birth",
+      '- combobox "[hidden]": [hidden]',
+      "- text: Trade",
+      '- combobox "Oak doors"',
+    ].join("\n"),
+  );
+});

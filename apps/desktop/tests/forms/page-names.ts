@@ -61,6 +61,7 @@ export const PAGES = {
   labelled: { action: "/applications" },
   "labelled-inside": {},
   "labelled-cases": {},
+  "list-answers": { action: "/applications" },
   "list-captions": {},
   covered: { action: "/applications" },
   "code-fields": {},
