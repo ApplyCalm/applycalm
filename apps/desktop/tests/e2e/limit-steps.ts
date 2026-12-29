@@ -186,8 +186,12 @@ export const keysOn = (page: Page, name: string) =>
 /** Takes this computer's folders out of what the page shows, as a picture has none (rule 8). */
 export async function withoutHome(page: Page): Promise<void> {
   await page.evaluate((home) => {
+    // A path goes to its end or the next space, as a command has words after one.
     const made = (text: string) =>
-      text.includes(home) ? `/Users/sample/bin/${text.split("/").at(-1)}` : text;
+      text
+        .split(home)
+        .map((part, at) => (at === 0 ? part : part.replace(/^\S*\//, "/Users/sample/bin/")))
+        .join("");
     for (const field of document.querySelectorAll("input"))
       if (field.value !== made(field.value)) field.value = made(field.value);
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

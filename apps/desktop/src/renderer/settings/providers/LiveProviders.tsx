@@ -16,6 +16,7 @@ import { rowKey, rowsOf } from "./provider-rows.ts";
 import { ResetFocus } from "./reset-focus.ts";
 import { type Notify, useProviderNotices } from "./use-provider-notices.ts";
 import { useSignOut } from "./use-sign-out.ts";
+import { useToolNews } from "./tool-updates.ts";
 import { useNewerTools } from "./use-newer-tools.ts";
 import { useOwnTools } from "./use-own-tools.ts";
 import { useSetupActions } from "./use-setup-actions.ts";
@@ -405,7 +406,9 @@ function CheckedProviders(props: LiveProvidersProps) {
   const rows = choicesOf(props.state.settings).toolVersions ? rowsOf(live) : [];
   const tools = rows.map((row) => ({ tool: rowKey(row), version: row.version, path: row.path }));
   const newer = useNewerTools(tools, props.visible, live.generation);
-  return <ProvidersSection {...live} newer={newer} />;
+  const keys = tools.map(({ tool }) => tool);
+  const news = useToolNews(keys, newer, live.actions.onRefresh);
+  return <ProvidersSection {...live} news={news} />;
 }
 
 /** A saved Codex model starts the checks again from nothing, since it changes what Codex answers. */

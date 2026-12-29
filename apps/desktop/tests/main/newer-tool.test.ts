@@ -1,14 +1,23 @@
 // Whether a newer version of a tool is out, on real files and a real local server.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
-import { type NewerServices, newerTools } from "../../src/main/newer-tool.ts";
+import { type NewerServices, newestTools, toldNewer } from "../../src/main/newer-tool.ts";
+import type { ShownTool } from "../../src/shared/tool-calls.ts";
 
-const root = mkdtempSync(join(tmpdir(), "applycalm-newer-tool-"));
+const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-newer-tool-")));
 const asked: string[] = [];
 const answers = new Map<string, string>();
 const server = createServer((request, response) => {
@@ -36,6 +45,12 @@ after(() => {
 
 const CODEX = "/registry.npmjs.org/@openai%2Fcodex/latest";
 const HOUR = 60 * 60_000;
+
+/** What the page hears, from one main process. */
+function newerTools(...given: Parameters<typeof newestTools>) {
+  const newest = newestTools(...given);
+  return async (shown: ShownTool) => toldNewer(await newest(shown));
+}
 
 function plant(path: string) {
   mkdirSync(dirname(path), { recursive: true });
@@ -66,19 +81,24 @@ function computer(name: string, chosen: { toolVersions?: boolean; codex?: string
 
 const codex = (version: string) => ({ tool: "codex", version });
 
+/** What npm runs to bring `name` to `version` in `folder`. */
+const npm = (folder: string, name: string, version: string) =>
+  `npm install -g --prefix ${folder} --allow-scripts=${name} ${name}@${version}`;
+
 void test("a tool behind its newest version gets that version and the command", async () => {
-  const { services } = computer("behind");
+  const { base, bin, services } = computer("behind");
   answers.set(CODEX, '{"version":"0.180.0"}');
   const newer = newerTools(services, { standIn });
-  assert.deepEqual(await newer(codex("0.175.0")), {
-    version: "0.180.0",
-    command: "npm install -g @openai/codex@0.180.0",
-  });
+  const command = npm(base, "@openai/codex", "0.180.0");
+  // No npm is found here, so the person runs the command where theirs is.
+  assert.deepEqual(await newer(codex("0.175.0")), { version: "0.180.0", command, runs: false });
+  plant(join(bin, "npm"));
+  assert.deepEqual(await newer(codex("0.175.0")), { version: "0.180.0", command, runs: true });
   assert.equal(await newer(codex("0.180.0")), null);
 });
 
 void test("the registry is asked once an hour, and again at once after it gave no answer", async () => {
-  const { services } = computer("hourly");
+  const { base, services } = computer("hourly");
   let now = 0;
   const newer = newerTools(services, { standIn, now: () => now });
   assert.equal(await newer(codex("0.1.0")), "failed");
@@ -89,7 +109,8 @@ void test("the registry is asked once an hour, and again at once after it gave n
     both,
     ["0.2.0", "0.2.0"].map((version) => ({
       version,
-      command: `npm install -g @openai/codex@${version}`,
+      command: npm(base, "@openai/codex", version),
+      runs: false,
     })),
   );
   assert.equal(asked.length, 2);
@@ -167,6 +188,7 @@ void test("Pi of npm on Windows is told by the file that Node runs, not by its c
   const newer = newerTools({ ...services, searchRoots }, { standIn });
   assert.deepEqual(await newer({ tool: "pi", version: "1.1.0" }), {
     version: "1.2.0",
-    command: `npm install -g ${pi}@1.2.0`,
+    command: npm(bin, pi, "1.2.0"),
+    runs: false,
   });
 });

@@ -13,6 +13,8 @@ import {
   parseNewerAnswer,
   parseToolCheck,
   parseToolSaved,
+  parseToolUpdated,
+  parseToolUpdating,
   TOOL_CHANNELS,
   type ToolSetupBridge,
 } from "../shared/tool-calls.ts";
@@ -38,6 +40,13 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   checkTool: async (id) => parseToolCheck(await ipcRenderer.invoke(TOOL_CHANNELS.check, id)),
   newerTool: async (shown) =>
     parseNewerAnswer(await ipcRenderer.invoke(TOOL_CHANNELS.newer, shown)),
+  updateTool: async (tool) =>
+    parseToolUpdated(await ipcRenderer.invoke(TOOL_CHANNELS.update, tool)),
+  onToolUpdating: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseToolUpdating(raw));
+    ipcRenderer.on(TOOL_CHANNELS.updating, receive);
+    return () => ipcRenderer.off(TOOL_CHANNELS.updating, receive);
+  },
   addSetup: async (add) => parseSetupAdded(await ipcRenderer.invoke(SETUP_CHANNELS.add, add)),
   changeSetupLook: async (look) =>
     parseSettings(await ipcRenderer.invoke(SETUP_CHANNELS.look, look)),
