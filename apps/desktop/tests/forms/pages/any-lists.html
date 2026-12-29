@@ -77,6 +77,35 @@
           <span id="bed-name">Bed</span>
           <div id="bed" role="combobox" tabindex="0" aria-labelledby="bed-name">Choose</div>
         </div>
+        <!-- Its list says that it is open, and not the field. Any arrow key picks the next one. -->
+        <div class="field">
+          <span id="level-name">Level</span>
+          <div
+            id="level"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="level-name"
+            aria-owns="level-list"
+          >
+            Choose
+          </div>
+          <ul id="level-list" role="listbox" aria-expanded="false" hidden>
+            <li role="option">Choose</li>
+            <li role="option">School</li>
+            <li role="option">Diploma</li>
+          </ul>
+        </div>
+        <!-- Its text can be written in, and a space would stay in it. -->
+        <div class="field">
+          <span id="motto-name">Motto</span>
+          <div
+            id="motto"
+            role="combobox"
+            tabindex="0"
+            contenteditable="true"
+            aria-labelledby="motto-name"
+          ></div>
+        </div>
         <div class="field">
           <label for="after">What next?</label>
           <input id="after" role="combobox" aria-expanded="false" />
@@ -337,6 +366,31 @@
         byId("season").textContent = target.textContent;
         byId("season-list").hidden = true;
       });
+      // It fades for a moment as it closes, and still shows meanwhile.
+      let fading;
+      const openLevel = (on) => {
+        clearTimeout(fading);
+        if (on) byId("level-list").hidden = false;
+        else fading = setTimeout(() => (byId("level-list").hidden = true), 300);
+        byId("level-list").setAttribute("aria-expanded", String(on));
+      };
+      byId("level").addEventListener("keydown", (event) => {
+        const { key } = event;
+        if (key === "ArrowDown") {
+          const all = [...byId("level-list").children].map((one) => one.textContent);
+          const at = all.indexOf(byId("level").textContent.trim());
+          byId("level").textContent = all[Math.min(at + 1, all.length - 1)];
+        }
+        if (key === " ") {
+          event.preventDefault();
+          openLevel(true);
+        }
+        if (key === "Escape") openLevel(false);
+      });
+      byId("level-list").addEventListener("click", ({ target }) => {
+        byId("level").textContent = target.textContent;
+        openLevel(false);
+      });
       byId("bed").addEventListener("keydown", ({ key }) => {
         if (key === "ArrowDown") byId("bed").textContent = "Rose bed";
       });
@@ -402,6 +456,8 @@
         post: byId("post").value,
         area: byId("area").value,
         season: byId("season").textContent,
+        level: byId("level").textContent.trim(),
+        motto: byId("motto").textContent,
         shift: byId("shift").value,
         team: byId("team").value,
         code: byId("code").value,

@@ -34,6 +34,8 @@ const KEPT = {
   after: ["Wait"],
   branch: [],
   season: "Summer",
+  level: "Diploma",
+  motto: "",
   shift: "",
   team: "",
   code: "+98",
@@ -68,6 +70,9 @@ const STEPS = [
   select("How did you hear about us?", "Our own site"),
   select("Branch", "Hill branch"),
   select("Season", "Summer"),
+  select("Level", "Doctor"),
+  select("Level", "Diploma"),
+  select("Motto", "Grow"),
   select("Post you want", "Support engineer"),
   type("Post you want", "Support engineer"),
   select("Area", "Hill side"),
@@ -118,6 +123,10 @@ void test(
       { refused: "drawn_list" },
       // The arrow key alone would pick the first option.
       ACTED,
+      // The arrow key picks there with Alt too, so the space opens it, and a miss changes nothing.
+      { refused: "no_such_option", options: ["Choose", "School", "Diploma"], more: false },
+      ACTED,
+      { refused: "drawn_list" },
       // The browser only suggests there.
       { refused: "only_suggests" },
       ACTED,

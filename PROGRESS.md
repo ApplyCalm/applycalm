@@ -6,7 +6,7 @@
 
 In work:
 
-- A text field for which the browser only suggests answers (a `<datalist>`), as the post of the saved Indonesian form `mitra` is. `select` there told the agent to leave the field to the person, though the field takes any text. Branch `fix/suggested-text`, pull request #577. The first look of the council is fixed. Next: its second look, then the merge.
+- A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`. Next: the guard's part, then the council.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 Open a list whose field does not say whether it is open by the space, where the arrow key would pick an answer, and wait for a list that fades to be gone before the next choice.
 - 2026-12-29 Pass on nothing of what a page suggests in a text field, so nothing of it reaches the agent once the person has the tab, and leave a read-only field, or one with a list of its own, to the checks of a drawn list. The feed no longer says that the list has no such choice.
 - 2026-12-29 The agent types its answer where the browser only suggests some, as in a text field with a list of posts. It used to leave such a field to the person. The saved Indonesian form fills 14 of 15 required fields, up from 13, and the world forms 201 of 215.
 - 2026-12-29 The guard also reads the words beside a box when they read the same as the name of the group around it, and the score of the saved forms knows "I do not give consent" as a no. CodeRabbit found both.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The question about a tab beside another application's page has its end-to-end test again: a window in use stays there for a minute once its application was marked as applied (`profile-windows`).
 - 2026-12-28 The release run's test of a tab beside another application's page says what the app does since #557: an untouched window goes as the next application takes the tabs, and one the person typed in keeps them, until they move it to another profile (`profile-windows`).
 - 2026-12-28 An act that stops because a form waits as its read-only box is reached ends at once, where the app stood still before.
-- 2026-12-28 A read-only box that holds an answer already, a list that loads its choices as it opens and a page that goes away as its box is reached each wait for the person as any typing does, and a page that only asks for days is no longer taken for a form, all from the council's second look at #565.
