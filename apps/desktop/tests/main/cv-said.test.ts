@@ -137,6 +137,57 @@ void test("the short end of a range is read, and an end nobody wrote is asked ab
   assert.deepEqual(ended("1921", "2019-21"), ["1921", "1921"]);
 });
 
+void test("the day of a date is no end of a range", () => {
+  for (const words of ["2001-05-17", "05/2001-06/2003"])
+    assert.deepEqual(ended("2005", words)[1], "2005", words);
+  for (const words of ["2001-05-2003-08", "2001/05-2020/12", "2001.05-2003.08"])
+    assert.deepEqual(ended("2005", words)[1], "2005", words);
+  assert.deepEqual(ended("2011", "2008-11/2012-2015"), ["2011", undefined]);
+  assert.deepEqual(ended("2017", "01/05/2001-17/06/2003")[1], "2017");
+  assert.deepEqual(ended("2011", "2008-11/2012-15"), ["2011", undefined]);
+  assert.deepEqual(ended("2006", "05/2001-06/2003"), ["2006", "2006"]);
+  assert.deepEqual(ended("2021", "2019-21/2022-24"), ["2021", undefined]);
+});
+
+void test("a month in numbers goes with the year of its own date", () => {
+  assert.equal(dated("2020-04", "03/2020-04/2021"), "2020");
+  assert.equal(dated("2020-03", "03/2020-04/2021"), "2020-03");
+  assert.equal(dated("2021-04", "03/2020-04/2021"), "2021-04");
+  assert.equal(dated("2019-03", "2019-03/2020"), "2019");
+  assert.equal(dated("2020-03", "2019-03/2020"), "2020-03");
+  assert.equal(dated("2019-03", "2019–03.2020"), "2019");
+  assert.equal(dated("2020-03", "2019–03.2020"), "2020-03");
+  // A dash with no space joins closer than a slash between spaces.
+  assert.equal(dated("2019-03", "2019-03 / 2020"), "2019-03");
+  assert.equal(dated("2022-03", "2021-03-2022-05"), "2022");
+  assert.equal(dated("2021-03", "2021-03-2022-05"), "2021-03");
+  assert.equal(dated("2022-05", "2021-03-2022-05"), "2022-05");
+  assert.equal(dated("2021-03", "2021-03-15"), "2021-03");
+  // A slash joins the closer two, and with one mark throughout either reading may be meant.
+  assert.equal(dated("2020-03", "2020-03–04/2021"), "2020-03");
+  assert.equal(dated("2021-04", "2020-03–04/2021"), "2021-04");
+  assert.equal(dated("2021-03", "2020-03–04/2021"), "2021");
+  assert.equal(dated("2021-03", "2021/03-2022"), "2021-03");
+  assert.equal(dated("2022-03", "2021/03-2022"), "2022");
+  assert.equal(dated("2021-03", "2021-03-2022"), "2021-03");
+  assert.equal(dated("2021-03", "2021/03/04-2022"), "2021-03");
+  assert.equal(dated("2022-04", "2021/03/04-2022"), "2022");
+  assert.equal(dated("2019-05", "2019-05/03/2020"), "2019");
+  assert.equal(dated("2020-03", "2019-05/03/2020"), "2020-03");
+});
+
+void test("a month's name goes with the year it stands beside, not with the end of its range", () => {
+  for (const words of ["2020 March to June 2021", "2020 March - 2021 June"]) {
+    assert.equal(dated("2020-03", words), "2020-03", words);
+    assert.equal(dated("2021-03", words), "2021", words);
+  }
+  assert.equal(dated("2020-03", "- 2020 March to June 2021"), "2020-03");
+  assert.equal(dated("2020-03", "Clerk - 2020 March to June 2021"), "2020-03");
+  // A year that ends another range, or stands apart, leaves the month to the year both months share.
+  assert.equal(dated("2021-03", "2019 - 2020 March to June 2021"), "2021-03");
+  assert.equal(dated("2021-03", "2020, March to June 2021"), "2021-03");
+});
+
 /** Whether `part` stays as a skill in a text that also holds `words`. */
 const said = (part: string, words: string) =>
   read(proposal([{ ...ROLE, bullets: [], skills: [part] }]), `${WORDS}\n${words}`).proposal
@@ -160,6 +211,55 @@ void test("marks that change what a word means are compared with it", () => {
     ["1,500 shops", "15,00 shops"],
   ];
   for (const [part, words] of made) assert.ok(!said(part, words), part);
+});
+
+/** Whether the line `part` stays of a proposal from `words`. */
+const line = (part: string, words: string) =>
+  read(proposal([{ ...ROLE, bullets: [part], skills: [] }]), `${WORDS}\n${words}`).proposal
+    .entries[0]?.bullets.length === 1;
+
+void test("a mark counts in the line it stands in, not elsewhere in the text", () => {
+  const made: readonly (readonly [string, string])[] = [
+    ["Built C# tools", "Built C++ tools. Elsewhere learned C#."],
+    ["Built C tools", "Built C++ tools. Elsewhere learned C."],
+    ["Cut costs by 15%", "Cut costs by 1.5%. Raised sales by 15%."],
+    ["Raised $20 million", "Raised €20 million. Spent $20."],
+    ["Built NET tools", "Built .NET tools. Sold a NET."],
+    ["500 customers", "Served 1,500 customers. Trained 500 staff."],
+    ["Built tools in C", "Built tools in C++. Learned C."],
+    ["Built tools in C+", "Built tools in C++. Learned C+."],
+    ["Cut costs by 15", "Cut costs by 15%. Hired 15."],
+    ["NET tools", "Built .NET tools. Sold a NET."],
+    ["20 million", "Raised $20 million. Spent 20."],
+    ["Built firmware in C11", "Built firmware in C++11. Maintained C11 code."],
+    ["Built firmware in C++11", "Built firmware in C11. Maintained C++11 code."],
+    ["Built tools in C#11", "Built tools in C11. Learned C#11."],
+    ["Cut costs +50%", "Grew sales +50%. Cut costs 50%."],
+    ["Managed #1 team", "Ranked #1 in sales. Managed 1 team."],
+    ["Served 1 shop", "Served 1% shop. Ran 1 shop, 100037 shop."],
+    ["Handled 5%", "Handled 500037 calls. Cut 5%."],
+  ];
+  for (const [part, words] of made) assert.ok(!line(part, words), part);
+  const stands: readonly (readonly [string, string])[] = [
+    ["Built C# tools", "Built C# tools, then C++ ones."],
+    ["Cut costs by 1.5%", "Cut costs by 1.5%. Raised sales by 15%."],
+    ["Built C++/C# tools", "- Built C++/C# tools"],
+    ["Built .NET tools", "Built .NET tools"],
+    ["Built .NET tools", "Built “.NET” tools"],
+    [".NET", "Skills: [.NET]"],
+    ["1,500 customers", "Served 1,500 customers. Trained 500 staff."],
+    ["Learned C", "Built tools in C++. Learned C."],
+    ["built tools", "…built tools"],
+    ["Trained staff", "Ran two shops .Trained staff"],
+    [".NET", "C#،.NET"],
+    [".NET", "▪.NET"],
+    [".NET", "أعمل بلغة C# و.NET"],
+    ["C++11", "Skills: C++11"],
+    ["Grew sales +50%", "Grew sales +50%."],
+    ["Go", "عملت بلغة جيدة.Go"],
+    ["Raised $1.5M for 2,000 shops", "Raised $1.5M for 2,000 shops."],
+  ];
+  for (const [part, words] of stands) assert.ok(line(part, words), part);
 });
 
 /** The email and the phone number that stay of those two. */
@@ -191,6 +291,25 @@ void test("the name of a job the person has counts as said in an answer about it
   const shop = { org: "Harbor Books", title: "Clerk", startDate: "2018", endDate: "2020" };
   assert.equal(read(proposal([led]), words, [shop]).proposal.entries[0]?.org, led.org);
   assert.equal(read(proposal([led]), words).proposal.entries[0]?.org, "");
+});
+
+void test("the name of a job the person has is no skill, line or contact fact", () => {
+  const shop = { org: "Harbor Books", title: "Clerk", startDate: "2018", endDate: "2020" };
+  const more = { bullets: ["Harbor Books", "led four people"], skills: ["Harbor Books", "Clerk"] };
+  const { proposal: kept } = read(
+    proposal([{ ...ROLE, ...shop, ...more }], {
+      title: "Clerk",
+      summary: "Clerk",
+      contact: { ...contact, location: "Harbor Books" },
+    }),
+    "I led four people there",
+    [shop],
+  );
+  assert.deepEqual(kept.entries[0]?.skills, []);
+  assert.deepEqual(kept.entries[0]?.bullets, ["led four people"]);
+  assert.deepEqual([kept.entries[0]?.org, kept.entries[0]?.title], [shop.org, shop.title]);
+  assert.deepEqual([kept.cvs[0]?.title, kept.cvs[0]?.summary], ["Clerk", ""]);
+  assert.equal(kept.cvs[0]?.contact.location, null);
 });
 
 void test("the dates of a job the person has, copied as told, are no omission and no question", () => {

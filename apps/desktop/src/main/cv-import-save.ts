@@ -24,7 +24,7 @@ import type {
   ProposedEntry,
 } from "@applycalm/harness-bridge/tools/import";
 import { Data, Effect } from "effect";
-import type { ImportSave } from "../shared/import-review.ts";
+import { endsEarly, type ImportSave } from "../shared/import-review.ts";
 import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { joinedBy } from "./cv-given.ts";
 import { CONTACT_FIELDS, type Given, reviewOf } from "./cv-import-review.ts";
@@ -53,9 +53,9 @@ function badEnd({ keep, ends = [] }: ImportSave, offered: ReturnType<typeof revi
   const asked = endsAsked(offered, keep);
   const entries = offered.groups.flatMap((group) => group.entries);
   const unfit = ends.find(({ id, end }) => {
-    const from = entries.find((entry) => entry.id === id)?.from?.slice(0, 4) ?? "";
-    // The two words sort after every year.
-    return !asked.includes(id) || end < from;
+    const entry = entries.find((one) => one.id === id);
+    if (entry === undefined || !asked.includes(id)) return true;
+    return end !== "now" && endsEarly(entry, end === "ended" ? (entry.askedEnd ?? "") : end);
   });
   return unfit?.id ?? asked.find((id) => !ends.some((end) => end.id === id));
 }

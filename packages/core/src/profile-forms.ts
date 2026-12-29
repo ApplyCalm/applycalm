@@ -114,13 +114,14 @@ export const skillsText = (skills: readonly string[]): string => skills.join(", 
 const whole = (skills: readonly string[]): string[] =>
   skills.map((skill) => skill.trim()).filter((skill) => skill !== "");
 
+const onOneLine = (text: string): string => text.replaceAll(/[\r\n]/g, "").trim();
+
 /**
  * The skills a form sends. Left as shown, they stay as held, so one with a comma stays one. A
  * one-line field shows a skill without its line breaks, and a space at either end is no change.
  */
-function skillsKept(typed: string, held: readonly string[]): string[] {
-  const shown = skillsText(held).replaceAll(/[\r\n]/g, "");
-  return typed.trim() === shown.trim() ? whole(held) : skillsOf(typed);
+export function skillsKept(typed: string, held: readonly string[]): string[] {
+  return onOneLine(typed) === onOneLine(skillsText(held)) ? whole(held) : skillsOf(typed);
 }
 
 /** Reads the entry form. `held` is the skills of the entry it edits, and none for a new one. */
