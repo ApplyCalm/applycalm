@@ -242,7 +242,7 @@
       "updating": "Updating",
       "updatingAbout": "{{name}} is being updated, which can take a few minutes. You can close Settings meanwhile. New work with {{name}} may wait until the update ends.",
       "updateWaits": "Waiting to update",
-      "updateWaitsAbout": "Another tool is being updated. The update of {{name}} starts when that one ends.",
+      "updateWaitsAbout": "Another update is running. The update of {{name}} starts when that one ends.",
       "updated": "Updated",
       "updatedAbout": "{{name}} is now {{version}}.",
       "updateBusy": "Your agent is working with {{name}}, so the update did not start. Wait until it is done, or stop it, then press Update again.",

@@ -408,6 +408,7 @@ function CheckedProviders(props: LiveProvidersProps) {
     tool: rowKey(row),
     version: row.version,
     path: row.path,
+    saved: live.setups.of(rowKey(row)).path,
   }));
   const newer = useNewerTools(asks ? tools : [], props.visible, live.generation);
   const news = useToolNews(tools, newer, live.actions.onRefresh);

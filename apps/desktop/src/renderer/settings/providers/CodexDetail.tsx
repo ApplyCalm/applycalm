@@ -39,7 +39,7 @@ import { SettingsRow } from "./SettingsRow.tsx";
 import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
-import { isUpdating, type ToolNews } from "./tool-updates.ts";
+import type { ToolNews } from "./tool-updates.ts";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
@@ -191,7 +191,7 @@ function statusControl(
   if (installing || codexStatus(codex) === "missing") {
     // An install would not change the saved path, which ApplyCalm keeps using. Its field is below.
     // An installer takes the tool away for a while as it updates it.
-    if (!installing && (savedPath(props) !== undefined || isUpdating(props.news))) return undefined;
+    if (!installing && (savedPath(props) !== undefined || props.news?.replaces)) return undefined;
     return (
       <InstallButtons
         installable={installing || provider.installable}

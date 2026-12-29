@@ -57,8 +57,9 @@ export function toolsAtWork() {
         const make = () => harness(confirmed, ownSetup, picked, of);
         const made = make();
         const id = harnessOf(picked ?? {});
-        // An installer can take the program away for a while, so one that waited looks for it again.
-        const now = (waited: boolean) => (waited ? make() : made);
+        // An installer can take the program away for a while, so it is looked for again after one.
+        const during = updates.has(id);
+        const now = (waited: boolean) => (waited || during ? make() : made);
         return {
           runTurn: (turn) => counted(id, (waited) => now(waited).runTurn(turn)),
           runSearch: (turn) => counted(id, (waited) => now(waited).runSearch(turn)),

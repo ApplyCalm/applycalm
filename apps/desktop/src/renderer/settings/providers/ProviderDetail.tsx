@@ -29,7 +29,7 @@ import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
-import { isUpdating, type ToolNews } from "./tool-updates.ts";
+import type { ToolNews } from "./tool-updates.ts";
 
 /** Which of the provider's setups the page is of, and what the person can change about its look. */
 export interface SetupPlace {
@@ -185,7 +185,7 @@ function installControl(props: ProviderDetailProps) {
     phase === "answered" &&
     !astray &&
     // An installer takes the tool away for a while as it updates it.
-    !isUpdating(props.news) &&
+    props.news?.replaces !== true &&
     (missing || provider.state === "error");
   // A running install keeps its Cancel through a check, whatever the check finds.
   return installing || offered ? (

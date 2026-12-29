@@ -67,6 +67,7 @@ export async function runHarness(place: Place, { env, piKeys, ...given }: Given)
     cli: (id, now) => cliSetup(id, at(now)),
     codex: (now) => codexChosen(data, settings(), at(now)),
   });
-  const counted = appToolsAtWork.counting(turnsWithTyped.counting(harness, tools.now));
+  // The typed turns name the reading of the settings, so a turn that waits for an update keeps it.
+  const counted = turnsWithTyped.counting(appToolsAtWork.counting(harness), tools.now);
   return tracing(counted, appTraces);
 }
