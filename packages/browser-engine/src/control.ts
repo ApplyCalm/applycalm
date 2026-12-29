@@ -6,6 +6,7 @@ import type { Element as Control } from "./guard/act.ts";
 import { answerOf } from "./answer.ts";
 import { listOnLabel } from "./lists-label.ts";
 import { opensList } from "./opens-list.ts";
+import { ownWords } from "./own-words.ts";
 import { tickReaches } from "./tick-tree.ts";
 import { writtenOf } from "./written.ts";
 
@@ -330,6 +331,7 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     actsElsewhere: baseElsewhere || clickInterferes,
     ...(baseElsewhere && !isList ? await drawnOver(element, seen) : {}),
     written,
+    ...(await ownWords(element, seen)),
     ...(await answerOf(element, seen)),
     ...((await opensList(element, seen.role)) ? { opensList: true } : {}),
     ...(type === null ? {} : { type }),

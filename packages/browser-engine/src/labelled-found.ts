@@ -2,7 +2,7 @@
 // or a link (labelled.ts), by the functions of labelled-page.ts.
 import { Schema } from "effect";
 import type { Frame, JSHandle } from "playwright-core";
-import { GROUP_ROLES } from "./elements.ts";
+import { GROUP_ROLES } from "./read-roles.ts";
 import { fitsField, takesFile } from "./guard/files.ts";
 import { GROUP_TAGS, groupsOnPage } from "./labelled-groups.ts";
 import { boxesOnPage, elementsOnPage, lookOnPage, wordsOnPage } from "./labelled-look.ts";

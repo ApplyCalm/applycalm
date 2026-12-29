@@ -1,6 +1,9 @@
 // Reads back what a field shows after an option was pressed, so a pick counts only once the page
 // shows it (combobox.ts). A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import type { WebContents } from "electron";
 import type { ElementHandle, JSHandle } from "playwright-core";
+import { pressSettled } from "./agent-press.ts";
+import { dispatchButton, type Press } from "./click.ts";
 import { type Before, findLinkedListboxes, readLinkedIds } from "./combobox-page.ts";
 import { openedBoxes, waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { personsNow } from "./step.ts";
@@ -9,6 +12,8 @@ type Working = Pick<WaitState, "ended" | "stillAtWork">;
 
 // How long the page may take to show a pick, as one that saves it to its site first does.
 const KEEP_MS = 3000;
+// How long one may take to show any sign of a click before the mouse's button is tried.
+const HEARS_MS = 500;
 const POLL_MS = 40;
 
 /** What a field shows as its answer, and what its list says of the option. */
@@ -352,17 +357,40 @@ export async function showsNow(element: ElementHandle, before: JSHandle<Before>)
   }
 }
 
+/** Whether the option still stands in its open list after a press, and nothing came of it. */
+const heardNothing = (was: Answer, now: Answer): boolean =>
+  now.open && now.there && was.chosen === now.chosen && sameAnswer(was, now);
+
+type Kept = {
+  readonly page: WebContents;
+  readonly was: Answer;
+  readonly offered: readonly string[];
+} & Working & {
+    /** Presses the option again, by the mouse's button once the page heard nothing of the click. */
+    readonly press: (by: Press) => Promise<boolean>;
+  };
+
 /** Waits until the field shows the pick, and says what it shows when it never does. */
 export async function keptPick(
   element: ElementHandle,
   asked: Read,
-  { was, offered, ...state }: { was: Answer; offered: readonly string[] } & Working,
+  { was, offered, press, ...state }: Kept,
 ): Promise<{ readonly kept: boolean; readonly now: Answer }> {
-  const deadline = Date.now() + KEEP_MS;
+  const pressed = Date.now();
+  let deadline = pressed + KEEP_MS;
+  let tried = false;
   for (;;) {
     const now = await answerNow(element, asked);
     if (showsPick(asked.words, { was, now }, offered)) return { kept: true, now };
     if (Date.now() >= deadline || personsNow(state)) return { kept: false, now };
+    // A page that still asks its site for something heard the click.
+    const quiet =
+      Date.now() >= pressed + HEARS_MS && pressSettled(state.page, Date.now(), HEARS_MS);
+    if (!tried && quiet && heardNothing(was, now)) {
+      tried = true;
+      state.stillAtWork();
+      if (await press(dispatchButton)) deadline = Date.now() + KEEP_MS;
+    }
     await waitNodeSlice(POLL_MS, state.ended);
   }
 }

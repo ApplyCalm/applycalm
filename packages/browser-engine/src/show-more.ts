@@ -148,7 +148,7 @@ async function pressMore(
     await element.hover({ trial: true, timeout: PRESS_MS, signal: turn.stops });
     return pressMore(element, on, true);
   }
-  if (!(await stillNamed(tab, act.ref, seen))) return { refused: "unknown_element" };
+  if (!(await stillNamed({ tab, act, seen }))) return { refused: "unknown_element" };
   turn.stillAtWork();
   turn.pressed += 1;
   const working = { ended: turn.stops, stillAtWork: turn.stillAtWork };

@@ -6,7 +6,7 @@
 
 In work:
 
-- A slider whose number the agent types, as a text field, in place of a key press for each step. A cookie notice that keeps the keyboard then stops it no more, as on the saved form of Teamtailor. Branch `fix/slider-number`. Next: the council, then the merge.
+- Lists drawn by select2, which many WordPress sites use, and lists like them, which pick on the mouse's button and take their name from their own answer. The agent could choose in none of them. Branch `fix/select2-lists`. Both looks of the council are fixed. Next: the pull request, then the merge.
 
 - The findings of the code audit of 29 December, one pull request for each group of bugs. #579 and #583 are merged: files of packs and CVs that no longer matched what the app says of them, answers that went out in an older draft, and found jobs that were lost. Branch `fix/audit-cv-facts`: the dates and words of a CV read from a page or from answers. Next: the merge. After it comes what a site's answer to a form says.
 
@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The agent chooses in a list drawn by select2 or Chosen: one named by its own answer alone is found again by the words inside it, which the guard judges, and an option that shows nothing of a click for half a second gets the mouse's button. The saved French form `ernest-turc` fills 5 of 5 required fields (`mouse-lists`).
 - 2026-12-29 A CV that goes with the last application that used it leaves no copy in an export that holds its file and not its row: the delete's rows and files are one step for an export, as the removal of a CV is (council on #579, second round).
 - 2026-12-29 An export holds a change of a CV's file back only while it copies the database and the CV files, not for its whole length, and a CV removed as it begins leaves no file without its row in the copy (council on #579).
 - 2026-12-29 A phone asks about a form that left after its posting closed too, as the computer does, and an end-to-end test now sends words typed after a late form was ticked through Try again (council on P03 to P08).

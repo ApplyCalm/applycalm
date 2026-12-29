@@ -169,6 +169,8 @@ export interface OddWords extends FieldWords {
   readonly beside?: string;
   /** The words over the group of a field that names only a part, as "Number", which name an ID. */
   readonly under?: string;
+  /** The words inside a list with no name, which may be its name. */
+  readonly inside?: readonly string[];
 }
 
 /** Whether a name, the placeholder, a group's name or the words the page wrote for `field` hold an odd character, or the page kept those words from the guard. */
@@ -223,6 +225,22 @@ export function lessTheId<Field extends OddWords>(field: Field): Field {
 }
 
 /**
+ * Whether the words inside a list with no name, each or all of them, ask for what only the person
+ * gives. Beside words that ask, they may be the answer it shows, as "Bank" is of an industry.
+ */
+function insideAsks({ inside = [], beside, ...field }: OddWords): boolean {
+  if (inside.length === 0) return false;
+  const words = [...new Set([...inside, inside.join(" ")])].map(withCyrillicI);
+  if (beside === undefined) return words.some((name) => isSensitive({ ...field, name }));
+  const groups = [...(field.groups ?? []), beside];
+  return words.some(
+    (name) =>
+      isSensitive({ ...field, name, role: "option", groups }) ||
+      (isShortName(name) && isSensitive({ ...field, name, groups })),
+  );
+}
+
+/**
  * Whether only the person fills the field `shown`: its words hold an odd character, or the guard reads them,
  * or the words beside it in place of its name, or as a group's around a short one, as such a
  * field's, or it is a part of what the heading over its group names (heads.ts).
@@ -232,6 +250,7 @@ export function isPersonsField(shown: OddWords): boolean {
   const read = lessTheId(field);
   if (field.under !== undefined || oddWords(field) || isSensitive(read)) return true;
   const { beside, groups = [], name } = field;
+  if (insideAsks(read)) return true;
   if (beside === undefined) return false;
   if (holdsOdd(beside) || isSensitive({ ...read, name: beside })) return true;
   return isShortName(name) && isSensitive({ ...field, groups: [...groups, beside] });

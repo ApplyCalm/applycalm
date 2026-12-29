@@ -49,6 +49,8 @@ export interface Element {
   readonly beside?: string;
   /** The words over the group of a field that names only a part, as "Number", which name an ID. */
   readonly under?: string;
+  /** The words inside a list with no name, which may be its name. */
+  readonly inside?: readonly string[];
   /**
    * Whether the page hides it and draws it on a label or an opener (labelled.ts), which gives it
    * its name. Everything else here is read of the hidden control itself.

@@ -14,6 +14,8 @@ export interface AskedWords {
   readonly groups?: readonly string[];
   readonly placeholder?: string;
   readonly beside?: string;
+  /** The words inside a list with no name, which may be its name. */
+  readonly inside?: readonly string[];
   /** The words the page wrote for it, which hold a name the read left out for its length. */
   readonly written?: readonly string[] | "unread";
 }
@@ -100,7 +102,7 @@ function tellsOnce(): typeof tells {
 
 /** The words that say what `field` asks, or none when it shows nothing that says it. */
 function askedWith(field: AskedWords): readonly string[] {
-  const { name, role = "", placeholder, beside, written } = field;
+  const { name, role = "", placeholder, beside, inside = [], written } = field;
   const says = tellsOnce();
   const groups = (field.groups ?? []).filter(says);
   if (ANSWERS.has(role)) {
@@ -112,7 +114,7 @@ function askedWith(field: AskedWords): readonly string[] {
   const hints = [placeholder, ...groups].filter(says);
   // The words beside a list that has a name may be the answer it shows.
   if (says(name)) return [name, ...(role === "combobox" ? [] : [beside]), ...hints].filter(says);
-  const around = [beside, ...hints].filter(says);
+  const around = [beside, ...inside, ...hints].filter(says);
   return around.length > 0 || written === "unread" ? around : (written ?? []).filter(says);
 }
 
