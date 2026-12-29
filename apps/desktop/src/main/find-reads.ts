@@ -8,14 +8,12 @@ import { endRead, leftList, type ListGoesOn, morePart, nextPage } from "@applyca
 import type { AgentTurnOptions } from "./cv-import-flow.ts";
 import { linksIn, type ListAhead, type ListNext } from "./find-more.ts";
 import type { ListRead } from "./find-page.ts";
-import { type Asked, endOf, failedBy, type Rest } from "./find-steps.ts";
+import { type Asked, type Asks, endOf, failedBy, newAsks, type Rest } from "./find-steps.ts";
 import { readingTurn, type TurnHow } from "./find-turns.ts";
 import type { Workspace } from "./workspace.ts";
 
 // A site may show page after page of jobs the list has from before, and each takes a turn.
 const KNOWN_MAX = 5;
-/** How many questions about the postings one press asks, however many pages it reads. */
-const ASKED_MAX = 3;
 
 export interface ReadsOptions extends AgentTurnOptions {
   readonly workspace: Workspace;
@@ -47,6 +45,8 @@ export interface Again {
   readonly had: ReadonlySet<string>;
   /** How many new jobs the pages before this one gave. */
   readonly fresh: number;
+  /** What its press may still ask, over all its pages. */
+  readonly asks: Asks;
   /** Goes on past a page that shows no jobs now. */
   readonly noList: () => Promise<void>;
 }
@@ -60,8 +60,7 @@ interface Stand {
   known: boolean;
   /** How many jobs the press gave that the look had not. */
   fresh: number;
-  /** How many questions it asked. */
-  asked: number;
+  readonly asks: Asks;
   presses: number;
   /** Whether a turn found a job in that page or part, which may be read in more than one. */
   gave: boolean;
@@ -90,7 +89,7 @@ const beginsWith = ({ read, later, known, again }: ToRead): Stand => ({
   later,
   known,
   fresh: again?.fresh ?? 0,
-  asked: 0,
+  asks: again?.asks ?? newAsks(),
   presses: 0,
   gave: false,
   brought: new Set(),
@@ -148,8 +147,8 @@ async function readsPage(
   // One that is on another site too is not new, which only the list knows.
   const room = none || full ? 0 : JOBS_MAX - at.fresh;
   const met = new Set(look.filters.map(({ label }) => label));
-  const asks = [...new Set(found.questions).difference(met)].slice(0, ASKED_MAX - at.asked);
-  at.asked += asks.length;
+  const asks = [...new Set(found.questions).difference(met)].slice(0, at.asks.left);
+  at.asks.left -= asks.length;
   const kept = { ...found, questions: asks, jobs, onPage, leftOnPage, later: at.later, room };
   // Also with none to list, as the page may have jobs with no link of their own.
   at.fresh += await workspace(keepRead(search, kept));

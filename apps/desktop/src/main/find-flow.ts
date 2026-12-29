@@ -38,9 +38,10 @@ import { followsFrom, openLook, readHere, refused } from "./find-here.ts";
 import { listedPages, type OpensListed } from "./find-listed.ts";
 import type { OpenPage } from "./find-page.ts";
 import { searchingTurn } from "./find-pages.ts";
+import { openQuestion } from "./find-question.ts";
 import { readsList, type ToRead } from "./find-reads.ts";
 import { signIns } from "./find-sign-in.ts";
-import { type Asked, endOf, failedBy, type Rest } from "./find-steps.ts";
+import { endOf, failedBy, type Rest } from "./find-steps.ts";
 import { cvsToJudge, judgingTurn, profileToJudge, type TurnHow } from "./find-turns.ts";
 import { watched } from "./find-watch.ts";
 import { looksFor, toSearch } from "./find-words.ts";
@@ -137,30 +138,32 @@ interface Work {
   readonly done: Promise<unknown>;
 }
 
-/** Ends a look and tells the person of it. */
-const endsLook =
-  ({ workspace, told }: Pick<FindFlowOptions, "workspace" | "told">) =>
-  async (search: number, ended: LookEnd) => {
-    await workspace(endLook(search, ended));
+/** Ends a look and tells the person of it. One that can't be told has ended all the same. */
+const endsLook = ({
+  workspace,
+  told,
+  failed,
+}: Pick<FindFlowOptions, "workspace" | "told" | "failed">) => {
+  const tells = async (search: number) => {
     const news = await workspace(newsOf(search));
     if (news !== undefined) told(news);
   };
+  return async (search: number, ended: LookEnd) => {
+    await workspace(endLook(search, ended));
+    await tells(search).catch(failed);
+  };
+};
 
 /** The look at work, and the one that waits for a yes to its provider. */
 function works({ workspace, changed, told, failed }: FindFlowOptions) {
   let now: Work | undefined;
-  let waits: (Asked & { readonly search: number }) | undefined;
   let closed = false;
-  /** Lets go of what the look that waits for a yes holds, as nobody goes on with it. */
-  const drops = () => {
-    waits?.lets?.();
-    waits = undefined;
-  };
-  const ends = endsLook({ workspace, told });
+  const question = openQuestion({ workspace, changed });
+  const ends = endsLook({ workspace, told, failed });
   const run = async (search: number, rest: Rest, how: TurnHow) => {
     try {
       const ended = await rest(how);
-      if ("ask" in ended) waits = { ...ended, search };
+      if ("ask" in ended) question.keeps(ended, search);
       await ends(search, "ask" in ended ? { stage: "stopped", problem: ASKS } : ended);
     } catch (error) {
       // The person removed the search while its page was read.
@@ -172,10 +175,9 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
   return {
     busy: () => now?.search,
     closed: () => closed,
-    waits: (search: number) => (waits?.search === search ? waits : undefined),
+    question,
     begin: (search: number, rest: Rest, agreed: Agreed = {}) => {
-      if (waits?.rest === rest) waits = undefined;
-      drops();
+      question.goesOn(rest);
       const stop = new AbortController();
       if (closed) stop.abort();
       const done = run(search, rest, { ...agreed, stop: stop.signal }).finally(() => {
@@ -186,12 +188,8 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
       void done.catch(failed);
       changed();
     },
-    /** Lets go of the question of `search`, which is gone. */
-    drop: (search: number) => {
-      if (waits?.search === search) drops();
-    },
     forget: async () => {
-      drops();
+      question.drops();
       await workspace(forgetAsked);
       changed();
     },
@@ -203,7 +201,7 @@ function works({ workspace, changed, told, failed }: FindFlowOptions) {
     settled: async () => now?.done,
     close: () => {
       closed = true;
-      drops();
+      question.drops();
     },
   };
 }
@@ -228,12 +226,14 @@ async function confirms(
   search: string,
 ): Promise<LookStarted> {
   const id = Number(search);
-  const asked = work.waits(id);
+  const asked = work.question.of(id);
   // An answer to a question about another agent is no yes to this one.
   // They may have taken off all they look for since.
   if (asked?.stage === "searching" && !(await options.workspace(looksFor(id))))
     return refused("noWords");
-  if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined)))
+  // The page that said yes had not heard yet that another search asks now.
+  if (!asked && work.question.isElse(id)) options.changed();
+  else if (!asked || !currentQuestion(options, asked.ask, options.agentOf(undefined)))
     await work.forget();
   else {
     const agreed = await keepYes(options, asked.ask, new AbortController().signal);
@@ -287,6 +287,17 @@ async function comparesFollowed(
   return looking(begun.search);
 }
 
+/** Compares the jobs of a search anew, with the AI at work now. */
+const judgesAnew =
+  (options: FindFlowOptions, work: ReturnType<typeof works>) =>
+  async (search: string): Promise<LookStarted> => {
+    const id = Number(search);
+    const agent = options.agentOf(undefined);
+    await options.workspace(beginJudge(id));
+    work.begin(id, stepsOf({ ...options, agentOf: () => agent }, id).judges);
+    return looking(id);
+  };
+
 /** What each press of the person's starts, once no other look is at work. */
 function starters(
   options: FindFlowOptions,
@@ -339,24 +350,21 @@ function starters(
     const joined = await joinsFollowed(own, ask, stepsOf(own, search).judgesBut);
     if ("kind" in joined) return joined;
     const begun = await beginsAgain({ options: own, listed, passwords, ...joined }, ask, stop);
-    if (begun.kind !== "begins") return begun;
+    if (begun.kind !== "begins") {
+      await work.question.lapses();
+      return begun;
+    }
     work.begin(search, begun.rest);
     return looking(search);
   };
-  const judge = async (search: string): Promise<LookStarted> => {
-    const id = Number(search);
-    await workspace(beginJudge(id));
-    work.begin(id, stepsOf(options, id).judges);
-    return looking(id);
-  };
-  return { here, judge };
+  return { here, judge: judgesAnew(options, work) };
 }
 
 /** The provider the look of `search` waits for a yes to, as the person reads it. */
 const askedBy =
   (work: ReturnType<typeof works>): FindFlow["asks"] =>
   (search) => {
-    const provider = work.waits(search)?.ask.provider;
+    const provider = work.question.of(search)?.ask.provider;
     if (provider === undefined) return null;
     return { places: providerLabel(provider), eachTime: provider.service !== undefined };
   };
@@ -403,7 +411,8 @@ export function findFlow(options: FindFlowOptions): FindFlow {
       await presses.inTurn(async () => {
         await work.stop(Number(search));
         await workspace(removeSearch(Number(search)));
-        work.drop(Number(search));
+        if (work.question.of(Number(search))) work.question.drops();
+        listed.letsAll(search);
       });
     },
     busy: () => searchNumber(listed.busy() ?? null) ?? work.busy(),

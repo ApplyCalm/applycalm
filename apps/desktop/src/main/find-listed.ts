@@ -92,12 +92,32 @@ function heldPage() {
     lets: ({ search, page }: Omit<Held, "hold">): void => {
       if (held?.search === search && held.page === page) drop();
     },
+    /** The same for a page of `search`, which is gone. */
+    letsAll: (search: string): void => {
+      if (held?.search === search) drop();
+    },
   };
+}
+
+/** What `reads` makes of an opened page, which stays held only while its site's card waits. */
+async function readsHeld<R extends { readonly kind: string }>(
+  opened: Opened,
+  reads: (opened: Opened) => Promise<R>,
+  drop: () => void,
+) {
+  let waits = false;
+  try {
+    const page = stillSo(await reads(opened), opened);
+    waits = page.kind === "ask";
+    return page;
+  } finally {
+    if (!waits) drop();
+  }
 }
 
 /** The page Read its jobs opened last, and the press that opens or reads one now. */
 export function listedPages(options: OpensListed) {
-  const { drop, keeps, still, lets } = heldPage();
+  const { drop, keeps, still, lets, letsAll } = heldPage();
   let now: Pressed | undefined;
   let closed = false;
   /** Opens the page of `ask`. Their yes to its site finds it open, and never another. */
@@ -139,14 +159,12 @@ export function listedPages(options: OpensListed) {
       if (ask.page === null) return reads(undefined);
       const hold = await open({ ...ask, page: ask.page }, stop);
       if (typeof hold === "string") return { kind: "refused", why: hold } as const;
-      const page = stillSo(await reads({ hold, stop }), { hold, stop });
-      // It stays held while its site's card waits for a yes.
-      if (page.kind !== "ask") drop();
-      return page;
+      return readsHeld({ hold, stop }, reads, drop);
     },
     /** Whether the page `page` of `search`, whose card waits, is still the one on show. */
     holds: (row: Omit<Held, "hold">): boolean => typeof still(row) !== "string",
     lets,
+    letsAll,
     /** Ends the press for `search`, or any, and answers once it has ended. */
     stop: async (search?: string) => {
       if (now === undefined || (search !== undefined && now.search !== search)) return;

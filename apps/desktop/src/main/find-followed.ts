@@ -12,15 +12,13 @@ import { lookOf, type ReadJob, toJudge } from "@applycalm/core/job-looks";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
 import type { FindFlowOptions } from "./find-flow.ts";
 import { refused } from "./find-here.ts";
-import { endOf, type Rest } from "./find-steps.ts";
+import { type Asks, endOf, newAsks, type Rest } from "./find-steps.ts";
 import { type ListText, readingTurn } from "./find-turns.ts";
 import { followedJobs } from "./followed-jobs.ts";
 import { stillShown } from "./stand-in.ts";
 
 /** About as much as one turn is given of a page (listed-page.ts). */
 const TEXT_MAX = 60_000;
-/** How many questions about the postings one press asks. */
-const ASKED_MAX = 3;
 
 /** `jobs` as the agent reads a list, each with the number of its link. */
 export function listTextOf(jobs: readonly ReadJob[]): ListText {
@@ -75,12 +73,12 @@ const TITLE = "New jobs from the public lists of employers";
 function comparesJobs(
   options: Options,
   search: number,
-  jobs: readonly ReadJob[],
+  { jobs, asks }: { readonly jobs: readonly ReadJob[]; readonly asks: Asks },
   judges: Rest,
 ): Rest {
   const { workspace, changed } = options;
   const reads =
-    (parts: readonly (readonly ReadJob[])[], asked: number): Rest =>
+    (parts: readonly (readonly ReadJob[])[]): Rest =>
     async (how) => {
       const [part, ...rest] = parts;
       const [first] = part ?? [];
@@ -89,20 +87,19 @@ function comparesJobs(
       const list = { address: first.address, title: TITLE, page: listTextOf(part) };
       const turned = await readingTurn(options, list, look, how);
       // They are in the list without its answer, and the comparison reads their words too.
-      if (turned.kind === "nothing") return reads(rest, asked)(how);
-      if (turned.kind !== "found")
-        return endOf(turned, { rest: reads(parts, asked), stage: "judging" });
+      if (turned.kind === "nothing") return reads(rest)(how);
+      if (turned.kind !== "found") return endOf(turned, { rest: reads(parts), stage: "judging" });
       const { jobs: read, questions } = turned.found;
-      const most = ASKED_MAX - asked;
-      const more = await workspace(keepFacts(search, { jobs: read, questions, most }));
+      const kept = { jobs: read, questions, most: asks.left };
+      asks.left -= await workspace(keepFacts(search, kept));
       changed();
-      return reads(rest, asked + more)(how);
+      return reads(rest)(how);
     };
   return async (how) => {
     const rows = (await workspace(lookOf(search))).jobs;
     const isOpen = ({ address }: ReadJob) =>
       rows.some((row) => row.address === address && !row.no && row.application === null);
-    return reads(inParts(jobs.filter(isOpen)), 0)(how);
+    return reads(inParts(jobs.filter(isOpen)))(how);
   };
 }
 
@@ -143,7 +140,12 @@ export async function beginsFollowed(
   const found = await workspace(beginFollowed(search, chose.jobs));
   options.followedChanged();
   const left = await leftBefore(options, search, chose.jobs);
-  const compares = comparesJobs(options, search, chose.jobs, judgesIn(search, left));
+  const compares = comparesJobs(
+    options,
+    search,
+    { jobs: chose.jobs, asks: newAsks() },
+    judgesIn(search, left),
+  );
   const rest: Rest = async (how) => {
     const ended = await compares(how);
     return found === 0 && ended.stage === "done" ? { stage: "done", problem: "nothingNew" } : ended;
@@ -155,6 +157,8 @@ export async function beginsFollowed(
 export interface Joined {
   readonly judges: Rest;
   readonly joins: boolean;
+  /** What the press may still ask, of its pages and of those jobs. */
+  readonly asks: Asks;
 }
 
 /**
@@ -169,16 +173,18 @@ export async function joinsFollowed(
 ): Promise<LookStarted | Joined> {
   const { workspace, changed, followedChanged } = options;
   const search = Number(id);
+  const asks = newAsks();
   if (!(await workspace(lookOf(search))).follows) {
-    if (followed === undefined) return { judges: judgesBut(new Set()), joins: false };
+    if (followed === undefined) return { judges: judgesBut(new Set()), joins: false, asks };
     throw new Error("Jobs of followed employers go into their own list alone");
   }
   const chose = followed === undefined ? { jobs: [] } : await chosen(options, followed);
   if ("kind" in chose) return chose;
   const judges = judgesBut(await leftBefore(options, search, chose.jobs));
-  if (chose.jobs.length === 0) return { judges, joins: false };
+  if (chose.jobs.length === 0) return { judges, joins: false, asks };
   return {
     joins: true,
+    asks,
     judges: async (how) => {
       // One that a page gave meanwhile has what the page said, and was read there.
       const { notYet } = followedJobs(workspace, options.standIn);
@@ -186,7 +192,7 @@ export async function joinsFollowed(
       await workspace(countMore(search, await workspace(keepJobs(search, jobs))));
       changed();
       followedChanged();
-      return comparesJobs(options, search, jobs, judges)(how);
+      return comparesJobs(options, search, { jobs, asks }, judges)(how);
     },
   };
 }
