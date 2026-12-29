@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { SaveFailed } from "./GeneralSettings.tsx";
-import { useParts } from "./parts.ts";
+import type { Part } from "./parts.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { TraceSettings, type TraceSettingsProps } from "./TraceSettings.tsx";
@@ -86,13 +86,17 @@ function OwnSetup({ state, warning = false }: OwnSetupProps) {
   );
 }
 
+interface AdvancedSettingsProps
+  extends Omit<OwnSetupProps, "state">, Omit<TraceSettingsProps, "state"> {
+  readonly stateOf: (part: Part) => SettingsState;
+}
+
 /** Settings' Advanced: how Codex runs, and where a developer's traces go. */
-export function AdvancedSettings(props: OwnSetupProps & TraceSettingsProps) {
-  const partOf = useParts(props.state, "setup");
+export function AdvancedSettings({ stateOf, ...props }: AdvancedSettingsProps) {
   return (
     <>
-      <OwnSetup {...props} state={partOf("setup")} />
-      <TraceSettings {...props} state={partOf("traces")} />
+      <OwnSetup {...props} state={stateOf("advanced")} />
+      <TraceSettings {...props} state={stateOf("traces")} />
     </>
   );
 }

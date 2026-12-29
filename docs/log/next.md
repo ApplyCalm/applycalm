@@ -1115,3 +1115,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1266. Free an import whose change fails at once: `edit(of)` in `cv-import-kept.ts` can throw before its `try`, and the import then counts as changing until the app quits.
 1267. Drop the first watch of a tab whose list failed to open (`find-tabs.ts`), and let `pageOf` in `browser.ts` give no page that is destroyed.
 1268. Tell equal lines apart in `WebPage.tsx` (paragraphs) and in the new skills of `ReviewFound.tsx`, which use their text alone as key.
+1269. End the PDF.js worker of a page that gave no text in time (`pdf-find.ts`). It goes on after the search says that it failed.
+1270. Say in the sidebar's person menu itself that a language or an appearance was not saved, and take the old error of a profile's name away as the person tries again.
+1271. Keep My profile, and the CVs after a template was saved, on show when only the read after it fails, and handle a failure of `useForget` in `CustomModelsRow.tsx`.

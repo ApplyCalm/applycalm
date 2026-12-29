@@ -85,8 +85,8 @@ function RowItem({ id, name, details }: RowItemProps) {
     <li data-entry={name} className="flex items-center gap-4 px-4 py-2">
       <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-body">
         <bdi className="font-medium">{name}</bdi>
-        {shown.map((detail) => (
-          <span key={detail} className="contents">
+        {shown.map((detail, at) => (
+          <span key={`${at} ${detail}`} className="contents">
             <Dot />
             <bdi className="text-ink-muted">{detail}</bdi>
           </span>

@@ -269,7 +269,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
       >
         <SettingsContent
           section={section}
-          state={state}
+          stateOf={(part) => (part === "general" ? state : { ...state, saveFailed: false })}
           providers={<PreviewProviders route={route} first={first} />}
           usage={
             <UsagePage
@@ -294,7 +294,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
             // Each address draws its own first state, as a visit to it alone does.
             <AdvancedSettings
               key={route}
-              state={unsaved(state)}
+              stateOf={() => unsaved(state)}
               visible={false}
               testCollector={() => Promise.resolve({ kind: "connected", ms: 12 })}
               warning={route.endsWith("/warning")}

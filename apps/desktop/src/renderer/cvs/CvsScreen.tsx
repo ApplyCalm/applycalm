@@ -3,9 +3,10 @@ import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import type { CvRow } from "../../shared/cvs.ts";
 import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { readsAround } from "./cv-reads.ts";
 import { Cvs } from "./Cvs.tsx";
 import { addedOn, lastAdded } from "./last-added.ts";
-import { type OwnFileActions, thenRead } from "./own-file.ts";
+import { type OwnFileActions, readAfter } from "./own-file.ts";
 import { templateChoices } from "./template-choice.ts";
 import { inEachTemplate } from "./templates.ts";
 import type { CvItem, CvsView } from "./view.ts";
@@ -56,6 +57,13 @@ async function readCvs(): Promise<Loaded> {
 const rowsOf = (loaded: Loaded | undefined) =>
   loaded !== undefined && "rows" in loaded ? loaded.rows : undefined;
 
+/** Reads the CVs with those on show left there when it fails, as nobody asked for the read. */
+async function readBehind() {
+  const read = await readCvs();
+  return (shown: Loaded | undefined): Loaded =>
+    "failed" in read && shown !== undefined && rowsOf(shown) !== undefined ? shown : read;
+}
+
 /** Chooses templates on the page whose CVs `setLoaded` holds. */
 function choicesOn(setLoaded: Dispatch<SetStateAction<Loaded | undefined>>) {
   const change = (cv: string, to: (row: CvRow) => CvRow) =>
@@ -92,25 +100,25 @@ export function CvsScreen({
   readonly route: string;
   readonly state: SettingsState;
 }) {
-  const { loaded, setLoaded, again } = useRead(readCvs);
+  const { loaded, setLoaded, again, refresh } = useRead(readCvs);
+  const [{ behind, during }] = useState(() =>
+    readsAround({
+      drop: () => void refresh(() => Promise.resolve((shown) => shown)),
+      read: () => refresh(readBehind),
+      again,
+    }),
+  );
   const [now] = useState(() => new Date());
   useEffect(() => {
-    let current = true;
-    const load = async () => {
-      const read = await readCvs();
-      if (!current) return;
-      // The CVs on show stay when they can't be read again.
-      setLoaded((shown) => ("failed" in read && rowsOf(shown) !== undefined ? shown : read));
-    };
-    const returned = () => void load();
+    const returned = () => void behind();
     window.addEventListener("focus", returned);
-    return () => {
-      current = false;
-      window.removeEventListener("focus", returned);
-    };
-  }, [setLoaded]);
-  const [choose] = useState(() => choicesOn(setLoaded));
-  const [ownFile] = useState(() => thenRead(saving, readCvs, setLoaded));
+    return () => window.removeEventListener("focus", returned);
+  }, [behind]);
+  const [choose] = useState(() => {
+    const choice = choicesOn(setLoaded);
+    return (cv: string, template: CvTemplate) => during(() => choice(cv, template));
+  });
+  const [ownFile] = useState(() => readAfter(saving, during));
   const [, id, part] = route.split("/");
   // The view stays the same object while the CVs and the address do, so a sheet draws once.
   const view = useMemo(() => {

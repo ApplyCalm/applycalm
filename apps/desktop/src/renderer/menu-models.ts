@@ -8,6 +8,7 @@ import type { ToolKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
 import { setupsOf } from "../shared/setups.ts";
 import { toolSetupOf } from "../shared/tool-setup.ts";
+import type { SettingsState } from "./use-settings.ts";
 
 /** The models the person typed, which no provider lists by itself. */
 interface TypedModels {
@@ -57,6 +58,14 @@ export const entryOf = (
   source: MenuSource,
 ): MenuModels =>
   entries?.find((entry) => entry.source === source) ?? { source, hidden: [], order: [] };
+
+/** The change of a provider's entry, saved with `saveWith`. */
+export const menuChange =
+  ({ saveWith }: Pick<SettingsState, "saveWith">): MenuModelsState["change"] =>
+  (source, edit) =>
+    saveWith(({ menuModels }) =>
+      window.applycalm.changeSettings({ menuModels: edit(entryOf(menuModels, source)) }),
+    );
 
 /** A Codex model saved before another agent was chosen is no default, as `runAgent` leaves it out. */
 export function defaultModels(settings: Settings): ReadonlyMap<string, string> {

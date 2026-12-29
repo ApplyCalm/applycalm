@@ -1,6 +1,5 @@
 // What the CVs page does with the file a person gave for a CV.
 import type { OwnFileAdded } from "../../shared/cvs.ts";
-import { latestReads } from "../latest.ts";
 
 /** What the page does with the person's own file of a CV. A preview page has none. */
 export interface OwnFileActions {
@@ -9,25 +8,14 @@ export interface OwnFileActions {
   readonly show: (cv: string) => Promise<void>;
 }
 
-/**
- * `saving` with the CVs read again after each step, so the page shows what is saved. After two
- * quick steps `keep` gets the later read alone. A failed step is told to the person, over what was
- * there.
- */
-export function thenRead<A>(
+/** `saving` with each step that changes a CV made by `during`, which reads the CVs after it. */
+export function readAfter(
   saving: OwnFileActions,
-  read: () => Promise<A>,
-  keep: (value: A) => void,
+  during: <T>(step: () => Promise<T>, changes: true) => Promise<T>,
 ): OwnFileActions {
-  const reads = latestReads(keep);
-  const after = async <T>(doing: Promise<T>): Promise<T> => {
-    const answer = await doing;
-    await reads.read(read);
-    return answer;
-  };
   return {
-    choose: (cv, own) => after(saving.choose(cv, own)),
-    add: (cv) => after(saving.add(cv)),
+    choose: (cv, own) => during(() => saving.choose(cv, own), true),
+    add: (cv) => during(() => saving.add(cv), true),
     show: saving.show,
   };
 }

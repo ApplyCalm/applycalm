@@ -11,6 +11,7 @@ import { pickerWords } from "../picker-words.ts";
 import { currencyChoices, currencyName } from "./currencies.ts";
 import type { Problem } from "@applycalm/core/profile-forms";
 import type { PreferenceField } from "@applycalm/core/preference-form";
+import { type Amount, salaryProblems } from "./salary-problems.ts";
 import { useProblemText } from "./use-submit.tsx";
 
 interface FieldsProps {
@@ -84,11 +85,19 @@ function SalaryFields({ preferences, problems }: FieldsProps) {
   const problem = useProblemText();
   const salary = preferences?.salary;
   const [per, setPer] = useState(salary?.per ?? "year");
-  // The problems of a Save, once an amount changed since: each compares both amounts.
-  const [changedSince, setChangedSince] = useState<FieldsProps["problems"]>();
-  const amountProblem = (field: "salaryLow" | "salaryHigh") =>
-    changedSince === problems ? undefined : problem(problems[field]);
   const amount = (value: number | undefined) => (value === undefined ? "" : count(value, locale));
+  const [amounts, setAmounts] = useState({
+    salaryLow: amount(salary?.low),
+    salaryHigh: amount(salary?.high),
+  });
+  const [since, setSince] = useState({ problems, changed: new Set<Amount>() });
+  const changedIn = (now: typeof since) =>
+    now.problems === problems ? now.changed : new Set<Amount>();
+  const still = salaryProblems(problems, { amounts, changed: changedIn(since) });
+  const change = (field: Amount) => (value: string) => {
+    setAmounts((now) => ({ ...now, [field]: value }));
+    setSince((now) => ({ problems, changed: new Set([...changedIn(now), field]) }));
+  };
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="text-body font-medium">{t("preferences.salary")}</legend>
@@ -98,17 +107,17 @@ function SalaryFields({ preferences, problems }: FieldsProps) {
           name="salaryLow"
           label={t("preferences.low")}
           defaultValue={amount(salary?.low)}
-          error={amountProblem("salaryLow")}
-          onChange={() => setChangedSince(problems)}
+          error={problem(still.salaryLow)}
+          onChange={change("salaryLow")}
         />
         <TextField
           name="salaryHigh"
           label={t("preferences.high")}
           defaultValue={amount(salary?.high)}
-          error={amountProblem("salaryHigh")}
-          onChange={() => setChangedSince(problems)}
+          error={problem(still.salaryHigh)}
+          onChange={change("salaryHigh")}
         />
-        <Currency before={salary?.currency ?? ""} error={problem(problems.currency)}>
+        <Currency before={salary?.currency ?? ""} error={problem(still.currency)}>
           <div className="flex flex-col gap-1">
             <span aria-hidden="true" className="text-small font-medium">
               {t("preferences.per")}
