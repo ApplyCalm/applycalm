@@ -34,8 +34,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The score of the saved forms takes a box that agrees beside one that does not as one question, and knows more Arabic words that agree. The scores stay the same. The council found this.
 - 2026-12-29 A box with no label is safer to tick. The agent presses the words beside it only while it has the tab, on a page with no socket, and while the box still has no label. The guard also reads what a style sheet writes around the words, and words that work as a button, a tab or a menu item name no box. A tick no longer reads as failed when the site answers slowly. The council found these (Next 1204 and 1205 are new).
-- 2026-12-29 The score of the saved forms counts each box that agrees to something as a question of its own. The 20 world forms fill 200 of 215 required fields, up from 197 on 28 December.
+- 2026-12-29 The score of the saved forms counts each box that agrees to something as a question of its own. The 20 world forms fill 200 of 215 required fields, up from 197 earlier the same day.
 - 2026-12-29 The agent ticks a box or radio button that a page hides and draws with words of its own but no label, as many Korean pages do. It presses the words, as a person does, so a box set as a trap stays off, and the guard judges those words. A tick whose page then sends its whole form no longer waits without end. The saved Korean form fills 2 of 2 boxes, up from none (Next 1203 is new).
 - 2026-12-29 A name box as on an ID in a group named "Document number", and a text area beside "Nomor", stay the person's, and a very long text beside such a box no longer holds the app up. The last round of the council found these (Next 1202 is new).
 - 2026-12-29 A name box as on an ID that its placeholder names stays the person's where the words beside it ask for a number or anything but a name, and the agent's words "full name as on ID card" open no box that asks for a number. A stray space in the placeholder or a Latin "i" in a Cyrillic word no longer keeps the box from the agent. The council found these.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Fill a box that is read-only until it has the focus, and name one that only a calendar fills to the person at once, where the agent used to wait five seconds and hear only of a timeout.
 - 2026-12-28 The test of a search that ends early waits for the profile's wishes before it opens a site, and the restart test checks again that Stop is gone, both from the council's second look at #564.
 - 2026-12-28 The test of a search that ends early opens its list on a site again. Words alone have searched the web since Find jobs looks for pages itself, which stopped guard part 3 of the release run of 2026-12-28.
-- 2026-12-28 The restart test knows that a turn which asked for nothing offers Continue while the app is open. It stopped guard part 1 of the release run of 2026-12-28, as it still expected no Continue there.

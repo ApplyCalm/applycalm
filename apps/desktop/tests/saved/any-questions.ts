@@ -44,7 +44,9 @@ const LIST_BUTTON = /\brequired$|\b(select|choose) (one|an option)$/i;
 // A part of a date says which part it is, and its group says which date.
 const PART = /^(day|month|year)$/i;
 // One that agrees to something is no choice among others.
-const AGREES = /\b(agree|consent)\b|أوافق|동의/i;
+const AGREES = /\b(agree|consent)\b|[أا]وافق|موافق|동의/i;
+// One that says no answers the same question as the one beside it that agrees.
+const DECLINES = /\b(not|don['’]?t)\b|(^|\s)(لا|غير)\s|동의하지/i;
 // A note that says what a star stands for marks no field.
 const STAR_NOTE =
   /^\s*[*✱].*(\bfields?\b|felder|campos|champs|campi|поля)|\bfields\b[^.]*[*✱][^.]*\p{L}/iu;
@@ -142,8 +144,8 @@ function goesWith(last: Gathered | undefined, next: Control, words: readonly str
   const together =
     first.seen.role === next.seen.role && first.seen.groups?.at(-1) === next.seen.groups?.at(-1);
   const name = last.controls.at(-1)?.seen.name ?? "";
-  if (next.seen.role === "checkbox" && AGREES.test(name) && AGREES.test(next.seen.name))
-    return false;
+  const agree = [name, next.seen.name].every((one) => AGREES.test(one) && !DECLINES.test(one));
+  if (next.seen.role === "checkbox" && agree) return false;
   const before = squashed(name);
   return (
     together && words.every((one) => namesChoice(one, [next]) || before.includes(squashed(one)))
