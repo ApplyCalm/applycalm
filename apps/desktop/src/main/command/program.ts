@@ -2,34 +2,15 @@
 // itself would start (ARCHITECTURE §9). The app's own program is the only one the packages hold
 // that can read a workspace, as its fuses keep it from running a script.
 import { spawn } from "node:child_process";
-import { readSync } from "node:fs";
 import { sep } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { app } from "electron";
 import { SOURCE_LANGUAGE } from "../../shared/languages.ts";
+import { readInput } from "./input.ts";
 import { CODES } from "./lines.ts";
 import { inLine } from "./plain.ts";
 import { type Outside, runCommand } from "./run.ts";
-import { commandIn, type Handover, type WrongText } from "./words.ts";
-
-/** Room for the longest message in any script, and blank lines around it. */
-const INPUT_BYTES = 64 * 1024;
-
-/** Reads what is left on standard input into `into`, and gives how many bytes `into` holds. */
-function filled(into: Buffer, have = 0): number {
-  const read = have < into.length ? readSync(0, into, have, into.length - have, null) : 0;
-  return read === 0 ? have : filled(into, have + read);
-}
-
-/** The words another program or a file gave on standard input. */
-export function readInput(): { readonly text: string } | { readonly wrong: WrongText } {
-  const bytes = Buffer.alloc(INPUT_BYTES + 1);
-  const length = filled(bytes);
-  if (length > INPUT_BYTES) return { wrong: "tooLong" };
-  const given = bytes.subarray(0, length);
-  const text = given.toString("utf8");
-  return Buffer.from(text, "utf8").equals(given) ? { text } : { wrong: "notPlain" };
-}
+import { commandIn, type Handover } from "./words.ts";
 
 /** Writes to `stream`. A reader that left, such as `head`, has all it wanted. */
 function writerTo(stream: NodeJS.WriteStream): Outside["print"] {
@@ -94,6 +75,7 @@ export async function runIfCommand(argv: readonly string[], env: NodeJS.ProcessE
     open: (link: string) => openApp(link, env),
     handOver,
     now: Date.now,
+    elapsed: () => performance.now(),
     pause: (ms: number) => pause(ms),
   };
   let code: number = CODES.refused;

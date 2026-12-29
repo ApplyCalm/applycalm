@@ -30,10 +30,17 @@ export class Desk implements Outside {
   /** What happens in the app at each pause of a command that waits. */
   meanwhile: (() => Promise<unknown>)[] = [];
   given = "";
+  /** How much longer than asked each pause takes, by the number of pauses before it. */
+  late: (pauses: number) => number = () => 0;
+  /** How far the computer's clock is set on at a pause, by the number of pauses before it. */
+  clock: (pauses: number) => number = () => 0;
+  pauses = 0;
   /** Whether it is a terminal of Windows. */
   rereads = false;
-  #time = Date.now();
-  readonly #from = this.#time;
+  #time = 0;
+  #from = 0;
+  /** What the computer's clock says as no time has gone by. */
+  #start = Date.now();
 
   constructor(name: string) {
     this.data = join(folder, name);
@@ -64,9 +71,15 @@ export class Desk implements Outside {
     this.app?.(message);
     return this.app !== undefined;
   };
-  readonly now = () => this.#time;
+  readonly now = () => this.#start + this.#time;
+  readonly elapsed = () => this.#time;
   readonly pause = async (ms: number) => {
-    this.#time += ms;
+    const late = this.late(this.pauses);
+    this.#time += ms + late;
+    this.#start += this.clock(this.pauses);
+    // How late a pause ends is no wait of the command.
+    this.#from += late;
+    this.pauses += 1;
     if (this.#time - this.#from > TOO_LONG_MS) throw new Error("The command waits without end.");
     await this.meanwhile.shift()?.();
   };

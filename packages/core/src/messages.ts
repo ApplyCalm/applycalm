@@ -56,10 +56,17 @@ export const keepMessage = (application: number, said: string | Written) =>
       text,
       fields,
       mentions = [],
+      handed,
     }: Written = typeof said === "string" ? { text: said } : said;
     // What it mentions may have been deleted while it stood in the box.
     const names = { fields, mentions: mentions.map(yield* marker) };
-    const sent = { application_id: application, text, sent_at: at, fields: toColumn(names) };
+    const sent = {
+      application_id: application,
+      text,
+      sent_at: at,
+      fields: toColumn(names),
+      handed: handed ?? null,
+    };
     const [kept] = yield* sql<{ id: number }>`
       INSERT INTO messages ${sql.insert(sent)}
       RETURNING id
@@ -68,6 +75,13 @@ export const keepMessage = (application: number, said: string | Written) =>
     // The person works on it again, so it rests no more.
     yield* sql`UPDATE thread_state SET snoozed_until = NULL WHERE application_id = ${application}`;
     return kept.id;
+  });
+
+/** Whether the app kept the message the command line tool handed over as `handed`. */
+export const isHandedKept = (handed: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return (yield* sql`SELECT 1 FROM messages WHERE handed = ${handed}`).length > 0;
   });
 
 // The words a search starts from count as read by no run: no turn is told them as new, and they

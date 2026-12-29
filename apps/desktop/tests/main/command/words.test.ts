@@ -62,14 +62,21 @@ void test("words no command takes are refused", () => {
 });
 
 const AT = 1_800_000_000_000;
-const sent = (text: string) => readMessage("3", text, AT);
+const handed = "5b0c9a52-7a53-4a2c-8d6c-0f1f5d1f2a11";
+const sent = (text: string) => readMessage("3", text, { at: AT, handed });
 
 void test("a message is plain text within the box's own limit", () => {
   assert.deepEqual(sent("  Use the shop CV.\r\nThanks\t:) \n"), {
-    kept: { command: "send", application: "3", text: "Use the shop CV.\nThanks\t:)", at: AT },
+    kept: {
+      command: "send",
+      application: "3",
+      text: "Use the shop CV.\nThanks\t:)",
+      at: AT,
+      handed,
+    },
   });
   assert.deepEqual(sent("مرحبًا بك"), {
-    kept: { command: "send", application: "3", text: "مرحبًا بك", at: AT },
+    kept: { command: "send", application: "3", text: "مرحبًا بك", at: AT, handed },
   });
   assert.deepEqual(sent(" \n "), { wrong: "noText" });
   assert.deepEqual(sent("a".repeat(MESSAGE_MAX + 1)), { wrong: "tooLong" });
@@ -79,7 +86,7 @@ void test("a message is plain text within the box's own limit", () => {
 });
 
 void test("the app takes a message only in the shape the tool hands over", () => {
-  const given = { command: "send", application: "3", text: "Use the shop CV.", at: AT };
+  const given = { command: "send", application: "3", text: "Use the shop CV.", at: AT, handed };
   assert.deepEqual(handoverIn(given), given);
   for (const other of [
     undefined,
@@ -89,6 +96,8 @@ void test("the app takes a message only in the shape the tool hands over", () =>
     { ...given, text: "" },
     { ...given, at: undefined },
     { ...given, at: "soon" },
+    { ...given, handed: undefined },
+    { ...given, handed: "the second one" },
     { ...given, text: "a".repeat(MESSAGE_MAX + 1) },
     { ...given, text: `a${String.fromCodePoint(27)}[2J` },
   ])

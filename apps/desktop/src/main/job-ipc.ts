@@ -7,6 +7,7 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, sourceUrlOf } from "@applycalm/core/applications";
 import { waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
+import type { Written } from "@applycalm/core/message-fields";
 import { lastQueued } from "@applycalm/core/message-steer";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { needsHandBack } from "@applycalm/core/page-waits";
@@ -201,11 +202,13 @@ function afterMessage(services: JobServices, id: number, current: Current): Prom
  */
 async function messaged(
   services: JobServices,
-  { application, text, steer, fields, mentions }: AgentMessage,
+  { application, text, steer, fields, mentions, handed }: AgentMessage & Pick<Written, "handed">,
   current: Current,
 ) {
   const id = Number(application);
-  const starts = await services.workspace(keepMessageStarts(id, { text, fields, mentions }));
+  const starts = await services.workspace(
+    keepMessageStarts(id, { text, fields, mentions, handed }),
+  );
   services.changed(id);
   if (starts && current() && !services.runs.working(id)) againUnlessAtWork(services, id, current);
   if (steer !== true) return;
@@ -219,9 +222,9 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, said);
   // A message from the command line tool goes the same way, and a failure of it shows here. One
   // whose turn comes after the tool said that it did not arrive is not kept.
-  handovers.serve(({ application, text }, inTime) => {
+  handovers.serve(({ application, text, handed }, inTime) => {
     const keeping = ordered(application, async (current) => {
-      if (inTime()) await messaged(services, { application, text }, current);
+      if (inTime()) await messaged(services, { application, text, handed }, current);
     });
     untilOver(workOf(CHANNELS.sendJobMessage), keeping).catch(services.actionFailed);
   });

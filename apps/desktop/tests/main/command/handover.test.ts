@@ -1,5 +1,6 @@
 // The messages the command line tool hands over while the app still starts (ARCHITECTURE §9).
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { handoverKeeper, MOST_KEPT, TAKEN_MS } from "../../../src/main/command/handover.ts";
 import type { Handover } from "../../../src/main/command/words.ts";
@@ -10,7 +11,7 @@ function starting() {
   const keeper = handoverKeeper(() => clock.now);
   const taken: string[] = [];
   const came = (text: string, at = clock.now) => {
-    const message: Handover = { command: "send", application: "1", text, at };
+    const message: Handover = { command: "send", application: "1", text, at, handed: randomUUID() };
     keeper.came(message);
   };
   keeper.serve(({ text }) => void taken.push(text));

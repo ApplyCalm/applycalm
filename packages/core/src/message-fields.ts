@@ -68,6 +68,8 @@ export interface Written {
   readonly text: string;
   readonly fields?: readonly PointedField[] | undefined;
   readonly mentions?: readonly Mention[] | undefined;
+  /** The name the command line tool gave it, by which its command finds it kept. */
+  readonly handed?: string | undefined;
 }
 
 /** The fields of a message as a part of it, and no part of one that has none. */
@@ -75,7 +77,10 @@ export const withFields = (fields: readonly PointedField[] | null | undefined) =
   fields ? { fields } : {};
 
 /** What the column holds for a message with these, or null for one of words alone. */
-export function toColumn({ fields = [], mentions = [] }: Omit<Written, "text">): string | null {
+export function toColumn({
+  fields = [],
+  mentions = [],
+}: Omit<Written, "text" | "handed">): string | null {
   if (mentions.length > 0)
     return JSON.stringify({ ...withFields(fields.length > 0 ? fields : null), mentions });
   return fields.length > 0 ? JSON.stringify(fields) : null;
