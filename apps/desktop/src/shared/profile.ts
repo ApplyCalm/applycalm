@@ -104,6 +104,8 @@ export type Profile = typeof ProfileViewSchema.Type;
 const ProfileMarksSchema = Schema.Struct({
   contact: Schema.String,
   preferences: Schema.String,
+  /** Of both, which the set-up shows together. */
+  setup: Schema.String,
   /** Of each row by its id: the row itself, and all that its removal takes. */
   rows: Schema.Record(Schema.String, Schema.Struct({ row: Schema.String, removal: Schema.String })),
 });
@@ -124,6 +126,7 @@ export const SetupFactsSchema = Schema.Struct({
   notice: Line,
   rightToWork: Lines,
   languages: Lines,
+  preferences: Preferences,
 });
 export type SetupFacts = typeof SetupFactsSchema.Type;
 

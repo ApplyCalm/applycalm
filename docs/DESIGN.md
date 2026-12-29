@@ -298,7 +298,7 @@ A new data folder opens on the set-up. Without it, before the person has an appl
 - Each step has a heading, one line under it, its content and its buttons at the start edge: the main action, then "Skip this step". The buttons stay at the foot of the view under a line while the content scrolls. The heading takes the focus when the step changes.
 - Welcome says what ApplyCalm does in three lines, then what stays on the computer, what the AI gets and what the employer gets.
 - Your AI shows one card a row. Programs on the computer come first, under "Use what you have", each with its status. "I have ChatGPT", "I have Claude" and "Start free" follow for the programs that are missing, and one of them says "Ready" once the person has signed in to it. One card is open at a time, with a `link` border, and holds what to know, then the install, the sign-in and the model. The training note stands in the Codex card. The signed-in program opens by itself. The main action names it: "Use Claude Code". Once the person added a Codex account, the Codex card names the account in use, which its sign-in and its button keep.
-- Your CVs is the import page inside the step. Preferences holds the language, the appearance and what applications ask about the person's work.
+- Your CVs is the import page inside the step. Preferences holds the language, the appearance, what applications ask about the person's work, and the fields of Job preferences in My profile. One button saves the last two together, and a language or an appearance counts at once.
 - Settings' General has "Open set-up", which shows the same steps with "Close set-up" in the header.
 
 - "Working on" keeps its heading with no count, and one muted line under it: "Nothing in progress".

@@ -88,6 +88,9 @@ async function addCvs({ page, say, shot }: Walk, language: "en" | "ar"): Promise
   await button(page, say("import.save")).click();
 }
 
+/** How far the page reaches past the window, which then has a second scrollbar beside the step's. */
+const pastWindow = () => document.documentElement.scrollHeight - innerHeight;
+
 for (const language of ["en", "ar"] as const)
   void test(
     `a new person goes from the first page to a job link in ${language}`,
@@ -112,15 +115,24 @@ for (const language of ["en", "ar"] as const)
         await getClaude(walk, vendor);
         await addCvs(walk, language);
         await onStep(page, "setup/preferences", say("setup.preferences.title"));
-        const place = page.getByRole("textbox", { name: say("profile.place") });
+        const place = page.getByRole("textbox", { name: say("profile.place"), exact: true });
         await shown(place);
         await shot("preferences");
         await place.fill("Lisbon");
+        const roles = page.getByRole("textbox", { name: say("preferences.roles"), exact: true });
+        await roles.fill("Cartographer");
+        await page.getByRole("textbox", { name: say("preferences.low"), exact: true }).fill("4x");
+        await button(page, say("setup.preferences.finish")).click();
+        await shown(page.getByText(say("preferences.currencyMissing")));
+        await shot("preferences-problem");
+        assert.equal(await page.evaluate(pastWindow), 0);
+        await page.getByRole("textbox", { name: say("preferences.low"), exact: true }).fill("");
         await button(page, say("setup.preferences.finish")).click();
         await shown(page.locator('[data-screen="workspace"]'), { timeout: STEP_MS });
         await shot("workspace");
         const profile = await page.evaluate(() => window.applycalm.getProfile());
         assert.equal(profile.contact?.place, "Lisbon");
+        assert.deepEqual(profile.preferences?.roles, ["Cartographer"]);
         assert.equal(profile.jobs[0]?.company, LUMEN[language].org);
         await send(page, say, "https://sample.example/jobs/7");
         await shown(page.getByText("I opened the posting."), { timeout: STEP_MS });

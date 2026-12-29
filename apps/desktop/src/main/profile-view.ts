@@ -1,6 +1,6 @@
 // Turns the profile's rows into what My profile shows, and its forms into rows (ARCHITECTURE §6.2).
 import type { StoredCv } from "@applycalm/core/cvs";
-import { preferencesOf } from "@applycalm/core/preferences";
+import { preferencesOf, withPreferences } from "@applycalm/core/preferences";
 import type {
   Entry as Row,
   Profile as Stored,
@@ -150,15 +150,17 @@ export function storedSetupFacts(
   input: SetupFacts,
   before: StoredProfile | undefined,
 ): Stored | undefined {
-  const fullName = before?.fullName ?? input.name;
+  // The step asks for a name only without a profile. One made meanwhile gives way once the person says so.
+  const fullName = input.name ?? before?.fullName;
   if (fullName === undefined) return undefined;
   return {
-    ...(before ?? { headline: null, email: null, phone: null, links: [], preferences: {} }),
+    ...(before ?? { headline: null, email: null, phone: null, links: [] }),
     fullName,
     location: orNull(input.place),
     notice: orNull(input.notice),
     workAuthorization: input.rightToWork,
     languages: input.languages,
+    preferences: withPreferences(before?.preferences ?? {}, input.preferences),
   };
 }
 

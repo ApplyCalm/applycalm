@@ -9,7 +9,7 @@ import { salaryText } from "./salary-words.ts";
 
 /** A form of My profile: of a part, of a job's own lines, or of a row. A new entry names its job. */
 export type FormOf =
-  | { readonly kind: "contact" | "preferences" | "new" }
+  | { readonly kind: "contact" | "preferences" | "setup" | "new" }
   | { readonly kind: "work" | "row"; readonly id: string }
   | { readonly kind: "newEntry"; readonly job: string };
 
@@ -18,7 +18,8 @@ export type ShownProfile = Profile & { readonly marks?: MarkedProfile["marks"] }
 
 /** The mark a save of the form names, or none for what is new. */
 export function markOf(of: FormOf, { marks }: ShownProfile): string | undefined {
-  if (of.kind === "contact" || of.kind === "preferences") return marks?.[of.kind];
+  if (of.kind === "contact" || of.kind === "preferences" || of.kind === "setup")
+    return marks?.[of.kind];
   return "id" in of ? marks?.rows[of.id]?.row : undefined;
 }
 
@@ -106,6 +107,8 @@ function rowSays(words: Words, profile: Profile, id: string): readonly Said[] | 
 export function saysOf(words: Words, of: FormOf, profile: Profile): readonly Said[] | null {
   if (of.kind === "contact") return contactSays(words, profile);
   if (of.kind === "preferences") return preferencesSay(words, profile);
+  if (of.kind === "setup")
+    return [...contactSays(words, profile), ...preferencesSay(words, profile)];
   if (of.kind === "row") return rowSays(words, profile, of.id);
   const jobId = of.kind === "work" ? of.id : of.kind === "newEntry" ? of.job : undefined;
   if (jobId === undefined) return [];

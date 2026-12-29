@@ -91,6 +91,7 @@ const FACTS = {
   notice: "One month",
   rightToWork: ["Portugal"],
   languages: ["English"],
+  preferences: { roles: ["Support engineer"], places: [], remote: false },
 };
 
 void test("the set-up's facts save beside facts longer than the contact form takes", async () => {
@@ -101,7 +102,7 @@ void test("the set-up's facts save beside facts longer than the contact form tak
     email: `${"s".repeat(290)}@example.com`,
     phone: "555 0100",
     links: Array.from({ length: 60 }, (_, at) => `https://site.example/${"a".repeat(400)}/${at}`),
-    preferences: { remote: "yes" },
+    preferences: { remote: "yes", kept: "as it is" },
   };
   const before = { ...imported, location: "Porto", notice: null, workAuthorization: [] };
   await run(folder, saveProfile({ ...before, languages: [] }));
@@ -113,6 +114,7 @@ void test("the set-up's facts save beside facts longer than the contact form tak
     notice: "One month",
     workAuthorization: ["Portugal"],
     languages: ["English"],
+    preferences: { kept: "as it is", targetRoles: "Support engineer" },
   });
 });
 
@@ -140,6 +142,11 @@ void test("the set-up's facts make a profile only when they come with a name", a
   assert.equal(await run(folder, loadProfile), undefined);
   const profile = await run(folder, saveSetupFacts({ ...FACTS, name: "Sam Orchard" }));
   assert.deepEqual([profile.contact?.name, profile.contact?.place], ["Sam Orchard", "Lisbon"]);
+  assert.deepEqual(profile.preferences, FACTS.preferences);
+  // The phone made one meanwhile, and the person saves theirs over it, or gives no name again.
+  const over = await run(folder, saveSetupFacts({ ...FACTS, name: "Sam Lake" }));
+  assert.equal(over.contact?.name, "Sam Lake");
+  assert.equal((await run(folder, saveSetupFacts(FACTS))).contact?.name, "Sam Lake");
 });
 
 void test("a job's new company name reaches the entries saved under it, and no other", async () => {

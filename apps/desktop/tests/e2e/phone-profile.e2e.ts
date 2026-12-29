@@ -112,7 +112,13 @@ async function leftOpen(page: Page, opens: ReturnType<typeof profileOn>["opens"]
   await clash.getByRole("button", { name: say("cvs.clash.over") }).click();
   await shown(page.getByText("Three months", { exact: true }));
   assert.equal((await there(page)).contact?.place, "Quay Street");
-  await setUpAgain(page, () => moves("Stone Bridge"));
+  await setUpAgain(page, async () => {
+    const wishes = await opens({ kind: "preferences" });
+    wishes.types({ roles: "Night cartographer" });
+    await wishes.form.save();
+    await wishes.settled("the wish", ({ end }) => end === "saved");
+    await moves("Stone Bridge");
+  });
 }
 
 /** The set-up opened again asks for the same facts, and saves nothing over the phone's change either. */
@@ -128,6 +134,7 @@ async function setUpAgain(page: Page, moves: () => Promise<void>): Promise<void>
   await finish.click();
   const clash = page.locator("[data-part=profile-clash]");
   await shown(clash.getByText("Stone Bridge", { exact: true }));
+  await shown(clash.getByText("Night cartographer", { exact: true }));
   assert.equal((await there(page)).contact?.place, "Stone Bridge");
   assert.equal(await notice.inputValue(), "Four months");
   await attachmentShot(page, join(shots, "en-set-up.png"));

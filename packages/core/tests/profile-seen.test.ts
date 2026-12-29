@@ -10,6 +10,7 @@ import {
   preferencesSeen,
   removalSeen,
   rowSeen,
+  setupSeen,
 } from "../src/profile-seen.ts";
 
 const PROFILE: StoredProfile = {
@@ -78,6 +79,11 @@ void test("each contact fact and each preference has its part in the mark of its
     { salaryFrom: "1", salaryCurrency: "GBP", salaryPer: "month" },
   ];
   distinct(wishes.map((preferences) => preferencesSeen({ ...PROFILE, preferences })));
+  distinct([
+    setupSeen(undefined),
+    ...facts.map((fact) => setupSeen({ ...PROFILE, ...fact })),
+    ...wishes.map((preferences) => setupSeen({ ...PROFILE, preferences })),
+  ]);
   const other = { ...PROFILE, preferences: {}, updatedAt: "2026-12-28T09:00:00.000Z" };
   assert.equal(contactSeen(other), contactSeen(PROFILE));
   assert.equal(preferencesSeen({ ...PROFILE, email: null }), preferencesSeen(PROFILE));
