@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
 import { Effect, Layer } from "effect";
@@ -171,6 +171,54 @@ void test("a job gets a folder of its own when another one's name ends in its nu
     }
     const first = join("applications", "2026-12-02-kestrel-maps-analyst");
     assert.deepEqual(dirs, [first, `${first}-3`, `${first}-3-2`]);
+  }));
+
+void test("a folder that is gone keeps its name for the application that had it", () =>
+  inFolder(async (folder) => {
+    const first = await run(withClock(folder), atTime(NOW, addApplication(UNREAD)));
+    const second = await run(withClock(folder), atTime(NOW, addApplication(UNREAD)));
+    const one = await run(storageLayer(folder), recordJob(folder, first, JOB));
+    rmSync(join(folder, one), { recursive: true });
+    const other = await run(storageLayer(folder), recordJob(folder, second, JOB));
+    assert.equal(other, `${one}-${second}`);
+  }));
+
+void test("a numbered folder that is gone keeps its name too", () =>
+  inFolder(async (folder) => {
+    const dirs: string[] = [];
+    for (const role of ["Analyst", "Analyst 3", "Analyst"]) {
+      const id = await run(withClock(folder), atTime(NOW, addApplication(UNREAD)));
+      dirs.push(await run(storageLayer(folder), recordJob(folder, id, { ...JOB, role })));
+      if (role === "Analyst 3") rmSync(join(folder, dirs.at(-1) ?? "none"), { recursive: true });
+    }
+    assert.equal(dirs.at(-1), `${dirs[0] ?? ""}-3-2`);
+  }));
+
+/** `dir` as the other systems write it. */
+const elsewhere = (dir: string) => dir.replaceAll(sep, sep === "/" ? "\\" : "/");
+
+void test("a folder that is gone keeps its name with the separator of another system too", () =>
+  inFolder(async (folder) => {
+    const [first, second, third] = [
+      await run(withClock(folder), atTime(NOW, addApplication(UNREAD))),
+      await run(withClock(folder), atTime(NOW, addApplication(UNREAD))),
+      await run(withClock(folder), atTime(NOW, addApplication(UNREAD))),
+    ];
+    const one = await run(storageLayer(folder), recordJob(folder, first, JOB));
+    const numbered = `${one}-${third}`;
+    const holds = (id: number, dir: string) =>
+      run(
+        storageLayer(folder),
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`UPDATE applications SET workspace_dir = ${dir} WHERE id = ${id}`;
+        }),
+      );
+    await holds(first, elsewhere(one));
+    await holds(second, elsewhere(numbered));
+    rmSync(join(folder, one), { recursive: true });
+    const other = await run(storageLayer(folder), recordJob(folder, third, JOB));
+    assert.equal(other, `${numbered}-2`);
   }));
 
 void test("a job in Arabic keeps its letters in the folder's name", () =>

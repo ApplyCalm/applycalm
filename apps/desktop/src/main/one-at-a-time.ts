@@ -30,5 +30,9 @@ export const pageDrawings = oneAtATime();
 // step with its row, and so are these two copies.
 export const cvFileSteps = oneAtATime();
 
+// The same of an application's files, which an export copies last. A step here may take one of the
+// CVs' files, and never the other way round.
+export const jobFileSteps = oneAtATime();
+
 // A slow document read must finish before handing a later email body to the same clipboard.
 export const jobCopies = oneAtATime();

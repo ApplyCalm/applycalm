@@ -137,9 +137,20 @@ async function containedTargetPath(
   return targetFile;
 }
 
+/** A new name beside `target` for a file that is written before it takes that place. */
+export const stagedAt = (target: string): string =>
+  `${target}.${randomBytes(8).toString("hex")}.tmp`;
+
+/**
+ * Whether `path`, from the workspace's folder on, is a pack or an email written that way. One stays
+ * when it could neither take its place nor be removed. A download may have such a name too.
+ */
+export const isStaged = (path: string): boolean =>
+  /^applications[/\\][^/\\]+[/\\](?:pack|email)\.json\.[0-9a-f]{16}\.tmp$/.test(path);
+
 /** Writes `data` to a private 0600 temp file beside `target` using O_EXCL and O_NOFOLLOW. */
 async function stagePrivateFile(target: string, data: string): Promise<string> {
-  const temp = `${target}.${randomBytes(8).toString("hex")}.tmp`;
+  const temp = stagedAt(target);
   const handle = await open(temp, NOFOLLOW_FLAGS, PRIVATE_MODE);
   try {
     await handle.chmod(PRIVATE_MODE);
