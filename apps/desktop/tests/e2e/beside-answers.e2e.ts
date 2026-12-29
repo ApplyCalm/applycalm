@@ -24,6 +24,12 @@ const PICKED = [
   "Cedar Trust",
   "1944",
   "Brumaire",
+  "Juniper Trust",
+  "Willow Trust",
+  "Personal checking account",
+  "1931",
+  "Chosen: Frimaire",
+  "[selected]",
 ];
 const SHOWN = [
   "Year of birth *",
@@ -45,6 +51,12 @@ const SHOWN = [
   "Use the arrows to choose.",
   "You must be at least 18 years old",
   "Needed",
+  "Nineteen thirty-one",
+  "Start in Frimaire",
+  "This is the bank we pay your wages into",
+  "Start typing...",
+  "Institution",
+  "Answer missing",
 ];
 
 void test("the read hides an answer a list shows beside its field", LIMIT, async () => {

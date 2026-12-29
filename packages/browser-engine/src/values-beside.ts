@@ -3,6 +3,7 @@
 // (AGENTS.md, rule 28).
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
+import { elementLinesOf } from "./elements.ts";
 import { answersBeside, type Beside, repeating, type Shown, toldIn } from "./answers-beside.ts";
 import { isPersonsField } from "./guard/odd.ts";
 import { BATCH, withElement } from "./links.ts";
@@ -25,18 +26,29 @@ interface DrawnNode extends PageNode {
 /** What a frame shows of one it tells a screen reader. */
 interface LiveNode {
   readonly textContent: string | null;
-  readonly querySelectorAll: (each: string) => ArrayLike<{ readonly textContent: string | null }>;
+  readonly childNodes: ArrayLike<{ readonly nodeType: number; readonly nodeValue: string | null }>;
+  readonly querySelectorAll: (each: string) => ArrayLike<Omit<LiveNode, "querySelectorAll">>;
 }
 
 /** What the page says of an input: whether it opens a list, where it ends, and what describes it. */
 const readInput = Schema.decodeUnknownSync(
   Schema.Struct({
     opens: Schema.Boolean,
+    top: Schema.Number,
     bottom: Schema.Number,
     describedBy: Schema.Array(Schema.String),
+    invalid: Schema.Boolean,
   }),
 );
 type Input = ReturnType<typeof readInput>;
+// An input the page can't be asked about.
+const NOWHERE: Input = {
+  opens: false,
+  top: 0,
+  bottom: Number.MAX_VALUE,
+  describedBy: [],
+  invalid: false,
+};
 const readBoolean = Schema.decodeUnknownSync(Schema.Boolean);
 const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
@@ -46,7 +58,7 @@ async function inputOf(tab: Page, ref: string): Promise<Input | undefined> {
     element.evaluate((node: DrawnNode) => {
       const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
       if (tag !== "INPUT" && tag !== "TEXTAREA")
-        return { opens: false, bottom: 0, describedBy: [] };
+        return { opens: false, top: 0, bottom: 0, describedBy: [], invalid: false };
       const told = (name: string): string => {
         const words: unknown =
           typeof node.getAttribute === "function" ? node.getAttribute(name) : null;
@@ -59,50 +71,69 @@ async function inputOf(tab: Page, ref: string): Promise<Input | undefined> {
         ["listbox", "true"].includes(said("aria-haspopup")) ||
         said("aria-expanded") !== "";
       const ids = `${told("aria-describedby")} ${told("aria-errormessage")}`.split(/\s+/);
+      const box = node.getBoundingClientRect?.();
       return {
         opens,
-        bottom: node.getBoundingClientRect?.().bottom ?? Number.MAX_VALUE,
+        top: box?.top ?? 0,
+        bottom: box?.bottom ?? Number.MAX_VALUE,
         describedBy: ids.filter((id) => id !== ""),
+        invalid: said("aria-invalid") === "true",
       };
     }),
   );
   return lookup.gone ? undefined : readInput(lookup.value);
 }
 
+/** What the page is asked of words beside a field. */
+interface Asked extends Omit<Input, "opens"> {
+  readonly isButton: boolean;
+  readonly isUnsure: boolean;
+}
+
+/** Whether `node` shows an answer. It runs inside the page. */
+function showsAnswer(node: DrawnNode, asked: Asked): boolean {
+  const shows = typeof node.innerText === "string" ? node.innerText.trim() : "";
+  if (asked.isButton) {
+    const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
+    return tag !== "BUTTON" && /[\p{L}\p{N}]/u.test(shows);
+  }
+  const box = node.getBoundingClientRect?.() ?? { top: 0, bottom: Number.MAX_VALUE };
+  if (asked.isUnsure && box.bottom <= asked.top) return false;
+  // Some scripts put no space between the words of a sentence.
+  const unspaced = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]/u.test(shows);
+  const isLong = unspaced ? shows.length > 10 : shows.split(/\s+/).length > 3;
+  const isSentence = asked.invalid || isLong || /[.!?。！？؟۔।]$/u.test(shows);
+  if (isSentence && box.top >= asked.bottom) return false;
+  if (!isSentence && /\p{N}/u.test(shows)) return true;
+  // A form's field named as a property hides its own, so the walk out ends after a few parts.
+  let up: PageNode | null | undefined = node;
+  for (let steps = 0; up && steps < 8; steps += 1) {
+    const id: unknown = typeof up.getAttribute === "function" ? up.getAttribute("id") : undefined;
+    if (typeof id === "string" && asked.describedBy.includes(id)) return false;
+    up = up.parentElement;
+  }
+  return true;
+}
+
 /**
  * Whether `one` shows an answer of the field `input`, or nothing when it went. A button of HTML's
- * own does something, as "Open" does, while a chip is drawn as a button of another kind. A hint or
- * an error is drawn under the field, and is a sentence or what the page says describes it.
+ * own does something, as "Open" does, while a chip is drawn as a button of another kind. What the
+ * page says describes the field is a hint, an error or a prompt, and so is a sentence under it.
  */
 async function isPicked(
   tab: Page,
-  { ref, seen }: Shown,
+  { ref, seen, unsure }: Shown,
   input: Input | undefined,
 ): Promise<boolean | undefined> {
   // One with no ref can't be asked, so it is hidden as a field with none is.
   if (ref === undefined) return true;
-  const isButton = seen.role === "button";
-  const about: Omit<Input, "opens"> = input ?? { bottom: Number.MAX_VALUE, describedBy: [] };
-  const lookup = await withElement(tab, ref, (element) =>
-    element.evaluate(
-      (node: DrawnNode, asked) => {
-        const shows = typeof node.innerText === "string" ? node.innerText.trim() : "";
-        if (asked.isButton) {
-          const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
-          return tag !== "BUTTON" && /[\p{L}\p{N}]/u.test(shows);
-        }
-        if ((node.getBoundingClientRect?.().top ?? 0) < asked.bottom) return true;
-        if (/[.!?。！？؟۔।]$/u.test(shows) || shows.split(/\s+/).length > 3) return false;
-        for (let up: PageNode | null | undefined = node; up; up = up.parentElement) {
-          const id: unknown =
-            typeof up.getAttribute === "function" ? up.getAttribute("id") : undefined;
-          if (typeof id === "string" && asked.describedBy.includes(id)) return false;
-        }
-        return true;
-      },
-      { isButton, bottom: about.bottom, describedBy: about.describedBy },
-    ),
-  );
+  const { opens: _opens, ...about } = input ?? NOWHERE;
+  const asked: Asked = {
+    ...about,
+    isButton: seen.role === "button",
+    isUnsure: unsure === true,
+  };
+  const lookup = await withElement(tab, ref, (element) => element.evaluate(showsAnswer, asked));
   return lookup.gone ? undefined : readBoolean(lookup.value);
 }
 
@@ -114,9 +145,15 @@ async function liveTexts(tab: Page): Promise<ReadonlySet<string>> {
         .locator('[aria-live="polite" i], [aria-live="assertive" i]')
         .evaluateAll((nodes: LiveNode[]) =>
           nodes.flatMap((node) =>
-            [node, ...Array.from(node.querySelectorAll("*"))].flatMap(({ textContent }) =>
-              textContent !== null && textContent.length <= 300 ? [textContent] : [],
-            ),
+            [node, ...Array.from(node.querySelectorAll("*"))]
+              // A read writes a text between two elements on a line of its own.
+              .flatMap(({ textContent, childNodes }) => [
+                textContent,
+                ...Array.from(childNodes).map((each) =>
+                  each.nodeType === 3 ? each.nodeValue : "",
+                ),
+              ])
+              .flatMap((text) => (text !== null && text.length <= 300 ? [text] : [])),
           ),
         )
         .then(readTexts),
@@ -149,12 +186,13 @@ interface Answered {
   readonly isGuarded: boolean;
   readonly answers: readonly Shown[];
   readonly around: readonly Shown[];
+  readonly list?: Shown;
 }
 
 /** `beside` with the answers the page says it shows, `none` of the person's, or nothing. */
 async function answeredBy(
   tab: Page,
-  { field, answers, around }: Beside,
+  { field, answers, around, list, theirs: told }: Beside,
   isTheirs: IsTheirs,
 ): Promise<Answered | "none" | undefined> {
   const asked: Field = { ...field, end: field.index + 1, holds: "value", choices: [] };
@@ -162,18 +200,30 @@ async function answeredBy(
   const input = field.ref === undefined ? undefined : await inputOf(tab, field.ref);
   if (field.ref !== undefined && input === undefined) return undefined;
   const opens = input?.opens ?? (field.seen.role === "combobox" && isPersonsField(field.seen));
-  const theirs = opens && (await isTheirs(asked));
+  const theirs = opens && (told ?? (await isTheirs(asked)));
   if (theirs === undefined) return undefined;
   if (theirs === false) return "none";
   const isAnswer = await Promise.all(answers.map((one) => isPicked(tab, one, input)));
   if (isAnswer.includes(undefined)) return undefined;
   const picked = answers.filter((_, at) => isAnswer[at] === true);
   if (picked.length === 0) return "none";
-  return { field: asked, isGuarded: theirs === "guard", answers: picked, around };
+  const own = list === undefined ? {} : { list };
+  return { field: asked, isGuarded: theirs === "guard", answers: picked, around, ...own };
 }
 
-/** The words of `some`, each once. */
-const wordsIn = (some: readonly Shown[]) => [...new Set(some.map(({ words }) => words))];
+/** The words and the names of `some`, each once. */
+const wordsIn = (some: readonly Shown[]) => [
+  ...new Set(some.flatMap(({ words, seen }) => (seen.name === "" ? [words] : [words, seen.name]))),
+];
+
+/** The parts of `chips` whose names tell what one shows, as "Remove Cedar Trust" does. */
+function partsNaming(tree: string, chips: readonly Shown[]): Shown[] {
+  const parts = elementLinesOf(tree).flatMap((one): Shown[] => {
+    const isInside = chips.some(({ index, end }) => one.index > index && one.index < end);
+    return isInside ? [{ ...one, words: one.seen.name, end: one.index + 1 }] : [];
+  });
+  return repeating(parts, wordsIn(chips));
+}
 
 /** What a read hides for the lists of the person's that show an answer beside them. */
 export interface Besides {
@@ -205,13 +255,26 @@ export async function besideTheirs(
   }
   if (found.length === 0) return { lists: [], guarded: [], shown: [] };
   const answers = found.flatMap((one) => one.answers);
-  const told = repeating(toldIn(tree, await liveTexts(tab)), wordsIn(answers));
+  // What stands beside another field is that one's, though it reads as a message on the page does.
+  const others = new Set(all.flatMap((one) => one.answers.map(({ index }) => index)));
+  const messages = toldIn(tree, await liveTexts(tab)).filter(({ index }) => !others.has(index));
+  const told = repeating(messages, wordsIn(answers));
   const near = found.flatMap((one) => repeating(one.around, wordsIn(one.answers)));
   const picked = new Set(answers.map(({ index }) => index));
-  const byIndex = new Map([...told, ...near, ...answers].map((one) => [one.index, one]));
+  const chips = answers.filter(({ index, end }) => end > index + 1);
+  const named = partsNaming(tree, chips);
+  const byIndex = new Map(
+    [...told, ...near, ...named, ...answers].map((one) => [one.index, one] as const),
+  );
   return {
     lists: found.map(({ field }) => field),
     guarded: found.flatMap(({ field, isGuarded }) => (isGuarded ? [field] : [])),
-    shown: [...byIndex.values()].map((one) => hidden(one, picked.has(one.index))),
+    shown: [
+      ...[...byIndex.values()].map((one) => hidden(one, picked.has(one.index))),
+      // An open list marks the option chosen in it.
+      ...found.flatMap(({ list }): Field[] =>
+        list === undefined ? [] : [{ ...list, holds: "choice", choices: [] }],
+      ),
+    ],
   };
 }

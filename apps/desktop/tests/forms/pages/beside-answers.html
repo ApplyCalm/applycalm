@@ -3,6 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <title>Roofer - Orchard Lane</title>
+    <style>
+      /* react-select draws the answer and its input in one cell. */
+      .value {
+        display: grid;
+      }
+      .value > * {
+        grid-area: 1 / 1;
+      }
+    </style>
   </head>
   <body>
     <main>
@@ -181,6 +190,97 @@
             />
           </div>
           <p id="third-hint">Needed</p>
+        </div>
+        <!-- A label the page forgot to tie to its field. -->
+        <div>
+          <label>Bank name</label>
+          <div>
+            <div class="value">
+              <div>Juniper Trust</div>
+              <input role="combobox" aria-expanded="false" aria-autocomplete="list" />
+            </div>
+          </div>
+        </div>
+        <!-- An answer in the words of a question, drawn on the line of its field. -->
+        <div>
+          <label for="pay-into">Bank account type</label>
+          <div class="value">
+            <div>Personal checking account</div>
+            <input id="pay-into" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+          </div>
+        </div>
+        <!-- A chip whose own button names its answer. -->
+        <div>
+          <label for="chip-bank">Bank name</label>
+          <div>
+            <div role="button" tabindex="0">
+              <span title="Willow Trust">Willow Trust</span>
+              <button type="button" aria-label="Remove Willow Trust">×</button>
+            </div>
+            <input id="chip-bank" role="combobox" aria-expanded="false" />
+          </div>
+        </div>
+        <!-- A group asks, and the question of its only field stands above it. -->
+        <fieldset>
+          <legend>Bank details</legend>
+          <div>
+            <p>Institution</p>
+            <input role="combobox" aria-expanded="false" />
+          </div>
+        </fieldset>
+        <!-- An error in two words under an empty field. -->
+        <div>
+          <label for="wrong-bank">Bank name</label>
+          <input id="wrong-bank" role="combobox" aria-expanded="false" aria-invalid="true" />
+          <p>Answer missing</p>
+        </div>
+        <!-- An open list marks the chosen option. -->
+        <div>
+          <label for="open-born">Year of birth</label>
+          <div>
+            <div>1931</div>
+            <input id="open-born" role="combobox" aria-expanded="true" aria-controls="born-list" />
+            <div id="born-list" role="listbox" aria-label="Choices">
+              <div role="option" aria-selected="false">Nineteen thirty</div>
+              <div role="option" aria-selected="true">Nineteen thirty-one</div>
+            </div>
+          </div>
+        </div>
+        <!-- Two lists with one answer, and only the first is the person's. -->
+        <div>
+          <label for="born-month">Month of birth</label>
+          <div>
+            <span aria-live="polite">Chosen: Frimaire <b>Change</b></span>
+            <div class="value">
+              <div>Frimaire</div>
+              <input id="born-month" role="combobox" aria-expanded="false" />
+            </div>
+          </div>
+        </div>
+        <div>
+          <label for="first-month">Month you can start</label>
+          <div class="value">
+            <div>Start in Frimaire</div>
+            <input id="first-month" role="combobox" aria-expanded="false" />
+          </div>
+        </div>
+        <!-- Nothing chosen: a hint above the field, and a prompt the page ties to it. -->
+        <div>
+          <label for="wages">Bank name</label>
+          <p id="wages-hint">This is the bank we pay your wages into</p>
+          <input id="wages" role="combobox" aria-expanded="false" aria-describedby="wages-hint" />
+        </div>
+        <div>
+          <label for="typed-bank">Bank name</label>
+          <div class="value">
+            <div id="typed-prompt">Start typing...</div>
+            <input
+              id="typed-bank"
+              role="combobox"
+              aria-expanded="false"
+              aria-describedby="typed-prompt"
+            />
+          </div>
         </div>
         <!-- A field to type in shows no answer beside it. -->
         <div>
