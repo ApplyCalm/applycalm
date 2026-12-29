@@ -2,6 +2,7 @@
 // (ARCHITECTURE §3.7). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { deleteApplication } from "@applycalm/core/delete";
 import { helpersOf } from "@applycalm/core/helpers";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
@@ -9,6 +10,7 @@ import { fakeHarness, type FakeEnd } from "@applycalm/harness-bridge/fake-harnes
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { askHelper, type PickServices } from "../../src/main/job-agent.ts";
+import { personHelpers } from "../../src/main/helper-runs.ts";
 import { type JobRuns, jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { PickedCodex } from "../../src/main/import-harness.ts";
@@ -43,6 +45,33 @@ interface Asked {
   readonly helpers: () => Promise<string[]>;
   /** Ends once the page was told of a change after which `stands` holds. */
   readonly once: (stands: () => boolean | Promise<boolean>) => Promise<void>;
+  /** How often the app asks its workspace during `act`, once it is done with what came before. */
+  readonly asksIn: (act: () => Promise<void>) => Promise<number>;
+  /** What the error log was told of the ends of helpers. */
+  readonly unsaved: unknown[];
+}
+
+/** `workspace` with what the app asks of it counted. */
+function counts(workspace: Workspace) {
+  const asks: Promise<unknown>[] = [];
+  const idle = async () => {
+    for (let count = -1; count < asks.length; await setImmediate()) {
+      count = asks.length;
+      await Promise.allSettled(asks);
+    }
+  };
+  const counted: Workspace = (effect) => {
+    const asked = workspace(effect);
+    asks.push(asked);
+    return asked;
+  };
+  const asksIn: Asked["asksIn"] = async (act) => {
+    await idle();
+    const before = asks.length;
+    await act();
+    return asks.length - before;
+  };
+  return { counted, asksIn };
 }
 
 /** An application whose helpers end as `end` says, with the `runs` before the person asks. */
@@ -50,16 +79,15 @@ const asking = (end: FakeEnd, body: (asked: Asked) => Promise<void>, runs = 1) =
   inWorkspace(async (workspace, folder) => {
     const made: Asked["made"] = [];
     let heard = Promise.withResolvers<void>();
-    const { options, application, link } = await setup(
-      workspace,
-      folder,
-      (_c, ownSetup, picked) => {
-        made.push({ ownSetup, ...(picked && { picked }) });
-        return fakeHarness([], end);
-      },
-    );
+    const unsaved: unknown[] = [];
+    const { counted, asksIn } = counts(workspace);
+    const { options, application, link } = await setup(counted, folder, (_c, ownSetup, picked) => {
+      made.push({ ownSetup, ...(picked && { picked }) });
+      return fakeHarness([], end);
+    });
     const jobs = jobRuns({
       ...options,
+      cleanupFailed: (error) => void unsaved.push(error),
       changed: () => {
         heard.resolve();
         heard = Promise.withResolvers();
@@ -92,6 +120,8 @@ const asking = (end: FakeEnd, body: (asked: Asked) => Promise<void>, runs = 1) =
         // Taken before the read, so a change that comes during it still ends the wait.
         for (let next = heard; !(await stands()); next = heard) await next.promise;
       },
+      asksIn,
+      unsaved,
     });
     await jobs.quit();
   });
@@ -212,4 +242,65 @@ void test("a helper whose end a Stop could not save is stopped by its own Stop l
     assert.ok(helper);
     await at.jobs.stopHelper(at.application, helper.id);
     assert.deepEqual(await at.helpers(), ["byPerson"]);
+  }));
+
+void test("a helper of the person whose end is kept leaves nothing for a later Stop to ask about", () =>
+  asking({ says: "Three years is enough." }, async (at) => {
+    const stops = () => at.asksIn(() => at.jobs.stop(at.application));
+    const none = await stops();
+    for (let count = 1; count <= 3; count += 1) {
+      assert.equal(await at.ask("Is it enough?"), "asked");
+      await at.once(
+        async () => (await at.helpers()).filter((it) => it === "finished").length === count,
+      );
+    }
+    assert.equal(await stops(), none);
+    assert.deepEqual(at.unsaved, []);
+  }));
+
+void test("a helper whose own end could not be saved is told to the error log once, and Stop ends it", async () => {
+  const [begun, ends] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const slow: FakeEnd = {
+    says: "Three years is enough.",
+    starts: () => {
+      begun.resolve();
+      return ends.promise;
+    },
+  };
+  await asking(slow, async (at) => {
+    await at.ask("Is it enough?");
+    await begun.promise;
+    await at.workspace(refuseEnds);
+    ends.resolve();
+    await at.once(() => at.unsaved.length > 0);
+    await at.asksIn(async () => {});
+    assert.deepEqual(await at.helpers(), ["working"]);
+    assert.equal(at.unsaved.length, 1);
+    await at.workspace(allowEnds);
+    const [helper] = await at.workspace(helpersOf(at.application));
+    assert.ok(helper);
+    await at.jobs.stopHelper(at.application, helper.id);
+    assert.deepEqual(await at.helpers(), ["byPerson"]);
+  });
+});
+
+void test("a Stop on a helper of the person is theirs alone, and no turn's helpers are asked", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { options, application } = await setup(workspace, folder, () =>
+      fakeHarness([], { waits: true }),
+    );
+    await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+    const quitting = {
+      now: false,
+      turns: new Set<Promise<unknown>>(),
+      ofJob: new Map<Promise<unknown>, number>(),
+      deleted: new Set<number>(),
+    };
+    const beside = personHelpers(options, quitting);
+    const agent = runAgent(folder, SETTINGS, undefined);
+    assert.equal(await beside.ask(application, "Is it enough?", agent), "asked");
+    const [helper] = await workspace(helpersOf(application));
+    assert.ok(helper);
+    assert.equal(await beside.stopOne(application, helper.id), true);
+    assert.equal(await beside.stopOne(application, helper.id), false, "it is let go of");
   }));

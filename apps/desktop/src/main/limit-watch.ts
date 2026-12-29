@@ -109,10 +109,13 @@ type Asks = ReturnType<typeof asksOf>;
 
 /** What becomes of one wait: it stands, it is over for the person to see, or it goes on. */
 function waitActs(options: LimitWatchOptions, asks: Asks, again: () => Promise<void>) {
-  const { workspace, goOn, failed, gone } = options;
+  const { workspace, goOn, failed } = options;
   const { now, resetOf, stands, alike, end } = asks;
   // The runs whose application goes on, whose turns can wait for a tab before one begins.
   const going = new Set<number>();
+  // Those that went on already with their application, so a wait of theirs that still stands began
+  // no turn. A run's number can come again once its application is deleted.
+  const went = new Map<number, number>();
   // When each wait was to end at the last look, which an early end of its snooze leaves behind.
   const seen = new Map<number, number>();
   /** Ends a wait that began no turn, unless a snooze pressed just then made it last longer. */
@@ -123,13 +126,14 @@ function waitActs(options: LimitWatchOptions, asks: Asks, again: () => Promise<v
   };
   const goes = async (wait: LimitWait) => {
     const { application, afterRun } = wait;
-    const link = await workspace(sourceUrlOf(application));
     try {
+      const link = await workspace(sourceUrlOf(application));
       await goOn({ application, link, atReset: resetOf(wait) }, () => stands(wait));
     } finally {
       going.delete(afterRun);
-      // No turn began, so the person is told in place of a wait nothing ends.
-      if (!gone()) await unstarted(wait);
+      went.set(afterRun, application);
+      // The look ends what began no turn, and tries again while the workspace is busy.
+      await again();
     }
   };
   const due = async (wait: LimitWait) => {
@@ -145,12 +149,20 @@ function waitActs(options: LimitWatchOptions, asks: Asks, again: () => Promise<v
     pass: async (waits: readonly LimitWait[], startedAt: number): Promise<number | undefined> => {
       const at = await now();
       const last: number[] = [];
+      const stand = new Set(waits.map(({ afterRun }) => afterRun));
+      for (const run of went.keys()) if (!stand.has(run)) went.delete(run);
       for (const one of waits.filter(({ afterRun }) => !going.has(afterRun))) {
         const time = new Date(one.dueAt).getTime();
         const over = Math.max(time, seen.get(one.afterRun) ?? time);
         const passed = over <= startedAt || at - over > LATEST_MS;
         seen.set(one.afterRun, time > at ? time : over);
         const ms = time + AFTER_RESET_MS - at;
+        if (went.get(one.afterRun) === one.application) {
+          // The person is told in place of a wait nothing ends.
+          await unstarted(one);
+          went.delete(one.afterRun);
+          continue;
+        }
         if (passed || !(await alike(one))) await end(one);
         else if (ms <= 0) await due(one);
         else last.push(ms);

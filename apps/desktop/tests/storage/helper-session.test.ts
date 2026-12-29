@@ -1,12 +1,12 @@
 // What a helper is told before its one turn (ARCHITECTURE §3.7). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
-import { runnerIn, withHelperWorkspace } from "./job-helpers-setup.ts";
+import { runnerIn, statesIn, withHelperWorkspace } from "./job-helpers-setup.ts";
 
 void test("a helper is told which lines of its task quote the agent, as the message box tells them", () =>
   withHelperWorkspace("applycalm-helper-session", async (at) => {
@@ -59,4 +59,30 @@ void test("the error log is told why a helper's tools could not open", () =>
     await runner.stop();
     assert.equal(failures.length, 1);
     assert.match(String(failures[0]), /Failed to open database/);
+  }));
+
+void test("the error log is told of a helper's folder that could not be removed", () =>
+  withHelperWorkspace("applycalm-helper-folder", async (at) => {
+    const { runsDir, workspace, app } = at;
+    const moved = `${runsDir}-moved`;
+    const settled = Promise.withResolvers<void>();
+    const failures: unknown[] = [];
+    const runner = runnerIn(at, {
+      harness: () =>
+        fakeHarness([], { says: "Six years." }, async () => {
+          renameSync(runsDir, moved);
+          writeFileSync(runsDir, "No longer a directory");
+        }),
+      cleanupFailed: (error) => {
+        failures.push(error);
+        unlinkSync(runsDir);
+        renameSync(moved, runsDir);
+      },
+      onChanged: settled.resolve,
+    });
+    assert.equal((await runner.delegate({ task: "How long with maps?" })).ok, true);
+    await settled.promise;
+    assert.equal(failures.length, 1);
+    assert.match(String(failures[0]), /ENOTDIR/);
+    assert.deepEqual(await statesIn(workspace, app), ["finished"], "its answer is kept");
   }));

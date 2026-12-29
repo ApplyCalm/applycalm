@@ -189,6 +189,7 @@ export async function lockedSession(
     await keep(failedBy(error));
   } finally {
     await tools?.stop().catch(options.cleanupFailed);
-    if (cwd !== undefined) await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
+    if (cwd !== undefined)
+      await rm(cwd, { recursive: true, force: true }).catch(options.cleanupFailed);
   }
 }

@@ -1093,3 +1093,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1244. Keep one press on "Find jobs here" from answering a later one, and mark a job as said no to only once that is saved.
 1245. Tell the phone when Settings takes a site back. A phone with that application open keeps its step until it reads again.
 1246. Keep why a turn stopped behind the lines of a held download and of a form that may have been sent, as it is kept behind a download, and take the step back when only the later of two confirmed sites is taken back.
+1247. Name each of two failures at the end of a turn in a problem report, which now says AggregateError and gives no code, and read an aggregate that lists itself without end.
+1248. Wait for the inner harness of a helper to exit before its end is told (`forced-end.ts`), and let go of what `limit-watch.ts` has seen and of a person's helpers that are all gone.

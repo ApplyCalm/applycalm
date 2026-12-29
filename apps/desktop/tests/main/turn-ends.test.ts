@@ -180,6 +180,24 @@ test("a stop whose sweep fails keeps the turn as stopped, and whoever stopped it
   expect(exit && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
 });
 
+test("a stop tells of a program that did not end though the tools did not close either", async () => {
+  const [tools, sweep] = [new Error("Failed to close tools"), new Error("A program did not end")];
+  const ends = turnEnds();
+  const work = forcedEnd({
+    started: () => undefined,
+    look: async () => undefined,
+    endLeft: () => Promise.reject(sweep),
+    kill: async () => undefined,
+  });
+  const fiber = Effect.runFork(work.run(Effect.never));
+  const server = await serveTools(Layer.empty);
+  const failing = { ...server, stop: () => server.stop().then(() => Promise.reject(tools)) };
+  ends.keep(fiber, { over: new AbortController(), tools: failing, work });
+  const stop = ends.stop(fiber);
+  for (const outcome of await Promise.allSettled([stop, ends.close(fiber)]))
+    expect(outcome).toMatchObject({ status: "rejected", reason: { errors: [tools, sweep] } });
+});
+
 test("a turn that ends by itself but whose sweep fails says why as it closes", async () => {
   const failure = new Error("A program of the agent did not end");
   const ends = turnEnds();

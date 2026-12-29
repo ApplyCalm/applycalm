@@ -129,17 +129,19 @@ async function askBeside(
   if (!asked.ok && asked.message === NO_PLACE) return "limit";
   if (!asked.ok) throw new Error(asked.message);
   runners.set(asked.taskId, runner);
-  void jobUnderWay(quitting, application, over.promise);
+  const ends = over.promise.then(() => letsGo(runners, asked.taskId));
+  void jobUnderWay(quitting, application, ends.catch(options.cleanupFailed));
   options.changed(application);
   return "asked";
 }
 
-async function isOver(runner: ManagedHelperRunner, helper: number): Promise<boolean> {
-  const stands = await runner.status(helper);
-  return !stands.ok || stands.status !== "working";
+/** Lets the runner of `helper` go once its end is kept. Until then its own Stop can still save it. */
+async function letsGo(runners: Beside["runners"], helper: number): Promise<void> {
+  const stands = await runners.get(helper)?.status(helper);
+  if (!stands?.ok || stands.status !== "working") runners.delete(helper);
 }
 
-/** The helpers the person asks. Each keeps its runner, so a Stop can save an end that failed. */
+/** The helpers the person asks, each with its runner until its end is kept. */
 export function personHelpers(options: JobRunOptions, quitting: Quitting): PersonHelpers {
   const kept = new Map<number, Beside>();
   const besideOf = (application: number): Beside => {
@@ -162,8 +164,11 @@ export function personHelpers(options: JobRunOptions, quitting: Quitting): Perso
       const { runners, asks } = besideOf(application);
       // The page can show a helper just before its ask answers.
       if (!runners.has(helper)) await Promise.allSettled(asks);
-      await runners.get(helper)?.stopOne(helper);
-      return runners.has(helper);
+      const runner = runners.get(helper);
+      // It fails where the end is not kept, and the runner stays for another Stop.
+      await runner?.stopOne(helper);
+      runners.delete(helper);
+      return runner !== undefined;
     },
     stop: async (application) => {
       const stopping = application === undefined ? [...kept.values()] : [besideOf(application)];
@@ -171,8 +176,7 @@ export function personHelpers(options: JobRunOptions, quitting: Quitting): Perso
       const ending = stopping.flatMap(({ runners }) =>
         [...runners].map(async ([helper, runner]) => {
           await runner.stop();
-          // One whose end was not saved keeps its runner, whose own Stop can still save it.
-          if (await isOver(runner, helper)) runners.delete(helper);
+          await letsGo(runners, helper);
         }),
       );
       await Promise.all(ending);

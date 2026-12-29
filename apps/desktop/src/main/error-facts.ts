@@ -72,8 +72,8 @@ function placesOf({ stack, message }: Error, app: string | undefined): readonly 
 /** What may be told of `error`. It never throws, as the process may be failing as it runs. */
 export function errorFact(error: unknown, { kind, at, app }: Caught): ErrorFact {
   const when = { at: at.toISOString(), kind };
-  if (!(error instanceof Error)) return { ...when, name: typeof error, places: [] };
   try {
+    if (!(error instanceof Error)) return { ...when, name: typeof error, places: [] };
     const code = codeOf(error);
     return {
       ...when,
@@ -82,7 +82,7 @@ export function errorFact(error: unknown, { kind, at, app }: Caught): ErrorFact 
       places: placesOf(error, app),
     };
   } catch {
-    // An error whose own fields throw says only that it was one.
+    // One that throws as it is read, from its fields or its prototype, says only that it was one.
     return { ...when, name: "Error", places: [] };
   }
 }

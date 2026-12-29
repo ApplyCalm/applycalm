@@ -1,154 +1,30 @@
 // When an application goes on by itself after its usage limit, on a real workspace and the tests'
 // own clock, with the one timer held by the test. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chooseAgent } from "@applycalm/core/agent-choices";
-import { addApplication, statusOf } from "@applycalm/core/applications";
+import { statusOf } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
 import { forkApplication } from "@applycalm/core/forks";
 import { limitLapsed, limitWaitOf, waitForReset } from "@applycalm/core/limit-waits";
-import { limitYesOf, startAtReset } from "@applycalm/core/limit-yes";
-import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
+import { limitYesOf } from "@applycalm/core/limit-yes";
 import { setSnoozed } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
-import { Layer, ManagedRuntime } from "effect";
-import { TestClock } from "effect/testing";
-import { limitWatch, type LimitWatchOptions } from "../../src/main/limit-watch.ts";
-import { agentUsed, runAgent } from "../../src/main/run-agent.ts";
-import type { Workspace } from "../../src/main/workspace.ts";
-import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
-import { testFolder } from "./folder.ts";
-import { timers } from "./timers.ts";
-
-const folder = testFolder("limit-watch");
-const HOUR = 60 * 60 * 1000;
-const NOON = Date.UTC(2026, 11, 3, 12);
-const RESET = NOON + 3 * HOUR;
-/** How long after the reset the watch goes on. */
-const MARGIN = 5000;
-const iso = (time: number) => new Date(time).toISOString();
-
-const SETTINGS: Settings = { language: "en", appearance: "light" };
-const CLAUDE = { cliModel: "claude/opus" };
-const CODEX_PICK = { account: null, model: null, effort: null, serviceTier: null };
-
-const freshState = () => ({
-  settings: SETTINGS,
-  went: [] as number[],
-  changed: [] as number[],
-  failures: [] as unknown[],
-  persons: [] as readonly number[],
-  gone: false,
-  broken: 0,
-  /** What the workspace does before anything else is asked of it. */
-  before: undefined as (() => Promise<void>) | undefined,
-  /** Whether someone signed in to the agent's tool since a time. */
-  signedIn: false,
-  /** What a turn that goes on does, once it may start. */
-  turn: undefined as
-    | ((application: number, starts: () => Promise<unknown>) => Promise<void>)
-    | undefined,
-});
-
-/** The applications of `run`, whose runs end at the limit of the agent `agentOf` gives. */
-function applications(run: Workspace, agentOf: LimitWatchOptions["agentOf"]) {
-  /** Ends a run of `id` at the limit, on the agent it is due to run with. */
-  const reaches = async (id: number, resetsAt = RESET): Promise<number> => {
-    const turn = await run(startRun(id, "codex"));
-    await run(addRunEvent(turn, agentUsed(agentOf(undefined))));
-    const said = "You've hit your usage limit.";
-    const note = { kind: "ended", reason: "usageLimit", said, resetsAt: iso(resetsAt) } as const;
-    await run(endRun(turn, "failed", note));
-    return turn;
-  };
-  const link = (name: string) =>
-    run(
-      addApplication({
-        company: name,
-        roleTitle: "Map designer",
-        location: null,
-        sourceUrl: `https://${name.toLowerCase()}.example/jobs/1`,
-        status: "in_progress",
-      }),
-    );
-  /** An application at its limit, which waits for the reset by the person's yes. */
-  const waiting = async (name: string, resetsAt = RESET) => {
-    const id = await link(name);
-    assert.equal(await run(waitForReset(id, await reaches(id, resetsAt))), true);
-    return id;
-  };
-  return { reaches, link, waiting };
-}
-
-function deskOf(run: Workspace, at: string, setTime: (time: number) => Promise<void>) {
-  const state = freshState();
-  const { later, waits, ring } = timers();
-  const agentOf: LimitWatchOptions["agentOf"] = (picked) => runAgent(at, state.settings, picked);
-  // Each turn that goes on, to its end, which the watch does not wait for.
-  const turns: Promise<void>[] = [];
-  const goes: LimitWatchOptions["goOn"] = async ({ application, atReset }, stands) => {
-    if (!(await stands())) return;
-    state.went.push(application);
-    await state.turn?.(application, () =>
-      run(startAtReset(application, atReset.afterRun, "codex")),
-    );
-  };
-  const watch = limitWatch({
-    workspace: async (effect) => {
-      await state.before?.();
-      if (state.broken === 0) return run(effect);
-      state.broken -= 1;
-      throw new Error("The workspace is busy");
-    },
-    yesPhones: new Map(),
-    agentOf,
-    signedInSince: async () => state.signedIn,
-    tabNow: () => ({
-      user: undefined,
-      formHeld: false,
-      persons: (id) => state.persons.includes(id),
-    }),
-    goOn: (one, stands) => {
-      const turn = goes(one, stands);
-      turns.push(turn);
-      return turn;
-    },
-    changed: (application) => state.changed.push(application),
-    failed: (error) => state.failures.push(error),
-    gone: () => state.gone,
-    later,
-  });
-  const settled = () => Promise.all(turns);
-  const made = applications(run, agentOf);
-  return { ...made, state, watch, setTime, waits, ring, run, settled, folder: at };
-}
-
-type Desk = ReturnType<typeof deskOf>;
-
-async function desk(name: string, body: (at: Desk) => Promise<void>) {
-  const at = join(folder, name);
-  mkdirSync(at);
-  const runtime = ManagedRuntime.make(Layer.merge(storageLayer(at), TestClock.layer()));
-  try {
-    const setTime = (time: number) => runtime.runPromise(TestClock.setTime(time));
-    await setTime(NOON);
-    await body(deskOf((effect) => runtime.runPromise(effect), at, setTime));
-  } finally {
-    await runtime.dispose();
-  }
-}
-
-/** The wait ended and the application needs the person, whom the page is told of it. */
-const leftToPerson = async ({ run, state }: Desk, id: number) => {
-  assert.equal(await run(limitWaitOf(id)), undefined);
-  assert.equal(await run(statusOf(id)), "needs_you");
-  assert.equal(await run(limitLapsed(id)), true, "the page says that it ended by itself");
-  assert.ok(state.changed.includes(id));
-};
+import {
+  HOUR,
+  NOON,
+  RESET,
+  MARGIN,
+  iso,
+  SETTINGS,
+  CLAUDE,
+  CODEX_PICK,
+  type Desk,
+  desk,
+  leftToPerson,
+} from "./limit-watch-setup.ts";
 
 void test("one timer waits for the first reset, and each application goes on once", () =>
   desk("one-timer", async (at) => {
@@ -385,6 +261,61 @@ void test("a turn that never began leaves the application to the person", () =>
     await at.watch.look();
     assert.deepEqual(at.state.went, [id]);
     await leftToPerson(at, id);
+  }));
+
+void test("an application whose link could not be read as it goes on is left to the person", () =>
+  desk("link-unread", async (at) => {
+    const id = await at.waiting("Kestrel");
+    await at.watch.start();
+    await at.setTime(RESET + MARGIN);
+    const heard = Promise.withResolvers<void>();
+    Object.assign(at.state, { loses: "https://kestrel.example/jobs/1", heard: heard.resolve });
+    await at.ring();
+    await heard.promise;
+    assert.deepEqual([at.state.failures.length, at.state.went], [1, []]);
+    await leftToPerson(at, id);
+  }));
+
+void test("a workspace busy for longer than that link keeps the first error, and is asked again", () =>
+  desk("link-unread-twice", async (at) => {
+    const id = await at.waiting("Kestrel");
+    await at.watch.start();
+    await at.setTime(RESET + MARGIN);
+    const heard = Promise.withResolvers<void>();
+    Object.assign(at.state, { loses: "https://kestrel.example/jobs/1", heard: heard.resolve });
+    // The next call after that link fails too.
+    at.state.before = async () => {
+      if (at.state.loses !== undefined) return;
+      Object.assign(at.state, { broken: 1, before: undefined });
+    };
+    await at.ring();
+    await heard.promise;
+    assert.notEqual(await at.run(limitWaitOf(id)), undefined);
+    await at.ring();
+    assert.deepEqual(at.state.failures, [new Error("The link could not be read")]);
+    assert.deepEqual(at.state.went, []);
+    await leftToPerson(at, id);
+  }));
+
+void test("an application whose run has the number of a deleted one goes on at its own reset", () =>
+  desk("number-again", async (at) => {
+    const gone = await at.waiting("Kestrel");
+    const wait = await at.run(limitWaitOf(gone));
+    await at.watch.start();
+    at.state.turn = async (id) => {
+      await at.run(moveApplication(id, "applied"));
+    };
+    await at.setTime(RESET + MARGIN);
+    await at.ring();
+    await at.settled();
+    await at.watch.look();
+    await at.run(deleteApplication(at.folder, gone, join(at.folder, "aside")));
+    const id = await at.waiting("Orchard", RESET + HOUR);
+    assert.equal((await at.run(limitWaitOf(id)))?.afterRun, wait?.afterRun);
+    await at.setTime(RESET + HOUR + MARGIN);
+    await at.watch.look();
+    await at.settled();
+    assert.deepEqual(at.state.went, [gone, id]);
   }));
 
 void test("a workspace that is busy for a moment tells nothing, however many changes come then", () =>
