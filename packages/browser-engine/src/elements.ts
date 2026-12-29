@@ -258,10 +258,12 @@ function withBeside(
     if (!asksIn(read, element)) return element;
     const { seen, depth } = besideOf(read, element, asked);
     const { name, groups = [] } = element.seen;
+    const own = namelessIn(read, element) ? "" : name;
     // An answer beside a field whose name tells that it is the person's asks nothing.
-    const isNamed = !namelessIn(read, element) && isPersonsField({ role: element.seen.role, name });
-    const asks = seen.beside ?? (namelessIn(read, element) ? "" : name);
-    const words = seen.under ?? (isNamed ? name : asks);
+    const isNamed = () => own !== "" && isPersonsField({ role: element.seen.role, name });
+    // Few fields have words beside them, so the name of each other one is not judged here.
+    const asks = seen.beside === undefined || isNamed() ? own : seen.beside;
+    const words = seen.under ?? asks;
     asked.set(element.index, { words, groups, ...(depth === undefined ? {} : { depth }) });
     return { ...element, seen: { ...element.seen, ...seen, ...insideOf(read, element) } };
   });
