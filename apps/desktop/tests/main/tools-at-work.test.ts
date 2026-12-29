@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Deferred, Effect, Fiber } from "effect";
 import { toolsAtWork } from "../../src/main/tools-at-work.ts";
+import { typedTurns } from "../../src/main/typed-turns.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+import { toolsOf } from "./tools-of.ts";
 
 const TURN = {
   cwd: "",
@@ -76,5 +79,48 @@ void test("a turn that waited looks for its program again, and never overlaps th
   installed = "2.2.0";
   resolve("ran");
   await Promise.all([turn, second]);
+  assert.deepEqual(turns, ["with 2.2.0"]);
+});
+
+void test("a turn that waited starts with the settings it was made with", async () => {
+  const tools = toolsAtWork();
+  let settings: Settings = { language: "en", appearance: "system" };
+  const read = toolsOf({}, () => settings);
+  const paths: (string | null | undefined)[] = [];
+  // In the order of run-harness.ts, whose typed turns name the reading.
+  const harness = typedTurns().counting(
+    tools.counting((_confirmed, _ownSetup, _picked, of) => {
+      const turn = () => Effect.sync(() => (paths.push(of?.tools?.path("claude")), "completed"));
+      return { runTurn: turn, runSearch: turn };
+    }),
+    read.now,
+  );
+  const { promise, resolve } = Promise.withResolvers<string>();
+  const updating = tools.updating("claude", () => promise);
+  const turn = Effect.runPromise(
+    harness(undefined, false, { cliModel: "claude/sample" }).runTurn(TURN),
+  );
+  settings = { ...settings, tools: { claude: { path: "/x/another/claude" } } };
+  resolve("ran");
+  await Promise.all([updating, turn]);
+  assert.deepEqual(paths, [null]);
+});
+
+void test("a turn made during an update that ends before it starts looks for its program again", async () => {
+  const tools = toolsAtWork();
+  let installed = "";
+  const turns: string[] = [];
+  const harness = tools.counting(() => {
+    const found = installed;
+    const turn = () => Effect.sync(() => (turns.push(`with ${found}`), "completed"));
+    return { runTurn: turn, runSearch: turn };
+  });
+  const { promise, resolve } = Promise.withResolvers<string>();
+  const updating = tools.updating("claude", () => promise);
+  const made = harness(undefined, false, { cliModel: "claude/sample" });
+  installed = "2.2.0";
+  resolve("ran");
+  await updating;
+  await Effect.runPromise(made.runTurn(TURN));
   assert.deepEqual(turns, ["with 2.2.0"]);
 });

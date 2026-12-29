@@ -144,11 +144,16 @@ export const toldNewer = (newest: Newest | "failed" | null): NewerAnswer | null 
  */
 export function newestTools(services: NewerServices, options: Options = {}) {
   const newestAt = registries(options);
-  return async ({ tool: key, version }: ShownTool): Promise<Newest | "failed" | null> => {
+  return async (
+    { tool: key, version }: ShownTool,
+    /** The path to go by in place of the saved one. */
+    path?: string | null,
+  ): Promise<Newest | "failed" | null> => {
     const id = providerOfKey(key);
     if (id === undefined || !choicesOf(services.settings()).toolVersions) return null;
     const { searchRoots } = services;
-    const found = findTool(PROVIDERS[id], searchRoots, services.pathOf(id, accountOfKey(key)));
+    const saved = path === undefined ? services.pathOf(id, accountOfKey(key)) : path;
+    const found = findTool(PROVIDERS[id], searchRoots, saved);
     const real = found === null ? undefined : realPath(toldBy(id, found.path, services));
     if (found === null || real === undefined) return null;
     const source = toolSource({
