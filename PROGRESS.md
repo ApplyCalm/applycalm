@@ -6,7 +6,7 @@
 
 In work:
 
-- A box or radio button that a page hides and draws with words of its own but no label, as the two consent boxes of the saved Korean form `khvatec` are, gets no ref, so the agent cannot tick it. Branch `fix/unlabelled-boxes`. Next: the failing test, then the design in the guard and in `labelled-page.ts`.
+- A box or radio button that a page hides and draws with words of its own but no label, as the two consent boxes of the saved Korean form `khvatec` are, is ticked by a press on those words. Branch `fix/unlabelled-boxes`, written and tested. Next: the council's first look, its findings, then the merge.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The agent ticks a box or radio button that a page hides and draws with words of its own but no label, as many Korean pages do. It presses the words, as a person does, so a box set as a trap stays off, and the guard judges those words. A tick whose page then sends its whole form no longer waits without end. The saved Korean form fills 2 of 2 boxes, up from none (Next 1203 is new).
 - 2026-12-29 A name box as on an ID in a group named "Document number", and a text area beside "Nomor", stay the person's, and a very long text beside such a box no longer holds the app up. The last round of the council found these (Next 1202 is new).
 - 2026-12-29 A name box as on an ID that its placeholder names stays the person's where the words beside it ask for a number or anything but a name, and the agent's words "full name as on ID card" open no box that asks for a number. A stray space in the placeholder or a Latin "i" in a Cyrillic word no longer keeps the box from the agent. The council found these.
 - 2026-12-29 The agent fills a name box as on an ID, as "Nama Sesuai KTP", also where the placeholder is its only name, as the owner chose. It also fills one whose question it gave as "full name as on ID card", which the guard refused before. Such a box with a word such as "Passport" beside it is the person's now, as the spec says. The saved Indonesian form fills 13 of 15 required fields, up from 12.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The restart test knows that a turn which asked for nothing offers Continue while the app is open. It stopped guard part 1 of the release run of 2026-12-28, as it still expected no Continue there.
 - 2026-12-28 The end-to-end test of an unreadable list of Pi's models passes again. It had stood since before a pick of Codex in one application also made Codex the usual agent, so the test sets the model it asks about again.
 - 2026-12-28 The agent picker has a Done button, never covers its own button, keeps one height, and lists Codex's own model once.
-- 2026-12-28 A new check follows every import of the app's page, file by file and into the packages, and refuses one that reaches a module of Node. The empty dev window had passed every check.

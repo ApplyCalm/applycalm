@@ -1,10 +1,14 @@
 // Turns a radio button or a box on or off by the browser's own click on the control itself, while
 // what its page then sends is held (agent-press.ts). Nothing the page draws in, over or around its
-// label is pressed. A change here is the owner's to read line by line (AGENTS.md, rule 28).
-import type { ElementHandle } from "playwright-core";
+// label is pressed. One with no label takes a click on the words beside it, since only the page's
+// script can turn it then. A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import { setTimeout } from "node:timers/promises";
+import type { ElementHandle, Page } from "playwright-core";
 import { agentPressed, pressSettled } from "./agent-press.ts";
+import { dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { answeredBeside } from "./held-step.ts";
+import { withWords } from "./labelled-refs.ts";
 import { formOf } from "./pressed-form.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded, withNoDialog } from "./step.ts";
@@ -18,12 +22,19 @@ const HEARD_MS = 250;
 const ACTED = { acted: true } as const;
 const NOT_KEPT = { refused: "answer_not_kept" } as const;
 
+/** A radio button or a box, and the words beside it when it has no label and they take its press. */
+interface Choice {
+  readonly input: ElementHandle;
+  readonly words: ElementHandle | undefined;
+}
+
 /**
  * Clicks `node`, a radio button or a box, as the browser does for a person: of such an input that
  * click only changes whether it is on. Its label comes into view first, for the person who watches.
- * It reads each part from the browser, as a page can name a field "click".
+ * With `words`, those come into view and are left to be pressed. False when it cannot be turned. It
+ * reads each part from the browser, as a page can name a field "click".
  */
-function clickChoice(node: unknown): boolean {
+function clickChoice(node: unknown, words: unknown): boolean {
   const parts = [
     ["Element", "matches"],
     ["HTMLElement", "click"],
@@ -49,9 +60,14 @@ function clickChoice(node: unknown): boolean {
   const label: unknown =
     typeof labels === "object" && labels !== null ? Reflect.get(labels, 0) : undefined;
   if (typeof show === "function")
-    Reflect.apply(show, label ?? node, [{ block: "nearest", behavior: "instant" }]);
-  Reflect.apply(click, node, []);
+    Reflect.apply(show, words ?? label ?? node, [{ block: "nearest", behavior: "instant" }]);
+  if (words === null) Reflect.apply(click, node, []);
   return true;
+}
+
+async function press({ input, words }: Choice): Promise<boolean> {
+  if (!(await input.evaluate(clickChoice, words ?? null))) return false;
+  return words === undefined || words.evaluate(dispatchClick, null);
 }
 
 /** Whether `input` shows `checked` once its page is quiet after the click, or the person took it. */
@@ -60,7 +76,9 @@ async function kept(input: ElementHandle, checked: boolean, state: WaitState): P
   const shows = () => input.isChecked().catch(() => undefined);
   const deadline = Date.now() + KEEP_MS;
   for (;;) {
-    const now = await shows();
+    // A page whose form waits for the person may answer nothing until they decide.
+    const late = setTimeout(Math.max(0, deadline - Date.now()), undefined, { ref: false });
+    const now = await Promise.race([shows(), late]);
     const over = Date.now() >= deadline || personsNow(state);
     if (now === undefined || over) return now === checked;
     if (now === checked && pressSettled(state.page, Date.now(), HEARD_MS)) return true;
@@ -68,16 +86,9 @@ async function kept(input: ElementHandle, checked: boolean, state: WaitState): P
   }
 }
 
-/**
- * Turns `input`, a radio button or a box, on or off as `checked` says, unless it is so already. It
- * counts only when the input itself then shows the answer. A radio button is never turned off.
- */
-export async function tick(
-  input: ElementHandle,
-  checked: boolean,
-  state: WaitState,
-): Promise<typeof ACTED | typeof NOT_KEPT> {
+async function turn(choice: Choice, checked: boolean, state: WaitState) {
   const { page } = state;
+  const { input } = choice;
   if ((await input.isChecked()) === checked) return ACTED;
   if (!checked && (await input.getAttribute("type"))?.toLowerCase() === "radio") return NOT_KEPT;
   return withNoDialog(input, async () => {
@@ -88,7 +99,22 @@ export async function tick(
     const form = await formOf(input, false);
     state.stillAtWork();
     agentPressed(page, Date.now(), { answers: true, form, answered }, reachedFrom(page));
-    if (!(await pressEnded(page, input.evaluate(clickChoice)))) return NOT_KEPT;
+    if (!(await pressEnded(page, press(choice)))) return NOT_KEPT;
     return (await kept(input, checked, state)) ? ACTED : NOT_KEPT;
   });
+}
+
+/**
+ * Turns `input`, the radio button or box of `ref`, on or off as `checked` says, unless it is so
+ * already. It counts only when the input itself then shows the answer. A radio button is never
+ * turned off.
+ */
+export async function tick(
+  input: ElementHandle,
+  tab: Page,
+  { ref, checked }: { readonly ref: string; readonly checked: boolean },
+  state: WaitState,
+): Promise<typeof ACTED | typeof NOT_KEPT | { readonly refused: "unknown_element" }> {
+  const turned = await withWords(tab, ref, (words) => turn({ input, words }, checked, state));
+  return turned.gone ? { refused: "unknown_element" } : turned.value;
 }
