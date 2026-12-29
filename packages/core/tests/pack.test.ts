@@ -308,8 +308,14 @@ void test("mailtoUrl omits body when long Arabic draft exceeds URL length cap", 
 });
 
 /** Puts a folder in the place of `file` once its new text waits beside it, so the last step fails. */
-async function blockOnceStaged(dir: string, file: string) {
-  while (!readdirSync(dir).some((name) => name.startsWith(`${file}.`))) await setImmediate();
+async function blockOnceStaged(dir: string, file: string, saving: Promise<unknown>) {
+  let over = false;
+  const ends = () => void (over = true);
+  saving.then(ends, ends);
+  while (!readdirSync(dir).some((name) => name.startsWith(`${file}.`))) {
+    assert.ok(!over, "the save ended before its text was written");
+    await setImmediate();
+  }
   mkdirSync(join(dir, file));
 }
 
@@ -322,9 +328,10 @@ async function savesAfterFailure(
   await inFolder(async (folder) => {
     const { application, runId } = await setup(folder, kind);
     const dir = join(folder, (await atTime(folder, NOW, applicationFolder(application))) ?? "");
-    const saving = assert.rejects(atTime(folder, NOW + 9000, save(folder, runId)));
-    await blockOnceStaged(dir, file);
-    await saving;
+    const saving = atTime(folder, NOW + 9000, save(folder, runId));
+    const refused = assert.rejects(saving);
+    await blockOnceStaged(dir, file, saving);
+    await refused;
     assert.equal(await atTime(folder, NOW + 9000, statusOf(application)), "in_progress");
     const due = kind === "email" ? "email" : "pack";
     assert.equal(await atTime(folder, NOW + 9000, dueTurn(application)), due);

@@ -25,8 +25,9 @@ export function oneAtATime(): OneAtATime {
 // Drawing a page takes a hidden window or two, and its address serves one PDF at a time.
 export const pageDrawings = oneAtATime();
 
-// An export copies the database, then the files. A CV's own file changed or removed in between would
-// be missing from the copy, so each such step waits for the export, and the export for each step.
+// An export copies the database, then the CVs' own files. One changed or removed in between would be
+// missing from the copy, and one removed just before would stay in it. So each such change is one
+// step with its row, and so are these two copies.
 export const cvFileSteps = oneAtATime();
 
 // A slow document read must finish before handing a later email body to the same clipboard.

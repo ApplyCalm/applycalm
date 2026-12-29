@@ -68,6 +68,8 @@ export async function removeCvAndFile(
   cv: number,
   failed: (error: unknown) => void,
 ): Promise<void> {
-  await workspace(removeCv(cv));
-  await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
+  await cvFileSteps.inTurn(async () => {
+    await workspace(removeCv(cv));
+    await workspace(sweepOriginals(folder)).catch(failed);
+  });
 }
