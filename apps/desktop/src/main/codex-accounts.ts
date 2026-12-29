@@ -464,6 +464,14 @@ export function withoutAccount(settings: Settings, id: string): Settings {
   };
 }
 
+type Erased = Settings | "changed";
+
+interface Removal {
+  readonly id: string;
+  /** Erases once no change of a setup is under way, or finds that more would go than was said. */
+  readonly erasing: (erase: () => Promise<Settings>) => Promise<Erased>;
+}
+
 /**
  * Removes the account `id`: its sign-in, its folder and its place in the settings. The settings
  * keep the account until its folder is gone, so a Remove that failed can run again.
@@ -472,14 +480,16 @@ export function removeAccount(
   data: string,
   keeper: SettingsKeeper,
   signIns: CodexSignIns,
-  id: string,
-): Promise<Settings | "busy"> {
+  { id, erasing }: Removal,
+): Promise<Erased | "busy"> {
   accountIn(keeper.current(), id);
   return signIns.removing(id, async () => {
     const root = await realpath(data);
-    return signIns.sessions.remove(accountFolder(root, id), async () => {
-      await deleteAccountFolder(root, id);
-      return keeper.edit((current) => withoutAccount(current, id));
-    });
+    return signIns.sessions.remove(accountFolder(root, id), () =>
+      erasing(async () => {
+        await deleteAccountFolder(root, id);
+        return keeper.edit((current) => withoutAccount(current, id));
+      }),
+    );
   });
 }

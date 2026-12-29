@@ -5,6 +5,7 @@ import { FIND_CHANNELS } from "../shared/find-jobs.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { FORM_CHANNELS } from "../shared/form-asks.ts";
 import { FORK_CHANNELS } from "../shared/forks.ts";
+import { LIMIT_CHANNELS } from "../shared/limits.ts";
 import { OUTSIDE_CHANNELS } from "../shared/outside-agents.ts";
 import { STASH_CHANNELS } from "../shared/message-stash.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
@@ -12,6 +13,8 @@ import { SIDE_CHANNELS } from "../shared/side-chat.ts";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
 import { PROFILE_CHANNELS } from "../shared/profile-calls.ts";
 import { RECORDING_CHANNELS } from "../shared/recording-calls.ts";
+import { SETUP_CHANNELS } from "../shared/setup-calls.ts";
+import { TOOL_CHANNELS } from "../shared/tool-calls.ts";
 import { TWO_MODEL_CHANNELS } from "../shared/two-models.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
@@ -135,6 +138,19 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.editSavedAnswer,
   CHANNELS.removeSavedAnswer,
   CHANNELS.changeSettings,
+  LIMIT_CHANNELS.wait,
+  LIMIT_CHANNELS.callOff,
+  LIMIT_CHANNELS.goOnWith,
+  SETUP_CHANNELS.add,
+  SETUP_CHANNELS.look,
+  SETUP_CHANNELS.remove,
+  TOOL_CHANNELS.change,
+  CHANNELS.addCodexAccount,
+  CHANNELS.renameCodexAccount,
+  CHANNELS.colourCodexAccount,
+  CHANNELS.showCodexDetails,
+  CHANNELS.removeCodexAccount,
+  CHANNELS.chooseCodexAccount,
   CHANNELS.revokeConfirmedSite,
   PHONE_CHANNELS.turnPhoneAccess,
   PHONE_CHANNELS.answerPhone,

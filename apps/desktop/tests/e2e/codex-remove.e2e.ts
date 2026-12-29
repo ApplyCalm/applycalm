@@ -138,7 +138,10 @@ for (const action of ["after-save", "before-read"] as const) {
               )
             : page.evaluate(() => window.applycalm.getCodexOverview(null));
         const remove = (account: string) =>
-          page.evaluate((key) => window.applycalm.removeCodexAccount(key), account);
+          page.evaluate(
+            (key) => window.applycalm.removeCodexAccount({ id: key, holdsDefault: true }),
+            account,
+          );
         try {
           await waitForCue(home, action === "after-save" ? "saved" : "reading", STEP_MS);
           assert.notEqual(await remove(side), "busy");
@@ -286,7 +289,10 @@ void test("Remove stops the managed account's own background check", LIMIT, asyn
     const settled = Promise.allSettled([checking]);
     try {
       await waitForCue(home, "reading", STEP_MS);
-      const result = await app.page.evaluate((key) => window.applycalm.removeCodexAccount(key), id);
+      const result = await app.page.evaluate(
+        (key) => window.applycalm.removeCodexAccount({ id: key, holdsDefault: false }),
+        id,
+      );
       assert.notEqual(result, "busy");
       assert.equal(existsSync(home), false);
     } finally {

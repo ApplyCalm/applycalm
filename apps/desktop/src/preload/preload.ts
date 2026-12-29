@@ -344,9 +344,9 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseSettings(await ipcRenderer.invoke(CHANNELS.colourCodexAccount, request)),
   showCodexDetails: async (request) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.showCodexDetails, request)),
-  removeCodexAccount: async (id) => {
-    const result: unknown = await ipcRenderer.invoke(CHANNELS.removeCodexAccount, id);
-    return result === "busy" ? result : parseSettings(result);
+  removeCodexAccount: async (request) => {
+    const result: unknown = await ipcRenderer.invoke(CHANNELS.removeCodexAccount, request);
+    return result === "busy" || result === "changed" ? result : parseSettings(result);
   },
   chooseCodexAccount: async (account) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.chooseCodexAccount, account)),

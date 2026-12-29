@@ -222,7 +222,10 @@ for (const change of ["removed", "shared"] as const) {
         const changeHome = async () => {
           await waitForCue(home, "reading", STEP_MS);
           if (change === "removed")
-            await app.page.evaluate((id) => window.applycalm.removeCodexAccount(id), ID);
+            await app.page.evaluate(
+              (id) => window.applycalm.removeCodexAccount({ id, holdsDefault: false }),
+              ID,
+            );
           else chmodSync(home, 0o777);
           unlinkSync(join(home, "before-read"));
         };

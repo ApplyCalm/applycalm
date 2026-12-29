@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
-import type { CodexAccount } from "../../../shared/settings.ts";
+import type { AccountStays, CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
@@ -114,8 +114,8 @@ export interface CodexActions {
   readonly onColour: (colour: AccountColour | null) => void;
   /** Lets ApplyCalm ask Codex for the account's email and plan, or stops it. */
   readonly onShowDetails: (show: boolean) => void;
-  /** `held` says the default Codex folder went with the account's, as the row said it would. */
-  readonly onRemove: (busy: () => void, held: boolean) => void;
+  /** `held` says the default Codex folder goes with the account's, as the person read. */
+  readonly onRemove: (stays: (why: AccountStays) => void, held: boolean) => void;
 }
 
 /** Which Codex this page shows, beside the accounts the person added. */

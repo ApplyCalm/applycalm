@@ -270,7 +270,10 @@ for (const language of ["en", "ar"] as const) {
         await dialog.getByText(say("fork.failed")).scrollIntoViewIfNeeded();
         await state(page, `${language}-start-failed`);
         // The account of the second model is removed meanwhile.
-        await page.evaluate((id) => window.applycalm.removeCodexAccount(id), WORK.id);
+        await page.evaluate(
+          (id) => window.applycalm.removeCodexAccount({ id, holdsDefault: false }),
+          WORK.id,
+        );
         await start.click();
         await shown(dialog.getByText(say("twoModels.changed")), { timeout: STEP_MS });
         await dialog.getByText(say("twoModels.changed")).scrollIntoViewIfNeeded();

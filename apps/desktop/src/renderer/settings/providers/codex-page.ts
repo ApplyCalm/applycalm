@@ -130,7 +130,7 @@ export function codexPageProps(
           typeof view === "string" ? undefined : view.defaultId,
         ),
       onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
-      onRemove: (onBusy, held) => (ref === null ? undefined : actions.onRemove(ref, onBusy, held)),
+      onRemove: (stays, held) => (ref === null ? undefined : actions.onRemove(ref, stays, held)),
       onStartAdd,
     },
   };

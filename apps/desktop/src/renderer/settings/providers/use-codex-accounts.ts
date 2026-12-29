@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type AccountColour, type AccountLook } from "../../../shared/account-look.ts";
 import {
+  type AccountStays,
   type CodexAccount,
   type CodexAccountAdd,
   type Settings,
@@ -62,6 +63,22 @@ function withoutHiddenOnes(views: Views, list: readonly CodexAccount[]): Views {
   return changed.length === 0 ? views : { ...views, ...Object.fromEntries(changed) };
 }
 
+const idsIn = (listed: string): readonly string[] => (listed === "" ? [] : listed.split("\n"));
+
+/**
+ * Which account holds the default folder, as read for the accounts `listed` names. Another may hold
+ * it once that list changes or a new read starts, so Remove waits for the answer.
+ */
+function useHolder(listed: string) {
+  const [held, setHeld] = useState<{ readonly listed: string; readonly id: string | null }>();
+  const read = useCallback(async (of: string, isLatest: () => boolean) => {
+    const id = await readHolder();
+    if (isLatest()) setHeld(id === undefined ? undefined : { listed: of, id });
+  }, []);
+  const forget = useCallback(() => setHeld(undefined), []);
+  return { holder: held?.listed === listed ? held.id : undefined, read, forget };
+}
+
 /**
  * Each account's check, read when the page opens and when an account is added. The main process
  * checks one Codex at a time. A sign-in can update a shared folder while a check is running.
@@ -70,8 +87,9 @@ export function useAccountViews(list: readonly CodexAccount[]) {
   const [views, setViews] = useState<Views>({});
   const kept = withoutHiddenOnes(views, list);
   if (kept !== views) setViews(kept);
-  // Add and Remove change which account holds the default folder, and both change the list.
-  const [holder, setHolder] = useState<string | null>();
+  // The ids as one string, so the check runs again only when the list of accounts changes.
+  const listed = list.map(({ id }) => id).join("\n");
+  const { holder, read: readHeld, forget } = useHolder(listed);
   // Each account's newest read. A read that answers after a newer one started is dropped.
   const pending = useRef(new Map<string, symbol>());
   const readEach = useCallback((each: readonly string[]) => {
@@ -86,32 +104,29 @@ export function useAccountViews(list: readonly CodexAccount[]) {
     for (const id of each) void readOne(id);
   }, []);
   const readAll = useCallback(
-    (each: readonly string[]) => {
+    (of: string) => {
       const reads = new Map<string, symbol>();
       pending.current = reads;
-      readEach(each);
-      const readHeld = async () => {
-        const id = await readHolder();
-        if (pending.current === reads) setHolder(id);
-      };
-      void readHeld();
+      readEach(idsIn(of));
+      void readHeld(of, () => pending.current === reads);
     },
-    [readEach],
+    [readEach, readHeld],
   );
-  // The ids as one string, so the check runs again only when the list of accounts changes.
-  const listed = list.map(({ id }) => id).join("\n");
+  // A save that waited behind another asks for a check of the accounts there are by then.
+  const latest = useRef(listed);
   useEffect(() => {
-    const each = listed === "" ? [] : listed.split("\n");
-    readAll(each);
+    latest.current = listed;
+    readAll(listed);
     return () => {
       pending.current.clear();
     };
   }, [listed, readAll]);
   const checkAll = useCallback(() => {
-    const each = listed === "" ? [] : listed.split("\n");
+    const each = idsIn(latest.current);
     setViews(Object.fromEntries(each.map((id) => [id, "loading"])));
-    readAll(each);
-  }, [listed, readAll]);
+    forget();
+    readAll(latest.current);
+  }, [readAll, forget]);
   const show = useCallback((id: string, view: CodexView) => {
     pending.current.delete(id);
     setViews((current) => ({ ...current, [id]: view }));
@@ -210,6 +225,13 @@ async function onBrowseHome() {
   return picked.kind === "chosen" ? picked.path : undefined;
 }
 
+interface Checks {
+  /** Checks the person's own Codex again. */
+  readonly checkCodex: () => void;
+  /** Checks every account again, and which of them holds the default folder. */
+  readonly checkAll: () => void;
+}
+
 /**
  * Add, rename and remove, each saved by the main process. `signIn` starts
  * OpenAI's sign-in in an account's home.
@@ -217,9 +239,10 @@ async function onBrowseHome() {
 export function useAccountActions(
   state: SettingsState,
   signIn: (account: string) => void,
-  checkDefault: () => void,
+  checks: Checks,
 ) {
   const { saveWith } = state;
+  const { checkCodex } = checks;
   const onAddAccount = useCallback(
     async (request: CodexAccountAdd): Promise<AddOutcome> => {
       const added = await addThrough(saveWith, () => window.applycalm.addCodexAccount(request));
@@ -227,39 +250,44 @@ export function useAccountActions(
       location.hash = `settings/codex/${added.id}`;
       // A home ApplyCalm made has no sign-in yet. A home the person named has its own.
       if (request.home === undefined) signIn(added.id);
-      else checkDefault();
+      else checkCodex();
       return { added: added.id };
     },
-    [saveWith, signIn, checkDefault],
+    [saveWith, signIn, checkCodex],
   );
   const onRename = useCallback(
     (id: string, name: string) =>
       void saveWith(() => window.applycalm.renameCodexAccount({ id, name })),
     [saveWith],
   );
-  const onRemove = useRemoveAccount(saveWith, checkDefault);
+  const onRemove = useRemoveAccount(saveWith, checks);
   return { onAddAccount, onRename, onRemove, onBrowseHome };
 }
 
-function useRemoveAccount(saveWith: SettingsState["saveWith"], checkDefault: () => void) {
+function useRemoveAccount(saveWith: SettingsState["saveWith"], { checkCodex, checkAll }: Checks) {
   // A second Remove while the first still runs would ask the main process twice.
   const removing = useRef(new Set<string>());
   return useCallback(
-    (id: string, busy: () => void, held: boolean) => {
+    (id: string, stays: (why: AccountStays) => void, holdsDefault: boolean) => {
       if (removing.current.has(id)) return;
       removing.current.add(id);
       const remove = async () => {
         try {
-          let inUse = false;
+          let why: AccountStays | undefined;
           const removed = await saveWith(async () => {
-            const result = await window.applycalm.removeCodexAccount(id);
-            if (result !== "busy") return result;
-            inUse = true;
+            const result = await window.applycalm.removeCodexAccount({ id, holdsDefault });
+            if (typeof result !== "string") return result;
+            why = result;
             return undefined;
           });
-          if (inUse) return busy();
+          if (why !== undefined) {
+            stays(why);
+            // What the page knew of the default folder was out of date.
+            if (why === "changed") checkAll();
+            return;
+          }
           // The default folder went with the account's, and its last check still shows a sign-in.
-          if (removed && held) checkDefault();
+          if (removed && holdsDefault) checkCodex();
           // The account's page is gone, so the page shows the person's own Codex.
           if (removed && location.hash === `#settings/codex/${id}`)
             location.hash = "settings/codex";
@@ -269,6 +297,6 @@ function useRemoveAccount(saveWith: SettingsState["saveWith"], checkDefault: () 
       };
       void remove();
     },
-    [saveWith, checkDefault],
+    [saveWith, checkCodex, checkAll],
   );
 }

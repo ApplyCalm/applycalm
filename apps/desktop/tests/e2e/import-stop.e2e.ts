@@ -197,7 +197,10 @@ void test(
       await findEntries(app.page, say, "lina.pdf");
       await proposed(data);
       const remove = () =>
-        app.page.evaluate((account) => window.applycalm.removeCodexAccount(account), id);
+        app.page.evaluate(
+          (account) => window.applycalm.removeCodexAccount({ id: account, holdsDefault: true }),
+          id,
+        );
       assert.equal(await remove(), "busy");
       assert.equal(existsSync(home), true);
       await app.page.getByRole("button", { name: say("import.stop") }).click();

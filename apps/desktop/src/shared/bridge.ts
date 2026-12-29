@@ -63,12 +63,7 @@ import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type {
   CliCatalog,
   CliRead,
-  CodexAccountAdd,
-  CodexAccountAdded,
   CodexAccountRef,
-  CodexAccountColour,
-  CodexAccountDetails,
-  CodexAccountRename,
   LoadedSettings,
   OpenCodeRead,
   PiRead,
@@ -77,6 +72,7 @@ import type {
   Settings,
   SettingsChange,
 } from "./settings.ts";
+import type { AccountCalls } from "./account-calls.ts";
 import type { ProviderSignInCalls } from "./provider-sign-in-calls.ts";
 import type {
   ProviderId,
@@ -253,6 +249,7 @@ export const CHANNELS = {
 
 export interface ApplyCalmBridge
   extends
+    AccountCalls,
     ApprovalCalls,
     BackupBridge,
     BuildBridge,
@@ -505,17 +502,6 @@ export interface ApplyCalmBridge
   readonly openCodexSignIn: () => Promise<CodexSignInLinkResult>;
   /** Copies the link to the sign-in's page, for the person to open it in a browser of their own. */
   readonly copyCodexSignInLink: () => Promise<CodexSignInLinkResult>;
-  /** Adds a Codex account by name, with a home ApplyCalm makes or one the person names. */
-  readonly addCodexAccount: (request: CodexAccountAdd) => Promise<CodexAccountAdded>;
-  readonly renameCodexAccount: (request: CodexAccountRename) => Promise<Settings>;
-  /** Gives an account, or the person's own Codex, a colour the agent's pickers show. */
-  readonly colourCodexAccount: (request: CodexAccountColour) => Promise<Settings>;
-  /** Lets the next checks of an account ask Codex for its email and plan, or stops them. */
-  readonly showCodexDetails: (request: CodexAccountDetails) => Promise<Settings>;
-  /** Removes an account, and the home and sign-in ApplyCalm made for it. */
-  readonly removeCodexAccount: (id: string) => Promise<Settings | "busy">;
-  /** Makes runs use `account`, or the person's own Codex when null. */
-  readonly chooseCodexAccount: (account: CodexAccountRef) => Promise<Settings>;
   /** Opens a folder picker for a Codex home the person already has. */
   readonly chooseCodexHome: () => Promise<CodexBinaryChoice>;
   /** Employer domains confirmed across applications, newest first. */
