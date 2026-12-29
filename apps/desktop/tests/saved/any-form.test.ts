@@ -209,6 +209,19 @@ void test("a step that asks the same words in another kind of field is a new ste
 const says = (words: string) =>
   required(read(`- paragraph: ${words}`, '- textbox "Mensaje" [ref=e1]'));
 
+/** The questions of a form that shows a box for each of `names`. */
+const boxes = (...names: readonly string[]) =>
+  read(...names.map((name, at) => `- checkbox "${name}" [ref=e${at + 1}]`)).map(
+    ({ label }) => label,
+  );
+
+void test("boxes that each agree to something are questions of their own", () => {
+  const korean = ["개인정보의 수집 및 이용에 동의합니다.", "민감정보의 수집 및 이용에 동의합니다."];
+  assert.deepEqual(boxes(...korean), korean);
+  assert.deepEqual(boxes("I agree to the terms", "I consent to a call").length, 2);
+  assert.deepEqual(boxes("Mornings", "Evenings").length, 1);
+});
+
 void test("a page that requires only what it marks leaves the rest to choice", () => {
   assert.deepEqual(says("Todos los campos marcados con * son obligatorios"), []);
   assert.deepEqual(says("Todos los campos son obligatorios"), ["Mensaje"]);

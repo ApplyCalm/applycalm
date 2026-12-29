@@ -157,7 +157,11 @@ export const WORLD_FORMS: readonly OwnForm[] = [
     "forms.hsforms.com",
     "forms-na1.hsforms.com",
   ),
-  form("khvatec", 2, "https://www.khvatec.com/ko/company/careers/apply/agreement"),
+  // Both boxes are required, and only the page's script says so.
+  {
+    ...form("khvatec", 2, "https://www.khvatec.com/ko/company/careers/apply/agreement"),
+    unmarked: true,
+  },
   {
     ...form("skarb", 22, "https://www.skarb.com.ua/application-form"),
     unmarked: true,

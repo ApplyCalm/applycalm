@@ -43,6 +43,8 @@ const OPTIONAL = /\boptional\b|اختياري/i;
 const LIST_BUTTON = /\brequired$|\b(select|choose) (one|an option)$/i;
 // A part of a date says which part it is, and its group says which date.
 const PART = /^(day|month|year)$/i;
+// One that agrees to something is no choice among others.
+const AGREES = /\b(agree|consent)\b|أوافق|동의/i;
 // A note that says what a star stands for marks no field.
 const STAR_NOTE =
   /^\s*[*✱].*(\bfields?\b|felder|campos|champs|campi|поля)|\bfields\b[^.]*[*✱][^.]*\p{L}/iu;
@@ -139,7 +141,10 @@ function goesWith(last: Gathered | undefined, next: Control, words: readonly str
   if (last === undefined || first === undefined || !CHOICES.has(next.seen.role)) return false;
   const together =
     first.seen.role === next.seen.role && first.seen.groups?.at(-1) === next.seen.groups?.at(-1);
-  const before = squashed(last.controls.at(-1)?.seen.name ?? "");
+  const name = last.controls.at(-1)?.seen.name ?? "";
+  if (next.seen.role === "checkbox" && AGREES.test(name) && AGREES.test(next.seen.name))
+    return false;
+  const before = squashed(name);
   return (
     together && words.every((one) => namesChoice(one, [next]) || before.includes(squashed(one)))
   );
