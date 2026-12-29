@@ -129,6 +129,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
   if (refusal === undefined) return undefined;
   if (refusal.kind === "busy") return t("findJobs.here.busy");
   if (refusal.kind === "failed") return t("findJobs.here.failed");
+  if (refusal.kind === "openFailed") return t("findJobs.look.openFailed");
   // They stopped it themselves, or its question comes again and says so.
   if (refusal.why === "cancelled" || asksAnew(refusal) !== undefined) return undefined;
   const words = {
@@ -151,6 +152,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
 /** Whether the same press on the same page can come to more. */
 const helpsAgain = (refusal: Refusal): boolean =>
   refusal.kind === "failed" ||
+  refusal.kind === "openFailed" ||
   (refusal.kind === "refused" &&
     ((refusal.why === "away" && refusal.again === true) ||
       ["agentAtWork", "unreadable", "notOpened", "noTab"].includes(refusal.why)));
@@ -172,6 +174,7 @@ export function FindHereRow() {
       {refusal?.kind === "busy" ? (
         <Button
           size="small"
+          className="self-start"
           onClick={() => {
             here.dismiss();
             location.hash = lookHash(refusal.search);
@@ -184,7 +187,7 @@ export function FindHereRow() {
         <PageLink to="workspace/new" words={t("findJobs.here.one")} />
       ) : null}
       {refusal?.kind === "refused" && refusal.why === "otherPage" ? (
-        <Button size="small" icon={ExternalLink} onClick={here.openList}>
+        <Button size="small" icon={ExternalLink} className="self-start" onClick={here.openList}>
           {t("findJobs.look.page")}
         </Button>
       ) : null}

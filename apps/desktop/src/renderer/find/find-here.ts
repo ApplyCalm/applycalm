@@ -6,6 +6,7 @@ import type { LookNow } from "../../shared/searches.ts";
 import type { ShownAgent, StartsWith } from "../../shared/shown-agent.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
+import { type LatestMoves, latestMoves } from "../latest.ts";
 import { lookHash, lookInRoute, NEW_LOOK } from "./find-route.ts";
 import { type Tongue, wishesOf } from "./wishes.ts";
 
@@ -20,7 +21,9 @@ export type Refusal =
       readonly employers?: readonly string[] | undefined;
     }
   | { readonly kind: "busy"; readonly search: string }
-  | { readonly kind: "failed" };
+  | { readonly kind: "failed" }
+  /** The page the list was read from did not open. */
+  | { readonly kind: "openFailed" };
 
 /**
  * The followed employers a press named whose new jobs would go to another AI than the question said, or
@@ -188,17 +191,24 @@ function useCard() {
 }
 
 /** Opens the page the open list was read from. */
-function useOpensList(clear: () => void, refuses: (why: Refusal) => void) {
+function useOpensList(clear: () => void, moves: LatestMoves, refuses: (why: Refusal) => void) {
   const address = use(PageAddressContext);
   return useCallback(() => {
-    const search = lookInRoute(address.current());
+    const from = address.current();
+    const search = lookInRoute(from);
     clear();
     if (search === undefined || search === NEW_LOOK) return;
-    window.applycalm.openLookJob({ search, job: null, place: null }).catch((error: unknown) => {
-      window.reportError(error);
-      refuses({ kind: "failed" });
-    });
-  }, [address, clear, refuses]);
+    const leads = moves.begin();
+    const says = (opened: boolean) => {
+      if (!opened && leads()) refuses({ kind: "openFailed" });
+    };
+    window.applycalm
+      .openLookJob({ search, job: null, place: null })
+      .then(says, (error: unknown) => {
+        window.reportError(error);
+        says(false);
+      });
+  }, [address, clear, moves, refuses]);
 }
 
 /** What a press opens by itself: a listed page, or each page of a search looked at again. */
@@ -219,30 +229,42 @@ const refusedBy = (why: Refusal, { again }: Opens, { followed }: LookHere): Refu
     ? { ...why, again: again !== undefined, employers: followed?.employers }
     : why;
 
+/** Why a press read nothing, and what takes that and the card of a site away. */
+function useRefusal(setCard: (next: undefined) => void) {
+  const [refusal, setRefusal] = useState<Refusal>();
+  // Of the pages the person opens beside a press, only the last one still says that it stayed shut.
+  const [moves] = useState(latestMoves);
+  const clear = useCallback(() => {
+    moves.shown();
+    setRefusal(undefined);
+    setCard(undefined);
+  }, [moves, setCard]);
+  return { refusal, setRefusal, moves, clear };
+}
+
 /** The one press at work, the site it asks a yes for, and why it read nothing. */
 function usePressing() {
   const address = use(PageAddressContext);
   /** The last press, with what it opens. */
   const [last, setLast] = useState<Press>({ pressing: false });
   const { asked, setCard, leaves, leavesApp } = useCard();
-  const [refusal, setRefusal] = useState<Refusal>();
+  const { refusal, setRefusal, moves, clear } = useRefusal(setCard);
   const inFlight = useRef(false);
   /** How often the person left a page. */
   const lefts = useRef(0);
-  const clear = useCallback(() => {
-    setRefusal(undefined);
-    setCard(undefined);
-  }, [setCard]);
   useLeaves(
     useCallback(
       (where) => {
         lefts.current += 1;
         if (where === "browser") void leaves();
-        else leavesApp();
+        else {
+          moves.shown();
+          leavesApp();
+        }
         // That they left the page is what it says, so it stands while the next one comes.
         setRefusal((now) => (where === "browser" && leftPage(now) ? now : undefined));
       },
-      [leaves, leavesApp],
+      [leaves, leavesApp, moves, setRefusal],
     ),
   );
   const run = useCallback(
@@ -279,9 +301,9 @@ function usePressing() {
         setLast({ ...opens, asks, pressing: false });
       }
     },
-    [address, clear, setCard],
+    [address, clear, setCard, setRefusal],
   );
-  const openList = useOpensList(clear, setRefusal);
+  const openList = useOpensList(clear, moves, setRefusal);
   return { last, asked, refusal, clear, run, openList };
 }
 
@@ -342,12 +364,16 @@ export function useFindHere() {
     [address, run],
   );
   const retry = useCallback(() => {
+    if (refusal?.kind === "openFailed") {
+      openList();
+      return;
+    }
     const { asks: asksFor, opening, again } = last;
     if (asksFor === undefined) return;
     // The page they pressed for, and never the one on show in its place. A yes was for one card.
     const same = async () => ({ ...(await asksFor()), agreed: null });
     void run(address.current(), same, { opening, again });
-  }, [address, last, run]);
+  }, [address, last, run, refusal, openList]);
   const asks = useAsks({ asked, run, clear });
   const dismiss = clear;
   const { pressing } = last;

@@ -1,7 +1,7 @@
 // The two ways to the followed employers: the button over the list of applications, with the
 // number of new jobs, and "Follow this employer" on the record of an application.
 import { Button } from "@applycalm/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FollowState } from "../../shared/scout.ts";
 import { count } from "../format.ts";
@@ -33,13 +33,40 @@ export function EmployersButton() {
   );
 }
 
+type Known = FollowState | "unread";
+
+async function readState(application: string): Promise<Known> {
+  try {
+    return await window.applycalm.followState(application);
+  } catch (error) {
+    // The record says it was not read. The cause goes to the developer console.
+    console.error(error);
+    return "unread";
+  }
+}
+
 /** Whether the employer of `application` can be followed, read again when the list changes. */
-function useFollowState(application: string): FollowState {
-  const [state, setState] = useState<FollowState>("none");
+function useFollowState(application: string) {
+  const [state, setState] = useState<Known>("none");
+  const [reading, setReading] = useState(false);
+  // How often the person's press read nothing either.
+  const [failed, setFailed] = useState(0);
+  const press = useRef<() => void>(undefined);
   useEffect(() => {
-    const reads = latestReads(setState);
-    const load = () => {
-      reads.read(() => window.applycalm.followState(application)).catch(console.error);
+    let pressed = false;
+    // The list can change while the person's press reads. The newer read is then its answer.
+    const reads = latestReads((now: Known) => {
+      const answers = Number(pressed);
+      pressed = false;
+      setState(now);
+      setReading(false);
+      setFailed((times) => (now === "unread" ? times + answers : 0));
+    });
+    const load = () => void reads.read(() => readState(application));
+    press.current = () => {
+      pressed = true;
+      setReading(true);
+      load();
     };
     load();
     const stop = window.applycalm.onFollowedChanged(load);
@@ -48,16 +75,26 @@ function useFollowState(application: string): FollowState {
       stop();
     };
   }, [application]);
-  return state;
+  return { state, reading, failed, again: () => press.current?.() };
+}
+
+function FollowTrouble({ words }: { readonly words: string }) {
+  return (
+    <p role="alert" className="text-small text-danger">
+      {words}
+    </p>
+  );
 }
 
 /** Follows the employer of an application whose job is on a system with a public job list. */
 export function FollowEmployer({ application }: { readonly application: string }) {
   const { t } = useTranslation();
-  const state = useFollowState(application);
+  const { state, reading, failed: unread, again } = useFollowState(application);
+  const words = t("employers.readFailed");
   const [failed, setFailed] = useState(false);
+  // It speaks of a follow that can still be tried again.
+  if (failed && state !== "open") setFailed(false);
   if (state === "none") return null;
-  const followed = state === "followed";
   const follow = async () => {
     setFailed(false);
     try {
@@ -67,24 +104,35 @@ export function FollowEmployer({ application }: { readonly application: string }
       setFailed(true);
     }
   };
-  // One button for both, so the keyboard stays on it when its words change.
+  const presses = { open: follow, followed: showEmployers, unread: again };
+  const names = {
+    open: t("employers.followThis"),
+    followed: t("employers.showFollowed"),
+    unread: t("findJobs.tryAgain"),
+  };
+  // One button for all, so the keyboard stays on it when its words change.
   return (
     <>
-      <Button
-        kind="plain"
-        size="small"
-        onClick={() => {
-          if (followed) showEmployers();
-          else void follow();
-        }}
-      >
-        {followed ? t("employers.showFollowed") : t("employers.followThis")}
-      </Button>
-      {failed ? (
-        <p role="alert" className="text-small text-danger">
-          {t("employers.followFailed")}
-        </p>
-      ) : null}
+      <div className={state === "unread" ? "flex basis-full items-center gap-2" : "contents"}>
+        {state === "unread" ? (
+          // A new line each time, so a screen reader says it again.
+          <FollowTrouble
+            key={unread}
+            words={unread === 0 ? words : t("run.failedAgain", { words })}
+          />
+        ) : null}
+        <Button
+          kind="plain"
+          size="small"
+          aria-busy={reading}
+          aria-disabled={reading}
+          className="aria-disabled:text-line-strong aria-disabled:hover:bg-transparent"
+          onClick={reading ? undefined : () => void presses[state]()}
+        >
+          {names[state]}
+        </Button>
+      </div>
+      {failed ? <FollowTrouble words={t("employers.followFailed")} /> : null}
     </>
   );
 }

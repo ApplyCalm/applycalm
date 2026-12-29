@@ -21,7 +21,12 @@ interface Followed {
  * go at their press, so `toList` gives the keys to the job's row, or to the list.
  */
 export function useFollow({ id: search, jobs }: Look, toList: (job?: string) => void) {
-  const [last, setLast] = useState<Followed>();
+  const [last, showLast] = useState<Followed>();
+  const now = useRef<Followed>(undefined);
+  const setLast = (next: Followed | undefined) => {
+    now.current = next;
+    showLast(next);
+  };
   const [failed, setFailed] = useState<"follow" | "undo">();
   const run = (what: "follow" | "undo", act: () => Promise<void>) => {
     setFailed(undefined);
@@ -37,11 +42,13 @@ export function useFollow({ id: search, jobs }: Look, toList: (job?: string) => 
       if (employer === null) return;
       setLast({ employer, job, company: jobs.find(({ id }) => id === job)?.company ?? "" });
     });
-  const undo = ({ employer, job }: Followed) =>
+  const undo = (line: Followed) =>
     run("undo", async () => {
-      await window.applycalm.stopFollowing(employer);
+      await window.applycalm.stopFollowing(line.employer);
+      // They closed the line meanwhile, or it is about another employer by now.
+      if (now.current !== line) return;
       setLast(undefined);
-      toList(job);
+      toList(line.job);
     });
   const says =
     last === undefined ? null : (

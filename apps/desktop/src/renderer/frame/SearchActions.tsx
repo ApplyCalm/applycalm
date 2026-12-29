@@ -36,9 +36,15 @@ interface Named {
   readonly search: SavedSearch;
   readonly anchor: HTMLElement;
 }
+/** The search to remove, with all its question says, so it needs no list of the sidebar's. */
+interface Removes {
+  readonly search: Pick<SavedSearch, "id" | "name"> & { readonly jobs: number };
+  readonly anchor: HTMLElement;
+}
 type Asked =
   | { readonly kind: "create" }
-  | ({ readonly kind: "rename" | "remove" | "agent" } & Named);
+  | ({ readonly kind: "remove" } & Removes)
+  | ({ readonly kind: "rename" | "agent" } & Named);
 
 /** Waits for a change of the job search `name`, and names it in the notice when it fails. */
 export function useSaveSearch() {
@@ -125,14 +131,13 @@ function RemoveDialog({
   asked,
   onClose,
 }: {
-  readonly asked: Named;
+  readonly asked: Removes;
   readonly onClose: (event?: Event) => void;
 }) {
   const { t } = useTranslation();
   const save = useSaveSearch();
   const { search, anchor } = asked;
   const locale = useLocale();
-  const jobs = search.look?.jobs ?? 0;
   return (
     <ConfirmDialog
       open
@@ -154,8 +159,8 @@ function RemoveDialog({
         <bdi>{search.name}</bdi>
       </p>
       <p>{t("searches.removeReason")}</p>
-      {jobs === 0 ? null : (
-        <p>{t("searches.removeJobs", { count: jobs, n: count(jobs, locale) })}</p>
+      {search.jobs === 0 ? null : (
+        <p>{t("searches.removeJobs", { count: search.jobs, n: count(search.jobs, locale) })}</p>
       )}
     </ConfirmDialog>
   );
@@ -171,8 +176,8 @@ function AskedDialog({ asked, settings, onClose }: AskedDialogProps) {
   const { searches } = useFrameData();
   if (asked.kind === "create")
     return <NameDialog search={undefined} anchor={undefined} onClose={onClose} />;
-  const { search, anchor } = asked;
   if (asked.kind === "remove") return <RemoveDialog asked={asked} onClose={onClose} />;
+  const { search, anchor } = asked;
   if (asked.kind === "rename")
     return <NameDialog search={search} anchor={anchor} onClose={onClose} />;
   // A pick shows once it is kept, so the dialog follows the list and not the row it opened from.
@@ -261,7 +266,9 @@ export function useSearchGroup(
         label: t("searches.remove"),
         icon: Trash2,
         danger: true,
-        run: () => ask({ kind: "remove", search, anchor }),
+        run: () => {
+          ask({ kind: "remove", search: { id, name, jobs: look?.jobs ?? 0 }, anchor });
+        },
       },
     ],
   };

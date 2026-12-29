@@ -26,6 +26,8 @@ export interface PickerNew {
   /** What adding it does, in quiet words under the name. */
   readonly description: string;
   readonly onAdd: (typed: string) => void;
+  /** Why the words can't be added, such as too many of them, or undefined where they can. */
+  readonly refuses?: ((typed: string) => string | undefined) | undefined;
 }
 
 /** Asks to open or close the list, with the event that closed it, as a press or a key. */
@@ -208,7 +210,7 @@ function Popup({ props, search, button }: PopupProps) {
         >
           <SearchBox words={props.words} query={search.query} takeTyped={search.takeTyped} />
           <Combobox.Empty className="px-2 py-2 text-small text-ink-muted empty:hidden">
-            {props.words.none}
+            {props.adds?.refuses?.(search.query.trim()) ?? props.words.none}
           </Combobox.Empty>
           <Combobox.List className="min-h-0 overflow-y-auto">
             {(group: ItemGroup) => (
@@ -288,9 +290,13 @@ function useChoices({ groups, adds }: SearchPickerProps, query: string) {
     item.group < 0 || contains(item.label.normalize("NFC"), sought.normalize("NFC"));
   const known = itemGroups(groups);
   const typed = query.trim();
+  const refused = adds?.refuses?.(typed);
   const unknown = typed !== "" && !known.some(({ items }) => items.some((at) => filter(at, typed)));
   return {
-    groups: adds !== undefined && unknown ? [...known, newItem(adds, typed)] : known,
+    groups:
+      adds !== undefined && unknown && refused === undefined
+        ? [...known, newItem(adds, typed)]
+        : known,
     chosen: known.flatMap(({ items }) =>
       items.filter((item) => groups[item.group]?.selected === item.value),
     ),

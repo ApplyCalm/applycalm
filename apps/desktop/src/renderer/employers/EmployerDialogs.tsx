@@ -1,6 +1,6 @@
 // The dialogs that follow an employer, change the words that limit its jobs and stop following it.
 import { Button, ConfirmDialog, Dialog, TextField } from "@applycalm/ui";
-import { type ReactNode, type SubmitEvent, useId, useState } from "react";
+import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ADDRESS_MAX, type FollowedEmployer, WORDS_MAX } from "../../shared/scout.ts";
 import { isolated } from "../format.ts";
@@ -15,22 +15,46 @@ interface FormDialogProps {
   /** Whether the form can be sent as it stands. */
   readonly ready: boolean;
   readonly save: () => Promise<Outcome>;
+  /** Follows a save that ends while the dialog is still open. */
+  readonly onDone?: () => void;
   readonly onClose: () => void;
   readonly children: (state: State) => ReactNode;
 }
 
 /** A form in a dialog. One that could not be saved stays open with its words. */
-function FormDialog({ title, intro, confirm, ready, save, onClose, children }: FormDialogProps) {
+function FormDialog({
+  title,
+  intro,
+  confirm,
+  ready,
+  save,
+  onDone,
+  onClose,
+  children,
+}: FormDialogProps) {
   const { t } = useTranslation();
   const form = useId();
   const [state, setState] = useState<State>();
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!ready || state === "saving") return;
     setState("saving");
     try {
-      if ((await save()) === "done") onClose();
-      else setState("unknown");
+      const outcome = await save();
+      // Closed meanwhile, it leaves a dialog the person opened since as it is.
+      if (!open.current) return;
+      if (outcome === "unknown") setState("unknown");
+      else {
+        onDone?.();
+        onClose();
+      }
     } catch (error) {
       console.error(error);
       setState("failed");
@@ -92,11 +116,8 @@ export function FollowDialog({
   const { t } = useTranslation();
   const [address, setAddress] = useState("");
   const [words, setWords] = useState("");
-  const follow = async () => {
-    if (!(await window.applycalm.followEmployer({ address, words }))) return "unknown";
-    onFollowed();
-    return "done";
-  };
+  const follow = async () =>
+    (await window.applycalm.followEmployer({ address, words })) ? "done" : "unknown";
   return (
     <FormDialog
       title={t("employers.follow")}
@@ -104,6 +125,7 @@ export function FollowDialog({
       confirm={t("employers.followYes")}
       ready={address.trim() !== ""}
       save={follow}
+      onDone={onFollowed}
       onClose={onClose}
     >
       {(state) => (

@@ -110,7 +110,9 @@ function ReadButton({ page, look, next }: Omit<PageRowProps, "open" | "opens">) 
 
 export function PageRow({ page, look, next, open, opens }: PageRowProps) {
   const { t } = useTranslation();
-  const opening = use(FindHereContext)?.opening === page.id;
+  const here = use(FindHereContext);
+  const opening = here?.opening === page.id;
+  const waits = here?.pressing === true;
   const reading = page.last && look.stage === "reading";
   const at =
     opening || opens ? t("findPages.opening") : reading ? t("findPages.reading") : undefined;
@@ -153,6 +155,9 @@ export function PageRow({ page, look, next, open, opens }: PageRowProps) {
             size="small"
             icon={ExternalLink}
             aria-label={t("findPages.openNamed", { title: isolated(page.title) })}
+            title={waits ? t("findPages.waitsOpening") : undefined}
+            disabled={waits}
+            className="disabled:text-line-strong disabled:hover:bg-transparent"
             onClick={() => open(page.id)}
           >
             {t("findPages.open")}

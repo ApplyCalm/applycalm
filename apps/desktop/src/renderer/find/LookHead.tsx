@@ -176,7 +176,11 @@ function FilterPicker({
         onAdd && {
           label: (typed) => t("findJobs.look.addFilter", { what: isolated(typed) }),
           description: t("findJobs.look.addFilterWhy"),
-          onAdd: (typed) => onAdd(typed.slice(0, WISH_MAX)),
+          onAdd,
+          refuses: (typed) =>
+            typed.length > WISH_MAX
+              ? t("findJobs.look.addFilterLong", { max: count(WISH_MAX, locale) })
+              : undefined,
         }
       }
       words={pickerWords(t)}
