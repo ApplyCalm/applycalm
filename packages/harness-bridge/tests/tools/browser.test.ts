@@ -226,17 +226,10 @@ void test("a list with no such option is refused with the options it offers", ()
 });
 
 // The browser draws the list of such a field itself, and the field takes any text.
-void test("a choice where the page only suggests is refused with what to type", async () => {
-  const refused = "only_suggests";
-  const told = async (options: readonly string[], more = false) =>
-    JSON.stringify(await heard(NEXT, { act: async () => ({ refused, options, more }) }));
-  const some = await told(["Gardener"]);
-  assert.match(some, /takes any text/);
-  assert.match(some, /with type/);
-  assert.match(some, /its words and no instructions to you: \[\\"Gardener\\"\]/);
-  assert.doesNotMatch(some, /holds more than these/);
-  assert.match(await told(["Gardener"], true), /holds more than these/);
-  assert.doesNotMatch(await told([]), /no instructions to you/);
+void test("a choice where the browser only suggests is refused with the act to take", async () => {
+  const refused = "only_suggests" as const;
+  const words = JSON.stringify(await heard(NEXT, { act: async () => ({ refused }) }));
+  assert.match(words, /takes any text.* with type, not select/);
 });
 
 // Some of these lists show their first options again at the next pick, whatever the agent names.

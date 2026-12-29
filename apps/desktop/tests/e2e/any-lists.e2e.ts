@@ -72,6 +72,9 @@ const STEPS = [
   type("Post you want", "Support engineer"),
   select("Area", "Hill side"),
   type("Area", "Hill side"),
+  select("Office", "Gardener"),
+  select("Paper", "Blue"),
+  select("Crew", "Hill crew"),
   select("Bed", "Herb bed"),
 ];
 
@@ -115,11 +118,17 @@ void test(
       { refused: "drawn_list" },
       // The arrow key alone would pick the first option.
       ACTED,
-      // The browser only suggests there, and no bank number is passed on.
-      { refused: "only_suggests", options: ["Gardener", "بستاني", "Baker"], more: false },
+      // The browser only suggests there.
+      { refused: "only_suggests" },
       ACTED,
-      { refused: "only_suggests", options: [], more: false },
+      { refused: "only_suggests" },
       ACTED,
+      // It takes no typing.
+      { refused: "drawn_list" },
+      // The list of its own that the field names asks for a passport number.
+      { refused: "sensitive_field" },
+      // It says that it opens a list of its own, and shows none.
+      { refused: "drawn_list" },
       { refused: "field_changed" },
     ]);
     assert.deepEqual(kept, KEPT);

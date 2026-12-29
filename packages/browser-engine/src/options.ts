@@ -2,7 +2,6 @@
 // their card and the choice are of the same one (act.ts). A change here is the owner's to read line
 // by line (AGENTS.md, rule 28).
 import type { ElementHandle } from "playwright-core";
-import type { Offered } from "./combobox-probe.ts";
 import {
   type Act,
   type ActRefusal,
@@ -52,31 +51,25 @@ async function optionNamed(element: ElementHandle, named: string): Promise<Found
 export const opensDrawnList = (control: Control): boolean =>
   control.tag.toLowerCase() !== "select" && (control.role === "combobox" || listButton(control));
 
-// As many suggestions as a refusal names, and how long each may be.
-const MOST = 50;
-const LONGEST = 300;
+// What an input that draws a list of its own says of it.
+const OWN_LIST = "[role], [aria-controls], [aria-owns], [aria-haspopup], [aria-expanded]";
 
-interface SuggestedNode extends ListNode {
-  readonly list?: ListNode | null;
-  readonly getAttribute?: (name: string) => string | null;
+interface SuggestingNode {
+  readonly nodeName: string;
+  readonly list?: unknown;
+  readonly matches?: (selector: string) => boolean;
 }
 
 /**
- * What the browser itself suggests in `element`, an input that names a <datalist>, or nothing for
- * any other. Such an input takes any text, so no act chooses there. One with a role of its own
- * draws its own list.
+ * Whether `element` is an input for which only the browser suggests answers, by the <datalist> it
+ * names. It takes any text, so no act chooses there. A read-only one takes none, so it is not one.
  */
-async function suggestedIn(element: ElementHandle): Promise<Offered | undefined> {
-  const said = await element.evaluate((node: SuggestedNode) =>
-    node.nodeName !== "INPUT" || !node.list || node.getAttribute?.("role") !== null
-      ? null
-      : Array.from(node.list.options ?? [], ({ value }) => value),
+async function onlySuggests(element: ElementHandle, control: Control): Promise<boolean> {
+  if (control.tag.toLowerCase() !== "input" || !(await element.isEditable())) return false;
+  return element.evaluate(
+    (node: SuggestingNode, own) => Boolean(node.list) && node.matches?.(own) === false,
+    OWN_LIST,
   );
-  if (said === null) return undefined;
-  const safe = said.filter(
-    (one) => one.trim() !== "" && one.length <= LONGEST && optionRefused([one]) === undefined,
-  );
-  return { options: safe.slice(0, MOST), more: safe.length > MOST };
 }
 
 /**
@@ -88,15 +81,14 @@ export async function chosenIn(
   control: Control,
   act: Act,
 ): Promise<
-  | { readonly refused: ActRefusal | "no_such_option" }
-  | ({ readonly refused: "only_suggests" } & Offered)
+  | { readonly refused: ActRefusal | "no_such_option" | "only_suggests" }
   | { readonly option: OptionAt | undefined }
 > {
   if (act.kind !== "select") return { option: undefined };
-  if (opensDrawnList(control)) {
-    const suggested = await suggestedIn(element);
-    return suggested ? { refused: "only_suggests", ...suggested } : { option: undefined };
-  }
+  if (opensDrawnList(control))
+    return (await onlySuggests(element, control))
+      ? { refused: "only_suggests" }
+      : { option: undefined };
   if (control.tag.toLowerCase() !== "select") return { refused: "drawn_list" };
   const found = await optionNamed(element, act.option);
   if (found === undefined) return { refused: "no_such_option" };
