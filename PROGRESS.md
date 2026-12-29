@@ -6,6 +6,7 @@
 
 In work:
 
+- What a form makes of a typed answer. The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does, and types it once more in the box's own way. Branch `fix/typed-shows`.
 - The release check on this Mac, `bun run release:check`. The owner ordered on 2026-12-28 to stop waiting for GitHub's machines, which had no free Mac for hours. It packs the three systems' installers, starts the Mac ones here and the Linux ones in Docker, runs the guard release suite and publishes nothing. Next: get it through to its end on `main` and repair what fails, one pull request at a time.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
@@ -34,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does. It reads the page, types the answer once more in the box's own way, and otherwise leaves the field to the person by name.
 - 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
 - 2026-12-29 The Windows workflow checks a tag before a job that holds a signing secret starts.
 - 2026-12-29 The release check on a Mac stops when a secret for signing Windows is set, as its Windows installer would come out unsigned.
@@ -63,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The phone tells rightly whether a lost press on a search came, and tells the computer again of a list the person saw.
 - 2026-12-28 A phone gets the new jobs of a long search before its old ones, and a page that waits for a yes names the site it opens at.
 - 2026-12-28 Look again on the phone no longer gets stuck after a failure, its Stop counts from the first moment, and it leaves the computer's own look alone.
-- 2026-12-28 The first page of a look again opens at the site that has the person's yes, as the later ones do.

@@ -38,6 +38,7 @@ import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import type { ActAt, EngineRefusal, YesRefusal } from "./refusals.ts";
+import { showsTyped } from "./shows-typed.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
 import { stillNamed } from "./still-named.ts";
@@ -75,7 +76,8 @@ function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
 }
 
 type ActAnswer =
-  | { readonly acted: true }
+  /** `rewritten`: a box the agent typed in shows another text, or can't be read (shows-typed.ts). */
+  | { readonly acted: true; readonly rewritten?: true }
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
   | { readonly refused: ActRefusal | EngineRefusal | YesRefusal | "persons_tab" }
   /** What the page's own list offers, as no read shows a closed one's, or a second list it opened. */
@@ -108,6 +110,9 @@ type ActAnswer =
 export type ActResult = ActAnswer & { readonly openedBox?: true };
 
 const ACTED: ActResult = { acted: true };
+const REWRITTEN: ActResult = { acted: true, rewritten: true };
+// What a text is read back from. Another box says what it shows to the next read alone.
+const READ_BACK = new Set(["input", "textarea"]);
 // How long an act waits for its element to show and be ready, before it fails.
 const ACT_MS = 5000;
 // A scroll moves the page this far, most of a screen of the tab.
@@ -215,7 +220,11 @@ async function perform(
   // The page hears a tick, and its label's click, and may send its form for either.
   if (act.kind === "check") await heldChange(element, working, change);
   else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
-  else await typedChange(element, act.text, working, change);
+  else {
+    await typedChange(element, act.text, working, change);
+    const readBack = READ_BACK.has(control.tag.toLowerCase());
+    if (readBack && !(await showsTyped(element, act.text))) return REWRITTEN;
+  }
   return ACTED;
 }
 

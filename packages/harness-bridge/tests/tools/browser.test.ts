@@ -248,6 +248,14 @@ const Told = Schema.decodeUnknownSync(
     content: Schema.Tuple([Schema.Struct({ text: Schema.fromJsonString(Schema.Unknown) })]),
   }),
 );
+const Rewritten = Schema.decodeUnknownSync(
+  Schema.Struct({
+    acted: Schema.Boolean,
+    rewritten: Schema.String,
+    box: Schema.optionalKey(Schema.String),
+  }),
+  { onExcessProperty: "error" },
+);
 const PAGE = { address: "https://orchard-lane.example/apply", title: "Shift lead", tree: "" };
 const READ = { name: "ac_browser_snapshot", arguments: {} };
 const NEXT = { name: "ac_browser_act", arguments: { action: { kind: "click", ref: "e12" } } };
@@ -303,6 +311,25 @@ void test("an act tells that the page opened a box, and leaves its words to the 
   assert.deepEqual(failed, { isError: true, told: { message } });
   const none = await heard(NEXT, { act: async () => ({ acted: true }) });
   assert.deepEqual(none, { isError: false, told: { acted: true } });
+});
+
+// A mask for money may make R$ 40,00 of 4000, and the agent would hand the form over as filled.
+void test("an act tells that its box shows another text, and how the agent sets it right", async () => {
+  const { isError, told } = await heard(NEXT, {
+    act: async () => ({ acted: true, rewritten: true }),
+  });
+  assert.equal(isError, false);
+  const { acted, rewritten, ...rest } = Rewritten(told);
+  assert.deepEqual([acted, rest], [true, {}]);
+  assert.match(rewritten, /read the page again and compare/);
+  assert.match(rewritten, /type the fact once more in the box's own way/);
+  assert.match(rewritten, /Leave it to the person, and name it/);
+  const both = await heard(NEXT, {
+    act: async () => ({ acted: true, rewritten: true, openedBox: true }),
+  });
+  assert.deepEqual(Object.keys(Rewritten(both.told)).toSorted(), ["acted", "box", "rewritten"]);
+  const { description } = BrowserToolkit.tools.ac_browser_act;
+  assert.match(description ?? "", /An answer without it is no proof that the box kept your text/);
 });
 
 // The app asks the person about the frame's site on a card, and their answer starts the next turn,

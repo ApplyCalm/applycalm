@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Driver - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Driver</h1>
+      <form method="post" action="/applications">
+        <p>
+          <label>Full name <input name="name" /></label>
+        </p>
+        <p>
+          <label>Expected salary <input name="salary" /></label>
+        </p>
+        <p>
+          <label>Short note <textarea name="short" maxlength="5"></textarea></label>
+        </p>
+        <p>
+          <label>Cover letter <textarea name="letter"></textarea></label>
+        </p>
+        <p id="street">
+          <label>Street <input name="street" /></label>
+        </p>
+        <p>
+          <label>Town <input name="town" /></label>
+        </p>
+        <p>
+          <label>Staff code <input name="code" /></label>
+        </p>
+        <div role="textbox" aria-label="Comments" contenteditable="true"></div>
+      </form>
+    </main>
+    <script>
+      const field = (name) => document.querySelector(`[name="${name}"]`);
+      // Reads every digit typed as cents, as many forms in Brazil do.
+      const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+      field("salary").addEventListener("input", ({ target }) => {
+        target.value = money.format(Number(target.value.replaceAll(/\D/g, "")) / 100);
+      });
+      // Draws the box anew at each change, so the one typed in is gone.
+      field("street").addEventListener("input", () => {
+        const again = document.createElement("input");
+        again.name = "street";
+        field("street").replaceWith(again);
+      });
+      // Writes the answer its own way only once the box is left.
+      field("town").addEventListener("change", ({ target }) => {
+        target.value = target.value.toUpperCase();
+      });
+      field("code").addEventListener("input", ({ target }) => {
+        target.value = "";
+      });
+      window.kept = () => ({
+        ...Object.fromEntries(new FormData(document.querySelector("form"))),
+        remarks: document.querySelector("[contenteditable]").textContent,
+      });
+    </script>
+  </body>
+</html>
