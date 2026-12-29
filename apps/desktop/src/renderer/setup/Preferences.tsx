@@ -109,17 +109,19 @@ function WorkForm({ opened, refused, onDone }: WorkFormProps) {
   };
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
-      <h3 className="text-heading font-medium">{t("setup.preferences.work")}</h3>
-      {contact === undefined ? (
-        <TextField
-          name="name"
-          label={t("contact.name")}
-          defaultValue=""
-          error={problem(problems.name)}
-        />
-      ) : null}
-      <PreferencesFields contact={contact} />
-      {clash}
+      <div data-held className="flex flex-col gap-5">
+        <h3 className="text-heading font-medium">{t("setup.preferences.work")}</h3>
+        {contact === undefined ? (
+          <TextField
+            name="name"
+            label={t("contact.name")}
+            defaultValue=""
+            error={problem(problems.name)}
+          />
+        ) : null}
+        <PreferencesFields contact={contact} />
+        {clash}
+      </div>
       {failed ? (
         <p role="alert" className="text-small text-danger">
           {t("profile.saveFailed")}

@@ -1079,3 +1079,4 @@ The numbers from 1164 to 1169 are left for other branches.
 1230. Let go of the page of a site card at a plain No to it alone, and when that page is taken off the list while its card waits. It stays held until another page opens or the app quits (`find-listed.ts`).
 1231. Keep a download that came whole when the app cannot keep it, as on a full disk: `keep` in `downloads.ts` deletes it at the end, and it is the only copy. A `downloading` folder that is a link, or a plain file of that name, also stops `putBackKept` in core's `delete.ts`.
 1232. Two small points of how turns end. `job-going.ts` keeps an application marked as going on when the first `changed` throws, and requests through `provider-answer.ts` and `job-resume.ts` do not say which requests are still waiting.
+1233. Read the runs of an application once for Your turn. `asked-questions.ts` goes through them twice, which counts from some thousand applications on.

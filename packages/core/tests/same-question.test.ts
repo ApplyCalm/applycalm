@@ -2,6 +2,7 @@
 // wrong yes puts an answer in a form it was not meant for, so whatever is in doubt is two questions.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { namesOfJobs } from "../src/own-question.ts";
 import { questionKey } from "../src/same-question.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -11,7 +12,7 @@ const JOBS = [
   { company: "東海茶", role: null, location: null },
 ];
 const key = (question: string, more: Partial<Parameters<typeof questionKey>[0]> = {}) =>
-  questionKey({ question, language: "en", ...more }, JOBS);
+  questionKey({ question, language: "en", ...more }, namesOfJobs(JOBS));
 
 const joins = (one: string, other: string, language = "en") => {
   const first = key(one, { language });

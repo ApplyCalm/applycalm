@@ -3,6 +3,7 @@
 // question joins others only for as long as they wait too.
 import { Effect } from "effect";
 import { listApplications } from "./applications.ts";
+import { namesOfJobs } from "./own-question.ts";
 import { waitingQuestions } from "./questions.ts";
 import { questionKey } from "./same-question.ts";
 
@@ -27,13 +28,12 @@ function onceForEach<Q extends { readonly application: number; readonly same?: s
 /** Every question of `applications` that waits for the person, the one asked first first. */
 export const askedQuestions = (applications: ReadonlySet<number>) =>
   Effect.gen(function* () {
-    const jobs = (yield* listApplications)
-      .filter(({ id }) => applications.has(id))
-      .map((job) => ({ ...job, role: job.roleTitle }));
+    const jobs = (yield* listApplications).filter(({ id }) => applications.has(id));
+    const names = namesOfJobs(jobs.map((job) => ({ ...job, role: job.roleTitle })));
     const asked = yield* Effect.forEach(jobs, ({ id, language }) =>
       Effect.map(waitingQuestions(id), (questions) =>
         questions.map(({ number, at, question, draft, original, options, yesNo, saveable }) => {
-          const same = questionKey({ question, options, yesNo, saveable, language }, jobs);
+          const same = questionKey({ question, options, yesNo, saveable, language }, names);
           return {
             application: id,
             number,

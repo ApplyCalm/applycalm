@@ -223,40 +223,89 @@ const capitals = (question: string): string => {
 const hasCase = (word: string): boolean => word.toUpperCase() !== word;
 
 /**
- * Whether `question`, or `text` as its plain form, names the employer, the job's place or its title
+ * Words and names a plain text can hold, found by the first word of each, or by their length where
+ * no spaces part them.
+ */
+interface Names {
+  readonly after: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly unspaced: ReadonlyMap<number, ReadonlySet<string>>;
+}
+
+function namesOf(all: readonly string[]): Names {
+  const after = new Map<string, Set<string>>();
+  const unspaced = new Map<number, Set<string>>();
+  for (const name of all) {
+    const [first = ""] = name.split(" ");
+    if (UNSPACED.test(name))
+      unspaced.set(name.length, (unspaced.get(name.length) ?? new Set()).add(name));
+    else if (name !== "") after.set(first, (after.get(first) ?? new Set()).add(name));
+  }
+  return { after, unspaced };
+}
+
+function holdsUnspaced(text: string, length: number, names: ReadonlySet<string>): boolean {
+  for (let at = 0; at + length <= text.length; at += 1)
+    if (names.has(text.slice(at, at + length))) return true;
+  return false;
+}
+
+const holdsOne = (text: string, { after, unspaced }: Names): boolean =>
+  text.split(" ").some((word) => [...(after.get(word) ?? [])].some((name) => holds(text, name))) ||
+  [...unspaced].some(([length, names]) => holdsUnspaced(text, length, names));
+
+/** What the jobs that ask are called, read once, as each question is compared with all of them. */
+export interface JobNames {
+  /** Each employer, place and title as a whole. */
+  readonly whole: Names;
+  /** The words of the employers and the places in a script with capitals, and in the others. */
+  readonly cased: Names;
+  readonly uncased: Names;
+}
+
+const plainEach = (names: readonly (string | null)[]): readonly string[] => [
+  ...new Set(names.map((name) => plain(name ?? ""))),
+];
+
+export function namesOfJobs(jobs: readonly AskingJob[]): JobNames {
+  const named = plainEach(jobs.flatMap(({ company, location }) => [company, location]));
+  const words = named
+    .flatMap((name) => name.split(" "))
+    .filter((word) => word.length >= NAME_LETTERS || UNSPACED.test(word));
+  return {
+    whole: namesOf([...named, ...plainEach(jobs.map(({ role }) => role))]),
+    cased: namesOf(words.filter(hasCase)),
+    uncased: namesOf(words.filter((word) => !hasCase(word))),
+  };
+}
+
+/**
+ * Whether `question`, or `text` as its plain form, names an employer, a job's place or its title
  * as a whole, or has one word of the first two. Such a word can be an ordinary one, as "The" in "The
  * Fernbrook Group", so it needs its capital in a script that has them.
  */
 const namesJob = (
   { text, named }: { readonly text: string; readonly named: string },
-  { company, role, location }: AskingJob,
-): boolean =>
-  [company, role, location].some((name) => holds(text, plain(name ?? ""))) ||
-  [company, location].some((name) =>
-    plain(name ?? "")
-      .split(" ")
-      .filter((word) => word.length >= NAME_LETTERS || UNSPACED.test(word))
-      .some((word) => holds(hasCase(word) ? named : text, word)),
-  );
+  { whole, cased, uncased }: JobNames,
+): boolean => holdsOne(text, whole) || holdsOne(named, cased) || holdsOne(text, uncased);
 
 /** Whether `words`, a question or one of its choices, speak of what one form alone may ask. */
-function speaksOwn(words: string, jobs: readonly AskingJob[]): boolean {
+function speaksOwn(words: string, jobs: JobNames): boolean {
   const text = ` ${plain(words)} `;
   const read = { text, named: capitals(words) };
   return (
     YEAR_OR_DAY.test(digits(words)) ||
     OF_AGE.test(digits(words)) ||
-    jobs.some((job) => namesJob(read, job)) ||
+    namesJob(read, jobs) ||
     [ownWords, dates, countries].some((own) => own().test(text))
   );
 }
 
 /** Whether a choice of a form tells that its question is one, as "Citizen" and "Oslo" do. */
-export const isOwnChoice = (option: string, jobs: readonly AskingJob[]): boolean =>
+export const isOwnChoice = (option: string, jobs: JobNames): boolean =>
   speaksOwn(option, jobs) || wordsIn(option).some((word) => isNamed(word) && isCity(word));
 
 /** Whether `question` is about one job or about who the person is. `jobs` are all that wait. */
-export function isOwnQuestion(question: string, jobs: readonly AskingJob[]): boolean {
+export function isOwnQuestion(question: string, jobs: JobNames): boolean {
   const asks = question.normalize("NFKC").replaceAll(/\p{Cf}/gu, "");
   return (
     ADDRESS.test(asks) ||

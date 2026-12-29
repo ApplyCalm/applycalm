@@ -3,7 +3,7 @@
 // same language. The agent gives no choices for a field that takes several, so it counts as one for
 // free text (docs/log/next.md, 1154).
 import { OWN_WORDS } from "./own-question-words.ts";
-import { type AskingJob, isOwnChoice, isOwnQuestion, knowsLanguage } from "./own-question.ts";
+import { isOwnChoice, isOwnQuestion, type JobNames, knowsLanguage } from "./own-question.ts";
 
 export interface FormQuestion {
   readonly question: string;
@@ -61,7 +61,7 @@ export const plainChoice = (option: string): string =>
  * own job, about who the person is, about what only they fill in, or in a language whose words
  * ApplyCalm does not know. `jobs` are all whose forms ask something, as a question can name any.
  */
-export function questionKey(asked: FormQuestion, jobs: readonly AskingJob[]): string | undefined {
+export function questionKey(asked: FormQuestion, jobs: JobNames): string | undefined {
   const { question, options = [], yesNo, saveable, language } = asked;
   if (yesNo === true || saveable === false) return undefined;
   if (language === null || !knowsLanguage(language)) return undefined;

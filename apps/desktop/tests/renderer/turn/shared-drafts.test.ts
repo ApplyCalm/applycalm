@@ -23,6 +23,10 @@ const ask = (application: string, draft = ""): AskedQuestion => ({
   draft,
   same: "notice",
 });
+const choices = (application: string, draft = "") => ({
+  ...ask(application, draft),
+  options: ["Yes", "No"],
+});
 const writes = (application: string, text: string) =>
   answers.change(`${application}/1`, () => ({ text, save: true }));
 
@@ -133,6 +137,14 @@ void test("other words brought to the shared card are saved only as their own ca
   assert.equal(draftOf(NOTICE)?.save, true, "nor do the same words");
   sharedDrafts.together(ask("9", "One month"), [ask("9", "One month"), ask("8")]);
   assert.deepEqual([draftOf(NOTICE)?.text, draftOf(NOTICE)?.save], ["One month", false]);
+  forget();
+});
+
+void test("a choice in another form's case is the same words, and keeps the Save of the shared card", () => {
+  sharedDrafts.write(NOTICE, SEEN, "Yes", "field");
+  sharedDrafts.save(NOTICE, SEEN, true);
+  sharedDrafts.together(choices("9", "YES"), [choices("9", "YES"), choices("8")]);
+  assert.equal(draftOf(NOTICE)?.save, true);
   forget();
 });
 
