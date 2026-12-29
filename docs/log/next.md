@@ -1081,7 +1081,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1232. Two small points of how turns end. `job-going.ts` keeps an application marked as going on when the first `changed` throws, and requests through `provider-answer.ts` and `job-resume.ts` do not say which requests are still waiting.
 1233. Read the runs of an application once for Your turn. `asked-questions.ts` goes through them twice, which counts from some thousand applications on.
 1234. Write the answers of an application to `answers.json` again after a write that failed. The file lacks the last answer until the next one goes in, though the database has it.
-1235. Say an approval is kept only once the site was checked and the action was written. `job-approvals.ts` answers yes before both. On the Workspace, an approval that comes too late is dropped without a word, where Your turn says so.
+1235. Done.
 1236. Part two phone numbers of an imported file as well. `cv-plain.ts` does it for pages and answers alone, and a short number after a slash still joins the one before it.
 1237. Hold Save and Drop in the dialog of a model's price while a save runs, and say on the page when a save fails after its dialog closed. It is only in the console today. Words typed and undone during a save keep the dialog open.
 1238. Bring an email or a link of an imported CV down to what its form takes. An import can keep one that is too long, which the person then has to shorten before any other change of the form is saved.
@@ -1095,3 +1095,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1246. Keep why a turn stopped behind the lines of a held download and of a form that may have been sent, as it is kept behind a download, and take the step back when only the later of two confirmed sites is taken back.
 1247. Name each of two failures at the end of a turn in a problem report, which now says AggregateError and gives no code, and read an aggregate that lists itself without end.
 1248. Wait for the inner harness of a helper to exit before its end is told (`forced-end.ts`), and let go of what `limit-watch.ts` has seen and of a person's helpers that are all gone.
+1249. Look at the files of a Codex approval once more after the yes was kept, as `packages/harness-bridge/src/codex/approvals.ts` does before it alone, and the same before `takeAgreed` in `step-asks.ts`. A no kept while the agent's wait ends is taken as unanswered by `step-asks.ts`.
+1250. Keep a slow answer's line from taking the place of a newer one on Your turn, and handle a call that fails in `use-approval-answer.ts`.

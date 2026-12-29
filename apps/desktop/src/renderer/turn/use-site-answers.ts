@@ -32,7 +32,7 @@ export interface Answered {
   /** Those whose CV the person approved, and whose question or card they answered. */
   readonly approved: readonly WaitingJob[];
   readonly answered: readonly WaitingJob[];
-  /** Those whose agent waited for the answer no more. */
+  /** Those whose answer was not kept, as the agent or what it asked had gone. */
   readonly late: readonly WaitingJob[];
   /** What came of one answer for each form it went to. */
   readonly forms: readonly FormCame[];
