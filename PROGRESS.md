@@ -2,12 +2,11 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560), Find jobs on the phone (#561), a window of `desktop:dev` that draws the app again (#562), an agent picker with a Done button (#563), read-only boxes that are filled or named (#565), the release check that runs on this Mac (#567) and an agent that hears when a box changed what it typed (#573).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560), Find jobs on the phone (#561), a window of `desktop:dev` that draws the app again (#562), an agent picker with a Done button (#563), read-only boxes that are filled or named (#565), the release check that runs on this Mac (#567) an agent that hears when a box changed what it typed (#573) and a CV attached by a button that only takes a file (#574).
 
 In work:
 
-- A page whose upload button holds no file field until it is pressed, as one saved German form has. The agent now presses such a button on any confirmed site and attaches the CV, as the owner chose. Branch `fix/file-buttons`. Next: the council, the pull request and the merge.
-- After it, a name box as on an ID whose placeholder is its only name becomes the agent's, as the owner chose too.
+- A name box as on an ID, as "Nama Sesuai KTP", whose placeholder is its only name becomes the agent's, as the owner chose. Branch `fix/placeholder-name`. Next: the council, the pull request and the merge.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -35,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The agent fills a name box as on an ID, as "Nama Sesuai KTP", also where the placeholder is its only name, as the owner chose. It also fills one whose question it gave as "full name as on ID card", which the guard refused before. Such a box with a word such as "Passport" beside it is the person's now, as the spec says. The saved Indonesian form fills 13 of 15 required fields, up from 12.
 - 2026-12-29 An upload no longer presses a button that reads "Apply now" and is named "Upload CV" for screen readers only, and gives no CV where the button or the label of the field asks for a photo. Names such as "上传CV" work. The second round of the council found these (Next 1200 and 1201 are new).
 - 2026-12-29 An upload presses a button only when each word of its name is one the lists know for giving a file, so "Upload CV and finish" stays the person's. A field for a photo alone gets no CV, and an upload stops at once when the person takes the tab after the press. The council found all three (Next 1199 is new).
 - 2026-12-29 The agent attaches a CV by a button that only takes a file, on any confirmed site and in 40 languages, as the owner chose. Many pages make their file field only once such a button is pressed. ApplyCalm presses it as it presses Next, takes the field the page opens, has the guard judge it, and puts the file in. A button that also sends stays the person's. The saved German form fills 14 of 14 required fields, up from 13.
@@ -64,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A new check follows every import of the app's page, file by file and into the packages, and refuses one that reaches a module of Node. The empty dev window had passed every check.
 - 2026-12-28 The window of `bun run desktop:dev` draws the app again. Since the first list of jobs in Find jobs the page loaded files of the core that write to the disk, which a build leaves out and the dev server does not. The end-to-end test of the dev build now opens the app's own page from Vite.
 - 2026-12-28 A job chosen in a list keeps the AI its yes was for, also when the search gets another one as it starts. Removing a phone stops no look of the computer and ends no wait asked for there, whichever came first (CodeRabbit's review of Find jobs on the phone).
-- 2026-12-28 The phone shows the list of followed employers' jobs too, says when it was looked at, and hears when one of them is dismissed or an employer is followed at the computer.

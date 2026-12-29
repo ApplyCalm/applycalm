@@ -177,6 +177,19 @@ void test("the rule is for a text box alone, with no other private words around 
     false,
   );
   assert.equal(isPersonsField(box(name, { tag: "TEXTAREA" })), false);
+  // Some forms name such a box by its placeholder alone, which is then its name too.
+  assert.equal(isPersonsField(box(name, { placeholder: name })), false);
+  assert.equal(isPersonsField(box(name, { placeholder: `${name} *` })), true);
+  // A label beside it that the page doesn't tie to the box names it too.
+  for (const [beside, isTheirs] of [
+    ["Nama Lengkap", false],
+    ["Tanggal Lahir", true],
+    ["Nomor KTP", true],
+    ["Paspor", true],
+    [name, true],
+  ] as const) {
+    assert.equal(isPersonsField(box(name, { placeholder: name, beside })), isTheirs, beside);
+  }
   const theirs: readonly OddWords[] = [
     { name },
     box(name, { role: "combobox", tag: "select" }),
@@ -185,7 +198,6 @@ void test("the rule is for a text box alone, with no other private words around 
     box(name, { type: "password" }),
     box(name, { autocomplete: "cc-name" }),
     box(name, { placeholder: "Nomor KTP" }),
-    box(name, { placeholder: name }),
     box(name, { groups: ["Paspor"] }),
     box(name, { groups: ["Kartu identitas"] }),
     box(name, { groups: ["Date of birth"] }),
@@ -201,6 +213,16 @@ void test("the rule is for a text box alone, with no other private words around 
     theirs.filter((field) => !isPersonsField(field)),
     [],
   );
+});
+
+void test("a placeholder that asks for anything else as on an ID stays the person's", () => {
+  const theirs = ["Alamat Sesuai KTP", "Nomor sesuai KTP", "Date as on ID card", "NIK", "Nama KTP"];
+  assert.deepEqual(
+    theirs.filter((text) => !isPersonsField(box(text, { placeholder: text }))),
+    [],
+  );
+  const named = box("Nama Sesuai KTP", { placeholder: "Nama Sesuai KTP", groups: ["Paspor"] });
+  assert.equal(isPersonsField(named), true);
 });
 
 void test("a long text is a sentence, and a name the guard leaves to the agent needs no such rule", () => {
