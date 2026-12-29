@@ -3,6 +3,8 @@ import { type ReactNode, type RefObject, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, TextField } from "@applycalm/ui";
 import type { CodexAccountAdd } from "../../../shared/settings.ts";
+import { PLACE_MAX } from "../../../shared/tool-setup.ts";
+import { useLocale } from "../../i18n.ts";
 import { type AddOutcome, type AddProblem, isOfForm, problemWords } from "./add-problem.ts";
 
 // A quiet button that is off looks sunken, so it does not read as one the person can press.
@@ -38,9 +40,11 @@ function useAddForm(props: AddAccountDialogProps) {
   const [noWindow, setNoWindow] = useState(false);
   const [adding, setAdding] = useState(false);
   const add = async () => {
-    setAdding(true);
     setNoWindow(false);
     const named = home.text.trim();
+    // Browse can pick a path the field would not take.
+    if (named.length > PLACE_MAX) return setProblem("tooLong");
+    setAdding(true);
     try {
       const outcome = await onAdd({ name: name.trim(), ...(named === "" ? {} : { home: named }) });
       if (typeof outcome === "string") setProblem(outcome);
@@ -81,10 +85,13 @@ type Form = ReturnType<typeof useAddForm>;
 /** The account's name and its Codex folder, which ApplyCalm makes when it is left empty. */
 function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const { problem } = form;
   const wrong = form.noWindow ? "noWindow" : problem;
   return (
     <form
+      // The browser's own check of the length would stop Continue without a word of ours.
+      noValidate
       id={id}
       className="flex flex-col gap-3"
       onSubmit={(event) => {
@@ -107,9 +114,11 @@ function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
         description={t("settings.providers.accountHomeHelp")}
         defaultValue={form.home.text}
         name="codex-account-home"
-        error={problem === undefined || isOfForm(problem) ? undefined : problemWords(t, problem)}
+        error={
+          problem === undefined || isOfForm(problem) ? undefined : problemWords(t, problem, locale)
+        }
         onChange={form.typeHome}
-        maxLength={1024}
+        maxLength={PLACE_MAX}
         disabled={form.adding}
       />
       <Button
@@ -123,7 +132,7 @@ function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
       </Button>
       {wrong !== undefined && isOfForm(wrong) ? (
         <p role="alert" className="text-small text-danger">
-          {problemWords(t, wrong)}
+          {problemWords(t, wrong, locale)}
         </p>
       ) : null}
     </form>

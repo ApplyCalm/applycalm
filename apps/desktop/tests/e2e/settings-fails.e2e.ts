@@ -32,6 +32,7 @@ import {
 } from "./own-setup-steps.ts";
 import { hasTool, newPerson, onStep, openCard, toAiStep } from "./setup-steps.ts";
 import { parts } from "./trace-steps.ts";
+import { until } from "./until.ts";
 import { FAILS } from "./wake-words.ts";
 
 const neverInFront = watchFront();
@@ -48,8 +49,8 @@ const heard = (page: Page, { folder }: Computer) =>
   holdsAnswer(page, folder, THREAD_CHANNELS.copyText);
 /** The main process has begun each call the page made before, as calls arrive in their order. */
 const arrived = (page: Page) => page.evaluate(() => window.applycalm.getSettings());
-const alert = (page: Page, key: string) =>
-  page.getByRole("alert").getByText(say(key), { exact: true });
+const alert = (page: Page, key: string, words?: Parameters<typeof say>[1]) =>
+  page.getByRole("alert").getByText(say(key, words), { exact: true });
 
 const open = ({ folder, home }: Computer) =>
   startApp(
@@ -111,6 +112,96 @@ async function customModels(page: Page, made: Computer) {
   assert.equal(await modelField(page).inputValue(), "third-next");
 }
 
+/** The page has shown the answers the main process gave before. */
+async function settled(page: Page, made: Computer) {
+  await heard(page, made);
+  await arrived(page);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+}
+
+/** A path too long once ~ is written out, and one Browse picks, say so and are not saved. */
+async function tooLong(page: Page, made: Computer) {
+  const path = field(page, say("settings.providers.pathLabel"));
+  const longest = alert(page, "settings.providers.placeTooLong", { max: "1,024" });
+  await path.fill(`~/${"a".repeat(1022)}`);
+  await path.press("Enter");
+  await shown(longest, { timeout: STEP_MS });
+  await attachmentShot(page, join(shots, "en-too-long.png"));
+  // The text stays in the field, and with it what is wrong, when Browse picks nothing.
+  await holdsAnswer(page, made.folder, CHANNELS.chooseCodexBinary, { kind: "cancelled" });
+  await press(page, say("settings.providers.own.browseBinary")).click();
+  await givesAnswer(page, CHANNELS.chooseCodexBinary);
+  await settled(page, made);
+  await shown(longest);
+
+  // An answer about a text that is gone says nothing of the one in its place.
+  await holdsAnswer(page, made.folder, TOOL_CHANNELS.change);
+  await path.fill(`~/${"b".repeat(1022)}`);
+  await path.press("Enter");
+  await path.fill("");
+  await shown(longest, { state: "detached" });
+  await givesAnswer(page, TOOL_CHANNELS.change);
+  await settled(page, made);
+  assert.equal(await longest.count(), 0);
+  const picked = { kind: "chosen", path: `/${"a".repeat(1024)}` };
+  await holdsAnswer(page, made.folder, CHANNELS.chooseCodexBinary, picked);
+  await press(page, say("settings.providers.own.browseBinary")).click();
+  await givesAnswer(page, CHANNELS.chooseCodexBinary);
+  await shown(longest, { timeout: STEP_MS });
+  assert.equal(await path.inputValue(), "");
+}
+
+/** Add account says in the app's own words that a folder is too long, also after a change to it. */
+async function addsNoLongAccount(page: Page, made: Computer) {
+  await pageOf(page, "codex");
+  await press(page, say("settings.providers.addAccount")).click();
+  const dialog = page.getByRole("dialog", { name: say("settings.providers.addAccountTitle") });
+  const home = dialog.getByRole("textbox", { name: say("settings.providers.accountHomeLabel") });
+  const picked = { kind: "chosen", path: `/${"a".repeat(1030)}` };
+  await holdsAnswer(page, made.folder, CHANNELS.chooseCodexHome, picked);
+  await dialog.getByRole("button", { name: say("settings.providers.browsePath") }).click();
+  await givesAnswer(page, CHANNELS.chooseCodexHome);
+  await shown(home.and(page.locator(`[value="${picked.path}"]`)), { timeout: STEP_MS });
+  await home.press("End");
+  await home.press("Backspace");
+  await home.press("Enter");
+  await shown(dialog.getByText(say("settings.providers.placeTooLong", { max: "1,024" })));
+  await page.keyboard.press("Escape");
+  await shown(dialog, { state: "hidden" });
+}
+
+/** Add provider adds nothing while the folder Browse picked is too long to keep. */
+async function addsNoLongFolder(page: Page, made: Computer) {
+  const add = say("settings.providers.addProvider");
+  await page
+    .locator("[data-part=providers]")
+    .getByRole("button", { name: add, exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: add });
+  const inDialog = (key: string) => dialog.getByRole("button", { name: say(key), exact: true });
+  await dialog.getByRole("radio", { name: say("settings.providers.names.claude") }).click();
+  await inDialog("settings.providers.wizard.next").click();
+  await dialog
+    .getByRole("textbox", { name: say("settings.providers.accountNameLabel") })
+    .fill("Research");
+  await inDialog("settings.providers.wizard.next").click();
+  const picked = { kind: "chosen", path: `/${"a".repeat(1024)}` };
+  await holdsAnswer(page, made.folder, CHANNELS.chooseCodexHome, picked);
+  await inDialog("settings.providers.own.browseFolder").click();
+  await givesAnswer(page, CHANNELS.chooseCodexHome);
+  const longest = dialog.getByText(say("settings.providers.placeTooLong", { max: "1,024" }));
+  await shown(longest, { timeout: STEP_MS });
+  const folder = dialog.getByRole("textbox", { name: say("settings.providers.homeRow") });
+  assert.equal(await folder.inputValue(), picked.path);
+  await inDialog("settings.providers.addProvider").click();
+  assert.equal(await folder.evaluate((node) => node === document.activeElement), true);
+  await shown(longest);
+  await attachmentShot(page, join(shots, "en-add-too-long.png"));
+  await page.keyboard.press("Escape");
+  await shown(dialog, { state: "hidden" });
+  assert.ok(!readSettings(made).includes("Research"));
+}
+
 /** A window that can't open says so at its field, and a variable still saved stays on show. */
 async function toolFields(page: Page, made: Computer) {
   await addVariable(page, 1, "SAMPLE_KEY", KEY);
@@ -123,7 +214,7 @@ async function toolFields(page: Page, made: Computer) {
   await attachmentShot(page, join(shots, "en-window.png"));
   await field(page, say("settings.providers.pathLabel")).fill("/");
   await shown(unopened, { state: "detached" });
-  await field(page, say("settings.providers.pathLabel")).fill("");
+  await tooLong(page, made);
 
   await fails(page, TOOL_CHANNELS.change);
   await heard(page, made);
@@ -187,6 +278,32 @@ async function codexReset(page: Page, made: Computer) {
   assert.ok(readSettings(made).includes(MODEL));
 }
 
+/** Reset Codex takes the path away, and with it what was wrong with a longer one. */
+async function resetTakesTooLong(page: Page, made: Computer) {
+  // Changes were made to fail before, and are answered by the app again.
+  await holdsAnswer(page, made.folder, TOOL_CHANNELS.change);
+  await givesAnswer(page, TOOL_CHANNELS.change);
+  const path = field(page, say("settings.providers.pathLabel"));
+  const resets = async (kept: string) => {
+    await press(page, say("settings.providers.resetCodex")).click();
+    const asks = page.getByRole("alertdialog");
+    await asks.getByRole("button", { name: say("settings.providers.resetCodexConfirm") }).click();
+    await until("the reset to be kept", () => !readSettings(made).includes(kept) || undefined);
+  };
+  // The first Reset also takes the model, which draws the whole page anew.
+  await resets(MODEL);
+  await path.fill("~/made-up-codex");
+  await path.press("Enter");
+  await until("the path", () => readSettings(made).includes("made-up-codex") || undefined);
+  await path.fill(`~/${"a".repeat(1022)}`);
+  await path.press("Enter");
+  const longest = alert(page, "settings.providers.placeTooLong", { max: "1,024" });
+  await shown(longest, { timeout: STEP_MS });
+  await resets("codexPath");
+  await shown(longest, { state: "detached", timeout: STEP_MS });
+  assert.equal(await path.inputValue(), "");
+}
+
 /** The traces go off with no fault left at the field, and only the last copy says how it went. */
 async function tracesAndCopies(page: Page, made: Computer) {
   await openSettings(page, "advanced");
@@ -209,9 +326,7 @@ async function tracesAndCopies(page: Page, made: Computer) {
   await copy.click();
   await shown(alert(page, "settings.data.copyFailed"), { timeout: STEP_MS });
   await givesAnswer(page, CHANNELS.copyDiagnostics);
-  await heard(page, made);
-  await arrived(page);
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await settled(page, made);
   assert.equal(await page.getByText(say("settings.data.copied"), { exact: true }).count(), 0);
 }
 
@@ -222,7 +337,10 @@ void test("Settings keeps what is newer than a save, and says what failed", LIMI
     await customModels(app.page, made);
     await toolFields(app.page, made);
     await removedInVain(app.page, made);
+    await addsNoLongFolder(app.page, made);
+    await addsNoLongAccount(app.page, made);
     await codexReset(app.page, made);
+    await resetTakesTooLong(app.page, made);
     await tracesAndCopies(app.page, made);
   } finally {
     await app.close();

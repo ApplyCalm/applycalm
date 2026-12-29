@@ -6,7 +6,10 @@ import { useTranslation } from "react-i18next";
 import { Button, DraftField } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { ToolCheck } from "../../../shared/tool-calls.ts";
-import { HOME_VARIABLES } from "../../../shared/tool-setup.ts";
+import { HOME_VARIABLES, PLACE_MAX } from "../../../shared/tool-setup.ts";
+import { useLocale } from "../../i18n.ts";
+import { latestMoves } from "../../latest.ts";
+import { problemWords } from "./add-problem.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 import {
@@ -36,60 +39,97 @@ interface PlaceFieldProps extends ToolSetupProps {
   readonly error: string | undefined;
 }
 
-/** A file or folder the person types or picks. It is kept as they leave the field. */
-function PlaceField({ id, account, setups, disabled, field, ...words }: PlaceFieldProps) {
-  const { t } = useTranslation();
-  const [unopened, setUnopened] = useState(false);
-  const setup = { id, account };
-  const browseName =
-    field === "path"
-      ? t("settings.providers.own.browseBinary")
-      : t("settings.providers.own.browseFolder");
-  const keep = async (place: string) =>
-    (await setups.change({ ...namedSetup(setup), [field]: place.trim() })) === "saved";
+interface Place extends Omit<PlaceFieldProps, "label" | "error"> {
+  readonly longest: string;
+}
+
+/** Keeps the place the person types or picks, or says why it could not. */
+function usePlace({ id, account, setups, field, longest }: Place) {
+  const value = setups.of(keyOfSetup({ id, account }))[field] ?? "";
+  // What a press of Browse came to. The field still holds what was there before.
+  const [pickedLong, setPickedLong] = useState(false);
+  const [noWindow, setNoWindow] = useState(false);
+  const [moves] = useState(latestMoves);
+  // Another value, as after Reset Codex, leaves nothing to say of the one that was picked.
+  const [over, setOver] = useState(value);
+  if (over !== value) {
+    setOver(value);
+    setPickedLong(false);
+  }
+  const keep = (path: string) =>
+    setups.change({ ...namedSetup({ id, account }), [field]: path.trim() });
   const onBrowse = async () => {
-    setUnopened(false);
+    setNoWindow(false);
     let picked;
     try {
       picked = await setups.browse(field === "path" ? "file" : "folder");
     } catch (error: unknown) {
       // The person sees that no window opened. The cause goes to the developer console.
       console.error(error);
-      return setUnopened(true);
+      return setNoWindow(true);
     }
-    if (picked !== undefined) await keep(picked);
+    if (picked === undefined) return;
+    const leads = moves.begin();
+    const kept = await keep(picked);
+    if (leads()) setPickedLong(kept === "tooLong");
   };
-  const place = (
-    <DraftField
-      {...words}
-      onType={() => setUnopened(false)}
-      name={`${id}-${field}`}
-      value={setups.of(keyOfSetup(setup))[field] ?? ""}
-      onCommit={keep}
-      maxLength={1024}
-      disabled={disabled}
-      beside={
-        <Button
-          icon={FolderOpen}
-          disabled={disabled}
-          className={OFF}
-          aria-label={browseName}
-          onClick={() => void onBrowse()}
-        >
-          {t("settings.providers.browsePath")}
-        </Button>
-      }
-    />
-  );
-  // No fault of what the field holds, which an Add would wait for.
+  const onType = () => {
+    moves.shown();
+    setPickedLong(false);
+    setNoWindow(false);
+  };
+  const onCommit = async (typed: string) => {
+    const kept = await keep(typed);
+    return kept === "tooLong" ? longest : kept === "saved";
+  };
+  return { value, pickedLong, noWindow, onCommit, onBrowse, onType };
+}
+
+/** A file or folder the person types or picks. It is kept as they leave the field. */
+function PlaceField({ id, account, setups, disabled, field, error, ...words }: PlaceFieldProps) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const longest = problemWords(t, "tooLong", locale);
+  const place = usePlace({ id, account, setups, disabled, field, longest });
+  // The draft of Add provider takes what Browse picks, and Add waits for a shorter one.
+  const holdsLong = place.value.length > PLACE_MAX;
+  const browseName =
+    field === "path"
+      ? t("settings.providers.own.browseBinary")
+      : t("settings.providers.own.browseFolder");
+  const said = [
+    ...(place.pickedLong ? [longest] : []),
+    ...(place.noWindow ? [problemWords(t, "noWindow", locale)] : []),
+  ];
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {place}
-      {unopened ? (
-        <p role="alert" className="text-small text-danger">
-          {t("settings.providers.browseFailed")}
+      <DraftField
+        {...words}
+        error={holdsLong ? longest : error}
+        alerts={holdsLong}
+        onType={place.onType}
+        name={`${id}-${field}`}
+        value={place.value}
+        onCommit={place.onCommit}
+        maxLength={PLACE_MAX}
+        disabled={disabled}
+        beside={
+          <Button
+            icon={FolderOpen}
+            disabled={disabled}
+            className={OFF}
+            aria-label={browseName}
+            onClick={() => void place.onBrowse()}
+          >
+            {t("settings.providers.browsePath")}
+          </Button>
+        }
+      />
+      {said.map((line) => (
+        <p key={line} role="alert" className="text-small text-danger">
+          {line}
         </p>
-      ) : null}
+      ))}
     </div>
   );
 }
