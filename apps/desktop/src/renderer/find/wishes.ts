@@ -65,11 +65,13 @@ function preferred(
   const { roles, places, remote, salary } = preferences;
   const pay = salary && salaryText(t, locale, salary);
   const place = anyOf([...places, ...(remote ? [t("findJobs.remote")] : [])], language);
-  return [
+  const all = [
     ...anyOf(roles, language).map((text) => ({ text, kind: "role" as const })),
     ...place.map((text) => ({ text, kind: "place" as const })),
     ...(pay === undefined ? [] : [{ text: pay, kind: "pay" as const }]),
   ];
+  // A role and a place can be the same words, as "Remote", which one chip says.
+  return all.filter(({ text }, at) => all.findIndex((each) => each.text === text) === at);
 }
 
 export const wishesOf = (preferences: Preferences | undefined, tongue: Tongue): readonly string[] =>

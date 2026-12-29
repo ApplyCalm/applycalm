@@ -120,7 +120,12 @@ void test("a yes that never came can be given again", LIMIT, () =>
 
 void test("the computer says why a yes started nothing or not all", LIMIT, () =>
   openedLook(TWO, async ({ guest, open, shown }) => {
-    for (const [at, value] of [{ kind: "agentChanged", count: 1 }, { kind: "cvGone" }].entries()) {
+    for (const [at, value] of [
+      { kind: "agentChanged", count: 1 },
+      { kind: "cvGone", count: 1 },
+      // As a computer of an older build answers.
+      { kind: "cvGone" },
+    ].entries()) {
       const starts = open.press(START);
       await answers(guest, ["startChosen", at + 1], value);
       await starts;
@@ -131,7 +136,7 @@ void test("the computer says why a yes started nothing or not all", LIMIT, () =>
       assert.deepEqual(now.told, value);
     }
     const starts = open.press(START);
-    await refuse(guest, await callTo(guest, "startChosen", 3));
+    await refuse(guest, await callTo(guest, "startChosen", 4));
     await starts;
     assert.deepEqual(open.shown().told, { kind: "notTaken" });
   }),

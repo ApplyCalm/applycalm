@@ -1,20 +1,22 @@
 // The jobs of a list the person ticked, and what their last yes made of them.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Look } from "../../shared/find-jobs.ts";
-import { type FoundList, stillTicked, type Ticked, ticked, untickedBy } from "./found-list.ts";
+import { type FoundList, ticked, type Ticks, ticksIn } from "./found-list.ts";
 
 // Kept by search, so the ticks are there still when the person comes back from adding a CV.
-const keptTicks = new Map<string, readonly Ticked[]>();
+const keptTicks = new Map<string, Ticks>();
+const NONE: Ticks = { ticks: [], gone: 0 };
 
 /** The jobs the person ticked, and how many applications their last yes made. */
 export function useChosen(look: Look, list: FoundList) {
-  const [ticks, showTicks] = useState(keptTicks.get(look.id) ?? []);
-  const setTicks = (next: readonly Ticked[]) => {
-    keptTicks.set(look.id, next);
-    showTicks(next);
-  };
+  const [last, setTicks] = useState(keptTicks.get(look.id) ?? NONE);
+  const now = ticksIn(last, list);
+  if (now !== last) setTicks(now);
+  useEffect(() => {
+    keptTicks.set(look.id, last);
+  }, [look.id, last]);
   const [made, setMade] = useState<number>();
-  const kept = stillTicked(ticks, list);
+  const { ticks: kept, gone } = now;
   // A job whose application started elsewhere meanwhile is no longer chosen.
   const jobs = look.jobs.filter(
     ({ id, application, no }) => application === null && !no && kept.some((each) => each.id === id),
@@ -26,15 +28,16 @@ export function useChosen(look: Look, list: FoundList) {
     jobs,
     chosen,
     /** How many they ticked that were left out since, until the next tick. */
-    gone: untickedBy(ticks, list),
+    gone,
     tick: (job: string) => {
       setMade(undefined);
-      setTicks(ticked(chosen, job, look.jobs).map((id) => ({ id, leftOut: leftOut(id) })));
+      const ticks = ticked(chosen, job, look.jobs).map((id) => ({ id, leftOut: leftOut(id) }));
+      setTicks({ ticks, gone: 0 });
     },
     made,
     setMade,
     began: (applications: number) => {
-      setTicks([]);
+      setTicks(NONE);
       setMade(applications);
     },
   };

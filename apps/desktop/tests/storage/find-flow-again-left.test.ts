@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { forgetSite } from "@applycalm/core/look-sites";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { lists, NOTHING, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
 import { CODEX, gives, HERE, judged, LIST, SITE, started } from "./find-flow-setup.ts";
 
@@ -118,6 +120,32 @@ void test("a press in the first page while it opens ends the look there, and one
   assert.deepEqual(second.seen.opened, [LIST, ORCHARD]);
 });
 
+void test("a press in a first page that could not be read opens no other", async () => {
+  for (const refused of ["unreadable", "signIn"] as const) {
+    const { flow, look, again, other, seen, search } = await searched(
+      { [LIST]: [1], [ORCHARD]: [1] },
+      { used: "taken", behind: lists({ [ORCHARD]: [1] }), turns: [NOTHING] },
+    );
+    other.read = () => ({ refused });
+    assert.equal(started(await flow.here(again)), search);
+    const { stage, goesOn, pages } = await look(search);
+    assert.deepEqual([seen.opened, stage, goesOn], [[LIST], "done", "taken"]);
+    const [first] = pages;
+    assert.deepEqual(
+      [first?.signIn, first?.trouble],
+      refused === "signIn" ? [true, null] : [false, "unreadable"],
+    );
+  }
+});
+
+void test("a press in the last page that could not be read leaves no page out", async () => {
+  const { flow, look, again, other, search } = await searched({ [LIST]: [1] }, { used: "taken" });
+  other.read = () => ({ refused: "signIn" });
+  assert.equal(started(await flow.here(again)), search);
+  const { goesOn, pages } = await look(search);
+  assert.deepEqual([goesOn, pages[0]?.signIn], [null, true]);
+});
+
 void test("a press in the list read last while the next one opens ends the look", async () => {
   const { flow, look, again, seen, search } = await searched(THREE, {
     atBehind: (now) => void (now.used = "taken"),
@@ -165,4 +193,22 @@ void test("a no to the card of the only list is told to its page", async () => {
   const { changes } = seen;
   await flow.here({ ...again, skip: ["1"] });
   assert.ok(seen.changes > changes);
+});
+
+void test("a later page whose read cannot be kept is watched no more", async () => {
+  const { flow, look, workspace, again, seen, search } = await searched(
+    { [LIST]: [1], [ORCHARD]: [1] },
+    { behind: lists({ [ORCHARD]: [1] }), turns: [NOTHING] },
+  );
+  await workspace(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TRIGGER full BEFORE UPDATE OF led_to ON look_pages WHEN OLD.id = 2
+        BEGIN SELECT RAISE(ABORT, 'the disk is full'); END`;
+    }),
+  );
+  await flow.here(again);
+  await look(search);
+  assert.deepEqual(seen.opened, [LIST, ORCHARD]);
+  assert.equal(seen.watches - seen.followed, 0);
 });

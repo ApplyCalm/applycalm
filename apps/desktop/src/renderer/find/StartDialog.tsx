@@ -14,6 +14,7 @@ import { latestReads } from "../latest.ts";
 import { recipientOf } from "./recipient.ts";
 import { jobCvs, type OfferedCv, type Picks } from "./start-cvs.ts";
 import { AdjustChoice, NoCvYet, StartCvs } from "./StartCvs.tsx";
+import { Turning } from "./Turning.tsx";
 
 interface StartDialogProps {
   readonly search: string;
@@ -59,30 +60,28 @@ function useCvs(search: string, jobs: readonly FoundJob[]) {
   };
 }
 
-type Trouble =
-  | { readonly kind: "failed" }
-  | { readonly kind: "cvGone" }
-  /** `made` applications had started before the AI changed. */
-  | { readonly kind: "agentChanged"; readonly made: number };
+/** Why a press ended early, and how many applications this dialog had started by then. */
+interface Trouble {
+  readonly kind: "failed" | "cvGone" | "agentChanged";
+  readonly made: number;
+}
 
 /** The press that starts the chosen jobs, once at a time. */
 function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"]) {
   const [starting, setStarting] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
   // Those of a press that ended early count with the next one's.
-  const made = trouble?.kind === "agentChanged" ? trouble.made : 0;
+  const made = trouble?.made ?? 0;
   const start = async () => {
     setStarting(true);
     setTrouble(undefined);
     try {
       const result = await window.applycalm.startChosen(chosen);
       if (result.kind === "started") return onStarted(made + result.count);
-      setTrouble(
-        result.kind === "cvGone" ? result : { kind: result.kind, made: made + result.count },
-      );
+      setTrouble({ kind: result.kind, made: made + result.count });
     } catch (error) {
       window.reportError(error);
-      setTrouble({ kind: "failed" });
+      setTrouble({ kind: "failed", made });
     }
     setStarting(false);
   };
@@ -107,11 +106,15 @@ function useTroubleWords(trouble: Trouble | undefined) {
   const locale = useLocale();
   if (trouble === undefined) return null;
   if (trouble.kind === "failed") return t("findJobs.start.failed");
-  if (trouble.kind === "cvGone") return t("findJobs.start.cvGone");
-  const { made } = trouble;
+  const { kind, made } = trouble;
+  const n = count(made, locale);
+  if (kind === "cvGone")
+    return made === 0
+      ? t("findJobs.start.cvGone")
+      : t("findJobs.start.cvGoneMidway", { count: made, n });
   return made === 0
     ? t("findJobs.start.agentChanged")
-    : t("findJobs.start.agentChangedMidway", { count: made, n: count(made, locale) });
+    : t("findJobs.start.agentChangedMidway", { count: made, n });
 }
 
 function StartTrouble({ trouble }: { readonly trouble: Trouble | undefined }) {
@@ -145,9 +148,16 @@ interface CvPartProps {
 
 /** The CV of each job, or what to do without one. */
 function CvPart({ read, many, adjust, disabled, onAdjust }: CvPartProps) {
+  const { t } = useTranslation();
   const { search, cvs, failed, again, chosen, pick } = read;
   if (failed) return <CvsUnread again={again} />;
-  if (cvs === undefined) return null;
+  if (cvs === undefined)
+    return (
+      <p role="status" className="flex items-center gap-2 text-small text-ink-muted">
+        <Turning />
+        {t("findJobs.start.cvsLoading")}
+      </p>
+    );
   if (cvs.length === 0) return <NoCvYet search={search} />;
   return (
     <>

@@ -5,13 +5,15 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addedWith, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
-import { addCv } from "@applycalm/core/cvs";
+import { addCv, everyCv, listCvs } from "@applycalm/core/cvs";
 import { addLook, beginRead, keepJudged, keepRead, lookOf } from "@applycalm/core/job-looks";
 import { addedByYes, yesOf } from "@applycalm/core/job-yes";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { changeSearchAgent } from "@applycalm/core/search-agents";
 import { addedTo } from "@applycalm/core/searches";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import { type ChosenOptions, startsChosen } from "../../src/main/find-chosen.ts";
 import type { StartsAs } from "../../src/main/job-start.ts";
@@ -54,6 +56,14 @@ async function judgedOn(workspace: Workspace, search: number) {
   await workspace(keepJudged(search, new Map(judged)));
   return { jobs, cvs };
 }
+
+/** An application of the person's own with the CV `cv`. */
+const namedBy = (cv: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const own = yield* addApplication({ ...NEW, roleTitle: "Editor", sourceUrl: null });
+    yield* sql`UPDATE applications SET cv_id = ${cv} WHERE id = ${own}`;
+  });
 
 /** A search whose page was read in the browser profile "work". */
 async function readInto(workspace: Workspace) {
@@ -201,8 +211,26 @@ void test("the yes is kept with each application, with the CV and what the list 
 void test("a yes with a CV that is gone starts nothing", async () => {
   const { workspace, chosen, ask, sent, cvs } = await listOn();
   await workspace(removeCv(cvs[1]));
-  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "cvGone" });
+  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "cvGone", count: 0 });
   assert.deepEqual(sent, []);
+});
+
+void test("a yes whose CV goes on the way says how many had started", async () => {
+  // One that an application names is only marked as removed.
+  for (const isNamed of [false, true]) {
+    const { workspace, chosen, ask, told, now, cvs } = await listOn();
+    if (isNamed) await workspace(namedBy(cvs[1]));
+    const gone = Promise.withResolvers<unknown>();
+    now.started = () => gone.resolve(workspace(removeCv(cvs[1])));
+    assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "cvGone", count: 1 });
+    await gone.promise;
+    assert.equal(told.length, 1);
+    const has = (all: readonly { readonly id: number }[]) => all.some(({ id }) => id === cvs[1]);
+    assert.deepEqual(
+      [has(await workspace(everyCv)), has(await workspace(listCvs))],
+      [isNamed, false],
+    );
+  }
 });
 
 void test("a yes for one AI starts nothing with another", async () => {

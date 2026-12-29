@@ -954,6 +954,8 @@
       "agentChanged": "The AI these go to has changed. Check it above, then press Start again.",
       "agentChangedMidway_one": "{{n}} application had started when the AI these go to changed. Check the AI above, then press Start again for the rest.",
       "agentChangedMidway_other": "{{n}} applications had started when the AI these go to changed. Check the AI above, then press Start again for the rest.",
+      "cvGoneMidway_one": "{{n}} application had started before a CV you chose was gone. Check the CVs above, then press Start again for the rest.",
+      "cvGoneMidway_other": "{{n}} applications had started before a CV you chose was gone. Check the CVs above, then press Start again for the rest.",
       "cvGone": "A CV you chose is gone. Check the CVs above, then press Start again."
     }
   },

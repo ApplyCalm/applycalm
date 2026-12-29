@@ -264,7 +264,10 @@ function looksAgain({ options, passwords, judges, asks }: Omit<AgainOptions, "li
         rest,
         last: came.opened ? lastOf(came.opened) : last,
       };
-      if ("read" in came) return (await reads(now, next.id, came.read))(how);
+      if ("read" in came) {
+        const { read } = came;
+        return (await watched(read.watch, () => reads(now, next.id, read)))(how);
+      }
       await notesUnread({ options, passwords }, search, { id: next.id, came: came.came });
       return goesOn(now)(how);
     };
@@ -395,6 +398,9 @@ export async function beginsAgain(
     if (page.kind === "refused" && page.why === "cancelled") return unread;
     if (page.kind === "refused" && page.why === "away") return joins ? endsUnread("away") : unread;
     await notesUnread(parts, search, { id, came: page });
+    const left = list?.left();
+    // On the last page nothing is left out by it.
+    if (round.begins && left !== undefined && at + 1 < pages.length) return endsUnread(left);
   }
   if ((pages.length === 0 && !joins) || !round.begins) return unread;
   // The list says why of each, with what the person can do.
