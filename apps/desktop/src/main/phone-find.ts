@@ -103,7 +103,19 @@ export const pressedHere = (
   return {
     ...flow,
     search: heard(flow.search),
-    here: heard(flow.here),
+    here: heard(async (ask) => {
+      const { search, skip } = ask;
+      let isTaken = true;
+      try {
+        const came = await flow.here(ask);
+        isTaken = came.kind !== "busy";
+        return came;
+      } finally {
+        // A no to the card of a page, whose tab then stays and is the person's again. It holds too
+        // when the rest of the press fails, but not when the press was turned away.
+        if (isTaken && search !== null) for (const page of skip) flow.lets({ search, page });
+      }
+    }),
     judge: heard(flow.judge),
     addWish: heard(flow.addWish),
     confirm: heard(flow.confirm),

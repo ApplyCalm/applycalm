@@ -216,7 +216,7 @@ const closesAtStop =
   };
 
 /** The steps of a look again: what it gives reads the page that is open, and then opens the rest. */
-function looksAgain({ options, passwords, judges }: Omit<AgainOptions, "listed" | "joins">) {
+function looksAgain({ options, passwords, judges, asks }: Omit<AgainOptions, "listed" | "joins">) {
   const { workspace, changed, failed } = options;
   /** Reads the list of the page `id`, and goes on with the next one. */
   const reads = async (round: Round, id: number, { page, read, watch }: HereRead) => {
@@ -231,7 +231,7 @@ function looksAgain({ options, passwords, judges }: Omit<AgainOptions, "listed" 
     const noList = () => workspace(noteTrouble(search, id, "noList"));
     const follow = followsFrom(options, page.stays(watch));
     const list = { read, later: false, known: false, follow };
-    const known = { before, had, fresh: found - counted, noList };
+    const known = { before, had, fresh: found - counted, asks, noList };
     const next = goesOn({ ...round, begins: false });
     const rest = readsList(options, search, { ...list, again: known }, next);
     return closesAtStop(round.last, rest, failed);

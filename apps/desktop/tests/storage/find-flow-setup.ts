@@ -174,6 +174,8 @@ export interface Given {
   readonly atSettled?: (seen: Seen) => void;
   /** Runs as a page is read, as the person may go elsewhere by then. */
   readonly atRead?: (seen: Seen) => void;
+  /** Runs as the person is told of a look that ended. */
+  readonly atTold?: () => void;
   /** Runs as the page hears of a change in the look. */
   readonly atChange?: (seen: Seen) => void;
   readonly offline?: boolean;
@@ -391,8 +393,10 @@ export async function flowOn(given: Given = {}) {
     followedChanged: () => {
       seen.joined += 1;
     },
-    told: ({ search, news, jobs, pages }) =>
-      seen.told.push(`${search} ${news} ${news === "pages" ? pages : jobs}`),
+    told: ({ search, news, jobs, pages }) => {
+      given.atTold?.();
+      seen.told.push(`${search} ${news} ${news === "pages" ? pages : jobs}`);
+    },
     failed: (error) => seen.failures.push(error),
   });
   // The first search of a new folder.

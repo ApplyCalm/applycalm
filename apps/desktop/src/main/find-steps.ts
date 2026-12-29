@@ -19,6 +19,12 @@ export interface Asked {
   readonly stage: "searching" | "reading" | "judging";
 }
 
+/** How many questions about the postings a press may still ask, whatever it reads. */
+export interface Asks {
+  left: number;
+}
+export const newAsks = (): Asks => ({ left: 3 });
+
 type Ended = Exclude<Unfound, { readonly kind: "provider" }>;
 type Turned<T> =
   | { readonly kind: "found"; readonly found: T }
