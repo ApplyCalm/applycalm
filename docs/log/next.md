@@ -1063,6 +1063,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1214. Let the review of a CV built with the agent mend a job's start and end where the text writes them another way. It asks about an end nobody wrote, and shows the other dates without a way to change them.
 1215. Read the year of a month's name in a range such as "2020, March - 2021, June", where the comma gives March the later year. A range such as "2001-05 to 2003-08" also still proves the end years 2005 and 2008.
 1216. Take "C++17" in a CV's text as a proof of the skill "C++". It is left out and named as left out now.
-1217. Hide what a list drawn by select2 shows once the person chose in it, where only they fill it. Its answer is the name of a text box inside the list, which `fieldsOf` and `valueNamesOf` (`values.ts`) may not take for the list's value, so the agent's read could show a year of birth. Found by the council, not tried yet.
+1217. Done.
 1218. Type a number above 1e21 or below 1e-6 onto a slider, which the browser writes with a power of ten and the act then takes for another number, and hold `20.0` for the same answer as `20` once the person said no to it.
 1219. Find out why the app sometimes shows no line, for 30 seconds, about a form that left a page slow to read. The test `"Save and exit" just after "Submit application", on a page slow to read` of `applied-forms` failed so in 1 run of 6 on a busy Mac, on `main` as well.
+1219. Hide what a list drawn by react-select or Ant Design shows once the person chose in it, where only they fill it. Its answer stands as plain text beside an empty input, so the agent's read shows a year of birth there. The label, a hint and an error may stand in the same part of the page, and they must stay on show.

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Glazier - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Glazier</h1>
+      <form method="post" action="/applications">
+        <!-- As select2 draws it: its answer is the name of a text box inside it. -->
+        <div>
+          <p>Year of birth</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="born"
+            ><span id="born" role="textbox" aria-readonly="true" title="1990">1990</span
+            ><span role="presentation"></span
+          ></span>
+        </div>
+        <!-- As an older select2 draws it: the answer is the name of the list. -->
+        <div>
+          <p>Month of birth</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="month"
+            ><span id="month" title="May">May</span><span role="presentation"><b></b></span
+          ></span>
+        </div>
+        <!-- One that takes several answers, each named by its title. -->
+        <div>
+          <p>Bank name</p>
+          <span role="combobox" tabindex="0" aria-expanded="false">
+            <ul>
+              <li title="Orchard Savings">
+                <span role="button" aria-label="Remove Orchard Savings">×</span>
+              </li>
+            </ul>
+          </span>
+        </div>
+        <!-- The answer is a picture's name. -->
+        <div>
+          <p>Year of birth</p>
+          <span role="combobox" tabindex="0" aria-expanded="false"
+            ><span role="img" aria-label="1985">M</span></span
+          >
+        </div>
+        <!-- Its name has a space where the page draws two blocks. -->
+        <div>
+          <p>Date of birth</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="full"
+            ><span id="full"
+              ><div>June</div>
+              <div>7</div></span
+            ></span
+          >
+        </div>
+        <!-- Nothing is chosen in it yet. -->
+        <div>
+          <p>Day of birth</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="day"
+            ><span id="day" role="textbox" aria-readonly="true" title="Select..."
+              >Select...</span
+            ></span
+          >
+        </div>
+        <!-- A real field stands in it, whose name is what it asks. -->
+        <div role="combobox" aria-expanded="false" aria-haspopup="listbox">
+          <input type="text" aria-label="Search your bank" />
+        </div>
+        <!-- An answer of an ordinary list stays on show. -->
+        <div>
+          <p>Trade</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="trade"
+            ><span id="trade" role="textbox" aria-readonly="true" title="Oak doors"
+              >Oak doors</span
+            ></span
+          >
+        </div>
+        <div>
+          <p>Shift</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="shift"
+            ><span id="shift" title="Dusk">Dusk</span></span
+          >
+        </div>
+        <button type="submit">Submit</button>
+      </form>
+    </main>
+    <script>
+      window.kept = () => ({});
+    </script>
+  </body>
+</html>
