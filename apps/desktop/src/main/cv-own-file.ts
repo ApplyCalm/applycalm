@@ -62,14 +62,24 @@ export async function showOwnFile(
   reveal(path);
 }
 
-/** Removes CV `cv`, then its own file. A file that stays is reported, and the next start takes it. */
-export async function removeCvAndFile(
+/**
+ * Runs `removing`, which may delete a CV's row, then deletes the file of each CV that has none, in
+ * one step for an export. A file that stays is reported, and the next start takes it.
+ */
+export const removeWithFiles = async <T>(
   { workspace, folder }: Place,
+  removing: () => Promise<T>,
+  failed: (error: unknown) => void,
+): Promise<T> =>
+  cvFileSteps.inTurn(async () => {
+    const removed = await removing();
+    await workspace(sweepOriginals(folder)).catch(failed);
+    return removed;
+  });
+
+/** Removes CV `cv` with its own file. */
+export const removeCvAndFile = async (
+  place: Place,
   cv: number,
   failed: (error: unknown) => void,
-): Promise<void> {
-  await cvFileSteps.inTurn(async () => {
-    await workspace(removeCv(cv));
-    await workspace(sweepOriginals(folder)).catch(failed);
-  });
-}
+): Promise<void> => removeWithFiles(place, () => place.workspace(removeCv(cv)), failed);
