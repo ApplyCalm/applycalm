@@ -25,6 +25,8 @@ const NAMES = [
   "إرسال الطلب",
   "Continue and submit",
   "Continue with Google",
+  "Upload CV",
+  "Lebenslauf hochladen",
   "Save",
   "",
 ];
@@ -113,4 +115,14 @@ void test("pressing Enter or Space is never allowed, whatever the element", () =
       });
       assert.notEqual(decision.verdict, "allow", `${tag}: ${JSON.stringify(key)}`);
     }
+});
+
+void test("no upload presses a submit control, whatever its name says", () => {
+  const upload = { kind: "upload", ref: "e1", path: "/workspace/applications/orchard-lane/cv.pdf" };
+  for (const element of SUBMIT_CONTROLS)
+    assert.deepEqual(
+      decideAct({ ...upload, kind: "upload" }, element, { ...CONTEXT, playbook: undefined }),
+      { verdict: "refuse", reason: "not_a_file_field" },
+      JSON.stringify(element),
+    );
 });

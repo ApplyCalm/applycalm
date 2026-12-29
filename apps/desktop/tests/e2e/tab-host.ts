@@ -75,6 +75,16 @@ async function typedRun(name: string, at: { page: string; result: string }): Pro
   throw new Error(`tab-host has no run ${name}`);
 }
 
+/** The runs that give a page's fields and buttons a file. */
+async function fileRun(name: string, at: { page: string; result: string }): Promise<void> {
+  if (name === "file-sends") return (await import("./tab-file-sends.ts")).fileSendsOfTab(at);
+  if (name === "file-covers") return (await import("./tab-file-covers.ts")).fileCoversOfTab(at);
+  const buttons = await import("./tab-file-buttons.ts");
+  if (name === "file-buttons") return buttons.fileButtonsOfTab(at);
+  if (name === "file-buttons-refused") return buttons.otherButtonsOfTab(at);
+  throw new Error(`tab-host has no run ${name}`);
+}
+
 /** The runs of a turn that looks for jobs. */
 async function moreRun(name: "more" | "more-turns", at: { page: string; result: string }) {
   return (await import("./tab-more.ts")).moreOfTab(name, at);
@@ -157,15 +167,12 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run?.startsWith("phone-")) return phoneRun(run, { page, result });
       if (run === "covered")
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
-      if (run === "file-sends")
-        return (await import("./tab-file-sends.ts")).fileSendsOfTab({ page, result });
+      if (run?.startsWith("file-")) return fileRun(run, { page, result });
       if (run?.startsWith("typed-")) return typedRun(run, { page, result });
       if (run === "frame-sites")
         return (await import("./tab-frame-sites.ts")).frameSitesOfTab({ page, result });
       if (run === "late-frames")
         return (await import("./tab-late-frames.ts")).lateFramesOfTab({ page, result });
-      if (run === "file-covers")
-        return (await import("./tab-file-covers.ts")).fileCoversOfTab({ page, result });
       if (run === "acts") return (await import("./tab-acts.ts")).actsOfTab({ page, result });
       if (run === "takes") return (await import("./tab-takes.ts")).takesOfTab({ page, result });
       if (run === "yes-page")

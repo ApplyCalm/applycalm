@@ -13,6 +13,7 @@ import { pressAnswer } from "./answer.ts";
 import { drawnOver } from "./covered.ts";
 import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
+import { fileByButton } from "./file-button.ts";
 import { giveFocus } from "./focus.ts";
 import { addressOf, handedOver } from "./frame-site.ts";
 import { heldChange, holdOnFile, leaveForList, leftChange, typedChange } from "./held-step.ts";
@@ -26,6 +27,7 @@ import {
   listButton,
   onlyTheirs,
   pressedByBrowser,
+  pressesIt,
 } from "./guard/act.ts";
 import { keyPicks, stepsFirst } from "./leaves-first.ts";
 import { controlOfRef } from "./labelled-control.ts";
@@ -367,7 +369,7 @@ async function actOnElement(
   const at = { element, frame, address: await addressOf(frame) };
   const refused = await notAllowed(on, control, at);
   if (refused !== undefined) return refused;
-  const presses = on.act.kind === "click" || (on.act.kind === "check" && answerButton(control));
+  const presses = pressesIt(on.act, control);
   if (presses && !ready) {
     stillAtWork(on.ended, on.mayDrive);
     await element.hover({ trial: true, ...waitOf(on) });
@@ -378,7 +380,7 @@ async function actOnElement(
   const opens = on.act.kind === "select" && opensDrawnList(control);
   const hidden = control.hidden === true;
   const checks = on.act.kind === "check" && !presses;
-  const lies = on.act.kind === "upload" && !hidden;
+  const lies = on.act.kind === "upload" && !hidden && !presses;
   // Reading what is drawn there scrolls the page.
   if (checks || lies) stillAtWork(on.ended, on.mayDrive);
   if (lies) {
@@ -403,6 +405,10 @@ async function actOnElement(
   if (first !== undefined) return "refused" in first ? first : again(element, { ...on, ...first });
   stillAtWork(on.ended, on.mayDrive);
   // The person may take the tab while a press or a tick waits for its page.
+  if (on.act.kind === "upload" && presses) {
+    const judge = (field: Control) => notAllowed(on, field, at);
+    return fileByButton({ button: element, control, path: on.act.path, judge }, workingOf(on));
+  }
   if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));
   return perform(element, control, on.act, { ...on, ...chosen });
 }

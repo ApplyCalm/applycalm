@@ -54,6 +54,7 @@ const REFUSED: Record<Refusal, CallCame> = {
   not_a_field: "notThere",
   not_a_choice: "notThere",
   not_a_file_field: "notThere",
+  no_file_field: "notThere",
   answer_button: "notThere",
   drawn_list: "notThere",
   focus_taken: "notThere",

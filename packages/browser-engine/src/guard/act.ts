@@ -2,7 +2,7 @@
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
 import { holdsBankNumber } from "./bank-number.ts";
-import { alsoSends } from "./files.ts";
+import { alsoSends, takesFile } from "./files.ts";
 import { needsMeaning } from "./meaning.ts";
 import { holdsOdd, isPersonsField, oddOnAButton, oddOnAnAnswer } from "./odd.ts";
 import { namesSending } from "./sends.ts";
@@ -88,6 +88,7 @@ export type Act =
   | ({ readonly kind: "type"; readonly text: string } & OnField)
   | ({ readonly kind: "select"; readonly option: string } & OnField)
   | ({ readonly kind: "check"; readonly checked: boolean } & OnField)
+  /** Puts a file in a file field, or in the one its page opens for a button that takes a file. */
   | { readonly kind: "upload"; readonly ref: string; readonly path: string }
   | { readonly kind: "scroll"; readonly direction: "up" | "down" }
   | { readonly kind: "click"; readonly ref: string }
@@ -98,6 +99,8 @@ export type ActRefusal =
   | "not_a_field"
   | "not_a_choice"
   | "not_a_file_field"
+  /** The page opened no one file field of its own for the button's press, or no press can be held. */
+  | "no_file_field"
   | "outside_application_folder"
   | "in_downloads"
   | "line_break_in_field"
@@ -260,6 +263,27 @@ function inAList(element: Element): boolean {
 }
 
 /**
+ * Whether `element` is a button that says it takes a file and does nothing else, so an upload may
+ * press it for the file field its page then opens, as the owner chose on 2026-12-29. One that sends
+ * its form or follows a link stays the person's, and so does a click on any of them. What the press
+ * makes the page send waits for the person.
+ */
+export function fileButton(element: Element): boolean {
+  const [tag, type] = [tagOf(element), typeOf(element)];
+  if (element.role !== "button" || element.hidden === true || inAList(element)) return false;
+  if (element.actsElsewhere === true || BLOCKED_CLICK_TAGS.has(tag)) return false;
+  if (submitsForm(element) || type === "reset" || (tag === "input" && type !== "button"))
+    return false;
+  return takesFile(element.name) && !oddOnAButton(element.name);
+}
+
+/** Whether the agent takes `act` by pressing `element`, once the guard allows it. */
+export const pressesIt = (act: Act, element: Element): boolean =>
+  act.kind === "click" ||
+  (act.kind === "check" && answerButton(element)) ||
+  (act.kind === "upload" && fileButton(element));
+
+/**
  * Whether the agent may press `element` by its name alone, as Next is on any form (steps.ts). What
  * its page then sends waits for the person, so a button that says Next and submits sends nothing.
  */
@@ -331,6 +355,7 @@ function fieldRefusal(
       : undefined;
   }
   if (act.kind === "upload") {
+    if (fileButton(element)) return undefined;
     const takes = tagOf(element) === "input" && typeOf(element) === "file";
     // The name of a hidden one starts with its question, which tells nothing of its button.
     const named = element.hidden === true ? (element.drawn ?? [element.name]) : [];
@@ -403,8 +428,9 @@ function decideOnElement(
   const field = listButton(element) ? { ...element, role: "combobox", tag: "button" } : element;
   // Refused, not handed over, so the agent fills the rest first and then hands over once. An
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice,
-  // but for a hidden file field, which had no act at all before a read showed it.
-  const judged = act.kind !== "upload" || element.hidden === true;
+  // but for a hidden file field, which had no act at all before a read showed it, and for a button.
+  const byButton = act.kind === "upload" && fileButton(element);
+  const judged = act.kind !== "upload" || element.hidden === true || byButton;
   const means = act.kind === "upload" ? undefined : act.means;
   if (judged && (onlyTheirs(field) || meansTheirs(field, means))) return refuse("sensitive_field");
   if (holdsBankNumber(wordsPut(act, element))) return refuse("bank_number");
@@ -423,6 +449,8 @@ function decideOnElement(
   // Layer 6: what the agent puts in a field goes only to a site the person confirmed. A moving
   // key can change a radio or a number, so it asks too, as the owner chose on 2026-12-02.
   if (!onConfirmedSite(context.page, context.confirmedSites)) return NOT_CONFIRMED;
+  // What a page says over a socket once its button is pressed can't be held.
+  if (byButton && context.bySocket === true) return refuse("no_file_field");
   // Asked last, so the agent says it only of a field that would take the act.
   return act.kind !== "upload" && needsMeaning(field, means) ? refuse("needs_meaning") : ALLOW;
 }

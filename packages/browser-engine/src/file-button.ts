@@ -1,0 +1,96 @@
+// Gives a file to a button that takes one, as some pages make the file field, or show it, only once
+// their button is pressed (ARCHITECTURE §4.4). The press is held as any press of a step's button is,
+// no file dialog of the computer opens, and the guard judges the field the page opens before it gets
+// the file. A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import type { WebContents } from "electron";
+import type { ElementHandle, FileChooser } from "playwright-core";
+import { stands } from "./agent-press.ts";
+import { agentUses } from "./box-owner.ts";
+import type { WaitState } from "./combobox-probe.ts";
+import { controlOf } from "./control.ts";
+import { type ActRefusal, type Element as Control, pressedByBrowser } from "./guard/act.ts";
+import { fitsField } from "./guard/files.ts";
+import { heldChange, holdOnFile } from "./held-step.ts";
+import { pressOver, pressStep } from "./step.ts";
+
+type Working = Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents };
+
+interface Giving {
+  readonly button: ElementHandle;
+  /** What the guard read of the button. */
+  readonly control: Control;
+  /** The file's real path, in the application's folder. */
+  readonly path: string;
+  /** What the act answers when the guard keeps the file from the field it reads, or nothing. */
+  readonly judge: (field: Control) => Promise<object | undefined>;
+}
+
+type Given = { readonly acted: true } | { readonly refused: ActRefusal };
+
+// How long the field may take to get the file.
+const GIVE_MS = 5000;
+
+const NONE: Given = { refused: "no_file_field" };
+
+/** What the guard reads of `field`, which the page opened for the button it read as `control`. */
+async function fieldOf(field: ElementHandle, { name, groups = [] }: Control): Promise<Control> {
+  const read = await controlOf(field, { role: "button", name, groups: [...groups] });
+  return { ...read, hidden: true, drawn: [name] };
+}
+
+/** The words `field` has of its own, and the types it takes. */
+async function ownOf(field: ElementHandle) {
+  const [accept, ...words] = await Promise.all(
+    ["accept", "id", "name", "aria-label"].map((name) => field.getAttribute(name)),
+  );
+  return { accept: accept ?? null, own: words.map((one) => one ?? "").join(" ") };
+}
+
+/** Gives the file to the one field that `opened` names, when it is the button's own. */
+async function giveTo(opened: readonly FileChooser[], giving: Giving, on: Working): Promise<Given> {
+  const { button, control, path, judge } = giving;
+  const [chooser, ...others] = opened;
+  // Two fields may ask for two files, and nothing tells which one the button is for.
+  if (chooser === undefined || others.length > 0 || stands(on.page)) return NONE;
+  const field = chooser.element();
+  if ((await field.ownerFrame()) !== (await button.ownerFrame())) return NONE;
+  const kept = await judge(await fieldOf(field, control));
+  if (kept !== undefined)
+    return "refused" in kept && kept.refused === "sensitive_field"
+      ? { refused: "sensitive_field" }
+      : NONE;
+  if (!fitsField(control.name, await ownOf(field))) return NONE;
+  // The field may stand in no document, so the page is read where the button stands.
+  await heldChange(
+    button,
+    on,
+    async () => {
+      await field.setInputFiles(path, { timeout: GIVE_MS, signal: on.ended });
+      agentUses(on.page);
+    },
+    holdOnFile,
+  );
+  return { acted: true };
+}
+
+/**
+ * Presses the button of `giving` and gives the file to the field its page opens for it. The page may
+ * go on sending for the press for a while, which waits for the person, so the file goes in only once
+ * that is over: then only what carries the form waits, as with any file field.
+ */
+export async function fileByButton(giving: Giving, on: Working): Promise<Given> {
+  const { button, control } = giving;
+  const tab = (await button.ownerFrame())?.page();
+  const opened: FileChooser[] = [];
+  const hear = (chooser: FileChooser): void => void opened.push(chooser);
+  // A page can open its field a while after the press, so this listens until the press is over.
+  tab?.on("filechooser", hear);
+  try {
+    if (!(await pressStep(button, pressedByBrowser(control), on.page, on))) return NONE;
+    await pressOver(on.page, on);
+    return await giveTo(opened, giving, on);
+  } finally {
+    tab?.off("filechooser", hear);
+    await Promise.all(opened.map((chooser) => chooser.element().dispose()));
+  }
+}

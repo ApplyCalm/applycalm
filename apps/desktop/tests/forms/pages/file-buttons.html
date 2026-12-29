@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- A made-up form whose file fields come only once a button is pressed (file-buttons.e2e.ts). -->
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bäckerei - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Bewerbung</h1>
+      <form method="post" action="/applications">
+        <label>Name <input name="full_name" value="Mira Haddad" /></label>
+        <label>E-Mail <input type="email" name="email" value="mira@orchard.example" /></label>
+        <p>Bewerbungsdokumente</p>
+        <button type="button" data-opens="placed">Dateien hochladen</button>
+        <button type="button" data-opens="apart">Upload CV</button>
+        <button type="button" data-opens="late">Attach file</button>
+        <div role="button" tabindex="0" data-opens="placed">Choose file</div>
+        <button type="button" data-opens="form">Upload documents</button>
+        <button type="button" data-opens="sending">Upload letter</button>
+        <button type="button" data-opens="menu">Add attachment</button>
+        <button type="button" data-opens="photo">Attach resume</button>
+        <button type="button" data-opens="passport">Browse files</button>
+        <button type="button" data-opens="frame">Upload portfolio</button>
+        <button type="button" data-opens="picker">Select a file</button>
+        <button type="button" data-opens="placed">Upload certificate</button>
+        <button data-opens="placed">Upload transcript</button>
+        <iframe src="/file-buttons-inside" title="Your portfolio"></iframe>
+      </form>
+    </main>
+    <script>
+      const form = document.querySelector("form");
+      window.got = [];
+      window.pressed = [];
+      const post = (path, body) =>
+        fetch(`/file/${path}`, { method: "POST", body }).then(
+          () => window.got.push(`sent ${path}`),
+          () => undefined,
+        );
+      // Makes a file field for one press, as many upload buttons do, and drops it once it has a file.
+      const open = (kind, { placed = true, ...said } = {}) => {
+        const field = document.createElement("input");
+        Object.assign(field, { type: "file", ...said });
+        field.addEventListener("change", () => {
+          const [file] = field.files;
+          field.remove();
+          window.got.push(`${kind} ${file.name}`);
+          const body = new FormData(kind === "form" ? form : undefined);
+          body.append("upload", file);
+          void post(kind, body);
+        });
+        if (placed) document.querySelector("main").append(field);
+        field.click();
+      };
+      const opens = {
+        placed: () => open("placed", { multiple: true }),
+        apart: () => open("apart", { placed: false }),
+        late: () => setTimeout(() => open("late"), 2000),
+        form: () => open("form"),
+        sending: () => {
+          void post("sending", new FormData(form));
+          open("sending");
+        },
+        menu: () => window.got.push("menu"),
+        photo: () => open("photo", { id: "photo", accept: "image/*" }),
+        passport: () => open("passport", { ariaLabel: "Reisepassnummer" }),
+        frame: () => frames[0].document.querySelector("input").click(),
+        picker: () => void window.showOpenFilePicker?.().catch(() => window.got.push("no picker")),
+      };
+      document.addEventListener("click", ({ target }) => {
+        const { opens: kind } = target.dataset;
+        if (kind === undefined) return;
+        window.pressed.push(target.textContent);
+        opens[kind]();
+      });
+    </script>
+  </body>
+</html>
