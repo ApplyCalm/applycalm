@@ -6,12 +6,13 @@ import { Option, Schema } from "effect";
 import { choicesOf } from "../shared/choices.ts";
 import { accountOfKey, type ProviderId, providerOfKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
-import type { NewerTool, ShownTool } from "../shared/tool-calls.ts";
+import type { NewerAnswer, ShownTool } from "../shared/tool-calls.ts";
 import { isMissing } from "./file-errors.ts";
 import { pageAt } from "./posting-request.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
-import { findTool, type SearchRoots } from "./provider-find.ts";
+import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 import { standsAt } from "./system-stand-in.ts";
+import { windowsVariable } from "./windows-tools.ts";
 import {
   type ClaudeChannel,
   isBehind,
@@ -20,9 +21,8 @@ import {
   toolSource,
 } from "./tool-source.ts";
 
-// T3 Code's times: a version holds for an hour, and no answer for a minute.
+// T3 Code's time for a version. No answer holds for none, as the page then offers to check again.
 const FOUND_MS = 60 * 60_000;
-const MISSING_MS = 60_000;
 // Codex's channel names each file of a release, in about 60,000 characters.
 const LONGEST_ANSWER = 1_000_000;
 
@@ -46,9 +46,13 @@ const ClaudeSettings = Schema.fromJsonString(
   }),
 );
 
-/** The releases Claude Code follows here, or undefined when its settings can't be read. */
+/**
+ * The releases Claude Code follows in the person's own terminal, where the command runs, whatever
+ * folder a setup has. Undefined when its settings can't be read.
+ */
 function claudeChannel({ installEnv, searchRoots }: NewerServices): ClaudeChannel | undefined {
-  const folder = installEnv["CLAUDE_CONFIG_DIR"] ?? join(searchRoots.home, ".claude");
+  const folder =
+    windowsVariable(installEnv, "CLAUDE_CONFIG_DIR") || join(searchRoots.home, ".claude");
   try {
     const text = readFileSync(join(folder, "settings.json"), "utf8");
     const read = Option.getOrUndefined(Schema.decodeUnknownOption(ClaudeSettings)(text));
@@ -56,6 +60,13 @@ function claudeChannel({ installEnv, searchRoots }: NewerServices): ClaudeChanne
   } catch (error) {
     return isMissing(error) ? "latest" : undefined;
   }
+}
+
+/** The file that tells who installed a tool: on Windows, Pi's command file starts another one. */
+function toldBy(id: ProviderId, path: string, services: NewerServices): string {
+  if (id !== "pi") return path;
+  const found = { path, foundIn: "path" as const };
+  return piInstallation(PROVIDERS.pi, services.searchRoots, found)?.cli ?? path;
 }
 
 /** The file behind the links of `path`, or undefined when it went since it was found. */
@@ -87,7 +98,7 @@ function registries({ standIn, now = Date.now }: Options) {
     // Another tool of the same registry waits for the question under way.
     const answer: Answer = {
       newest: ask().then((newest) => {
-        answer.until = now() + (newest === undefined ? MISSING_MS : FOUND_MS);
+        answer.until = newest === undefined ? 0 : now() + FOUND_MS;
         return newest;
       }),
       until: Number.POSITIVE_INFINITY,
@@ -98,17 +109,17 @@ function registries({ standIn, now = Date.now }: Options) {
 }
 
 /**
- * Tells whether a newer version of a tool than the page shows is out. Null also stands for no
- * answer: the choice is off, no registry answered, or nothing tells who installed the tool.
+ * Tells whether a newer version of a tool than the page shows is out, or that its registry gave no
+ * answer. Null also stands for nothing asked: the choice is off, or nothing tells who installed it.
  */
 export function newerTools(services: NewerServices, options: Options = {}) {
   const newestAt = registries(options);
-  return async ({ tool: key, version }: ShownTool): Promise<NewerTool | null> => {
+  return async ({ tool: key, version }: ShownTool): Promise<NewerAnswer | null> => {
     const id = providerOfKey(key);
     if (id === undefined || !choicesOf(services.settings()).toolVersions) return null;
     const { searchRoots } = services;
     const found = findTool(PROVIDERS[id], searchRoots, services.pathOf(id, accountOfKey(key)));
-    const real = found === null ? undefined : realPath(found.path);
+    const real = found === null ? undefined : realPath(toldBy(id, found.path, services));
     if (found === null || real === undefined) return null;
     const source = toolSource({
       id,
@@ -120,9 +131,10 @@ export function newerTools(services: NewerServices, options: Options = {}) {
     });
     if (source === undefined) return null;
     const newest = await newestAt(source);
-    if (newest === undefined || !isBehind(version, newest)) return null;
+    if (newest === undefined) return "failed";
+    if (!isBehind(version, newest)) return null;
     // OpenCode's next generation changes its database for good, so ApplyCalm proposes it to no one.
     if (id === "opencode" && !sameGeneration(version, newest)) return null;
-    return { version: newest, command: source.command };
+    return { version: newest, command: source.command(newest) };
   };
 }

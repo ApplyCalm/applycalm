@@ -145,7 +145,7 @@ On Windows and Linux, the spell checker downloads its dictionary from Google. Go
 
 If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor's own install script, which downloads the tool.
 
-When you open Providers in Settings, ApplyCalm asks which version of each installed AI tool is the newest. The question goes to the place the tool was installed from: `registry.npmjs.org`, `releases.openai.com`, `downloads.claude.ai` or `formulae.brew.sh`. An answer holds for an hour. The request names the tool, and carries no cookies and nothing about you. The site sees your internet address, so it can tell that someone there has this tool. To stop it, turn off **Check for new versions of AI tools** under Background activity in Settings.
+When you open Providers in Settings, ApplyCalm asks for the newest version of Codex, Claude Code, OpenCode and Pi, where they are installed. The question goes to the place the tool was installed from: `registry.npmjs.org`, `releases.openai.com`, `downloads.claude.ai` or `formulae.brew.sh`. An answer holds for an hour. When a site does not answer, ApplyCalm asks it again the next time you press Check again or open Providers. The request names the tool, and for Claude Code whether you follow its latest or its stable versions, which ApplyCalm reads from Claude Code's own settings. It carries no cookies and nothing about you. The site sees your internet address, so it can tell that someone there has this tool. To stop it, turn off **Check for new versions of AI tools** under Background activity in Settings.
 
 ## Traces for developers
 

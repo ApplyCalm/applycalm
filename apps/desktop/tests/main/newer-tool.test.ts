@@ -72,25 +72,25 @@ void test("a tool behind its newest version gets that version and the command", 
   const newer = newerTools(services, { standIn });
   assert.deepEqual(await newer(codex("0.175.0")), {
     version: "0.180.0",
-    command: "npm install -g @openai/codex@latest",
+    command: "npm install -g @openai/codex@0.180.0",
   });
   assert.equal(await newer(codex("0.180.0")), null);
 });
 
-void test("the registry is asked once an hour, and again a minute after it gave no answer", async () => {
+void test("the registry is asked once an hour, and again at once after it gave no answer", async () => {
   const { services } = computer("hourly");
   let now = 0;
   const newer = newerTools(services, { standIn, now: () => now });
-  assert.equal(await newer(codex("0.1.0")), null);
-  answers.set(CODEX, '{"version":"0.2.0"}');
-  now += 59_000;
-  assert.equal(await newer(codex("0.1.0")), null);
+  assert.equal(await newer(codex("0.1.0")), "failed");
   assert.equal(asked.length, 1);
-  now += 2_000;
+  answers.set(CODEX, '{"version":"0.2.0"}');
   const both = await Promise.all([newer(codex("0.1.0")), newer(codex("0.1.0"))]);
   assert.deepEqual(
-    both.map((one) => one?.version),
-    ["0.2.0", "0.2.0"],
+    both,
+    ["0.2.0", "0.2.0"].map((version) => ({
+      version,
+      command: `npm install -g @openai/codex@${version}`,
+    })),
   );
   assert.equal(asked.length, 2);
   now += HOUR - 1;
@@ -115,13 +115,17 @@ void test("Claude Code is asked for on the channel its own settings name", async
   symlinkSync(plant(join(base, ".local/share/claude/versions/2.1.0")), join(bin, "claude"));
   answers.set("/downloads.claude.ai/claude-code-releases/latest", "2.3.0");
   answers.set("/downloads.claude.ai/claude-code-releases/stable", "2.2.0");
-  const newest = async () =>
-    (await newerTools(services, { standIn })({ tool: "claude", version: "2.1.0" }))?.version;
+  const newest = async (installEnv = {}) => {
+    const newer = newerTools({ ...services, installEnv }, { standIn });
+    const answer = await newer({ tool: "claude", version: "2.1.0" });
+    return answer === null || answer === "failed" ? undefined : answer.version;
+  };
   assert.equal(await newest(), "2.3.0");
   const file = join(base, "home", ".claude", "settings.json");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, '{"autoUpdatesChannel":"stable"}');
   assert.equal(await newest(), "2.2.0");
+  assert.equal(await newest({ CLAUDE_CONFIG_DIR: "" }), "2.2.0");
   // What Claude Code itself can't read names no channel to ask.
   writeFileSync(file, "{");
   assert.equal(await newest(), undefined);
@@ -134,4 +138,23 @@ void test("OpenCode's next generation is no update, as it changes the database f
   const newer = newerTools(services, { standIn });
   assert.equal(await newer({ tool: "opencode", version: "1.4.0" }), null);
   assert.equal(asked.length, 1);
+});
+
+void test("Pi of npm on Windows is told by the file that Node runs, not by its command file", async () => {
+  const bin = join(root, "windows", "npm");
+  const pi = "@earendil-works/pi-coding-agent";
+  plant(join(bin, "pi.cmd"));
+  plant(join(bin, "node.exe"));
+  plant(join(bin, "node_modules", pi, "dist", "bundle", "cli.js"));
+  const { services } = computer("windows-pi");
+  const searchRoots = { ...services.searchRoots, pathDirs: [bin], platform: "win32" as const };
+  answers.set(
+    "/registry.npmjs.org/@earendil-works%2Fpi-coding-agent/latest",
+    '{"version":"1.2.0"}',
+  );
+  const newer = newerTools({ ...services, searchRoots }, { standIn });
+  assert.deepEqual(await newer({ tool: "pi", version: "1.1.0" }), {
+    version: "1.2.0",
+    command: `npm install -g ${pi}@1.2.0`,
+  });
 });

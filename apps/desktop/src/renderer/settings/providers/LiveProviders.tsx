@@ -402,7 +402,11 @@ export function useLiveProviders({
 /** Settings' Providers, which alone asks whether newer versions of the tools are out. */
 function CheckedProviders(props: LiveProvidersProps) {
   const live = useLiveProviders(props);
-  const tools = rowsOf(live).map((row) => ({ tool: rowKey(row), version: row.version }));
+  const tools = rowsOf(live).map((row) => ({
+    tool: rowKey(row),
+    version: row.version,
+    path: row.path,
+  }));
   const on = props.visible && choicesOf(props.state.settings).toolVersions;
   return <ProvidersSection {...live} newer={useNewerTools(tools, on, live.generation)} />;
 }
