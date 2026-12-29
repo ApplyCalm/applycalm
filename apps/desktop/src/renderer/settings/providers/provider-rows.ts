@@ -21,6 +21,8 @@ export interface ProviderRow {
   /** The colour the person gave this one, to tell it from the provider's others. */
   readonly colour?: AccountColour | undefined;
   readonly version: string;
+  /** The program behind the row, or null while none is known. */
+  readonly path: string | null;
   readonly status: ProviderStatus;
   /** What the last check said, while a new one of this row runs. */
   readonly last?: ProviderStatus | undefined;
@@ -96,13 +98,13 @@ export function codexState(props: Checked, key: string) {
   return { view, status: codexStatus(view), last: kept && codexStatus(kept) };
 }
 
-const versionOf = (view: CodexView) => (typeof view === "string" ? undefined : view.version);
+const readBy = (view: CodexView) => (typeof view === "string" ? undefined : view);
 
 /** The rows of a provider other than Codex: its own, then each setup the person added to it. */
 function toolRows(props: Checked, id: ProviderId): ProviderRow[] {
   const row = (account: string | null) => {
     const { provider, status, last } = toolState(props, id, account);
-    return { id, version: provider.version, status, last };
+    return { id, version: provider.version, path: provider.binaryPath, status, last };
   };
   const added = addedOf(props, id);
   const own = props.added?.ownColours?.[id];
@@ -120,10 +122,12 @@ export function rowsOf(props: Checked): ProviderRow[] {
   const { accounts } = props;
   return PROVIDER_IDS.flatMap((id): ProviderRow[] => {
     if (id !== "codex") return toolRows(props, id);
-    const { version } = overviewOf(readOf(props, id), id);
+    const { version, binaryPath } = overviewOf(readOf(props, id), id);
     const row = (key: string) => {
       const { view, status, last } = codexState(props, key);
-      return { id, version: versionOf(view) ?? version, status, last };
+      const now = readBy(view);
+      const path = now?.binaryPath ?? binaryPath;
+      return { id, version: now?.version ?? version, path, status, last };
     };
     const colour = accounts.list.length === 0 ? undefined : colourOf(accounts.own);
     const added = accounts.list.map((account): ProviderRow => ({

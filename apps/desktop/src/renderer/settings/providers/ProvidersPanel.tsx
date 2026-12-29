@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import type { ToolKey } from "../../../shared/providers.ts";
+import type { NewerAnswer } from "../../../shared/tool-calls.ts";
 import { ColourDot } from "../../account-colour.tsx";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { placeOf, type ProviderRow, rowKey } from "./provider-rows.ts";
@@ -48,6 +49,8 @@ const nameOf = (t: TFunction, { id, account }: ProviderRow) =>
     ? providerName(t, id)
     : t("settings.providers.accountTitle", { provider: providerName(t, id), name: account.name });
 
+const isOut = (answer: NewerAnswer | undefined) => answer !== undefined && answer !== "failed";
+
 interface RowProps extends Pick<StatusProps, "slow"> {
   readonly row: ProviderRow;
   readonly selected: boolean;
@@ -62,7 +65,7 @@ function Row({ row, selected, slow, behind }: RowProps) {
     <a
       href={`${base}settings/${placeOf(row)}`}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 px-4 hover:bg-lit/60 aria-[current=true]:bg-lit ${RING}`}
+      className={`flex min-h-14 items-center gap-3 px-4 py-1 hover:bg-lit/60 aria-[current=true]:bg-lit ${RING}`}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">
@@ -72,7 +75,7 @@ function Row({ row, selected, slow, behind }: RowProps) {
           </span>
           <Version version={row.version} />
         </span>
-        <span className="flex items-center gap-3">
+        <span className="flex flex-wrap items-center gap-x-3">
           <StatusLine status={row.status} slow={slow} />
           {behind ? (
             <span
@@ -89,8 +92,8 @@ function Row({ row, selected, slow, behind }: RowProps) {
   );
 }
 
-/** Tells a screen reader of the rows whose status a check changed, and of no other. */
-function News({ rows }: Pick<ProvidersPanelProps, "rows">) {
+/** Tells a screen reader of the rows whose status a check changed, and of those with an update. */
+function News({ rows, newer }: Pick<ProvidersPanelProps, "rows" | "newer">) {
   const { t } = useTranslation();
   const [news, tell] = useState(NO_NEWS);
   const next = newsAfter(
@@ -98,8 +101,17 @@ function News({ rows }: Pick<ProvidersPanelProps, "rows">) {
     rows.map((row) => ({ key: rowKey(row), status: row.status, last: row.last })),
   );
   if (next !== news) tell(next);
+  const behind = rows.filter((row) => isOut(newer?.get(rowKey(row))));
   return (
     <div role="status" data-part="row-news" className="sr-only">
+      {behind.map((row) => (
+        <p key={`${rowKey(row)} behind`}>
+          {t("settings.providers.changed", {
+            name: nameOf(t, row),
+            status: t("settings.providers.updateRow"),
+          })}
+        </p>
+      ))}
       {rows.map((row) => {
         const status = news.changed.get(rowKey(row));
         return status === undefined ? null : (
@@ -119,8 +131,8 @@ interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
   /** The keys of the rows that show an old answer and have waited over a second for a new one. */
   readonly slow: ReadonlySet<string>;
-  /** The newer versions that are out, by the row's key. */
-  readonly newer?: ReadonlyMap<ToolKey, unknown> | undefined;
+  /** The newer versions that are out, or that the check of one failed, by the row's key. */
+  readonly newer?: ReadonlyMap<ToolKey, NewerAnswer> | undefined;
   /** The key of the row whose settings show. */
   readonly selected: string;
   /** That a check runs, or how long ago the last one was, or undefined when none answered. */
@@ -212,12 +224,12 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
                 row={row}
                 selected={rowKey(row) === props.selected}
                 slow={props.slow.has(rowKey(row))}
-                behind={props.newer?.has(rowKey(row)) === true}
+                behind={isOut(props.newer?.get(rowKey(row)))}
               />
             </li>
           ))}
         </ul>
-        <News rows={props.rows} />
+        <News rows={props.rows} newer={props.newer} />
         <div ref={detail} data-part="provider-detail" className="flex min-w-0 flex-1 flex-col">
           {props.children}
         </div>

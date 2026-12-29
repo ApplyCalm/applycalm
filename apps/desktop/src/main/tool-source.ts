@@ -22,8 +22,8 @@ export interface ToolSource {
   readonly address: string;
   /** The version an answer names, or undefined for an answer that names none. */
   readonly read: (answer: string) => string | undefined;
-  /** What the person can run to update the tool. */
-  readonly command: string;
+  /** What the person can run to get the version `newest`, or their Homebrew's newest. */
+  readonly command: (newest: string) => string;
 }
 
 const RELEASE = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -63,28 +63,50 @@ function packageOf({ id, version }: Installed): string | undefined {
 
 const slashed = (path: string) => path.replaceAll("\\", "/").toLowerCase();
 
-/** `path` as one word of a command, in the shell of the person's system. */
-function word(path: string, platform: NodeJS.Platform): string {
-  if (platform === "win32")
-    return /^[\w./:\\-]+$/.test(path) ? path : `& '${path.replaceAll("'", "''")}'`;
+/**
+ * `path` as one word of a command, in the shell of the person's system. Undefined for one that
+ * could end its line, or its quotes in PowerShell, which takes curly ones for quotes too.
+ */
+function word(path: string, platform: NodeJS.Platform): string | undefined {
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(path)) return undefined;
+  if (platform === "win32") {
+    if (/['"\u2018-\u201F]/.test(path)) return undefined;
+    return /^[\w./:\\-]+$/.test(path) ? path : `& '${path}'`;
+  }
   return /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`;
 }
 
 const npmAddress = (name: string) =>
-  `https://registry.npmjs.org/${name.replace("/", "%2F")}/latest`;
+  `https://registry.npmjs.org/${name.replaceAll("/", "%2F")}/latest`;
+
+/** What Homebrew calls each tool. Any other package holds something else, such as mise. */
+const BREWED: Partial<Record<ProviderId, readonly string[]>> = {
+  codex: ["codex"],
+  claude: ["claude-code", "claude-code@latest"],
+  opencode: ["opencode"],
+  pi: ["pi-coding-agent"],
+};
+
+interface Keg {
+  readonly name: string;
+  readonly cask: boolean;
+}
+
+/** The Homebrew package that holds `real`, if one does. */
+function kegOf(real: string, platform: NodeJS.Platform): Keg | undefined {
+  const keg = platform === "win32" ? null : /\/(cellar|caskroom)\/([^/]+)\//i.exec(real);
+  if (keg === null) return undefined;
+  return { name: keg[2] ?? "", cask: keg[1]?.toLowerCase() === "caskroom" };
+}
 
 /** Homebrew's own version, as it can take days to follow the vendor's. */
-function homebrew(real: string): ToolSource | undefined {
-  const keg = /\/(cellar|caskroom)\/([^/]+)\//i.exec(real);
-  const name = keg?.[2] ?? "";
-  // What Homebrew's Node installed belongs to npm. An odd name goes into no command.
-  if (!/^[\w.@+-]+$/.test(name) || /^node(?:@|$)/.test(name)) return undefined;
-  const cask = keg?.[1]?.toLowerCase() === "caskroom";
+function homebrew(id: ProviderId, { name, cask }: Keg): ToolSource | undefined {
+  if (BREWED[id]?.includes(name) !== true) return undefined;
   const kind = cask ? "cask" : "formula";
   return {
     address: `https://formulae.brew.sh/api/${kind}/${encodeURIComponent(name)}.json`,
     read: cask ? readCask : readFormula,
-    command: `brew upgrade ${cask ? "--cask " : ""}${name}`,
+    command: () => `brew upgrade ${cask ? "--cask " : ""}${name}`,
   };
 }
 
@@ -109,11 +131,12 @@ function vendors(tool: Installed, name: string): ToolSource | undefined {
   const { id, path, real, platform } = tool;
   const places = [slashed(path), slashed(real)];
   const own = word(path, platform);
+  if (own === undefined) return undefined;
   if (id === "codex" && places.some((place) => place.includes("/packages/standalone/")))
     return {
       address: "https://releases.openai.com/codex/channels/latest",
       read: readChannel,
-      command: `${own} update`,
+      command: () => `${own} update`,
     };
   if (id === "claude" && places.some((place) => CLAUDE_PLACE.test(place))) {
     const channel = tool.claudeChannel();
@@ -121,11 +144,16 @@ function vendors(tool: Installed, name: string): ToolSource | undefined {
     return {
       address: `https://downloads.claude.ai/claude-code-releases/${channel}`,
       read: (answer) => releaseIn(answer.trim()),
-      command: `${own} update`,
+      command: () => `${own} update`,
     };
   }
   if (id === "opencode" && places.some((place) => OPENCODE_PLACE.test(place)))
-    return { address: npmAddress(name), read: readVersion, command: `${own} upgrade` };
+    return {
+      address: npmAddress(name),
+      read: readVersion,
+      // An older one with no version named takes the next generation too.
+      command: (newest) => `${own} upgrade ${newest}`,
+    };
   return undefined;
 }
 
@@ -141,8 +169,9 @@ export function toolSource(tool: Installed): ToolSource | undefined {
   const name = packageOf(tool);
   if (name === undefined) return undefined;
   const real = tool.real.replaceAll("\\", "/");
-  const brewed = homebrew(real);
-  if (brewed !== undefined) return brewed;
+  const keg = kegOf(real, tool.platform);
+  // What Homebrew's Node installed belongs to npm.
+  if (keg !== undefined && !/^node(?:@|$)/.test(keg.name)) return homebrew(tool.id, keg);
   const own = vendors(tool, name);
   if (own !== undefined) return own;
   const manager = managerOf(real, name);
@@ -150,7 +179,7 @@ export function toolSource(tool: Installed): ToolSource | undefined {
   return {
     address: npmAddress(name),
     read: readVersion,
-    command: `${manager} ${name}@latest`,
+    command: (newest) => `${manager} ${name}@${newest}`,
   };
 }
 
