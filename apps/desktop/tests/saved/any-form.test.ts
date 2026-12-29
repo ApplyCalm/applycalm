@@ -220,6 +220,7 @@ void test("boxes that each agree to something are questions of their own", () =>
   assert.deepEqual(boxes(...korean), korean);
   assert.deepEqual(boxes("I agree to the terms", "I consent to a call").length, 2);
   assert.deepEqual(boxes("Mornings", "Evenings").length, 1);
+  assert.deepEqual(boxes("I agree to the terms", "I agree my data is not deleted").length, 2);
   assert.deepEqual(boxes("اوافق على الشروط", "موافق على مكالمة").length, 2);
 });
 

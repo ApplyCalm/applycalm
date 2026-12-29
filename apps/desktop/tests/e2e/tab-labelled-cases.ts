@@ -20,7 +20,7 @@ import {
   toldTo,
 } from "./tab-labelled-open.ts";
 import { hiddenIn, inPage, theirsIn, treeOf } from "./tab-labelled.ts";
-import { besideOf, postsOf, unlabelledOf } from "./tab-unlabelled.ts";
+import { besideOf, nestedOf, postsOf, unlabelledOf } from "./tab-unlabelled.ts";
 
 const SIZE = { width: 1000, height: 800 };
 
@@ -234,6 +234,7 @@ async function casesOf(on: Case) {
     unlabelled: await unlabelledOf(on),
     beside: await besideOf(on),
     wordy: await hiddenOf(on, "wordy"),
+    nested: await nestedOf(on),
     moved: await movedOf(on),
     renamed: await toldOf(
       on,

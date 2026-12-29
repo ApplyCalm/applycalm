@@ -6,7 +6,7 @@
 
 In work:
 
-- A box or radio button that a page hides and draws with words of its own but no label, as the two consent boxes of the saved Korean form `khvatec` are, is ticked by a press on those words. Branch `fix/unlabelled-boxes`, pull request #576. The council's first look is fixed. Next: its second and last look, then the merge.
+- A box or radio button that a page hides and draws with words of its own but no label, as the two consent boxes of the saved Korean form `khvatec` are, is ticked by a press on those words. Branch `fix/unlabelled-boxes`, pull request #576. Both looks of the council are fixed. Next: the merge and a check on `main`.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 A box that moved with its words into another block is read again before a tick. The guard reads all that a page writes in the block, however its lines break, and words off the page name no box. A very long text or words deep inside a page no longer hide the other boxes. The last round of the council found these.
 - 2026-12-29 The score of the saved forms takes a box that agrees beside one that does not as one question, and knows more Arabic words that agree. The scores stay the same. The council found this.
 - 2026-12-29 A box with no label is safer to tick. The agent presses the words beside it only while it has the tab, on a page with no socket, and while the box still has no label. The guard also reads what a style sheet writes around the words, and words that work as a button, a tab or a menu item name no box. A tick no longer reads as failed when the site answers slowly. The council found these (Next 1204 and 1205 are new).
 - 2026-12-29 The score of the saved forms counts each box that agrees to something as a question of its own. The 20 world forms fill 200 of 215 required fields, up from 197 earlier the same day.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Going to a read-only box is a step of its own: what the page sends for it waits for the person, the guard judges the box again once it opens, and nothing is typed while a form waits. The council found the first version sent, typed and hung there.
 - 2026-12-28 Fill a box that is read-only until it has the focus, and name one that only a calendar fills to the person at once, where the agent used to wait five seconds and hear only of a timeout.
 - 2026-12-28 The test of a search that ends early waits for the profile's wishes before it opens a site, and the restart test checks again that Stop is gone, both from the council's second look at #564.
-- 2026-12-28 The test of a search that ends early opens its list on a site again. Words alone have searched the web since Find jobs looks for pages itself, which stopped guard part 3 of the release run of 2026-12-28.
