@@ -31,11 +31,13 @@ export interface ComposerButtonsProps {
   readonly stopping: boolean;
   /** What is written changes a queued message. */
   readonly editing: boolean;
-  /** The turn at work takes what is written now, unless a press on the button asks for the queue. */
+  /** A press sends what is written into the turn at work, unless it asks for the queue. */
   readonly steers: boolean;
+  /** The turn at work takes what is written, so a press can ask for the other of the two ways. */
+  readonly bothWays: boolean;
   /** The message names a model, so it asks a helper on it. */
   readonly asks: boolean;
-  /** Cmd or Ctrl with Enter sends, so the key that asks for the queue takes Shift too. */
+  /** Cmd or Ctrl with Enter sends, so the key that asks for the other way takes Shift too. */
   readonly modSends: boolean;
   /** Hears each press on the button before it submits, with whether it asks for the other way. */
   readonly onOther: (other: boolean) => void;
@@ -52,12 +54,13 @@ const ICONS = {
 /** The keys keep their order in a line that reads right to left. */
 const inOrder = (keys: string) => `\u2066${keys}\u2069`;
 
-/** What the button that sends into the turn at work shows on hover: both ways, as T3 Code's does. */
-function useBothWays(shift: boolean): string {
+/** What the button shows on hover while the turn at work takes the message: both ways, as T3 Code's. */
+function useBothWays({ steers, modSends: shift }: ComposerButtonsProps): string {
   const { t } = useTranslation();
   const [mac, words] = [onMac(), { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") }];
   const enter = heldLabel({ key: t("settings.shortcuts.enter"), mod: true, shift }, mac, words);
-  return t("composer.bothWays", { mod: inOrder(mac ? "⌘" : words.ctrl), enter });
+  const keys = { mod: inOrder(mac ? "⌘" : words.ctrl), enter };
+  return steers ? t("composer.bothWays", keys) : t("composer.bothWaysQueue", keys);
 }
 
 /** A stop that failed gives its button back, and the failure rises as every failed call's does. */
@@ -163,7 +166,7 @@ export function ComposerButtons(props: ComposerButtonsProps) {
   };
   const holds = { working, written, phase, editing, steers, asks, ignoresStop, stopping };
   const { submit, stop } = buttonsOf(holds);
-  const bothWays = useBothWays(props.modSends);
+  const bothWays = useBothWays(props);
   const names = {
     send: t("composer.send"),
     ask: t("composer.ask"),
@@ -173,7 +176,8 @@ export function ComposerButtons(props: ComposerButtonsProps) {
   };
   const name = names[submit ?? "send"];
   const icon = ICONS[submit ?? "send"];
-  const says = submit === "steer" ? bothWays : name;
+  const chooses = submit === "steer" || (submit === "queue" && props.bothWays);
+  const says = chooses ? bothWays : name;
   const Stopper = ignoresStop ? ForceStopButton : StopButton;
   return (
     <div className={phase === "landed" ? `${FOOT} ${LANDED}` : FOOT}>

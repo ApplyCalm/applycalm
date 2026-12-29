@@ -15,6 +15,7 @@ import {
   fakeHarnessFile,
   freshFolder,
   LIMIT,
+  openScreen,
   setPageSize,
   shown,
   startApp,
@@ -51,6 +52,9 @@ const WORDS = {
     later: "اجعل الرسالة قصيرة.",
   },
 } as const;
+
+/** One more message, sent with the shortcut's key and a press on the button. */
+const LATEST = { en: "Mention the harbour survey.", ar: "اذكر مسح الميناء." } as const;
 
 const Told = Schema.Struct({ newMessages: Schema.Array(Schema.String) });
 const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
@@ -192,6 +196,64 @@ for (const language of ["en", "ar"] as const)
         await attachmentShot(page, join(shots, `${language}-narrow-long.png`));
         const pane = await page.locator("[data-part=agent]").boundingBox();
         assert.equal(pane?.width, 360);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, a message waits by itself once Settings says so, and goes now when asked`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const words = WORDS[language];
+      const look = { language, appearance } as const;
+      const { app, userData, read } = await working(`steer-messages-waits-${language}`, look);
+      try {
+        const { page } = app;
+        const keys = (name: string) => page.getByRole("heading", { name, exact: true });
+        await openScreen(page, "settings/shortcuts");
+        await shown(keys(say("settings.shortcuts.queue")));
+        await openScreen(page, "settings/general");
+        const row = page.getByRole("radiogroup", { name: say("settings.whileWorking.label") });
+        await row.getByRole("radio", { name: say("settings.whileWorking.queue") }).click();
+        await shown(
+          row
+            .locator("[aria-checked=true]")
+            .and(page.getByRole("radio", { name: say("settings.whileWorking.queue") })),
+        );
+        await row.scrollIntoViewIfNeeded();
+        await attachmentShot(page, join(shots, `${language}-setting.png`));
+        await openScreen(page, "settings/shortcuts");
+        await shown(keys(say("settings.shortcuts.sendNow")));
+        assert.equal(await keys(say("settings.shortcuts.queue")).count(), 0);
+        await page.goto("applycalm://app/index.html?reload=1#workspace/new");
+        await send(page, say, LINK);
+        await box(page).fill(words.waits);
+        const waits = button(page, say("composer.queue"));
+        // The button names both ways once the turn takes words.
+        await shown(waits.and(page.locator('[title*="Enter"]')), { timeout: STEP_MS });
+        await attachmentShot(page, join(shots, `${language}-waits.png`));
+        await box(page).press("Enter");
+        await marked(page, words.waits, say("feed.notSent"));
+        await box(page).fill(words.later);
+        await waits.click();
+        await marked(page, words.later, say("feed.notSent"));
+        await box(page).fill(words.now);
+        await box(page).press("ControlOrMeta+Enter");
+        await marked(page, words.now, say("feed.steering"));
+        read();
+        await marked(page, words.now, say("feed.steered"));
+        await box(page).fill(LATEST[language]);
+        await waits.click({ modifiers: ["ControlOrMeta"] });
+        await marked(page, LATEST[language], say("feed.steered"));
+        assert.deepEqual(told(userData), [[], [words.now], [LATEST[language]]]);
+        await marked(page, words.waits, say("feed.notSent"));
       } finally {
         await app.close();
       }

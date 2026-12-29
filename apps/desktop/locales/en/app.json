@@ -86,8 +86,16 @@
       "label": "Send a message with",
       "description": "Shift + Enter always starts a new line.",
       "mod": "{{mod}} + Enter",
+      "modShift": "{{mod}} + Shift + Enter",
       "enter": "Enter",
       "forLines": "{{keys}} for several lines"
+    },
+    "whileWorking": {
+      "label": "Messages while the agent works",
+      "description": "Press {{keys}} to do the opposite for one message. One with files, form fields or mentions always waits.",
+      "byLines": "Press {{one}} to do the opposite for one message, or {{other}} when it has several lines. One with files, form fields or mentions always waits.",
+      "now": "Go to the agent now",
+      "queue": "Wait for its next turn"
     },
     "announcements": {
       "label": "Read out by itself",
@@ -722,6 +730,7 @@
       "inBrowser": "With the keyboard in the browser.",
       "send": "Send a message",
       "queue": "Queue a message while the agent works",
+      "sendNow": "Send a message to the agent now, while it works",
       "sendAndNext": "Send, then open the next application that needs you",
       "queueByLines": "{{one}} for one line, and {{other}} for two or more.",
       "line": "Start a new line",
@@ -2519,6 +2528,7 @@
     "queue": "Queue message",
     "steer": "Send to the agent now",
     "bothWays": "Send to the agent now. {{mod}}-click or {{enter}} queues the message",
+    "bothWaysQueue": "Queue message. {{mod}}-click or {{enter}} sends it to the agent now",
     "stop": "Stop",
     "stopping": "Stopping…",
     "forceStop": "Force stop",

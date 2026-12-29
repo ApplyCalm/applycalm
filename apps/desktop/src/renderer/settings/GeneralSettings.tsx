@@ -14,6 +14,7 @@ import {
   ReadingRows,
   ThemeRow,
   TimeFormatRow,
+  WhileWorkingRow,
 } from "./ChoiceRows.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
@@ -173,6 +174,7 @@ export function GeneralSettings({ state }: RowProps) {
       <ActivitySection state={state} />
       <SettingsSection title={t("settings.general.messages")}>
         <MessageRows state={state} />
+        <WhileWorkingRow state={state} />
       </SettingsSection>
       <SettingsSection title={t("settings.general.screenReader")}>
         <AnnouncementsRow state={state} />

@@ -393,6 +393,7 @@ const INTERFACE = {
   motion: "less",
   timeFormat: "24",
   sendKey: "modEnter",
+  whileWorking: "queue",
   askBeforeArchive: false,
   askBeforeForget: false,
 } as const;
@@ -416,5 +417,6 @@ void test("an interface choice the app does not offer is refused", () => {
   assert.equal(isChange({ motion: "none" }), false);
   assert.equal(isChange({ timeFormat: "h23" }), false);
   assert.equal(isChange({ sendKey: "shiftEnter" }), false);
+  assert.equal(isChange({ whileWorking: "later" }), false);
   assert.equal(isChange({ askBeforeArchive: "no" }), false);
 });

@@ -71,6 +71,7 @@ async function change(page: Page, say: Say): Promise<void> {
     ["motion.label", "motion.system"],
     ["timeFormat.label", "timeFormat.language"],
     ["sendKey.label", "sendKey.enter"],
+    ["whileWorking.label", "whileWorking.now"],
     ["askBefore.archive", "askBefore.ask"],
     ["askBefore.forget", "askBefore.ask"],
   ] as const)

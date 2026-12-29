@@ -24,6 +24,7 @@ import { isLockedFile } from "./locked-pdf.ts";
 import {
   COMPOSER_FIELD,
   enterInField,
+  intoTurn,
   needsMod,
   type OffWith,
   offReasonOf,
@@ -170,7 +171,7 @@ type PasteKey = ReturnType<typeof useDraftFiles>["onKeyDown"];
 
 interface WayOf {
   /** The turn at work takes the message as it is. */
-  readonly steers: boolean;
+  readonly takesIt: boolean;
   readonly working: boolean;
   readonly text: string;
   /** It asks a helper. */
@@ -179,17 +180,18 @@ interface WayOf {
 }
 
 /**
- * Which way the message `text` goes: into the turn at work with `steers`, unless the press asks to
- * queue it. A paste's shortcut hears each key first.
+ * Which way the message `text` goes: into the turn at work with `takesIt`, or to the queue, as the
+ * person chose in Settings, and the other way where the press asks for it. A paste's shortcut hears
+ * each key first.
  */
-function useWay({ steers, working, text, asks, goOn }: WayOf, pasteKey: PasteKey) {
-  const { sendKey } = use(ChoicesContext);
+function useWay({ takesIt, working, text, asks, goOn }: WayOf, pasteKey: PasteKey) {
+  const { sendKey, whileWorking } = use(ChoicesContext);
   // Each press on the button or a key says which way it asks for, before the form submits.
   const other = useRef(false);
   // A helper answers in this feed, so a message that asks one stays on this application.
   const goesOn = goOn !== undefined && !asks;
   return {
-    steersNow: () => steers && !other.current,
+    steersNow: () => takesIt && intoTurn(whileWorking, other.current),
     next: () => (other.current && !working ? goOn?.() : undefined),
     onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
       pasteKey?.(event);
@@ -202,7 +204,8 @@ function useWay({ steers, working, text, asks, goOn }: WayOf, pasteKey: PasteKey
       if (asked.does === "send") event.currentTarget.form?.requestSubmit();
     },
     button: {
-      steers,
+      steers: takesIt && intoTurn(whileWorking, false),
+      bothWays: takesIt,
       modSends: needsMod(sendKey, text),
       onOther: (asked: boolean) => (other.current = asked),
     },
@@ -352,8 +355,8 @@ export function Composer(props: ComposerProps) {
   const asks = model !== undefined;
   const words = useBoxWords(props, { draftKey: key, asks, box, takes });
   const submit = useComposerSend({ key, send: props.onSend, draft, change });
-  const steers = props.takesWords === true && !attached && namesOf(box) === 0;
-  const way = useWay({ steers, working, text, asks, goOn: props.goOn }, files.onKeyDown);
+  const takesIt = props.takesWords === true && !attached && namesOf(box) === 0;
+  const way = useWay({ takesIt, working, text, asks, goOn: props.goOn }, files.onKeyDown);
   const { ready, ...shows } = { ...sendingOf(props, { box, draft }), ...way.button };
   const { agentMenu, menus } = useMenus(props, { ...props, box, change, field, draftKey: key });
   const sendNow = () => {

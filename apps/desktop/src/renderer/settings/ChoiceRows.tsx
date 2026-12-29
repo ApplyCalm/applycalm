@@ -143,6 +143,32 @@ export function MessageRows({ state }: RowsProps) {
   );
 }
 
+/** What a message does while the agent works, with the keys that do the other for one message. */
+export function WhileWorkingRow({ state }: RowsProps) {
+  const { t } = useTranslation();
+  const { sendKey, whileWorking } = choicesOf(state.settings);
+  const mod = onMac() ? "⌘" : t("frame.keyCtrl");
+  const keys = isolated(t("settings.sendKey.mod", { mod }));
+  const shifted = isolated(t("settings.sendKey.modShift", { mod }));
+  const says = {
+    enter: t("settings.whileWorking.description", { keys }),
+    modEnterForLines: t("settings.whileWorking.byLines", { one: keys, other: shifted }),
+    modEnter: t("settings.whileWorking.description", { keys: shifted }),
+  };
+  return (
+    <ChoiceRow<Choices["whileWorking"]>
+      label={t("settings.whileWorking.label")}
+      description={says[sendKey]}
+      value={whileWorking}
+      choices={[
+        { value: "now", label: t("settings.whileWorking.now") },
+        { value: "queue", label: t("settings.whileWorking.queue") },
+      ]}
+      onChange={(next) => state.choose({ whileWorking: next })}
+    />
+  );
+}
+
 /** What a screen reader hears of the open application by itself. */
 export function AnnouncementsRow({ state }: RowsProps) {
   const { t } = useTranslation();

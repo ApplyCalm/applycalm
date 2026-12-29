@@ -12,6 +12,8 @@ export const CONTRASTS = ["standard", "more"] as const;
 export const MOTIONS = ["system", "less"] as const;
 export const TIME_FORMATS = ["language", "12", "24"] as const;
 export const SEND_KEYS = ["enter", "modEnterForLines", "modEnter"] as const;
+/** What a message does while the agent works: go into its turn, or wait for the next one. */
+export const WHILE_WORKING = ["now", "queue"] as const;
 /** What a screen reader hears of the open application by itself, as T3 Code's setting. */
 export const ANNOUNCEMENTS = ["status", "messages", "everything"] as const;
 
@@ -22,6 +24,7 @@ export const choiceFields = {
   motion: Schema.optionalKey(Schema.Literals(MOTIONS)),
   timeFormat: Schema.optionalKey(Schema.Literals(TIME_FORMATS)),
   sendKey: Schema.optionalKey(Schema.Literals(SEND_KEYS)),
+  whileWorking: Schema.optionalKey(Schema.Literals(WHILE_WORKING)),
   announcements: Schema.optionalKey(Schema.Literals(ANNOUNCEMENTS)),
   askBeforeArchive: Schema.optionalKey(Schema.Boolean),
   askBeforeForget: Schema.optionalKey(Schema.Boolean),
@@ -51,6 +54,7 @@ export const DEFAULT_CHOICES: Choices = {
   motion: "system",
   timeFormat: "language",
   sendKey: "enter",
+  whileWorking: "now",
   announcements: "status",
   askBeforeArchive: true,
   askBeforeForget: true,
