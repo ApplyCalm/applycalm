@@ -44,13 +44,14 @@ void test("a button that opens no file field of its own gets no file", LIMIT, as
       "Choose a file": none(),
       "Upload a document": { ...none(), answer: { refused: "sensitive_field" } },
     },
+    // Its field takes no Word file, which no read shows, so the agent hears the types and tries again.
+    word: { ...none(), answer: { refused: "other_file_type", takes: ".pdf, application/rtf" } },
+    thenPdf: { answer: { acted: true }, got: ["pdf cv.pdf", "sent pdf"], pressed: 1, held: 0 },
     persons: { answer: { refused: "persons_tab" }, got: [], pressed: 1, held: 0 },
     later: { answer: { refused: "persons_tab" }, got: [], pressed: 1, held: 0 },
     away: unpressed({ handoff: "site_not_confirmed" }),
     bySocket: unpressed({ refused: "no_file_field" }),
   });
-  assert.deepEqual(
-    forms.requests.filter(({ method }) => method !== "GET"),
-    [],
-  );
+  const sent = forms.requests.filter(({ method }) => method !== "GET").map(({ path }) => path);
+  assert.deepEqual(sent, ["/file/pdf"]);
 });

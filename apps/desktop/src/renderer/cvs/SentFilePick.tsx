@@ -31,11 +31,11 @@ function Row({ value, name, children }: RowProps) {
 interface SentFilePickProps {
   /** The person's own file, by the name they gave it. */
   readonly file: { readonly name: string; readonly hasText: boolean };
-  /** Whether employers get that file, and not ApplyCalm's PDF. */
+  /** Whether employers get that file, and not the one ApplyCalm makes. */
   readonly own: boolean;
   readonly choose: (own: boolean) => void;
   readonly label: string;
-  /** What ApplyCalm's PDF is made of where the choice stands. */
+  /** What ApplyCalm's file is made of where the choice stands. */
   readonly madeNote: string;
   readonly disabled?: boolean;
 }
@@ -55,7 +55,7 @@ export function SentFilePick({ file, own, choose, label, madeNote, disabled }: S
         <Row value="own" name={t("sentFile.own")}>
           <bdi>{file.name}</bdi>
         </Row>
-        <Row value="made" name={t("sentFile.made")}>
+        <Row value="made" name={t("sentFile.either")}>
           {madeNote}
         </Row>
       </RadioGroup>

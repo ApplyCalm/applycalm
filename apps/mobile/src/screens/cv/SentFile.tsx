@@ -31,7 +31,7 @@ function MadeAlone(props: SentFileProps) {
     <Card title={t("cvs.sent")} {...note}>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
         <View>
-          <Words weight="strong">{t("sentFile.made")}</Words>
+          <Words weight="strong">{t("sentFile.either")}</Words>
           <Words size="small" tone="inkMuted">
             {t("job.cv.madeUnchanged")}
           </Words>
@@ -67,7 +67,7 @@ export function SentFile({ cv, now, off }: SentFileProps) {
             onChoose={() => choose(true)}
           />
           <Option
-            label={t("sentFile.made")}
+            label={t("sentFile.either")}
             note={t("job.cv.madeUnchanged")}
             chosen={!file.goes}
             disabled={off}

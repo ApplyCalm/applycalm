@@ -28,6 +28,23 @@ void test("the fill task names ApplyCalm's own files beside the person's CV, for
   const Files = Schema.Struct({ cv: Schema.String, otherCvs: Schema.Array(Schema.String) });
   const read = Schema.decodeUnknownSync(Schema.fromJsonString(Files));
   assert.deepEqual(read(task.slice(task.lastIndexOf("\n") + 1)), { cv, otherCvs });
-  assert.match(prompt, /\/accept line under that field/);
+  assert.match(
+    prompt,
+    /\/accept line under that field or the page's words leave out that file's type/,
+  );
+  // The page may refuse it for another reason, as its size.
+  assert.match(prompt, /or the page refuses that file, or ApplyCalm refuses it for its type/);
   assert.match(prompt, /attach the first file under otherCvs whose type it takes instead/);
+});
+
+void test("the fill task says why a Word copy goes before the PDF", () => {
+  const { prompt } = fillTurn({
+    job: JOB,
+    form: FORM,
+    cv: "resume.docx",
+    otherCvs: ["resume.pdf"],
+    answers: [],
+    ...NOTHING,
+  });
+  assert.match(prompt, /a Word copy of the CV, as many sites misread the letters in its PDF/);
 });

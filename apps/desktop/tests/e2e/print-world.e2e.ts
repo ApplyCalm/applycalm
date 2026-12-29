@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { cvDocx } from "@applycalm/resume-engine/docx";
 import { textOf } from "@applycalm/resume-engine/extract";
 import { linesOf } from "../../../../packages/resume-engine/tests/long-cvs.ts";
-import { needsWordCopy } from "../../src/main/word-copy.ts";
+import { needsWordCopy } from "@applycalm/core/approved-files";
 import { LIMIT } from "./app.ts";
 import { isPrintCvName } from "./print-cvs.ts";
 import { WORLD_CVS } from "./print-cvs-world.ts";

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { elementsOf } from "../src/elements.ts";
-import { typesByRef, typesIn, withTypes } from "../src/file-types.ts";
+import { typesByRef, typesIn, typesRefusing, withTypes } from "../src/file-types.ts";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -25,6 +25,31 @@ void test("a list the read cannot give whole is not given, since a part would re
   const many = Array.from({ length: 21 }, (_, at) => `.x${at}`);
   assert.equal(typesIn(many.join()), "");
   assert.equal(typesIn(many.slice(1).join()).split(", ").length, 20);
+});
+
+void test("a field that names its types refuses a file of another, and says which it takes", () => {
+  assert.equal(typesRefusing(".pdf", "/folder/resume.docx"), ".pdf");
+  assert.equal(
+    typesRefusing("application/pdf, application/msword", "resume.docx"),
+    "application/pdf, application/msword",
+  );
+  assert.equal(typesRefusing("application/pdf,image/bmp", "a.docx"), "application/pdf, image/bmp");
+  assert.equal(typesRefusing(".pdf,.doc", "resume"), ".pdf, .doc", "a file with no ending");
+  for (const [accept, path] of [
+    [".pdf,.docx", "resume.DOCX"],
+    [DOCX, "resume.docx"],
+    ["application/x-pdf", "resume.pdf"],
+    ["application/*", "resume.pdf"],
+    ["image/*", "photo.jpeg"],
+    [".jpg", "photo.jpeg"],
+    ["image/jpeg", "photo.jpg"],
+    // The field takes any file, or the read cannot tell what it takes.
+    [null, "resume.docx"],
+    [".pdf,*/*", "resume.docx"],
+    // ApplyCalm knows no kind for this ending, so the page decides.
+    ["application/zip", "slides.key"],
+  ] as const)
+    assert.equal(typesRefusing(accept, path), "", `${accept} ${path}`);
 });
 
 void test("a button that went while the page was read loses its types alone", async () => {

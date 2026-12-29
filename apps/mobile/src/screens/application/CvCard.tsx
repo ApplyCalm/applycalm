@@ -39,7 +39,7 @@ function Files({ open, off, changes, review }: ReviewProps) {
   if (original === undefined)
     return (
       <View style={{ padding: SPACE.l }}>
-        <Words weight="strong">{t("sentFile.made")}</Words>
+        <Words weight="strong">{t("sentFile.either")}</Words>
         <Words size="small" tone="inkMuted">
           {made}
         </Words>
@@ -61,7 +61,7 @@ function Files({ open, off, changes, review }: ReviewProps) {
         onChoose={() => choose(true)}
       />
       <Option
-        label={t("sentFile.made")}
+        label={t("sentFile.either")}
         note={made}
         chosen={!own}
         disabled={off}
