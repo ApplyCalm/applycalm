@@ -74,6 +74,7 @@ export const PAGES = {
   "typed-sends": { action: "/applications" },
   "covered-inside": {},
   "any-lists": { action: "/applications" },
+  "option-words": { action: "/applications" },
   "field-guard": { action: "/applications" },
   "field-words": { action: "/applications" },
   "id-parts": { action: "/applications" },

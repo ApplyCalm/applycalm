@@ -45,6 +45,7 @@ interface Asked {
   readonly boxes: unknown;
   readonly target: unknown;
   readonly words: string;
+  readonly whole: string;
 }
 
 interface ReaderOf {
@@ -155,15 +156,16 @@ function readerOnPage(
 
 function answerOnPage(
   _: unknown,
-  { before: { lists }, boxes, target, words, reader }: Asked & ReaderOf,
+  { before: { lists }, boxes, target, words, whole, reader }: Asked & ReaderOf,
 ): Answer {
   lists.again();
   const { call, state } = lists.kit;
   const all: unknown[] = Array.isArray(boxes) ? boxes : [];
   const shown = reader.read();
+  // A tip that closes changes what the option shows, and not what it holds.
+  const same = () => (lists.words(target) || lists.label(target)) === (whole || words);
   // No option is asked about before the list opens.
-  const there =
-    target !== null && lists.says(target) === words && call("Node", "isConnected", target) === true;
+  const there = target !== null && same() && call("Node", "isConnected", target) === true;
   const says = (name: string) => lists.attribute(target, name).toLowerCase() === "true";
   const several = all.some((box) => lists.attribute(box, "aria-multiselectable") === "true");
   const chosen = there && (says("aria-selected") || says("aria-checked"));
@@ -318,6 +320,8 @@ export interface Read {
   readonly boxes: JSHandle<unknown>;
   readonly target: ElementHandle | null;
   readonly words: string;
+  /** Every word the option holds, also one its page hides. */
+  readonly whole: string;
 }
 
 /** The lists of `element` now, as its page may draw one anew after a press. */
@@ -335,6 +339,16 @@ async function boxesNow(
   }
 }
 
+/** What `target`, an option, is known by to the agent, and every word it holds. */
+export const saidOf = (
+  target: ElementHandle,
+  before: JSHandle<Before>,
+): Promise<{ readonly words: string; readonly whole: string }> =>
+  target.evaluate(
+    (one, { lists }) => ({ words: lists.says(one), whole: lists.words(one) }),
+    before,
+  );
+
 /** What `element` shows as its answer now. */
 export async function answerNow(element: ElementHandle, asked: Read): Promise<Answer> {
   const boxes = await boxesNow(element, asked);
@@ -351,7 +365,7 @@ export async function answerNow(element: ElementHandle, asked: Read): Promise<An
 export async function showsNow(element: ElementHandle, before: JSHandle<Before>): Promise<Answer> {
   const boxes = await before.evaluateHandle((): unknown[] => []);
   try {
-    return await answerNow(element, { before, boxes, target: null, words: "" });
+    return await answerNow(element, { before, boxes, target: null, words: "", whole: "" });
   } finally {
     await boxes.dispose();
   }
@@ -370,19 +384,31 @@ type Kept = {
     readonly press: (by: Press) => Promise<boolean>;
   };
 
-/** Waits until the field shows the pick, and says what it shows when it never does. */
+/** A pick the field shows, with the words that proved it and those of the options beside it. */
+export interface Picked extends Reads {
+  readonly asked: Read;
+  readonly proof: { readonly words: string; readonly others: readonly string[] };
+}
+
+/**
+ * Waits until the field shows the pick, and says what it shows when it never does. A field may show
+ * words its option hides, as "Bachelor of Science" for one cut short.
+ */
 export async function keptPick(
   element: ElementHandle,
   asked: Read,
   { was, offered, press, ...state }: Kept,
-): Promise<{ readonly kept: boolean; readonly now: Answer }> {
+): Promise<{ readonly picked?: Picked; readonly now: Answer }> {
+  const { words, whole } = asked;
+  const others = offered.filter((one) => one !== words);
   const pressed = Date.now();
   let deadline = pressed + KEEP_MS;
   let tried = false;
   for (;;) {
     const now = await answerNow(element, asked);
-    if (showsPick(asked.words, { was, now }, offered)) return { kept: true, now };
-    if (Date.now() >= deadline || personsNow(state)) return { kept: false, now };
+    const by = [words, whole].find((one) => showsPick(one, { was, now }, others));
+    if (by !== undefined) return { picked: { asked, was, now, proof: { words: by, others } }, now };
+    if (Date.now() >= deadline || personsNow(state)) return { now };
     // A page that still asks its site for something heard the click.
     const quiet =
       Date.now() >= pressed + HEARS_MS && pressSettled(state.page, Date.now(), HEARS_MS);

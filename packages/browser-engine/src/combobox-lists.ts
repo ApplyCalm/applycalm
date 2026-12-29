@@ -3,10 +3,11 @@
 // browser's prototypes and which says when the page kept something back. A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle, JSHandle } from "playwright-core";
+import { type Look, type OptionWords, optionWordsOnPage } from "./option-words.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
 /** What the page functions of a list share. Each reads nothing once the page kept a part back. */
-export interface Lists {
+export interface Lists extends OptionWords {
   readonly kit: Kit;
   /** Starts a new count of reads, as one list is read many times while it loads. */
   readonly again: () => void;
@@ -21,17 +22,32 @@ export interface Lists {
   readonly named: (node: unknown, id: string) => unknown;
   readonly drawn: (element: unknown) => boolean;
   readonly visible: (element: unknown) => boolean;
-  readonly words: (element: unknown) => string;
-  /** The words of an option, or its label when it shows none. */
-  readonly says: (option: unknown) => string;
   /** The options of a box, or the items of one whose parts say no role. */
   readonly options: (box: unknown) => unknown[];
 }
 
 /** The part of `Lists` that walks the page. */
-type Walk = Omit<Lists, "visible" | "words" | "says" | "options">;
+type Walk = Omit<Lists, "visible" | "options" | keyof OptionWords> & {
+  readonly look: (element: unknown) => Look;
+};
 
-function walkOnPage(_: unknown, kit: Kit): Walk {
+/** Reads what the page's styles say of an element, as one that shows nothing where they can't be. */
+function lookOnPage(_: unknown, { call }: Kit): Walk["look"] {
+  return (element) => {
+    const none = { laid: false, seen: false };
+    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
+    if (typeof computed !== "function" || call("Node", "nodeType", element) !== 1) return none;
+    const style: unknown = Reflect.apply(computed, globalThis, [element]);
+    if (typeof style !== "object" || style === null) return none;
+    const hidden = ["hidden", "collapse"].includes(String(Reflect.get(style, "visibility")));
+    return { laid: Reflect.get(style, "display") !== "none", seen: !hidden };
+  };
+}
+
+function walkOnPage(
+  _: unknown,
+  { kit, look }: { readonly kit: Kit; readonly look: Walk["look"] },
+): Walk {
   const { call, listOf, charge, state } = kit;
   const isElement = (node: unknown) => call("Node", "nodeType", node) === 1;
   const attribute = (element: unknown, name: string): string => {
@@ -42,14 +58,6 @@ function walkOnPage(_: unknown, kit: Kit): Walk {
     const root = call("Node", "getRootNode", node);
     const whole = call("Node", "getRootNode", node, { composed: true });
     return root === whole ? null : call("ShadowRoot", "host", root);
-  };
-  const drawn = (element: unknown): boolean => {
-    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
-    if (typeof computed !== "function" || !isElement(element)) return false;
-    const style: unknown = Reflect.apply(computed, globalThis, [element]);
-    if (typeof style !== "object" || style === null) return false;
-    const hidden = ["hidden", "collapse"].includes(String(Reflect.get(style, "visibility")));
-    return !hidden && Reflect.get(style, "display") !== "none";
   };
   const roots = (node: unknown): unknown[] => {
     const each: unknown[] = [];
@@ -86,22 +94,22 @@ function walkOnPage(_: unknown, kit: Kit): Walk {
           return call(kind, "getElementById", root, id);
         })
         .find((found) => found !== null && found !== undefined),
-    drawn,
+    look,
+    drawn: (element) => {
+      const { laid, seen } = look(element);
+      return laid && seen;
+    },
   };
 }
 
-function listsOnPage(_: unknown, walk: Walk): Lists {
+function listsOnPage(
+  _: unknown,
+  { walk, words }: { readonly walk: Walk; readonly words: OptionWords },
+): Lists {
   const { kit, attribute, roles, inside, drawn } = walk;
   const { call } = kit;
   const tag = (node: unknown) => String(call("Node", "nodeName", node)).toUpperCase();
   const isElement = (node: unknown) => call("Node", "nodeType", node) === 1;
-  const spoken = (node: unknown): string => {
-    const text = call("Node", "nodeValue", node);
-    if (typeof text === "string") return call("Node", "nodeType", node) === 3 ? text : "";
-    if (!isElement(node) || ["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT"].includes(tag(node)))
-      return "";
-    return inside(node).map(spoken).join("");
-  };
   const withRole = (node: unknown): unknown[] =>
     inside(node)
       .filter(isElement)
@@ -128,16 +136,14 @@ function listsOnPage(_: unknown, walk: Walk): Lists {
         const said = roles(child).some((role) => !["none", "presentation", "img"].includes(role));
         return said || hasRole(child);
       });
-  const words = (element: unknown) => spoken(element).replace(/\s+/g, " ").trim();
   return {
     ...walk,
+    ...words,
     visible: (element) => {
       const box = drawn(element) ? call("Element", "getBoundingClientRect", element) : null;
       if (typeof box !== "object" || box === null) return false;
       return Number(Reflect.get(box, "width")) > 0 && Number(Reflect.get(box, "height")) > 0;
     },
-    words,
-    says: (option) => words(option) || attribute(option, "aria-label").replace(/\s+/g, " ").trim(),
     options: (box) => {
       if (roles(box).includes("listbox")) return withRole(box);
       return roles(box).length > 0 || hasRole(box) ? [] : items(box);
@@ -148,8 +154,10 @@ function listsOnPage(_: unknown, walk: Walk): Lists {
 /** The reader of lists for the page that holds `element`, which its caller disposes. */
 export async function listsFor(element: ElementHandle): Promise<JSHandle<Lists>> {
   const kit = await element.evaluateHandle(kitOnPage);
-  const walk = await element.evaluateHandle(walkOnPage, kit);
-  const lists = await element.evaluateHandle(listsOnPage, walk);
-  await Promise.all([kit.dispose(), walk.dispose()]);
+  const look = await element.evaluateHandle(lookOnPage, kit);
+  const walk = await element.evaluateHandle(walkOnPage, { kit, look });
+  const words = await element.evaluateHandle(optionWordsOnPage, walk);
+  const lists = await element.evaluateHandle(listsOnPage, { walk, words });
+  await Promise.all([kit, look, walk, words].map((one) => one.dispose()));
   return lists;
 }
