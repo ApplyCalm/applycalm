@@ -9,7 +9,13 @@ import {
   ImportSaveSchema,
 } from "../../../src/shared/import-review.ts";
 import type { ImportState } from "../../../src/shared/import-state.ts";
-import { droppedFile, filesOf, readSave, viewOf } from "../../../src/renderer/cv-import/live.ts";
+import {
+  agentsEnd,
+  droppedFile,
+  filesOf,
+  readSave,
+  viewOf,
+} from "../../../src/renderer/cv-import/live.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROWS: readonly CvFileRow[] = [
@@ -323,9 +329,28 @@ void test("an entry the person did not touch never holds Save up, whatever its s
   const read = readSave(review, startedWith(review, {}));
   assert.ok("input" in read);
   assert.deepEqual([read.input.keep, read.input.edits], [["help"], undefined]);
-  // Once a part of it is changed, all of it is sent.
+  // Once a part of it is changed, all of it is sent, with its skills as they were found.
   const changed = readSave(review, startedWith(review, { [FIELD.entryText("help")]: "Wrote." }));
-  assert.ok("problems" in changed && changed.problems[FIELD.entrySkills("help")]);
+  assert.ok("input" in changed);
+  assert.deepEqual(changed.input.edits?.[0]?.skills, skills);
+  // Skills the person writes are parted at each comma, and there are too many of those.
+  const typed = `${skills.join(", ")}, maps`;
+  const written = readSave(review, startedWith(review, { [FIELD.entrySkills("help")]: typed }));
+  assert.ok("problems" in written && written.problems[FIELD.entrySkills("help")]);
+});
+
+void test("a skill with a comma stays one when another part of its entry is edited", () => {
+  const [group] = REVIEW.groups;
+  assert.ok(group);
+  const skills = ["Maps,\ncharts", "SQL"];
+  const entry = { id: "help", type: "project", title: "Help pages", files: [] } as const;
+  const review = { ...REVIEW, groups: [{ ...group, entries: [{ ...entry, text: "", skills }] }] };
+  const sent = (edits: Readonly<Record<string, string>>) => {
+    const read = readSave(review, startedWith(review, edits));
+    return "input" in read ? read.input.edits?.[0]?.skills : read.problems;
+  };
+  assert.deepEqual(sent({ [FIELD.entryName("help")]: "Help centre" }), skills);
+  assert.deepEqual(sent({ [FIELD.entrySkills("help")]: "Maps, charts" }), ["Maps", "charts"]);
 });
 
 void test("an end nobody wrote is the agent's, now, or a year read as the job form reads one", () => {
@@ -360,4 +385,21 @@ void test("an end nobody wrote is the agent's, now, or a year read as the job fo
   assert.deepEqual(saved({ [end]: "other" }), { [year]: "year" });
   assert.deepEqual(saved({ [end]: "other", [year]: "23" }), { [year]: "year" });
   assert.deepEqual(saved({ [end]: "other", [year]: "2019" }), { [year]: "toBeforeFrom" });
+
+  // The agent's own end is held to the same rule as one the person writes, so an early one is no choice.
+  const offered = (askedEnd: string) => agentsEnd({ ...job, askedEnd });
+  assert.deepEqual(["2020", "2021-02", "2021", "2021-03"].map(offered), [
+    undefined,
+    undefined,
+    "2021",
+    "2021-03",
+  ]);
+  // A review saved before that rule may hold the choice, which nothing on the screen shows any more.
+  const early: ImportReview = {
+    ...review,
+    groups: [{ ...group, entries: [{ ...job, askedEnd: "2020" }] }],
+  };
+  assert.deepEqual(readSave(early, startedWith(early, { [end]: "ended" })), {
+    problems: { [end]: "required" },
+  });
 });

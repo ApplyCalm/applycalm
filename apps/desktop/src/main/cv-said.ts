@@ -13,7 +13,7 @@ import { plain, saysEmail, saysPhone, standsWhole } from "./cv-plain.ts";
 interface Said {
   /** The text itself. */
   readonly words: string;
-  /** The jobs an answer can add to. Their names and dates count as said too. */
+  /** The jobs an answer can add to. Their dates, and names as a title or employer, count as said. */
   readonly jobs: readonly Pick<ProposedEntry, "org" | "title" | "startDate" | "endDate">[];
 }
 
@@ -28,15 +28,52 @@ const markedIn = (part: string): string[] =>
     .map((word) => word.replaceAll(/^[^\p{L}\p{N}\p{Sc}+#.]+|[^\p{L}\p{N}\p{Sc}+#%]+$/gu, ""))
     .filter((word) => MARKED.test(word));
 
+const MARKS = new RegExp(
+  [
+    // C++, C# and C++11, 500+, and then +50% and #1.
+    /(?<=\p{L})[+#]+(?!\p{L})/u,
+    /(?<=\p{N})[+#]+(?![\p{L}\p{N}])/u,
+    /(?<![\p{L}\p{N}+#])[+#]+(?=\d)/u,
+    // 1.5 and 1,500, 40% and $20.
+    /(?<=\d)[.,](?=\d)/u,
+    /(?<=\d)[%\p{Sc}]/u,
+    /\p{Sc}(?=\d)/u,
+    // .NET, also after the Arabic for "and", "in" or "for", but not the full stop of " .Trained".
+    /(?:(?<![\p{L}\p{N}.])|(?<=(?<!\p{L})[وبل]))\.(?=\p{L}{1,4}(?!\p{L}))/u,
+  ]
+    .map(({ source }) => source)
+    .join("|"),
+  "gu",
+);
+const NAMES: Readonly<Record<string, string>> = { "+": "plus", "#": "sharp", ".": "dot" };
+/** `mark` as a number in Mongolian digits, so no number of a CV can look the same. */
+const inDigits = (mark: string): string =>
+  String(mark.codePointAt(0))
+    .padStart(5, "0")
+    .replaceAll(/\d/g, (digit) => String.fromCodePoint(0x1810 + Number(digit)));
+
+/**
+ * `text` with those marks in digits beside a digit, and in letters beside a letter. `says` compares
+ * letters and digits alone, and ends no word between two of a kind, so "C" is not found in "C++".
+ */
+const withMarks = (text: string): string =>
+  text.replaceAll(MARKS, (marks: string, at: number) => {
+    const [before, after] = [text.charAt(at - 1), text.charAt(at + marks.length)];
+    const ofWord = /\p{L}/u.test(before) || !/\d/.test(before + after);
+    return marks.replaceAll(/./gu, (mark) => (ofWord ? (NAMES[mark] ?? "") : inDigits(mark)));
+  });
+
 /** Tells what the text says, and notes each part it doesn't. */
 function reader({ words: text, jobs }: Said, language: string) {
   const words = plain(text);
+  const marked = withMarks(words);
   const known = jobs.flatMap(({ org, title }) => [org, title]);
   const unsaid: string[] = [];
   const openEnds: Record<string, string> = {};
   const isSaid = (part: string) =>
-    (says(words, plain(part)) && markedIn(part).every((word) => standsWhole(words, word))) ||
-    known.some((name) => same(name) === same(part));
+    says(marked, withMarks(plain(part))) &&
+    markedIn(part).every((word) => standsWhole(words, word));
+  const isKnown = (part: string) => known.some((name) => same(name) === same(part));
   const notes = (part: string, said: boolean): boolean => {
     if (!said) unsaid.push(part.trim());
     return said;
@@ -46,6 +83,8 @@ function reader({ words: text, jobs }: Said, language: string) {
     unsaid,
     openEnds,
     holds: (part: string) => part.trim() === "" || notes(part, isSaid(part)),
+    /** A title or an employer, which an answer about a job the person has need not repeat. */
+    names: (part: string) => part.trim() === "" || notes(part, isSaid(part) || isKnown(part)),
     email: (value: string) => notes(value, saysEmail(words, value)),
     phone: (value: string) => notes(value, saysPhone(words, value)),
     start: (given: string | null) => {
@@ -69,12 +108,12 @@ type Reader = ReturnType<typeof reader>;
 /** The entry as the text says it, or nothing without its name or, for a job, its employer. */
 function entrySaid(
   entry: ProposedEntry,
-  { holds, start, end }: Reader,
+  { holds, names, start, end }: Reader,
   { jobs }: Said,
 ): ProposedEntry[] {
   const { id, title, org, bullets, skills } = entry;
-  if (!holds(title) || title.trim() === "") return [];
-  const atOrg = holds(org);
+  if (!names(title) || title.trim() === "") return [];
+  const atOrg = names(org);
   if (!atOrg && entry.type === "role") return [];
   // The agent was told that job's dates to copy, so they are none of its own.
   const own = jobs.filter((job) => same(job.org) === same(org) && same(job.title) === same(title));
@@ -99,7 +138,7 @@ function cvSaid(cv: ProposedCv, { holds, ...reads }: Reader): ProposedCv {
   const { fullName, email, phone, location } = cv.contact;
   return {
     ...cv,
-    title: holds(cv.title) ? cv.title : "",
+    title: reads.names(cv.title) ? cv.title : "",
     summary: holds(cv.summary) ? cv.summary : "",
     contact: {
       fullName: fact(fullName),

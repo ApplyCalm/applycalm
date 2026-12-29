@@ -1057,6 +1057,9 @@ The numbers from 1164 to 1169 are left for other branches.
 1208. Leave a text field with a `<datalist>` to the checks of a drawn list also where only a part around it says that it has one, as `role="combobox"` with `aria-owns` does. `inList` tells it.
 1209. Say that the tab is the person's when they take it while ApplyCalm looks at a list before it opens. The agent hears `only_suggests` or `no_such_option` then, and `persons_tab` only at its next act.
 1210. Judge the native list of a label also where the drawn one stands in a shadow root inside that label. `retargetsOnPage` (`control.ts`) stops at the shadow root, so the native list's own marks, such as `autocomplete="bday-year"`, are not read there. It was so before pull request #578.
-1211. Hold the delete of an application back while an export copies the workspace, as a change of a CV's own file already waits for the copy of the database and the CV files. Its rows are in the copied database by then and its folder can be gone, so a restore counts the files it sent as missing.
-1212. Hold the delete of an application back while an export copies the workspace, as a CV's own file already waits. Its rows are in the copied database by then and its folder can be gone, so a restore counts the files it sent as missing.
+1211. Done.
+1212. Done.
 1213. When a found job changes its title, take the addresses of other sites that were merged into it for the old title apart again. They stay with it now, so a job that another site still lists under the old title does not show. Seen by reading, not reproduced.
+1214. Let the review of a CV built with the agent mend a job's start and end where the text writes them another way. It asks about an end nobody wrote, and shows the other dates without a way to change them.
+1215. Read the year of a month's name in a range such as "2020, March - 2021, June", where the comma gives March the later year. A range such as "2001-05 to 2003-08" also still proves the end years 2005 and 2008.
+1216. Take "C++17" in a CV's text as a proof of the skill "C++". It is left out and named as left out now.

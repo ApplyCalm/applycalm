@@ -42,6 +42,10 @@ export const ReviewEntrySchema = Schema.Struct({
 });
 export type ReviewEntry = typeof ReviewEntrySchema.Type;
 
+/** Whether `end` is before the start of `entry`, as far as both are written: 2021 is not before 2021-03. */
+export const endsEarly = ({ from }: Pick<ReviewEntry, "from">, end: string): boolean =>
+  from != null && end < from.slice(0, end.length);
+
 /** One job and the new entries under it, or an organisation's entries that sit under no job. */
 export const ReviewGroupSchema = Schema.Struct({
   org: Schema.String,

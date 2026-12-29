@@ -124,8 +124,9 @@ async function saysWhenItEnded({ page, say, language, picture }: Way) {
   });
   assert.ok(inSight, "Save leads to the question it waits for");
   await picture("end-asked");
-  // Neither the agent's year nor "now" may be true, so the person can write their own.
-  await asked.getByRole("radio", { name: say("import.given.endOther") }).click();
+  // The agent's year is before the start, so it is no choice, and the person can write their own.
+  assert.equal(await asked.getByRole("radio").count(), 2);
+  await asked.getByRole("radio", { name: say("import.given.endOtherAlone") }).click();
   const year = asked.getByLabel(say("import.given.endYear"));
   await year.fill("2019");
   await button(page, say("import.given.save")).click();
@@ -167,7 +168,7 @@ for (const language of ["en", "ar"] as const)
       scriptTurns(userData, [
         { calls: [], waits: true },
         { calls: [] },
-        pageTurnOf(language, host, { endDate: "2024", phone: true }),
+        pageTurnOf(language, host, { endDate: "2019", phone: true }),
         { calls: [{ name: "ac_cv_ask", arguments: { questions: [] } }] },
       ]);
       const settings = { language, appearance: LOOK[language], setup: "cvs" } as const;

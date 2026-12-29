@@ -8,7 +8,7 @@ In work:
 
 - A slider whose number the agent types, as a text field, in place of a key press for each step. A cookie notice that keeps the keyboard then stops it no more, as on the saved form of Teamtailor. Branch `fix/slider-number`. Next: the council, then the merge.
 
-- The findings of the code audit of 29 December, one pull request for each group of bugs. #579 is merged: files of packs and CVs that no longer matched what the app says of them. Branch `fix/audit-jobs-saves`: a retry with an older answer, a closed posting that becomes Applied, and found jobs that are lost. Next: the merge. After it come the dates and words of a CV read from a page.
+- The findings of the code audit of 29 December, one pull request for each group of bugs. #579 and #583 are merged: files of packs and CVs that no longer matched what the app says of them, answers that went out in an older draft, and found jobs that were lost. Branch `fix/audit-cv-facts`: the dates and words of a CV read from a page or from answers. Next: the merge. After it comes what a site's answer to a form says.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -45,6 +45,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 An export no longer lacks the file of a CV that is removed or gets another file while it runs. Those steps wait until the copy is made (code audit P01, Next 548).
 - 2026-12-29 A pack or an email draft whose file cannot take its place is not kept as ready any more, and the agent can try again (code audit P02).
 - 2026-12-29 The agent sets a slider by typing its number. On the saved Teamtailor form a cookie notice kept the focus, so the arrow keys never reached the slider. It now fills 10 of 10 required fields. A number the slider cannot show is refused with the numbers it takes, before the page is touched. Branch `fix/slider-number`.
+- 2026-12-29 A CV built with the agent keeps only what the text says where it says it: C++ no longer proves C, a job's name proves no skill, and a date in numbers keeps its own year. An end year before the start is no choice any more, and a skill with a comma stays one when its entry is edited (code audit P09 to P15).
 - 2026-12-29 A drawn list stays the person's also where its label holds two native ones, where its options stand in the label of another list, and where the native one was found private before (`redrawn-lists`).
 - 2026-12-29 A list that a page draws over its native one is left to the person also where only the native one's own name says that it is private. A native list in a part of the page that can be written in no longer keeps ApplyCalm from reading the page. The key that opens a list goes to no field inside a button (`redrawn-lists`).
 - 2026-12-29 The space that opens a drawn list is sent to its field, never to a button or to what took the focus, and a list that loads its options as it opens still loads. A drawn list over a native one that asks for the person's own stays theirs.
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 An upload presses a button only when each word of its name is one the lists know for giving a file, so "Upload CV and finish" stays the person's. A field for a photo alone gets no CV, and an upload stops at once when the person takes the tab after the press. The council found all three (Next 1199 is new).
 - 2026-12-29 The agent attaches a CV by a button that only takes a file, on any confirmed site and in 40 languages, as the owner chose. Many pages make their file field only once such a button is pressed. ApplyCalm presses it as it presses Next, takes the field the page opens, has the guard judge it, and puts the file in. A button that also sends stays the person's. The saved German form fills 14 of 14 required fields, up from 13.
 - 2026-12-29 The whole release check passed in one run on this Mac: the Mac and Linux apps started, the Windows one was packed and not opened, and all 259 end-to-end files passed
-- 2026-12-29 The council's second look at the box that changed its text: tags and a named format count, an optional box holds nothing up, and a box has five seconds to answer

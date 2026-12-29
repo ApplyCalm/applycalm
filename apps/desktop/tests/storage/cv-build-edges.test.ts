@@ -172,6 +172,23 @@ void test("the person names another year for an end the agent only thought", LIM
   assert.equal((await entriesIn(app))[0]?.endDate, "2023");
 });
 
+void test(
+  "an end the agent put before the start is refused, and another is taken",
+  LIMIT,
+  async () => {
+    const app = await appIn(newFolder(), {
+      turns: [[propose(SITE, { entries: [{ ...ROLE, endDate: "2020" }] })]],
+    });
+    await readsPage(app);
+    await reviewOf(app);
+    const says = (end: string) => app.kept.save({ ...PAGE_SAVE, ends: [{ id: "orchard", end }] });
+    assert.equal((await says("ended")).kind, "refused", "it began in 2021");
+    assert.deepEqual(await entriesIn(app), []);
+    assert.equal((await says("2023")).kind, "saved");
+    assert.equal((await entriesIn(app))[0]?.endDate, "2023");
+  },
+);
+
 void test("a new job shows with a tick, and one that is off is not saved", LIMIT, async () => {
   const plain = { ...ROLE, bullets: [] };
   const helped = {

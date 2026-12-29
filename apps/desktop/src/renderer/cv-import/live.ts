@@ -8,13 +8,20 @@ import {
 } from "../../shared/import.ts";
 import { FIELD, startingFields } from "../../shared/import-fields.ts";
 import {
+  endsEarly,
   IMPORT_MAX,
   type ImportReview,
   type ImportSave,
   type ReviewEntry,
 } from "../../shared/import-review.ts";
 import type { ImportState } from "../../shared/import-state.ts";
-import { type Fields, isYear, latinDigits, linesOf, skillsOf } from "@applycalm/core/profile-forms";
+import {
+  type Fields,
+  isYear,
+  latinDigits,
+  linesOf,
+  skillsKept,
+} from "@applycalm/core/profile-forms";
 import type { ImportFile, ImportView } from "./view.ts";
 
 const KINDS = { pdf: "PDF", docx: "DOCX" } as const;
@@ -139,22 +146,22 @@ function editedIn(review: ImportReview, get: Fields, kept: readonly ReviewEntry[
 
 /** Each entry in the person's words. */
 const editsOf = (entries: readonly ReviewEntry[], get: Fields): Edit[] =>
-  entries.map(({ id }) => {
+  entries.map(({ id, skills: found }) => {
     const title = get(FIELD.entryName(id)).trim();
     const bullets = linesOf(get(FIELD.entryText(id)));
-    return { id, title, bullets, skills: skillsOf(get(FIELD.entrySkills(id))) };
+    return { id, title, bullets, skills: skillsKept(get(FIELD.entrySkills(id)), found) };
   });
 
 type Checked = readonly [field: string, problem: FieldProblem | undefined];
 
 /** Each field of the edited `entries`, as the others go as the agent found them. A new job's own lines take the job's title, not a name. */
 const entryChecks = (entries: readonly ReviewEntry[], get: Fields): Checked[] =>
-  entries.flatMap(({ id, type }): Checked[] => {
+  entries.flatMap(({ id, type, skills: found }): Checked[] => {
     const [name, text, skills] = [FIELD.entryName(id), FIELD.entryText(id), FIELD.entrySkills(id)];
     return [
       [name, type === "role" ? undefined : nameProblem(get(name).trim(), IMPORT_MAX.title)],
       [text, linesProblem(linesOf(get(text)))],
-      [skills, skillsProblem(skillsOf(get(skills)))],
+      [skills, skillsProblem(skillsKept(get(skills), found))],
     ];
   });
 
@@ -167,20 +174,25 @@ const endsAsked = (review: ImportReview, keep: readonly ReviewEntry[]): ReviewEn
       .filter((entry) => keep.includes(entry) || (entry.type === "role" && holds));
   });
 
+/** The end the agent gave `entry` where the text writes none, unless it is before the start. */
+export const agentsEnd = (entry: ReviewEntry): string | undefined =>
+  entry.askedEnd === undefined || endsEarly(entry, entry.askedEnd) ? undefined : entry.askedEnd;
+
 /** The end the person gives `entry`: "ended", "now", or the year they wrote. Empty before they chose. */
-export function endOf({ id }: ReviewEntry, get: Fields): string {
-  const chosen = get(FIELD.entryEnd(id));
-  return chosen === "other" ? latinDigits(get(FIELD.entryEndYear(id)).trim()) : chosen;
+export function endOf(entry: ReviewEntry, get: Fields): string {
+  const chosen = get(FIELD.entryEnd(entry.id));
+  if (chosen === "other") return latinDigits(get(FIELD.entryEndYear(entry.id)).trim());
+  // A review saved earlier may hold the agent's end where it is no choice any more.
+  return chosen === "ended" && agentsEnd(entry) === undefined ? "" : chosen;
 }
 
 /** What is wrong with the end of `entry` now, by the field the person mends it in. */
 export function endCheck(entry: ReviewEntry, get: Fields): Checked {
-  const { id, from } = entry;
-  if (get(FIELD.entryEnd(id)) !== "other")
-    return [FIELD.entryEnd(id), endOf(entry, get) === "" ? "required" : undefined];
-  const year = endOf(entry, get);
-  const early = from != null && year < from.slice(0, 4);
-  return [FIELD.entryEndYear(id), !isYear(year) ? "year" : early ? "toBeforeFrom" : undefined];
+  const end = endOf(entry, get);
+  if (get(FIELD.entryEnd(entry.id)) !== "other")
+    return [FIELD.entryEnd(entry.id), end === "" ? "required" : undefined];
+  const early = isYear(end) && endsEarly(entry, end);
+  return [FIELD.entryEndYear(entry.id), !isYear(end) ? "year" : early ? "toBeforeFrom" : undefined];
 }
 
 /** What Save sends from the review's fields, or what it cannot take, by its field. */

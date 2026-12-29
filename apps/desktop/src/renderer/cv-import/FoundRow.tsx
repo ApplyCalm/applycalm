@@ -2,7 +2,7 @@ import { Check, Files, FileText, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReviewEntry } from "../../shared/import-review.ts";
-import { type Fields, linesOf, skillsOf } from "@applycalm/core/profile-forms";
+import { type Fields, linesOf, skillsKept } from "@applycalm/core/profile-forms";
 import {
   Button,
   CheckboxField,
@@ -14,7 +14,7 @@ import {
 } from "@applycalm/ui";
 import { FIELD } from "../../shared/import-fields.ts";
 import { EntryDates } from "./EntryDates.tsx";
-import { endCheck, type ProblemsByField } from "./live.ts";
+import { agentsEnd, endCheck, type ProblemsByField } from "./live.ts";
 import { useProblemWords } from "./problem-words.ts";
 import { listed, monthYear, year } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
@@ -83,7 +83,7 @@ function EntryFacts({ entry, fields, given }: EntryFactsProps) {
         <ContentText className="text-small text-ink-muted">{text}</ContentText>
       )}
       <ul className="flex flex-wrap gap-1">
-        {skillsOf(fields(FIELD.entrySkills(entry.id))).map((skill, at) => (
+        {skillsKept(fields(FIELD.entrySkills(entry.id)), entry.skills).map((skill, at) => (
           // A person may write one skill twice, so its place keeps each key apart.
           <li
             key={`${at} ${skill}`}
@@ -109,7 +109,8 @@ function EndAsked({ entry, problems, fields, change }: EndAskedProps) {
   const [name, yearName] = [FIELD.entryEnd(id), FIELD.entryEndYear(id)];
   // What Save found wrong goes as soon as the person has mended it.
   const [, wrong] = endCheck(entry, fields);
-  const date = monthYear(askedEnd, locale);
+  const agents = agentsEnd(entry);
+  const given = agents && t("import.given.endGiven", { date: monthYear(agents, locale) });
   return (
     <div data-part="end-asked" className="flex flex-col items-start gap-2 py-1">
       <ChoiceGroup
@@ -117,8 +118,12 @@ function EndAsked({ entry, problems, fields, change }: EndAskedProps) {
         value={fields(name) === "" ? null : fields(name)}
         onChange={(value) => change(name, value)}
         choices={[
-          { value: "ended", label: t("import.given.endGiven", { date }) },
-          { value: "other", label: t("import.given.endOther") },
+          ...(given === undefined ? [] : [{ value: "ended", label: given }]),
+          {
+            value: "other",
+            label:
+              given === undefined ? t("import.given.endOtherAlone") : t("import.given.endOther"),
+          },
           { value: "now", label: t("import.given.endNow") },
         ]}
       />
