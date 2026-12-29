@@ -34,7 +34,7 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 - **Pickers.** A picker often reads as "Start typing...", and its question is the text above it. `select` searches in it. Use few words, such as the city alone, and take the option from the refusal when there is one.
 - **School.** Leave this picker for the person and name it in your handoff summary. Ashby runs each school's name, country and website together, so ApplyCalm cannot match one.
 - **Dates.** A date field takes typed text. Read the page again to check what it kept.
-- **Screening questions.** Call `ac_qa_lookup` first. For any required question without a saved answer, call `ac_ask_user` with a draft grounded in the profile.
+- **Screening questions.** Answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Leave an optional one empty.
 - **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 
 ## Always hand over when
@@ -47,7 +47,7 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 ## Before handing over for submission
 
 1. The approved CV file is attached.
-2. Every required field is filled and no validation error is showing.
+2. Every required field is filled, apart from the ones left to the person, and no validation error is showing.
 3. The form is scrolled so the final submit button is visible.
 4. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check.
 

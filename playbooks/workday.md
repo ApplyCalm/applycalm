@@ -22,12 +22,12 @@ Workday asks for an account before its form shows. The form then has steps, name
 ## Reading the job description
 
 - The posting shows the full description, with an Apply button.
-- Apply opens a box with "Autofill with Resume", "Apply Manually" and "Use My Last Application". These presses are the person's. Hand over with `ac_handoff(reason: "button_needs_human")` and say in the summary that "Apply Manually" shows every field empty for you to fill.
+- Apply opens a box with "Autofill with Resume", "Apply Manually" and "Use My Last Application". These presses are the person's. Hand over with `ac_handoff(reason: "button_needs_human")` and say in the summary that "Apply Manually" opens the form for you to fill.
 
 ## Form quirks
 
 - **Lists.** A button that says "Select One", or that shows an answer and the word "Required", opens a list. Use `select` on it, never `click`.
-- **How Did You Hear About Us.** This list can have two levels, such as "Job Board" and then the board's name. When `select` on a first name is refused with other options, those are the second level. Select one of them. When the list then offers its first options again, leave it to the person.
+- **How Did You Hear About Us.** This list can have two levels, such as "Job Board" and then the board's name. When the refusal says that your option opened a second list, the options it names are the second level. Select the true one there. When it says that the list has no such option, the ones it names are what the list offers now, which can be of both levels. When the list then offers its first options again, leave it to the person.
 - **Search fields.** School, skills and the country's phone code are fields you select in. The answer then shows beside the field, and the field itself reads empty. Do not fill it again.
 - **Country and phone code.** Both can come filled in with the employer's country. Check them against `ac_profile_get` before you go on.
 - **Jobs, schools and languages.** Each part starts empty, with an Add button. Press Add once for each entry you have, then read the page again. The button may then say "Add Another".

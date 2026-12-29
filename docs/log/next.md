@@ -1134,3 +1134,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1285. Give a job that could not be saved a line of its own beside the page, with a Try again. It now takes the place of the whole page (`LiveBrowser.tsx`).
 1286. Open the job of a start whose search is removed while it is on its way (`useStarter` in `NewWorkspace.tsx` leaves as its search changes).
 1287. Test the phone's timer at midnight and the Yes that waits for the computer, once the phone's tests can draw a screen.
+1288. Ask before a new fill when the person hands back a tab whose form may have been sent, as `handedBack` checks only that the tab waits for them.
+1289. Say one thing about optional equal opportunity questions in the playbooks: some bullets say to ask, while an optional field may stay empty.

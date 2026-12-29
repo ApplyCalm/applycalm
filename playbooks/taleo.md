@@ -45,7 +45,7 @@ Taleo asks for an account before its form shows. The person may also have to acc
 ## Before handing over for submission
 
 1. The page is the summary, with an Edit link beside each part and a Submit button in place of "Save and Continue". This is the last step.
-2. The summary shows the tailored CV and an answer for every required question, apart from the ones left to the person.
+2. The summary shows the approved CV and an answer for every required question, apart from the ones left to the person.
 3. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check.
 
 The agent does not click the final button. The user does.
