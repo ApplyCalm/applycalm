@@ -2,25 +2,38 @@
 // a read hides as it hides a field's value (values.ts). A change here is the owner's to read line by
 // line (AGENTS.md, rule 28).
 import { type ElementLine, elementLinesOf } from "./elements.ts";
-import { LIST_ROLES } from "./read-roles.ts";
-import { isAnswer } from "./unpicked.ts";
+import { GROUP_ROLES, LIST_ROLES } from "./read-roles.ts";
+import { isAnswerIn } from "./unpicked.ts";
+
+// What a list holds to choose or to press, whose name is a choice or tells what it does.
+const CHOICES: ReadonlySet<string> = new Set(
+  "checkbox gridcell link menuitem menuitemcheckbox menuitemradio radio row switch tab treeitem".split(
+    " ",
+  ),
+);
+
+/** A part inside a list whose name may be the answer picked in it. */
+export interface Inside extends ElementLine {
+  /** The place of the list's line. */
+  readonly list: number;
+}
 
 /**
- * The names in `tree` that may be an answer picked in the list around them, by the place of their
- * lines: those of what stands in a list and is no option of it, holds none and is not named as the
- * list is.
+ * The parts of `tree` whose names may be the answer picked in the combobox they stand in: those that
+ * are no option, no choice and no group, and stand in no button. A button may be a chip or only
+ * press something, which the page tells.
  */
-export function answersInside(tree: string): ReadonlyMap<number, string> {
-  const answers = new Map<number, string>();
+export function answersInside(tree: string): readonly Inside[] {
+  const answers: Inside[] = [];
   let around: readonly ElementLine[] = [];
   for (const element of elementLinesOf(tree)) {
-    const { index, depth, seen } = element;
+    const { depth, seen } = element;
     around = around.filter((outer) => outer.depth < depth);
-    // What holds an option groups them, as "Africa" does over its countries.
-    if (seen.role === "option") for (const outer of around) answers.delete(outer.index);
-    const list = around.findLast((outer) => LIST_ROLES.has(outer.seen.role))?.seen;
-    const inList = list !== undefined && list.role !== "option" && !LIST_ROLES.has(seen.role);
-    if (inList && seen.name !== list.name && isAnswer(seen.name)) answers.set(index, seen.name);
+    const list = around.findLast((outer) => LIST_ROLES.has(outer.seen.role));
+    const inButton = around.at(-1)?.seen.role === "button";
+    const isPart = ![LIST_ROLES, GROUP_ROLES, CHOICES].some((roles) => roles.has(seen.role));
+    if (list?.seen.role === "combobox" && isPart && !inButton && isAnswerIn(seen.name, list.seen))
+      answers.push({ ...element, list: list.index });
     around = [...around, element];
   }
   return answers;

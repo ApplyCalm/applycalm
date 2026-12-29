@@ -52,4 +52,7 @@ void test("a decimal is weighed as written, with no digit lost", () => {
   assert.deepEqual(on({ step: "1" }, "1.00000000000000001"), off(0, 100, 1));
   assert.deepEqual(on({ step: "any" }, "1.5"), { number: "1.5" });
   assert.deepEqual(on({ step: "ANY", max: "1e35" }, "-1"), off(0, 1e35));
+  // A browser takes a number too small for it for zero, and no step for one.
+  assert.deepEqual(on({ min: "1e-400", max: "10" }, "5"), { number: "5" });
+  assert.deepEqual(on({ max: "10", step: "1e-400" }, "0.5"), off(0, 10, 1));
 });

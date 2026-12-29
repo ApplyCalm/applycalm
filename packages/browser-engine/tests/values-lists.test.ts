@@ -232,52 +232,71 @@ void test("a field that takes a value around a choice of the person's is theirs 
   assert.match(hidden, /textbox "Notes" \[ref=e2\]: Plain/);
 });
 
-void test("a list of the person's whose answer is a name inside it is a field, and that name is hidden where it stands", () => {
+void test("a list whose answer may be a name inside it is a field, and that name is hidden where the page says it is one", () => {
   const tree = [
     '- group "Year of birth 1990" [ref=e1]:',
     "  - combobox [ref=e2]:",
     '    - textbox "1990" [ref=e3]',
-    "  - combobox [ref=e4]:",
-    '    - textbox "Select..." [ref=e5]',
+    '    - button "Remove 1990" [ref=e4]',
+    "  - combobox [ref=e5]:",
+    '    - textbox "Select..." [ref=e6]',
   ].join("\n");
   const fields = fieldsOf(tree);
   assert.deepEqual(
     fields.map(({ ref }) => ref),
     ["e2"],
   );
-  assert.equal(hiddenIn(tree, fields), tree.replaceAll("1990", "[hidden]"));
-  // The page says that the name is an input's, so it is what the list asks.
-  assert.equal(hiddenIn(tree, fields, new Map([["e2", new Set(["1990"])]])), tree);
+  assert.equal(
+    hiddenIn(tree, fields, new Map(), new Set([2])),
+    tree.replaceAll("1990", "[hidden]"),
+  );
+  // An input in a list is named by what it asks.
+  assert.equal(hiddenIn(tree, fields), tree);
 });
 
-void test("a list the page draws may be named by its answer whatever else it shows, and one with no ref is when the words beside it ask the person", () => {
+void test("a part named as its list is hides with the list's name and stays with its question", () => {
+  const tree = ['- combobox "May" [ref=e1]:', '  - img "May" [ref=e2]'].join("\n");
+  const [list] = fieldsOf(tree);
+  assert.ok(list !== undefined);
+  assert.equal(hiddenIn(tree, [list], new Map(), new Set([1])), tree);
+  assert.equal(
+    hiddenIn(tree, [{ ...list, named: true }], new Map(), new Set([1])),
+    ['- combobox "[hidden]" [ref=e1]:', '  - img "[hidden]" [ref=e2]', "  - text: [hidden]"].join(
+      "\n",
+    ),
+  );
+});
+
+void test("a list may be named by its answer beside another text, and one with no ref is when something else asks the person", () => {
   const tree = [
     "- text: Year of birth",
     '- combobox "1990" [ref=e1]:',
     '  - button "Clear" [ref=e2]: ×',
     "- text: Month of birth",
     '- combobox "May"',
+    '- group "Date of birth" [ref=e3]:',
+    '  - combobox "June"',
+    '  - combobox "Day"',
     "- text: Trade",
     '- combobox "Oak doors"',
+    '- combobox "Country" [ref=e4]:',
+    '  - option "Leeds" [selected]',
   ].join("\n");
   const fields = valueNamesOf(tree, new Set(), new Set());
   assert.deepEqual(
-    fields.map(({ ref, seen, drawn }) => [ref, seen.name, drawn]),
+    fields.map(({ ref, seen, shows }) => [ref, seen.name, shows]),
     [
       ["e1", "1990", true],
       [undefined, "May", undefined],
+      [undefined, "June", undefined],
     ],
   );
   assert.equal(
     hiddenIn(tree, fields),
-    [
-      "- text: Year of birth",
-      '- combobox "[hidden]" [ref=e1]:',
-      '  - button "[hidden]" [ref=e2]: [hidden]',
-      "- text: Month of birth",
-      '- combobox "[hidden]": [hidden]',
-      "- text: Trade",
-      '- combobox "Oak doors"',
-    ].join("\n"),
+    tree
+      .replace('"1990"', '"[hidden]"')
+      .replace("×", "[hidden]")
+      .replace('"May"', '"[hidden]": [hidden]')
+      .replace('"June"', '"[hidden]": [hidden]'),
   );
 });

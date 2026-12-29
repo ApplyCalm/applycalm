@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The read asks the page about each part of a drawn list before it hides its name. An empty list no longer reads as filled for its button or its prompt, and an answer shows no more where the list and a part of it have the same name, or where only a picture tells it. Found by the council.
 - 2026-12-29 What the person picks in a list drawn by select2, as their year of birth or their bank, stays out of the agent's read. Its answer is only a name, of a part inside the list or of the list itself, and the read hid none of these.
 - 2026-12-29 The guard judges a slider's number as the browser rounds it too, so no card number passes it on a slider of sixteen digits (CodeRabbit on #581).
 - 2026-12-29 The agent chooses in a list drawn by select2 or Chosen: one named by its own answer alone is found again by the words inside it, which the guard judges, and an option that shows nothing of a click for half a second gets the mouse's button. The saved French form `ernest-turc` fills 5 of 5 required fields (`mouse-lists`).
@@ -67,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 A name box as on an ID in a group named "Document number", and a text area beside "Nomor", stay the person's, and a very long text beside such a box no longer holds the app up. The last round of the council found these (Next 1202 is new).
 - 2026-12-29 A name box as on an ID that its placeholder names stays the person's where the words beside it ask for a number or anything but a name, and the agent's words "full name as on ID card" open no box that asks for a number. A stray space in the placeholder or a Latin "i" in a Cyrillic word no longer keeps the box from the agent. The council found these.
 - 2026-12-29 The agent fills a name box as on an ID, as "Nama Sesuai KTP", also where the placeholder is its only name, as the owner chose. It also fills one whose question it gave as "full name as on ID card", which the guard refused before. Such a box with a word such as "Passport" beside it is the person's now, as the spec says. The saved Indonesian form fills 13 of 15 required fields, up from 12.
-- 2026-12-29 An upload no longer presses a button that reads "Apply now" and is named "Upload CV" for screen readers only, and gives no CV where the button or the label of the field asks for a photo. Names such as "上传CV" work. The second round of the council found these (Next 1200 and 1201 are new).

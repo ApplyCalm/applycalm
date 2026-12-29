@@ -3,8 +3,7 @@
 // line by line (AGENTS.md, rule 28).
 import { Schema } from "effect";
 import type { ElementHandle, Page } from "playwright-core";
-import { answersInside } from "./answers-inside.ts";
-import { elementLinesOf } from "./elements.ts";
+import { answersInside, type Inside } from "./answers-inside.ts";
 import { onlyTheirs } from "./guard/act.ts";
 import type { Labelled } from "./labelled.ts";
 import { controlOfRef } from "./labelled-control.ts";
@@ -12,7 +11,7 @@ import { BATCH, withElement } from "./links.ts";
 import { captionsOf } from "./list-captions.ts";
 import { type Found, followMarks, mark, markCaption, overTheirs } from "./marks.ts";
 import { asName } from "./opens-list.ts";
-import { isAnswer } from "./unpicked.ts";
+import { isAnswerIn, isAskedApart, WORDS } from "./unpicked.ts";
 import {
   type Field,
   fieldsOf,
@@ -41,52 +40,98 @@ const readFrame = Schema.decodeUnknownSync(
   }),
 );
 const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
-const readHolds = Schema.decodeUnknownSync(
-  Schema.Struct({ holds: Schema.Boolean, shows: Schema.String }),
+const readShown = Schema.decodeUnknownSync(
+  Schema.Struct({ typed: Schema.optional(Schema.Boolean), shows: Schema.String }),
 );
-const readIsInput = Schema.decodeUnknownSync(Schema.Boolean);
 
-/** What a frame shows of the element a ref names, which may be no input. */
+/** What a frame shows of the element a ref names. A form's field named as a property hides its own. */
 interface ValueNode {
-  readonly nodeName: string;
-  readonly type?: string;
-  readonly value?: string;
-  readonly textContent: string | null;
+  readonly nodeName: unknown;
+  readonly type?: unknown;
+  readonly value?: unknown;
+  readonly innerText?: unknown;
 }
 
 /**
- * Whether the element `ref` names, that of `field`, is an input or a text area the person types in
- * that holds a value, or a list the page draws that is named by the answer it shows, or nothing when
- * it went. One `kept`, found theirs before, may be of any type, as a password field the page turned
- * into a button keeps the value typed in it.
+ * Whether the element `ref` names holds a value the person typed, when it is an input or a text
+ * area, and the words another element but a <select> shows. One `kept`, found theirs before, may be of any type, as a
+ * password field the page turned into a button keeps the value typed in it.
  */
-async function holdsValue(
-  tab: Page,
-  ref: string,
-  { field, kept }: { readonly field: Field; readonly kept: boolean },
-): Promise<boolean | undefined> {
-  const lookup = await withElement(tab, ref, (element) =>
-    element.evaluate(
-      (node: ValueNode, { untyped, anyType }: { untyped: string[]; anyType: boolean }) => {
-        const tag = node.nodeName.toUpperCase();
-        const isInput = ["INPUT", "TEXTAREA"].includes(tag);
-        const value = (node.value ?? "").replaceAll(/[\u200b\u00ad]/g, "").trim();
-        return {
-          holds: isInput && (anyType || !untyped.includes(node.type ?? "")) && value !== "",
-          // The options of a <select> are no answer.
-          shows: isInput || tag === "SELECT" ? "" : (node.textContent ?? ""),
-        };
-      },
-      { untyped: UNTYPED, anyType: kept },
+const shownBy = (tab: Page, ref: string, kept: boolean) =>
+  withElement(tab, ref, async (element) =>
+    readShown(
+      await element.evaluate(
+        (node: ValueNode, { untyped, anyType }: { untyped: string[]; anyType: boolean }) => {
+          const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
+          if (tag === "SELECT") return { typed: false, shows: "" };
+          if (!["INPUT", "TEXTAREA"].includes(tag))
+            return { shows: typeof node.innerText === "string" ? node.innerText : "" };
+          const value = typeof node.value === "string" ? node.value : "";
+          const isTyped = anyType || typeof node.type !== "string" || !untyped.includes(node.type);
+          const typed = isTyped && value.replaceAll(/[\u200b\u00ad]/g, "").trim() !== "";
+          return { typed, shows: "" };
+        },
+        { untyped: UNTYPED, anyType: kept },
+      ),
     ),
   );
+
+const spaceless = (text: string) => asName(text).replaceAll(/\s/g, "");
+
+/**
+ * Whether the name of `field` is its value: that of an input that holds one, or the answer of a list
+ * the page draws, by its words on the page or the names `inside` it. A name beside the question is
+ * the answer too, also in other words than the list shows. Nothing when its element went.
+ */
+async function namesValue(
+  tab: Page,
+  { field, inside }: { readonly field: Field; readonly inside: readonly Inside[] },
+  kept: boolean,
+): Promise<boolean | undefined> {
+  const { ref = "", seen, index } = field;
+  const lookup = await shownBy(tab, ref, kept);
   if (lookup.gone) return undefined;
-  const { holds, shows } = readHolds(lookup.value);
-  const { name, role } = field.seen;
-  // A name has a space between two blocks of the page, where their text has none.
-  const [said, own] = [shows, name].map((text) => asName(text).replaceAll(/\s/g, ""));
-  const isAnswered = LISTS.has(role) && isAnswer(name) && (said ?? "").includes(own ?? name);
-  return isAnswered || (holds && field.drawn !== true);
+  const { typed, shows } = lookup.value;
+  if (typed !== undefined) return typed && field.shows !== true;
+  if (!LISTS.has(seen.role) || !isAnswerIn(seen.name, seen)) return false;
+  if (seen.beside !== undefined && isAskedApart(seen)) return true;
+  if (inside.some((part) => part.list === index && part.seen.name === seen.name)) return true;
+  // The read leaves out only the text that is the name, unless the page changed since.
+  if (field.shows !== true) return WORDS.test(shows);
+  return spaceless(shows).includes(spaceless(seen.name));
+}
+
+/**
+ * `fields`, each once, and those that may be named by their value only where the page says they are,
+ * or nothing when one of them went.
+ */
+async function withNames(
+  tab: Page,
+  { fields, inside }: { readonly fields: readonly Field[]; readonly inside: readonly Inside[] },
+  found: Found,
+): Promise<Field[] | undefined> {
+  const settled = fields.filter((field) => field.named !== true);
+  const at = new Map(settled.map((field, place) => [field.index, place]));
+  const named = fields.filter((field) => field.named === true);
+  for (let start = 0; start < named.length; start += BATCH) {
+    const batch = named.slice(start, start + BATCH);
+    const answers = await Promise.all(
+      batch.map(async (field) => {
+        if (field.ref === undefined) return true;
+        const kept = found.theirs.get(field.ref) === keyOf(field.seen);
+        return namesValue(tab, { field, inside }, kept);
+      }),
+    );
+    if (answers.includes(undefined)) return undefined;
+    for (const field of batch.filter((_, each) => answers[each] === true)) {
+      // A list that also shows a value stands among the fields already.
+      const place = at.get(field.index);
+      const plain = place === undefined ? undefined : settled[place];
+      if (place === undefined || plain === undefined) settled.push(field);
+      else settled[place] = { ...plain, named: true };
+    }
+  }
+  return settled;
 }
 
 /**
@@ -99,12 +144,6 @@ async function isPersons(
   found: Found,
   shown: Labelled["seen"],
 ): Promise<boolean | "guard" | undefined> {
-  // A field the read may show named by its value is one only while its element holds a value.
-  if (field.named === true && field.ref !== undefined) {
-    const kept = found.theirs.get(field.ref) === keyOf(field.seen);
-    const holds = await holdsValue(tab, field.ref, { field, kept });
-    if (holds !== true) return holds;
-  }
   const read = fromRead(field, found.theirs);
   if (typeof read === "boolean") return read;
   const [ref, theirs] = [read.ask, read.theirs ?? false];
@@ -215,43 +254,27 @@ async function unchosenOf(
 }
 
 /**
- * `unchosen` with the names of the inputs inside each list of `theirs`, which say what a list asks
- * and never its answer, or nothing when one of them went.
+ * The places of those of `inside`, the parts of the person's lists, whose names are answers, or
+ * nothing when one of them went. A field in a list is named by what it asks, and a button that shows
+ * a sign alone by what it does.
  */
-async function withInputs(
-  tab: Page,
-  { tree, theirs }: { readonly tree: string; readonly theirs: readonly Field[] },
-  unchosen: ReadonlyMap<string, ReadonlySet<string>>,
-): Promise<ReadonlyMap<string, ReadonlySet<string>> | undefined> {
-  const answers = answersInside(tree);
-  const all = new Map(unchosen);
-  const lines = elementLinesOf(tree).filter(({ index }) => answers.has(index));
-  const asked = theirs.flatMap(({ index, end, ref: list, seen }) =>
-    list === undefined || !LISTS.has(seen.role)
-      ? []
-      : lines.flatMap(({ index: at, ref, seen: { name } }) =>
-          ref === undefined || at <= index || at >= end ? [] : [{ list, ref, name }],
-        ),
-  );
-  for (let start = 0; start < asked.length; start += BATCH) {
-    const batch = asked.slice(start, start + BATCH);
-    const lookups = await Promise.all(
-      batch.map(({ ref }) =>
-        withElement(tab, ref, (element) =>
-          element.evaluate(
-            (node: ValueNode, tags: string[]) => tags.includes(node.nodeName.toUpperCase()),
-            [...INPUTS],
-          ),
-        ),
-      ),
+async function answersOf(tab: Page, inside: readonly Inside[]): Promise<Set<number> | undefined> {
+  const answers = new Set<number>();
+  for (let start = 0; start < inside.length; start += BATCH) {
+    const batch = inside.slice(start, start + BATCH);
+    const isPicked = await Promise.all(
+      batch.map(async ({ ref, seen: { role } }) => {
+        if (ref === undefined) return role !== "button";
+        const lookup = await shownBy(tab, ref, false);
+        if (lookup.gone) return undefined;
+        const { typed, shows } = lookup.value;
+        return typed === undefined && (role !== "button" || WORDS.test(shows));
+      }),
     );
-    for (const [at, lookup] of lookups.entries()) {
-      if (lookup.gone) return undefined;
-      const { list = "", name = "" } = batch[at] ?? {};
-      if (readIsInput(lookup.value)) all.set(list, new Set([...(all.get(list) ?? []), name]));
-    }
+    if (isPicked.includes(undefined)) return undefined;
+    for (const { index } of batch.filter((_, at) => isPicked[at] === true)) answers.add(index);
   }
-  return all;
+  return answers;
 }
 
 /** Marks the button of each of `captions`, to know it by once its page renames it, or tells one went. */
@@ -287,11 +310,14 @@ export async function hideValues(
 ): Promise<string | undefined> {
   const page = await pageFieldsOf(tab);
   await followMarks(tab, shown, found);
-  const fields = [
+  const inside = answersInside(tree);
+  const may = [
     ...fieldsOf(tree),
     ...possibleInputsOf(tree, page.roles, found.theirs),
     ...valueNamesOf(tree, page.values, page.roles),
   ];
+  const fields = await withNames(tab, { fields: may, inside }, found);
+  if (fields === undefined) return undefined;
   const marked: Field[] = [];
   const guarded: Field[] = [];
   for (let start = 0; start < fields.length; start += BATCH) {
@@ -308,11 +334,16 @@ export async function hideValues(
   if (!(await keepCaptions(tab, captions, found))) return undefined;
   guarded.push(...captions);
   const theirs = [...withHolders(fields, marked), ...captions];
-  const chosen = await unchosenOf(tab, theirs);
-  const unchosen = chosen && (await withInputs(tab, { tree, theirs }, chosen));
+  const unchosen = await unchosenOf(tab, theirs);
   if (unchosen === undefined) return undefined;
+  const places = new Set(theirs.map(({ index }) => index));
+  const answers = await answersOf(
+    tab,
+    inside.filter(({ list }) => places.has(list)),
+  );
+  if (answers === undefined) return undefined;
   for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));
   for (const { ref, seen } of guarded) if (ref !== undefined) found.guarded.set(ref, keyOf(seen));
   for (const { ref, seen } of captions) if (ref !== undefined) found.captions.set(ref, keyOf(seen));
-  return hiddenIn(tree, theirs, unchosen);
+  return hiddenIn(tree, theirs, unchosen, answers);
 }
