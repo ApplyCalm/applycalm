@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gardener - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Gardener</h1>
+      <form method="post" action="/applications">
+        <!-- Its list says that it is open, and not the field. Any arrow key picks the next one. -->
+        <div class="field">
+          <span id="level-name">Level</span>
+          <div
+            id="level"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="level-name"
+            aria-owns="level-list"
+          >
+            Choose
+          </div>
+          <ul id="level-list" role="listbox" aria-expanded="false" hidden>
+            <li role="option">Choose</li>
+            <li role="option">School</li>
+            <li role="option">Diploma</li>
+          </ul>
+        </div>
+        <!-- Drawn anew in the label of a native list, and in the label of a box to tick. -->
+        <label class="field">
+          <span id="course-name">Course</span>
+          <span
+            id="course"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="course-name"
+            aria-owns="course-list"
+            >Choose</span
+          >
+          <span id="course-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">Pruning</span>
+            <span role="option">Grafting</span>
+          </span>
+          <select id="course-native" hidden></select>
+        </label>
+        <label class="field">
+          <span id="pledge-name">Pledge</span>
+          <span
+            id="pledge"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="pledge-name"
+            aria-owns="pledge-list"
+            >Choose</span
+          >
+          <span id="pledge-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">Water daily</span>
+            <span role="option">Weed daily</span>
+          </span>
+          <input id="agree" type="checkbox" aria-label="I agree" />
+        </label>
+        <!-- Only the page's own list says that it asks for a year of birth. -->
+        <label class="field">
+          <span id="year-name">Year</span>
+          <span
+            id="year"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="year-name"
+            aria-owns="year-list"
+            >Choose</span
+          >
+          <span id="year-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">1990</span>
+            <span role="option">1991</span>
+          </span>
+          <select autocomplete="bday-year" hidden></select>
+        </label>
+        <!-- Alt and the arrow open it, and it asks its site for its options then. -->
+        <div class="field">
+          <span id="soil-name">Soil</span>
+          <div id="soil" role="combobox" tabindex="0" aria-labelledby="soil-name">Choose</div>
+          <div id="soil-list" role="listbox" hidden></div>
+        </div>
+        <!-- Its text can be written in, and a space would stay in it. -->
+        <div class="field">
+          <span id="motto-name">Motto</span>
+          <div
+            id="motto"
+            role="combobox"
+            tabindex="0"
+            contenteditable="true"
+            aria-labelledby="motto-name"
+          ></div>
+        </div>
+        <button type="submit">Submit</button>
+      </form>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const kept = { typed: [], closed: {}, pressed: [] };
+
+      // Any arrow key picks the next option, and only the space opens the list.
+      for (const id of ["level", "course", "pledge", "year"]) {
+        const field = byId(id);
+        const list = byId(`${id}-list`);
+        // It fades for a moment as it closes, and still shows meanwhile.
+        let fading;
+        const open = (on) => {
+          clearTimeout(fading);
+          if (on) list.hidden = false;
+          else fading = setTimeout(() => (list.hidden = true), 300);
+          list.setAttribute("aria-expanded", String(on));
+        };
+        field.addEventListener("keydown", (event) => {
+          const { key } = event;
+          if (key === "ArrowDown") {
+            const all = [...list.children].map((one) => one.textContent);
+            const at = all.indexOf(field.textContent.trim());
+            field.textContent = all[Math.min(at + 1, all.length - 1)];
+          }
+          if (key === " ") {
+            event.preventDefault();
+            // A key of the keyboard goes to whatever has the focus by then.
+            if (event.isTrusted) kept.typed.push(id);
+            open(true);
+          }
+          if (key !== "Escape") return;
+          kept.closed[id] ??= field.textContent.trim();
+          open(false);
+        });
+        list.addEventListener("click", ({ target }) => {
+          field.textContent = target.textContent;
+          open(false);
+        });
+      }
+      for (const id of ["course-native", "agree"])
+        byId(id).addEventListener("click", () => kept.pressed.push(id));
+
+      byId("soil").addEventListener("keydown", ({ key, altKey }) => {
+        const list = byId("soil-list");
+        if (key === "Escape") list.hidden = true;
+        if (key !== "ArrowDown" || !altKey) return;
+        const draw = () => {
+          const option = document.createElement("div");
+          option.setAttribute("role", "option");
+          option.textContent = "Clay";
+          list.replaceChildren(option);
+          list.hidden = false;
+        };
+        fetch("/suggest", { method: "POST", body: "{}" }).then(draw, () => undefined);
+      });
+      byId("soil-list").addEventListener("click", ({ target }) => {
+        byId("soil").textContent = target.textContent;
+        byId("soil-list").hidden = true;
+      });
+
+      window.kept = () => ({
+        ...kept,
+        ...Object.fromEntries(
+          ["level", "course", "pledge", "year", "soil", "motto"].map((id) => [
+            id,
+            byId(id).textContent.trim(),
+          ]),
+        ),
+        agreed: byId("agree").checked,
+      });
+    </script>
+  </body>
+</html>

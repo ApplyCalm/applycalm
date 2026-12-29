@@ -112,6 +112,8 @@
           (linked ? list : (list.firstElementChild ?? list)).focus();
         };
         button.addEventListener("keydown", ({ key }) => {
+          // The space presses a button, also one the page draws.
+          if (key === " ") kept.touched.push(id);
           if (key === "ArrowDown") open();
         });
       }

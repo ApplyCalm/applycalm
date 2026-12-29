@@ -6,7 +6,7 @@
 
 In work:
 
-- A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`. Next: the council, then the merge.
+- A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`, pull request #578. The first look of the council is fixed. Next: its second look, then the merge.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The space that opens a drawn list goes to its field alone, never to a button or to what took the focus, and a list that loads its options as it opens still loads. A drawn list over a native one that asks for the person's own stays theirs.
 - 2026-12-29 The guard lets the agent choose in a drawn list that stands in the label of the page's own native list. The saved Arabic form ofoq fills all 8 required fields, up from 7.
 - 2026-12-29 Open a list whose field does not say whether it is open by the space, where the arrow key would pick an answer, and wait for a list that fades to be gone before the next choice.
 - 2026-12-29 Pass on nothing of what a page suggests in a text field, so nothing of it reaches the agent once the person has the tab, and leave a read-only field, or one with a list of its own, to the checks of a drawn list. The feed no longer says that the list has no such choice.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 GitHub runs no end-to-end test and builds no Mac or Linux installer any more, as the owner ordered. One workflow is left that somebody starts by hand before a release: it builds, installs and opens the Windows app, which a Mac cannot.
 - 2026-12-28 One command checks a release on this Mac, `bun run release:check`, as the owner no longer wants to wait for GitHub's machines. It packs the installers of all three systems, opens the Mac ones in the background with a data folder of their own and the Linux ones in a Docker container, and runs the guard release suite. The two workflows that needed a Mac at GitHub are gone. Its first run found a test of a folder dropped on the sidebar that took the application's count for its row.
 - 2026-12-28 The question about a tab beside another application's page has its end-to-end test again: a window in use stays there for a minute once its application was marked as applied (`profile-windows`).
-- 2026-12-28 The release run's test of a tab beside another application's page says what the app does since #557: an untouched window goes as the next application takes the tabs, and one the person typed in keeps them, until they move it to another profile (`profile-windows`).

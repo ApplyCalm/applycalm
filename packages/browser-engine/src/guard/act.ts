@@ -38,8 +38,8 @@ export interface Element {
    * fill on a label goes to its control, or cannot be followed on the page.
    */
   readonly actsElsewhere?: boolean;
-  /** Whether it stands in the label of a native list, and in no other (lists-label.ts). */
-  readonly onListsLabel?: boolean;
+  /** The native list in whose label it stands, when it stands in no other (lists-label.ts). */
+  readonly over?: Element;
   /** The words the page wrote for it and its groups, or `unread` when the page kept them back. */
   readonly written?: readonly string[] | "unread";
   /**
@@ -392,6 +392,8 @@ function fieldRefusal(
  */
 export function onlyTheirs(element: Element): boolean {
   if (element.persons === true || isPersonsField(element)) return true;
+  // The page copies what is picked here into the list it was drawn over.
+  if (element.over !== undefined && onlyTheirs(element.over)) return true;
   if (element.role === "button" && answerButton(element) && oddOnAnAnswer(element.name))
     return true;
   const { hidden, written } = element;
@@ -435,7 +437,7 @@ export const optionRefused = (words: readonly string[]): "bank_number" | undefin
  * none of which Playwright passes to the label's control.
  */
 const choosesOnLabel = (act: Act, element: Element): boolean =>
-  act.kind === "select" && element.role === "combobox" && element.onListsLabel === true;
+  act.kind === "select" && element.role === "combobox" && element.over !== undefined;
 
 function decideOnElement(
   act: Exclude<Act, { kind: "scroll" }>,

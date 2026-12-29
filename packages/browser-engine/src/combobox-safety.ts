@@ -174,7 +174,7 @@ export async function handlesAreSensitive(
 /**
  * Verifies an option is enabled, does not itself match an interactive control, and has no
  * interactive ancestor across open shadow roots (fail closed above 1000 steps). The label of a
- * native list counts as none (lists-label.ts).
+ * native list counts as none, as the click event an option gets presses no control (click.ts).
  */
 function isSafeOptionAncestors(node: unknown, ofList: boolean): boolean {
   const specs =
