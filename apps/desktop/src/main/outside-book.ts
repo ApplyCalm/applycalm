@@ -2,6 +2,7 @@
 // waits at a time, and nothing is made before the person's yes. A yes adds the job to their list
 // and starts nothing.
 import { listApplications } from "@applycalm/core/applications";
+import { whole } from "@applycalm/core/messages";
 import { addProposed, type ProposedJob } from "@applycalm/core/other-applications";
 import type { OutsideCalls, OutsideCame } from "@applycalm/harness-bridge/tools/outside";
 import { Effect } from "effect";
@@ -190,11 +191,13 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
     try {
       await this.#keep({ ...kept, yes: true });
       made = await this.#options.workspace(
-        Effect.gen(function* () {
-          const id = yield* addProposed(job, "outside");
-          const found = (yield* listApplications).find((application) => application.id === id);
-          return { application: id, createdAt: found?.createdAt ?? "" };
-        }),
+        whole(
+          Effect.gen(function* () {
+            const id = yield* addProposed(job, "outside");
+            const found = (yield* listApplications).find((application) => application.id === id);
+            return { application: id, createdAt: found?.createdAt ?? "" };
+          }),
+        ),
       );
     } catch (error) {
       this.#options.failed(error);

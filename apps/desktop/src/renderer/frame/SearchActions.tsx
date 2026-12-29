@@ -146,8 +146,8 @@ function RemoveDialog({
       onConfirm={(event) => {
         onClose(event);
         // An id can come back with another search, so a pick goes with its own.
-        dropPick(search.id);
-        void save(search.name, window.applycalm.removeSearch(search.id));
+        const removing = window.applycalm.removeSearch(search.id).then(() => dropPick(search.id));
+        void save(search.name, removing);
       }}
     >
       <p className="font-medium wrap-anywhere">

@@ -194,6 +194,43 @@ void test("a yes taken back while the address is looked up opens nothing", () =>
     assert.deepEqual(slow.moved, []);
   }));
 
+/** The person confirms another site for the form of `application`, which stands from then on. */
+async function toQuarry(workspace: Workspace, application: number, run: number) {
+  const domain = "apply.quarry.example";
+  const url = `https://${domain}/garden-planner`;
+  const evidence = "The form's own page.";
+  await workspace(proposeRoute(run, { kind: "employer_site", url, evidence }));
+  await workspace(askSite(run, domain));
+  const asked = (await workspace(waitingAsk(application)))?.ask.at ?? "";
+  await workspace(answerSite(application, { domain, asked, confirmed: true }));
+}
+
+void test("a form on another site by the time the lookup answers is not opened by the press", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run, confirm } = await onForm(workspace);
+    await confirm();
+    const slow = steps(async () => {
+      await toQuarry(workspace, application, run);
+      return onWeb();
+    });
+    assert.equal(await openForm(workspace, application, slow.with), "done");
+    assert.deepEqual(slow.moved, []);
+  }));
+
+void test("a yes taken back while an older site still has its own says so", () =>
+  withPhones(async ({ workspace }) => {
+    const { application, run, confirm } = await onForm(workspace);
+    await confirm();
+    await toQuarry(workspace, application, run);
+    const slow = steps(async () => {
+      for (const { id, domain } of await workspace(listConfirmedSites))
+        if (domain === "apply.quarry.example") await workspace(revokeConfirmedSite(id));
+      return onWeb();
+    });
+    assert.equal(await openForm(workspace, application, slow.with), "notConfirmed");
+    assert.deepEqual(slow.moved, []);
+  }));
+
 void test("a site taken back in Settings is asked about again, and the yes leaves the form as it was", () =>
   withPhones(async ({ workspace }) => {
     const { application, run, confirm } = await onForm(workspace);

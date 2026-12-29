@@ -133,8 +133,8 @@ interface OpenSteps {
 
 /**
  * Opens the form of `application` on the site the person confirmed. The agent wrote the address, so
- * it has to be on the public web, as for the agent's own moves. A press overtaken by a turn, or by
- * the person's way elsewhere, moves nothing.
+ * it has to be on the public web, as for the agent's own moves. A press overtaken by a turn, by
+ * another form or by the person's way elsewhere, moves nothing.
  */
 export async function openForm(
   workspace: Workspace,
@@ -150,7 +150,7 @@ export async function openForm(
   // Asked again after the lookup, as the person may have taken their yes back meanwhile, had the
   // agent fill in this very tab, or opened the page there and typed in it.
   const now = await standingSite(workspace, application);
-  if (now === undefined) return "notConfirmed";
-  if (!stands() || shows(now.form, now.sites)) return "done";
+  if (now === undefined || !onConfirmedSite(site.form, now.sites)) return "notConfirmed";
+  if (!stands() || now.form !== site.form || shows(now.form, now.sites)) return "done";
   return open && (await moves(address, site.form)) ? "done" : "failed";
 }

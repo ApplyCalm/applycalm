@@ -10,6 +10,7 @@ import { endWorkingRuns } from "../src/resume.ts";
 import { askSite, endRun, proposeRoute, startRun } from "../src/runs.ts";
 import { setSettled, settleInactive, wake } from "../src/settle.ts";
 import { listThreadStates, setPinned, setSnoozed } from "../src/threads.ts";
+import { joinLine, waitsInLine } from "../src/waiting-line.ts";
 import { atTime, iso, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
@@ -123,6 +124,14 @@ void test("one pinned, asleep, at work, waiting on the person or out of work is 
     await atTime(folder, NOW, asks);
     assert.deepEqual(await atTime(folder, later, settleInactive(WEEK)), []);
     assert.deepEqual(await atTime(folder, later + WEEK * DAY, settleInactive(WEEK)), [woken]);
+  }));
+
+void test("one whose Try again waits for its turn is left alone, whatever its last run says", () =>
+  inFolder(async (folder) => {
+    const id = await atTime(folder, NOW, stopped);
+    await atTime(folder, NOW + WEEK * DAY - 1, joinLine(id, { front: false }));
+    assert.deepEqual(await atTime(folder, NOW + WEEK * DAY, settleInactive(WEEK)), []);
+    assert.equal(await atTime(folder, NOW + WEEK * DAY, waitsInLine(id)), true);
   }));
 
 void test("a settled application does not go on by itself after a restart", () =>

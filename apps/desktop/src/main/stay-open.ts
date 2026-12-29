@@ -57,14 +57,18 @@ export function stayOpen(options: StayOptions): StayOpen {
   let bringBack: (() => void) | undefined;
   /** Asked again after each wait, as the person can quit or open the window meanwhile. */
   const now = () => state;
+  /** Counts the closes, as one called off can hear of the icon after the next has begun. */
+  let closes = 0;
   /** Quits. The quit may ask first and end in a no, so the next close starts afresh. */
   const leave = () => {
     state = "open";
     options.quit();
   };
   const putAway = async () => {
+    closes += 1;
+    const close = closes;
     const shows = await options.iconShows();
-    if (now() !== "closing") return;
+    if (now() !== "closing" || close !== closes) return;
     if (!shows || !options.needed()) {
       leave();
       return;
