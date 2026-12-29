@@ -250,7 +250,7 @@ function FavoriteStatus({
           className="mx-2 h-auto! min-h-8 px-1! text-start"
           onClick={() => {
             browser.browse("favorites");
-            favorites.save(retained);
+            favorites.change(() => retained);
           }}
         >
           {t("composer.removeMissing")}

@@ -30,6 +30,7 @@ export function NameRow({ account, onRename, disabled }: NameRowProps) {
           defaultValue={account.name}
           name="codex-account-name"
           onChange={setDraft}
+          maxLength={60}
           disabled={disabled}
         />
         <div className="flex flex-wrap items-center gap-2">

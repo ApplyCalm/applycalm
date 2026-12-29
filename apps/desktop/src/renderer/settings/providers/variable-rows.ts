@@ -190,6 +190,38 @@ export function kept(
 export const leftRow = (rows: readonly VariableRow[], id: string): readonly VariableRow[] =>
   rows.map((row) => (row.id === id && isSaved(row) ? { ...row, value: "" } : row));
 
+/** A row the person removed, whose variable may still be saved, and the place it had. */
+export interface Removed {
+  readonly row: VariableRow;
+  readonly place: number;
+}
+
+/** The row with `id` as it goes. */
+export const removed = (rows: readonly VariableRow[], id: string): readonly Removed[] =>
+  rows.flatMap((row, place) => (row.id === id ? [{ row, place }] : []));
+
+/** The removed rows a variable is still saved for, once `sent` is saved. */
+export const stillSaved = (gone: readonly Removed[], sent: readonly Sent[]): readonly Removed[] =>
+  gone.flatMap(({ row, place }) =>
+    kept([row], sent).flatMap((now) => (now.was === undefined ? [] : [{ row: now, place }])),
+  );
+
+/**
+ * `rows` with the removed ones back in their places, the one that went last first. Each comes back
+ * as it is saved, so what was typed in it and never saved stays gone, as does a locked value.
+ */
+export const putBack = (
+  rows: readonly VariableRow[],
+  gone: readonly Removed[],
+): readonly VariableRow[] =>
+  gone.reduceRight(
+    (now, { row: { id, was }, place }) =>
+      was === undefined || now.some((row) => row.id === id)
+        ? now
+        : now.toSpliced(place, 0, rowOf(was, id)),
+    rows,
+  );
+
 const shown = (variables: readonly { name: string; sensitive: boolean; value?: string }[]) =>
   JSON.stringify(
     variables.map(({ name, sensitive, value }) => [name, sensitive, sensitive ? null : value]),

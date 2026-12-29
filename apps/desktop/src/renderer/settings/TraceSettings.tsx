@@ -108,7 +108,12 @@ function useAddress(props: TraceSettingsProps, field: RefObject<HTMLInputElement
     return address;
   };
   /** Whether what is typed can be saved. Nothing typed can, as it ends the traces. */
-  const savable = () => typed === "" || usable() !== undefined;
+  const savable = () => {
+    if (typed !== "") return usable() !== undefined;
+    // A Test of the empty field may have found it no address.
+    setFault(false);
+    return true;
+  };
   return {
     saved,
     text,

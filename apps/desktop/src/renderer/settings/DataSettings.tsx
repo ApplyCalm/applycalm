@@ -1,4 +1,4 @@
-import { use, useState } from "react";
+import { use, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ApplyCalmBridge } from "../../shared/bridge.ts";
@@ -63,6 +63,27 @@ function ReportRow() {
   );
 }
 
+interface CopySaid {
+  readonly setTrouble: (trouble: Trouble | undefined) => void;
+  readonly setCopied: (copied: boolean) => void;
+}
+
+/** Copies the diagnostics. The last press alone says how it went, as two can end differently. */
+function useCopy({ copyDiagnostics }: DataActions, { setTrouble, setCopied }: CopySaid) {
+  const pressRef = useRef(0);
+  return async () => {
+    const mine = (pressRef.current += 1);
+    setTrouble(undefined);
+    setCopied(false);
+    try {
+      await copyDiagnostics();
+      if (mine === pressRef.current) setCopied(true);
+    } catch {
+      if (mine === pressRef.current) setTrouble("copy");
+    }
+  };
+}
+
 /** Settings' Your data: a copy of the workspace, and the diagnostics for a problem report. */
 export function DataSettings({ actions }: { readonly actions: DataActions }) {
   const { t } = useTranslation();
@@ -83,16 +104,7 @@ export function DataSettings({ actions }: { readonly actions: DataActions }) {
       setExporting(false);
     }
   };
-  const onCopy = async () => {
-    setTrouble(undefined);
-    setCopied(false);
-    try {
-      await actions.copyDiagnostics();
-      setCopied(true);
-    } catch {
-      setTrouble("copy");
-    }
-  };
+  const onCopy = useCopy(actions, { setTrouble, setCopied });
   return (
     <SettingsSection
       title={t("settings.data.title")}

@@ -1119,3 +1119,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1270. Say in the sidebar's person menu itself that a language or an appearance was not saved, and take the old error of a profile's name away as the person tries again.
 1271. Keep My profile, and the CVs after a template was saved, on show when only the read after it fails, and handle a failure of `useForget` in `CustomModelsRow.tsx`.
 1272. Close the last gaps of the helpers that end a started app in the end-to-end tests. `closed()` sends no SIGTERM when the browser cannot be closed, and does not wait after SIGKILL. `exitCodeOf` leaves its app to a test that ran past its time. `endAgain` stops at a lock whose program is gone. Some files wait for an event of the browser that nothing watches once the step before it fails.
+1273. Give Export and Copy diagnostics each its own word of failure (`DataSettings.tsx`), and take the old error of Add account away as the person tries again.
+1274. Look at `saveTool`, which can fail after it saved, and at `model-favorites.ts`, which puts an older list back when the browser's storage refuses a change.
+1275. Test the time of the Copy buttons under Outside agents (`ConnectRows.tsx`).
+1276. Take a saved secret away from a variable whose row was renamed to a name that can't be saved (`leftRow` in `variable-rows.ts`).

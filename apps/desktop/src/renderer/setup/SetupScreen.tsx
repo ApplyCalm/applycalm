@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { type Language, SETUP_STEPS, type SetupStep } from "../../shared/settings.ts";
 import { Button, ChoiceGroup, FOCUS, PageHeader } from "@applycalm/ui";
+import { useParts } from "../settings/parts.ts";
 import { count } from "../format.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
@@ -12,7 +13,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { AddCvs } from "./AddCvs.tsx";
 import { ChooseAi } from "./ChooseAi.tsx";
 import { Preferences } from "./Preferences.tsx";
-import { StepHeadingContext } from "./Step.tsx";
+import { StepHeadingContext, StepNoteContext } from "./Step.tsx";
 import { routeOf, stepAfter, stepIn } from "./steps.ts";
 import { Welcome } from "./Welcome.tsx";
 
@@ -92,7 +93,9 @@ function useStepFocus(step: SetupStep) {
  * The steps a new data folder opens on, and Settings opens again: what ApplyCalm does, an AI, the
  * person's CVs and their preferences (PRD, Journey A).
  */
-export function SetupScreen({ route, state }: SetupScreenProps) {
+export function SetupScreen({ route, state: saves }: SetupScreenProps) {
+  // Only what a step here could not save, and not what failed on a page before.
+  const state = useParts(saves)("setup");
   const { t } = useTranslation();
   const address = useContext(PageAddressContext);
   const step = stepIn(route);
@@ -111,6 +114,13 @@ export function SetupScreen({ route, state }: SetupScreenProps) {
     if (next === undefined) leave();
     else go(next);
   };
+  // The other two steps say it beside the choices they save.
+  const note =
+    state.saveFailed && (step === "welcome" || step === "cvs") ? (
+      <p role="alert" className="basis-full text-small text-danger">
+        {t("settings.saveFailed")}
+      </p>
+    ) : null;
   return (
     <AppFrame screen={route} current={undefined} state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -126,12 +136,14 @@ export function SetupScreen({ route, state }: SetupScreenProps) {
           <div className="mx-auto flex max-w-4xl items-start gap-10 px-6 py-6">
             <StepList current={step} onPick={go} />
             <StepHeadingContext value={heading}>
-              <div key={step} className="flex min-w-0 flex-1 flex-col gap-6">
-                {step === "welcome" ? <Welcome onNext={onNext} /> : null}
-                {step === "ai" ? <ChooseAi state={state} onNext={onNext} /> : null}
-                {step === "cvs" ? <AddCvs state={state} onNext={onNext} /> : null}
-                {step === "preferences" ? <Preferences state={state} onDone={onNext} /> : null}
-              </div>
+              <StepNoteContext value={note}>
+                <div key={step} className="flex min-w-0 flex-1 flex-col gap-6">
+                  {step === "welcome" ? <Welcome onNext={onNext} /> : null}
+                  {step === "ai" ? <ChooseAi state={state} onNext={onNext} /> : null}
+                  {step === "cvs" ? <AddCvs state={state} onNext={onNext} /> : null}
+                  {step === "preferences" ? <Preferences state={state} onDone={onNext} /> : null}
+                </div>
+              </StepNoteContext>
             </StepHeadingContext>
           </div>
         </div>

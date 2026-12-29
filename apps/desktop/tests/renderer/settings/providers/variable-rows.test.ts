@@ -11,9 +11,12 @@ import {
   kept,
   leftRow,
   newRow,
+  putBack,
+  removed,
   rowsOf,
   sameVariables,
   savedBy,
+  stillSaved,
   toSave,
   type VariableRow,
   waitsForValue,
@@ -359,3 +362,46 @@ for (const one of [...CASES, ...LOCKED_CASES])
       rows.map((_, index) => one.issues[index]),
     );
   });
+
+void test("variables whose removal was not kept are back in their places", () => {
+  const rows = rowsOf([PLAIN, LOCKED, { ...PLAIN, name: "THIRD" }]);
+  const ids = rows.map(({ id }) => id);
+  const first = removed(rows, ids[0] ?? "");
+  const second = removed(rows.slice(1), ids[1] ?? "");
+  assert.deepEqual(putBack(rows.slice(2), [...first, ...second]), rows);
+  assert.deepEqual(removed(rows, "none"), []);
+  const blank = newRow();
+  assert.deepEqual(stillSaved(removed([blank], blank.id), []), [], "nothing was saved for it");
+});
+
+void test("a locked value goes from its row as the row does, once it is saved", () => {
+  const [row] = rowsOf([LOCKED]);
+  assert.ok(row !== undefined);
+  const typed = changed(row, { value: "made-up-secret" });
+  const sent = toSave([typed]);
+  // Still on its way as the row goes, and saved after.
+  const [gone] = stillSaved(removed([typed], row.id), sent);
+  assert.deepEqual([gone?.row.value, gone?.row.savedAs], ["", LOCKED.name]);
+  // Saved while the focus was in the row, which kept it.
+  const inside = kept([typed], sent, row.id);
+  assert.equal(inside[0]?.value, "made-up-secret");
+  assert.deepEqual(putBack([], removed(inside, row.id)), [row]);
+  // Not under a name that can't be saved either, which the person gave it after.
+  const renamed = inside.map((one) => changed(one, { name: "BAD-NAME" }));
+  assert.deepEqual(putBack([], removed(renamed, row.id)), [row]);
+});
+
+void test("a removed row nothing was saved for stays gone, and none comes back twice", () => {
+  const typed = changed(newRow(), { name: "SAMPLE_KEY", value: "made-up-secret" });
+  assert.deepEqual(putBack([], removed([typed], typed.id)), []);
+  const rows = rowsOf([PLAIN]);
+  const gone = removed(rows, rows[0]?.id ?? "");
+  assert.deepEqual(putBack([], [...gone, ...gone]), rows);
+});
+
+void test("a later save without the variable takes it out, though its own removal failed", () => {
+  const rows = rowsOf([LOCKED, PLAIN]);
+  const gone = removed(rows, rows[0]?.id ?? "");
+  assert.equal(gone.length, 1);
+  assert.deepEqual(stillSaved(gone, toSave(rows.slice(1))), []);
+});

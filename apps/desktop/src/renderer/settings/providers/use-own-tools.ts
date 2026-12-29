@@ -29,9 +29,16 @@ export function useOwnTools(state: SettingsState, page: Page) {
   });
   const onResetCodex = () => {
     // The tool goes first, as a model starts every check again, which then finds it as it is.
-    if (Object.keys(setups.of("codex")).length > 0)
-      void setups.change({ provider: "codex", ...NOTHING_SET });
-    state.choose(CODEX_DEFAULTS);
+    const tool =
+      Object.keys(setups.of("codex")).length > 0
+        ? setups.change({ provider: "codex", ...NOTHING_SET })
+        : undefined;
+    // With the tool not reset, the model stays too, and so does the word that it was not saved.
+    void state.saveWith(async () =>
+      tool === undefined || (await tool) === "saved"
+        ? window.applycalm.changeSettings(CODEX_DEFAULTS)
+        : undefined,
+    );
   };
   return { setups, onResetCodex };
 }

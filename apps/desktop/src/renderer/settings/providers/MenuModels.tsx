@@ -191,17 +191,19 @@ function useRows({ entry, models, stays }: Pick<ListProps, "entry" | "models" | 
 function useSearched(rows: readonly Model[]) {
   const { t } = useTranslation();
   const [text, search] = useState("");
-  const wanted = text.trim().toLowerCase();
-  const field =
-    rows.length > SEARCHED_OVER ? (
-      <SearchField
-        label={t("settings.menuModels.search")}
-        placeholder={t("settings.menuModels.search")}
-        value={text}
-        onChange={search}
-        maxLength={200}
-      />
-    ) : null;
+  const long = rows.length > SEARCHED_OVER;
+  // A list that got shorter has no field any more, so what was typed there goes with it.
+  if (!long && text !== "") search("");
+  const wanted = long ? text.trim().toLowerCase() : "";
+  const field = long ? (
+    <SearchField
+      label={t("settings.menuModels.search")}
+      placeholder={t("settings.menuModels.search")}
+      value={text}
+      onChange={search}
+      maxLength={200}
+    />
+  ) : null;
   const found = rows.filter((model) => `${model.name}\n${model.id}`.toLowerCase().includes(wanted));
   return { field, found, searching: wanted !== "" };
 }

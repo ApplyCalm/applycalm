@@ -3,7 +3,12 @@ import type { SetupAdded } from "../../../shared/setup-calls.ts";
 
 /** Why an account was not added: what main says of its folder or its values, or a failed save. */
 export type AddRefusal = Exclude<SetupAdded["kind"], "added">;
-export type AddProblem = AddRefusal | "failed";
+/** What stands under the form, as nothing in its fields is wrong. */
+type FormProblem = "failed" | "noWindow";
+export type AddProblem = AddRefusal | FormProblem;
+
+export const isOfForm = (problem: AddProblem): problem is FormProblem =>
+  problem === "failed" || problem === "noWindow";
 
 /** The account's id once it is added, or what stopped it. */
 export type AddOutcome = { readonly added: string } | AddRefusal;
@@ -16,5 +21,6 @@ export function problemWords(t: TFunction, problem: AddProblem): string {
     inData: t("settings.providers.homeInData"),
     noEncryption: t("settings.providers.own.noEncryption"),
     failed: t("settings.providers.addFailed"),
+    noWindow: t("settings.providers.browseFailed"),
   }[problem];
 }

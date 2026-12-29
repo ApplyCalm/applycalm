@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, TextField } from "@applycalm/ui";
 import type { CodexAccountAdd } from "../../../shared/settings.ts";
-import { type AddOutcome, type AddProblem, problemWords } from "./add-problem.ts";
+import { type AddOutcome, type AddProblem, isOfForm, problemWords } from "./add-problem.ts";
 
 // A quiet button that is off looks sunken, so it does not read as one the person can press.
 const OFF = "disabled:bg-sunken disabled:text-ink-muted";
@@ -34,9 +34,12 @@ function useAddForm(props: AddAccountDialogProps) {
   // `picked` counts the folders Browse filled in, so the field shows each one.
   const [home, setHome] = useState({ text: "", picked: 0 });
   const [problem, setProblem] = useState<AddProblem>();
+  // Beside `problem`, as the folder in the field can be wrong too.
+  const [noWindow, setNoWindow] = useState(false);
   const [adding, setAdding] = useState(false);
   const add = async () => {
     setAdding(true);
+    setNoWindow(false);
     const named = home.text.trim();
     try {
       const outcome = await onAdd({ name: name.trim(), ...(named === "" ? {} : { home: named }) });
@@ -51,16 +54,26 @@ function useAddForm(props: AddAccountDialogProps) {
     }
   };
   const browse = async () => {
-    const path = await onBrowseHome();
+    setNoWindow(false);
+    let path;
+    try {
+      path = await onBrowseHome();
+    } catch (error: unknown) {
+      // The person sees that no window opened. The cause goes to the developer console.
+      console.error(error);
+      return setNoWindow(true);
+    }
     if (path === undefined) return;
-    setHome((current) => ({ text: path, picked: current.picked + 1 }));
+    const text = path;
     setProblem(undefined);
+    setHome((current) => ({ text, picked: current.picked + 1 }));
   };
   const typeHome = (typed: string) => {
     setHome((current) => ({ ...current, text: typed }));
     setProblem(undefined);
+    setNoWindow(false);
   };
-  return { name, setName, home, typeHome, problem, adding, add, browse };
+  return { name, setName, home, typeHome, problem, noWindow, adding, add, browse };
 }
 
 type Form = ReturnType<typeof useAddForm>;
@@ -69,6 +82,7 @@ type Form = ReturnType<typeof useAddForm>;
 function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
   const { t } = useTranslation();
   const { problem } = form;
+  const wrong = form.noWindow ? "noWindow" : problem;
   return (
     <form
       id={id}
@@ -84,6 +98,7 @@ function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
         defaultValue={form.name}
         name="codex-account-new-name"
         onChange={form.setName}
+        maxLength={60}
         disabled={form.adding}
       />
       <TextField
@@ -92,8 +107,9 @@ function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
         description={t("settings.providers.accountHomeHelp")}
         defaultValue={form.home.text}
         name="codex-account-home"
-        error={problem === undefined || problem === "failed" ? undefined : problemWords(t, problem)}
+        error={problem === undefined || isOfForm(problem) ? undefined : problemWords(t, problem)}
         onChange={form.typeHome}
+        maxLength={1024}
         disabled={form.adding}
       />
       <Button
@@ -105,9 +121,9 @@ function NameStep({ form, id }: { readonly form: Form; readonly id: string }) {
       >
         {t("settings.providers.browsePath")}
       </Button>
-      {problem === "failed" ? (
+      {wrong !== undefined && isOfForm(wrong) ? (
         <p role="alert" className="text-small text-danger">
-          {problemWords(t, problem)}
+          {problemWords(t, wrong)}
         </p>
       ) : null}
     </form>

@@ -1,6 +1,7 @@
 import { splitArguments } from "@applycalm/harness-bridge/typed";
 import type { TFunction } from "i18next";
 import { FolderOpen } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, DraftField } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
@@ -38,6 +39,7 @@ interface PlaceFieldProps extends ToolSetupProps {
 /** A file or folder the person types or picks. It is kept as they leave the field. */
 function PlaceField({ id, account, setups, disabled, field, ...words }: PlaceFieldProps) {
   const { t } = useTranslation();
+  const [unopened, setUnopened] = useState(false);
   const setup = { id, account };
   const browseName =
     field === "path"
@@ -46,12 +48,21 @@ function PlaceField({ id, account, setups, disabled, field, ...words }: PlaceFie
   const keep = async (place: string) =>
     (await setups.change({ ...namedSetup(setup), [field]: place.trim() })) === "saved";
   const onBrowse = async () => {
-    const picked = await setups.browse(field === "path" ? "file" : "folder");
+    setUnopened(false);
+    let picked;
+    try {
+      picked = await setups.browse(field === "path" ? "file" : "folder");
+    } catch (error: unknown) {
+      // The person sees that no window opened. The cause goes to the developer console.
+      console.error(error);
+      return setUnopened(true);
+    }
     if (picked !== undefined) await keep(picked);
   };
-  return (
+  const place = (
     <DraftField
       {...words}
+      onType={() => setUnopened(false)}
       name={`${id}-${field}`}
       value={setups.of(keyOfSetup(setup))[field] ?? ""}
       onCommit={keep}
@@ -69,6 +80,17 @@ function PlaceField({ id, account, setups, disabled, field, ...words }: PlaceFie
         </Button>
       }
     />
+  );
+  // No fault of what the field holds, which an Add would wait for.
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {place}
+      {unopened ? (
+        <p role="alert" className="text-small text-danger">
+          {t("settings.providers.browseFailed")}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
