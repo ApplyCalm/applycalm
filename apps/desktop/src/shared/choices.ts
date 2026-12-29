@@ -38,6 +38,8 @@ export const choiceFields = {
   floatTab: Schema.optionalKey(Schema.Boolean),
   /** When the work nobody waits for runs (ARCHITECTURE §6.5). */
   background: Schema.optionalKey(BackgroundChoice),
+  /** Whether ApplyCalm asks which version of each AI tool is the newest. */
+  toolVersions: Schema.optionalKey(Schema.Boolean),
   /** Where a developer's own collector takes traces (ARCHITECTURE §9). */
   traceAddress: Schema.optionalKey(TraceSetting),
 };
@@ -63,6 +65,7 @@ export const DEFAULT_CHOICES: Choices = {
   recordTab: false,
   floatTab: true,
   background: "balanced",
+  toolVersions: true,
   traceAddress: "",
 };
 

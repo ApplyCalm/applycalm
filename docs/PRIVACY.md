@@ -145,6 +145,8 @@ On Windows and Linux, the spell checker downloads its dictionary from Google. Go
 
 If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor's own install script, which downloads the tool.
 
+When you open Providers in Settings, ApplyCalm asks which version of each installed AI tool is the newest. The question goes to the place the tool was installed from: `registry.npmjs.org`, `releases.openai.com`, `downloads.claude.ai` or `formulae.brew.sh`. An answer holds for an hour. The request names the tool, and carries no cookies and nothing about you. The site sees your internet address, so it can tell that someone there has this tool. To stop it, turn off **Check for new versions of AI tools** under Background activity in Settings.
+
 ## Traces for developers
 
 ApplyCalm keeps and sends no traces until you save the address of an OpenTelemetry collector under **Settings**, then **Advanced**. From then on it sends them to that address and to no other. When the collector answers with another address, ApplyCalm does not go there. **Test** sends an empty trace to the address you typed, also before you save it. While an address is saved, ApplyCalm sends such an empty trace each time you open that page, to say whether the collector answers.

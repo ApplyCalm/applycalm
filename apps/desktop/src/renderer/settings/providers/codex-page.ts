@@ -100,6 +100,7 @@ export function codexPageProps(
     provider: overviewOf(readOf(props, "codex"), "codex"),
     codex: view,
     checking: checked === undefined || checked === "loading",
+    newer: props.newer?.get(key),
     setups: props.setups,
     savedModel: props.savedModel,
     savedEffort: props.savedEffort,

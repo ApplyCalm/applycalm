@@ -184,7 +184,7 @@ export const keysOn = (page: Page, name: string) =>
   shownWhen(page, ({ words }) => document.activeElement?.textContent === words, { words: name });
 
 /** Takes this computer's folders out of what the page shows, as a picture has none (rule 8). */
-async function withoutHome(page: Page): Promise<void> {
+export async function withoutHome(page: Page): Promise<void> {
   await page.evaluate((home) => {
     const made = (text: string) =>
       text.includes(home) ? `/Users/sample/bin/${text.split("/").at(-1)}` : text;

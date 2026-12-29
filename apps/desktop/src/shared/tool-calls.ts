@@ -1,6 +1,6 @@
 // The page's calls for what the person sets for a provider's own tool.
 import { Schema } from "effect";
-import type { ToolKey } from "./providers.ts";
+import { type ToolKey, ToolKeySchema } from "./providers.ts";
 import { SettingsSchema } from "./settings.ts";
 import type { ToolChange } from "./tool-setup.ts";
 
@@ -24,10 +24,23 @@ const ToolCheckSchema = Schema.Struct({
 export type ToolCheck = typeof ToolCheckSchema.Type;
 export const parseToolCheck = Schema.decodeUnknownSync(ToolCheckSchema);
 
+/** A tool as the page shows it, with the version its last check read. */
+export const ShownToolSchema = Schema.Struct({
+  tool: ToolKeySchema,
+  version: Schema.String.check(Schema.isMaxLength(100)),
+});
+export type ShownTool = typeof ShownToolSchema.Type;
+
+/** A newer version of a tool, and the command that updates it. */
+const NewerToolSchema = Schema.Struct({ version: Schema.String, command: Schema.String });
+export type NewerTool = typeof NewerToolSchema.Type;
+export const parseNewerTool = Schema.decodeUnknownSync(Schema.NullOr(NewerToolSchema));
+
 /** The IPC channels behind `ToolSetupBridge`. */
 export const TOOL_CHANNELS = {
   change: "settings:tool-change",
   check: "settings:tool-check",
+  newer: "settings:tool-newer",
 } as const;
 
 export interface ToolSetupBridge {
@@ -35,4 +48,6 @@ export interface ToolSetupBridge {
   readonly changeTool: (change: ToolChange) => Promise<ToolSaved>;
   /** Looks at what is saved for the setup of `key`. It starts nothing. */
   readonly checkTool: (key: ToolKey) => Promise<ToolCheck>;
+  /** Whether a newer version is out, asked of the registry the tool came from. Null when none is known. */
+  readonly newerTool: (shown: ShownTool) => Promise<NewerTool | null>;
 }
