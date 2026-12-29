@@ -13,9 +13,9 @@ import { waitingTailoring } from "@applycalm/core/tailor";
 import { askedTailoring } from "@applycalm/core/tailor-ask";
 import { Effect } from "effect";
 import { proposalOf } from "../shared/cv-ask.ts";
+import type { Status } from "../shared/applications.ts";
 import type { FeedEvent, JobView } from "../shared/job.ts";
 import { phoneHistory } from "./phone-history.ts";
-import { BEFORE_APPLYING } from "./phone-list.ts";
 import { onComputer } from "./phone-needs.ts";
 import { phoneRetry, type TabNow } from "./phone-retry.ts";
 import { phoneStep } from "./phone-step.ts";
@@ -171,18 +171,19 @@ function heldForms(
   });
 }
 
+const AT_WORK: ReadonlySet<Status> = new Set(["inProgress", "needsYou", "ready"]);
+
 /**
- * The form that may have arrived, until the application is applied or the agent hands one over. A
- * posting that closed settles all else that waits, and this question stays.
+ * The form that may have arrived, until the person says whether it did or the agent hands one over.
+ * A posting that closed settles all else that waits, and this question stays.
  */
 function maybeSent(
   events: readonly FeedEvent[],
   { status }: JobView["application"],
 ): Pick<PhoneJob, "maybeSent"> {
   const last = events.findLast(isOf("maybeSent", "handoff"));
-  return BEFORE_APPLYING.has(status) && last?.kind === "maybeSent"
-    ? { maybeSent: { site: last.site } }
-    : {};
+  if (!AT_WORK.has(status) || last?.kind !== "maybeSent" || last.notArrived === true) return {};
+  return { maybeSent: { site: last.site } };
 }
 
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {

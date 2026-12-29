@@ -96,7 +96,7 @@ export function stillWaits(press: Press, job: PhoneJob): boolean {
   if (name === "chooseCv" || name === "skipJob") return job.fit !== null;
   if (name === "tryJobAgain") return job.retry !== null;
   if (name === "startWaiting") return job.inLine === true;
-  if (name === "moveApplication") return job.waits === "ready";
+  if (name === "moveApplication") return job.waits === "ready" || job.maybeSent !== undefined;
   if (name === "stopJob")
     return "inLine" in input ? job.inLine === true : job.turn === input.turnId;
   if (name === "keepCvSwitches") return keepsOthers(job, input.dropped);
