@@ -1,22 +1,25 @@
 import { useTranslation } from "react-i18next";
 import type { ProviderId } from "../../../shared/providers.ts";
-import type { NewerAnswer, NewerTool } from "../../../shared/tool-calls.ts";
+import type { NewerTool } from "../../../shared/tool-calls.ts";
 import { isolated } from "../../format.ts";
 import { Code, useCopy } from "../outside/ConnectRows.tsx";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
+import type { NewerView } from "./use-newer-tools.ts";
 
 interface UpdateRowProps {
   readonly id: ProviderId;
   /** The version that runs now. */
   readonly version: string;
-  readonly newer: NewerAnswer | undefined;
+  readonly newer: NewerView | undefined;
 }
 
 /** That a newer version is out, and the command that brings it, as T3 Code's popover says it. */
 export function UpdateRow({ id, version, newer }: UpdateRowProps) {
   const { t } = useTranslation();
   if (newer === undefined) return null;
+  if (newer === "asking")
+    return <SettingsRow title={t("settings.providers.updateAsking")} part="update" />;
   if (newer !== "failed") return <Newer {...{ id, version, newer }} />;
   return (
     <SettingsRow
@@ -50,7 +53,9 @@ function Newer({ id, version, newer }: UpdateRowProps & { readonly newer: NewerT
       control={button}
       part="update"
     >
-      <Code part="update-command">{newer.command}</Code>
+      <Code part="update-command" command>
+        {newer.command}
+      </Code>
       {failed}
     </SettingsRow>
   );

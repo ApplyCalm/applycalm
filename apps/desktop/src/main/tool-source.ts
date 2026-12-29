@@ -88,25 +88,29 @@ const BREWED: Partial<Record<ProviderId, readonly string[]>> = {
 };
 
 interface Keg {
+  /** Its Homebrew, as a computer can have two. */
+  readonly brew: string;
   readonly name: string;
   readonly cask: boolean;
 }
 
 /** The Homebrew package that holds `real`, if one does. */
 function kegOf(real: string, platform: NodeJS.Platform): Keg | undefined {
-  const keg = platform === "win32" ? null : /\/(cellar|caskroom)\/([^/]+)\//i.exec(real);
+  const keg = platform === "win32" ? null : /^(.*?)\/(cellar|caskroom)\/([^/]+)\//i.exec(real);
   if (keg === null) return undefined;
-  return { name: keg[2] ?? "", cask: keg[1]?.toLowerCase() === "caskroom" };
+  const cask = keg[2]?.toLowerCase() === "caskroom";
+  return { brew: `${keg[1] ?? ""}/bin/brew`, name: keg[3] ?? "", cask };
 }
 
 /** Homebrew's own version, as it can take days to follow the vendor's. */
-function homebrew(id: ProviderId, { name, cask }: Keg): ToolSource | undefined {
-  if (BREWED[id]?.includes(name) !== true) return undefined;
+function homebrew(tool: Installed, { brew, name, cask }: Keg): ToolSource | undefined {
+  const own = word(brew, tool.platform);
+  if (own === undefined || BREWED[tool.id]?.includes(name) !== true) return undefined;
   const kind = cask ? "cask" : "formula";
   return {
     address: `https://formulae.brew.sh/api/${kind}/${encodeURIComponent(name)}.json`,
     read: cask ? readCask : readFormula,
-    command: () => `brew upgrade ${cask ? "--cask " : ""}${name}`,
+    command: () => `${own} upgrade ${cask ? "--cask " : ""}${name}`,
   };
 }
 
@@ -171,7 +175,7 @@ export function toolSource(tool: Installed): ToolSource | undefined {
   const real = tool.real.replaceAll("\\", "/");
   const keg = kegOf(real, tool.platform);
   // What Homebrew's Node installed belongs to npm.
-  if (keg !== undefined && !/^node(?:@|$)/.test(keg.name)) return homebrew(tool.id, keg);
+  if (keg !== undefined && !/^node(?:@|$)/.test(keg.name)) return homebrew(tool, keg);
   const own = vendors(tool, name);
   if (own !== undefined) return own;
   const manager = managerOf(real, name);

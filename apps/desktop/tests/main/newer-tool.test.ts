@@ -14,7 +14,7 @@ const answers = new Map<string, string>();
 const server = createServer((request, response) => {
   asked.push(request.url ?? "");
   const answer = answers.get(request.url ?? "");
-  response.writeHead(answer === undefined ? 404 : 200).end(answer);
+  response.writeHead(answer === undefined ? 503 : answer === "" ? 404 : 200).end(answer);
 });
 let standIn = "";
 
@@ -99,6 +99,18 @@ void test("the registry is asked once an hour, and again at once after it gave n
   now += 2;
   await newer(codex("0.1.0"));
   assert.deepEqual(asked, [CODEX, CODEX, CODEX]);
+});
+
+void test("a registry that names no release has answered, and is left alone for the hour", async () => {
+  const { services } = computer("no-release");
+  for (const answer of ['{"version":"0.181.0-alpha.1"}', '{"version":"latest"}', ""]) {
+    asked.length = 0;
+    answers.set(CODEX, answer);
+    const newer = newerTools(services, { standIn });
+    assert.equal(await newer(codex("0.180.0")), null, answer);
+    assert.equal(await newer(codex("0.180.0")), null, answer);
+    assert.deepEqual(asked, [CODEX], answer);
+  }
 });
 
 void test("nothing is asked with the choice off, or for a tool that is not there", async () => {

@@ -21,7 +21,7 @@ import {
   toolSource,
 } from "./tool-source.ts";
 
-// T3 Code's time for a version. No answer holds for none, as the page then offers to check again.
+// T3 Code's time for an answer. None holds for no time, as the page then offers to check again.
 const FOUND_MS = 60 * 60_000;
 // Codex's channel names each file of a release, in about 60,000 characters.
 const LONGEST_ANSWER = 1_000_000;
@@ -79,8 +79,12 @@ function realPath(path: string): string | undefined {
   }
 }
 
+/** The newest release, null where the registry names none, or that it gave no answer. */
+type Newest = string | null | typeof NO_ANSWER;
+const NO_ANSWER = Symbol("no answer");
+
 interface Answer {
-  readonly newest: Promise<string | undefined>;
+  readonly newest: Promise<Newest>;
   until: number;
 }
 
@@ -88,17 +92,18 @@ interface Answer {
 function registries({ standIn, now = Date.now }: Options) {
   const { to } = standsAt(standIn);
   const answers = new Map<string, Answer>();
-  return ({ address, read }: ToolSource): Promise<string | undefined> => {
+  return ({ address, read }: ToolSource): Promise<Newest> => {
     const had = answers.get(address);
     if (had !== undefined && now() < had.until) return had.newest;
     const ask = async () => {
       const answered = await pageAt(to(address), LONGEST_ANSWER);
-      return answered?.status === 200 ? read(answered.page) : undefined;
+      if (answered?.status === 200) return read(answered.page) ?? null;
+      return answered?.status === 404 ? null : NO_ANSWER;
     };
     // Another tool of the same registry waits for the question under way.
     const answer: Answer = {
       newest: ask().then((newest) => {
-        answer.until = newest === undefined ? 0 : now() + FOUND_MS;
+        answer.until = newest === NO_ANSWER ? 0 : now() + FOUND_MS;
         return newest;
       }),
       until: Number.POSITIVE_INFINITY,
@@ -131,8 +136,8 @@ export function newerTools(services: NewerServices, options: Options = {}) {
     });
     if (source === undefined) return null;
     const newest = await newestAt(source);
-    if (newest === undefined) return "failed";
-    if (!isBehind(version, newest)) return null;
+    if (newest === NO_ANSWER) return "failed";
+    if (newest === null || !isBehind(version, newest)) return null;
     // OpenCode's next generation changes its database for good, so ApplyCalm proposes it to no one.
     if (id === "opencode" && !sameGeneration(version, newest)) return null;
     return { version: newest, command: source.command(newest) };

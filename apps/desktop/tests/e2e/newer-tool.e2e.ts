@@ -18,6 +18,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { isolated } from "../../src/renderer/format.ts";
+import { until } from "./held-tools.ts";
 import { withoutHome } from "./limit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { detailOf, plant, rowOf } from "./provider-steps.ts";
@@ -28,14 +29,17 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
 const CLAUDE = "/downloads.claude.ai/claude-code-releases/latest";
+const OPENCODE = "/registry.npmjs.org/opencode-ai/latest";
 
 /** Stands for every registry, and tells what it was asked. Only Claude Code's answers, once `up`. */
 async function registries(up = true) {
   const asked: string[] = [];
-  const site = { up };
+  const site: { up: boolean; held?: Promise<void> } = { up };
   const server = createServer((request, response) => {
     asked.push(request.url ?? "");
-    response.writeHead(site.up && request.url === CLAUDE ? 200 : 404).end("2.2.0\n");
+    const answer = () =>
+      response.writeHead(site.up && request.url === CLAUDE ? 200 : 503).end("2.2.0\n");
+    void (site.held ?? Promise.resolve()).then(answer);
   });
   const origin = await new Promise<string>((resolve, reject) => {
     server.once("error", reject);
@@ -86,7 +90,7 @@ for (const [language, appearance] of [
       });
       await shown(row.getByText(words));
       await shown(behind(page, say));
-      const heard = page.locator("[data-part=row-news]");
+      const heard = page.locator("[data-part=update-news]");
       const news = say("settings.providers.changed", {
         name: say("settings.providers.names.claude"),
         status: say("settings.providers.updateRow"),
@@ -107,8 +111,8 @@ for (const [language, appearance] of [
       // The page asked for this tool alone, once an hour whatever it shows.
       assert.deepEqual(site.asked, [CLAUDE]);
     } finally {
-      await app.close();
       site.close();
+      await app.close();
     }
   });
 
@@ -118,6 +122,9 @@ void test("a check that got no answer says so, and Check again asks again", LIMI
   const { real, link } = claudeAt(folder, "2.1.0");
   mkdirSync(join(link, ".."), { recursive: true });
   symlinkSync(real, link);
+  // A tool whose own check ends later brings no second question for one that already failed.
+  const slow = join(providerRootOf(folder), "home", ".opencode", "bin", "opencode");
+  plant(slow, 'sleep 1; echo "1.4.0"');
   const registry = await registries(false);
   const cue = { APPLYCALM_JOB_SYSTEMS: registry.origin };
   const app = await startApp(
@@ -133,10 +140,21 @@ void test("a check that got no answer says so, and Check again asks again", LIMI
     assert.equal(await behind(page, say).count(), 0);
     await withoutHome(page);
     await page.screenshot({ path: join(shots, "failed.png") });
+    const heard = page.locator("[data-part=update-news]");
+    const name = say("settings.providers.names.claude");
+    const failed = { name, status: say("settings.providers.updateFailed") };
+    const news = say("settings.providers.changed", failed);
+    await until("the failure for a screen reader", async () => (await heard.innerText()) === news);
+    await until("the slower tool's question", () => registry.asked.includes(OPENCODE));
+    assert.deepEqual(registry.asked, [CLAUDE, OPENCODE]);
     registry.site.up = true;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    registry.site.held = promise;
     await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    await shown(row.getByText(say("settings.providers.updateAsking")));
+    resolve();
     await shown(behind(page, say));
-    assert.deepEqual(registry.asked, [CLAUDE, CLAUDE]);
+    assert.equal(registry.asked.filter((one) => one === CLAUDE).length, 2);
     // With larger text the mark and the status don't fit on one line, and neither is cut.
     const line = rowOf(page, say, "claude").locator(".truncate");
     const cut = await line.evaluateAll(
@@ -146,8 +164,8 @@ void test("a check that got no answer says so, and Check again asks again", LIMI
     await withoutHome(page);
     await page.screenshot({ path: join(shots, "larger.png") });
   } finally {
-    await app.close();
     registry.close();
+    await app.close();
   }
 });
 
@@ -175,7 +193,7 @@ void test("nothing is asked with the switch in General off", LIMIT, async () => 
     assert.equal(site.asked.length, before);
     assert.equal(before, 0);
   } finally {
-    await app.close();
     site.close();
+    await app.close();
   }
 });
