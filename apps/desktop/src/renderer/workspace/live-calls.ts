@@ -39,6 +39,9 @@ function withCall(
   return [...rows.slice(0, -1), { ...row, at, ...(detail === undefined ? {} : { detail }) }];
 }
 
+/** What can come between a step and its call: the agent's words, and what it did beside the page. */
+const BETWEEN: ReadonlySet<FeedEvent["kind"]> = new Set(["agent", "lookedAt", "toolProblem"]);
+
 /** Every row of a run's detailed view, each field on its own, with `stepOf` for the other steps. */
 export const detailedRows = (
   events: readonly FeedEvent[],
@@ -46,8 +49,7 @@ export const detailedRows = (
 ): readonly RunRow[] =>
   events.reduce<readonly RunRow[]>((rows, event, index) => {
     if (event.kind === "call") {
-      // The agent's words can come between a step and its call.
-      const before = events.slice(0, index).findLast(({ kind }) => kind !== "agent");
+      const before = events.slice(0, index).findLast(({ kind }) => !BETWEEN.has(kind));
       return withCall(rows, event, before);
     }
     if (event.kind !== "filled") return [...rows, ...stepOf(event)];

@@ -17,7 +17,8 @@ import { SqlClient } from "effect/sql";
 /** Why the tool did nothing, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
 
-// It adds a line to the feed, so it is not read-only.
+// It adds a line to the feed, so it is not read-only. Strict refuses a call with words beside the two
+// choices, so the agent hears that they went nowhere.
 const ProblemReport = Tool.make("ac_problem_report", {
   description: `Tell the person of a problem with ApplyCalm itself, so they can report it to the people who make it. Use it when one of ApplyCalm's tools misbehaved, or when the person asks you to report a problem with ApplyCalm. A refusal that says what to do instead is no problem, and neither is a fault of the site, the form or the person's data. You pick from two lists and write nothing: ApplyCalm words the report itself, and the person reads it and decides whether to send it. tool: the tool it is about, or other. problem: failed, when it gave an error though you used it as described; wrong_answer, when what it said does not match the page or the application; cannot, when the work needs something no tool of yours can do; unclear, when its description or its answer does not tell you what to do. Nothing is sent by this call, and you do not learn what the person chose. Go on with your work at once. A turn takes ${PROBLEMS_PER_TURN}, and an application each problem once.`,
   parameters: ToolProblem,
@@ -25,6 +26,7 @@ const ProblemReport = Tool.make("ac_problem_report", {
   failure: ToolFailure,
   failureMode: "return",
 })
+  .annotate(Tool.Strict, true)
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false);
 

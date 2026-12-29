@@ -72,6 +72,18 @@ void test("a second call still shows when the agent's words came before each", (
   assert.deepEqual(seen, [{ at: new Date(at(2)), step: "foundApplyPage" }, row("findRoute", 5)]);
 });
 
+void test("a second call still shows when the agent told of a problem or looked elsewhere before it", () => {
+  const found: FeedEvent = { kind: "step", step: "foundApplyPage", at: at(2) };
+  const between: readonly FeedEvent[] = [
+    { kind: "toolProblem", tool: "ac_browser_act", problem: "failed", at: at(4) },
+    { kind: "lookedAt", how: "read", applications: [2], named: [], at: at(4) },
+  ];
+  for (const event of between) {
+    const seen = stepsOf([found, call("findRoute", 3), event, call("findRoute", 5)], true);
+    assert.deepEqual(seen, [{ at: new Date(at(2)), step: "foundApplyPage" }, row("findRoute", 5)]);
+  }
+});
+
 void test("a field or file whose page then tried to send its form is one row, with both told", () => {
   const events = [
     filled("Country", 3),

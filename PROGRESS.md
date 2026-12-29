@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 The line of a problem the agent met names the tool, and a report with words of the agent beside its two choices is refused whole. The detailed view of a run no longer drops a step that came after such a line.
 - 2026-12-30 The line of a problem the agent met says that you don't have to do anything, and a screen reader says so too. Its report shows its whole text at once and reads right for a problem of no one tool.
 - 2026-12-30 The agent can tell you of a problem it met in ApplyCalm. It picks a tool and a kind of problem from fixed lists, and the feed offers you a report that ApplyCalm wrote. You read it, change it and send it, or leave it. Nothing of the application is in it, and the agent sends nothing.
 - 2026-12-30 The guidance of the seven playbooks says only what the forms and the tools do, from the code audit. iCIMS no longer takes the employer's questions for a sure end, a question is asked only when neither the profile nor a saved answer has it, Lever's current company has a way to be found, and a part of SuccessFactors with an Add button is no closed one (audit R089-01 to R089-05 and R089-07 to R089-10).
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 An import of several CV files asks the AI once more when it left a file out, in place of taking the CVs of the others alone (audit P16, R084-13).
 - 2026-12-29 Your turn calls a yes or no to the AI kept only once the application kept it. A yes that came as the files had changed, or as the AI had gone, was called kept before (found by the audit after #608, Next 1235).
 - 2026-12-29 Failures nobody saw, from the code audit: a wait for the reset of a usage limit whose link could not be read is left to the person in place of standing for ever, and two failures at the end of one turn both reach the error log. A helper lets go of its runner once its end is kept, and an end or a folder of it that could not be handled is told to the log (audit R008-27, R009-19, R009-20, R010-33, R011-02, R011-05, R013-07).
-- 2026-12-29 States and times, from the code audit: a download that comes after a turn stopped no longer hides why it stopped, the phone takes back Site as done once the person takes the site back, and a computer whose clock is set back shows no negative time and takes nothing off the time the AI worked (audit R012-01, R012-28, R018-04, R077-15).

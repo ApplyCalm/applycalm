@@ -4,6 +4,7 @@ import { Button, Icon } from "@applycalm/ui";
 import { Bug } from "lucide-react";
 import { use, useId } from "react";
 import { useTranslation } from "react-i18next";
+import { isolated } from "../format.ts";
 import { agentReport } from "../report/agent-report.ts";
 import { ReportContext } from "../report/report-context.ts";
 import type { ToolProblemItem } from "./agent-items.ts";
@@ -23,6 +24,7 @@ export function ToolProblemLine({ item }: { readonly item: ToolProblemItem }) {
         <div className="flex flex-col gap-1 text-pretty">
           <p id={id}>
             {t("feed.problem")} {problemWords(t, problem)}
+            {tool === "other" ? null : <span className="text-ink-muted"> {isolated(tool)}</span>}
           </p>
           <p className="text-ink-muted">
             {t("feed.problemCalm")} {t("feed.problemNext")}
