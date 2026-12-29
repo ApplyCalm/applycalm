@@ -5,11 +5,13 @@ import { test } from "node:test";
 import {
   highlighted,
   isCommand,
+  maybeMonth,
   menuKey,
   type MenuKeyPress,
   offered,
   sideQuestion,
   slashAt,
+  slashInside,
   withoutSlash,
 } from "../../../src/renderer/workspace/slash-commands.ts";
 
@@ -39,6 +41,34 @@ void test("a path is no command, wherever its second slash stands", () => {
   assert.equal(slashAt("/usr/bin", 8), undefined);
   assert.equal(slashAt("/usr/bin", 4), undefined);
   assert.equal(slashAt("/usr\\bin", 4), undefined);
+});
+
+void test("after other words a slash begins a command of any line, and up to the caret alone", () => {
+  assert.deepEqual(slashInside("Lead /", 6), { query: "", start: 5, end: 6 });
+  assert.deepEqual(slashInside("Lead\n/mo with maps", 8), { query: "mo", start: 5, end: 8 });
+  assert.equal(slashInside("Lead with maps", 4), undefined);
+  // The box's first word is slashAt's.
+  assert.equal(slashInside("  /mo", 5), undefined);
+  assert.equal(slashInside("and/or", 4), undefined);
+  assert.equal(slashInside("Read /usr/bin", 9), undefined);
+  assert.equal(slashInside("Read /usr/bin", 13), undefined);
+});
+
+const month = (text: string) => {
+  const slash = slashInside(text, text.length);
+  assert.ok(slash, text);
+  return maybeMonth(text, slash);
+};
+
+void test("a slash after an amount may name its unit until the word can be no month", () => {
+  const amounts = ["6,000", "6k", "50 €", "6,000 SAR", "6,000 US dollars", "٦٠٠٠ ريال"];
+  for (const amount of amounts)
+    for (const word of ["", "m", "mo"])
+      assert.equal(month(`I ask ${amount} /${word}`), true, amount);
+  assert.equal(month("I ask 6,000 SAR /mod"), false);
+  // Another line, or an amount further back, is of no unit.
+  assert.equal(month("I can start in 2027\n/mo"), false);
+  assert.equal(month("Use GPT 5 for all of it /mo"), false);
 });
 
 const taken = (text: string, caret: number) => {

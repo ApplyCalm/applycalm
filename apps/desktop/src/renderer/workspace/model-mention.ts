@@ -2,7 +2,7 @@
 // T3 Code's composer names one (composerTrigger.ts and composerModelMentions.ts).
 import type { HelperAsk } from "../../shared/helper-calls.ts";
 import type { ItemGroup, Source } from "./picker-models.ts";
-import type { Slash } from "./slash-commands.ts";
+import { type Slash, slashInside } from "./slash-commands.ts";
 import { cliOfSource, onSetup, setupOf } from "./sources.ts";
 
 /** A model the person can ask. */
@@ -23,14 +23,17 @@ export function mentionAt(text: string, caret: number): Slash | undefined {
 
 const TYPED: ReadonlySet<string> = new Set(["insertText", "insertCompositionText"]);
 
-/** Where the person just typed an `@` that names a model. One that was pasted or put back names none. */
-export function typedMention(text: string, caret: number, inputType: string): number | undefined {
-  const at = mentionAt(text, caret);
+/**
+ * Where the person just typed an `@` that names a model, or a `/` after other words. One that was
+ * pasted or put back opens nothing.
+ */
+export function typedSign(text: string, caret: number, inputType: string): number | undefined {
+  const at = mentionAt(text, caret) ?? slashInside(text, caret);
   return at?.query === "" && TYPED.has(inputType) ? at.start : undefined;
 }
 
 /** `text` once a model was picked for `at`, and where the caret goes. The words around it stay. */
-export function withoutMention(text: string, { start, end }: Slash) {
+export function withoutMention(text: string, { start, end }: Pick<Slash, "start" | "end">) {
   const [before, after] = [text.slice(0, start), text.slice(end)];
   // The spaces that stood on both sides of the name would be two together.
   const joined = /(?:^|\s)$/u.test(before) ? after.replace(/^ /u, "") : after;

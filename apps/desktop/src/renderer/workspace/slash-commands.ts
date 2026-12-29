@@ -1,6 +1,6 @@
 // The rules of the message box's "/" menu, as T3 Code's composer has them (composerTrigger.ts,
-// composerCommandKey.ts and composerMenuHighlight.ts). Its commands are /clear and /side, as no agent
-// can use /compact here (docs/T3_FEATURES.md §3).
+// composerCommandKey.ts and composerMenuHighlight.ts). Its commands are /model, /clear and /side,
+// as no agent can use /compact here (docs/T3_FEATURES.md §3).
 
 /** The command being written: the words after its slash, and where it stands in the box. */
 export interface Slash {
@@ -19,6 +19,24 @@ export function slashAt(text: string, caret: number): Slash | undefined {
   if (word === undefined || caret <= start || caret > start + word.length) return undefined;
   return { query: text.slice(start + 1, caret), start, end: caret };
 }
+
+/**
+ * The command the person is writing in `text` after other words, which counts only for a command of
+ * any line, such as /model.
+ */
+export function slashInside(text: string, caret: number): Slash | undefined {
+  const query = /(?<!\S)\/([^\s/\\]*)$/u.exec(text.slice(0, caret))?.[1];
+  if (query === undefined || /^[^\s/\\]*[/\\]/u.test(text.slice(caret))) return undefined;
+  const start = caret - query.length - 1;
+  return text.slice(0, start).trim() === "" ? undefined : { query, start, end: caret };
+}
+
+/** An amount on the line, with at most two words after it, as in "6,000 US dollars". */
+const AMOUNT = /\p{Nd}\S*(?:[^\S\n]+\S+){0,2}[^\S\n]+$/u;
+
+/** Whether `slash` may still become the unit of an amount, as in "6,000 SAR /month". */
+export const maybeMonth = (text: string, { query, start }: Slash): boolean =>
+  "month".startsWith(plain(query)) && AMOUNT.test(text.slice(0, start));
 
 /**
  * `text` once a command was picked for `slash`. As in T3 Code, only what stands between the slash

@@ -2417,6 +2417,7 @@
     },
     "notSent": "Your message was not sent. Send it again",
     "commands": "Commands",
+    "modelAbout": "Choose another AI model.",
     "clearAbout": "The agent stops reading earlier messages, which stay in view. Your answers, your CV and the form stay.",
     "sideAbout": "Ask something while the agent works. The agent doesn’t see the question or the answer.",
     "noCommand": "No matching command.",

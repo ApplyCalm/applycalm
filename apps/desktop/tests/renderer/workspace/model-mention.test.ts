@@ -7,7 +7,7 @@ import {
   mentionAt,
   modelName,
   named,
-  typedMention,
+  typedSign,
   withoutMention,
 } from "../../../src/renderer/workspace/model-mention.ts";
 import type { Item, ItemGroup, Source } from "../../../src/renderer/workspace/picker-models.ts";
@@ -61,12 +61,13 @@ void test("an address names no model, wherever the caret stands in it", () => {
   const address = "Write to nour@example.com";
   for (let caret = 0; caret <= address.length; caret += 1)
     assert.equal(mentionAt(address, caret), undefined);
-  assert.equal(typedMention("nour@", 5, "insertText"), undefined);
+  assert.equal(typedSign("nour@", 5, "insertText"), undefined);
 });
 
 void test("only an @ the person types opens the menu", () => {
-  assert.equal(typedMention("Ask @", 5, "insertText"), 4);
-  assert.equal(typedMention("اسأل @", 6, "insertCompositionText"), 5);
+  assert.equal(typedSign("Ask @", 5, "insertText"), 4);
+  assert.equal(typedSign("Ask /", 5, "insertText"), 4);
+  assert.equal(typedSign("اسأل @", 6, "insertCompositionText"), 5);
   for (const how of [
     "insertFromPaste",
     "insertFromDrop",
@@ -74,9 +75,9 @@ void test("only an @ the person types opens the menu", () => {
     "deleteContentBackward",
     "",
   ])
-    assert.equal(typedMention("Ask @", 5, how), undefined, how);
+    assert.equal(typedSign("Ask @", 5, how), undefined, how);
   // A letter after an @ that is already there types no @.
-  assert.equal(typedMention("Ask @o", 6, "insertText"), undefined);
+  assert.equal(typedSign("Ask @o", 6, "insertText"), undefined);
 });
 
 const pick = (text: string, caret: number) => {

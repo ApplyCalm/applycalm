@@ -28,7 +28,7 @@ import { AntigravityMark, ClaudeMark, CodexMark, GrokMark, KiroMark } from "./Pr
 import type { Marks } from "./ProviderRail.tsx";
 import { PickerFoot } from "./PickerFoot.tsx";
 import { useMarkFits } from "./mark-room.ts";
-import { useAsked } from "./menu-ask.ts";
+import { useAsked, useOpenedByBox } from "./menu-ask.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
 import { toolEffortRow } from "../settings/providers/codex-traits.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
@@ -263,6 +263,8 @@ interface PopupProps {
   readonly choices: Omit<ChoicesProps, "searchRef">;
   readonly trigger: RefObject<HTMLButtonElement | null>;
   readonly popupRef: RefObject<HTMLDivElement | null>;
+  /** What takes the keys once the picker closes. */
+  readonly keysTo: () => HTMLElement | true;
 }
 
 /**
@@ -324,7 +326,7 @@ function makeRoom(box: Element | null): (() => void) | undefined {
  * The open picker, over the message box. The page waits inert behind it, as behind a dialog
  * (Question 82), and the search box has the keys when it opens.
  */
-function PickerPopup({ name, choices, trigger, popupRef }: PopupProps) {
+function PickerPopup({ name, choices, trigger, popupRef, keysTo }: PopupProps) {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
   const place = choices.applies === undefined ? OVER_BOX : AT_FIELD;
@@ -363,7 +365,7 @@ function PickerPopup({ name, choices, trigger, popupRef }: PopupProps) {
           // Runs on every close, before the focus goes back to the button, as the dialogs do.
           finalFocus={() => {
             release();
-            return true;
+            return keysTo();
           }}
           className={`@container ${place.gap} flex h-120 max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none`}
         >
@@ -402,6 +404,7 @@ export function AgentPicker(props: AgentPickerProps) {
   });
   const { onOpenChange } = keys;
   useAsked(props, browser.browse, search.openWith);
+  const keysTo = useOpenedByBox(() => search.openWith(""));
   return (
     <Popover.Root
       open={search.open}
@@ -432,6 +435,7 @@ export function AgentPicker(props: AgentPickerProps) {
         }}
         trigger={trigger}
         popupRef={popup}
+        keysTo={keysTo}
       />
     </Popover.Root>
   );

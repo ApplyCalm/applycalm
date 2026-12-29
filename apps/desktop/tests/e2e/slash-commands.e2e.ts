@@ -1,6 +1,7 @@
-// The message box's "/" menu and its /clear (docs/T3_FEATURES.md §3), through the real app with the
+// The message box's "/" menu, its /clear and its /model (docs/T3_FEATURES.md §3), through the real app with the
 // scripted stand-in for the agent, in English and in Arabic: the menu by keyboard, mouse and screen
-// reader, what the turn after a /clear is told, and the feed after a restart. It keeps pictures in
+// reader, what the turn after a /clear is told, and the feed after a restart. /model opens the agent
+// menu from any line and gives the keys back. It keeps pictures in
 // apps/desktop/dist/e2e/slash-commands.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts slash-commands
 import assert from "node:assert/strict";
@@ -58,6 +59,9 @@ const menu = (page: Page, say: Say) =>
   page.getByRole("listbox", { name: say("composer.commands") });
 const clearOption = (page: Page, say: Say) =>
   menu(page, say).getByRole("option", { name: "/clear" });
+const modelOption = (page: Page, say: Say) =>
+  menu(page, say).getByRole("option", { name: "/model" });
+const agentMenu = (page: Page) => page.locator("[data-part=agent-popup]");
 const line = (page: Page, say: Say) =>
   page.locator("[data-part=feed]").getByText(say("feed.cleared"));
 /** The popup with no command to pick, which says why. */
@@ -80,13 +84,22 @@ async function worksByKeys(page: Page, say: Say, path: string): Promise<void> {
   await box(page).fill("");
   await box(page).press("/");
   await shown(clearOption(page, say));
-  assert.equal(await box(page).getAttribute("aria-activedescendant"), "composer-commands-clear");
   assert.equal(await box(page).getAttribute("aria-controls"), "composer-commands");
+  // T3 Code's order, which has /model first and goes round.
+  for (const name of ["model", "clear", "side", "model"]) {
+    const active = await box(page).getAttribute("aria-activedescendant");
+    assert.equal(active, `composer-commands-${name}`);
+    await box(page).press("ArrowDown");
+  }
   assert.equal(await clearOption(page, say).getAttribute("aria-selected"), "true");
-  await box(page).press("ArrowDown");
-  assert.equal(await box(page).getAttribute("aria-activedescendant"), "composer-commands-side");
-  await box(page).press("ArrowDown");
-  assert.equal(await clearOption(page, say).getAttribute("aria-selected"), "true");
+  // Back from elsewhere, the first row is in hand again.
+  await box(page).evaluate((field) => {
+    if (field instanceof HTMLElement) field.blur();
+  });
+  await shown(menu(page, say), gone);
+  await box(page).focus();
+  await shown(modelOption(page, say));
+  assert.equal(await modelOption(page, say).getAttribute("aria-selected"), "true");
   assert.equal(await box(page).evaluate((field) => field === document.activeElement), true);
   await box(page).press("Escape");
   await shown(menu(page, say), gone);
@@ -101,6 +114,117 @@ async function worksByKeys(page: Page, say: Say, path: string): Promise<void> {
   await shown(page.locator("[data-part=commands]"), gone);
   await box(page).fill("");
 }
+
+/** Where the box's caret stands, and whether the box has the keys. */
+const caretIn = (page: Page) =>
+  box(page).evaluate((field) => ({
+    focused: field === document.activeElement,
+    at: field instanceof HTMLTextAreaElement ? field.selectionStart : undefined,
+  }));
+
+/** Closes the agent menu, and finds the keys back in the box at `at`. */
+async function backInBox(page: Page, at: number): Promise<void> {
+  await shown(agentMenu(page));
+  await page.keyboard.press("Escape");
+  await shown(agentMenu(page), gone);
+  assert.deepEqual(await caretIn(page), { focused: true, at });
+}
+
+/** A slash after other words, which opens the menu only for a command the person types there. */
+async function slashInWords(page: Page, say: Say, before: string): Promise<void> {
+  const popup = page.locator("[data-part=commands]");
+  await box(page).fill(before);
+  await box(page).pressSequentially(" /cl");
+  assert.equal(await popup.count(), 0);
+  // Escape holds for the word, also once it was no command for a moment.
+  await box(page).fill(before);
+  await box(page).pressSequentially(" /m");
+  await shown(menu(page, say));
+  await box(page).press("Escape");
+  await box(page).press("x");
+  await box(page).press("Backspace");
+  assert.equal(await popup.count(), 0);
+  // The caret that comes back to a slash opens nothing.
+  await box(page).press("ArrowLeft");
+  await box(page).press("ArrowRight");
+  await box(page).fill(`${before} /mo`);
+  await box(page).press("ArrowLeft");
+  assert.equal(await popup.count(), 0);
+  // A unit is no command, and the whole word is.
+  await box(page).fill("6,000 SAR");
+  await box(page).pressSequentially(" /mo");
+  assert.equal(await popup.count(), 0);
+  await box(page).press("d");
+  await shown(modelOption(page, say));
+}
+
+/** /model in the middle of a message, which keeps its words, and then as the whole message. */
+async function modelByCommand(page: Page, say: Say, shot: string): Promise<void> {
+  const { before, after: rest } = WORDS[shot.startsWith("ar") ? "ar" : "en"];
+  await box(page).fill(`${before} ${rest}`);
+  await box(page).evaluate((field, at) => {
+    if (field instanceof HTMLTextAreaElement) field.setSelectionRange(at, at);
+  }, before.length);
+  await box(page).pressSequentially(" /mo");
+  await shown(modelOption(page, say));
+  assert.equal(await menu(page, say).getByRole("option").count(), 1);
+  await page.screenshot({ path: join(shots, `${shot}-model-inside.png`) });
+  await box(page).press("Enter");
+  await shown(agentMenu(page));
+  await page.screenshot({ path: join(shots, `${shot}-model-open.png`) });
+  assert.equal(await box(page).inputValue(), `${before} ${rest}`);
+  await backInBox(page, before.length + 1);
+  await slashInWords(page, say, before);
+  // Past the word the menu is closed, and the command is still no message.
+  await box(page).fill("/model ");
+  await box(page).press("Enter");
+  await backInBox(page, 0);
+  assert.equal(await box(page).inputValue(), "");
+}
+
+/** The menu shows /clear, which the arrow reaches and Enter picks. */
+async function clearByKeys(page: Page, say: Say, shot: string): Promise<void> {
+  await box(page).press("/");
+  await shown(clearOption(page, say));
+  await page.screenshot({ path: join(shots, `${shot}-menu.png`) });
+  await box(page).press("ArrowDown");
+  await box(page).press("Enter");
+}
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, the box of a new application opens its agent menu by /model with the mouse`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const app = await startApp(freshFolder(`slash-commands-new-${language}`), {
+        language,
+        appearance,
+      });
+      try {
+        const { page } = app;
+        await box(page).fill("/");
+        await shown(modelOption(page, say));
+        assert.equal(await menu(page, say).getByRole("option").count(), 1);
+        await page.screenshot({ path: join(shots, `${language}-new-menu.png`) });
+        await modelOption(page, say).click();
+        await backInBox(page, 0);
+        assert.equal(await box(page).inputValue(), "");
+        // Opened by its button, the menu gives the keys back to the button.
+        const button = page.locator("[data-part=agent-picker]");
+        await button.click();
+        await shown(agentMenu(page));
+        await page.keyboard.press("Escape");
+        await shown(agentMenu(page), gone);
+        assert.equal(await button.evaluate((it) => it === document.activeElement), true);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 for (const [language, appearance] of [
   ["en", "light"],
@@ -125,10 +249,8 @@ for (const [language, appearance] of [
         await send(page, say, words.before);
         await anotherTurn(page, say, 2, userData);
         await worksByKeys(page, say, words.path);
-        await box(page).press("/");
-        await shown(clearOption(page, say));
-        await page.screenshot({ path: join(shots, `${at}-menu.png`) });
-        await box(page).press("Enter");
+        await modelByCommand(page, say, at);
+        await clearByKeys(page, say, at);
         await shown(line(page, say), { timeout: STEP_MS });
         assert.equal(await box(page).inputValue(), "");
         await shown(page.getByText(words.before, { exact: true }));
