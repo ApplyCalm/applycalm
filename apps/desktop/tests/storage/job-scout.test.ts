@@ -3,20 +3,33 @@
 // found job starts. The feeds are made up (AGENTS.md, rule 8), and no system is ever asked.
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
-import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { changeWords, listEmployers } from "@applycalm/core/followed-employers";
+import {
+  changeWords,
+  employersDue,
+  listEmployers,
+  storedEmployers,
+} from "@applycalm/core/followed-employers";
 import { PlaceOf } from "@applycalm/core/job-standing";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { jobScout, MOST_JOBS } from "../../src/main/job-scout.ts";
-import { placeOn } from "../../src/main/job-systems.ts";
+import { jobScout } from "../../src/main/job-scout.ts";
+import { MOST_JOBS, placeOn } from "../../src/main/job-systems.ts";
 import { testFolder } from "./folder.ts";
-import { allowLocalSite } from "./local-sites.ts";
+import {
+  answers,
+  feedOf,
+  heard,
+  listOf,
+  open,
+  posts,
+  standIn,
+  timesAsked,
+} from "./job-scout-setup.ts";
 
 // 2026-12-03 at 14:00 UTC.
 const NOW = Date.UTC(2026, 11, 3, 14, 0);
@@ -24,77 +37,42 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const LIMIT = { timeout: 20_000 };
 
-interface Answer {
-  readonly status?: number;
-  readonly body?: string;
-  readonly location?: string;
-}
-/** Each path's answer, which a test changes as jobs come, and every request heard. */
-const answers = new Map<string, Answer>();
-const heard: { readonly path: string; readonly headers: IncomingHttpHeaders }[] = [];
-const open = { now: 0, most: 0 };
-
-function listen(server: Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (address === null || typeof address === "string") reject(new Error("No port"));
-      else resolve(address.port);
-    });
-  });
-}
-const server = createServer((request, response) => {
-  const path = request.url ?? "/";
-  heard.push({ path, headers: request.headers });
-  open.now += 1;
-  open.most = Math.max(open.most, open.now);
-  response.on("close", () => {
-    open.now -= 1;
-  });
-  const { status = 200, body = "", location } = answers.get(path) ?? { status: 404 };
-  response.writeHead(status, location === undefined ? {} : { location }).end(body);
-});
-const standIn = `http://127.0.0.1:${String(await listen(server))}`;
-allowLocalSite(standIn);
-after(() => {
-  server.closeAllConnections();
-  server.close();
-});
 const runs = testFolder("job-scout");
 
-const feedOf = (board: string) => `/boards-api.greenhouse.io/v1/boards/${board}/jobs`;
-const listOf = (board: string) => `https://boards.greenhouse.io/${board}`;
-const timesAsked = (board: string) => heard.filter(({ path }) => path === feedOf(board)).length;
+/** Has the workspace refuse to write when a list may be asked for next. */
+const refusesDue = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TRIGGER refuse BEFORE UPDATE OF due_at ON followed_employers
+               BEGIN SELECT RAISE(ABORT, 'Cannot save'); END`;
+});
 
-/** Makes the feed of `board` hold one job for each title, whose number is its place in the row. */
-function posts(board: string, titles: readonly string[]): void {
-  const jobs = titles.map((title, at) => ({
-    id: at + 1,
-    internal_job_id: at + 1,
-    title,
-    location: { name: "Leeds" },
-    absolute_url: `https://boards.greenhouse.io/${board}/jobs/${String(at + 1)}`,
-  }));
-  answers.set(feedOf(board), { body: JSON.stringify({ jobs, meta: { total: jobs.length } }) });
-}
-
-/** A scout of a new workspace whose clock reads `clock.now`, and what it started. */
+/** A scout of a new workspace whose clock reads `clock.now`, what it started and what failed. */
 function scouting(clock: { now: number }, fails = false) {
+  const failures: unknown[] = [];
+  /** Its step runs once, after the scout read `read` and before it goes on with that. */
+  const between: { read?: unknown; step?: () => Promise<void> } = {};
   const folder = mkdtempSync(join(runs, "job-scout-"));
   const placeOf = placeOn(standIn);
-  const workspace = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-    Effect.runPromise(
+  const workspace = async <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) => {
+    const answer = await Effect.runPromise(
       TestClock.setTime(clock.now).pipe(
         Effect.andThen(Effect.provideService(effect, PlaceOf, placeOf)),
         Effect.provide(Layer.merge(storageLayer(folder), TestClock.layer())),
       ),
     );
+    const { step } = between;
+    if (Object.is(effect, between.read) && step !== undefined) {
+      delete between.step;
+      await step();
+    }
+    return answer;
+  };
   const started: { readonly address: string; readonly role: string | null | undefined }[] = [];
   const scout = jobScout({
     workspace,
     standIn,
     changed: () => undefined,
+    failed: (error) => failures.push(error),
     start: async (address, { roleTitle }) => {
       if (fails) throw new Error("The workspace is full");
       started.push({ address, role: roleTitle });
@@ -114,7 +92,7 @@ function scouting(clock: { now: number }, fails = false) {
     clock.now = at;
     await scout.sweep();
   };
-  return { workspace, scout, started, employer, titles, sweepAt };
+  return { workspace, scout, started, employer, titles, sweepAt, failures, between };
 }
 
 void test(
@@ -283,15 +261,66 @@ void test("the scout stops asking when it cannot keep what it asked", LIMIT, asy
   await scout.follow(listOf("full-1"), "");
   await scout.follow(listOf("full-2"), "");
   await sweepAt(NOW);
-  await workspace(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`CREATE TRIGGER refuse BEFORE UPDATE OF due_at ON followed_employers
-                   BEGIN SELECT RAISE(ABORT, 'Cannot save'); END`;
-    }),
-  );
+  await workspace(refusesDue);
   await assert.rejects(sweepAt(NOW + DAY), SqlError.isSqlError);
   assert.deepEqual(["full-1", "full-2"].map(timesAsked), [1, 1]);
+});
+
+void test("a round of a new follow that fails is told, and the follow stays", LIMIT, async () => {
+  const { scout, workspace, failures } = scouting({ now: NOW });
+  posts("silent", []);
+  await workspace(refusesDue);
+  assert.equal(await scout.follow(listOf("silent"), ""), true);
+  await assert.rejects(scout.sweep(), SqlError.isSqlError);
+  assert.deepEqual(failures.map(SqlError.isSqlError), [true]);
+  assert.deepEqual([(await workspace(listEmployers)).length, timesAsked("silent")], [1, 0]);
+});
+
+void test("two presses on Follow at once give one of them the undo", LIMIT, async () => {
+  const { scout, workspace, between } = scouting({ now: NOW });
+  posts("twice", []);
+  const press = () => scout.followJob([`${listOf("twice")}/jobs/1`], "Twice");
+  const ids: (number | undefined)[] = [];
+  // The other press follows it after this one saw that nobody does.
+  between.read = storedEmployers;
+  between.step = async () => void ids.push(await press());
+  ids.push(await press());
+  const [employer] = await workspace(listEmployers);
+  assert.deepEqual(
+    ids.filter((id) => id !== undefined),
+    [employer?.id],
+  );
+  await scout.sweep();
+});
+
+void test("an employer stopped as its turn comes is not asked", LIMIT, async () => {
+  const { scout, workspace, sweepAt, employer, between } = scouting({ now: NOW });
+  posts("late-stop", []);
+  await scout.follow(listOf("late-stop"), "");
+  await sweepAt(NOW);
+  const { id } = await employer();
+  between.read = employersDue;
+  between.step = () => scout.stop(id);
+  await sweepAt(NOW + DAY);
+  assert.deepEqual([await workspace(listEmployers), timesAsked("late-stop")], [[], 1]);
+});
+
+void test("a list is too long by all it holds, also what its system hides", LIMIT, async () => {
+  const { scout, employer, sweepAt } = scouting({ now: NOW });
+  const feed = "/api.ashbyhq.com/posting-api/job-board/hides";
+  const jobs = Array.from({ length: MOST_JOBS + 1 }, (_, at) => ({
+    title: `Keeper ${String(at)}`,
+    location: "Leeds",
+    isListed: at > 0,
+    jobUrl: `https://jobs.ashbyhq.com/hides/${crypto.randomUUID()}`,
+  }));
+  answers.set(feed, { body: JSON.stringify({ jobs }) });
+  await scout.follow("https://jobs.ashbyhq.com/hides", "");
+  await sweepAt(NOW);
+  assert.equal((await employer()).problem, "tooLong");
+  answers.set(feed, { body: JSON.stringify({ jobs: jobs.slice(1) }) });
+  await sweepAt(NOW + 2 * DAY);
+  assert.equal((await employer()).problem, null);
 });
 
 /** A scout with one new job, Orchard Keeper, of `board`. */

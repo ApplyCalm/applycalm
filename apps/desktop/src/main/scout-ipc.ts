@@ -20,7 +20,7 @@ import { jobScout, type JobScoutOptions, scoutHourly } from "./job-scout.ts";
 import { systemsStandIn } from "./test-run.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface ScoutServices extends Pick<JobScoutOptions, "workspace" | "start"> {
+export interface ScoutServices extends Pick<JobScoutOptions, "workspace" | "start" | "failed"> {
   /** Tells the page that an application is new. */
   readonly changed: (application: number) => void;
 }

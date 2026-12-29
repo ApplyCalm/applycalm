@@ -74,7 +74,7 @@ async function follows(folder: string) {
     name: "Kestrel Maps",
     words: "",
   } as const;
-  const id = await on(folder, followEmployer(lever));
+  const { id } = await on(folder, followEmployer(lever));
   await on(folder, keepJobs(id, []));
   return id;
 }

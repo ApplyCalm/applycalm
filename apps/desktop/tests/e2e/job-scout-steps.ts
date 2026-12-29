@@ -120,7 +120,7 @@ export async function followedBefore(userData: string, origin: string): Promise<
   const seeding = Effect.gen(function* () {
     yield* TestClock.setTime(Date.now() - 2 * DAY);
     for (const employer of FOLLOWED) {
-      const id = yield* followEmployer(employer);
+      const { id } = yield* followEmployer(employer);
       yield* keepJobs(id, []);
     }
     yield* addApplication({

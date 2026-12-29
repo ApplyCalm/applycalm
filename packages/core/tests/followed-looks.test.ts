@@ -38,7 +38,7 @@ const OFFICE: FoundJob = { job: "k-2", title: "Office Manager", place: "Vienna" 
 
 /** An employer whose list was read before, and then held those `jobs` too. */
 async function followed(folder: string, jobs: readonly FoundJob[], words = "") {
-  const id = await atTime(folder, NOW, followEmployer({ ...KESTREL, words }));
+  const { id } = await atTime(folder, NOW, followEmployer({ ...KESTREL, words }));
   await atTime(folder, NOW, keepJobs(id, [{ ...OFFICE, job: "k-0", words: "Known before." }]));
   await atTime(folder, NOW + HOUR, keepJobs(id, jobs));
   return id;

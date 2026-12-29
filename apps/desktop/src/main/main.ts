@@ -315,9 +315,9 @@ function serveJobRuns(
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     takeOnShow(setup.openJob, runs.takeControl)(fill).catch(caught.takeFailed),
   );
-  const looks = { ...setup, workspace, jobs: runs, limits };
+  const looks = { ...setup, workspace, jobs: runs, limits, failed: caught.actionFailed };
   serveScout(window, { ...looks, start: runs.start }, () => finds?.changed());
-  finds = serveFinds(window, { ...looks, failed: caught.actionFailed }, () => phones);
+  finds = serveFinds(window, looks, () => phones);
   stops.push(finds.quit);
   return runs;
 }

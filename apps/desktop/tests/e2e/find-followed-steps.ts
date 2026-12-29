@@ -143,7 +143,7 @@ export async function followedBefore(userData: string, language: Language): Prom
       { system: "lever", board: "kestrel-maps", name: kestrel, words: "" },
       { system: "greenhouse", board: "orchardlane", name: orchard, words: planner.title },
     ] as const)
-      yield* keepJobs(yield* followEmployer(employer), []);
+      yield* keepJobs((yield* followEmployer(employer)).id, []);
     const blank = { language, title: "", summary: "", entryIds: [] };
     yield* addCv({ ...blank, name: "Maps", template: "clean-classic" });
   });
