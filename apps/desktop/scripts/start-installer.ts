@@ -93,6 +93,7 @@ function install(file: string, folder: string): string {
     return join(process.env["LOCALAPPDATA"] ?? "", "Programs", "applycalm", "ApplyCalm.exe");
   }
   if (file.endsWith(".deb")) {
+    run("sudo", "apt-get", "update");
     run("sudo", "apt-get", "install", "--yes", file);
     return "/opt/ApplyCalm/applycalm";
   }
@@ -105,11 +106,16 @@ function install(file: string, folder: string): string {
   return copy;
 }
 
-/** The variables that give a Mac app `home` as the person's folder, so it finds no real data. */
-function homeOf(home: string): Record<string, string> {
-  if (process.platform !== "darwin") return {};
+/**
+ * The variables the app starts with. A Mac app gets `home` as the person's folder and nothing else
+ * of theirs, so it finds no real data and no AI account.
+ */
+function variablesOf(home: string): NodeJS.ProcessEnv {
+  if (process.platform !== "darwin")
+    // An AppImage unpacks itself where the system has no FUSE to mount it with.
+    return { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" };
   mkdirSync(join(home, "Library", "Application Support"), { recursive: true });
-  return { HOME: home, CFFIXED_USER_HOME: home };
+  return { HOME: home, CFFIXED_USER_HOME: home, PATH: "/usr/bin:/bin", TMPDIR: tmpdir() };
 }
 
 async function check(folder: string): Promise<void> {
@@ -118,12 +124,7 @@ async function check(folder: string): Promise<void> {
     mkdirSync(join(unpacked, "mounted"));
     try {
       const program = install(resolve(folder, name), unpacked);
-      const screen = await startOnce(program, {
-        ...process.env,
-        ...homeOf(join(unpacked, "home")),
-        // An AppImage unpacks itself where the system has no FUSE to mount it with.
-        APPIMAGE_EXTRACT_AND_RUN: "1",
-      });
+      const screen = await startOnce(program, variablesOf(join(unpacked, "home")));
       console.log(`${name} opened on its ${screen} screen and closed.`);
     } finally {
       rmSync(unpacked, { recursive: true, force: true });

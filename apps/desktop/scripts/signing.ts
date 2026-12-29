@@ -21,6 +21,9 @@ const WINDOWS = [
   "AZURE_SIGNING_PUBLISHER",
 ] as const;
 
+/** Every name that can hold a signing secret. */
+export const SIGNING_SECRETS: readonly string[] = [...MAC, ...WINDOWS];
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** Microsoft's signing service, as electron-builder's azureSignOptions names its parts. */
