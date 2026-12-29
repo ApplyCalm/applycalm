@@ -9,6 +9,7 @@ In work:
 - A slider whose number the agent types, as a text field, in place of a key press for each step. A cookie notice that keeps the keyboard then stops it no more, as on the saved form of Teamtailor. Branch `fix/slider-number`. Next: the council, then the merge.
 
 - The findings of the code audit of 29 December, one pull request for each group of bugs. Branch `fix/audit-saves`: a pack or an email draft whose file cannot be saved, and a backup that lacks a CV's own file, pull request #579. Both looks of the council are fixed. Next: GitHub's checks, then the merge. After it, answers and applications that change behind the person (a retry with an older answer, a closed posting that becomes Applied).
+- The findings of the code audit of 29 December, one pull request for each group of bugs. Branch `fix/audit-saves`, pull request #579: a pack or an email draft whose file cannot be saved, and a backup that lacks a CV's own file. Next: the council, then the merge. After it `fix/audit-jobs`: a retry with an older answer, a closed posting that becomes Applied, and found jobs that are lost. Then the dates and words of a CV read from a page.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -38,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-29 A CV that goes with the last application that used it leaves no copy in an export that holds its file and not its row: the delete's rows and files are one step for an export, as the removal of a CV is (council on #579, second round).
 - 2026-12-29 An export holds a change of a CV's file back only while it copies the database and the CV files, not for its whole length, and a CV removed as it begins leaves no file without its row in the copy (council on #579).
+- 2026-12-29 An answer to a question that several forms share also goes to a form that joined later. Trying again used to send that form the older answer (code audit P03).
 - 2026-12-29 An export no longer lacks the file of a CV that is removed or gets another file while it runs. Those steps wait until the copy is made (code audit P01, Next 548).
 - 2026-12-29 A pack or an email draft whose file cannot take its place is not kept as ready any more, and the agent can try again (code audit P02).
 - 2026-12-29 The agent sets a slider by typing its number. On the saved Teamtailor form a cookie notice kept the focus, so the arrow keys never reached the slider. It now fills 10 of 10 required fields. A number the slider cannot show is refused with the numbers it takes, before the page is touched. Branch `fix/slider-number`.
@@ -66,3 +68,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does. It reads the page, types the answer once more in the box's own way, and otherwise leaves the field to the person by name.
 - 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
 - 2026-12-29 The Windows workflow checks a tag before a job that holds a signing secret starts.
+- 2026-12-29 The release check on a Mac stops when a secret for signing Windows is set, as its Windows installer would come out unsigned.
+- 2026-12-29 node-forge is 1.5.0, taken before it was three days old as the owner chose, since it closes seven known flaws. Only the phone app's build tool uses it.
