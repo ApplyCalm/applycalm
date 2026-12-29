@@ -8,7 +8,7 @@ In work:
 
 - A slider whose number the agent types, as a text field, in place of a key press for each step. A cookie notice that keeps the keyboard then stops it no more, as on the saved form of Teamtailor. Branch `fix/slider-number`. Next: the council, then the merge.
 
-- The findings of the code audit of 29 December, one pull request for each group of bugs. #579 is merged: files of packs and CVs that no longer matched what the app says of them. Branch `fix/audit-jobs`: a retry with an older answer, a closed posting that becomes Applied, and found jobs that are lost. Next: the council's second look, then the pull request. After it come the dates and words of a CV read from a page.
+- The findings of the code audit of 29 December, one pull request for each group of bugs. #579 is merged: files of packs and CVs that no longer matched what the app says of them. Branch `fix/audit-jobs-saves`: a retry with an older answer, a closed posting that becomes Applied, and found jobs that are lost. Next: the merge. After it come the dates and words of a CV read from a page.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -66,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The agent attaches a CV by a button that only takes a file, on any confirmed site and in 40 languages, as the owner chose. Many pages make their file field only once such a button is pressed. ApplyCalm presses it as it presses Next, takes the field the page opens, has the guard judge it, and puts the file in. A button that also sends stays the person's. The saved German form fills 14 of 14 required fields, up from 13.
 - 2026-12-29 The whole release check passed in one run on this Mac: the Mac and Linux apps started, the Windows one was packed and not opened, and all 259 end-to-end files passed
 - 2026-12-29 The council's second look at the box that changed its text: tags and a named format count, an optional box holds nothing up, and a box has five seconds to answer
-- 2026-12-29 Once the person takes the tab, an act tells nothing more of the box it typed in. A box still wrong after a second try stops the agent before Next, and it hands over on that page (the council's first look).
