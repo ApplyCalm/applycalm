@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { copyWithoutMarker, packagesFor } from "../../scripts/start-installer.ts";
+import { copyWithoutMarker, macVariables, packagesFor } from "../../scripts/start-installer.ts";
 
 const NAMES = [
   "ApplyCalm-1.0.0-linux-amd64.deb",
@@ -41,4 +41,13 @@ void test("an AppImage is copied without its marker, and nothing else in it chan
   assert.equal(statSync(copy).mode & 0o111, 0o111);
   writeFileSync(file, Buffer.from([...head, 0, 0, 0]));
   assert.throws(() => copyWithoutMarker(file, copy), /is no AppImage/);
+});
+
+void test("a packed Mac app starts with a home of its own and no variable of the person's", () => {
+  assert.deepEqual(macVariables("/made-up/home"), {
+    HOME: "/made-up/home",
+    CFFIXED_USER_HOME: "/made-up/home",
+    PATH: "/usr/bin:/bin",
+    TMPDIR: tmpdir(),
+  });
 });

@@ -85,10 +85,7 @@ function startOnLinux(): void {
 function packForMac(): void {
   const build = join("apps", "desktop", "scripts", "build.ts");
   run(process.execPath, [build, "--mac"], { env: process.env });
-  // A signed app asks for a key in the person's own keychain and comes to the front.
-  if (signingOf("mac", process.env).signed)
-    console.log("The Mac apps are signed. Open each disk image yourself (docs/RELEASING.md).");
-  else script("start-installer.ts", packed("mac"));
+  if (stillToOpen(["mac"], process.env).length === 0) script("start-installer.ts", packed("mac"));
 }
 
 const COMPUTERS = [
@@ -106,9 +103,9 @@ export function checksums(folder: string): string {
   return readdirSync(folder).toSorted().map(line).join("");
 }
 
+const release = join(desktop, "dist", "release");
+
 function collect(): void {
-  const release = join(desktop, "dist", "release");
-  rmSync(release, { recursive: true, force: true });
   mkdirSync(release, { recursive: true });
   for (const computer of COMPUTERS) {
     const folder = packed(computer.system);
@@ -141,6 +138,15 @@ const STEPS = {
 type Step = keyof typeof STEPS;
 const isStep = (name: string): name is Step => Object.hasOwn(STEPS, name);
 const ALL = Object.keys(STEPS).filter(isStep);
+
+/** The steps whose app is packed here and left for a person to open. */
+export const stillToOpen = (steps: readonly Step[], env: NodeJS.ProcessEnv): readonly Step[] =>
+  steps.filter(
+    (step) =>
+      step === "windows" ||
+      // A signed Mac app asks for a key in the person's own keychain and comes to the front.
+      (step === "mac" && signingOf("mac", env).signed),
+  );
 
 export interface Plan {
   readonly tag: string | undefined;
@@ -183,6 +189,8 @@ function failedOf(steps: readonly Step[]): string[] {
 if (import.meta.main) {
   const { tag, steps, whole } = planOf(process.argv.slice(2));
   refuseWindowsSecrets(process.env);
+  // A run that fails leaves no installers of an earlier one to be taken for its own.
+  if (whole) rmSync(release, { recursive: true, force: true });
   if (tag !== undefined) {
     script("release-tag.ts", tag);
     run(process.execPath, ["install", "--frozen-lockfile", "--ignore-scripts"]);
@@ -192,4 +200,9 @@ if (import.meta.main) {
   // The build took an hour from this folder, so the tag is checked again before its files count.
   if (tag !== undefined) script("release-tag.ts", tag);
   if (whole) collect();
+  const closed = stillToOpen(steps, process.env);
+  if (closed.length > 0)
+    console.log(
+      `Packed and not opened: ${closed.join(", ")}. docs/RELEASING.md says how to do it.`,
+    );
 }

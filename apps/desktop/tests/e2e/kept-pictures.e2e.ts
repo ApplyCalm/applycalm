@@ -1,4 +1,4 @@
-// What the macOS job shows for a failed test: a picture of the app as the test left it.
+// What a run with APPLYCALM_E2E_PICTURES keeps for a failed test: a picture of the app as the test left it.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -24,10 +24,10 @@ The app has no updater. People download each new version themselves.
 1. Run the [lockdown probe](#the-lockdown-probe) on the code you are about to release.
 2. Open a pull request that sets the new version in `apps/desktop/package.json` and adds the probe's results to the table below. Merge it.
 3. Tag that commit on `main` with `v` and the version, such as `v0.1.0`, and push the tag.
-4. On a Mac with Apple silicon, with Docker running, clone the repository into a new folder, check out the tag, run `bun install` and then `bun run release:check v0.1.0`. It stops at once when a file differs from the tag, when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it packs all the installers, opens the Mac and Linux ones and runs the guard release suite. When all of that passed, the files are in `apps/desktop/dist/release`. Macs with a mouse draw wide scrollbars, which some tests measure, so first set **Show scroll bars** to **When scrolling** in System Settings.
+4. On a Mac with Apple silicon, with Docker running, clone the repository into a new folder, check out the tag, run `bun install` and then `bun run release:check v0.1.0`. It stops at once when a file differs from the tag, when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it packs all the installers, opens the Linux ones and the unsigned Mac ones, and runs the guard release suite. Its last line names what it packed and did not open. When all of that passed, the files are in `apps/desktop/dist/release`. Macs with a mouse draw wide scrollbars, which some tests measure, so first set **Show scroll bars** to **When scrolling** in System Settings.
 5. Get a Windows installer that somebody has opened. On a computer with Windows, try the one from `apps/desktop/dist/release`. Without one, or to have it signed, open **Actions** on GitHub, choose **Windows**, pick the tag and press **Run workflow**. It builds an installer of its own and opens the app. Put the `.exe` from that run's artifacts in `apps/desktop/dist/release` in place of the one your Mac packed. Then, in that folder, delete `SHA256SUMS.txt` and run `shasum -a 256 * > SHA256SUMS.txt`.
 6. Make the draft with `gh release create v0.1.0 --draft --verify-tag --generate-notes --title "ApplyCalm v0.1.0" apps/desktop/dist/release/*`.
-7. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it.
+7. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it. Try a signed one in another macOS account, as in [Set the secrets](#set-the-secrets).
 8. Press **Publish release**. Nobody else sees the draft before that.
 
 Keep the three source archives on every release for as long as its installers are there.
@@ -47,7 +47,7 @@ No release has been made, so no probe is recorded yet.
 
 ## Set the secrets
 
-The build on your Mac reads the secrets for macOS as variables. Give them to that one run, from a password manager or a file outside this folder, and never write them into the repository. Only the Mac build gets them, and no other step. With them set, the command does not open the Mac apps, because a signed app asks for a key in your keychain and comes to the front. Open both disk images yourself before you publish.
+The build on your Mac reads the secrets for macOS as variables. Give them to that one run, from a password manager or a file outside this folder, and never write them into the repository. Only the Mac build gets them, and no other step. With them set, the command does not open the Mac apps, because a signed app asks for a key in your keychain and comes to the front. Before you publish, open all four Mac files yourself, both disk images and both `.zip` files, in another macOS account or on another Mac. In your own account a signed app marks your data folder, and your unsigned ApplyCalm then no longer opens (see [Sign-ins in the built-in browser](#sign-ins-in-the-built-in-browser)).
 
 The secrets for Windows go to the **Windows** workflow. The command on your Mac stops when one of them is set, as it cannot sign for Windows. Open the repository's **Settings**, then **Environments**, and create one named `release`:
 
