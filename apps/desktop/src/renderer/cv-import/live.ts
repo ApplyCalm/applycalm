@@ -112,7 +112,7 @@ export type ProblemsByField = Readonly<Record<string, FieldProblem>>;
 
 export type SaveRead = { readonly input: ImportSave } | { readonly problems: ProblemsByField };
 
-const tooLong = (text: string, max: number): FieldProblem | undefined =>
+export const tooLong = (text: string, max: number): FieldProblem | undefined =>
   text.length > max ? { over: "text", max } : undefined;
 
 const nameProblem = (name: string, max: number): FieldProblem | undefined =>
@@ -128,6 +128,13 @@ function skillsProblem(skills: readonly string[]): FieldProblem | undefined {
   if (skills.length > IMPORT_MAX.skills) return { over: "skills", max: IMPORT_MAX.skills };
   const long = skills.some((skill) => skill.length > IMPORT_MAX.skill);
   return long ? { over: "skill", max: IMPORT_MAX.skill } : undefined;
+}
+
+/** The lines under the entry's name. What the agent adds to a job begins with that name again. */
+export function linesUnder({ id, type }: ReviewEntry, get: Fields): string[] {
+  const lines = linesOf(get(FIELD.entryText(id)));
+  const named = type === "achievement" && lines[0] === get(FIELD.entryName(id)).trim();
+  return named ? lines.slice(1) : lines;
 }
 
 type Edit = NonNullable<ImportSave["edits"]>[number];

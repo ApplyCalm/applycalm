@@ -1102,3 +1102,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1253. Show no success mark over a start that began no application (`finds.startedNone` on the phone), say on the desktop that a CV may have been added since, and show the numbers of a CV’s copies beside each other in the digits of the language.
 1254. Give a long list of file names in an import a way to be read whole, name no file as the only one when just one was imported, and isolate the file's name in `import.fromFile`.
 1255. Check what OpenCode's help says about a key against `packages/harness-bridge/src/opencode`, as Pi's was wrong.
+1256. Say in the review that a year is too long when only spaces follow it, name no limit in the note of an entry that is not ticked, and bring the fault of a field in a closed row into view.
+1257. Keep apart the drafts of two questions the agent asks in the same words while a CV is built, and take or refuse aloud a file dropped before the import is read.
+1258. Show the first bullet of an ordinary achievement that equals its title in the review of a built CV, and key `CvToKeep` by more than a file's name.
