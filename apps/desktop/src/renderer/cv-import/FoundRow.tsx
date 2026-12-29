@@ -16,7 +16,7 @@ import { FIELD } from "../../shared/import-fields.ts";
 import { EntryDates } from "./EntryDates.tsx";
 import { agentsEnd, endCheck, type ProblemsByField } from "./live.ts";
 import { useProblemWords } from "./problem-words.ts";
-import { listed, monthYear, year } from "../format.ts";
+import { count, isolated, listed, monthYear, year } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { SourceIcon } from "./ReadingFiles.tsx";
 import { type GivenKind, sourceOf } from "./view.ts";
@@ -39,15 +39,21 @@ interface SourceProps {
   readonly given: GivenKind | undefined;
 }
 
-/** Where the agent found the entry: both files, merged into one, one of them, or no word. */
-function Source({ files, given }: SourceProps) {
+/** Where the agent found the entry: the files it is merged from, one file, or no word. */
+function Source({ files: found, given }: SourceProps) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const locale = useLocale();
+  // The agent may name one file twice, which is still one source.
+  const files = [...new Set(found)];
   const source = sourceOf(files);
   if (source === undefined) return null;
   const both = "both" in source;
-  const only = both ? t("import.bothFiles") : t("import.onlyIn", { file: source.only });
-  const words = given ? t("import.given.from", { file: listed([...files], language) }) : only;
+  const names = listed(files.map(isolated), language);
+  const where = both
+    ? t("import.inFiles", { count: files.length, n: count(files.length, locale), files: names })
+    : t("import.onlyIn", { file: isolated(source.only) });
+  const words = given ? t("import.given.from", { file: names }) : where;
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted">
       {given ? (

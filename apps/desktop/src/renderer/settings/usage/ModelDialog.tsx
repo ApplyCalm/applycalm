@@ -246,7 +246,7 @@ export function ModelDialog(props: ModelDialogProps) {
       open
       onClose={onClose}
       title={modelWords(t, of.model)}
-      description={t("usage.toolIn", { name, period: periodWords(t, days) })}
+      description={t("usage.toolIn", { name, period: periodWords(speak, days) })}
       footer={<Buttons speak={speak} onClose={onClose} onSave={save} />}
     >
       <Facts speak={speak} figures={figures} />

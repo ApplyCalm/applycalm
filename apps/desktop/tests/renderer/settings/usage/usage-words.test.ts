@@ -4,13 +4,14 @@ import { test } from "node:test";
 import { createInstance } from "i18next";
 import ar from "../../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../../locales/en/app.json" with { type: "json" };
-import { figuresOf } from "../../../../src/renderer/settings/usage/figures.ts";
+import { figuresOf, PERIODS } from "../../../../src/renderer/settings/usage/figures.ts";
 import {
   accountWords,
   amountWords,
   bucketWords,
   costFor,
   paidWords,
+  periodWords,
   type Speak,
   workWords,
 } from "../../../../src/renderer/settings/usage/usage-words.ts";
@@ -28,6 +29,7 @@ await i18n.init({
 const t = i18n.getFixedT("en");
 const EN: Speak = { t, locale: "en", language: "en" };
 const AR: Speak = { t: i18n.getFixedT("ar"), locale: "ar", language: "ar" };
+const AR_DIGITS: Speak = { ...AR, locale: "ar-u-nu-arab" };
 
 const NONE = { input: null, cacheRead: null, cacheWrite: null, output: null, reasoning: null };
 const TOKENS = { input: 1_200_000, cacheRead: 0, cacheWrite: 0, output: 34_000, reasoning: 0 };
@@ -72,6 +74,16 @@ void test("a cost leaves no doubt about what it holds", () => {
   // A run on the key that told neither tokens nor a cost was still a run on the key.
   assert.equal(paidWords(EN, of({ ownKey: true })), "Not reported");
   assert.equal(costFor(EN, 2.71, 4_400_000), "$2.71 for 4.4M tokens");
+  assert.equal(costFor(EN, 0.01, 1), "$0.01 for 1 token");
+});
+
+void test("a period is written in the digits the person chose", () => {
+  assert.equal(periodWords(EN, 1), "24 hours");
+  assert.equal(periodWords(AR, 30), "30 يومًا");
+  assert.deepEqual(
+    PERIODS.map((days) => periodWords(AR_DIGITS, days)),
+    ["٢٤ ساعة", "٧ أيام", "٣٠ يومًا", "٩٠ يومًا"],
+  );
 });
 
 void test("an account is named as the person named it, and one they removed as that", () => {

@@ -49,18 +49,16 @@ function Told({ told, open, off, onNeeds, onSearch }: ToldProps) {
       </Banner>
     );
   }
-  if (told.kind !== "started") return null;
+  if (told.kind !== "started" && told.kind !== "haveNow") return null;
+  const { kind, count } = told;
+  const n = String(count);
+  const begun =
+    kind === "haveNow" ? t("finds.haveNow", { count, n }) : t("finds.startedNow", { count, n });
+  const text = count === 0 ? t("finds.startedNone") : begun;
+  // Nobody knows what became of the others, so the answer that never came is no success.
+  const look = kind === "haveNow" ? warns : ({ icon: CircleCheck, tone: "success" } as const);
   return (
-    <Banner
-      icon={CircleCheck}
-      tone="success"
-      text={
-        told.count === 0
-          ? t("finds.startedNone")
-          : t("finds.startedNow", { count: told.count, n: String(told.count) })
-      }
-      {...close}
-    >
+    <Banner {...look} text={text} {...close}>
       <Button label={t("finds.seeThem")} onPress={onNeeds} />
     </Banner>
   );

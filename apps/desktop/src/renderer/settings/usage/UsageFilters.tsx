@@ -10,7 +10,8 @@ interface UsageFiltersProps {
 }
 
 /** What the page measures, and over which time. */
-export function UsageFilters({ speak: { t }, view, change }: UsageFiltersProps) {
+export function UsageFilters({ speak, view, change }: UsageFiltersProps) {
+  const { t } = speak;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <ChoiceGroup
@@ -29,7 +30,10 @@ export function UsageFilters({ speak: { t }, view, change }: UsageFiltersProps) 
           hideLabel
           label={t("usage.period.label")}
           value={String(view.days)}
-          choices={PERIODS.map((days) => ({ value: String(days), label: periodWords(t, days) }))}
+          choices={PERIODS.map((days) => ({
+            value: String(days),
+            label: periodWords(speak, days),
+          }))}
           onChange={(chosen) => {
             const days = PERIODS.find((one) => String(one) === chosen);
             if (days !== undefined) change({ days });

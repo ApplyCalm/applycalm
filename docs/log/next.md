@@ -1099,3 +1099,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1250. Keep a slow answer's line from taking the place of a newer one on Your turn, and handle a call that fails in `use-approval-answer.ts`.
 1251. Look at `problemOf` in the import tool: it still puts the names of files and employers in quotes as they came, so a name with a quote in it reads as two.
 1252. Say the same in the prompts of `cv-build-task.ts` as in the tool: they tell the AI to call it once, though a refused proposal is sent again.
+1253. Show no success mark over a start that began no application (`finds.startedNone` on the phone), say on the desktop that a CV may have been added since, and show the numbers of a CV’s copies beside each other in the digits of the language.
+1254. Give a long list of file names in an import a way to be read whole, name no file as the only one when just one was imported, and isolate the file's name in `import.fromFile`.
+1255. Check what OpenCode's help says about a key against `packages/harness-bridge/src/opencode`, as Pi's was wrong.
