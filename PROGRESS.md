@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The notice after a start in Find jobs, on the computer and the phone, says that no application is sent until you press Submit. It still said that nothing is sent.
 - 2026-12-29 Texts that said something untrue, from the code audit: a list of found jobs says that no application is sent until you press Submit, as some forms save answers while they are filled, and promises a notification only when they are on. My profile and Saved answers say what the agent writes answers from and when you approve a translation, an import names every file an entry is from, Pi's help says that a key can go in Settings, and the numbers of Usage follow the language. The phone says what it knows of jobs whose answer was lost (audit R002-01 to R002-05, R003-01 to R003-04, R004-02, R004-09, R004-10, R005-01 to R005-03, R005-05 to R005-09).
 - 2026-12-29 An import of several CV files asks the AI once more when it left a file out, in place of taking the CVs of the others alone (audit P16, R084-13).
 - 2026-12-29 Your turn calls a yes or no to the AI kept only once the application kept it. A yes that came as the files had changed, or as the AI had gone, was called kept before (found by the audit after #608, Next 1235).
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The read asks the page about each part of a drawn list before it hides its name. An empty list no longer reads as filled for its button or its prompt, and an answer shows no more where the list and a part of it have the same name, or where only a picture tells it. Found by the council.
 - 2026-12-29 What the person picks in a list drawn by react-select or Ant Design, as Greenhouse's forms have them, stays out of the agent's read, also in the field's own name, in a chip and its button, in an open list and in what the page tells a screen reader. It stood as plain text beside an empty field. A hint, an error and a prompt stay on show.
 - 2026-12-29 What the person picks in a list drawn by select2, as their year of birth or their bank, stays out of the agent's read. Its answer is only a name, of a part inside the list or of the list itself, and the read hid none of these.
-- 2026-12-29 A contact line of a CV starts from the side of its first letter in any alphabet, such as Cyrillic or Japanese. A models menu that is full of models its provider no longer lists drops the oldest of them, so a change of it is saved again.
