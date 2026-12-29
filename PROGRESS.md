@@ -6,7 +6,7 @@
 
 In work:
 
-- A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`, pull request #578. Both looks of the council and CodeRabbit's three points are fixed. Next: GitHub's checks, then the merge.
+- A slider whose number the agent types, as a text field, in place of a key press for each step. A cookie notice that keeps the keyboard then stops it no more, as on the saved form of Teamtailor. Branch `fix/slider-number`. Next: the council, then the merge.
 
 - The findings of the code audit of 29 December, one pull request for each group of bugs. Branch `fix/audit-saves`: a pack or an email draft whose file cannot be saved, and a backup that lacks a CV's own file, pull request #579. Both looks of the council are fixed. Next: GitHub's checks, then the merge. After it, answers and applications that change behind the person (a retry with an older answer, a closed posting that becomes Applied).
 
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 An export holds a change of a CV's file back only while it copies the database and the CV files, not for its whole length, and a CV removed as it begins leaves no file without its row in the copy (council on #579).
 - 2026-12-29 An export no longer lacks the file of a CV that is removed or gets another file while it runs. Those steps wait until the copy is made (code audit P01, Next 548).
 - 2026-12-29 A pack or an email draft whose file cannot take its place is not kept as ready any more, and the agent can try again (code audit P02).
+- 2026-12-29 The agent sets a slider by typing its number. On the saved Teamtailor form a cookie notice kept the focus, so the arrow keys never reached the slider. It now fills 10 of 10 required fields. A number the slider cannot show is refused with the numbers it takes, before the page is touched. Branch `fix/slider-number`.
 - 2026-12-29 A drawn list stays the person's also where its label holds two native ones, where its options stand in the label of another list, and where the native one was found private before (`redrawn-lists`).
 - 2026-12-29 A list that a page draws over its native one is left to the person also where only the native one's own name says that it is private. A native list in a part of the page that can be written in no longer keeps ApplyCalm from reading the page. The key that opens a list goes to no field inside a button (`redrawn-lists`).
 - 2026-12-29 The space that opens a drawn list is sent to its field, never to a button or to what took the focus, and a list that loads its options as it opens still loads. A drawn list over a native one that asks for the person's own stays theirs.
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does. It reads the page, types the answer once more in the box's own way, and otherwise leaves the field to the person by name.
 - 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
 - 2026-12-29 The Windows workflow checks a tag before a job that holds a signing secret starts.
-- 2026-12-29 The release check on a Mac stops when a secret for signing Windows is set, as its Windows installer would come out unsigned.

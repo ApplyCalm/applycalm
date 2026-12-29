@@ -167,6 +167,12 @@
           <button type="button" aria-pressed="false">No</button>
         </fieldset>
       </form>
+      <form data-sends="keepsSlide" data-hears="change" method="post" action="/applications">
+        <label>Lane role <input name="lane_role" value="Senior Baker" /></label>
+        <label>Lane name <input name="lane_name" /></label>
+        <label>Lane town <input name="lane_town" required /></label>
+        <label>Lane years <input type="range" name="lane_years" max="40" value="1" /></label>
+      </form>
       <!-- Sends all it holds once an answer is left, though it marks nothing as required. -->
       <form data-sends="drafts" data-hears="change" method="post" action="/applications">
         <label>Scale name <input name="scale_name" value="Mira Haddad" /></label>
