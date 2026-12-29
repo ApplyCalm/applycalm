@@ -2,7 +2,7 @@ import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
-import { year } from "../format.ts";
+import { year, yearTyped } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { PageHeader, TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
@@ -44,14 +44,17 @@ interface YearFieldsProps {
   readonly to: number | undefined;
   readonly fromError: string | undefined;
   readonly toError: string | undefined;
+  /** Whether no last year goes, as for a job the person still has. */
+  readonly toOff?: boolean;
 }
 
 /** The From and To years of a job or a study, side by side, each with its hint. */
-export function YearFields({ from, to, fromError, toError }: YearFieldsProps) {
+export function YearFields({ from, to, fromError, toError, toOff = false }: YearFieldsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const hint = t("job.yearHint", { example: year(2022, locale) });
-  const shown = (value: number | undefined) => (value === undefined ? "" : year(value, locale));
+  const shown = (value: number | undefined) =>
+    value === undefined ? "" : yearTyped(value, locale);
   return (
     <div className="grid max-w-md grid-cols-2 gap-x-4">
       <TextField
@@ -66,7 +69,8 @@ export function YearFields({ from, to, fromError, toError }: YearFieldsProps) {
         label={t("job.to")}
         defaultValue={shown(to)}
         description={hint}
-        error={toError}
+        error={toOff ? undefined : toError}
+        disabled={toOff}
       />
     </div>
   );

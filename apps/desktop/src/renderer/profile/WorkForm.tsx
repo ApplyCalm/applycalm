@@ -51,6 +51,7 @@ export function WorkForm({ route, job, state, opened, save }: WorkFormProps) {
         label={t("entry.skills")}
         defaultValue={skillsText(job.work?.skills ?? [])}
         description={t("entry.skillsHint")}
+        error={problem(problems.skills, "skills")}
       />
       {clash}
       <SaveRow label={t("work.save")} failed={failed} remove={null} />

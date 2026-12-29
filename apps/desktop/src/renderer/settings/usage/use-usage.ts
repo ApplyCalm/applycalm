@@ -1,5 +1,5 @@
 // Reads the counts and the limits for the Usage page, again as an agent works and as time passes.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AccountLimits, LimitBridge } from "../../../shared/limits.ts";
 import type { Usage, UsageBridge } from "../../../shared/usage.ts";
 import { latestReads } from "../../latest.ts";
@@ -41,9 +41,12 @@ async function readCounts({ getUsage }: WatchedActions, days: Period): Promise<R
   return { ...(await getUsage(periodStart(days, now))), days, now };
 }
 
-/** When the counts change by time alone: the last column ends, or a run leaves the last 24 hours. */
-function nextOf(days: Period, rows: Usage["rows"]): number {
-  const ends = bucketsOf(days, new Date()).at(-1)?.to ?? Infinity;
+/**
+ * When the counts read at `now` change by time alone: the last column ends, or a run leaves the last
+ * 24 hours. That can have come before the read was answered.
+ */
+function nextOf(days: Period, now: Date, rows: Usage["rows"] = []): number {
+  const ends = bucketsOf(days, now).at(-1)?.to ?? Infinity;
   if (days !== 1) return ends;
   return Math.min(ends, ...rows.map(({ at }) => new Date(at).getTime() + DAY + 1));
 }
@@ -61,16 +64,17 @@ export function watchUsage(
     show(counts === "failed" || limits === "failed" ? "failed" : { ...counts, limits });
   };
   let clock: (() => void) | undefined;
-  const wait = (rows: Usage["rows"]) => {
+  const waitUntil = (next: number) => {
     clock?.();
-    const next = nextOf(days, rows);
     clock = readUntil(next, (now) => {
       if (now.getTime() >= next) loadCounts();
     });
   };
   const countReads = latestReads((read: typeof counts) => {
     counts = read;
-    wait(typeof read === "object" ? read.rows : []);
+    waitUntil(
+      typeof read === "object" ? nextOf(days, read.now, read.rows) : nextOf(days, new Date()),
+    );
     tell();
   });
   const limitReads = latestReads((read: typeof limits) => {
@@ -96,26 +100,43 @@ export function watchUsage(
   };
 }
 
+/**
+ * Watches the usage of one period at a time. `told` hears of the next read, also when it is another
+ * watch's that took this one's place, so nothing waits for a watch that ended.
+ */
+export function usageWatch(actions: WatchedActions, show: (state: UsageState) => void) {
+  let end: (() => void) | undefined;
+  let waiting: readonly (() => void)[] = [];
+  const stop = () => {
+    end?.();
+    end = undefined;
+  };
+  const watch = (days: Period, told?: () => void) => {
+    stop();
+    if (told !== undefined) waiting = [...waiting, told];
+    end = watchUsage(actions, days, (read) => {
+      show(read);
+      const heard = waiting;
+      waiting = [];
+      for (const tell of heard) tell();
+    });
+  };
+  return { watch, stop };
+}
+
 /** The counts of the last `days`. The ones before stay until the new ones are read. */
 export function useUsage(actions: UsageActions, days: Period, visible: boolean) {
   const [state, setState] = useState<UsageState>("reading");
-  const stop = useRef<() => void>(undefined);
-  const watch = useCallback(
-    (told?: () => void) => {
-      stop.current?.();
-      stop.current = watchUsage(actions, days, (read) => {
-        setState(read);
-        told?.();
-      });
-    },
-    [actions, days],
-  );
+  const { watch, stop } = useMemo(() => usageWatch(actions, setState), [actions]);
   useEffect(() => {
     if (!visible) return undefined;
-    watch();
-    return () => stop.current?.();
-  }, [visible, watch]);
+    watch(days);
+    return stop;
+  }, [visible, days, watch, stop]);
   /** Watches anew after a failure, which reads both parts again. What failed stands until then. */
-  const again = useCallback(() => new Promise<void>((resolve) => watch(resolve)), [watch]);
+  const again = useCallback(
+    () => new Promise<void>((resolve) => watch(days, resolve)),
+    [watch, days],
+  );
   return { state, again };
 }

@@ -25,6 +25,7 @@ import {
   snoozeEnd,
   untilElapsedChanges,
   year,
+  yearTyped,
 } from "../../src/renderer/format.ts";
 
 // Tuesday 1 December 2026, 11:20, on this machine's clock.
@@ -103,6 +104,13 @@ void test("in Arabic every number and date takes the digits the person chose", (
   for (const text of written) assert.doesNotMatch(text, /[0-9]/);
   assert.equal(year(2022, arab), "٢٠٢٢");
   assert.equal(count(12_345, localeOf("ar", "latn")), "12,345");
+});
+
+void test("a year in a field has the four digits its form asks for", () => {
+  const arab = localeOf("ar", "arab");
+  assert.equal(yearTyped(2022, arab), "٢٠٢٢");
+  assert.equal(yearTyped(999, arab), "٠٩٩٩");
+  assert.equal(yearTyped(999, localeOf("en", "latn")), "0999");
 });
 
 void test("English has one form of digits, whatever was chosen for Arabic", () => {

@@ -1,3 +1,4 @@
+import type { ContactInput } from "@applycalm/core/profile-inputs";
 import { AppWindow } from "lucide-react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -86,7 +87,7 @@ function WorkForm({ opened, refused, onDone }: WorkFormProps) {
   const { t } = useTranslation();
   const problem = useProblemText();
   const { contact } = opened.profile;
-  const { problems, failed, onSubmit, clash } = useRowForm<SetupFacts, "name">(
+  const { problems, failed, onSubmit, clash } = useRowForm<SetupFacts, keyof ContactInput>(
     (get) => {
       const read = readSetupFacts(get, contact);
       return "nothing" in read ? { problems: {} } : read;
@@ -119,7 +120,7 @@ function WorkForm({ opened, refused, onDone }: WorkFormProps) {
             error={problem(problems.name)}
           />
         ) : null}
-        <PreferencesFields contact={contact} />
+        <PreferencesFields contact={contact} problems={problems} />
         {clash}
       </div>
       {failed ? (

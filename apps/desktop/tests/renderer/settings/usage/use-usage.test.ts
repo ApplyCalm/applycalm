@@ -5,6 +5,7 @@ import { mock, test } from "node:test";
 import {
   type UsageState,
   type WatchedActions,
+  usageWatch,
   watchUsage,
 } from "../../../../src/renderer/settings/usage/use-usage.ts";
 import type { AccountLimits } from "../../../../src/shared/limits.ts";
@@ -127,4 +128,48 @@ void test("a run leaves the last 24 hours to the minute, with no read for nothin
   } finally {
     mock.timers.reset();
   }
+});
+
+void test("counts asked for before midnight and read after it are read again at once", async () => {
+  const midnight = new Date(2026, 11, 11).getTime();
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: midnight - 1000 });
+  try {
+    const { actions, read } = calls();
+    const slow = Promise.withResolvers<undefined>();
+    const states: UsageState[] = [];
+    const getUsage: WatchedActions["getUsage"] = async (from) => {
+      const usage = await actions.getUsage(from);
+      if (read.usage === 1) await slow.promise;
+      return usage;
+    };
+    const stop = watchUsage({ ...actions, getUsage }, 7, (state) => states.push(state));
+    mock.timers.setTime(midnight + 1000);
+    slow.resolve(undefined);
+    await setImmediate();
+    mock.timers.tick(0);
+    await setImmediate();
+    const last = states.at(-1);
+    assert.equal(typeof last === "object" && last.now.getTime() > midnight, true);
+    assert.equal(read.usage, 2);
+    stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+void test("a try again whose watch another one replaces ends with the read of that one", async () => {
+  const { actions } = calls();
+  const heard: string[] = [];
+  const usage = Promise.withResolvers<Awaited<ReturnType<typeof actions.getUsage>>>();
+  const waits = { ...actions, getUsage: () => usage.promise };
+  const { watch, stop } = usageWatch(waits, () => heard.push("shown"));
+  watch(7, () => heard.push("again"));
+  stop();
+  watch(30);
+  await setImmediate();
+  assert.equal(heard.join(), "", "the new period is not read yet");
+  usage.resolve(await actions.getUsage(0));
+  await setImmediate();
+  assert.equal(heard.join(), "shown,again");
+  stop();
 });

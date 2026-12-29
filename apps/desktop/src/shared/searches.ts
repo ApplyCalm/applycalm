@@ -83,15 +83,26 @@ export const PutInSearchSchema = Schema.Struct({
 });
 export type PutInSearch = typeof PutInSearchSchema.Type;
 
-/** The name with the site its list is from, which tells two searches of one name apart. */
-export const nameWithSite = (name: string, site: string): string =>
-  `${name.slice(0, Math.max(0, SEARCH_NAME_MAX - site.length - 3)).trim()} · ${site}`
-    .slice(0, SEARCH_NAME_MAX)
+/** The start of `name` in `max` characters or less, with no half of one at its end. */
+const startOf = (name: string, max = SEARCH_NAME_MAX): string =>
+  name
+    .slice(0, max)
+    .replace(/[\uD800-\uDBFF]$/, "")
     .trim();
+
+/**
+ * The name with the site its list is from, which tells two searches of one name apart. A site too
+ * long to stand beside a name stands alone.
+ */
+export function nameWithSite(name: string, site: string): string {
+  const [between, whole] = [" · ", startOf(site)];
+  const start = startOf(name, Math.max(0, SEARCH_NAME_MAX - whole.length - between.length));
+  return start === "" ? whole : `${start}${between}${whole}`;
+}
 
 /** What a search is called: the person's wishes, or its first page's title or site. */
 export function searchNameOf(wishes: readonly string[], title = "", site = ""): string {
   const comma = wishes.some((wish) => /\p{Script=Arabic}/u.test(wish)) ? "، " : ", ";
   const name = wishes.join(comma).trim() || title.trim() || site;
-  return name.slice(0, SEARCH_NAME_MAX).trim();
+  return startOf(name);
 }

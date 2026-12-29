@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
 import type { Job, Marked } from "../../shared/profile.ts";
@@ -30,6 +31,7 @@ export function JobForm({ route, state, opened, job, save, removing }: JobFormPr
     opened,
   );
   const problem = useProblemText();
+  const [current, setCurrent] = useState(job !== undefined && job.to === undefined);
   const remove =
     job === undefined || removing === undefined ? null : (
       <Removal
@@ -68,11 +70,13 @@ export function JobForm({ route, state, opened, job, save, removing }: JobFormPr
         to={job?.to}
         fromError={problem(problems.from)}
         toError={problem(problems.to)}
+        toOff={current}
       />
       <CheckboxField
         name="current"
         label={t("job.current")}
-        defaultChecked={job !== undefined && job.to === undefined}
+        checked={current}
+        onCheckedChange={setCurrent}
       />
       {clash}
       <SaveRow label={t("job.save")} failed={failed} remove={remove} />

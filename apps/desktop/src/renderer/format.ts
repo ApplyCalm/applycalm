@@ -217,6 +217,13 @@ export function year(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { useGrouping: false }).format(value);
 }
 
+/** A year as a form's field shows it, in the four digits the form asks for. */
+export function yearTyped(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { useGrouping: false, minimumIntegerDigits: 4 }).format(
+    value,
+  );
+}
+
 /** A share of a whole, such as "125%". */
 export function percent(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { style: "percent" }).format(value);

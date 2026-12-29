@@ -1,6 +1,13 @@
 // Reads the fields of what the person looks for, on My profile and wherever else they stand.
-import { LINE_MAX, LINES_MAX, type Preferences } from "./preferences.ts";
-import { type Fields, latinDigits, linesOf, type Problem, type Read } from "./profile-forms.ts";
+import type { Preferences } from "./preferences.ts";
+import {
+  type Fields,
+  latinDigits,
+  linesOf,
+  type Problem,
+  type Read,
+  tooMuch,
+} from "./profile-forms.ts";
 
 export type PreferenceField = "roles" | "places" | "salaryLow" | "salaryHigh" | "currency";
 
@@ -29,9 +36,6 @@ function amountProblems(
   else if (typeof low === "number" && high !== null && high < low) problems.salaryHigh = "tooLow";
   return problems;
 }
-
-const tooMuch = (lines: readonly string[]): boolean =>
-  lines.length > LINES_MAX || lines.some((line) => line.length > LINE_MAX);
 
 /** Reads the fields `PreferenceFields` draws. A salary needs one end and its currency. */
 export function readPreferences(get: Fields): Read<Preferences, PreferenceField> {

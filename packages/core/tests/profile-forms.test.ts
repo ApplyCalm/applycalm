@@ -45,6 +45,28 @@ void test("the contact form asks for the name and sends nothing without it", () 
   assert.deepEqual(readContact(fields({ name: "   " })), { problems: { name: "required" } });
 });
 
+void test("each form names the field that is longer than it can send", () => {
+  const [long, most] = ["a".repeat(201), "a".repeat(200)];
+  const contact = readContact(
+    fields({ name: "Rana Example", place: long, phone: most, links: `${most}\n${long}` }),
+  );
+  assert.deepEqual(contact, { problems: { place: "line", links: "lines" } });
+  const skills = Array.from({ length: 51 }, (_none, at) => `Skill ${at}`).join(", ");
+  const place = { jobId: "3", entryId: null };
+  assert.deepEqual(readEntry(fields({ name: long, skills }), place), {
+    problems: { name: "line", skills: "lines" },
+  });
+  assert.deepEqual(readWork(fields({ skills }), { id: "3" }), { problems: { skills: "lines" } });
+  const job = readJob(fields({ company: long, role: long, from: "2021", to: "2023" }), null);
+  assert.deepEqual(job, { problems: { company: "line", role: "line" } });
+  assert.deepEqual(readStudy(fields({ what: long, where: "Northgate" }), null), {
+    problems: { what: "line" },
+  });
+  assert.deepEqual(readCertification(fields({ name: "First aid", issuer: long }), null), {
+    problems: { issuer: "line" },
+  });
+});
+
 void test("a job takes its years in Arabic digits as well as Latin ones", () => {
   const read = readJob(
     fields({ company: "Orchard Lane", role: "Support", from: "٢٠٢١", to: "2023" }),

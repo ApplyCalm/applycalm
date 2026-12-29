@@ -113,6 +113,7 @@ export function EntryForm(props: EntryFormProps) {
         // language. Arabic's list form joins with "و", which reads as part of a skill.
         defaultValue={skillsText(entry?.skills ?? [])}
         description={t("entry.skillsHint")}
+        error={problem(problems.skills, "skills")}
       />
       <CheckboxField
         name="use"

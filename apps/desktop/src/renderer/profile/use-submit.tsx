@@ -96,10 +96,11 @@ export function useSubmit<I, K extends string>(
  */
 export function useProblemText(
   max = ENTRY_TEXT_MAX,
-): (problem: Problem | undefined) => string | undefined {
+): (problem: Problem | undefined, field?: "skills") => string | undefined {
   const { t } = useTranslation();
   const locale = useLocale();
-  return (problem) => {
+  const limits = { lines: count(LINES_MAX, locale), max: count(LINE_MAX, locale) };
+  return (problem, field) => {
     if (problem === "required") return t("form.required");
     if (problem === "year") return t("form.year", { example: year(2022, locale) });
     if (problem === "toMissing") return t("job.toMissing");
@@ -107,11 +108,9 @@ export function useProblemText(
     if (problem === "amount") return t("preferences.amount", { example: count(45_000, locale) });
     if (problem === "tooLow") return t("preferences.tooLow");
     if (problem === "currency") return t("preferences.currencyMissing");
+    if (problem === "line") return t("form.tooLong", limits);
     if (problem === "lines")
-      return t("preferences.lines", {
-        lines: count(LINES_MAX, locale),
-        max: count(LINE_MAX, locale),
-      });
+      return field === "skills" ? t("form.skills", limits) : t("preferences.lines", limits);
     // Only the text of an entry or of a job's own work has a length the person can reach.
     if (problem === "tooLong") return t("form.tooLong", { max: count(max, locale) });
     return undefined;

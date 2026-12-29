@@ -106,10 +106,29 @@ void test("a study and a certification may lack their years, and a new row names
   });
 });
 
+void test("a small salary opens as it was typed, with no zeros in front", () => {
+  const { preferences } = PROFILE;
+  const salary = { low: 0, high: 950, currency: "EUR", per: "month" } as const;
+  const { fields } = base(
+    { kind: "preferences" },
+    { ...PROFILE, preferences: { ...preferences, salary } },
+  );
+  assert.deepEqual([fields["salaryLow"], fields["salaryHigh"]], ["0", "950"]);
+});
+
+void test("a year with a zero in front keeps its four digits", () => {
+  const old = { ...STUDY, from: 999 };
+  const study = sends({ kind: "study", id: "4" }, old);
+  assert.equal("input" in study && study.input["from"], "0999");
+});
+
 void test("a list the computer would refuse is named before it is sent", () => {
   const long = "a".repeat(201);
   assert.deepEqual(sends({ kind: "contact" }, PROFILE, { links: long }), {
     problems: { links: "lines" },
+  });
+  assert.deepEqual(sends({ kind: "contact" }, PROFILE, { place: long }), {
+    problems: { place: "line" },
   });
   const many = Array.from({ length: 51 }, (_, at) => `Skill ${at}`).join(", ");
   assert.deepEqual(sends({ kind: "entry", id: "2" }, ENTRY, { skills: many }), {

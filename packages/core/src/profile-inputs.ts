@@ -1,11 +1,12 @@
 // What the forms of My profile send, on the computer's page and on a phone (rule 26).
 import { Schema } from "effect";
+import { LINE_MAX, LINES_MAX } from "./preferences.ts";
 
 /** Bounds on what a form may send, so a caller that misbehaves cannot fill the disk. */
-const Line = Schema.String.check(Schema.isMaxLength(200));
+const Line = Schema.String.check(Schema.isMaxLength(LINE_MAX));
 /** Something the person has to name, and not with blanks alone. */
 const Named = Line.check(Schema.isPattern(/\S/));
-const Lines = Schema.Array(Line).check(Schema.isMaxLength(50));
+const Lines = Schema.Array(Line).check(Schema.isMaxLength(LINES_MAX));
 /** A year in Latin digits. The form turns Arabic digits into these before it sends. */
 const Year = Schema.String.check(Schema.isPattern(/^\d{4}$/));
 /** A job's own lines: an import keeps up to 30 of 1,000 characters on it (tools/import.ts). */
