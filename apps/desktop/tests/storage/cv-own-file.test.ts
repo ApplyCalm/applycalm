@@ -11,13 +11,22 @@ import {
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { listOriginals, sendOriginal } from "@applycalm/core/cv-originals";
+import { addApplication } from "@applycalm/core/applications";
+import { listOriginals, originalOf, sendOriginal } from "@applycalm/core/cv-originals";
 import { addCv } from "@applycalm/core/cvs";
+import { deleteApplication } from "@applycalm/core/delete";
 import { saveProfile } from "@applycalm/core/profile";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { DATABASE_FILE } from "@applycalm/core/storage";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { createInstance } from "i18next";
-import { attachOwnFile, removeCvAndFile, showOwnFile } from "../../src/main/cv-own-file.ts";
+import {
+  attachOwnFile,
+  removeCvAndFile,
+  removeWithFiles,
+  showOwnFile,
+} from "../../src/main/cv-own-file.ts";
 import { listCvRows } from "../../src/main/cvs-view.ts";
 import { heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
@@ -213,13 +222,50 @@ void test("an export that began before a CV got another file holds the one of be
   assert.equal((await row())?.original?.name, "next.pdf");
 });
 
+/** Whether the exported `copy` names a file of CV `cv`, and whether it holds one. */
+const inCopy = async (copy: string, cv: number) => ({
+  named: (await openWorkspace(copy)(originalOf(cv))) !== undefined,
+  held: existsSync(join(copy, "cvs", String(cv))),
+});
+
 void test("a CV removed as an export begins is in its copy with its file, or not at all", async () => {
   const { workspace, folder, cv, given } = await withCv();
   const at = { workspace, folder };
   await attachOwnFile(at, cv, given("rana.pdf", readFileSync(fixture("cv.pdf"))));
   const removing = () => removeCvAndFile(at, cv, assert.ifError);
-  const { copy, rows } = await exportedAround(at, "before", removing);
-  assert.equal(existsSync(join(copy, "cvs", String(cv))), rows.has(cv));
+  const { copy } = await exportedAround(at, "before", removing);
+  const { named, held } = await inCopy(copy, cv);
+  assert.equal(held, named);
+  assert.equal(existsSync(join(folder, "cvs", String(cv))), false);
+});
+
+void test("so is a removed CV that goes with the last application that used it", async () => {
+  const { workspace, folder, cv, given } = await withCv();
+  const at = { workspace, folder };
+  await attachOwnFile(at, cv, given("rana.pdf", readFileSync(fixture("cv.pdf"))));
+  const id = await workspace(
+    addApplication({
+      company: "Rihla Maps",
+      roleTitle: "Editor",
+      location: null,
+      sourceUrl: "https://jobs.example.com/2",
+      status: "needs_you",
+    }),
+  );
+  await workspace(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE applications SET cv_id = ${cv} WHERE id = ${id}`;
+    }),
+  );
+  await removeCvAndFile(at, cv, assert.ifError);
+  assert.equal(existsSync(join(folder, "cvs", String(cv))), true);
+  const deleting = () => workspace(deleteApplication(folder, id, join(folder, "aside")));
+  const { copy } = await exportedAround(at, "before", () =>
+    removeWithFiles(at, deleting, assert.ifError),
+  );
+  const { named, held } = await inCopy(copy, cv);
+  assert.equal(held, named);
   assert.equal(existsSync(join(folder, "cvs", String(cv))), false);
 });
 

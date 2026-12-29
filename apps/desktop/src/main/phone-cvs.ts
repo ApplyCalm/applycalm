@@ -6,7 +6,6 @@ import {
   originalBytes,
   originalOf,
   sendOriginal,
-  sweepOriginals,
   withOriginals,
 } from "@applycalm/core/cv-originals";
 import { cvSeen } from "@applycalm/core/cv-seen";
@@ -26,6 +25,7 @@ import { SqlClient } from "effect/sql";
 import { CvEditInputSchema, CvIdSchema, CvMarkSchema, CvSentInputSchema } from "../shared/cvs.ts";
 import { listListedApplications } from "./applications-view.ts";
 import { type Asker, checkStill, queueOf, Refused } from "./asker.ts";
+import { removeWithFiles } from "./cv-own-file.ts";
 import { cvToEdit, saveCvEdit } from "./cv-edit.ts";
 import { kindOf, mayBeCv } from "./cv-files.ts";
 import { type Makes, wordsOn } from "./cv-page.ts";
@@ -234,13 +234,8 @@ async function remove(
   asker: Asker,
 ): Promise<CvChange> {
   const removing = Effect.as(removeCv(Number(input.id)), "done" as const);
-  return cvFileSteps.inTurn(async () => {
-    const end = await workspace(
-      changed(input, asker, removing).pipe(Effect.catchTag("CvNotFound", gone)),
-    );
-    if (end === "done") await workspace(sweepOriginals(folder)).catch(failed);
-    return end;
-  });
+  const asked = changed(input, asker, removing).pipe(Effect.catchTag("CvNotFound", gone));
+  return removeWithFiles({ workspace, folder }, () => workspace(asked), failed);
 }
 
 /** The calls of a phone on the person's CVs, as cvs-ipc.ts serves them. */

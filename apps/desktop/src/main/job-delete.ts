@@ -3,20 +3,19 @@ import { rm } from "node:fs/promises";
 import { emptyPage } from "@applycalm/browser-engine/first-page";
 import { ownPage } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { sweepOriginals } from "@applycalm/core/cv-originals";
 import { deletedIn, deleteApplication, ownAddresses, wipeDeleted } from "@applycalm/core/delete";
 import { familyOf } from "@applycalm/core/fork-hold";
 import { type BrowserWindow, type WebContents, webContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
+import { removeWithFiles } from "./cv-own-file.ts";
 import { downloadingIn } from "./downloads.ts";
 import { fileWriters } from "./file-writers.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
 import { markDrafts } from "./job-stash.ts";
-import { cvFileSteps } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface DeleteServices {
@@ -70,7 +69,9 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
         family = (await workspace(familyOf(id))).map((member) => member.id);
         await fileWriters.erase(id, () =>
           held.betweenNotes(async () => {
-            naming = await workspace(deleteApplication(folder, id, aside));
+            // A CV the person removed before goes with the last application that used it.
+            const deleting = () => workspace(deleteApplication(folder, id, aside));
+            naming = await removeWithFiles({ workspace, folder }, deleting, failed);
           }),
         );
       });
@@ -85,8 +86,5 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
     } finally {
       over?.();
     }
-    // A CV the person removed before goes with the last application that used it, and so its file.
-    // An export may hold this back, so the line goes on before it.
-    await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
   });
 }
