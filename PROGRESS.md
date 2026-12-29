@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
 - 2026-12-29 The Windows workflow checks a tag before a job that holds a signing secret starts.
 - 2026-12-29 The release check on a Mac stops when a secret for signing Windows is set, as its Windows installer would come out unsigned.
 - 2026-12-29 node-forge is 1.5.0, taken before it was three days old as the owner chose, since it closes seven known flaws. Only the phone app's build tool uses it.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A phone gets the new jobs of a long search before its old ones, and a page that waits for a yes names the site it opens at.
 - 2026-12-28 Look again on the phone no longer gets stuck after a failure, its Stop counts from the first moment, and it leaves the computer's own look alone.
 - 2026-12-28 The first page of a look again opens at the site that has the person's yes, as the later ones do.
-- 2026-12-28 An application a phone started no longer goes on at a usage limit's reset once the person removed that phone, also when it waits in the line.

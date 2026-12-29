@@ -7,6 +7,7 @@ import {
   checksums,
   planOf,
   refuseWindowsSecrets,
+  stillToOpen,
   withoutSecrets,
 } from "../../scripts/release-check.ts";
 
@@ -56,4 +57,17 @@ void test("no step but the signed build gets a signing secret", () => {
 void test("a run with Windows' signing secrets stops, as its installer would come out unsigned", () => {
   assert.throws(() => refuseWindowsSecrets({ AZURE_CLIENT_SECRET: "d" }), /Windows workflow/);
   assert.doesNotThrow(() => refuseWindowsSecrets({ CSC_LINK: "a", PATH: "/usr/bin" }));
+});
+
+void test("a run names each system whose app it packed and did not open", () => {
+  const signing = {
+    CSC_LINK: "a",
+    CSC_KEY_PASSWORD: "b",
+    APPLE_API_KEY: "c",
+    APPLE_API_KEY_ID: "d",
+    APPLE_API_ISSUER: "e",
+  };
+  assert.deepEqual(stillToOpen(["mac", "linux", "windows", "guard"], {}), ["windows"]);
+  assert.deepEqual(stillToOpen(["mac", "windows"], signing), ["mac", "windows"]);
+  assert.deepEqual(stillToOpen(["mac", "linux"], {}), []);
 });

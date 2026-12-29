@@ -107,15 +107,22 @@ function install(file: string, folder: string): string {
 }
 
 /**
- * The variables the app starts with. A Mac app gets `home` as the person's folder and nothing else
- * of theirs, so it finds no real data and no AI account.
+ * What a Mac app starts with: `home` as the person's folder and none of their variables, so it finds
+ * no real data and no sign-in kept in a file. It can still find the AI tools installed on the Mac.
  */
+export const macVariables = (home: string): NodeJS.ProcessEnv => ({
+  HOME: home,
+  CFFIXED_USER_HOME: home,
+  PATH: "/usr/bin:/bin",
+  TMPDIR: tmpdir(),
+});
+
 function variablesOf(home: string): NodeJS.ProcessEnv {
   if (process.platform !== "darwin")
     // An AppImage unpacks itself where the system has no FUSE to mount it with.
     return { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" };
   mkdirSync(join(home, "Library", "Application Support"), { recursive: true });
-  return { HOME: home, CFFIXED_USER_HOME: home, PATH: "/usr/bin:/bin", TMPDIR: tmpdir() };
+  return macVariables(home);
 }
 
 async function check(folder: string): Promise<void> {
