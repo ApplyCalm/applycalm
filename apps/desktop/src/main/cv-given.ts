@@ -80,7 +80,10 @@ function asOneCv({ cvs, entries }: ImportProposal, name: string): ImportProposal
 export const GivenNotesSchema = Schema.Struct({
   /** What the agent gave that the page or the answers don't say. */
   unsaid: Schema.Array(Schema.String),
-  /** The end the agent gave of an entry, by its id, where the text writes none. */
+  /**
+   * The end the agent gave of an entry, by its id, where the text writes none or one before the
+   * start. The review asks about it unless My profile holds the job by then.
+   */
   openEnds: Schema.Record(Schema.String, Schema.String),
   /** The job of My profile an entry adds lines to, by the entry's id. */
   under: Schema.Record(Schema.String, Schema.Int),
@@ -168,11 +171,6 @@ export function foundIn(
   const placed = entries.map((entry) => underHeld(entry, stored, moreOf));
   const under = Object.fromEntries(placed.flatMap((one) => one.under));
   const all = placed.flatMap((one) => one.entries);
-  // A job My profile holds has its own end.
-  const held = new Set(entries.filter((one) => heldAs(one, stored)).map(({ id }) => id));
-  const openEnds = Object.fromEntries(
-    Object.entries(said.openEnds).filter(([id]) => !held.has(id)),
-  );
   const idsOf = new Map(
     entries.map(({ id }, at) => [id, placed[at]?.entries.map((one) => one.id) ?? []]),
   );
@@ -181,6 +179,6 @@ export function foundIn(
       cvs: cvs.map((cv) => ({ ...cv, entryIds: cv.entryIds.flatMap((id) => idsOf.get(id) ?? []) })),
       entries: all,
     },
-    notes: { unsaid: said.unsaid, openEnds, under },
+    notes: { unsaid: said.unsaid, openEnds: said.openEnds, under },
   };
 }

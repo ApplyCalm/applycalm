@@ -3235,6 +3235,7 @@
       "titleHint": "It stands under your name on the CV.",
       "others": "Education and more",
       "endAsk": "When did this end? Your text doesn’t say it.",
+      "endAskEarly": "When did this end? The agent’s date is before it began.",
       "endGiven": "In {{date}}, as the agent thinks",
       "endNow": "It still goes on",
       "endNeeded": "Choose one before you save.",

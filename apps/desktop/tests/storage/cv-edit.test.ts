@@ -17,6 +17,7 @@ import { toApprove } from "../../src/main/cv-approval.ts";
 import { listCvRows } from "../../src/main/cvs-view.ts";
 import { cvToEdit, saveCvEdit, saveCvForm, saveCvTemplate } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { CV_ENTRIES_MAX, IMPORT_ENTRIES_MAX } from "../../src/shared/cv-sheet.ts";
 import { type CvEditInput, parseCvToEdit } from "../../src/shared/cvs.ts";
 import { testFolder } from "./folder.ts";
 
@@ -219,6 +220,23 @@ const proposedFor = (folder: string, cv: number, role: number) =>
     yield* keepTailoring(run, patches);
     return application;
   });
+
+// A CV built with the agent takes a whole import from a page, and another from the person's answers.
+void test("a CV opens again with all that a page and then answers gave it", async () => {
+  const folder = testFolder("cv-edit-many");
+  const workspace = openWorkspace(folder);
+  assert.ok(CV_ENTRIES_MAX >= 2 * IMPORT_ENTRIES_MAX);
+  const plans = Array.from({ length: IMPORT_ENTRIES_MAX + 1 }, (_, at) => ({
+    ...ROLE,
+    type: "project" as const,
+    title: `Map ${String(at)}`,
+  }));
+  const entryIds = await workspace(Effect.forEach(plans, addEntry));
+  const cv = await workspace(addCv({ ...CV, entryIds }));
+  const form = parseCvToEdit(await workspace(cvToEdit(String(cv), messages)));
+  assert.equal(form?.entries.length, entryIds.length);
+  assert.equal((await workspace(listCvRows(messages, folder))).length, 1);
+});
 
 void test("a summary and an order of skills the person saves stand over the changes that wait on them", async () => {
   const { folder, workspace, cv, role, study, save } = await withCv();

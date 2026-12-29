@@ -1061,10 +1061,11 @@ The numbers from 1164 to 1169 are left for other branches.
 1212. Done.
 1213. When a found job changes its title, take the addresses of other sites that were merged into it for the old title apart again. They stay with it now, so a job that another site still lists under the old title does not show. Seen by reading, not reproduced.
 1214. Let the review of a CV built with the agent mend a job's start and end where the text writes them another way. It asks about an end nobody wrote, and shows the other dates without a way to change them.
-1215. Read the year of a month's name in a range such as "2020, March - 2021, June", where the comma gives March the later year. A range such as "2001-05 to 2003-08" also still proves the end years 2005 and 2008.
+1215. Done.
 1216. Take "C++17" in a CV's text as a proof of the skill "C++". It is left out and named as left out now.
 1217. Done.
 1218. Type a number above 1e21 or below 1e-6 onto a slider, which the browser writes with a power of ten and the act then takes for another number, and hold `20.0` for the same answer as `20` once the person said no to it.
 1219. Find out why the app sometimes shows no line, for 30 seconds, about a form that left a page slow to read. The test `"Save and exit" just after "Submit application", on a page slow to read` of `applied-forms` failed so in 1 run of 6 on a busy Mac, on `main` as well.
 1220. Hide what a list drawn by react-select or Ant Design shows once the person chose in it, where only they fill it. Its answer stands as plain text beside an empty input, so the agent's read shows a year of birth there. The label, a hint and an error may stand in the same part of the page, and they must stay on show.
 1221. Four rare shapes of a drawn list the person fills still show or hide too much. One whose only sign of the answer is a button, as "Remove Cedar Trust" on a "×", or a picture in a button, shows it. A list inside which a button reads "Clear" while nothing is chosen reads as filled. An answer in a question's words under a group alone, as "Savings account" in "Bank details", shows. So does one that a closed list box with no options tells only by the name of a part of it.
+1222. Ask about a job of an imported file whose end is before its start, as the review of a CV built with the agent does. It is saved as the file has it now.
