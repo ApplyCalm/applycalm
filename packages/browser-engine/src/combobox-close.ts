@@ -3,9 +3,13 @@
 import type { WebContents } from "electron";
 import type { ElementHandle, JSHandle } from "playwright-core";
 import { type Before, isConnected } from "./combobox-page.ts";
-import { focusHeld, resolveCandidateBoxes } from "./combobox-probe.ts";
+import { focusHeld, resolveCandidateBoxes, waitNodeSlice } from "./combobox-probe.ts";
 import { type HeldOn, heldStep } from "./held-step.ts";
 import { asAgent } from "./presses.ts";
+
+// How long a list may show after the key that closes it, as one that fades does.
+const FADES_MS = 600;
+const POLL_MS = 40;
 
 export interface CleanupState {
   readonly page: WebContents;
@@ -59,6 +63,10 @@ async function closeList(element: ElementHandle, state: CleanupState): Promise<v
     state.stillAtWork();
     const press = () => focused.press("Escape", waitOf(state));
     await stepOf(state, () => asAgent(state.page, press));
+    // The next choice would take a list that still fades for an open one.
+    const deadline = Date.now() + FADES_MS;
+    while (Date.now() < deadline && !state.ended.aborted && (await listIsOpen(element, state)))
+      await waitNodeSlice(POLL_MS, state.ended);
   } finally {
     await focused.dispose();
   }
