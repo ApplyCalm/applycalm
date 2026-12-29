@@ -2,9 +2,10 @@
 // (browser-panels.md row 304). A page holds the words when any item is marked. The Arabic rows are
 // PDF.js's items of the CV that print-cvs.ts prints, with a made-up person.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type { PdfTextItem } from "@applycalm/resume-engine/pdf-lines";
-import { pdfFindHits } from "../../../src/renderer/cvs/pdf-find.ts";
+import { pagesWith, pdfFindHits } from "../../../src/renderer/cvs/pdf-find.ts";
+import { PDF_MS } from "../../../src/renderer/pdf-time.ts";
 
 const at = (str: string, dir: string, place: readonly number[]): PdfTextItem => ({
   str,
@@ -97,4 +98,28 @@ void test("a match runs across line ends and a hyphen that ends a line between l
 void test("case, final sigma and curly quotes fold as typed", () => {
   assert.deepEqual(marked([ltr("Ο", 51, 700, 8, 10), ltr("Σ", 59, 700, 8, 10)], "οσ"), [0, 1]);
   assert.deepEqual(marked([ltr("Rana’s CV", 51, 700, 50, 10)], "rana's"), [0]);
+});
+
+void test("a search gives the pages that hold the words, and ends once a page takes too long", async () => {
+  const words = ["The first page", "Another one", "The last page"];
+  const textOf = async (page: number) => [ltr(words[page] ?? "", 51, 700, 60, 10)];
+  const search = { pages: words.length, live: () => true };
+  assert.deepEqual(await pagesWith("page", { ...search, textOf }), [0, 2]);
+  assert.equal(await pagesWith("page", { ...search, textOf, live: () => false }), undefined);
+
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const reached = Promise.withResolvers<void>();
+    const stuck = (page: number) => {
+      if (page === 0) return textOf(page);
+      reached.resolve();
+      return new Promise<never>(() => undefined);
+    };
+    const searching = pagesWith("page", { ...search, textOf: stuck });
+    await reached.promise;
+    mock.timers.tick(PDF_MS);
+    await assert.rejects(searching, /too long/u);
+  } finally {
+    mock.timers.reset();
+  }
 });

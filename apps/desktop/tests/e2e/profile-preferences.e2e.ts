@@ -63,6 +63,15 @@ async function give(page: Page, say: Say, shot: string): Promise<void> {
   await attachmentShot(page, join(shots, `${shot}-problems.png`));
   await page.locator('input[name="salaryHigh"]').fill("٥٠٬٠٠٠");
   assert.equal(await page.getByText(say("preferences.tooLow")).count(), 0);
+  // Both amounts empty ask for no currency, and one of them does again.
+  const low = page.locator('input[name="salaryLow"]');
+  const high = page.locator('input[name="salaryHigh"]');
+  await low.fill("");
+  await high.fill("");
+  assert.equal(await page.getByText(say("preferences.currencyMissing")).count(), 0);
+  await low.fill("42,000");
+  await high.fill("٥٠٬٠٠٠");
+  await shown(page.getByText(say("preferences.currencyMissing")));
   await page.locator("[data-part=currency]").click();
   await (await searchOf(page, say)).fill("EGP");
   await attachmentShot(page, join(shots, `${shot}-currency.png`));

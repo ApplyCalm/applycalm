@@ -3,7 +3,7 @@
 import { cvSkills } from "@applycalm/core/cv-skills";
 import { CV_NAME_MAX, CV_SUMMARY_MAX, CV_TITLE_MAX } from "@applycalm/core/phone-link/cvs";
 import { Plus } from "lucide-react";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, SearchPicker, TextField } from "@applycalm/ui";
 import { type CvEditInput, type CvEntryChoice, type CvToEdit } from "../../shared/cvs.ts";
@@ -76,6 +76,18 @@ function CvEntries({ shown, choices, change }: EntriesProps) {
   const { t } = useTranslation();
   const ids = shown.map((entry) => entry.id);
   const others = entriesToAdd(choices, ids);
+  const add = useRef<HTMLDivElement>(null);
+  const lastWent = useRef(false);
+  useLayoutEffect(() => {
+    if (!lastWent.current) return;
+    lastWent.current = false;
+    // The list went with its last entry, and the focus with it.
+    add.current?.querySelector("button")?.focus();
+  });
+  const remove = (gone: string) => {
+    lastWent.current = ids.length === 1;
+    change(ids.filter((id) => id !== gone));
+  };
   return (
     <Group name={t("cvs.entries")} hint={t("cvs.entriesHint")}>
       {shown.length === 0 ? (
@@ -85,11 +97,11 @@ function CvEntries({ shown, choices, change }: EntriesProps) {
           label={t("cvs.entries")}
           rows={shown.map((entry) => ({ id: entry.id, name: entry.name, ...noteOf(entry) }))}
           onOrder={change}
-          onRemove={(gone) => change(ids.filter((id) => id !== gone))}
+          onRemove={remove}
         />
       )}
       {others.length === 0 ? null : (
-        <div className="my-1">
+        <div ref={add} className="my-1">
           <SearchPicker
             part="cv-entry"
             label={t("cvs.addEntry")}
