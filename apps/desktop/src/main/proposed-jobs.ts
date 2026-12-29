@@ -61,6 +61,8 @@ export async function within<T>(
   const waits = () => resolve(still);
   const timer = setTimeout(waits, holdMs);
   signal.addEventListener("abort", waits, { once: true });
+  // The call can leave while its card is still made ready.
+  if (signal.aborted) waits();
   try {
     return await Promise.race([came, promise]);
   } finally {

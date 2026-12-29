@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -85,6 +86,22 @@ void test("Add account with a Codex home the person names keeps that home and ma
   const { settings, id } = await added(data, BASE, "Side", named);
   assert.deepEqual(settings.codexAccounts, [{ id, name: "Side", home: named }]);
   assert.equal(existsSync(join(data, "codex-accounts", id, "home")), false);
+});
+
+void test("an account whose home can't be made leaves no folder behind", async () => {
+  // The account's folder has the longest path the system takes, so nothing fits in it.
+  // Windows counts characters, with the four that Node puts before a long path. Others count bytes.
+  const windows = process.platform === "win32";
+  const others = process.platform === "darwin" ? 1023 : 4095;
+  const longest = windows ? 32_762 : others;
+  const lengthOf = (path: string) => (windows ? path.length : Buffer.byteLength(path));
+  const room = longest - 2 - join("codex-accounts", `codex-${randomUUID()}`).length - 1;
+  let data = freshData();
+  while (room - lengthOf(data) > 1)
+    data = join(data, "d".repeat(Math.min(200, room - lengthOf(data) - 1)));
+  mkdirSync(data, { recursive: true });
+  await assert.rejects(makeAccount(data, { name: "Work" }));
+  assert.deepEqual(readdirSync(join(data, "codex-accounts")), []);
 });
 
 void test("a named home that is not a folder, or not a whole path, adds no account", async () => {

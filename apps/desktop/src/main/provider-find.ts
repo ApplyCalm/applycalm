@@ -118,7 +118,7 @@ export function piInstallation(
 ) {
   if (!found) return undefined;
   const path = roots.pathDirs.join(roots.platform === "win32" ? ";" : delimiter);
-  if (roots.platform !== "win32" || found.path.endsWith(".exe"))
+  if (roots.platform !== "win32" || /\.exe$/iu.test(found.path))
     return { program: found.path, path };
   // npm's .cmd needs a shell. Give Node the package's CLI directly instead.
   const bin = dirname(found.path);

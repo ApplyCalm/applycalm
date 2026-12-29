@@ -53,12 +53,34 @@ void test("a long text is cut in the middle, says by how much, and always shows 
   });
 });
 
-void test("a cut never splits a character", () => {
+void test("a cut never splits a character, and counts each as one", () => {
   const face = "\u{1F600}";
   const { parts, tail, hidden } = shownText(`a${face.repeat(200)}`, WIDE);
   assert.deepEqual(parts, [{ text: `a${face.repeat(49)}` }]);
   assert.deepEqual(tail, [{ text: face.repeat(25) }]);
-  assert.equal(hidden, 401 - 99 - 50);
+  assert.equal(hidden, 200 - 49 - 25);
+});
+
+void test("a cut keeps an emoji, a flag and a letter with its marks whole, and an emoji counts as one", () => {
+  const person = "\u{1F469}\u200D\u{1F4BB}";
+  const flag = "\u{1F1E6}\u{1F1EA}";
+  const vowelled = "\u0646\u064E";
+  for (const whole of [person, flag, vowelled, "e\u0301"]) {
+    const atHead = shownText(`${"a".repeat(99)}${whole}${"b".repeat(100)}`, WIDE);
+    assert.deepEqual(atHead.parts, [{ text: "a".repeat(99) }]);
+    const atTail = shownText(`${"a".repeat(150)}${whole}${"b".repeat(49)}`, WIDE);
+    assert.deepEqual(atTail.tail, [{ text: `${whole}${"b".repeat(49)}` }]);
+  }
+  assert.equal(shownText(`${"a".repeat(120)}${person}${"b".repeat(80)}`, WIDE).hidden, 51);
+});
+
+void test("characters that draw as nothing are counted too, however many follow one letter", () => {
+  const unseen = "\u{E0041}".repeat(5000);
+  const { parts, tail, hidden } = shownText(`${"a".repeat(150)}${unseen}${"b".repeat(150)}`, WIDE);
+  const shows = [...parts, ...tail]
+    .map(({ text }) => text.length)
+    .reduce((sum, one) => sum + one, 0);
+  assert.equal(hidden, 5300 - shows);
 });
 
 void test("a text of more named characters than a card can draw is cut at the last it shows", () => {

@@ -17,20 +17,21 @@ const isBounds = Schema.is(BoundsSchema);
 const isPlace = Schema.is(PlaceSchema);
 const isAddressText = Schema.is(AddressTextSchema);
 
-void test("two tabs at one address and one place are two pages", () => {
+void test("two tabs at one address and one place are two pages, as is one that loads again", () => {
   const address = "https://jobs.example.test/apply";
-  const at = (id: number) => ({
+  const at = (id: number, visit = 1) => ({
     address,
     title: "Apply",
     canGoBack: false,
     canGoForward: false,
     loading: false,
-    tabs: [{ id, title: "Apply", address, visit: 1 }],
+    tabs: [{ id, title: "Apply", address, visit }],
     shown: 0,
     look: "system" as const,
   });
   assert.equal(pageOnShow(at(1)), pageOnShow(at(1)));
   assert.notEqual(pageOnShow(at(1)), pageOnShow(at(2)));
+  assert.notEqual(pageOnShow(at(1)), pageOnShow(at(1, 2)));
 });
 
 void test("bounds are whole, finite pixels inside a window", () => {

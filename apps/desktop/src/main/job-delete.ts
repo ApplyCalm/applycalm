@@ -1,7 +1,6 @@
 // The person's delete of an application, with its turn, its pages in the browser and its files.
 import { rm } from "node:fs/promises";
 import { emptyPage } from "@applycalm/browser-engine/first-page";
-import { ownPage } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { deletedIn, ownAddresses, wipeDeleted } from "@applycalm/core/delete";
 import { familyOf } from "@applycalm/core/fork-hold";
@@ -9,6 +8,7 @@ import { type BrowserWindow, type WebContents, webContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
+import { closePages } from "./close-pages.ts";
 import { downloadingIn } from "./downloads.ts";
 import { fileWriters } from "./file-writers.ts";
 import type { HeldLines } from "./held-lines.ts";
@@ -37,19 +37,6 @@ const pagesOf = ({ pages }: DeleteServices): WebContents[] => [
   ...pages(),
   ...webContents.getAllWebContents().filter((page) => tabOwners.isChild(page.id)),
 ];
-
-/** Empties the first tabs and closes the others, each only when it shows a page of `application`. */
-async function closePages(
-  pages: readonly WebContents[],
-  application: number,
-  addresses: readonly string[],
-) {
-  for (const page of pages) {
-    if (page.isDestroyed() || !ownPage(page, application, addresses)) continue;
-    if (tabOwners.isChild(page.id)) page.close();
-    else await emptyPage(page);
-  }
-}
 
 export function serveDelete(window: BrowserWindow, services: DeleteServices): void {
   const { runs, workspace, folder, held, changed, failed } = services;
@@ -80,7 +67,7 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
       if (!window.isDestroyed()) window.webContents.send(USAGE_CHANNELS.changed);
       await rm(aside, { recursive: true, force: true }).catch(failed);
       await workspace(wipeDeleted).catch(failed);
-      await closePages(pagesOf(services), id, own).catch(failed);
+      await closePages(pagesOf(services), id, own, emptyPage).catch(failed);
     } finally {
       over?.();
     }
