@@ -1107,6 +1107,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1258. Name the sites that kept something without a cookie in the questions of Clear data and Remove, which read cookies alone (council on Next 610).
 1259. Wake the line only once Clear data has ended. A page it closes frees its tabs, so a turn the person handed back can start in the profile, and Clear data then stops after some pages closed. It says why, and a second press works (`freed` in `job-page-close.ts`, council on Next 610).
 1260. Let a late answer about a profile change nothing in its row in Settings. One that fails after a newer press shows its error there, and Clear data or Remove can open over the dialog of Rename (`tried` in `ProfileClear.tsx` and `BrowserProfiles.tsx`, council on Next 610).
-1256. Say in the review that a year is too long when only spaces follow it, name no limit in the note of an entry that is not ticked, and bring the fault of a field in a closed row into view.
-1257. Keep apart the drafts of two questions the agent asks in the same words while a CV is built, and take or refuse aloud a file dropped before the import is read.
-1258. Show the first bullet of an ordinary achievement that equals its title in the review of a built CV, and key `CvToKeep` by more than a file's name.
+1261. Say in the review that a year is too long when only spaces follow it, name no limit in the note of an entry that is not ticked, and bring the fault of a field in a closed row into view.
+1262. Keep apart the drafts of two questions the agent asks in the same words while a CV is built, and take or refuse aloud a file dropped before the import is read.
+1263. Show the first bullet of an ordinary achievement that equals its title in the review of a built CV, and key `CvToKeep` by more than a file's name.
