@@ -98,6 +98,26 @@ describe("a full or partly listed agent menu", () => {
       expect(() => parseSettings({ ...base, menuModels })).not.toThrow();
   });
 
+  test("a list at the longest the settings hold makes room for the models listed now", () => {
+    const gone = Array.from({ length: 4_500 }, (_, at) => `gone${String(at)}`);
+    const listed = Array.from({ length: 500 }, (_, at) => `m${String(at)}`);
+    const now = [...listed.slice(0, 499), "fresh"];
+    const hidden = [...gone, ...listed.slice(1), "other"];
+    const entry = { source: "pi", hidden, order: [...gone, ...listed] } as const;
+    const next = withMove(entry, now, { id: "fresh", step: -1 });
+    expect(next.order).toHaveLength(5_000);
+    expect(next.order.slice(-3)).toEqual(["fresh", "m499", "m498"]);
+    // The choice that was made first goes, as the provider has not listed that model for longest.
+    expect(next.order[0]).toBe("gone1");
+    const hides = withModel(entry, [...now, "one more"], { id: "fresh", shown: false });
+    expect(hides.hidden).toHaveLength(5_000);
+    expect(hides.hidden[0]).toBe("gone1");
+    expect(hides.hidden.at(-1)).toBe("fresh");
+    const base = { language: "en", appearance: "light" };
+    for (const menuModels of [[next], [hides]])
+      expect(() => parseSettings({ ...base, menuModels })).not.toThrow();
+  });
+
   test("the settings refuse a provider or a model id the menu cannot have", () => {
     const base = { language: "en", appearance: "light" };
     expect(parseSettings({ ...base, menuModels: [pi] }).menuModels).toEqual([pi]);

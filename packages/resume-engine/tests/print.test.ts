@@ -113,6 +113,13 @@ void test("digits of another script give a line no direction", () => {
   assert.equal(directionOf("٣ أسابيع"), "rtl");
 });
 
+void test("a line's first letter gives its direction in any writing", () => {
+  for (const line of ["Москва مرحبا", "東京 مرحبا", "Αθήνα שלום"])
+    assert.equal(directionOf(line), "ltr", line);
+  for (const line of ["مرحبا Москва", "مرحبا 東京", "שלום Αθήνα", "+44 مرحبا London"])
+    assert.equal(directionOf(line), "rtl", line);
+});
+
 void test("a contact line keeps its own direction, and a phone number reads left to right", () => {
   const cv = {
     ...CV,

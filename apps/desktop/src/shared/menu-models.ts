@@ -54,6 +54,14 @@ export function moved(ids: readonly string[], id: string, step: -1 | 1): readonl
   return ids.map((one, index) => (index === at ? other : index === at + step ? id : one));
 }
 
+/** `ids` as long as Settings holds. The first that the provider does not list now go for the rest. */
+function fitting(ids: readonly string[], listed: readonly string[]): readonly string[] {
+  let over = ids.length - MODELS_MAX;
+  if (over <= 0) return ids;
+  const now = new Set(listed);
+  return ids.filter((id) => now.has(id) || --over < 0).slice(0, MODELS_MAX);
+}
+
 /** `entry` with `id` one place on among the `listed` models, and the others where they are. */
 export function withMove(
   entry: MenuModels,
@@ -66,7 +74,7 @@ export function withMove(
   // A model the provider does not list now keeps its place for when it comes back.
   const rest = [...next];
   const order = entry.order.flatMap((one) => (listed.includes(one) ? rest.splice(0, 1) : [one]));
-  return { ...entry, order: [...order, ...rest] };
+  return { ...entry, order: fitting([...order, ...rest], listed) };
 }
 
 const none = (): boolean => false;
@@ -96,5 +104,5 @@ export function withModel(
   const kept = entry.hidden.filter(
     (one) => one !== id && (!listed.includes(one) || out.includes(one) || stays(one)),
   );
-  return { ...entry, hidden: shown ? kept : [...kept, id] };
+  return { ...entry, hidden: fitting(shown ? kept : [...kept, id], listed) };
 }

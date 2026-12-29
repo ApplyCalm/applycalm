@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 A contact line of a CV starts from the side of its first letter in any alphabet, such as Cyrillic or Japanese. A models menu that is full of models its provider no longer lists drops the oldest of them, so a change of it is saved again.
 - 2026-12-29 The guard judges a slider's number as the browser rounds it too, so no card number passes it on a slider of sixteen digits (CodeRabbit on #581).
 - 2026-12-29 The agent chooses in a list drawn by select2 or Chosen: one named by its own answer alone is found again by the words inside it, which the guard judges, and an option that shows nothing of a click for half a second gets the mouse's button. The saved French form `ernest-turc` fills 5 of 5 required fields (`mouse-lists`).
 - 2026-12-29 A Word CV writes Arabic digits that stand alone, such as a phone number, in their own direction. When an email is too long for a mail link, the page says that all of it is copied, the subject too. A language the app has no words for keeps its own digits, and a models menu longer than 500 can be saved (code audit P27 to P31).
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The score of the saved forms counts each box that agrees to something as a question of its own. The 20 world forms fill 200 of 215 required fields, up from 197 earlier the same day.
 - 2026-12-29 The agent ticks a box or radio button that a page hides and draws with words of its own but no label, as many Korean pages do. It presses the words, as a person does, so a box set as a trap stays off, and the guard judges those words. A tick whose page then sends its whole form no longer waits without end. The saved Korean form fills 2 of 2 boxes, up from none (Next 1203 is new).
 - 2026-12-29 A name box as on an ID in a group named "Document number", and a text area beside "Nomor", stay the person's, and a very long text beside such a box no longer holds the app up. The last round of the council found these (Next 1202 is new).
-- 2026-12-29 A name box as on an ID that its placeholder names stays the person's where the words beside it ask for a number or anything but a name, and the agent's words "full name as on ID card" open no box that asks for a number. A stray space in the placeholder or a Latin "i" in a Cyrillic word no longer keeps the box from the agent. The council found these.
