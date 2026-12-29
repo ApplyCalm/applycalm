@@ -2,13 +2,15 @@
 // prompt (answers-beside.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answersBeside, repeating, toldIn } from "../src/answers-beside.ts";
+import { answersBeside, type Beside, repeating, toldIn } from "../src/answers-beside.ts";
 
 const besideIn = (lines: readonly string[]) =>
   answersBeside(lines.join("\n")).map(({ field, answers }) => [
     field.ref,
     ...answers.map(({ words }) => words),
   ]);
+
+const wordsOf = (beside: Beside | undefined) => (beside?.answers ?? []).map(({ words }) => words);
 
 void test("the words nearest to a field may be its answer, before it or after it", () => {
   assert.deepEqual(
@@ -86,7 +88,96 @@ void test("what tells a screen reader the answer is found wherever it stands", (
   ].join("\n");
   const [beside] = answersBeside(told);
   assert.deepEqual(
-    repeating(toldIn(told), beside?.answers ?? []).map(({ ref }) => ref),
+    repeating(toldIn(told, new Set()), wordsOf(beside)).map(({ ref }) => ref),
     ["e1"],
+  );
+});
+
+void test("a message with parts, or that only the page marks as one, is found too, and no option", () => {
+  const told = [
+    "- log [ref=e1]:",
+    "  - generic [ref=e2]: Option 1977, selected.",
+    "  - paragraph [ref=e3]: Use the arrows to choose.",
+    '- generic [ref=e4]: "1977"',
+    '- generic [ref=e5]: "1977"',
+    '- listbox "Year" [ref=e6]:',
+    '  - option "1977" [ref=e7]:',
+    '    - generic [ref=e8]: "1977"',
+  ].join("\n");
+  const found = (live: readonly string[]) =>
+    repeating(toldIn(told, new Set(live)), ["1977"]).map(({ ref }) => ref);
+  assert.deepEqual(found([]), ["e2"]);
+  assert.deepEqual(found(["1977"]), ["e2", "e4", "e5"]);
+});
+
+const says = (words: string, secret: string) => {
+  const tree = `- status [ref=e1]: ${JSON.stringify(words)}`;
+  return repeating(toldIn(tree, new Set()), [secret]).length === 1;
+};
+
+void test("a message repeats an answer in any case, and where its script puts no space", () => {
+  assert.equal(says("orchard savings chosen", "Orchard Savings"), true);
+  assert.equal(says("1977年を選択しました", "1977"), true);
+  assert.equal(says("みずほ銀行を選択しました", "みずほ銀行"), true);
+  assert.equal(says("تم اختيار 1977م", "1977"), true);
+  assert.equal(says("19770 results", "1977"), false);
+  assert.equal(says("Mayor of Leeds", "May"), false);
+});
+
+void test("the field's name or its group tells an answer from a question", () => {
+  assert.deepEqual(
+    besideIn([
+      "- generic [ref=e1]:",
+      "  - generic [ref=e2]: Savings account",
+      '  - combobox "Bank account type" [ref=e3]',
+      "- generic [ref=e4]:",
+      '  - generic [ref=e5]: "1977"',
+      '  - combobox "1977 Year of birth" [ref=e6]',
+      "- generic [ref=e7]:",
+      "  - generic [ref=e8]:",
+      '    - generic [ref=e9]: "*"',
+      "    - text: Bank name",
+      '  - combobox "* Bank name" [ref=e10]',
+      '- group "Date of birth" [ref=e11]:',
+      "  - generic [ref=e12]:",
+      '    - generic [ref=e13]: "1968"',
+      "    - combobox [ref=e14]",
+      '- group "Date of birth" [ref=e15]:',
+      "  - generic [ref=e16]:",
+      "    - generic [ref=e17]: Month",
+      "    - combobox [ref=e18]",
+    ]),
+    [
+      ["e3", "Savings account"],
+      ["e6", "1977"],
+      ["e14", "1968"],
+    ],
+  );
+});
+
+void test("an open list beside its field, or a chip alone, still tells the answer", () => {
+  assert.deepEqual(
+    besideIn([
+      "- generic [ref=e1]:",
+      '  - generic [ref=e2]: "1977"',
+      '  - combobox "Year of birth" [expanded] [ref=e3]',
+      '  - listbox "Years" [ref=e4]:',
+      '    - option "1976" [ref=e5]',
+      '    - option "1977" [selected] [ref=e6]',
+      "- generic [ref=e7]:",
+      '  - generic [ref=e8]: "1968"',
+      '  - combobox "Year of the course" [ref=e9]',
+      '  - listbox "Towns" [ref=e10]',
+      "- generic [ref=e11]:",
+      '  - textbox "City" [ref=e12]',
+      "  - generic [ref=e13]:",
+      '    - button "Orchard Savings" [ref=e14]:',
+      "      - text: Orchard Savings",
+      '    - combobox "Bank name" [ref=e15]',
+    ]),
+    [
+      ["e3", "1977"],
+      ["e15", "Orchard Savings"],
+    ],
   );
 });
