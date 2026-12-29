@@ -27,6 +27,7 @@ export type LookPress =
  * - `notArrived`: the search is as it was, so the press can be made again.
  * - `notTaken`: the computer refused it.
  * - `busy`: the computer is at work on `search`.
+ * - `haveNow`: the answer was lost, and `count` of the jobs had an application when it was read again.
  * - `saidNo`: the job went to Left out, and can come back.
  * - The rest is what the one yes came to.
  */
@@ -34,6 +35,7 @@ export type LookTold =
   | { readonly kind: "lost" | "notArrived" | "notTaken" }
   | { readonly kind: "busy"; readonly search: string }
   | { readonly kind: "saidNo"; readonly job: string; readonly title: string }
+  | { readonly kind: "haveNow"; readonly count: number }
   | ChosenStarted;
 
 const WORKS: readonly LookNow[] = ["searching", "reading", "comparing"];
@@ -66,5 +68,5 @@ export function toldAfter(
     return no ? { kind: "saidNo", job, title } : undefined;
   }
   const made = press.yes.jobs.filter(({ job }) => (jobIn(now, job)?.application ?? null) !== null);
-  return made.length === 0 ? { kind: "notArrived" } : { kind: "started", count: made.length };
+  return made.length === 0 ? { kind: "notArrived" } : { kind: "haveNow", count: made.length };
 }

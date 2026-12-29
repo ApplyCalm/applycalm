@@ -232,7 +232,7 @@ export function PrepareJobs({ route, navigation }: NativeStackScreenProps<Screen
   const connection = view.state === "paired" ? view.connection : "away";
   const { rows, trouble } = useCvs();
   const { look, ticks, told } = now;
-  const isOver = told?.kind === "started" || now.trouble === "gone";
+  const isOver = told?.kind === "started" || told?.kind === "haveNow" || now.trouble === "gone";
   useEffect(() => {
     if (isOver && navigation.isFocused()) navigation.goBack();
   }, [isOver, navigation]);

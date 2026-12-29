@@ -30,4 +30,5 @@ void test("a shorter time deletes counts, and a longer or the same one does not"
 void test("each time is called as a person would say it", () => {
   assert.deepEqual(named("en"), ["30 days", "3 months", "1 year", "No limit"]);
   assert.deepEqual(named("ar").slice(1), ["3 أشهر", "سنة واحدة", "بلا حد"]);
+  assert.equal(keptWords(i18n.getFixedT("ar"), 92, "ar-u-nu-arab"), "٣ أشهر");
 });

@@ -33,7 +33,11 @@ export function paidWords({ t, locale }: Speak, { paid, unpriced, onKeys }: Figu
 
 /** A cost with the tokens it is for, which can be fewer than all that were used. */
 export const costFor = ({ t, locale }: Speak, cost: number, tokens: number): string =>
-  t("usage.costFor", { cost: dollars(cost, locale), tokens: compact(tokens, locale) });
+  t("usage.costFor", {
+    count: tokens,
+    cost: dollars(cost, locale),
+    tokens: compact(tokens, locale),
+  });
 
 export const measureWords = (speak: Speak, figures: Figures, measure: Measure): string =>
   measure === "tokens" ? amountWords(speak, figures) : paidWords(speak, figures);
@@ -42,12 +46,12 @@ export const measureWords = (speak: Speak, figures: Figures, measure: Measure): 
 export const bucketWords = ({ from }: Bucket, days: Period, locale: Locale): string =>
   days === 1 ? clock(new Date(from), locale) : dayMonth(new Date(from), locale);
 
-export function periodWords(t: TFunction, days: Period): string {
+export function periodWords({ t, locale }: Pick<Speak, "t" | "locale">, days: Period): string {
   const words: Record<Period, string> = {
-    1: t("usage.period.day"),
-    7: t("usage.period.week"),
-    30: t("usage.period.month"),
-    90: t("usage.period.quarter"),
+    1: t("usage.period.day", { n: count(24, locale) }),
+    7: t("usage.period.week", { n: count(7, locale) }),
+    30: t("usage.period.month", { n: count(30, locale) }),
+    90: t("usage.period.quarter", { n: count(90, locale) }),
   };
   return words[days];
 }

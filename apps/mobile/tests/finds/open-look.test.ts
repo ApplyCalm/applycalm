@@ -79,7 +79,7 @@ void test("a yes whose answer was lost waits for the search, which tells what st
     assert.equal(callsOf(again, "startChosen").length, 0);
     await answers(again, ["getLook", 1], look([job("1", { application: "8" }), job("2")]));
     const now = await shown(({ told }) => told?.kind !== "lost");
-    assert.deepEqual(now.told, { kind: "started", count: 1 });
+    assert.deepEqual(now.told, { kind: "haveNow", count: 1 });
     // The one that did not start stays ticked, and can go now.
     assert.deepEqual(
       now.ticks.map(({ id }) => id),
@@ -319,7 +319,7 @@ void test("a read from before a lost press never tells of it", LIMIT, () =>
     assert.deepEqual((await shown(({ look: now }) => now?.found === 3)).told, { kind: "lost" });
     await answers(guest, ["getLook", 3], look([job("1", { application: "8" }), job("2")]));
     const now = await shown(({ told }) => told?.kind !== "lost");
-    assert.deepEqual(now.told, { kind: "started", count: 1 });
+    assert.deepEqual(now.told, { kind: "haveNow", count: 1 });
   }),
 );
 

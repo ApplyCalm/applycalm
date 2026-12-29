@@ -67,7 +67,7 @@ function CvToKeep({ cv, at, given, fields, change, problems }: CvToKeepProps) {
         <TextField
           label={t("import.cvName")}
           detail={detail}
-          {...(given ? { description: t("import.given.nameHint") } : {})}
+          {...(given ? { description: t("cvs.nameHint") } : {})}
           defaultValue={fields(name)}
           onChange={(value) => change(name, value)}
           error={wordsOf(problems[name])}
@@ -202,7 +202,7 @@ function FoundJobEntries(props: FoundJobProps) {
   );
 }
 
-/** The label of a fact the files give differently, each by its whole key (rule 23). */
+/** The label of a fact with more than one value, each by its whole key (rule 23). */
 function useChoiceLabels(given: boolean): Record<ContactChoice["field"], string> {
   const { t } = useTranslation();
   if (given)
@@ -225,7 +225,7 @@ interface ContactChoiceProps extends Omit<FieldsProps, "problems"> {
   readonly given: GivenKind | undefined;
 }
 
-/** A fact the files give differently: the person knows which one to keep. */
+/** A fact the files, or a file and My profile, give differently: the person knows which one to keep. */
 function ContactChoiceField({ choice, given: from, fields, change }: ContactChoiceProps) {
   const { t } = useTranslation();
   const labels = useChoiceLabels(from !== undefined);

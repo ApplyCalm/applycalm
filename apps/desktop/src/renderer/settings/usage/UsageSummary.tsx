@@ -24,7 +24,7 @@ export function UsageSummary({ speak, figures, measure, days }: UsageSummaryProp
   const both = !cost && tokens !== null && credits !== null;
   const known = cost ? paid !== null : tokens !== null || credits !== null;
   const said = [
-    t("usage.turnsIn", { count: turns, n: count(turns, locale), period: periodWords(t, days) }),
+    t("usage.turnsIn", { count: turns, n: count(turns, locale), period: periodWords(speak, days) }),
     ...(both
       ? [t("usage.creditsToo", { credits: amountWords(speak, { ...figures, tokens: null }) })]
       : []),
@@ -44,7 +44,11 @@ export function UsageSummary({ speak, figures, measure, days }: UsageSummaryProp
         </span>
         {known ? (
           <span className="text-body text-ink-muted">
-            {cost ? t("usage.paidOnKeys") : tokens === null ? null : t("usage.tokensUsed")}
+            {cost
+              ? t("usage.paidOnKeys")
+              : tokens === null
+                ? null
+                : t("usage.tokensUsed", { count: tokens })}
           </span>
         ) : null}
       </p>

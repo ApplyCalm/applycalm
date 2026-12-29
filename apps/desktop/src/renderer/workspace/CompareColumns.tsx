@@ -5,8 +5,8 @@ import { Check } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { CvPair, CvVersion } from "../../shared/two-models.ts";
-import { isolated } from "../format.ts";
-import { useLanguage } from "../i18n.ts";
+import { count, isolated } from "../format.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
 import { runnerName } from "../settings/providers/provider-words.ts";
 import { useMoved } from "./cv-keep.ts";
@@ -51,6 +51,8 @@ interface ColumnProps {
 function Column(props: ColumnProps) {
   const { at, version, item, rows, model = props.place, place, busy, refused, onKeep } = props;
   const { t } = useTranslation();
+  const locale = useLocale();
+  const changes = changesOn(item);
   const { agent } = version;
   const runner = agent && runnerName(t, wordsOf(agent));
   return (
@@ -85,7 +87,7 @@ function Column(props: ColumnProps) {
         </div>
         <p className="flex flex-wrap items-center gap-x-2">
           {model === place ? null : <span>{place}</span>}
-          <span>{t("twoModels.changes", { count: changesOn(item) })}</span>
+          <span>{t("twoModels.changes", { count: changes, n: count(changes, locale) })}</span>
         </p>
         {refused === undefined ? null : <p className="text-pretty">{refused}</p>}
       </div>

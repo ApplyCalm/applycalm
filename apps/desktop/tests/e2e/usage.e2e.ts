@@ -94,10 +94,13 @@ async function keepsLess(page: Page, say: Say, language: Language): Promise<void
   const month = daysLong(30, localeOf(language, "latn"));
   const choice = (name: string) =>
     keeping(page, say).getByRole("radio", { name, exact: true, includeHidden: true });
-  await choice(say("usage.keeping.quarter")).focus();
+  await choice(say("usage.keeping.quarter", { n: "3" })).focus();
   await page.keyboard.press("ArrowUp");
   const question = await asksToShorten(page, say, month);
-  assert.equal(await choice(say("usage.keeping.quarter")).getAttribute("aria-checked"), "true");
+  assert.equal(
+    await choice(say("usage.keeping.quarter", { n: "3" })).getAttribute("aria-checked"),
+    "true",
+  );
   await page.keyboard.press("Escape");
   await shown(question, { state: "hidden" });
   assert.equal(await keptDays(page), 92);
@@ -338,7 +341,10 @@ async function pictures(page: Page, say: Say, made: Made): Promise<void> {
     await periods.getByRole("radio", { name: period, exact: true }).click();
     await until(`chart of ${days} days`, async () => (await columns.count()) === days || undefined);
   };
-  const [month, quarter] = [say("usage.period.month"), say("usage.period.quarter")];
+  const [month, quarter] = [
+    say("usage.period.month", { n: "30" }),
+    say("usage.period.quarter", { n: "90" }),
+  ];
   await last(month, 30);
   await tablesFit(page, say);
   await take("cost");
@@ -350,7 +356,7 @@ async function pictures(page: Page, say: Say, made: Made): Promise<void> {
   await tableSaysTheChart(page, 90);
   await take("quarter", "chart");
   // The last 24 hours touch 25 hours of the clock.
-  await last(say("usage.period.day"), 25);
+  await last(say("usage.period.day", { n: "24" }), 25);
   await take("day", "chart");
   await last(month, 30);
   await tableSaysTheChart(page, 30);
