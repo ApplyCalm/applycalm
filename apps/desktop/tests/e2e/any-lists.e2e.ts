@@ -16,6 +16,12 @@ const select = (name: string, option: string) => ({
   name,
   option,
 });
+const type = (name: string, text: string) => ({
+  kind: "type" as const,
+  role: "combobox",
+  name,
+  text,
+});
 const ACTED = { acted: true };
 /** The page tried to send its form after the pick, so what it sent waits for the person. */
 const POSTED = { handoff: "button_needs_human", pagePosted: true };
@@ -34,41 +40,49 @@ const KEPT = {
   tool: "Rake",
   city: "Harbour, Testland",
   heard: "Orchard Jobs",
+  post: "Support engineer",
+  area: "Hill side",
   open: [],
 };
+
+const DAYS = "Which days can you work?";
+const STEPS = [
+  select(DAYS, "Sunday"),
+  select(DAYS, "Monday"),
+  select(DAYS, "Friday"),
+  select("Town", "Harbour"),
+  select("Town", "المنامة"),
+  select("Shift", "Night shift"),
+  select("Team", "Orchard team"),
+  select("Country code", "Otherland +98"),
+  select("Best tool", "Rake"),
+  select("Floor", "Cellar"),
+  select("Nearest city", "Harbour, Testland"),
+  select("How did you hear about us?", "Job site"),
+  select("How did you hear about us?", "Orchard Jobs"),
+  select("Languages", "العربية"),
+  select("Languages", "English"),
+  select("What next?", "Submit application"),
+  select("What next?", "Call me"),
+  select("What next?", "Wait"),
+  select("How did you hear about us?", "Our own site"),
+  select("Branch", "Hill branch"),
+  select("Season", "Summer"),
+  select("Post you want", "Support engineer"),
+  type("Post you want", "Support engineer"),
+  select("Area", "Hill side"),
+  type("Area", "Hill side"),
+  select("Bed", "Herb bed"),
+];
 
 void test(
   "a list is chosen in by its page's own marks, and a pick is read back",
   LIMIT,
   async () => {
-    const days = "Which days can you work?";
     const { answers, kept } = await actsInHost(
       freshFolder("any-lists"),
       forms.pageUrl("any-lists"),
-      [
-        select(days, "Sunday"),
-        select(days, "Monday"),
-        select(days, "Friday"),
-        select("Town", "Harbour"),
-        select("Town", "المنامة"),
-        select("Shift", "Night shift"),
-        select("Team", "Orchard team"),
-        select("Country code", "Otherland +98"),
-        select("Best tool", "Rake"),
-        select("Floor", "Cellar"),
-        select("Nearest city", "Harbour, Testland"),
-        select("How did you hear about us?", "Job site"),
-        select("How did you hear about us?", "Orchard Jobs"),
-        select("Languages", "العربية"),
-        select("Languages", "English"),
-        select("What next?", "Submit application"),
-        select("What next?", "Call me"),
-        select("What next?", "Wait"),
-        select("How did you hear about us?", "Our own site"),
-        select("Branch", "Hill branch"),
-        select("Season", "Summer"),
-        select("Bed", "Herb bed"),
-      ],
+      STEPS,
     );
     assert.deepEqual(answers, [
       { refused: "no_such_option", options: ["Monday", "Wednesday", "Friday"], more: false },
@@ -100,6 +114,11 @@ void test(
       // The list its field names stood on the page before the field opened.
       { refused: "drawn_list" },
       // The arrow key alone would pick the first option.
+      ACTED,
+      // The browser only suggests there, and no bank number is passed on.
+      { refused: "only_suggests", options: ["Gardener", "بستاني", "Baker"], more: false },
+      ACTED,
+      { refused: "only_suggests", options: [], more: false },
       ACTED,
       { refused: "field_changed" },
     ]);

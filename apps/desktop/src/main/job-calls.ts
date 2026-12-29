@@ -49,6 +49,7 @@ const REFUSED: Record<Refusal, CallCame> = {
   download: "fileAddress",
   page_asks_to_stay: "pageStays",
   no_such_option: "noOption",
+  only_suggests: "noOption",
   answer_not_kept: "notHeld",
   field_changed: "notHeld",
   not_a_field: "notThere",
