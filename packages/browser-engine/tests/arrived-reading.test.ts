@@ -178,3 +178,105 @@ void test("an English word that another language shares denies nothing in Englis
   ])
     assert.equal(after(`${thanks}\n${text}`), "unclear", text);
 });
+
+void test("a question tells nothing, whatever mark ends it", () => {
+  for (const mark of ["?", "؟", "？", "﹖"]) {
+    assert.equal(after(`Your application was received${mark}`), "unclear", mark);
+    assert.equal(after(`تم استلام طلبك${mark}`), "unclear", mark);
+    // What it asks about may stand after it, in quotation marks.
+    for (const quoted of ["“Your application was received”", "«تم استلام طلبك»"])
+      assert.equal(after(`Did you see this message${mark} ${quoted}`), "unclear", quoted);
+    assert.equal(after(`Haben Sie das gelesen${mark} „Ihre Bewerbung ist eingegangen“`), "unclear");
+  }
+  for (const text of [
+    "Did you see this message﹖ ＂Your application was received＂",
+    "Did you see this message? “Thank you for applying. Your application was received.”",
+    "Såg du detta? ”Din ansökan har skickats”",
+    "Så du dette? »Din ansøgning er modtaget«",
+    "Avez-vous lu ceci ? « Votre candidature a été envoyée »",
+    "Did you see this message?\r\n“Your application was received”",
+    "Did you see this message? \n“Your application was received”",
+    "Did you see this message: “Your application was received”",
+    "Did you see this message? “Thank you! Your application was received.”",
+    "“Your application was received.”?",
+    "Haben Sie das gelesen? \n„Ihre Bewerbung ist eingegangen“",
+    "Είδατε αυτό; «Η αίτησή σας υποβλήθηκε»",
+  ])
+    assert.equal(after(text), "unclear", text);
+  assert.equal(after("Any questions? Your application was received."), "applied");
+  assert.equal(after("“Any questions?” Your application was received."), "applied");
+  assert.equal(after("Read it? “We hire. We grow.” Your application was received."), "applied");
+});
+
+void test("a step counted in another language goes on after thanks in English or Arabic", () => {
+  for (const receipt of ["Thank you for applying.", "تم استلام طلبك."]) {
+    assert.equal(after(receipt), "applied", receipt);
+    for (const step of [
+      "Progression : 2 sur 3",
+      "Fortschritt: 2 von 3",
+      "2 از 3",
+      "Progression : 3/10",
+      "Fortschritt 2/10",
+      "Fortschritt 2von3",
+      "Trin 2af3",
+    ])
+      assert.equal(after(`${receipt}\n${step}`), "unclear", `${receipt} ${step}`);
+    // A reference may hold the letters of a word that counts, as "af" and "de" are.
+    for (const other of ["Reference: 12af34", "ID: 12de34", "1z2", "24/7"])
+      assert.equal(after(`${receipt}\n${other}`), "applied", `${receipt} ${other}`);
+  }
+});
+
+void test("an error the page names by its kind denies the thanks before it", () => {
+  for (const text of [
+    "There was a server error.",
+    "There was an unexpected error.",
+    "Internal server error on this page.",
+    "A technical error stopped us.",
+    "Unexpected error on our server.",
+    "There was an in-app error.",
+    "There was a sign-in error.",
+    "Submission error for your form.",
+    "Your submission ended in error.",
+    "There was a plug-in error.",
+  ])
+    assert.equal(after(`Thank you for applying. ${text}`), "unclear", text);
+  for (const text of [
+    "هناك خطأ في الخادم.",
+    "وقع خطأ تقني.",
+    "خطأ داخلي في الخادم.",
+    "خطأ غير متوقع",
+    "خطأ",
+    "خطأ الخادم.",
+    "خطأ 500.",
+    "خطأ إرسال النموذج.",
+    "توجد أخطاء في النموذج.",
+    "لو سمحت، هناك خطأ في بياناتك.",
+    "لو سمحت هناك خطأ في بياناتك.",
+    "إذا رأيت هذه الرسالة، وقع خطأ.",
+    "إذا رأيت هذه الرسالة وقع خطأ تقني.",
+  ])
+    assert.equal(after(`تم استلام طلبك. ${text}`), "unclear", text);
+  for (const [receipt, text] of [
+    ["Thank you for applying.", "If you got the email in error, tell us."],
+    ["Thank you for applying.", "If you got the email by error, tell us."],
+    ["Thank you for applying.", "If you see a spelling error, tell us."],
+    ["Thank you for applying.", "If you believe this is in error, tell us."],
+    ["Thank you for applying.", "If this message was sent to you in error, tell us."],
+    ["Thank you for applying.", "Your form was sent without error."],
+    ["تم استلام طلبك.", "إذا وصلتك هذه الرسالة بالخطأ فتجاهلها."],
+    ["تم استلام طلبك.", "إذا كان هناك خطأ في بياناتك فأخبرنا."],
+    ["تم استلام طلبك.", "في حال وجود أي خطأ في بياناتك أخبرنا."],
+    ["تم استلام طلبك.", "أرسل النموذج دون أي خطأ."],
+    ["تم استلام طلبك.", "إذا لاحظت أي خطأ في بياناتك فأخبرنا."],
+  ])
+    assert.equal(after(`${receipt} ${text}`), "applied", text);
+});
+
+void test("the full stop of Urdu ends a sentence", () => {
+  const receipt = "آپ کی درخواست موصول ہو گئی ہے۔";
+  assert.equal(after(`${receipt} شکریہ`), "applied");
+  assert.equal(after(`${receipt} شکریہ۔`), "applied");
+  for (const denial of ["خرابی ہوئی۔", "آخری مرحلہ ابھی باقی ہے۔", "دو مراحل باقی ہیں"])
+    assert.equal(after(`${receipt} ${denial}`), "unclear", denial);
+});

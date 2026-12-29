@@ -2,10 +2,18 @@
 // says plainly that an application arrived, or denies it, in English and Arabic.
 import { setOf, wordsOf } from "./guard/words.ts";
 
+/** A part of a text as it is written, and whether it asks. */
+interface Part {
+  readonly raw: string;
+  readonly asks: boolean;
+}
+
 /** A sentence a page shows. */
 export interface Sentence {
   /** Its words in the plain letters `wordsOf` gives, "haven't" written as "have not". */
   readonly words: string;
+  /** The words of each part of it that a comma ends. */
+  readonly clauses: readonly string[];
   /** Its words that begin with a capital letter or stand in a greeting, which may be a name. */
   readonly names: ReadonlySet<string>;
   /** Whether it asks, so it tells nothing. */
@@ -72,8 +80,15 @@ const DEPENDS = setOf(
 const ELSEWHERE =
   /\p{N}|\b(?:previously|before|already|another|other|different|back|incorrectly|ago|draft|to your (?:email|inbox))\b|(?:^| )(?:سابقا|مسبقا|من قبل|السابق|القديم|الاول|الاخير|الاخر|ك?مسوده|اخري|اخر|الي بريدك)(?: |$)/u;
 
-const WRONG =
-  /\b(?:went wrong|try again|an error|errors|error (?:code|has|have|occurred|while|when|with|in your|processing|submitting|sending|uploading|saving|\d+)|failed|unsuccessful|(?:not|never|nobody|none)(?: \w+){0,4} (?:submitted|received|sent)|(?:unable|not (?:been )?able) to (?:submit|send|process|receive|save|complete|accept|find|upload)|please (?:correct|fix|complete))\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال|(?:لم|ما|لن) (?:يتم|تتم|نستلم|نتلق|يصلنا|تصلنا|يصل|تصل|استلمنا|تلقينا|وصلنا|وصل|يرسل|ترسل|تقدم))(?: |$)/;
+// "Sent to you in error" says that a message went to the wrong person, so it denies nothing.
+const MISSENT =
+  "(?:received|receive|got|get|sent|reached|delivered|this (?:is|was)) (?:(?:this|the|it|that|an?|our|you|to|e ?mail|message|letter|notice|confirmation) ){0,5}in ";
+const WRONG = new RegExp(
+  `\\b(?:went wrong|try again|(?<!\\b(?:by|spelling|typing|without|without any) |\\b${MISSENT})error|errors|error (?:code|has|have|occurred|while|when|with|in your|processing|submitting|sending|uploading|saving|\\d+)|failed|unsuccessful|(?:not|never|nobody|none)(?: \\w+){0,4} (?:submitted|received|sent)|(?:unable|not (?:been )?able) to (?:submit|send|process|receive|save|complete|accept|find|upload)|please (?:correct|fix|complete))\\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال|(?:لم|ما|لن) (?:يتم|تتم|نستلم|نتلق|يصلنا|تصلنا|يصل|تصل|استلمنا|تلقينا|وصلنا|وصل|يرسل|ترسل|تقدم))(?: |$)`,
+);
+// After "if" or "without", up to a comma, an error is one that may come. "لو سمحت" is "please".
+const WRONG_ARABIC =
+  /(?<!(?:^| )(?:(?:اذا|لو) (?:(?:وقع|حصل|ظهر|يوجد|كان|كانت|وجدت|وجدتم|لاحظت|لاحظتم|رايت|رايتم|هناك|لديك|لديكم|اي) ){0,3}|(?:في )?(?:حال|حاله) (?:وجود|حدوث|وقوع) (?:اي )?|ب?دون (?:اي )?))(?<=^| )(?:خطا|اخطاء)(?! (?:مطبعي|املائي))(?= |$)/;
 
 // A list of the steps of hiring, or of what the person sent another day, names its steps alone.
 const STAGE =
@@ -107,10 +122,45 @@ function greeted(raw: string): readonly string[] {
   return greets && !words.some((word) => turns.some((of) => of.has(word))) ? words : [];
 }
 
+/** Whether the marks that end a sentence make it a question. */
+export const isAsked = (mark: string): boolean => /[?؟？﹖]/.test(mark);
+
+// Swedish opens a quotation with the mark that closes an English one, and Danish with the French one.
+// The mark that closes the question itself may stand first.
+const OPENS = /^(?:\s*["'”’»›](?=\s))?\s*(?:[“‘„‚«‹「『]|["'”’»›](?=\S))/;
+const CLOSES = /["”“»«」』](?!\p{L})|['’‘›‹]$/u;
+const CLOSES_ALONE = /^["'”’“‘»›«‹」』＂＇]$/;
+const CLOSES_FIRST = /^\s*["'”’“‘»›«‹」』]/;
+
+/** Which of these parts of a text a question beside them quotes. */
+export function quotedOf(parts: readonly Part[]): readonly boolean[] {
+  let [open, asked] = [false, false];
+  return parts.map(({ raw: written, asks }, at) => {
+    const raw = written.normalize("NFKC");
+    // A line may end in a space, so the question stands before a part with no words.
+    if (raw.trim() === "") {
+      asked ||= asks;
+      return open;
+    }
+    // After a full stop, the mark that closes a quotation begins the next part.
+    const quoted = open ? !CLOSES_FIRST.test(raw) : asked && OPENS.test(raw);
+    open = quoted && !CLOSES.test(raw.trimStart().slice(1));
+    asked = asks;
+    const next = parts[at + 1];
+    return quoted || (next?.asks === true && CLOSES_ALONE.test(next.raw));
+  });
+}
+
 /** The sentences of `text`. A line ends one too, as a heading has no full stop. */
-export const sentencesOf = (text: string): readonly Sentence[] =>
-  [...text.matchAll(/([^\n.!?؟:;؛]+)([\n.!?؟:;؛]*)/g)].flatMap(([, raw = "", mark = ""]) => {
-    const said = wordsOf(raw.replaceAll("ʼ", "'"));
+export function sentencesOf(text: string): readonly Sentence[] {
+  const parts = [...text.matchAll(/([^\n.!?؟？﹖:;؛]+)([\n.!?؟？﹖:;؛]*)/g)].map(
+    ([, raw = "", mark = ""]) => {
+      const said = wordsOf(raw.replaceAll("ʼ", "'"));
+      return { raw, said, asks: isAsked(mark) || FIRST_ASKS.has(said[0] ?? "") };
+    },
+  );
+  const quoted = quotedOf(parts);
+  return parts.flatMap(({ raw, said, asks }, at) => {
     const words = said
       .join(" ")
       .replaceAll(SHORT_NOT, "$1 not")
@@ -119,8 +169,10 @@ export const sentencesOf = (text: string): readonly Sentence[] =>
     if (words === "") return [];
     const capital = (raw.match(/\p{Lu}[\p{L}\p{N}\p{Mn}]*/gu) ?? []).flatMap(wordsOf);
     const names = new Set([...capital, ...greeted(raw)]);
-    return [{ words, names, asks: /[?؟]/.test(mark) || FIRST_ASKS.has(said[0] ?? "") }];
+    const clauses = raw.split(/[،,]/).map((clause) => wordsOf(clause).join(" "));
+    return [{ words, clauses, names, asks: asks || quoted[at] === true }];
   });
+}
 
 /** Whether `sentence` says plainly that an application arrived. */
 export function saysArrived({ words, names, asks }: Sentence): boolean {
@@ -139,5 +191,6 @@ export function saysArrived({ words, names, asks }: Sentence): boolean {
 }
 
 /** Whether `sentence` says that nothing arrived, that the form goes on, or lists other forms. */
-export const deniesIt = ({ words }: Sentence): boolean =>
-  [WRONG, STAGE, LIST, NOT_OVER, STEP].some((denies) => denies.test(words));
+export const deniesIt = ({ words, clauses }: Sentence): boolean =>
+  [WRONG, STAGE, LIST, NOT_OVER, STEP].some((denies) => denies.test(words)) ||
+  clauses.some((clause) => WRONG_ARABIC.test(clause));
