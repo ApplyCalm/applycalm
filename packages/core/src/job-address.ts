@@ -34,6 +34,12 @@ export const jobAddress = (address: string): string =>
 const PAGE_NAME =
   /^(?:p|pg|page|start|offset|from|skip)$|(?:^|[_-])page$|^page[_-]?(?:no|num|number|index)$/i;
 
+/** The values `url` gives `name`, none when each of them is empty. */
+const valuesOf = (url: URL, name: string) => {
+  const values = url.searchParams.getAll(name);
+  return values.every((value) => value === "") ? [] : values;
+};
+
 const sameValues = (one: readonly string[], other: readonly string[]) =>
   one.length === other.length && one.every((value, at) => value === other[at]);
 
@@ -52,7 +58,7 @@ export function goesOnFrom(from: string, address: string): boolean {
   if (one.hash !== other.hash) return false;
   const names = new Set([...one.searchParams.keys(), ...other.searchParams.keys()]);
   return [...names].every((name) => {
-    const [was, now] = [one.searchParams.getAll(name), other.searchParams.getAll(name)];
+    const [was, now] = [valuesOf(one, name), valuesOf(other, name)];
     return sameValues(was, now) || (PAGE_NAME.test(name) && isNumber(was) && isNumber(now));
   });
 }

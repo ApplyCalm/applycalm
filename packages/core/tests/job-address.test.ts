@@ -65,6 +65,14 @@ void test("a filter given twice is no filter that joins both", () => {
   assert.ok(!goesOnFrom(list, "https://jobs.example.com/search?tag=b&tag=a"));
 });
 
+void test("a filter left empty is the same as none", () => {
+  const list = "https://jobs.example.com/search?q=maps";
+  assert.ok(goesOnFrom(`${list}&location=`, `${list}&page=2`));
+  assert.ok(goesOnFrom(list, `${list}&location=&page=2`));
+  assert.ok(!goesOnFrom(`${list}&location=`, `${list}&location=Cairo&page=2`));
+  assert.ok(!goesOnFrom(`${list}&location=Cairo`, `${list}&location=&page=2`));
+});
+
 void test("a search kept after the # is another list when it differs", () => {
   const list = "https://jobs.example.com/#/search?q=maps";
   assert.ok(goesOnFrom(list, list));

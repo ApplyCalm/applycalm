@@ -67,8 +67,8 @@ export function sameForm(form: string, address: string): boolean {
     under &&
     isUnder(routeOf(asked), routeOf(shown)) &&
     [...asked.searchParams.keys()].every((key) => {
-      const values = shown.searchParams.getAll(key);
-      return asked.searchParams.getAll(key).every((value, at) => values[at] === value);
+      const [wanted, values] = [asked.searchParams.getAll(key), shown.searchParams.getAll(key)];
+      return wanted.length === values.length && wanted.every((value, at) => values[at] === value);
     })
   );
 }
