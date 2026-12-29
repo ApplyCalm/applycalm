@@ -86,7 +86,8 @@ export function DraftField(props: DraftFieldProps) {
   const { label, description, placeholder, secret = false, ref = null } = props;
   const { text, fault, refusal, change, commit } = useDraft(props);
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    // Chromium can give the Enter that ends a word of an input method its key code alone.
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     if (props.onEnter === undefined) void commit();
     else props.onEnter();

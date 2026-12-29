@@ -34,10 +34,12 @@ export async function archive({ id, role }: NamedJob, address: PageAddress) {
     status: "archived",
     fromRow: true,
   });
-  if (!kept) return;
+  // A later change of its status stands, so nothing was archived.
+  if (!kept) return false;
   const open = address.current() === "#workspace/" + id;
   if (open) address.go("#applications/" + id);
   offerArchive({ id, role }, address, open);
+  return true;
 }
 
 export async function deleteJob({ id }: Pick<NamedJob, "id">, address: PageAddress) {
@@ -73,15 +75,20 @@ function Named({ job }: { readonly job: NamedJob }) {
   );
 }
 
+interface Asks {
+  readonly title: string;
+  readonly confirm: string;
+  readonly body: ReactNode;
+  readonly run: (job: NamedJob, address: PageAddress) => Promise<unknown>;
+  readonly what: Change;
+}
+
 /** Asks before an application is archived or deleted, and does it once the person says yes. */
 export function AskJob({ job, kind, again, onClose, finalFocus }: AskProps) {
   const { t } = useTranslation();
   const address = use(PageAddressContext);
   const save = useSaveJob();
-  const asks: Record<
-    AskedKind,
-    { title: string; confirm: string; body: ReactNode; run: typeof archive; what: Change }
-  > = {
+  const asks: Record<AskedKind, Asks> = {
     archive: {
       title: t("commands.archiveTitle"),
       confirm: t("commands.archive"),

@@ -97,7 +97,11 @@ export function useUndo() {
   const undo = (): boolean => {
     const changes = undos.take();
     for (const { application: id, role, undo: back } of changes)
-      void save({ id, role }, "undone", () => back().then(undos.worked));
+      void save({ id, role }, "undone", async () => {
+        const undone = await back();
+        if (undone !== false) undos.worked();
+        return undone;
+      });
     return changes.length > 0;
   };
   useUndoKey(undo);

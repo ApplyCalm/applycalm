@@ -40,7 +40,7 @@ function AddChip({ sought }: Pick<StartBoxProps, "sought">) {
     return closes;
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key !== "Escape" && event.key !== "Enter") return;
     event.preventDefault();
     if (event.key === "Escape") setDraft(undefined);
@@ -89,7 +89,8 @@ function WishField({ sought, onSend }: { readonly sought: Sought; readonly onSen
       value={text}
       onChange={(event) => setText(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+        if (event.key !== "Enter" || event.shiftKey) return;
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         event.preventDefault();
         onSend();
       }}

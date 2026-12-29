@@ -1128,3 +1128,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1279. Look at a setup of a tool that is taken away while its sign-in runs (`known-stamps.ts`), and at `forget` of `cli-catalog.ts`, which keeps a listed entry until the next read.
 1280. Give the scrolling part of `FormPage.tsx` the `relative` that the set-up's got, as a hidden label of My profile's forms can reach past a short window and draw a second scrollbar.
 1281. Say something when a person empties every field of the set-up's last step after another device made a profile and presses "Save mine over it": it saves nothing and nothing shows.
+1282. Take Enter with key code 229 for a word of an input method in the other fields that ask only `isComposing`: `AgentList.tsx`, `StashControl.tsx`, `CvComment.tsx`, `CustomModelsRow.tsx` and `AgentTraits.tsx`.
+1283. Give the focus to a row that shows when a notice goes: a collapsed Settled keeps its hidden links in the page, and `focus-after.ts` can choose one.
+1284. Keep a pick and a reset of a search's agent in the order the person made them: the main process queues neither, so a slow pick can end after a later reset.

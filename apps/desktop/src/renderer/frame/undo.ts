@@ -8,6 +8,7 @@ export interface Undoable {
   readonly kind: UndoKind;
   /** The application's role, which names it when its undo fails. */
   readonly role: string;
+  /** Puts back what was there, or answers `false` when that can no longer be put back. */
   readonly undo: () => Promise<unknown>;
 }
 

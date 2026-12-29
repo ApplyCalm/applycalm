@@ -79,6 +79,12 @@ async function startsWhole({ page, say, userData, language }: Journey, origin: s
   assert.deepEqual(await kinds(page), ["forked", "site", "fit", "cvChoice", "tailor"]);
   await shown(sidebarRow(page, FORK).locator("[data-fork]"));
   assert.equal(await sidebarRow(page, JOB.role).locator("[data-fork]").count(), 0);
+  const search = page.locator("[data-part=sidebar]").getByRole("searchbox");
+  await search.fill(JOB.role);
+  await shown(page.getByRole("navigation", { name: say("frame.searchResults") }));
+  await shown(sidebarRow(page, FORK).locator("[data-fork]"));
+  assert.equal(await sidebarRow(page, JOB.role).locator("[data-fork]").count(), 0);
+  await search.press("Escape");
   assert.equal(toldTasks(userData).length, told);
   await pictures(page, shot(`${language}-opens`), "[data-part=forked]");
   await confirmsItsSite(page, say);

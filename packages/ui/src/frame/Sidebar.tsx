@@ -159,18 +159,18 @@ export function measureEdges(list: HTMLElement) {
   list.style.setProperty("--below", `${room - above}px`);
 }
 
-/** Measures the list again when `rows`, the rows it shows, or `headings`, their folders, change. */
-function useMeasuredList(rows: readonly WorkingRow[], headings: number) {
+/** Measures the list again when it shows another number of `rows` or of `lines` between them. */
+function useMeasuredList(rows: number, lines: number) {
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const element = list.current;
     if (element === null) return undefined;
     measureEdges(element);
-    if (rows.length + headings === 0) return undefined;
+    if (rows + lines === 0) return undefined;
     const observer = new ResizeObserver(() => measureEdges(element));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [headings, rows.length]);
+  }, [lines, rows]);
   return list;
 }
 
@@ -268,9 +268,11 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
       return folder.rows.filter((row) => !shown.includes(row)).map((row) => row.id);
     }),
   );
+  // Each folder has its heading, and an open one with no rows a line that says so.
+  const empty = folders?.filter((folder) => folder.open && folder.rows.length === 0) ?? [];
   const list = useMeasuredList(
-    rows.filter((row) => !hidden.has(row.id)),
-    folders?.length ?? 0,
+    rows.filter((row) => !hidden.has(row.id)).length,
+    (folders?.length ?? 0) + empty.length,
   );
   useShiftGuard(list);
   const draw = rowOf(workingOn, onPick);
