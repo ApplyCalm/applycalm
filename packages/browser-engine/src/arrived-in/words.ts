@@ -20,6 +20,14 @@ export interface ArrivedWords extends GoesOn {
   readonly got?: string;
   /** Words anywhere that say something failed, is unfinished, is a draft or still waits. */
   readonly denies: string;
+  /** What tells of trouble that came, in one part of a sentence. */
+  readonly trouble: string;
+  /** What tells that the application, and no mail about it, is on its way still. */
+  readonly stillSends: string;
+  /** Words before `trouble`, or in it, that make it one that may come, or none. */
+  readonly mayCome: string;
+  /** The same right after it, with the space between them, where the language puts them there. */
+  readonly mayEnd?: string;
   /** A whole line that names a step of hiring, or a list of what the person sent before. */
   readonly alone: string;
   /** Whether the language writes its words with no space between them. */

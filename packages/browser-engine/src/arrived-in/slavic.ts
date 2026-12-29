@@ -21,6 +21,11 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "wysłan\\p{L}*|przesłan\\p{L}*|przyjęt\\p{L}*|złożon\\p{L}*|otrzyma\\p{L}*|dotarł\\p{L}*|wysłać|przesłać|złożyć|odebrać|przyjąć|ukończon\\p{L}*|dokończon\\p{L}*|kompletn\\p{L}*|gotow\\p{L}*",
     denies:
       "błąd|błęd\\p{L}*|nie powiodł\\p{L}*|niepowodzenie|nieprawidłow\\p{L}*|spróbuj ponownie|ponownie|niekompletn\\p{L}*|dokończ|uzupełnij|wersja robocza|szkic|wygasł\\p{L}*|zamknięt\\p{L}*|zakończon\\p{L}*|nieaktualn\\p{L}*|potwierdź|zweryfikuj|wpisz kod|już (?:aplikowałeś|aplikowałaś|zaaplikowano)|prawie gotowe|krok \\p{N}+ (?:z )?\\p{N}+|pol\\p{L}* wymagan\\p{L}*|nie udało się|nie można|nie mogliśmy|dokończy\\p{L}*|ukończ|ukończy\\p{L}*|uzupełni\\p{L}*|zakończ|zakończy\\p{L}*|potwierdzić|zweryfikować|sprawdź|niestety",
+    trouble:
+      "(?:wystąpił|pojawił się|napotkaliśmy|mamy|jest) (?:\\p{L}+ )?problem|problemy techniczne",
+    stillSends:
+      "^(?:trwa wysyłanie|w trakcie wysyłania|wysyłanie)$|(?:aplikacja|zgłoszenie) jest (?:właśnie )?wysyłan[ae]|trwa wysyłanie (?:twojej |twojego )?(?:aplikacji|zgłoszenia)",
+    mayCome: "jeśli|jeżeli|gdyby|w razie|w przypadku|żaden|żadn\\p{L}*|bez",
     alone:
       "(?:rozmowa kwalifikacyjna|rozmowa|pierwsza rozmowa|oferta|zatrudnienie)|(?:moje|twoje|wszystkie) (?:aplikacje|zgłoszenia)(?: \\p{N}+)?|aplikacje|(?:wycofaj)(?: aplikację)?",
   },
@@ -39,6 +44,11 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "\\p{L}*(?:odeslán\\p{L}*|přijat\\p{L}*|přijali|doručen\\p{L}*|obdržel\\p{L}*|dorazil\\p{L}*)|odeslat|přijmout|doručit|dokončen\\p{L}*|hotov\\p{L}*|kompletní",
     denies:
       "chyb\\p{L}*|selhal\\p{L}*|nepodařilo|neúspěšn\\p{L}*|nepodařil\\p{L}*|neplatn\\p{L}*|zkuste to znovu|znovu|neúpln\\p{L}*|dokončit|dokončete|doplňte|koncept|rozpracovan\\p{L}*|vypršel\\p{L}*|uzavřen\\p{L}*|již není|potvrďte|ověřte|zadejte kód|již jste odpověděl\\p{L}*|téměř hotovo|krok \\p{N}+ (?:z(?:e)? )?\\p{N}+|povinn\\p{L}* (?:pole|údaj\\p{L}*)|dokončení|dokonči|dokončíte|dokončili|nedokončen\\p{L}*|nemohli jsme|doplnit|vyplňte|potvrdit|potvrď|ověřit|ověř|ověření|zkontrolujte|bohužel",
+    trouble:
+      "došlo k (?:\\p{L}+ )?problému|(?:vyskytl se|vyskytl|nastal|máme) (?:\\p{L}+ )?problém|technické problémy",
+    stillSends:
+      "^(?:probíhá odesílání|odesílání|odesílá se)$|(?:přihláška|žádost|odpověď) se (?:právě )?odesílá|probíhá odesílání (?:vaší |tvojí )?(?:přihlášky|žádosti|odpovědi)",
+    mayCome: "pokud|pokiaľ|ak|jestliže|kdyby|v případě|v prípade|žádn\\p{L}*|žiadn\\p{L}*|bez",
     alone:
       "(?:pohovor|první pohovor|osobní pohovor|nabídka|nástup)|(?:moje|vaše|všechny) (?:přihlášky|žádosti|odpovědi)(?: \\p{N}+)?|přihlášky|stáhnout přihlášku",
   },
@@ -56,6 +66,11 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "\\p{L}*(?:odoslan\\p{L}*|prijat\\p{L}*|prijali|doručen\\p{L}*|dostali|obdržali)|odoslať|prijať|doručiť|dokončen\\p{L}*|hotov\\p{L}*|kompletn\\p{L}*",
     denies:
       "chyb\\p{L}*|zlyhal\\p{L}*|nepodarilo|neúspešn\\p{L}*|neplatn\\p{L}*|skúste (?:to )?znova|znova|neúpln\\p{L}*|dokončiť|dokončite|doplňte|koncept|rozpracovan\\p{L}*|vypršal\\p{L}*|uzavret\\p{L}*|už nie je|potvrďte|overte|zadajte kód|už ste reagoval\\p{L}*|takmer hotovo|krok \\p{N}+ (?:z(?:o)? )?\\p{N}+|povinn\\p{L}* (?:pole|údaj\\p{L}*)|dokončenie|dokonči|dokončíte|dokončili|nedokončen\\p{L}*|nemohli|doplniť|vyplňte|potvrdiť|potvrď|overiť|overenie|skontrolujte|žiaľ|bohužiaľ",
+    trouble:
+      "došlo k (?:\\p{L}+ )?problému|(?:vyskytol sa|vyskytol|nastal|máme) (?:\\p{L}+ )?problém|technické problémy",
+    stillSends:
+      "^(?:prebieha odosielanie|odosielanie|odosiela sa)$|(?:žiadosť|prihláška) sa (?:práve )?odosiela|prebieha odosielanie (?:vašej |tvojej )?(?:žiadosti|prihlášky)",
+    mayCome: "ak|pokud|pokiaľ|jestliže|keby|v prípade|v případě|žiadn\\p{L}*|žádn\\p{L}*|bez",
     alone:
       "(?:pohovor|prvý pohovor|osobný pohovor|ponuka|nástup)|(?:moje|vaše|všetky) (?:žiadosti|prihlášky)(?: \\p{N}+)?|žiadosti|prihlášky|stiahnuť žiadosť",
   },
@@ -75,6 +90,10 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "изпратен\\p{L}*|получен\\p{L}*|получихме|приет\\p{L}*|пристигна\\p{L}*|изпратим|изпрати|изпратите|изпращане\\p{L}*|получим|завършен\\p{L}*|готов\\p{L}*|пълна",
     denies:
       "греш\\p{L}*|неуспеш\\p{L}*|невалид\\p{L}*|опитайте отново|опитай отново|отново|непълн\\p{L}*|довърш\\p{L}*|завършете|попълнете|чернова|изтек\\p{L}*|затворен\\p{L}*|вече (?:сте кандидатствали|не е)|потвърдете|потвърди|въведете кода|почти готово|стъпка \\p{N}+ (?:от )?\\p{N}+|задължител\\p{L}* пол\\p{L}*|завършите|завърши|завършиш|завършване\\p{L}*|незавършен\\p{L}*|не успяхме|не можахме|не беше възможно|попълните|потвърдите|потвърдиш|потвърждаване|проверете|провери|за съжаление",
+    trouble: "(?:възникна|появи се|има|имаме) (?:\\p{L}+ )?проблем|технически проблеми",
+    stillSends:
+      "^(?:в процес на изпращане|изпращане|изпраща се)$|кандидатурата(?: ви| ти)? (?:се изпраща|е в процес на изпращане)",
+    mayCome: "ако|в случай|няма технически|без",
     alone:
       "(?:интервю|първо интервю|оферта|предложение|назначаване)|(?:моите|вашите|всички) кандидатури(?: \\p{N}+)?|кандидатури|оттегли(?: кандидатурата)?",
   },
@@ -95,6 +114,11 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "отправлен\\p{L}*|получен\\p{L}*|получили|принят\\p{L}*|приняли|доставлен\\p{L}*|дош\\p{L}*|отправить|получить|принять|доставить|завершен\\p{L}*|закончен\\p{L}*|готов\\p{L}*|полн\\p{L}*",
     denies:
       "ошиб\\p{L}*|не удалось|неудач\\p{L}*|неверн\\p{L}*|недействител\\p{L}*|попробуйте|повторите|еще раз|незаверш\\p{L}*|незаполнен\\p{L}*|заверш(?:ите|ить)|заполните|чернов\\p{L}*|истек\\p{L}*|закрыт\\p{L}*|в архиве|больше не|подтвердите|введите код|уже откликались|вы уже|почти готово|шаг \\p{N}+ (?:из )?\\p{N}+|обязательн\\p{L}* пол\\p{L}*|не смогли|не получилось|невозможно|завершени\\p{L}*|заверши|завершить|закончить|закончите|закончи|заполнить|дополните|подтвердить|подтверди|проверьте|к сожалению",
+    trouble:
+      "(?:возникла|возникли|произошла|есть|обнаружена) (?:\\p{L}+ )?проблем[аы]|технические (?:проблемы|неполадки)",
+    stillSends:
+      "^(?:идет отправка|отправка|отправляется|отправка продолжается)$|(?:отклик|заявка|анкета|резюме) (?:еще |сейчас )?отправляется(?= сейчас|$)|идет отправка (?:вашей |вашего )?(?:заявки|отклика|анкеты|резюме)",
+    mayCome: "если|в случае|любы\\p{L}*|без",
     alone:
       "(?:собеседование|первое собеседование|интервью|оффер|предложение о работе|прием на работу)|(?:мои|ваши|все) (?:отклики|заявки)(?: \\p{N}+)?|отклики|заявки|отозвать(?: (?:отклик|заявку))?",
   },
@@ -115,6 +139,11 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "надіслан\\p{L}*|відправлен\\p{L}*|отриман\\p{L}*|отримали|прийнят\\p{L}*|надійш\\p{L}*|надіслати|відправити|отримати|прийняти|завершен\\p{L}*|закінчен\\p{L}*|готов\\p{L}*|повн\\p{L}*",
     denies:
       "помил\\p{L}*|не вдалося|невдал\\p{L}*|невірн\\p{L}*|недійсн\\p{L}*|спробуйте|повторіть|ще раз|незаверш\\p{L}*|незаповнен\\p{L}*|завершіть|завершити|заповніть|чернетк\\p{L}*|термін дії|закрит\\p{L}*|більше не|підтвердіть|введіть код|вже відгукнулися|ви вже|майже готово|крок \\p{N}+ (?:із |з )?\\p{N}+|обов язков\\p{L}* пол\\p{L}*|не змогли|неможливо|завершення|заверши|закінчити|закінчіть|заповнити|підтвердити|підтверди|підтвердьте|перевірте|на жаль",
+    trouble:
+      "(?:виникла|виникли|сталася|є) (?:\\p{L}+ )?проблем[аи]|технічні (?:проблеми|неполадки)",
+    stillSends:
+      "^(?:триває надсилання|надсилання|надсилається)$|(?:відгук|заявка) (?:ще |зараз )?надсилається(?= зараз|$)|триває надсилання (?:вашої |вашого )?(?:заявки|відгуку)",
+    mayCome: "якщо|якби|у разі|в разі|без",
     alone:
       "(?:співбесіда|перша співбесіда|інтерв ю|офер|пропозиція роботи)|(?:мої|ваші|всі) (?:відгуки|заявки)(?: \\p{N}+)?|відгуки|заявки|відкликати(?: (?:відгук|заявку))?",
   },
@@ -132,6 +161,10 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "poslan\\p{L}*|zaprimljen\\p{L}*|primljen\\p{L}*|predan\\p{L}*|zaprimili|primili|stigl\\p{L}*|poslati|primiti|zaprimiti|predati|dovršen\\p{L}*|završen\\p{L}*|gotova|potpun\\p{L}*",
     denies:
       "grešk\\p{L}*|pogrešk\\p{L}*|nije uspjel\\p{L}*|neuspješn\\p{L}*|nevažeć\\p{L}*|neispravn\\p{L}*|pokušajte ponovno|ponovno|nepotpun\\p{L}*|dovršite|dovrši|ispunite|skic[aeiu]|nacrt|istekl\\p{L}*|zatvoren\\p{L}*|više nije|potvrdite|unesite kod|već ste|gotovo završeno|korak \\p{N}+ (?:od )?\\p{N}+|obavezn\\p{L}* polj\\p{L}*|nismo uspjeli|nismo mogli|nije moguće|nije bilo moguće|završi|završite|završili|završiti|dovršiti|dovršili|nedovršen\\p{L}*|ispuniti|potvrditi|potvrdi|verificirajte|provjerite|provjeri|nažalost",
+    trouble:
+      "(?:došlo je|je došlo) do (?:\\p{L}+ )?problema|(?:pojavio se|nastao je|imamo|postoji) (?:\\p{L}+ )?problem|tehnički problemi",
+    stillSends: "^(?:slanje je u tijeku|slanje u tijeku|slanje)$|prijava se (?:upravo )?šalje",
+    mayCome: "ako|ukoliko|u slučaju|bez",
     alone:
       "(?:razgovor|razgovor za posao|intervju|ponuda|zapošljavanje)|(?:moje|vaše|sve) prijave(?: \\p{N}+)?|prijave|povuci(?: prijavu)?",
   },
@@ -151,6 +184,10 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     got: "poslat\\p{L}*|primljen\\p{L}*|zaprimljen\\p{L}*|podnet\\p{L}*|primili|dobili|stigl\\p{L}*|poslati|pošaljemo|primiti|primimo|podneti|dovršen\\p{L}*|završen\\p{L}*|gotova|potpun\\p{L}*",
     denies:
       "grešk\\p{L}*|nije uspel\\p{L}*|neuspešn\\p{L}*|nevažeć\\p{L}*|neispravn\\p{L}*|pokušajte ponovo|ponovo|nepotpun\\p{L}*|dovršite|završite|popunite|nacrt|istekl\\p{L}*|zatvoren\\p{L}*|više nije|potvrdite|unesite kod|već ste|skoro gotovo|korak \\p{N}+ (?:od )?\\p{N}+|obavezn\\p{L}* polj\\p{L}*|nismo uspeli|nismo mogli|nije moguće|nije bilo moguće|završi|završili|završiti|dovršiti|dovršili|nedovršen\\p{L}*|popuniti|potvrditi|potvrdi|verifikujte|proverite|proveri|nažalost",
+    trouble:
+      "(?:došlo je|je došlo) do (?:\\p{L}+ )?problema|(?:pojavio se|nastao je|imamo|postoji) (?:\\p{L}+ )?problem|tehnički problemi",
+    stillSends: "^(?:slanje je u toku|slanje u toku|slanje)$|prijava se (?:upravo )?šalje",
+    mayCome: "ako|ukoliko|u slučaju|bez",
     alone:
       "(?:razgovor|razgovor za posao|intervju|ponuda|zaposlenje)|(?:moje|vaše|sve) prijave(?: \\p{N}+)?|prijave|povuci(?: prijavu)?",
   },

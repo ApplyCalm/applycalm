@@ -1,5 +1,6 @@
 // Reads one sentence of a page for the outcome of a form the person sent (outcome.ts): whether it
 // says plainly that an application arrived, or denies it, in English and Arabic.
+import { stillSends, troubled } from "./arrived-trouble.ts";
 import { setOf, wordsOf } from "./guard/words.ts";
 
 /** A part of a text as it is written, and whether it asks. */
@@ -86,9 +87,6 @@ const MISSENT =
 const WRONG = new RegExp(
   `\\b(?:went wrong|try again|(?<!\\b(?:by|spelling|typing|without|without any) |\\b${MISSENT})error|errors|error (?:code|has|have|occurred|while|when|with|in your|processing|submitting|sending|uploading|saving|\\d+)|failed|unsuccessful|(?:not|never|nobody|none)(?: \\w+){0,4} (?:submitted|received|sent)|(?:unable|not (?:been )?able) to (?:submit|send|process|receive|save|complete|accept|find|upload)|please (?:correct|fix|complete))\\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال|(?:لم|ما|لن) (?:يتم|تتم|نستلم|نتلق|يصلنا|تصلنا|يصل|تصل|استلمنا|تلقينا|وصلنا|وصل|يرسل|ترسل|تقدم))(?: |$)`,
 );
-// After "if" or "without", up to a comma, an error is one that may come. "لو سمحت" is "please".
-const WRONG_ARABIC =
-  /(?<!(?:^| )(?:(?:اذا|لو) (?:(?:وقع|حصل|ظهر|يوجد|كان|كانت|وجدت|وجدتم|لاحظت|لاحظتم|رايت|رايتم|هناك|لديك|لديكم|اي) ){0,3}|(?:في )?(?:حال|حاله) (?:وجود|حدوث|وقوع) (?:اي )?|ب?دون (?:اي )?))(?<=^| )(?:خطا|اخطاء)(?! (?:مطبعي|املائي))(?= |$)/;
 
 // A list of the steps of hiring, or of what the person sent another day, names its steps alone.
 const STAGE =
@@ -121,6 +119,9 @@ function greeted(raw: string): readonly string[] {
   const turns = [DEPENDS, NOT_AFTER, NO_NAME];
   return greets && !words.some((word) => turns.some((of) => of.has(word))) ? words : [];
 }
+
+/** The parts of a sentence between its commas, and between dashes with a space on both sides. */
+export const partsOf = (raw: string): readonly string[] => raw.split(/[,،、，]|\s[-–—]\s/u);
 
 /** Whether the marks that end a sentence make it a question. */
 export const isAsked = (mark: string): boolean => /[?؟？﹖]/.test(mark);
@@ -169,7 +170,7 @@ export function sentencesOf(text: string): readonly Sentence[] {
     if (words === "") return [];
     const capital = (raw.match(/\p{Lu}[\p{L}\p{N}\p{Mn}]*/gu) ?? []).flatMap(wordsOf);
     const names = new Set([...capital, ...greeted(raw)]);
-    const clauses = raw.split(/[،,]/).map((clause) => wordsOf(clause).join(" "));
+    const clauses = partsOf(raw).map((clause) => wordsOf(clause).join(" "));
     return [{ words, clauses, names, asks: asks || quoted[at] === true }];
   });
 }
@@ -190,7 +191,12 @@ export function saysArrived({ words, names, asks }: Sentence): boolean {
   });
 }
 
+/** What a question tells before its last comma, or nothing where it asks from its first word. */
+const toldBefore = (clauses: readonly string[]): readonly string[] =>
+  FIRST_ASKS.has(clauses[0]?.split(" ")[0] ?? "") ? [] : clauses.slice(0, -1);
+
 /** Whether `sentence` says that nothing arrived, that the form goes on, or lists other forms. */
-export const deniesIt = ({ words, clauses }: Sentence): boolean =>
+export const deniesIt = ({ words, clauses, asks }: Sentence): boolean =>
   [WRONG, STAGE, LIST, NOT_OVER, STEP].some((denies) => denies.test(words)) ||
-  clauses.some((clause) => WRONG_ARABIC.test(clause));
+  stillSends([words, ...clauses]) ||
+  troubled(asks ? toldBefore(clauses) : clauses);

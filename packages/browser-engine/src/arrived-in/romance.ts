@@ -19,6 +19,11 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     got: "envoyée?s?|reçue?s?|transmise?s?|enregistrée?s?|soumise?s?|déposée?s?|parvenue?s?|arrivée?s?|envoyer|transmettre|recevoir|enregistrer|soumettre|déposer|aboutir|parvenir|terminée?s?|finalisée?s?|complète?s?|achevée?s?|finie?s?|(?:confirmer|vérifier|valider) (?:la )?(?:bonne )?réception",
     denies:
       "erreurs?|échoué|échec|invalides?|réessayer|réessayez|nouvelle tentative|incomplète?s?|finaliser|finalisez|compléter|complétez|brouillon|expirée?|clôturée?|fermée|plus disponible|plus en ligne|confirmez|vérifiez|saisissez le code|déjà (?:postulé|candidaté)|presque (?:fini|terminé)|étape \\p{N}+ (?:sur )?\\p{N}+|champs? obligatoires?|terminer|terminez|achever|achevez|finir|finissez|(?:confirmer|vérifier|valider)(?! (?:la )?(?:bonne )?réception)|confirme (?:ton|ta)|vérifie (?:ton|ta)|validez|réessaye|impossible d\\p{L}*|n a pas pu|malheureusement",
+    trouble:
+      "problème (?:est survenu|a été rencontré|s est produit)|rencontr(?:é|ons) (?:un |des )?(?:\\p{L}+ )?(?:problème|difficulté)s?|il y a (?:eu )?un (?:\\p{L}+ )?problème|problèmes? techniques?",
+    stillSends:
+      "^envoi en cours$|pendant l envoi de (?:votre|ta|la) candidature|envoi de (?:votre|ta|la) candidature (?:est )?en cours|candidature (?:est )?(?:en cours d envoi|en train d être envoyée)",
+    mayCome: "si|s il|en cas|au cas|aucun\\p{L}*|sans|tout problème|tous problèmes",
     alone:
       "(?:entretien|premier entretien|entretien téléphonique|offre|proposition|embauche|présélection)|(?:mes|vos|toutes les|anciennes) candidatures(?: \\p{N}+)?|candidatures|retirer(?: ma| la)?(?: candidature)?",
   },
@@ -40,6 +45,12 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     got: "enviad\\p{L}*|envió|recibid\\p{L}*|recibimos|recibió|registrad\\p{L}*|registró|presentad\\p{L}*|enviar|enviarse|recibir|registrar|registrarse|presentar|terminad\\p{L}*|completad\\p{L}*|finalizad\\p{L}*|complet[ao]|list[ao]|(?:confirmar|verificar|validar) (?:la )?recepción",
     denies:
       "error|errores|falló|fallado|fallida|ha ido mal|salió mal|inválid\\p{L}*|vuelve a intentarlo|inténtalo de nuevo|intente de nuevo|inténtelo de nuevo|incomplet\\p{L}*|completar|completa (?:tu|su)|borrador|caducad\\p{L}*|expirad\\p{L}*|expiró|cerrad\\p{L}*|ya no está disponible|confirma tu|confirme su|verifica tu|verifique su|introduce el código|ingresa el código|ya te has (?:inscrito|postulado)|ya te postulaste|casi (?:listo|terminado|has terminado)|paso \\p{N}+ (?:de )?\\p{N}+|campos? obligatorios?|no (?:se )?(?:ha|han|hemos) podido|no se pudo|no pudimos|no (?:es|fue|ha sido) posible|terminar|termina (?:tu|su)|termine su|finalizar|finaliza (?:tu|su)|finalice|complete (?:tu|su|el|la|los|las)|concluir|(?:confirmar|verificar|validar)(?! (?:la )?recepción)|confirma|confirme|verifica|verifique|valid[ae] (?:tu|su)|lamentablemente",
+    trouble:
+      "(?:hubo|hay|habido|tuvimos|tenemos|tenido|encontramos|encontrado|existe) un (?:\\p{L}+ )?problema|(?:ocurrido|ocurrió|surgido|surgió|producido|produjo) un (?:\\p{L}+ )?problema|problemas técnicos",
+    stillSends:
+      "^envío (?:en curso|pendiente)$|(?:solicitud|candidatura) (?:se está enviando|está siendo enviada|está pendiente de envío)|se está enviando (?:tu|su|la) (?:solicitud|candidatura)|^(?:estamos )?enviando (?:(?:tu|su|la) )?(?:solicitud|candidatura)$",
+    mayCome:
+      "si|en caso|se (?:tiver|tiveres|houver|encontrar|ocorrer|surgir\\p{L}*)|caso (?:tenha|haja|ocorra)|sin|sem|cualquier|qualquer|quaisquer|ningún|ningun\\p{L}*|nenhum\\p{L}*|para problemas",
     alone:
       "(?:entrevista|primera entrevista|entrevista telefónica|oferta|propuesta|contratación|preselección)|(?:mis|tus|sus|todas las) (?:solicitudes|candidaturas|postulaciones)(?: \\p{N}+)?|solicitudes|candidaturas|postulaciones|retirar(?: (?:mi |la )?(?:candidatura|solicitud|postulación))?",
   },
@@ -61,6 +72,12 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     got: "enviad\\p{L}*|recebid\\p{L}*|recebemos|submetid\\p{L}*|registrad\\p{L}*|registad\\p{L}*|concluíd\\p{L}*|realizad\\p{L}*|enviar|receber|registrar|registar|submeter|pront[ao]|complet[ao]|terminad\\p{L}*|finalizad\\p{L}*|(?:confirmar|verificar|validar) (?:o )?recebimento",
     denies:
       "erro|erros|falhou|falha|deu errado|correu mal|inválid\\p{L}*|tente novamente|tentar novamente|incomplet\\p{L}*|completar|complete (?:a |o )?(?:sua|seu)|concluir (?:a )?sua|rascunho|expirad\\p{L}*|expirou|encerrad\\p{L}*|já não está disponível|não está mais|confirme (?:o )?(?:seu|teu)|verifique (?:o )?(?:seu|sua)|(?:digite|insira|introduza) o código|já se candidatou|quase (?:lá|pronto)|(?:passo|etapa) \\p{N}+ (?:de )?\\p{N}+|campos? obrigatórios?|não foi possível|não conseguimos|não pôde|finalizar|finalize (?:a |o )?(?:sua|seu)|terminar|termine (?:a |o )?(?:sua|seu)|concluir|conclua|(?:confirmar|verificar|validar)(?! (?:o )?recebimento)|confirme|verifique|valide|infelizmente",
+    trouble:
+      "(?:houve|há|tivemos|temos|encontramos|encontrámos|ocorreu|surgiu) um (?:\\p{L}+ )?problema|problemas técnicos",
+    stillSends:
+      "^envio (?:em (?:andamento|curso)|pendente)$|(?:candidatura|inscrição) está (?:sendo enviada|a ser enviada)|^(?:estamos )?(?:enviando|a enviar) (?:(?:a )?(?:sua|tua) )?candidatura$",
+    mayCome:
+      "se|caso|(?<!para )si|en caso|sin|sem|cualquier|qualquer|quaisquer|ningún|ningun\\p{L}*|nenhum\\p{L}*|para problemas",
     alone:
       "(?:entrevista|primeira entrevista|proposta|oferta|contratação|triagem)|(?:minhas|as minhas|suas|as suas|todas as) candidaturas(?: \\p{N}+)?|candidaturas|(?:retirar|cancelar)(?: (?:a )?candidatura)?",
   },
@@ -81,6 +98,11 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     got: "inviat\\p{L}*|ricevut\\p{L}*|trasmess\\p{L}*|registrat\\p{L}*|presentat\\p{L}*|inviare|ricevere|trasmettere|registrare|presentare|complet[ao]|completat\\p{L}*|terminat\\p{L}*|conclus\\p{L}*|finit\\p{L}*|(?:confermare|verificare) (?:la )?ricezione",
     denies:
       "errore|errori|fallit\\p{L}*|andato storto|non valid\\p{L}*|riprova|riprovare|incomplet\\p{L}*|completare|completa (?:la|il)|bozza|scadut\\p{L}*|chius\\p{L}*|non è più disponibile|conferma (?:la tua|il tuo|l)|verifica (?:la tua|il tuo|l)|inserisci il codice|già candidat\\p{L}*|quasi (?:finito|fatto)|(?:passo|passaggio|fase) \\p{N}+ (?:di )?\\p{N}+|camp[oi] obbligator\\p{L}*|non è stato possibile|impossibile|non siamo riusciti|non è possibile|concludere|concludi|terminare|finire|finisci|ultimare|completi|(?:confermare|verificare)(?! (?:la )?ricezione)|confermi|conferma (?:la|il) su[ao]|verifichi|verifica|convalid\\p{L}*|purtroppo",
+    trouble:
+      "verificato un (?:\\p{L}+ )?problema|c è (?:stato )?un (?:\\p{L}+ )?problema|(?:riscontrato|avuto|abbiamo) un (?:\\p{L}+ )?problema|problemi tecnici",
+    stillSends:
+      "^invio in corso$|candidatura (?:è )?in (?:corso|fase) di invio|^stiamo inviando (?:la )?(?:tua|sua) candidatura$",
+    mayCome: "se|in caso|qualsiasi|eventual\\p{L}*|nessun\\p{L}*|senza",
     alone:
       "(?:colloquio|primo colloquio|colloquio telefonico|offerta|proposta|assunzione|selezione)|(?:le mie|le tue|tutte le) candidature(?: \\p{N}+)?|candidature|(?:ritira|ritirare)(?: (?:la )?candidatura)?",
   },
@@ -100,6 +122,11 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     got: "trimis\\p{L}*|primit\\p{L}*|înregistrat\\p{L}*|transmis\\p{L}*|depus\\p{L}*|trimite|primi|înregistra|transmite|depune|finalizat\\p{L}*|complet|completă|gata|încheiat\\p{L}*|terminat\\p{L}*|(?:confirma|verifica) primirea",
     denies:
       "eroare|erori|eșuat|greșit|nevalid\\p{L}*|invalid\\p{L}*|încearcă din nou|încercați din nou|reîncearcă|incomplet\\p{L}*|finaliza|finalizează|completează|completați|ciornă|schiță|expirat\\p{L}*|închis\\p{L}*|nu mai este|confirmă|confirmați|verifică|verificați|introdu codul|introduceți codul|ai aplicat deja|ați aplicat deja|aproape gata|pasul \\p{N}+ (?:din )?\\p{N}+|câmp\\p{L}* obligatori\\p{L}*|nu am putut|nu s a putut|nu a putut|nu (?:este|a fost) posibil|a încheia|încheie|încheiați|a termina|termină|a completa|finalizați|definitiva|(?:confirma|verifica)(?! primirea)|confirmi|verifici|validează|validați|din păcate",
+    trouble:
+      "(?:apărut|intervenit|fost|există|avut|întâmpinat) o (?:\\p{L}+ )?problemă|probleme tehnice",
+    stillSends:
+      "^(?:trimitere în curs|în curs de trimitere)$|(?:candidatura|cererea)(?: ta| dumneavoastră)? (?:este )?în curs de trimitere|se trimite (?:candidatura|cererea)",
+    mayCome: "dacă|în caz\\p{L}*|orice|nicio|fără",
     alone:
       "(?:interviu|primul interviu|interviu telefonic|ofertă|angajare)|(?:aplicațiile|candidaturile) (?:mele|tale)(?: \\p{N}+)?|aplicații|candidaturi|(?:retrage|retrageți)(?: (?:aplicația|candidatura))?",
   },
