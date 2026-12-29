@@ -201,7 +201,8 @@ void test(
       const [waiting] = live.waitingApprovals(application);
       assert.deepEqual(waiting?.ask, { kind: "application", ...GRID, link: LINK });
       assert.equal((await workspace(listApplications)).length, 1);
-      live.answerApproval(application, { run, number: waiting.number, allowed: true });
+      const yes = { run, number: waiting.number, allowed: true };
+      assert.equal(await live.answerApproval(application, yes), true);
       const added = await came;
       assert.ok(added.status === "added");
       const made = (await workspace(listApplications)).find(({ id }) => id === added.threadId);
@@ -246,7 +247,8 @@ void test(
         `,
         ),
       );
-      live.answerApproval(application, { run, number: 1, allowed: true });
+      const yes = { run, number: 1, allowed: true };
+      assert.equal(await live.answerApproval(application, yes), false);
       const heard = await came;
       assert.ok(heard.status === "no");
       assert.match(heard.message, /said yes, but ApplyCalm could not add/);

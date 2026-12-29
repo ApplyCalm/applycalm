@@ -2854,7 +2854,7 @@
       "no": "The agent types nothing on the site for {{name}}. It looks for the right one.",
       "changed": "The address for {{name}} changed before your answer. The new one waits for your yes.",
       "already": "The address for {{name}} had an answer already, so this one was not kept.",
-      "late": "The agent for {{name}} no longer waits for your answer, so it was not kept.",
+      "late": "Your answer for {{name}} was not kept. Open the application to see why.",
       "unread": "Your answer for {{name}} was sent, but this page couldn't read the application after it. Open the application to check.",
       "failed": "Your answer for {{name}} could not be saved. Try again.",
       "dismiss": "Close this message",
