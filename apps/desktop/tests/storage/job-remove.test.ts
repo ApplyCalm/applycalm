@@ -12,7 +12,11 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Layer, ManagedRuntime } from "effect";
+import { readerManager } from "../../src/main/job-readers.ts";
+import { endings } from "../../src/main/job-remove.ts";
 import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
+import { sharedRuns } from "../../src/main/job-tools.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
@@ -67,8 +71,21 @@ async function setup(workspace: Workspace) {
       tools: () => serveTools(Layer.empty),
     });
   const erase = () => workspace(deleteApplication(folder, application, join(folder, "aside")));
-  return { workspace, application, jobs, start, erase, ready: ready.promise };
+  return { workspace, options, application, jobs, start, erase, ready: ready.promise };
 }
+
+void test("what is remembered of the tab's applications goes with one only once it is deleted", () =>
+  waitingRuns(async ({ options, application, erase }) => {
+    const dropped: number[] = [];
+    const readers = readerManager(options.tab, options.changed);
+    const drop = (id: number) => void dropped.push(id);
+    const { remove } = endings(sharedRuns(options, { ...readers, drop }), oneAtATime());
+    const refused = remove(application, () => Promise.reject(new Error("The disk is full")));
+    await assert.rejects(refused, /The disk is full/);
+    assert.deepEqual(dropped, []);
+    await remove(application, erase);
+    assert.deepEqual(dropped, [application]);
+  }));
 
 void test("a delete ends the turn at work, then a turn asked for since starts nothing", () =>
   waitingRuns(async ({ workspace, application, jobs, start, erase, ready }) => {

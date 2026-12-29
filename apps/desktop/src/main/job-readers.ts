@@ -5,6 +5,7 @@ import { readableFor } from "@applycalm/browser-engine/page-owners";
 import { type PageReader, pageReaderFor, READ_LIMIT_MS } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
+import { type TabMemory, tabMemory } from "./job-tab-memory.ts";
 import { formsBeside, type KeptForms, waitsApart } from "./kept-tabs.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { PersonReads } from "./page-point.ts";
@@ -30,6 +31,8 @@ export interface ReaderManager {
   readonly giveBack: (application: number) => void;
   /** Names `application` the tab's last user no more, nor gives the tab back to it, as it left work. */
   readonly forget: (application: number) => void;
+  /** Keeps nothing more of `application`, which the person deleted. */
+  readonly drop: (application: number) => void;
   /** Gives `application`, back at work, the tabs it left with that no other used since. */
   readonly returns: (application: number) => void;
   /** Keeps the tab lent to `application` its own after its turn, as a form on its line came from it. */
@@ -55,38 +58,12 @@ interface Reading {
   readonly reader: PageReader;
 }
 
-/** Hosts of each application, kept once the reader that found them is gone. */
-function hostsKept() {
-  const byApp = new Map<number, ReadonlySet<string>>();
-  const of = (application: number): readonly string[] => [...(byApp.get(application) ?? [])];
-  return {
-    of,
-    keep: (application: number, hosts: readonly string[]) => {
-      byApp.set(application, new Set([...of(application), ...hosts]));
-    },
-  };
-}
-
-/** The hosts the readers of each application found, by its links and by the pages that led to them. */
-function hostsFound() {
-  const [named, led] = [hostsKept(), hostsKept()];
-  return {
-    named: named.of,
-    led: led.of,
-    keep: ({ application, reader }: Reading) => {
-      named.keep(application, reader.namedHosts());
-      led.keep(application, reader.ledHosts());
-    },
-  };
-}
-
 /**
  * The agent's reader, and the person's while they point at a page kept beside the agent's. A page
  * has one reader at most, so both use it where the page is the same. Each application's named
  * hosts are kept across switches.
  */
-function tabReaders() {
-  const hosts = hostsFound();
+function tabReaders(hosts: TabMemory) {
   const now: Record<"agents" | "persons", Reading | undefined> = {
     agents: undefined,
     persons: undefined,
@@ -139,6 +116,7 @@ function tabReaders() {
       }
     });
   return {
+    drop: hosts.drop,
     agents: (page: WebContents, application: number) =>
       inTurn(() => open("agents", page, application)),
     personReads,
@@ -165,12 +143,13 @@ interface Lent {
 }
 
 /** The application that last used the first tab, which `changed` hears of as the tab passes on. */
-function tabUser(tab: () => WebContents, changed: (application: number) => void) {
+function tabUser(
+  tab: () => WebContents,
+  changed: (application: number) => void,
+  memory: TabMemory,
+) {
   let user: number | undefined;
-  /** Every application that had the tab. */
-  const all = new Set<number>();
   return {
-    all,
     now: () => user,
     /** Binds the tab, by a turn or, with `persons`, as one the person alone used. */
     bind: (application: number, tabId = tab().id, persons = false) => {
@@ -178,7 +157,7 @@ function tabUser(tab: () => WebContents, changed: (application: number) => void)
       else tabOwners.bindPrimary(tabId, application);
       const before = user;
       user = application;
-      all.add(application);
+      memory.uses(application);
       if (before === application) return;
       if (before !== undefined) changed(before);
       changed(application);
@@ -212,8 +191,9 @@ export function readerManager(
   beside: Partial<KeptForms> = {},
 ): ReaderManager {
   const { kept } = beside;
-  const { agents, ...shared } = tabReaders();
-  const user = tabUser(tab, changed);
+  const memory = tabMemory();
+  const { agents, ...shared } = tabReaders(memory);
+  const user = tabUser(tab, changed, memory);
   const { bind } = user;
   let lent: Lent | undefined;
   // The application whose turn starts on the tab, until its harness hands its agent the task.
@@ -266,7 +246,7 @@ export function readerManager(
     // A form dropped tells its application once its end is noted, so a start that drops them tells
     // no one, lest a card read before that note offers Send it on a form gone.
     startEnded: (application, takes) => {
-      if (takes) dropForms(formsBeside(beside, user.all));
+      if (takes) dropForms(formsBeside(beside, memory.had()));
       if (starting !== application) return;
       starting = undefined;
       if (!takes) tellChildOwners(changed);

@@ -188,12 +188,24 @@ async function namesIn(at: string, kind: "folders" | "files"): Promise<string[]>
 /**
  * Keeps each file that came whole before a crash or a lost power, and that the app had not kept
  * yet. It runs as the app starts, before any page downloads. A file it cannot keep goes to
- * `failed`, and the others are still kept.
+ * `failed`, and the others are still kept. So does a folder it cannot read. It answers in which
+ * folders a file may still wait therefore.
  */
 export async function keepWhole(
   given: Pick<DownloadOptions, "workspace" | "folder">,
   failed: (error: unknown) => void,
-): Promise<void> {
+): Promise<ReadonlySet<string>> {
+  const unread = new Set<string>();
+  const orElse =
+    <T>(none: T, within: string) =>
+    (error: unknown): T => {
+      unread.add(within);
+      failed(error);
+      return none;
+    };
+  const isThere = (at: string) => isOwnFolder(at).catch(orElse(false, at));
+  const names = (at: string, kind: "folders" | "files", within: string) =>
+    namesIn(at, kind).catch(orElse([], within));
   const options = {
     ...given,
     changed: () => undefined,
@@ -201,16 +213,49 @@ export async function keepWhole(
     writers: fileWriters,
   };
   const root = wholeIn(given.folder);
-  if (!(await isOwnFolder(downloadingIn(given.folder))) || !(await isOwnFolder(root))) return;
+  if (!(await isThere(downloadingIn(given.folder))) || !(await isThere(root))) return unread;
   // The app may have closed on the delete of one before its file was dropped.
   const there = new Set((await given.workspace(listApplications)).map(({ id }) => String(id)));
-  for (const application of (await namesIn(root, "folders")).filter((id) => there.has(id)))
-    for (const own of await namesIn(join(root, application), "folders"))
-      for (const name of await namesIn(join(root, application, own), "files")) {
-        const path = join(root, application, own, name);
+  for (const application of (await names(root, "folders", root)).filter((id) => there.has(id))) {
+    const within = join(root, application);
+    for (const own of await names(within, "folders", within))
+      for (const name of await names(join(within, own), "files", within)) {
+        const path = join(within, own, name);
         const came = { application: Number(application), path, name, completed: true };
         await keep(options, { ...came, why: undefined }, () => 0).catch(failed);
       }
+  }
+  return unread;
+}
+
+/**
+ * Removes what the last quit left in the `downloading` folder: a download half saved, what a delete set
+ * aside, and the files that came whole outside the folders `unread`, which `keepWhole` answers. A
+ * link goes without what it leads to.
+ */
+export async function clearDownloading(
+  folder: string,
+  unread: ReadonlySet<string>,
+  failed: (error: unknown) => void,
+): Promise<void> {
+  const [root, whole] = [downloadingIn(folder), wholeIn(folder)];
+  const goes = async (at: string): Promise<boolean> => {
+    if (unread.has(at)) return false;
+    const isOpened = (at === root || at === whole) && (await isOwnFolder(at));
+    let isEmpty = true;
+    // One that cannot go keeps no other, as a deleted application's files may be among them.
+    for (const name of isOpened ? await readdir(at) : [])
+      if (!(await goes(join(at, name)))) isEmpty = false;
+    if (!isEmpty) return false;
+    try {
+      await rm(at, { recursive: true, force: true });
+      return true;
+    } catch (error) {
+      failed(error);
+      return false;
+    }
+  };
+  await goes(root);
 }
 
 /** One download that is still coming, the bytes of it that came, and why a limit stopped it. */

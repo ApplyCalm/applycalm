@@ -74,9 +74,8 @@ function piSelection(services: PickServices, pick: Picked, stored: AgentChoice |
   }
   const own = model === settings.piModel && account === settingsSetup(settings, "pi");
   // The model in use picked again keeps its level, as in T3 Code.
-  const kept = current?.piModel === model ? current.effort : undefined;
-  const saved =
-    kept ?? (own ? settings.piEffort : rememberedLevel(settings, account ?? "pi", model));
+  const left = own ? settings.piEffort : rememberedLevel(settings, account ?? "pi", model);
+  const saved = current?.piModel === model ? current.effort : left;
   if (saved && !catalog) throw new StalePick();
   const offered = levels ?? isTypedModel(services, { provider: "pi", account, model });
   if (!own && (!offered || (!settings.piInPicker && !settings.piModel && !now.piModel)))
@@ -101,9 +100,8 @@ function cliSelection(services: PickServices, pick: Picked, stored: AgentChoice 
   const offered = [own, current].includes(model) || cliListed(model, account);
   if (!offered && !isTypedModel(services, { provider: cli, account, model }))
     throw new GonePick("Unknown provider model.");
-  const kept = current === model ? now.effort : undefined;
-  const saved =
-    kept ?? (model === own ? cliEffort : rememberedLevel(settings(), account ?? cli, model));
+  const left = model === own ? cliEffort : rememberedLevel(settings(), account ?? cli, model);
+  const saved = current === model ? now.effort : left;
   const levels = cliLevels(model, account);
   const level = levelOf({ model, effort, current, saved, levels });
   return { ...onTool(account), cliModel: model, effort: level };
@@ -123,9 +121,9 @@ function openCodeSelection(services: PickServices, pick: Picked, stored: AgentCh
     throw new GonePick("Unknown OpenCode direct model.");
   const levels = ids?.get(model);
   const own = account === settingsSetup(services.settings(), "opencode") ? configured : undefined;
-  const kept = current === model ? now.effort : undefined;
-  const left = rememberedLevel(services.settings(), account ?? "opencode", model);
-  const saved = kept ?? (model === own?.model ? own.effort : left);
+  const remembered = rememberedLevel(services.settings(), account ?? "opencode", model);
+  const left = model === own?.model ? own.effort : remembered;
+  const saved = current === model ? now.effort : left;
   const level = levelOf({ model, effort, current, saved, levels });
   return { ...onTool(account), openCodeModel: model, effort: level };
 }
@@ -135,8 +133,11 @@ interface LevelFrom {
   readonly effort: string | null | undefined;
   /** The model of the same provider the page shows, if it shows one. */
   readonly current: string | undefined;
-  /** The level Settings saved, for its own model or as the person left this one. */
-  readonly saved: string | undefined;
+  /**
+   * The level the model in use has, where null is the tool's own, or for another model the one
+   * Settings saved, for its own model or as the person left this one.
+   */
+  readonly saved: string | null | undefined;
   /** The levels of `model`, or undefined while nothing has said. */
   readonly levels: readonly string[] | undefined;
 }

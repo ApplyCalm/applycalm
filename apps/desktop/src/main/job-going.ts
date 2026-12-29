@@ -30,25 +30,51 @@ type Started = Omit<JobRuns, keyof Going> & {
   ) => Promise<void>;
 };
 
+/** A count for each application, which starts at none. */
+function counts() {
+  const kept = new Map<number, number>();
+  const of = (application: number) => kept.get(application) ?? 0;
+  return {
+    of,
+    /** Adds `by`, and answers with what the count comes to. */
+    add: (application: number, by: 1 | -1) => {
+      const now = of(application) + by;
+      if (now === 0) kept.delete(application);
+      else kept.set(application, now);
+      return now;
+    },
+  };
+}
+
 /** Counts each application's requests that are not over yet. `changed` tells the page of each. */
 export function goingTurns(changed: (application: number) => void) {
-  const going = new Map<number, number>();
-  const counted = (application: number) => going.get(application) ?? 0;
+  // What a request leaves to do still counts as going on, but not as a turn.
+  const [going, turns] = [counts(), counts()];
   const count = (application: number, by: 1 | -1) => {
-    going.set(application, counted(application) + by);
-    if (counted(application) === 0) going.delete(application);
+    going.add(application, by);
     changed(application);
   };
   /** Runs `turn`, then `left` when it was the last request, also after a turn that failed. */
   const through = async (application: number, turn: () => Promise<void>, left?: Step) => {
+    let last = false;
+    const own = async () => {
+      turns.add(application, 1);
+      try {
+        await turn();
+      } finally {
+        // Told as the turn ends, so of two that end together only the later one is the last.
+        last = turns.add(application, -1) === 0;
+      }
+    };
     count(application, 1);
     try {
-      await cleanup([turn, () => (counted(application) === 1 ? left?.() : undefined)]);
+      // A request that came since does what is left after its own turn.
+      await cleanup([own, () => (last && turns.of(application) === 0 ? left?.() : undefined)]);
     } finally {
       count(application, -1);
     }
   };
-  return { goingOn: (application: number) => counted(application) > 0, through };
+  return { goingOn: (application: number) => going.of(application) > 0, through };
 }
 
 /**

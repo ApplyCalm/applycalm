@@ -47,6 +47,7 @@ async function removeJob(
     throw error;
   }
   forgetTab(runs.readers, application);
+  runs.readers.drop(application);
   tabOwners.forgetOwner(application);
   for (const kept of [runs.latestRun, runs.tailoring, runs.asked, runs.control, runs.sent])
     kept.delete(application);

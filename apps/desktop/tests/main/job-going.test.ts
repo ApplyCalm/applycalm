@@ -48,3 +48,49 @@ void test("what is left to do waits for an application's last request, and follo
   await assert.rejects(one, /No turn/);
   assert.deepEqual(left, ["first"]);
 });
+
+void test("two requests that end together leave what is left to do to one of them", async () => {
+  for (const fails of [false, true]) {
+    const turns = goingTurns(() => undefined);
+    const going: boolean[] = [];
+    const leave = () => void going.push(turns.goingOn(4));
+    const both = Promise.withResolvers<void>();
+    const asked = [1, 2].map(() => turns.through(4, () => both.promise, leave));
+    if (fails) both.reject(new Error("No turn"));
+    else both.resolve();
+    const ended = await Promise.allSettled(asked);
+    const state = fails ? "rejected" : "fulfilled";
+    assert.deepEqual(
+      ended.map(({ status }) => status),
+      [state, state],
+    );
+    // The application still goes on while it is done.
+    assert.deepEqual([going, turns.goingOn(4)], [[true], false]);
+  }
+});
+
+void test("a request that comes while the last one does what is left has it done again after its own", async () => {
+  const turns = goingTurns(() => undefined);
+  const left: string[] = [];
+  const doing = Promise.withResolvers<void>();
+  const begun = Promise.withResolvers<void>();
+  const one = turns.through(
+    4,
+    () => Promise.resolve(),
+    () => {
+      left.push("first");
+      begun.resolve();
+      return doing.promise;
+    },
+  );
+  await begun.promise;
+  await turns.through(
+    4,
+    () => Promise.resolve(),
+    () => void left.push("second"),
+  );
+  assert.deepEqual([left, turns.goingOn(4)], [["first", "second"], true]);
+  doing.resolve();
+  await one;
+  assert.equal(turns.goingOn(4), false);
+});
