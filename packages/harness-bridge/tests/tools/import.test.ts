@@ -48,9 +48,14 @@ const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schem
 async function withRun(
   files: readonly string[],
   body: (server: ToolServer, received: ImportProposal[]) => Promise<void>,
+  cvEach = true,
 ) {
   const received: ImportProposal[] = [];
-  const server = await startImportTools({ files, propose: (proposal) => received.push(proposal) });
+  const server = await startImportTools({
+    files,
+    cvEach,
+    propose: (proposal) => received.push(proposal),
+  });
   try {
     await body(server, received);
   } finally {
@@ -180,6 +185,69 @@ void test("a proposal with no CV, or a bullet past its length, is refused by its
     assert.equal((await propose(server, { ...PROPOSAL, entries: [long] })).refused, true);
     assert.deepEqual(received, []);
   }));
+
+void test("a proposal that leaves a file out is asked for again, and the whole one takes its place", () =>
+  withRun([ENGLISH, ARABIC], async (server, received) => {
+    const part = { cvs: [cv(ENGLISH, [])], entries: [] };
+    const answer = await propose(server, part);
+    assert.equal(answer.refused, true);
+    assert.match(answer.words, /No CV for "رنا-دعم.docx"/);
+    assert.deepEqual(received, [part], "it stands if the agent gives up");
+    assert.equal((await propose(server, PROPOSAL)).refused, false);
+    assert.deepEqual(received, [part, PROPOSAL]);
+    assert.match((await propose(server, PROPOSAL)).words, /already has a proposal/);
+  }));
+
+void test("a file that holds no CV can stay out when the agent says so again", () =>
+  withRun([ENGLISH, ARABIC], async (server, received) => {
+    const part = { cvs: [cv(ENGLISH, [])], entries: [] };
+    assert.equal((await propose(server, part)).refused, true);
+    assert.equal((await propose(server, part)).refused, false);
+    assert.deepEqual(received, [part, part]);
+  }));
+
+void test("the missing CV sent alone replaces no CV the run has", () =>
+  withRun([ENGLISH, ARABIC], async (server, received) => {
+    const part = { cvs: [cv(ENGLISH, [])], entries: [] };
+    assert.equal((await propose(server, part)).refused, true);
+    const alone = await propose(server, { cvs: [cv(ARABIC, [])], entries: [] });
+    assert.equal(alone.refused, true);
+    assert.match(
+      alone.words,
+      /lost what you gave before: "rana-support.pdf"\. Send the whole proposal/,
+    );
+    assert.deepEqual(received, [part]);
+    assert.equal((await propose(server, PROPOSAL)).refused, false);
+    assert.deepEqual(received, [part, PROPOSAL]);
+  }));
+
+void test("a second proposal that lost an entry of a file is refused, and one that merged it is not", () =>
+  withRun([ENGLISH, ARABIC], async (server, received) => {
+    const part = { cvs: [cv(ENGLISH, ["orchard"])], entries: [{ ...ROLE, files: [ENGLISH] }] };
+    assert.equal((await propose(server, part)).refused, true);
+    const gone = { cvs: [cv(ENGLISH, []), cv(ARABIC, [])], entries: [] };
+    assert.match((await propose(server, gone)).words, /lost what you gave before: "orchard"\./);
+    const unlisted = { ...PROPOSAL, cvs: [cv(ENGLISH, []), cv(ARABIC, ["orchard"])] };
+    assert.match((await propose(server, unlisted)).words, /lost what you gave before: "orchard"\./);
+    assert.deepEqual(received, [part]);
+    const merged = {
+      cvs: [cv(ENGLISH, ["both"]), cv(ARABIC, ["both"])],
+      entries: [{ ...ROLE, id: "both", org: "ORCHARD LANE" }],
+    };
+    assert.equal((await propose(server, merged)).refused, false);
+    assert.deepEqual(received, [part, merged]);
+  }));
+
+void test("the texts of one page make one CV, so none of them needs its own", () =>
+  withRun(
+    [ENGLISH, ARABIC],
+    async (server, received) => {
+      const one = { cvs: [cv(ENGLISH, ["orchard"])], entries: [ROLE] };
+      assert.equal((await propose(server, one)).refused, false);
+      assert.deepEqual(received, [one]);
+    },
+    false,
+  ));
 
 void test("after one proposal is taken, a second is refused and the first stays", () =>
   withRun([ENGLISH, ARABIC], async (server, received) => {

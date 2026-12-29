@@ -65,7 +65,7 @@ export type ImportProposal = typeof ImportProposal.Type;
 
 const ImportPropose = Tool.make("ac_profile_import_propose", {
   description:
-    "Hand back what you found in the person's CV files: one CV for each file, named exactly as the run named it, and every entry the files hold. Copy each fact from the files, never add one. When two files hold the same entry, give it once and name both files. Nothing is saved: the person checks your proposal first. Call it once.",
+    "Hand back what you found in the person's CV files: one CV for each file, named exactly as the run named it, and every entry the files hold. Copy each fact from the files, never add one. When two files hold the same entry, give it once and name both files. Nothing is saved: the person checks your proposal first. Call it once, and again only when it asks for a correction.",
   parameters: ImportProposal,
   success: Schema.Struct({ received: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -79,6 +79,9 @@ export const ImportToolkit = Toolkit.make(ImportPropose);
 /** One import: the files ApplyCalm read, and where a checked proposal goes. */
 export interface ImportRun {
   readonly files: readonly string[];
+  /** Whether each file gives a CV, as the texts of one page together give one. */
+  readonly cvEach?: boolean;
+  /** Hears a proposal the run can use. One that comes after it takes its place. */
   readonly propose: (proposal: ImportProposal) => void;
 }
 
@@ -101,16 +104,60 @@ export function problemOf(proposal: ImportProposal, files: readonly string[]): s
   return undefined;
 }
 
-/** The handler, for one run. A second proposal after one was taken is refused. */
+/** Names as the agent was given them, so that a quote in one ends nothing. */
+const quoted = (names: readonly string[]): string =>
+  names.map((name) => JSON.stringify(name)).join(", ");
+
+const isSame = (one: ProposedEntry, other: ProposedEntry): boolean =>
+  one.id === other.id ||
+  (one.type === other.type &&
+    one.org.toLowerCase() === other.org.toLowerCase() &&
+    one.title.toLowerCase() === other.title.toLowerCase() &&
+    one.startDate === other.startDate);
+
+/** The files `later` gives no CV, and the entries it lost, or no longer lists for their file. */
+function lostFrom(earlier: ImportProposal, later: ImportProposal): readonly string[] {
+  const cvOf = new Map(later.cvs.map((cv) => [cv.file, cv.entryIds]));
+  const entries = earlier.entries.filter((entry) => {
+    const now = later.entries.filter((one) => isSame(entry, one)).map(({ id }) => id);
+    const files = earlier.cvs.filter(({ entryIds }) => entryIds.includes(entry.id));
+    return (
+      now.length === 0 || files.some(({ file }) => !cvOf.get(file)?.some((id) => now.includes(id)))
+    );
+  });
+  const files = earlier.cvs.map(({ file }) => file).filter((file) => !cvOf.has(file));
+  return [...files, ...entries.map(({ id }) => id)];
+}
+
+const WHOLE = "Send the whole proposal again, with every CV and entry, as it replaces this one.";
+
+/**
+ * The handler, for one run. A second proposal after one was taken is refused. One that leaves a file
+ * out is asked for again once, and stands until one comes that has all its CVs and entries.
+ */
 export function importHandlers(run: ImportRun) {
   let taken = false;
+  let stands: ImportProposal | undefined;
   return ImportToolkit.toLayer({
     ac_profile_import_propose: (proposal) => {
       if (taken) return Effect.fail({ message: "This run already has a proposal." });
       const problem = problemOf(proposal, run.files);
       if (problem !== undefined) return Effect.fail({ message: problem });
-      taken = true;
+      const lost = stands === undefined ? [] : lostFrom(stands, proposal);
+      if (lost.length > 0)
+        return Effect.fail({
+          message: `This lost what you gave before: ${quoted(lost)}. ${WHOLE}`,
+        });
+      const asks = run.cvEach === true && stands === undefined;
+      const files = asks ? run.files : [];
+      const missed = files.filter((file) => !proposal.cvs.some((cv) => cv.file === file));
       run.propose(proposal);
+      stands = proposal;
+      if (missed.length > 0)
+        return Effect.fail({
+          message: `No CV for ${quoted(missed)}. ${WHOLE} Leave these files out again only if they hold no CV.`,
+        });
+      taken = true;
       return Effect.succeed({ received: true as const });
     },
   });
