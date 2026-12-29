@@ -403,11 +403,14 @@ export function useLiveProviders({
 /** Settings' Providers, which alone asks whether newer versions of the tools are out. */
 function CheckedProviders(props: LiveProvidersProps) {
   const live = useLiveProviders(props);
-  const rows = choicesOf(props.state.settings).toolVersions ? rowsOf(live) : [];
-  const tools = rows.map((row) => ({ tool: rowKey(row), version: row.version, path: row.path }));
-  const newer = useNewerTools(tools, props.visible, live.generation);
-  const keys = tools.map(({ tool }) => tool);
-  const news = useToolNews(keys, newer, live.actions.onRefresh);
+  const asks = choicesOf(props.state.settings).toolVersions;
+  const tools = rowsOf(live).map((row) => ({
+    tool: rowKey(row),
+    version: row.version,
+    path: row.path,
+  }));
+  const newer = useNewerTools(asks ? tools : [], props.visible, live.generation);
+  const news = useToolNews(tools, newer, live.actions.onRefresh);
   return <ProvidersSection {...live} news={news} />;
 }
 

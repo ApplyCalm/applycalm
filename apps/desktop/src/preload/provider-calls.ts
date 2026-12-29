@@ -40,8 +40,8 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   checkTool: async (id) => parseToolCheck(await ipcRenderer.invoke(TOOL_CHANNELS.check, id)),
   newerTool: async (shown) =>
     parseNewerAnswer(await ipcRenderer.invoke(TOOL_CHANNELS.newer, shown)),
-  updateTool: async (tool) =>
-    parseToolUpdated(await ipcRenderer.invoke(TOOL_CHANNELS.update, tool)),
+  updateTool: async (update) =>
+    parseToolUpdated(await ipcRenderer.invoke(TOOL_CHANNELS.update, update)),
   onToolUpdating: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseToolUpdating(raw));
     ipcRenderer.on(TOOL_CHANNELS.updating, receive);

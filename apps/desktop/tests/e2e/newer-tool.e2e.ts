@@ -35,9 +35,10 @@ const OPENCODE = "/registry.npmjs.org/opencode-ai/latest";
 const ANSWERS = new Map([
   [CLAUDE, "2.2.0\n"],
   [CLAUDE_OF_NPM, '{"version":"2.2.0"}'],
+  [OPENCODE, '{"version":"1.5.0"}'],
 ]);
 
-/** Stands for every registry, and tells what it was asked. Only Claude Code's answers, once `up`. */
+/** Stands for every registry, and tells what it was asked. It answers once `up`. */
 async function registries(up = true) {
   const asked: string[] = [];
   const site: { up: boolean; held?: Promise<void> } = { up };
@@ -61,7 +62,8 @@ async function registries(up = true) {
 
 /**
  * Claude Code 2.1.0 as its vendor's script installs it. Its `update` writes a line, waits for the
- * file `go`, then brings 2.2.0, or fails while the file `full` is there.
+ * file `go`, then brings 2.2.0, or fails while the file `full` is there, which also leaves it broken
+ * beside a file `breaks`.
  */
 function claudeIn(folder: string, real = ".local/share/claude/versions/2.1.0") {
   const root = providerRootOf(folder);
@@ -69,7 +71,7 @@ function claudeIn(folder: string, real = ".local/share/claude/versions/2.1.0") {
   const update = [
     'echo "Downloading 2.2.0"',
     `until [ -e '${file("go")}' ]; do sleep 0.1; done`,
-    `if [ -e '${file("full")}' ]; then echo "Error: the disk is full" >&2; exit 1; fi`,
+    `if [ -e '${file("full")}' ]; then [ -e '${file("breaks")}' ] && : > '${file("version")}'; echo "Error: the disk is full" >&2; exit 1; fi`,
     `echo 2.2.0 > '${file("version")}'; exit`,
   ];
   const program = join(root, "home", real);
@@ -96,6 +98,13 @@ async function pictured(page: Page, name: string) {
   await page.screenshot({ path: join(shots, `${name}.png`) });
 }
 
+/** Closes Settings, and opens it again on Claude Code's page. */
+async function reopen(page: Page, say: Say) {
+  await page.getByRole("button", { name: say("settings.close"), exact: true }).click();
+  await shown(updateRow(page), { state: "detached" });
+  await openClaude(page);
+}
+
 /** Presses Update, which goes on while Settings is closed, and fails on a full disk. */
 async function failsOnce(page: Page, say: Say, file: (name: string) => string, picture: string) {
   const row = updateRow(page);
@@ -107,9 +116,7 @@ async function failsOnce(page: Page, say: Say, file: (name: string) => string, p
   await until("the keys at the row", kept);
   await shown(rowOf(page, say, "claude").getByText(say("settings.providers.updating")));
   await pictured(page, `updating-${picture}`);
-  await page.goto("applycalm://app/index.html#settings/general");
-  await shown(row, { state: "detached" });
-  await openClaude(page);
+  await reopen(page, say);
   await shown(row.getByText("Downloading 2.2.0"));
   writeFileSync(file("go"), "");
   await shown(row.getByRole("alert").getByText("Error: the disk is full"));
@@ -149,11 +156,17 @@ for (const [language, appearance] of [
 
       await failsOnce(page, say, file, picture);
       rmSync(file("full"));
+      rmSync(file("go"));
       await row.getByRole("button", { name: say("settings.providers.updateAgain") }).click();
+      await shown(row.getByText("Downloading 2.2.0"));
+      await reopen(page, say);
+      await shown(detailOf(page).getByText("2.1.0", { exact: true }));
+      writeFileSync(file("go"), "");
       const now = { name, version: isolated("2.2.0") };
       await shown(row.getByText(say("settings.providers.updatedAbout", now)));
       await shown(behind(page, say), { state: "detached" });
-      await shown(detailOf(page).getByText("2.2.0").first());
+      // The page opened meanwhile reads the new version too.
+      await shown(detailOf(page).getByText("2.2.0", { exact: true }));
       await pictured(page, `updated-${picture}`);
       // The page asked for this tool alone, once an hour whatever it shows.
       assert.deepEqual(site.asked, [CLAUDE]);
@@ -162,6 +175,56 @@ for (const [language, appearance] of [
       await app.close();
     }
   });
+
+void test(
+  "an update that breaks the tool keeps its row, and another one waits",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("newer-tool-broken");
+    const file = claudeIn(folder);
+    writeFileSync(file("full"), "");
+    writeFileSync(file("breaks"), "");
+    writeFileSync(file("opencode"), "1.4.0");
+    plant(
+      join(providerRootOf(folder), "home", ".opencode", "bin", "opencode"),
+      `[ "$1" = upgrade ] && echo "$2" > '${file("opencode")}'\ncat '${file("opencode")}'`,
+    );
+    const site = await registries();
+    const cue = { APPLYCALM_JOB_SYSTEMS: site.origin };
+    const app = await startApp(folder, { language: "en", appearance: "light" }, cue);
+    try {
+      const { page } = app;
+      await openClaude(page);
+      const row = updateRow(page);
+      const update = { name: say("settings.providers.update"), exact: true };
+      await row.getByRole("button", update).click();
+      await shown(row.getByText("Downloading 2.2.0"));
+      await rowOf(page, say, "opencode").click();
+      await row.getByRole("button", update).click();
+      const opencode = say("settings.providers.names.opencode");
+      await shown(row.getByText(say("settings.providers.updateWaitsAbout", { name: opencode })));
+      await pictured(page, "waits");
+      writeFileSync(file("go"), "");
+      const now = { name: opencode, version: isolated("1.5.0") };
+      await shown(row.getByText(say("settings.providers.updatedAbout", now)));
+
+      // Claude Code no longer says its version, and its row still says why and can mend it.
+      await rowOf(page, say, "claude").click();
+      await shown(row.getByRole("alert").getByText("Error: the disk is full"));
+      await shown(rowOf(page, say, "claude").getByText("2.1.0"), { state: "detached" });
+      await shown(row.locator("[data-part=update-command]"));
+      await pictured(page, "broken");
+      rmSync(file("full"));
+      await row.getByRole("button", { name: say("settings.providers.updateAgain") }).click();
+      const mended = { name: claudeName(say), version: isolated("2.2.0") };
+      await shown(row.getByText(say("settings.providers.updatedAbout", mended)));
+    } finally {
+      site.close();
+      await app.close();
+    }
+  },
+);
 
 void test("a tool ApplyCalm can't update gives the command to run", LIMIT, async () => {
   const say = messagesOf("en");
@@ -186,7 +249,7 @@ void test("a tool ApplyCalm can't update gives the command to run", LIMIT, async
 
     // The person ran it, and the row goes with the version it named.
     writeFileSync(file("version"), "2.2.0");
-    await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    await row.getByRole("button", { name: say("settings.providers.refresh") }).click();
     await shown(row, { state: "detached" });
     await shown(behind(page, say), { state: "detached" });
   } finally {
@@ -226,7 +289,7 @@ void test("a check that got no answer says so, and Check again asks again", LIMI
     registry.site.up = true;
     const { promise, resolve } = Promise.withResolvers<void>();
     registry.site.held = promise;
-    await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    await row.getByRole("button", { name: say("settings.providers.refresh") }).click();
     await shown(row.getByText(say("settings.providers.updateAsking")));
     resolve();
     await shown(behind(page, say));

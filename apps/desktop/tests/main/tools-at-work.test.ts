@@ -46,3 +46,35 @@ void test("a turn waits for the update of its tool, also one that fails", async 
   await turn;
   assert.deepEqual(steps, ["turn", "update over", "turn"]);
 });
+
+void test("a turn that waited looks for its program again, and never overlaps the next update", async () => {
+  const tools = toolsAtWork();
+  let installed = "";
+  let replacing = false;
+  const turns: string[] = [];
+  // As the app's harnesses do, this one finds its program as it is made.
+  const harness = tools.counting(() => {
+    const found = installed;
+    const turn = () =>
+      Effect.sync(() => (turns.push(replacing ? "overlaps" : `with ${found}`), "completed"));
+    return { runTurn: turn, runSearch: turn };
+  });
+  const { promise, resolve } = Promise.withResolvers<string>();
+  const first = tools.updating("claude", () => promise);
+  const turn = Effect.runPromise(
+    harness(undefined, false, { cliModel: "claude/sample" }).runTurn(TURN),
+  );
+  const next = async () => {
+    await first;
+    await tools.updating("claude", async () => {
+      replacing = true;
+      await new Promise(setImmediate);
+      replacing = false;
+    });
+  };
+  const second = next();
+  installed = "2.2.0";
+  resolve("ran");
+  await Promise.all([turn, second]);
+  assert.deepEqual(turns, ["with 2.2.0"]);
+});

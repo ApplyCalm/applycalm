@@ -71,7 +71,8 @@ function word(path: string, platform: NodeJS.Platform): string | undefined {
   if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(path)) return undefined;
   if (platform === "win32") {
     if (/['"\u2018-\u201F]/.test(path)) return undefined;
-    return /^[\w./:\\@=-]+$/.test(path) ? path : `'${path}'`;
+    // PowerShell takes a word that starts with an at sign for one of its variables.
+    return /^(?!@)[\w./:\\@=-]+$/.test(path) ? path : `'${path}'`;
   }
   return /^[\w./@=-]+$/.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`;
 }
@@ -138,10 +139,11 @@ function managerOf(
   // mise keeps such a package in a folder of its own, unless its Node installed it.
   const mise = /\/mise\/installs\/([^/]+)\//.exec(before)?.[1];
   if (mise !== undefined && mise !== "node") return undefined;
-  if (!/\/(?:lib|npm)$/.test(before)) return undefined;
+  const windows = platform === "win32";
+  if (!before.endsWith(windows ? "/npm" : "/lib")) return undefined;
   // The npm of a terminal can install into another folder. One of npm 12 asks before it runs scripts.
   const end = real.length - path.length + at;
-  const folder = real.slice(0, platform === "win32" ? end : end - "/lib".length);
+  const folder = real.slice(0, windows ? end : end - "/lib".length) || "/";
   return ["npm", "install", "-g", "--prefix", folder, `--allow-scripts=${name}`];
 }
 
@@ -212,6 +214,10 @@ export function isBehind(version: string, newest: string): boolean {
   if (at < 0) return version.includes("-") && !newest.includes("-");
   return (had[at] ?? 0) < (out[at] ?? 0);
 }
+
+/** Whether `version` is `wanted` or a later one. One that can't be read is not. */
+export const hasReached = (version: string, wanted: string): boolean =>
+  numbersOf(version) !== undefined && !isBehind(version, wanted);
 
 /** Whether both are of one generation, as 1.4.0 and 1.9.2 are. */
 export const sameGeneration = (one: string, other: string): boolean =>

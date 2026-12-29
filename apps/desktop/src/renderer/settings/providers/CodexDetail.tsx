@@ -39,7 +39,7 @@ import { SettingsRow } from "./SettingsRow.tsx";
 import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
-import type { ToolNews } from "./tool-updates.ts";
+import { isUpdating, type ToolNews } from "./tool-updates.ts";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
@@ -190,7 +190,8 @@ function statusControl(
   const installing = busy === "installing";
   if (installing || codexStatus(codex) === "missing") {
     // An install would not change the saved path, which ApplyCalm keeps using. Its field is below.
-    if (!installing && savedPath(props) !== undefined) return undefined;
+    // An installer takes the tool away for a while as it updates it.
+    if (!installing && (savedPath(props) !== undefined || isUpdating(props.news))) return undefined;
     return (
       <InstallButtons
         installable={installing || provider.installable}
@@ -427,7 +428,7 @@ export function CodexDetail(props: CodexDetailProps) {
       <div className="flex flex-col divide-y divide-line">
         {/* Each page has its own sign-in method and key field, which go when it does. */}
         <StatusRow key={account?.id ?? "codex"} props={props} />
-        <UpdateRow id="codex" version={version} news={props.news} />
+        <UpdateRow key={`${account?.id ?? "codex"} update`} id="codex" news={props.news} />
         <DetailsRow
           codex={codex}
           look={look}
