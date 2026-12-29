@@ -12,6 +12,7 @@ import { captionsOf } from "./list-captions.ts";
 import { type Found, followMarks, mark, markCaption, overTheirs } from "./marks.ts";
 import { asName } from "./opens-list.ts";
 import { DIGIT, isAnswerIn, isAskedApart, WORDS } from "./unpicked.ts";
+import { besideTheirs } from "./values-beside.ts";
 import {
   type Field,
   fieldsOf,
@@ -366,8 +367,13 @@ export async function hideValues(
     inside.filter(({ list }) => places.has(list)),
   );
   if (answers === undefined) return undefined;
+  const beside = await besideTheirs(tab, tree, (field) => isPersons(tab, field, found, shown));
+  if (beside === undefined) return undefined;
+  // A list whose field also holds a value stands among the others already.
+  theirs.push(...beside.lists.filter(({ index }) => !places.has(index)));
+  guarded.push(...beside.guarded);
   for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));
   for (const { ref, seen } of guarded) if (ref !== undefined) found.guarded.set(ref, keyOf(seen));
   for (const { ref, seen } of captions) if (ref !== undefined) found.captions.set(ref, keyOf(seen));
-  return hiddenIn(tree, theirs, unchosen, answers);
+  return hiddenIn(tree, [...theirs, ...beside.shown], unchosen, answers);
 }
