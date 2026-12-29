@@ -1,9 +1,11 @@
 // Prepared packs (Journey C1) and email drafts (Journey C2): stored as 0600 JSON files in the
 // application's folder and recorded as run events after Approve CV (ARCHITECTURE §3.6).
 import assert from "node:assert/strict";
+import { mkdirSync, readdirSync, rmdirSync } from "node:fs";
 import { readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -304,6 +306,49 @@ void test("mailtoUrl omits body when long Arabic draft exceeds URL length cap", 
   assert.ok(!built.url.includes("&body="));
   assert.ok(built.url.length <= 2000);
 });
+
+/** Puts a folder in the place of `file` once its new text waits beside it, so the last step fails. */
+async function blockOnceStaged(dir: string, file: string) {
+  while (!readdirSync(dir).some((name) => name.startsWith(`${file}.`))) await setImmediate();
+  mkdirSync(join(dir, file));
+}
+
+/** Fails the last step of `save`, then tries again, as the agent does after an error. */
+async function savesAfterFailure(
+  kind: "board_only" | "email",
+  file: string,
+  save: (folder: string, runId: number) => Effect.Effect<unknown, unknown, SqlClient.SqlClient>,
+) {
+  await inFolder(async (folder) => {
+    const { application, runId } = await setup(folder, kind);
+    const dir = join(folder, (await atTime(folder, NOW, applicationFolder(application))) ?? "");
+    const saving = assert.rejects(atTime(folder, NOW + 9000, save(folder, runId)));
+    await blockOnceStaged(dir, file);
+    await saving;
+    assert.equal(await atTime(folder, NOW + 9000, statusOf(application)), "in_progress");
+    const due = kind === "email" ? "email" : "pack";
+    assert.equal(await atTime(folder, NOW + 9000, dueTurn(application)), due);
+    assert.deepEqual(
+      readdirSync(dir).filter((name) => name.startsWith(`${file}.`)),
+      [],
+      "the text that waited is gone",
+    );
+    rmdirSync(join(dir, file));
+    await atTime(folder, NOW + 10_000, save(folder, runId));
+    assert.equal(await atTime(folder, NOW + 10_000, statusOf(application)), "ready");
+    assert.ok((await stat(join(dir, file))).isFile());
+  });
+}
+
+void test("a pack whose file could not be put in its place leaves nothing ready, and a retry keeps it", () =>
+  savesAfterFailure("board_only", "pack.json", (folder, runId) =>
+    preparePack(folder, runId, PACK),
+  ));
+
+void test("an email draft whose file could not be put in its place leaves nothing ready, and a retry keeps it", () =>
+  savesAfterFailure("email", "email.json", (folder, runId) =>
+    keepEmailDraft(folder, runId, DRAFT),
+  ));
 
 void test("preparePack refuses symlinks planted at pack.json", async () => {
   await inFolder(async (folder) => {
