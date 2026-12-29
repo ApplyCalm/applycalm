@@ -34,7 +34,10 @@ export type ShownTool = typeof ShownToolSchema.Type;
 /** A newer version of a tool, and the command that updates it. */
 const NewerToolSchema = Schema.Struct({ version: Schema.String, command: Schema.String });
 export type NewerTool = typeof NewerToolSchema.Type;
-export const parseNewerTool = Schema.decodeUnknownSync(Schema.NullOr(NewerToolSchema));
+/** "failed" when the registry was asked and gave no answer. */
+const NewerAnswerSchema = Schema.Union([NewerToolSchema, Schema.Literal("failed")]);
+export type NewerAnswer = typeof NewerAnswerSchema.Type;
+export const parseNewerAnswer = Schema.decodeUnknownSync(Schema.NullOr(NewerAnswerSchema));
 
 /** The IPC channels behind `ToolSetupBridge`. */
 export const TOOL_CHANNELS = {
@@ -49,5 +52,5 @@ export interface ToolSetupBridge {
   /** Looks at what is saved for the setup of `key`. It starts nothing. */
   readonly checkTool: (key: ToolKey) => Promise<ToolCheck>;
   /** Whether a newer version is out, asked of the registry the tool came from. Null when none is known. */
-  readonly newerTool: (shown: ShownTool) => Promise<NewerTool | null>;
+  readonly newerTool: (shown: ShownTool) => Promise<NewerAnswer | null>;
 }

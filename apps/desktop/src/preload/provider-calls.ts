@@ -10,7 +10,7 @@ import { parseProvidersOverview } from "../shared/providers.ts";
 import { parseSettings } from "../shared/settings.ts";
 import { parseSetupAdded, SETUP_CHANNELS, type SetupBridge } from "../shared/setup-calls.ts";
 import {
-  parseNewerTool,
+  parseNewerAnswer,
   parseToolCheck,
   parseToolSaved,
   TOOL_CHANNELS,
@@ -36,7 +36,8 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   testCollector: async (address) =>
     parseCollectorAnswer(await ipcRenderer.invoke(TEST_COLLECTOR, address)),
   checkTool: async (id) => parseToolCheck(await ipcRenderer.invoke(TOOL_CHANNELS.check, id)),
-  newerTool: async (shown) => parseNewerTool(await ipcRenderer.invoke(TOOL_CHANNELS.newer, shown)),
+  newerTool: async (shown) =>
+    parseNewerAnswer(await ipcRenderer.invoke(TOOL_CHANNELS.newer, shown)),
   addSetup: async (add) => parseSetupAdded(await ipcRenderer.invoke(SETUP_CHANNELS.add, add)),
   changeSetupLook: async (look) =>
     parseSettings(await ipcRenderer.invoke(SETUP_CHANNELS.look, look)),

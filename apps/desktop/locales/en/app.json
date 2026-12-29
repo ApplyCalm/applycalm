@@ -236,7 +236,10 @@
         "error": "It is on this computer, but it did not answer. Press Check again. If it still doesn’t answer, install it again with the guide, or choose another provider in the list."
       },
       "updateRow": "Update available",
-      "updateOut": "{{name}} {{version}} is out, and you have {{had}}. Copy this command, run it in a terminal, then press Check again.",
+      "updateOut": "{{name}} {{version}} is out, and you have {{had}}. When you want to update, copy this command, run it in a terminal, then press Check again.",
+      "updateOutPowerShell": "{{name}} {{version}} is out, and you have {{had}}. When you want to update, copy this command, run it in PowerShell, then press Check again.",
+      "updateFailed": "Could not check for a newer version",
+      "updateFailedAbout": "The site with the newest version did not answer. Press Check again.",
       "copyCommand": "Copy command",
       "locationRow": "Location",
       "foundAtSet": "At the path set for {{name}}:",
@@ -796,7 +799,7 @@
       "on": "On",
       "off": "Off",
       "versions": "Check for new versions of AI tools",
-      "versionsAbout": "When you open Providers, ApplyCalm asks each tool’s public download site which version is the newest. It sends nothing about you.",
+      "versionsAbout": "When you open Providers, ApplyCalm asks the public download sites of Codex, Claude Code, OpenCode and Pi for their newest version. The sites see your internet address and nothing else about you.",
       "reset": "Back to Balanced",
       "done": "Done"
     },

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { ProviderOverview } from "../../../shared/providers.ts";
-import type { NewerTool } from "../../../shared/tool-calls.ts";
+import type { NewerAnswer } from "../../../shared/tool-calls.ts";
 import type { NamedSetup } from "../../../shared/setups.ts";
 import { ColourRow } from "./AccountLookRows.tsx";
 import { NameRow, RemoveSetupRow } from "./AccountRows.tsx";
@@ -53,7 +53,7 @@ interface ProviderDetailProps extends PickerAccess {
   /** The model of this setup new applications start with. */
   readonly starts: string | undefined;
   readonly slow?: boolean | undefined;
-  readonly newer?: NewerTool | undefined;
+  readonly newer?: NewerAnswer | undefined;
   /** Counts the checks of every tool, each of which asks this one for its models again. */
   readonly generation?: number | undefined;
   readonly refreshing?: boolean;

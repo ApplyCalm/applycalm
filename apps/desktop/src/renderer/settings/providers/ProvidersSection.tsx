@@ -10,7 +10,7 @@ import type {
   Settings,
 } from "../../../shared/settings.ts";
 import type { SetupAdd, SetupLook } from "../../../shared/setup-calls.ts";
-import type { NewerTool } from "../../../shared/tool-calls.ts";
+import type { NewerAnswer } from "../../../shared/tool-calls.ts";
 import { elapsedShort, type Locale } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
 import { addStep, CLOSED, opened, shut } from "./add-account-step.ts";
@@ -125,7 +125,7 @@ export interface ProvidersSectionProps extends PickerAccess {
   readonly savedEffort: string;
   readonly savedSpeed: string;
   /** The newer versions that are out, by the row's key. */
-  readonly newer?: ReadonlyMap<ToolKey, NewerTool> | undefined;
+  readonly newer?: ReadonlyMap<ToolKey, NewerAnswer> | undefined;
   /** The row whose sign-in runs: "codex" for the person's own, or an account's id. */
   readonly signingIn: string | undefined;
   readonly signingOut: string | undefined;
