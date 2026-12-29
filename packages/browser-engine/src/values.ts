@@ -13,7 +13,7 @@ import {
   textOf,
 } from "./elements.ts";
 import { isPersonsField } from "./guard/odd.ts";
-import { isAnswerIn, isAskedApart } from "./unpicked.ts";
+import { isAnswerIn } from "./unpicked.ts";
 
 // The roles of a field whose value the read writes as its text.
 const VALUE_ROLES = new Set([
@@ -257,12 +257,14 @@ function cutNames(
   for (const index of lines.keys()) before.push((before.at(-1) ?? 0) + (starts.has(index) ? 1 : 0));
   const own = new Set(theirs.flatMap(({ index, holds }) => (holds === "value" ? [index] : [])));
   const cut = new Map<number, string>();
+  let optionEnd = 0;
   for (const { index, seen } of elementLinesOf(tree)) {
     const end = ends[index] ?? lines.length;
+    if (seen.role === "option") optionEnd = Math.max(optionEnd, end);
     const around = (before[end] ?? 0) > (before[index + 1] ?? 0);
-    // What presses something in a list may name its answer, as "Remove 1990" does. An option tells
-    // nothing by its name, and one cut would tell the choice.
-    const holds = LISTS.has(owners[index]?.seen.role ?? "");
+    // What presses something in a list may name its answer, as "Remove 1990" does. An option and
+    // what stands in it tell nothing by their names, and one cut would tell the choice.
+    const holds = index >= optionEnd && LISTS.has(owners[index]?.seen.role ?? "");
     const presses = seen.role === "button" || !isChoice(seen.role);
     const name =
       own.has(index) || around || (holds && presses) ? cutName(seen.name, secrets) : undefined;
@@ -375,7 +377,7 @@ export function possibleInputsOf(
  * the person may have typed on since the read. One in another of `roles`, the roles the page gives
  * its inputs and text areas, or with no ref, may be when its name is one of `values`, the values in
  * those inputs and text areas. A list the page draws may be named by its answer beside another text
- * it shows, and one with no ref is when something else than its name asks the person.
+ * it shows, and one with no ref is when it is the person's by the read.
  */
 export function valueNamesOf(
   tree: string,
@@ -394,7 +396,7 @@ export function valueNamesOf(
     // The options of a <select> stand right under it.
     const drawn = LISTS.has(seen.role) && !/^ *- option\b/.test(lines[index + 1] ?? "");
     const answers = drawn && isAnswerIn(seen.name, seen);
-    const untold = answers && ref === undefined && isAskedApart(seen);
+    const untold = answers && ref === undefined && isPersonsField(seen);
     const may = asked || untold || ((takes || roles.has(seen.role)) && values.has(seen.name));
     if (!(empty || answers) || !may) return [];
     const field = { ...element, end, holds: "value", choices: [], named: true } as const;

@@ -16,7 +16,8 @@ void test("a name inside a closed list may be its answer, also where the list ha
       "  - list [ref=e5]:",
       '    - listitem "Orchard Savings" [ref=e6]:',
       '      - button "Remove Orchard Savings" [ref=e7]:',
-      '        - img "Cross" [ref=e8]',
+      "        - generic [ref=e10]:",
+      '          - img "Cross" [ref=e8]',
       '- textbox "Below" [ref=e9]',
     ]),
     [

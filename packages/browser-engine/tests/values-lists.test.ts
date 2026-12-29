@@ -254,6 +254,17 @@ void test("a list whose answer may be a name inside it is a field, and that name
   assert.equal(hiddenIn(tree, fields), tree);
 });
 
+void test("what stands in an option keeps its name, so none tells the option chosen", () => {
+  const tree = [
+    '- combobox "Bank" [ref=e1]:',
+    '  - option "Cedar Trust" [selected]:',
+    '    - img "Cedar Trust"',
+    '  - option "Mill Trust":',
+    '    - img "Mill Trust"',
+  ].join("\n");
+  assert.equal(hiddenIn(tree, fieldsOf(tree)), tree.replace(" [selected]", ""));
+});
+
 void test("a part named as its list is hides with the list's name and stays with its question", () => {
   const tree = ['- combobox "May" [ref=e1]:', '  - img "May" [ref=e2]'].join("\n");
   const [list] = fieldsOf(tree);
@@ -277,6 +288,8 @@ void test("a list may be named by its answer beside another text, and one with n
     '- group "Date of birth" [ref=e3]:',
     '  - combobox "June"',
     '  - combobox "Day"',
+    // Playwright quotes a key that holds a colon and a space.
+    "- 'combobox \"Bank name: Mill Trust\"'",
     "- text: Trade",
     '- combobox "Oak doors"',
     '- combobox "Country" [ref=e4]:',
@@ -289,6 +302,7 @@ void test("a list may be named by its answer beside another text, and one with n
       ["e1", "1990", true],
       [undefined, "May", undefined],
       [undefined, "June", undefined],
+      [undefined, "Bank name: Mill Trust", undefined],
     ],
   );
   assert.equal(
@@ -297,6 +311,7 @@ void test("a list may be named by its answer beside another text, and one with n
       .replace('"1990"', '"[hidden]"')
       .replace("×", "[hidden]")
       .replace('"May"', '"[hidden]": [hidden]')
-      .replace('"June"', '"[hidden]": [hidden]'),
+      .replace('"June"', '"[hidden]": [hidden]')
+      .replace('"Bank name: Mill Trust"\'', '"[hidden]"\': [hidden]'),
   );
 });

@@ -30,7 +30,9 @@ export function answersInside(tree: string): readonly Inside[] {
     const { depth, seen } = element;
     around = around.filter((outer) => outer.depth < depth);
     const list = around.findLast((outer) => LIST_ROLES.has(outer.seen.role));
-    const inButton = around.at(-1)?.seen.role === "button";
+    const inButton = around.some(
+      (outer) => outer.seen.role === "button" && outer.index > (list?.index ?? 0),
+    );
     const isPart = ![LIST_ROLES, GROUP_ROLES, CHOICES].some((roles) => roles.has(seen.role));
     if (list?.seen.role === "combobox" && isPart && !inButton && isAnswerIn(seen.name, list.seen))
       answers.push({ ...element, list: list.index });

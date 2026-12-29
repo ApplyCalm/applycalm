@@ -11,7 +11,7 @@ import { BATCH, withElement } from "./links.ts";
 import { captionsOf } from "./list-captions.ts";
 import { type Found, followMarks, mark, markCaption, overTheirs } from "./marks.ts";
 import { asName } from "./opens-list.ts";
-import { isAnswerIn, isAskedApart, WORDS } from "./unpicked.ts";
+import { DIGIT, isAnswerIn, isAskedApart, WORDS } from "./unpicked.ts";
 import {
   type Field,
   fieldsOf,
@@ -41,7 +41,11 @@ const readFrame = Schema.decodeUnknownSync(
 );
 const readTexts = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 const readShown = Schema.decodeUnknownSync(
-  Schema.Struct({ typed: Schema.optional(Schema.Boolean), shows: Schema.String }),
+  Schema.Struct({
+    typed: Schema.optional(Schema.String),
+    shows: Schema.String,
+    holdsInput: Schema.optional(Schema.Boolean),
+  }),
 );
 
 /** What a frame shows of the element a ref names. A form's field named as a property hides its own. */
@@ -50,12 +54,14 @@ interface ValueNode {
   readonly type?: unknown;
   readonly value?: unknown;
   readonly innerText?: unknown;
+  readonly querySelectorAll?: (which: string) => Iterable<ValueNode>;
 }
 
 /**
- * Whether the element `ref` names holds a value the person typed, when it is an input or a text
- * area, and the words another element but a <select> shows. One `kept`, found theirs before, may be of any type, as a
- * password field the page turned into a button keeps the value typed in it.
+ * What the page shows of the element `ref` names: what the person typed in an input or a text area,
+ * or the words of another element, but for those of its buttons and options, and whether an input
+ * stands in it. One `kept`, found theirs before, may be of any type, as a password field the page
+ * turned into a button keeps the value typed in it.
  */
 const shownBy = (tab: Page, ref: string, kept: boolean) =>
   withElement(tab, ref, async (element) =>
@@ -63,13 +69,25 @@ const shownBy = (tab: Page, ref: string, kept: boolean) =>
       await element.evaluate(
         (node: ValueNode, { untyped, anyType }: { untyped: string[]; anyType: boolean }) => {
           const tag = typeof node.nodeName === "string" ? node.nodeName.toUpperCase() : "";
-          if (tag === "SELECT") return { typed: false, shows: "" };
-          if (!["INPUT", "TEXTAREA"].includes(tag))
-            return { shows: typeof node.innerText === "string" ? node.innerText : "" };
-          const value = typeof node.value === "string" ? node.value : "";
-          const isTyped = anyType || typeof node.type !== "string" || !untyped.includes(node.type);
-          const typed = isTyped && value.replaceAll(/[\u200b\u00ad]/g, "").trim() !== "";
-          return { typed, shows: "" };
+          if (tag === "SELECT") return { typed: "", shows: "" };
+          const textOf = ({ innerText }: ValueNode) =>
+            typeof innerText === "string" ? innerText : "";
+          if (["INPUT", "TEXTAREA"].includes(tag)) {
+            const isTyped =
+              anyType || typeof node.type !== "string" || !untyped.includes(node.type);
+            return {
+              typed: isTyped && typeof node.value === "string" ? node.value : "",
+              shows: "",
+            };
+          }
+          const inside = (which: string): ValueNode[] =>
+            typeof node.querySelectorAll === "function" ? [...node.querySelectorAll(which)] : [];
+          const shows = inside("button, [role=button], [role=option]").reduce(
+            (text, one) => text.replace(textOf(one), ""),
+            textOf(node),
+          );
+          const holdsInput = inside("input:not([type=hidden]), textarea").length > 0;
+          return { shows, holdsInput };
         },
         { untyped: UNTYPED, anyType: kept },
       ),
@@ -80,25 +98,27 @@ const spaceless = (text: string) => asName(text).replaceAll(/\s/g, "");
 
 /**
  * Whether the name of `field` is its value: that of an input that holds one, or the answer of a list
- * the page draws, by its words on the page or the names `inside` it. A name beside the question is
- * the answer too, also in other words than the list shows. Nothing when its element went.
+ * the page draws, by its words on the page or the names `inside` it, by its place. An answer it
+ * shows in other words is told by a name that is no question either. Nothing when its element went.
  */
 async function namesValue(
   tab: Page,
-  { field, inside }: { readonly field: Field; readonly inside: readonly Inside[] },
+  { field, inside }: { readonly field: Field; readonly inside: ReadonlyMap<number, Set<string>> },
   kept: boolean,
 ): Promise<boolean | undefined> {
   const { ref = "", seen, index } = field;
   const lookup = await shownBy(tab, ref, kept);
   if (lookup.gone) return undefined;
-  const { typed, shows } = lookup.value;
-  if (typed !== undefined) return typed && field.shows !== true;
+  const { typed, shows, holdsInput } = lookup.value;
+  if (typed !== undefined) return asName(typed) !== "" && field.shows !== true;
   if (!LISTS.has(seen.role) || !isAnswerIn(seen.name, seen)) return false;
-  if (seen.beside !== undefined && isAskedApart(seen)) return true;
-  if (inside.some((part) => part.list === index && part.seen.name === seen.name)) return true;
+  if (WORDS.test(shows) && spaceless(shows).includes(spaceless(seen.name))) return true;
+  // An input in a list is named by what the list asks, and so is the list then.
+  if (holdsInput === true) return false;
+  if (DIGIT.test(seen.name) || inside.get(index)?.has(seen.name) === true) return true;
   // The read leaves out only the text that is the name, unless the page changed since.
   if (field.shows !== true) return WORDS.test(shows);
-  return spaceless(shows).includes(spaceless(seen.name));
+  return isAskedApart(seen) && isAnswerIn(shows, seen);
 }
 
 /**
@@ -112,6 +132,9 @@ async function withNames(
 ): Promise<Field[] | undefined> {
   const settled = fields.filter((field) => field.named !== true);
   const at = new Map(settled.map((field, place) => [field.index, place]));
+  const names = new Map<number, Set<string>>();
+  for (const { list, seen } of inside)
+    names.set(list, (names.get(list) ?? new Set()).add(seen.name));
   const named = fields.filter((field) => field.named === true);
   for (let start = 0; start < named.length; start += BATCH) {
     const batch = named.slice(start, start + BATCH);
@@ -119,7 +142,7 @@ async function withNames(
       batch.map(async (field) => {
         if (field.ref === undefined) return true;
         const kept = found.theirs.get(field.ref) === keyOf(field.seen);
-        return namesValue(tab, { field, inside }, kept);
+        return namesValue(tab, { field, inside: names }, kept);
       }),
     );
     if (answers.includes(undefined)) return undefined;
@@ -255,20 +278,21 @@ async function unchosenOf(
 
 /**
  * The places of those of `inside`, the parts of the person's lists, whose names are answers, or
- * nothing when one of them went. A field in a list is named by what it asks, and a button that shows
- * a sign alone by what it does.
+ * nothing when one of them went. A field in a list is named by what it asks, unless its value is its
+ * name, and a button that shows a sign alone by what it does. One with no ref can't be asked.
  */
 async function answersOf(tab: Page, inside: readonly Inside[]): Promise<Set<number> | undefined> {
   const answers = new Set<number>();
   for (let start = 0; start < inside.length; start += BATCH) {
     const batch = inside.slice(start, start + BATCH);
     const isPicked = await Promise.all(
-      batch.map(async ({ ref, seen: { role } }) => {
-        if (ref === undefined) return role !== "button";
+      batch.map(async ({ ref, seen: { role, name } }) => {
+        if (ref === undefined) return true;
         const lookup = await shownBy(tab, ref, false);
         if (lookup.gone) return undefined;
         const { typed, shows } = lookup.value;
-        return typed === undefined && (role !== "button" || WORDS.test(shows));
+        if (typed !== undefined) return asName(typed) === name;
+        return role !== "button" || WORDS.test(shows);
       }),
     );
     if (isPicked.includes(undefined)) return undefined;

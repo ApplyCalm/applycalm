@@ -97,6 +97,30 @@
             <input name="nodeName" type="hidden" />
           </div>
         </div>
+        <!-- A group asks, and the name says the answer in other words, or is all there is of it. -->
+        <fieldset>
+          <legend>Date of birth</legend>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-label="March 1939"
+            >03/39</span
+          >
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-label="1937"
+            ><svg aria-hidden="true" width="20" height="20"></svg
+          ></span>
+        </fieldset>
+        <!-- An input in the list is named by the value in it. -->
+        <div>
+          <p>Year of birth</p>
+          <div role="combobox" aria-expanded="false">
+            <input type="text" readonly aria-label="1929" value="1929" />
+          </div>
+        </div>
+        <!-- The answer reads as a question of its own. -->
+        <div>
+          <p>Bank account type</p>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="kind"
+            ><span id="kind" role="textbox" title="Savings account">Savings account</span></span
+          >
+        </div>
         <!-- Nothing is chosen in these, whatever stands in them. -->
         <div>
           <span role="combobox" tabindex="0" aria-expanded="false" aria-label="Bank branch"
@@ -114,6 +138,15 @@
             ><span id="own">Your date of birth</span></span
           >
         </div>
+        <fieldset>
+          <legend>Bank details</legend>
+          <div role="combobox" aria-expanded="false" aria-labelledby="town">
+            <label id="town">Branch town</label><input type="text" aria-labelledby="town" />
+          </div>
+          <span role="combobox" tabindex="0" aria-expanded="false" aria-label="Branch street"
+            ><button type="button">Show</button></span
+          >
+        </fieldset>
         <!-- An open list with no name, of boxes the agent may tick. -->
         <div role="listbox">
           <span role="checkbox" tabindex="0" aria-checked="false">Python</span>
