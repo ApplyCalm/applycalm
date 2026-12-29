@@ -111,6 +111,14 @@ void test("a run that ends on a question says the question alone", () => {
   assert.equal(done?.entries.length, 1);
 });
 
+void test("a site card whose posting closed says nothing for the run that ended on it", () => {
+  const site: FeedItem = { kind: "site", at: at(2), address: "jobs.example/apply" };
+  const [, , waits] = readings([], [run(1, true)], [run(1, false), site]);
+  assert.equal(waits?.done, false);
+  const [, , ended] = readings([], [run(1, true)], [run(1, false), { ...site, closed: true }]);
+  assert.equal(ended?.done, true);
+});
+
 void test("a run whose end a failed refresh hides is not said to be done", () => {
   const lost: FeedItem = { kind: "run", at: at(1), seconds: null, steps: [] };
   assert.deepEqual(readings([run(1, true)], [lost])[1], QUIET);

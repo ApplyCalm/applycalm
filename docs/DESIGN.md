@@ -265,7 +265,7 @@ The CVs and the posting watch add three things to the agent pane:
 
 - The fit card lists the person's CVs as one choice, each with its language and title. The CV the agent proposes is chosen and marked "Proposed", and its reasons follow the list. Below them the card names the application's language, the posting's own until the person picks another in a list with a search box. Once the person has chosen, the card names the CV and the language.
 - The CV fact names the CV and the version made for this job, such as "Frontend, v1".
-- When the posting closes before the person applied, the application leaves "Working on", as a settled thread leaves Active in T3 Code, and opens from its row of the list. Its feed ends with the closing. The header shows "Posting closed" after the status, and offers no main action.
+- When the posting closes before the person applied, the application leaves "Working on", as a settled thread leaves Active in T3 Code, and opens from its row of the list. Its feed ends with the closing. The header shows "Posting closed" after the status, and offers no main action. A site card the person had not answered becomes a line like an answered card's, with a muted X, "You don’t need to check this site any more" and the address in muted text. It keeps no button, and its mark on the turn rail says the same words.
 
 The browser pane, from the top:
 

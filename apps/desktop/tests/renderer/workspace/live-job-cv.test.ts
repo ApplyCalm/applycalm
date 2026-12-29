@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { turnedOff } from "../../../src/renderer/workspace/live-cv.ts";
-import { applicationOf, workOnIn } from "../../../src/renderer/workspace/live-job.ts";
+import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { workOnIn } from "../../../src/renderer/workspace/live-portal.ts";
 import { proposalOf } from "../../../src/shared/cv-ask.ts";
 import type { JobView } from "../../../src/shared/job.ts";
 import { at, run, view, NOW, WORDS } from "./fill-view.ts";

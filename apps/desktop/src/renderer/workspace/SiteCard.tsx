@@ -112,6 +112,23 @@ function Answers({ item }: SiteProps) {
   );
 }
 
+/** An unanswered card of a posting that closed, which asks nothing more. */
+function Closed({ item }: SiteProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-w-0 items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <Icon icon={X} className="mt-0.5 self-start text-ink-muted" />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span>{t("site.closed")}</span>
+        <bdi dir="ltr" className="min-w-0 truncate text-ink-muted">
+          {item.address}
+        </bdi>
+      </span>
+    </div>
+  );
+}
+
 /** The icon of the answered line. Neither answer about a portal is a success or a refusal. */
 function answerIcon({ portal, answer }: SiteProps["item"]) {
   const yes = answer === "yes";
@@ -145,6 +162,7 @@ function Answered({ item }: SiteProps) {
 export function SiteCard({ item }: SiteProps) {
   const { t } = useTranslation();
   if (item.answer !== undefined) return <Answered item={item} />;
+  if (item.closed) return <Closed item={item} />;
   return (
     <article className={CARD} data-part="site-ask">
       <h2 className={HEADING}>{siteWords(t, item).question}</h2>

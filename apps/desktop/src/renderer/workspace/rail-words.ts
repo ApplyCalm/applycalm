@@ -31,10 +31,10 @@ function cut(words: string): string {
   return words.slice(0, last >= 0xd800 && last <= 0xdbff ? MOST - 1 : MOST);
 }
 
-/** The site card's question, or the line the feed shows once the person has answered it. */
+/** The site card's question, or the line the feed shows once it is answered or its posting closed. */
 function siteTitle(item: Item<"site">, t: TFunction): string {
   const words = siteWords(t, item);
-  if (item.answer === undefined) return words.question;
+  if (item.answer === undefined) return item.closed ? t("site.closed") : words.question;
   return item.answer === "yes" ? words.confirmed : words.refused;
 }
 

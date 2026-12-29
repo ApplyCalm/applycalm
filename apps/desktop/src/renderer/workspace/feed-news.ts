@@ -51,7 +51,7 @@ const BESIDE: readonly FeedItem["kind"][] = [
 
 /** An entry that says on its own how the run ended, or what the person does next. */
 function speaks(item: FeedItem): boolean {
-  if (item.kind === "site") return item.answer === undefined;
+  if (item.kind === "site") return item.answer === undefined && !item.closed;
   if (item.kind === "fit") return !item.chosen && item.skipped === undefined;
   if (item.kind === "cv") return item.approvedAt === undefined;
   if (item.kind === "question") return item.sentAt === undefined && !item.closed;

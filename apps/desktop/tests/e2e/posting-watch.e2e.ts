@@ -3,7 +3,8 @@
 // cookies, and a posting that closed before they applied stops the agent and settles the
 // application. Claude chose these while the owner was away (PROGRESS, Questions 24).
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -37,6 +38,8 @@ after(async () => {
   await forms.close();
 });
 const say = messagesOf("en");
+const shots = join(import.meta.dirname, "../../dist/e2e/posting-watch");
+mkdirSync(shots, { recursive: true });
 const SETTINGS = { language: "en", appearance: "light" } as const;
 const FORM = forms.pageUrl("greenhouse");
 const NAVIGATE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
@@ -242,6 +245,39 @@ void test(
     }
   },
 );
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, the card about the form's site asks nothing more once the posting closed`,
+    LIMIT,
+    async () => {
+      const says = messagesOf(language);
+      const posting = postingOf(`site-${language}`);
+      const userData = freshFolder(`posting-site-card-${language}`);
+      const turns = [{ calls: firstTurnCalls(FORM) }];
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance });
+      try {
+        const { page } = app;
+        await send(page, says, posting);
+        await siteCard(page, says, FORM);
+        await untilIdle(page);
+        forms.closePosting(posting);
+        await openAgain(page);
+        const feed = page.locator("[data-part=feed]");
+        await shown(feed.getByText(says("site.closed"), { exact: true }), { timeout: STEP_MS });
+        await shown(feed.getByText(says("feed.postingClosed"), { exact: true }));
+        for (const name of [says("site.confirm"), says("site.reject"), says("site.open")])
+          assert.equal(await page.getByRole("button", { name, exact: true }).count(), 0, name);
+        await page.screenshot({ path: join(shots, `${language}-${appearance}-closed.png`) });
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 /** Reads application `id` through the page until a turn of it works. */
 async function untilWorking(page: Page, id: string): Promise<void> {

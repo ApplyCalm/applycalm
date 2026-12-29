@@ -1593,7 +1593,8 @@
     "framedConfirm": "Fill it for me",
     "framedReject": "I'll fill it myself",
     "framedConfirmed": "Agent may fill",
-    "framedRefused": "Left to you"
+    "framedRefused": "Left to you",
+    "closed": "You don’t need to check this site any more"
   },
   "fit": {
     "title": "How you fit",

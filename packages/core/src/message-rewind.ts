@@ -4,7 +4,8 @@
 // keep stays: a confirmed site, an answer, a CV, a form.
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { AT_WORK, statusOf } from "./applications.ts";
+import { statusOf } from "./applications.ts";
+import { canWait } from "./attention.ts";
 import { wordsIn } from "./message-clear.ts";
 import { SET_ASIDE } from "./message-reads.ts";
 import { type QueuedMessage, readerOf, whole } from "./messages.ts";
@@ -13,12 +14,12 @@ import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
 
 /**
  * Whether a turn works on `application`, or a site or a question waits for the person's answer. Out
- * of work, nobody is asked about a site.
+ * of work, or once the posting closed, nobody is asked about a site.
  */
 const busy = (application: number, runs: readonly StoredRun[]) =>
   Effect.gen(function* () {
     if ((yield* readerOf(application)) !== undefined || questionWaits(runs)) return true;
-    if (!AT_WORK.includes(yield* statusOf(application))) return false;
+    if (!(yield* canWait(application))) return false;
     return (yield* waitingAsk(application)) !== undefined;
   });
 

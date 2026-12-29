@@ -5,7 +5,6 @@ import { cvFileShown, isOwnCv } from "@applycalm/core/approved-files";
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import type { Language } from "../../shared/languages.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
-import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, FeedItem, RunRow, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled } from "./live-fill.ts";
@@ -44,7 +43,15 @@ import {
   withWordsWanted,
 } from "./live-messages.ts";
 import { approvalWaits, withStanding } from "./live-stands.ts";
-import { settledSite, siteOf, withChange, withClosed } from "./live-portal.ts";
+import {
+  closedSites,
+  closingOf,
+  settledSite,
+  siteOf,
+  withChange,
+  withClosed,
+  workOnIn,
+} from "./live-portal.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import {
@@ -256,19 +263,6 @@ function withHidden(placed: Placed, run: JobRun, until?: string): Placed {
   return { ...placed, items: [...placed.items, { kind: "hidden", at }] };
 }
 
-/** Whether a turn can still work on the application: it is at work, and its posting open. */
-export const workOnIn = (view: JobView): boolean =>
-  closingOf(view) === undefined && atWork(view.application.status);
-
-/** When the posting closed, if it closed before the person applied (ARCHITECTURE §6.3). */
-function closingOf({ application }: JobView): string | undefined {
-  const { status, postingClosedAt } = application;
-  if (postingClosedAt === null) return undefined;
-  return closedBeforeApplying({ status, postingClosed: date(postingClosedAt) })
-    ? postingClosedAt
-    : undefined;
-}
-
 /** The words a search started with, as the feed draws them. */
 const startedWith = (words: JobView["messages"][number], clears: JobView["clears"] = []) =>
   ({
@@ -379,7 +373,7 @@ function feedOf(
       ? linkOnlyHistory(feed, view.agent)
       : feed;
   }
-  return withClosing(places, placed, closing);
+  return withClosing(places, { ...placed, items: closedSites(placed.items) }, closing);
 }
 
 // Keep past attempts in the feed. Only the latest one needs directions for the next search.
