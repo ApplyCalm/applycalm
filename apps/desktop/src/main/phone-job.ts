@@ -15,6 +15,7 @@ import { Effect } from "effect";
 import { proposalOf } from "../shared/cv-ask.ts";
 import type { FeedEvent, JobView } from "../shared/job.ts";
 import { phoneHistory } from "./phone-history.ts";
+import { BEFORE_APPLYING } from "./phone-list.ts";
 import { onComputer } from "./phone-needs.ts";
 import { phoneRetry, type TabNow } from "./phone-retry.ts";
 import { phoneStep } from "./phone-step.ts";
@@ -170,10 +171,18 @@ function heldForms(
   });
 }
 
-/** The form that may have arrived, until the application is applied or the agent hands one over. */
-function maybeSent(events: readonly FeedEvent[], atWork: boolean): Pick<PhoneJob, "maybeSent"> {
+/**
+ * The form that may have arrived, until the application is applied or the agent hands one over. A
+ * posting that closed settles all else that waits, and this question stays.
+ */
+function maybeSent(
+  events: readonly FeedEvent[],
+  { status }: JobView["application"],
+): Pick<PhoneJob, "maybeSent"> {
   const last = events.findLast(isOf("maybeSent", "handoff"));
-  return atWork && last?.kind === "maybeSent" ? { maybeSent: { site: last.site } } : {};
+  return BEFORE_APPLYING.has(status) && last?.kind === "maybeSent"
+    ? { maybeSent: { site: last.site } }
+    : {};
 }
 
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
@@ -245,7 +254,7 @@ export async function phoneJob(
     fit: cards.fit ? fitCard(view, events) : null,
     cvChanges: cards.tailoring ? changesCard(view, events, cards.asked) : null,
     forms: heldForms(view, events, tab),
-    ...maybeSent(events, cards.atWork),
+    ...maybeSent(events, application),
     ended: endedOf(runs.at(-1)?.events.at(-1)),
     ...approvedCv(events),
     history: phoneHistory(view),
