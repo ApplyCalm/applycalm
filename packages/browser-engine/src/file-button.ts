@@ -32,10 +32,19 @@ const GIVE_MS = 5000;
 
 const NONE: Given = { refused: "no_file_field" };
 
-/** What the guard reads of `field`, which the page opened for the button it read as `control`. */
-async function fieldOf(field: ElementHandle, { name, groups = [] }: Control): Promise<Control> {
+/**
+ * What the guard reads of `field`, which the page opened for the button it read as `control`. No
+ * person sees the field, so the names its page gave it, `own`, count among the words written for it.
+ */
+async function fieldOf(
+  field: ElementHandle,
+  { name, groups = [] }: Control,
+  own: string,
+): Promise<Control> {
   const read = await controlOf(field, { role: "button", name, groups: [...groups] });
-  return { ...read, hidden: true, drawn: [name] };
+  const { written = [] } = read;
+  const all = written === "unread" ? written : [...written, own].filter((words) => words !== "");
+  return { ...read, written: all, hidden: true, drawn: [name] };
 }
 
 /** The words `field` has of its own, and the types it takes. */
@@ -43,7 +52,12 @@ async function ownOf(field: ElementHandle) {
   const [accept, ...words] = await Promise.all(
     ["accept", "id", "name", "aria-label"].map((name) => field.getAttribute(name)),
   );
-  return { accept: accept ?? null, own: words.map((one) => one ?? "").join(" ") };
+  // A page writes the words of such a name as one: "passport_number" and "profilePhoto".
+  const own = words
+    .map((one) => one ?? "")
+    .join(" ")
+    .replaceAll(/(?<=[a-z\d])(?=[A-Z])|[_-]+/g, " ");
+  return { accept: accept ?? null, own };
 }
 
 /** Gives the file to the one field that `opened` names, when it is the button's own. */
@@ -53,17 +67,19 @@ async function giveTo(opened: readonly FileChooser[], giving: Giving, on: Workin
   // Two fields may ask for two files, and nothing tells which one the button is for.
   if (chooser === undefined || others.length > 0 || stands(on.page)) return NONE;
   const field = chooser.element();
-  if ((await field.ownerFrame()) !== (await button.ownerFrame())) return NONE;
-  const read = await fieldOf(field, control);
+  const home = await button.ownerFrame();
+  if (home === null || (await field.ownerFrame()) !== home) return NONE;
+  const own = await ownOf(field);
+  const read = await fieldOf(field, control, own.own);
   on.stillAtWork();
   const kept = await judge(read);
   if (kept !== undefined)
     return "refused" in kept && kept.refused === "sensitive_field"
       ? { refused: "sensitive_field" }
       : NONE;
-  const own = await ownOf(field);
-  if (!fitsField(control.name, own) || wantsAPhoto(own, path)) return NONE;
-  on.stillAtWork();
+  const written = Array.isArray(read.written) ? read.written : [];
+  if (!fitsField(control.name, own) || wantsAPhoto(own.accept, [control.name, ...written], path))
+    return NONE;
   // The field may stand in no document, so the page is read where the button stands.
   await heldChange(
     button,

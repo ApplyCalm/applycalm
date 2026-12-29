@@ -37,6 +37,12 @@ void test("a button that opens no file field of its own gets no file", LIMIT, as
       "Lebenslauf hochladen": none(),
       "Upload your CV": none(),
       "Upload CV and Easy Apply": unpressed({ refused: "not_a_file_field" }),
+      // The person reads "Apply now" on it.
+      "Upload my CV": unpressed({ refused: "not_a_file_field" }),
+      // The button, the field's label and the field's own name ask for something else.
+      "Upload photo": none(),
+      "Choose a file": none(),
+      "Upload a document": { ...none(), answer: { refused: "sensitive_field" } },
     },
     persons: { answer: { refused: "persons_tab" }, got: [], pressed: 1, held: 0 },
     later: { answer: { refused: "persons_tab" }, got: [], pressed: 1, held: 0 },

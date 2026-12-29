@@ -25,8 +25,9 @@ function readerOf(words: LanguageWords) {
   const [saysTakes, saysPicks] = [finderOf(alone), finderOf(listed(picks))];
   const isWholeName = onlyOf(alone.filter(isWhole), listed(words.asking));
   const saysFile = finderOf(listed(words.files, ANY_FILES));
-  const known = [takes.replaceAll("=", ""), ANY_TAKES, picks, words.files, ANY_FILES];
-  const saysNoMore = madeOf(listed(...known, words.asking, around));
+  // Any ending would let "photoID" and "documentAndSubmit" through, so the lists name each one.
+  const known = `${takes},${words.files}`.replaceAll(/[=*]/g, "");
+  const saysNoMore = madeOf(listed(known, ANY_TAKES, picks, ANY_FILES, words.asking, around));
   return (text: Folded): boolean =>
     (saysTakes(text) || isWholeName(text) || (saysPicks(text) && saysFile(text))) &&
     saysNoMore(text);
