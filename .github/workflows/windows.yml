@@ -13,8 +13,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # It has no environment, so a tag it refuses never reaches the job that holds a signing secret.
+  tag:
+    name: check the tag
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, to see whether the tag's commit is on main.
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+          no-cache: true
+      - name: Install from the lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check the version, that main holds the commit, and the lockdown probe's record
+        if: github.ref_type == 'tag'
+        run: bun apps/desktop/scripts/release-tag.ts "$GITHUB_REF_NAME"
+
   start:
     name: build and start on Windows
+    needs: tag
     permissions:
       contents: read
     runs-on: windows-2025
