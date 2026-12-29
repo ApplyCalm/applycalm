@@ -97,6 +97,28 @@ async function actWaits(host: Host, { role, name, ...act }: Waits, how: How) {
   return { answer, kept };
 }
 
+/** What an act tells of a box once the person took the tab while the act read it back. */
+async function takenAsTyped({ page, reader, folder, form }: Host) {
+  await navigateTab(page, reader, form, { kind: "job-link" });
+  const read = await reader.snapshot();
+  const found = [...elementsOf("read" in read ? read.read.tree : "")];
+  const ref = found.find(([, seen]) => seen.name === "Pay")?.[0] ?? "";
+  const owner = agentDrives(page, () => undefined);
+  page.once("console-message", () => owner.toPerson());
+  const scope = {
+    folder,
+    confirmedSites: [form],
+    ended: new AbortController().signal,
+    taken: owner.taken,
+    mayDrive: owner.agentMay,
+  };
+  const answer = await outcomeOf(
+    owner.agentActs(() => actTab(reader, scope, { kind: "type", ref, text: "4000" })),
+  );
+  owner.stop();
+  return answer;
+}
+
 /** Each of `WAITS` in turn, on a page of its own. */
 async function everyWait(host: Host, how: How) {
   const outcomes = [];
@@ -207,9 +229,10 @@ export async function takesOfTab(run: { page: string; result: string }): Promise
       await personsPageOpens(host, tab, true),
     ];
     const framed = await readWaitsFrame(host);
+    const typed = await takenAsTyped(host);
     writeFileSync(
       run.result,
-      JSON.stringify({ read, taken, pressed, held, ended, moved, persons, framed }),
+      JSON.stringify({ read, taken, pressed, held, ended, moved, persons, framed, typed }),
     );
   } finally {
     await reader.close();

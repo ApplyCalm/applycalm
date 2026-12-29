@@ -322,8 +322,20 @@ void test("an act tells that its box shows another text, and how the agent sets 
   const { acted, rewritten, ...rest } = Rewritten(told);
   assert.deepEqual([acted, rest], [true, {}]);
   assert.match(rewritten, /read the page again and compare/);
-  assert.match(rewritten, /type the fact once more in the box's own way/);
-  assert.match(rewritten, /Leave it to the person, and name it/);
+  assert.match(
+    rewritten,
+    /When it says something else, or the page names the format it wants, type the fact once more/,
+  );
+  // A name or a street has no other way of writing, and a page that drew its box anew may keep it.
+  assert.match(
+    rewritten,
+    /When the box is empty and the page names no format, type the same text once more\./,
+  );
+  assert.match(rewritten, /When the box says the fact now, go on as usual/);
+  // A box that makes tags of its text is empty and holds the answer, and an optional one may stay so.
+  assert.match(rewritten, /An empty box with your answer shown beside it, as a tag, holds/);
+  assert.match(rewritten, /leave an optional box that stays empty/);
+  assert.match(rewritten, /click no button that goes to the form's next step, and name the box/);
   const both = await heard(NEXT, {
     act: async () => ({ acted: true, rewritten: true, openedBox: true }),
   });

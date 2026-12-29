@@ -223,7 +223,7 @@ async function perform(
   else {
     await typedChange(element, act.text, working, change);
     const readBack = READ_BACK.has(control.tag.toLowerCase());
-    if (readBack && !(await showsTyped(element, act.text))) return REWRITTEN;
+    if (readBack && !(await showsTyped(element, act.text, state.stops))) return REWRITTEN;
   }
   return ACTED;
 }

@@ -171,7 +171,22 @@ void test("the fill prompt compares each typed value with its box, and types a w
     ...NOTHING,
   });
   assert.match(prompt, /compare each value you typed with what its box shows/);
-  assert.match(prompt, /type it once more in the box's own way, then leave it to the person/);
+  assert.match(
+    prompt,
+    /type the fact once more, in the format the page asks for or the box's own way/,
+  );
+  // Next would leave a wrong amount on a page the person no longer sees.
+  assert.match(prompt, /ask no question about it, and do not click on to the next step/);
+  assert.match(prompt, /When it says the fact then, go on/);
+  assert.match(prompt, /An empty box with your answer shown beside it, as a tag, holds/);
+  assert.match(prompt, /leave an optional box that stays empty/);
+  // A question's answer starts the next turn, so no handover goes with it.
+  assert.match(prompt, /and you asked no question, hand over as step 8 says/);
+  // The date of birth beside a wrong amount is still the person's to fill, so the form isn't ready.
+  assert.match(
+    prompt,
+    /When such a box is all that this page leaves to the person, give ready_to_submit/,
+  );
 });
 
 void test("the fill prompt never guesses an answer, presses only a step's buttons and leaves Submit to the person", () => {

@@ -24,6 +24,8 @@ void test("what the agent began changes nothing once the person takes the tab", 
     ended: [ended, ended, ended],
     moved: [moved, moved],
     persons: ["/links", "/links"],
+    // The box is theirs by then, so nothing is told of what became of the text.
+    typed: { acted: true },
     framed: { read: { refused: "page_changed" }, next: "next" },
   });
 });
