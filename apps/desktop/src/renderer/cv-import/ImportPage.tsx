@@ -16,6 +16,7 @@ import { givenIn, useGivenNote, useGivenRefusal } from "./given-words.ts";
 import { ImportAgent, useImportPick } from "./ImportAgent.tsx";
 import type { EntryEditing } from "./FoundRow.tsx";
 import { type ProblemsByField, readSave } from "./live.ts";
+import { notKept, tooLongNow } from "./too-long.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
 import {
@@ -84,9 +85,14 @@ function useReviewFields(view: ReviewView | undefined, actions: ImportActions | 
       id,
       values: { ...(before?.id === id ? before.values : {}), [name]: value },
     }));
-    actions?.change(name, value);
+    // One that is too long says so at its field, and what was kept before it stays.
+    if (Object.keys(notKept({ [name]: value })).length === 0) actions?.change(name, value);
   };
-  return { fields, change, problems, setProblems };
+  const shown = {
+    ...problems,
+    ...(view === undefined ? {} : tooLongNow(view.review, fields, here ?? {})),
+  };
+  return { fields, change, problems, shown, setProblems };
 }
 
 type ReviewState = ReturnType<typeof useReviewFields>;
@@ -131,7 +137,7 @@ function Review({ view, actions, editing, fields }: ReviewProps) {
         editing={editing}
         fields={fields.fields}
         change={fields.change}
-        problems={problems}
+        problems={fields.shown}
       />
     </div>
   );
@@ -156,6 +162,8 @@ function StepBody(props: StepProps) {
       />
     );
   if (view.step === "unread") return <NotRead again={actions?.readAgain} />;
+  if (view.step === "failed" && view.files.length === 0)
+    return <FailedEarly {...{ view, actions, pick }} />;
   // The notes on Read my CVs and OpenAI say nothing of the service the question is about.
   const asking = view.step === "provider";
   // The note stands above the files, so a long list cannot push it out of sight.
@@ -196,6 +204,14 @@ function StepBody(props: StepProps) {
 }
 
 type NoticeProps = Pick<StepProps, "view" | "actions" | "pick">;
+
+/** A step that failed before there was any file, where the person chooses as at the start. */
+const FailedEarly = (props: NoticeProps) => (
+  <div className="flex flex-col gap-6">
+    <RunNotice {...props} />
+    <ChooseFiles actions={props.actions} opening={false} />
+  </div>
+);
 
 function RunNotice({ view, actions, pick }: NoticeProps) {
   const { t } = useTranslation();
@@ -319,7 +335,9 @@ export function ImportPage(props: ImportPageProps) {
   const { route, actions, opened, state, view, around } = props;
   const { t } = useTranslation();
   const fields = useReviewFields(view?.step === "review" ? view : undefined, actions);
-  const [open, setOpen] = useState(opened);
+  // An entry of another review can have the same id.
+  const review = view?.step === "review" ? view.id : undefined;
+  const [open, setOpen] = useState({ review, entry: opened });
   const step = {
     cli: cliOf(state.settings.cliModel),
     pick: useImportPick(state),
@@ -327,7 +345,10 @@ export function ImportPage(props: ImportPageProps) {
     openCodeModel: state.settings.openCode?.model,
     state,
     actions,
-    editing: { open, toggle: setOpen },
+    editing: {
+      open: open.review === review ? open.entry : undefined,
+      toggle: (entry: string | undefined) => setOpen({ review, entry }),
+    },
     fields,
   };
   const parts = {

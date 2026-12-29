@@ -237,6 +237,9 @@ export function ApplicationsScreen({
   const selected = applications?.find((application) => application.id === selectedId);
   const controls = useThreadControls(selected, rows, now);
   const { filter, waits } = useSearchFilter(route, rows?.states);
+  const { listFailed } = useFrameData();
+  // Without the job searches a list of one of them has nothing to show either.
+  const unread = (loaded !== undefined && "failed" in loaded) || (waits && listFailed === true);
   const address = useContext(PageAddressContext);
   const move = async (status: Status) => {
     const moving = selectedId;
@@ -252,7 +255,7 @@ export function ApplicationsScreen({
     <Applications
       route={route}
       applications={waits ? undefined : applications}
-      readAgain={loaded !== undefined && "failed" in loaded ? again : undefined}
+      readAgain={unread ? again : undefined}
       now={rows?.now ?? opened}
       selectedId={selectedId}
       kept={record && { ...keptOf(record, untitled), ...(selected && { status: selected.status }) }}

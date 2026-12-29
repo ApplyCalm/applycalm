@@ -4,6 +4,7 @@ import { FileUp, Globe, type LucideIcon, MessageCircleQuestion } from "lucide-re
 import { use, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildFor, BuildStart } from "../../shared/cv-build.ts";
+import { askForFiles } from "../cv-import/ask-files.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { ImportOpen } from "./ImportOpen.tsx";
 import type { BuildSteps } from "./use-build.ts";
@@ -48,9 +49,8 @@ export function StartChoices({ from, steps }: StartChoicesProps) {
       const started = await window.applycalm.startCvBuild({ start, from });
       setHeld(!started);
       if (!started || start !== "file") return;
+      askForFiles();
       address.go("#cv/import/build");
-      // Its own page says when the system's window can't open.
-      await window.applycalm.chooseCvFiles();
     });
   const way = { busy: steps.busy };
   return (

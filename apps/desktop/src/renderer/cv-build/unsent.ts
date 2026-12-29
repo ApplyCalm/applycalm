@@ -1,5 +1,11 @@
 // The answers the person began and did not send, each by its question, so a look at another question
 // or another page of the app loses none. They are in the page's memory alone.
+import type { BuildAsk } from "../../shared/cv-build.ts";
+
+/** What names a question: the agent's own by its words, and the app's in any language of the app. */
+export const askKey = ({ about, question = "" }: BuildAsk): string =>
+  about === "gap" ? `gap ${question}` : about;
+
 const kept = new Map<string, string>();
 
 /** What the person wrote for `question` and did not send, if anything. */

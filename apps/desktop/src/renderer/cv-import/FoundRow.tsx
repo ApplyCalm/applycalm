@@ -2,7 +2,7 @@ import { Check, Files, FileText, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReviewEntry } from "../../shared/import-review.ts";
-import { type Fields, linesOf, skillsKept } from "@applycalm/core/profile-forms";
+import { type Fields, skillsKept } from "@applycalm/core/profile-forms";
 import {
   Button,
   CheckboxField,
@@ -14,7 +14,7 @@ import {
 } from "@applycalm/ui";
 import { FIELD } from "../../shared/import-fields.ts";
 import { EntryDates } from "./EntryDates.tsx";
-import { agentsEnd, endCheck, type ProblemsByField } from "./live.ts";
+import { agentsEnd, endCheck, linesUnder, type ProblemsByField } from "./live.ts";
 import { useProblemWords } from "./problem-words.ts";
 import { count, isolated, listed, monthYear, year } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
@@ -75,8 +75,7 @@ interface EntryFactsProps {
 /** The entry's lines and skills, as the person left them. */
 function EntryFacts({ entry, fields, given }: EntryFactsProps) {
   const text = fields(FIELD.entryText(entry.id));
-  // The name of what the agent adds to a job is its first line, which stands over these already.
-  const own = linesOf(text).filter((line) => line !== fields(FIELD.entryName(entry.id)).trim());
+  const own = linesUnder(entry, fields);
   return (
     <>
       {given ? (

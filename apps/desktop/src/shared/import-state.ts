@@ -97,12 +97,14 @@ export type ImportFor = typeof ImportForSchema.Type;
 export const StartFromSchema = Schema.Literals(["review", "files"]);
 export type StartFrom = typeof StartFromSchema.Type;
 
+/** More than Save takes, whose own limits tell the person that a text is too long. */
+export const FIELD_KEPT_MAX = 200_000;
+
 /** One field of the review as the person left it. */
 export const ImportFieldSchema = Schema.Struct({
   review: Schema.Int,
   field: FieldNameSchema,
-  // More than Save takes, whose own limits tell the person that a text is too long.
-  value: Schema.String.check(Schema.isMaxLength(200_000)),
+  value: Schema.String.check(Schema.isMaxLength(FIELD_KEPT_MAX)),
 });
 export type ImportField = typeof ImportFieldSchema.Type;
 

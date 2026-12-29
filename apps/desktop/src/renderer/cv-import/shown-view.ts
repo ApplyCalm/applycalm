@@ -10,6 +10,10 @@ export type Read = { readonly state: ImportState } | { readonly unread: true };
 /** A step that failed on its way to the main process, which knows of every other failure itself. */
 export type Failed = "step" | { readonly save: number } | undefined;
 
+/** What is left to tell of `failed` as another step starts: a drop's failure waits for its turn. */
+export const stillFailed = (failed: Failed, drops: number): Failed =>
+  drops > 0 ? failed : undefined;
+
 interface UnderWay {
   readonly failed: Failed;
   /** The page reads dropped files, before the main process hears of them. */
@@ -58,6 +62,7 @@ export function shownView(read: Read | undefined, underWay: UnderWay): ImportVie
   if ("unread" in read) return { step: "unread" };
   const view = viewWith(read.state, underWay);
   if (view.step === "review") return reviewShown(view, underWay);
-  if (failed !== "step" || view.step === "reading") return view;
+  // A drop that failed is told of once those after it are read, as they still show that they open.
+  if (failed !== "step" || underWay.adding || view.step === "reading") return view;
   return { step: "failed", files: "files" in view ? view.files : [] };
 }

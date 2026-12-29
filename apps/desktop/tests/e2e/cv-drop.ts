@@ -17,6 +17,22 @@ export async function dropFile(page: Page, file: string): Promise<void> {
   await dropFiles(page, [file]);
 }
 
+/** Drops each of `files` by itself, one right after the other. */
+export async function dropEach(page: Page, files: readonly string[]): Promise<void> {
+  await page.locator("[data-part=drop]").evaluate(
+    (zone, { names, bytes }) => {
+      for (const name of names) {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(bytes)], name));
+        zone.dispatchEvent(
+          new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }),
+        );
+      }
+    },
+    { names: files, bytes: CV_PDF },
+  );
+}
+
 /**
  * Drops `files` together on the import's drop zone, as one drag of several files. Those named in
  * `scans` hold no text, as a scan does.
