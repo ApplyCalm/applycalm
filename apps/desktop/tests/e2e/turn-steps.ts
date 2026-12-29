@@ -287,8 +287,19 @@ export const seedLicence = (folder: string) =>
   );
 
 /** One more form that asks it, of which the open page hears nothing. */
-export const asksNotice = (folder: string) =>
-  inWorkspace(folder, filling(folder, MAPS, [{ question: NOTICE, draft: "Two months" }]));
+export const asksNotice = (folder: string, draft = "Two months") =>
+  inWorkspace(folder, filling(folder, MAPS, [{ question: NOTICE, draft }]));
+
+/** One more question of the form of `application`, of which the open page hears nothing. */
+export const asksMore = (folder: string, application: number) =>
+  inWorkspace(
+    folder,
+    Effect.gen(function* () {
+      const run = yield* startRun(application, "codex");
+      yield* askQuestion(run, { question: "Can you work on weekends?", draft: "" });
+      yield* endRun(run, "ended");
+    }),
+  );
 
 /** Has the database refuse what is kept for `application`, or keep it again. */
 export const refusesToKeep = (folder: string, application: number, on: boolean) =>

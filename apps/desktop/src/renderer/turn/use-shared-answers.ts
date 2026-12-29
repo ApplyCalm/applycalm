@@ -7,7 +7,7 @@ import type { WaitingJob } from "../frame/waiting-now.ts";
 import { unansweredQuestions } from "../workspace/live-questions.ts";
 import { plainChoice } from "@applycalm/core/same-question";
 import { askKey } from "./question-steps.ts";
-import { draftOf, notAgain, sharedDrafts, shownFor } from "./shared-drafts.ts";
+import { draftOf, goesShared, notAgain, sharedDrafts, shownFor } from "./shared-drafts.ts";
 
 /** What the agent does once a form has its answer. "more" is another question of that form. */
 export type AfterAnswer = "goesOn" | "waits" | "more" | "nothing";
@@ -128,19 +128,21 @@ const waitsStill = ({ came: { how } }: Pick<FormCame, "came">) => how === "faile
 /**
  * Leaves the words of an answer that went out for the forms that have it not: those that failed, and
  * one that was put aside. The list of what the person typed stays for a form without a tick too.
+ * Without `along` they went from a form's own card, whose words may be others than those that stay.
  */
-export function keepsLeft(same: string, forms: readonly FormCame[]) {
+export function keepsLeft(same: string, forms: readonly FormCame[], along = true) {
   const failed = forms.filter(waitsStill);
   const [first] = failed;
+  const isSaved = along && savedBy(forms);
   sharedDrafts.answered(forms.filter((form) => !waitsStill(form)).map(({ ask }) => ask));
   // The agent's draft that they sent unchanged has to stand there too, as what Try again sends.
-  if (first !== undefined && draftOf(same)?.text === undefined) {
+  if (along && first !== undefined && draftOf(same)?.text === undefined) {
     const seen = new Set(failed.map(({ ask }) => askKey(ask)));
     sharedDrafts.put(same, seen, first.given.text);
     sharedDrafts.save(same, seen, first.given.save);
   }
   // Once it is saved for later, a form left over asks for that no more.
-  if (savedBy(forms) && draftOf(same) !== undefined) sharedDrafts.save(same, new Set(), false);
+  if (isSaved && draftOf(same) !== undefined) sharedDrafts.save(same, new Set(), false);
   sharedDrafts.ends(same);
 }
 
@@ -148,6 +150,16 @@ export function keepsLeft(same: string, forms: readonly FormCame[]) {
 export function givenAgain(ask: AskedQuestion): SharedAnswer {
   const { text, save } = shownFor(ask);
   return { text: text.trim(), save };
+}
+
+/** Sends the answer on show for the form of `form` again, and leaves the words it did not use up. */
+export async function sentAgain(calls: Calls, form: FormCame): Promise<FormCame> {
+  const { ask } = form;
+  // Read now, as the list of questions may drop the form before its answer comes back.
+  const [given, along] = [givenAgain(ask), goesShared(ask)];
+  const again = { ...form, given, came: await answeredForm(calls, ask, given) };
+  keepsLeft(ask.same ?? "", [again], along);
+  return again;
 }
 
 /** Sends the answers, and gives `tell` what came of each form. */
@@ -185,12 +197,10 @@ export function useSharedAnswers(tell: (forms: readonly FormCame[]) => void): Sh
   };
   const retry = async (...[form, all]: Parameters<SharedAnswers["retry"]>) => {
     const { ask } = form;
-    const given = givenAgain(ask);
     if (busy.current || notAgain(ask) !== undefined) return;
     busy.current = true;
     setRetrying(askKey(ask));
-    const again = { ...form, given, came: await answeredForm(window.applycalm, ask, given) };
-    keepsLeft(ask.same ?? "", [again]);
+    const again = await sentAgain(window.applycalm, form);
     setRetrying(undefined);
     ended(
       [again],

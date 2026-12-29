@@ -8,9 +8,11 @@ import {
   type Hand,
   handOf,
   type PersonSet,
+  staleOf,
   stepFor,
   stepsOf,
   togetherId,
+  withoutStale,
 } from "../../../src/renderer/turn/question-steps.ts";
 import type { AskedQuestion } from "../../../src/shared/asked-questions.ts";
 
@@ -197,4 +199,17 @@ void test("the agent's words and the person's own stand apart, also where they a
       ["4 weeks", true],
     ],
   );
+});
+
+void test("an answer whose forms all have theirs as the page opens makes no step of new ones", () => {
+  const set = { ...NONE, begunFor: new Map([["notice", new Set(["1/1", "2/1"])]]) };
+  const stale = staleOf(set, (key) => key === "1/1" || key === "2/1");
+  const later = [ask("3"), ask("4")];
+  assert.deepEqual(page(["3"], [ask("3")], { set: withoutStale(set, stale) }).names, ["3"]);
+  assert.deepEqual(page(["3", "4"], later, { set: withoutStale(set, stale) }).names, ["3+4"]);
+  // One that waits for a form still is as it was, and so is one begun since.
+  const waits = staleOf(set, (key) => key === "1/1");
+  assert.deepEqual(withoutStale(set, waits).begunFor, set.begunFor);
+  const since = { ...NONE, begunFor: new Map([["notice", new Set(["3/1"])]]) };
+  assert.deepEqual(withoutStale(since, stale).begunFor, since.begunFor);
 });

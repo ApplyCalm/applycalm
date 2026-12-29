@@ -9,6 +9,7 @@ import {
   answeredForm,
   givenAgain,
   keepsLeft,
+  sentAgain,
 } from "../../../src/renderer/turn/use-shared-answers.ts";
 import { answers } from "../../../src/renderer/workspace/answer-draft.ts";
 import type { AskedQuestion } from "../../../src/shared/asked-questions.ts";
@@ -179,6 +180,14 @@ const cameOf = (failed: readonly string[], took: readonly string[], saved: boole
   ];
 };
 
+/** The form with `id` as its answer failed. */
+const failedOf = (id: string) => ({
+  row: rowOf(id),
+  ask: ask(id),
+  given: { text: "One month", save: true },
+  came: { how: "failed" } as const,
+});
+
 const NOTICE = "notice";
 const FIELD = "field";
 const seenOf = (...ids: string[]) => new Set(ids.map((id) => `${id}/1`));
@@ -217,6 +226,44 @@ void test("Try again sends what is on show now, the words and whether to save th
   assert.deepEqual(givenAgain(other), { text: "Two months", save: false });
   sharedDrafts.tick(other, false);
   assert.deepEqual(givenAgain(other), { text: "3 weeks", save: false });
+  forget();
+});
+
+void test("other words that one form saved leave the shared ones to be saved", async () => {
+  keepsLeft(NOTICE, cameOf(["34", "35"], [], false));
+  sharedDrafts.write(NOTICE, new Set(), "Six weeks", FIELD);
+  sharedDrafts.save(NOTICE, new Set(), true);
+  sharedDrafts.tick(ask("34"), false);
+  // The first goes again from its own card.
+  answers.change("34/1", () => ({ text: "One month", save: true }));
+  const { calls, sent } = forms({ 34: [asked()] });
+  await sentAgain(calls, failedOf("34"));
+  assert.deepEqual(sent, [{ application: "34", number: 1, text: "One month", save: true }]);
+  assert.deepEqual(givenAgain(ask("35")), { text: "Six weeks", save: true });
+  forget();
+});
+
+void test("an own answer that fails again takes no other shared answer's place", async () => {
+  answers.change("38/1", () => ({ text: "Four weeks", save: true }));
+  // Two forms that asked since agree on a draft, and the person chose only to save it.
+  sharedDrafts.save(NOTICE, seenOf("39", "40"), true);
+  const { calls } = forms({ 38: [asked()] }, { fail: ["38"] });
+  assert.equal((await sentAgain(calls, failedOf("38"))).came.how, "failed");
+  const later = ask("39", { draft: "Two months" });
+  assert.deepEqual(givenAgain(later), { text: "Two months", save: true });
+  assert.deepEqual(givenAgain(ask("38")), { text: "Four weeks", save: true });
+  forget();
+});
+
+void test("the shared words that one form saved are saved once, also when the list heard of it first", async () => {
+  keepsLeft(NOTICE, cameOf(["36", "37"], [], false));
+  assert.equal(givenAgain(ask("37")).save, true);
+  const { calls } = forms({ 36: [asked()] });
+  const goes = sentAgain(calls, failedOf("36"));
+  // The page reads the questions again before the answer of the first comes back.
+  sharedDrafts.settle((key) => key === "36/1", new Set(["37/1"]), NOTICE);
+  assert.equal((await goes).came.how, "kept");
+  assert.equal(givenAgain(ask("37")).save, false);
   forget();
 });
 

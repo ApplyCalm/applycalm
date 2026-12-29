@@ -1,8 +1,25 @@
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Check } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { createContext, type ReactNode, useContext, useId } from "react";
 import { FOCUS } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
+
+const Off = createContext(false);
+
+/** Fields that are all off together. A check box is no control of the browser, so it is told. */
+export function FieldSet({
+  off,
+  children,
+}: {
+  readonly off: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <fieldset disabled={off} className="contents">
+      <Off value={off}>{children}</Off>
+    </fieldset>
+  );
+}
 
 interface CheckboxFieldProps {
   readonly label: ReactNode;
@@ -23,12 +40,14 @@ export function CheckboxField({
   label,
   defaultChecked = false,
   checked,
-  disabled = false,
+  disabled: ownOff = false,
   describedBy,
   name,
   onCheckedChange,
 }: CheckboxFieldProps) {
   const id = useId();
+  const setOff = useContext(Off);
+  const disabled = ownOff || setOff;
   return (
     <span className="flex items-center gap-2 text-small">
       <Checkbox.Root
