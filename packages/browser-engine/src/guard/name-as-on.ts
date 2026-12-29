@@ -184,4 +184,4 @@ export function nameAsOn(text: string): string | undefined {
 }
 
 /** Whether `text` asks for a name and nothing else, as "Full name *" does. */
-export const asksAName = (text: string): boolean => isName(lessEnd(text));
+export const asksAName = (text: string): boolean => text.length <= LONGEST && isName(lessEnd(text));

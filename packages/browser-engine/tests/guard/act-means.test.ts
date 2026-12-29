@@ -79,6 +79,7 @@ void test("a name as on an ID is filled once the agent says what it asks, and no
     field(name, { placeholder: name, beside: "Nama Lengkap" }),
     // A Latin "I" in a Cyrillic word.
     field("ПIБ (as on ID card)", { placeholder: "ПIБ (as on ID card)" }),
+    field("ПIБ (as on ID card)", { placeholder: "ПІБ (as on ID card)" }),
   ];
   for (const box of boxes) {
     for (const means of [

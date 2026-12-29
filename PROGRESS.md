@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 A name box as on an ID in a group named "Document number", and a text area beside "Nomor", stay the person's, and a very long text beside such a box no longer holds the app up. The last round of the council found these (Next 1202 is new).
 - 2026-12-29 A name box as on an ID stays the person's where the words beside it ask for a number or anything but a name, and the agent's words "full name as on ID card" open no box that asks for a number. A stray space in the placeholder or a Latin "i" in a Cyrillic word no longer keeps the box from the agent. The council found these.
 - 2026-12-29 The agent fills a name box as on an ID, as "Nama Sesuai KTP", also where the placeholder is its only name, as the owner chose. It also fills one whose question it gave as "full name as on ID card", which the guard refused before. Such a box with a word such as "Passport" beside it is the person's now, as the spec says. The saved Indonesian form fills 13 of 15 required fields, up from 12.
 - 2026-12-29 An upload no longer presses a button that reads "Apply now" and is named "Upload CV" for screen readers only, and gives no CV where the button or the label of the field asks for a photo. Names such as "上传CV" work. The second round of the council found these (Next 1200 and 1201 are new).
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The end-to-end test of an unreadable list of Pi's models passes again. It had stood since before a pick of Codex in one application also made Codex the usual agent, so the test sets the model it asks about again.
 - 2026-12-28 The agent picker has a Done button, never covers its own button, keeps one height, and lists Codex's own model once.
 - 2026-12-28 A new check follows every import of the app's page, file by file and into the packages, and refuses one that reaches a module of Node. The empty dev window had passed every check.
-- 2026-12-28 The window of `bun run desktop:dev` draws the app again. Since the first list of jobs in Find jobs the page loaded files of the core that write to the disk, which a build leaves out and the dev server does not. The end-to-end test of the dev build now opens the app's own page from Vite.

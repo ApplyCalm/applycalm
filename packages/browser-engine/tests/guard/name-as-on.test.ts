@@ -2,6 +2,7 @@
 // asked for so stays the person's (README; ARCHITECTURE §4.4). Made-up labels only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { cpuMs } from "./speed.ts";
 import { DOCUMENTS, NAMES, RUN_DOCUMENTS, RUN_NAMES } from "../../src/guard/name-as-on-words.ts";
 import { phrasesOf } from "../../src/guard/languages/shape.ts";
 import { nameAsOn } from "../../src/guard/name-as-on.ts";
@@ -184,6 +185,17 @@ void test("the rule is for a text box alone, with no other private words around 
   const inside = "Full name (as on ID card)";
   for (const beside of ["Number", "Document number", "Date", "Issue date"])
     assert.equal(isPersonsField(box(inside, { placeholder: inside, beside })), true, beside);
+  for (const group of ["Number", "Document number", "Nomor", "Date"])
+    assert.equal(
+      isPersonsField(box(inside, { placeholder: inside, groups: [group] })),
+      true,
+      group,
+    );
+  assert.equal(isPersonsField(box(name, { placeholder: name, groups: ["Data diri"] })), false);
+  const long = "Nama lengkap sesuai dengan KTP";
+  const area = box(long, { tag: "textarea", placeholder: long });
+  assert.equal(isPersonsField(area), false);
+  assert.equal(isPersonsField({ ...area, beside: "Nomor" }), true);
   // A label beside it that the page doesn't tie to the box names it too.
   for (const [beside, isTheirs] of [
     ["Nama Lengkap", false],
@@ -230,6 +242,14 @@ void test("a placeholder that asks for anything else as on an ID stays the perso
   );
   const named = box("Nama Sesuai KTP", { placeholder: "Nama Sesuai KTP", groups: ["Paspor"] });
   assert.equal(isPersonsField(named), true);
+});
+
+void test("a pile of marks beside a name box is judged at once", () => {
+  const name = "Nama Sesuai KTP";
+  const beside = `a${"\u0315\u0300".repeat(20_000)}`;
+  const start = cpuMs();
+  assert.equal(isPersonsField(box(name, { placeholder: name, beside })), true);
+  assert.ok(cpuMs() - start < 250);
 });
 
 void test("a long text is a sentence, and a name the guard leaves to the agent needs no such rule", () => {
