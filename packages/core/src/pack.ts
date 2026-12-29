@@ -1,9 +1,9 @@
 // Prepared packs for job-board-only applications (PRD Journey C1) and email drafts for email
 // routes (PRD Journey C2). Each verifies workspace containment, rejects symlinks, stages a 0600
-// temp file without following symlinks, commits SQLite, and renames the file into place.
+// temp file without following symlinks, and renames it into place as SQLite commits.
 import { randomBytes } from "node:crypto";
-import { constants } from "node:fs";
-import { lstat, open, realpath, rename, unlink } from "node:fs/promises";
+import { constants, lstatSync, renameSync } from "node:fs";
+import { lstat, open, realpath, unlink } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -11,6 +11,7 @@ import { cvFileShown } from "./approved-files.ts";
 import { applicationFolder, storedRoute } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
 import { sinceCard } from "./page-waits.ts";
+import { removeFilesSync } from "./private-file.ts";
 import { append, atWork, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -154,19 +155,25 @@ async function stagePrivateFile(target: string, data: string): Promise<string> {
   return temp;
 }
 
-/** Atomically replaces `target` with `staged`, refusing symlinks and cleaning up on failure. */
-async function commitStaged(staged: string, target: string): Promise<void> {
-  try {
-    const info = await lstat(target);
-    if (info.isSymbolicLink() || !info.isFile()) throw new UnsafePath({ path: target });
-  } catch (error) {
-    if (!isMissing(error)) {
-      await unlink(staged).catch(() => undefined);
-      throw error;
-    }
-  }
-  await rename(staged, target);
+/** Atomically replaces `target` with `staged`, refusing a link or a folder in its place. */
+function commitStaged(staged: string, target: string): void {
+  const info = lstatSync(target, { throwIfNoEntry: false });
+  if (info !== undefined && !info.isFile()) throw new UnsafePath({ path: target });
+  renameSync(staged, target);
 }
+
+/**
+ * Runs `rows` and puts `staged` in the place of `target` as the last step of the same transaction,
+ * so a file that cannot take its place keeps no row, and the agent can try again.
+ */
+const keepWithFile = <A, E, R>(staged: string, target: string, rows: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const putting = Effect.sync(() => commitStaged(staged, target));
+    yield* sql
+      .withTransaction(Effect.andThen(rows, putting))
+      .pipe(Effect.onError(() => Effect.sync(() => removeFilesSync([staged]))));
+  });
 
 const RunRoute = Schema.Struct({
   application: Schema.Int,
@@ -208,12 +215,11 @@ const resolveSafeTarget = (workspace: string, dir: string, fileName: "pack.json"
 
 /**
  * Validates and prepares a job-board pack for run `runId`: verifies `board_only` route, an
- * approved CV, no prior pack, and a safe non-symlink target path; stages the 0600 file, commits
- * SQLite, then atomically renames `pack.json` into place (unlinking the staged file on rollback).
+ * approved CV, no prior pack, and a safe non-symlink target path; stages the 0600 file,
+ * then keeps the rows and `pack.json` in one step.
  */
 export const preparePack = (workspace: string, runId: number, input: PackInput) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     yield* atWork(runId);
     const { application, route } = yield* runApplicationRoute(runId);
@@ -227,28 +233,23 @@ export const preparePack = (workspace: string, runId: number, input: PackInput) 
     const staged = yield* Effect.promise(() =>
       stagePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`),
     );
-    yield* sql
-      .withTransaction(
-        Effect.gen(function* () {
-          yield* atWork(runId);
-          yield* approvedCvFile(application, "pack");
-          yield* append(runId, [{ kind: "pack", ...payload }]);
-          yield* changeStatus(application, "ready");
-        }),
-      )
-      .pipe(Effect.tapError(() => Effect.promise(() => unlink(staged).catch(() => undefined))));
-    yield* Effect.promise(() => commitStaged(staged, target));
+    const rows = Effect.gen(function* () {
+      yield* atWork(runId);
+      yield* approvedCvFile(application, "pack");
+      yield* append(runId, [{ kind: "pack", ...payload }]);
+      yield* changeStatus(application, "ready");
+    });
+    yield* keepWithFile(staged, target, rows);
     return { file, answers: input.answers, note: input.note };
   });
 
 /**
  * Validates and saves an application email draft for run `runId`: verifies `email` route, an
- * approved CV, no prior draft, and a safe non-symlink target path; stages the 0600 file, commits
- * SQLite, then atomically renames `email.json` into place (unlinking the staged file on rollback).
+ * approved CV, no prior draft, and a safe non-symlink target path; stages the 0600 file,
+ * then keeps the rows and `email.json` in one step.
  */
 export const keepEmailDraft = (workspace: string, runId: number, input: EmailDraftInput) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     yield* atWork(runId);
     const { application, route } = yield* runApplicationRoute(runId);
@@ -262,17 +263,13 @@ export const keepEmailDraft = (workspace: string, runId: number, input: EmailDra
     const staged = yield* Effect.promise(() =>
       stagePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`),
     );
-    yield* sql
-      .withTransaction(
-        Effect.gen(function* () {
-          yield* atWork(runId);
-          yield* approvedCvFile(application, "emailDraft");
-          yield* append(runId, [{ kind: "emailDraft", ...payload }]);
-          yield* changeStatus(application, "ready");
-        }),
-      )
-      .pipe(Effect.tapError(() => Effect.promise(() => unlink(staged).catch(() => undefined))));
-    yield* Effect.promise(() => commitStaged(staged, target));
+    const rows = Effect.gen(function* () {
+      yield* atWork(runId);
+      yield* approvedCvFile(application, "emailDraft");
+      yield* append(runId, [{ kind: "emailDraft", ...payload }]);
+      yield* changeStatus(application, "ready");
+    });
+    yield* keepWithFile(staged, target, rows);
     return { ...input, file };
   });
 
