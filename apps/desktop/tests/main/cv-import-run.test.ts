@@ -13,7 +13,7 @@ import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect } from "effect";
 import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
-import { findEntries, providerLabel, reasonOf } from "../../src/main/cv-import-run.ts";
+import { findEntries, providerLabel, reasonOf, toolTurn } from "../../src/main/cv-import-run.ts";
 import { SignInLocked } from "../../src/main/sign-in-file.ts";
 import { tempFolder } from "../temp-folder.ts";
 
@@ -42,6 +42,17 @@ void test("the agent's proposal comes back, and the run's folder is gone after i
   const harness = fakeHarness([{ name: "ac_profile_import_propose", arguments: PROPOSAL }]);
   const outcome = await findEntries(FILES, harness, folder, going());
   assert.deepEqual(outcome, { kind: "found", proposal: PROPOSAL });
+  assert.deepEqual(readdirSync(folder), []);
+});
+
+void test("a run whose tools cannot start fails and leaves no folder", async () => {
+  const folder = runs();
+  const turn = {
+    folder: "import-",
+    words: { prompt: "", compactPrompt: "", task: "" },
+    tools: async () => Promise.reject(new Error("No port is free")),
+  };
+  await assert.rejects(toolTurn(turn, fakeHarness([]), folder, going()), /No port is free/);
   assert.deepEqual(readdirSync(folder), []);
 });
 

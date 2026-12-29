@@ -6,18 +6,20 @@
 /** What the person's arguments set: each setting's path, as Codex reads it, and its TOML value. */
 export type TypedSettings = ReadonlyMap<string, string>;
 
+// A whole string of TOML, one that never ends, or any other character. Only double quotes escape, and
+// a string between three may end in two quotes of its own.
+const TOKEN =
+  /"""(?:\\[^]|[^\\])*?"{3,5}|'''[^]*?'{3,5}|(?:"""|''')[^]*|"(?:\\[^]|[^"\\])*"|'[^']*'|["'][^]*|[^]/gu;
+
 /** Splits `text` at each `mark` that is in no string and no bracket. */
 function splitAt(text: string, mark: string): readonly string[] {
   const parts = [""];
-  let quote = "";
   let depth = 0;
-  for (const char of text) {
-    if (quote !== "") quote = char === quote ? "" : quote;
-    else if (char === "'" || char === '"') quote = char;
-    else if (char === "{" || char === "[") depth += 1;
-    else if (char === "}" || char === "]") depth -= 1;
-    if (char === mark && quote === "" && depth === 0) parts.push("");
-    else parts[parts.length - 1] += char;
+  for (const [token] of text.matchAll(TOKEN)) {
+    if (token === "{" || token === "[") depth += 1;
+    else if (token === "}" || token === "]") depth -= 1;
+    if (token === mark && depth === 0) parts.push("");
+    else parts[parts.length - 1] += token;
   }
   return parts;
 }

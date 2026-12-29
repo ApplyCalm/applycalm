@@ -124,11 +124,16 @@ async function read(request: Request, signal?: AbortSignal): Promise<Reply> {
   signal?.throwIfAborted();
   sent += 1;
   const id = sent;
-  return new Promise<Reply>((settle, fail) => {
-    post(started(), id, { request, signal, settle, fail });
-    // A read stopped as its turn ends ends the worker too, so no later read waits behind it.
-    signal?.addEventListener("abort", () => abandoned(id), { once: true });
-  });
+  // A read stopped as its turn ends ends the worker too, so no later read waits behind it.
+  const stop = () => abandoned(id);
+  try {
+    return await new Promise<Reply>((settle, fail) => {
+      post(started(), id, { request, signal, settle, fail });
+      signal?.addEventListener("abort", stop, { once: true });
+    });
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
 }
 
 /** Why `ask` is refused, if it is, and whether its card takes only Yes or No. */

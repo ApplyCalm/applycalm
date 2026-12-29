@@ -233,20 +233,23 @@ export async function toolTurn<T, E>(
 ): Promise<{ readonly kind: "found"; readonly found: T } | Unfound> {
   if (stop.aborted) return { kind: "cancelled" };
   const cwd = await mkdtemp(join(runs, folder));
-  let found: T | undefined;
-  const tools = await startTools((given) => {
-    found = given;
-  });
   try {
-    // A Stop while the folder and the tools started ends the run before Codex starts.
-    if (stop.aborted) return { kind: "cancelled" };
-    const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
-    starts?.();
-    return await turnEnd(harness.runTurn({ ...words, cwd, server }), stop, () =>
-      found === undefined ? undefined : { found },
-    );
+    let found: T | undefined;
+    const tools = await startTools((given) => {
+      found = given;
+    });
+    try {
+      // A Stop while the folder and the tools started ends the run before Codex starts.
+      if (stop.aborted) return { kind: "cancelled" };
+      const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
+      starts?.();
+      return await turnEnd(harness.runTurn({ ...words, cwd, server }), stop, () =>
+        found === undefined ? undefined : { found },
+      );
+    } finally {
+      await tools.stop();
+    }
   } finally {
-    await tools.stop();
     await rm(cwd, { recursive: true, force: true });
   }
 }
