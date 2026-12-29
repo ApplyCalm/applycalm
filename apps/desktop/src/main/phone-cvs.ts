@@ -234,12 +234,13 @@ async function remove(
   asker: Asker,
 ): Promise<CvChange> {
   const removing = Effect.as(removeCv(Number(input.id)), "done" as const);
-  const end = await workspace(
-    changed(input, asker, removing).pipe(Effect.catchTag("CvNotFound", gone)),
-  );
-  if (end === "done")
-    await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
-  return end;
+  return cvFileSteps.inTurn(async () => {
+    const end = await workspace(
+      changed(input, asker, removing).pipe(Effect.catchTag("CvNotFound", gone)),
+    );
+    if (end === "done") await workspace(sweepOriginals(folder)).catch(failed);
+    return end;
+  });
 }
 
 /** The calls of a phone on the person's CVs, as cvs-ipc.ts serves them. */

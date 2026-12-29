@@ -1,4 +1,5 @@
 // Safe workspace backup export into a user-chosen folder (PRD §5; T3_FEATURES §11).
+import { lstatSync } from "node:fs";
 import { chmod, cp, mkdtemp, realpath } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
@@ -45,6 +46,7 @@ export function stampedAt(path: string): Date | undefined {
  * Copies the workspace folder into a fresh 0700 subfolder of `destinationFolder`, refusing any
  * path (including symlinks) inside the workspace and skipping temporary download files.
  * When `backupDb` is provided, SQLite writes an atomic backup first so copied files cover its rows.
+ * The CVs' own files come right after it, and only until then does a change of one wait.
  */
 export async function exportWorkspace(
   workspaceFolder: string,
@@ -63,8 +65,12 @@ export async function exportWorkspace(
     join(dest, `applycalm-workspace-${stamp(options.now ?? new Date())}-`),
   );
   await chmod(target, 0o700);
-  if (options.backupDb !== undefined) await options.backupDb(join(target, DATABASE_FILE));
-  const downloading = join(root, "downloading");
+  const [downloading, cvs] = [join(root, "downloading"), join(root, "cvs")];
+  await cvFileSteps.inTurn(async () => {
+    if (options.backupDb !== undefined) await options.backupDb(join(target, DATABASE_FILE));
+    if (lstatSync(cvs, { throwIfNoEntry: false }) !== undefined)
+      await cp(cvs, join(target, "cvs"), { recursive: true });
+  });
   const liveDbFiles = new Set([
     join(root, DATABASE_FILE),
     join(root, `${DATABASE_FILE}-wal`),
@@ -74,7 +80,7 @@ export async function exportWorkspace(
     recursive: true,
     filter: (source) => {
       const full = resolve(source);
-      if (isSameOrInside(downloading, full)) return false;
+      if (isSameOrInside(downloading, full) || isSameOrInside(cvs, full)) return false;
       if (options.backupDb !== undefined && liveDbFiles.has(full)) return false;
       return true;
     },
@@ -105,7 +111,7 @@ export async function exportMarked(
     exportWorkspace(folder, destination, {
       backupDb: (targetFile) => workspace(backupDatabase(targetFile)),
     });
-  const copy = await cvFileSteps.inTurn(() => withRecordingsStill(copying));
+  const copy = await withRecordingsStill(copying);
   // The copy may hold a file as it was before a delete reached it.
   await markDrafts({ workspace, folder: copy, writers: createFileWriters() }).catch(failed);
   return copy;

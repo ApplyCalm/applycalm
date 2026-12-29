@@ -82,10 +82,11 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
       await rm(aside, { recursive: true, force: true }).catch(failed);
       await workspace(wipeDeleted).catch(failed);
       await closePages(pagesOf(services), id, own).catch(failed);
-      // A CV the person removed before goes with the last application that used it, and so its file.
-      await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
     } finally {
       over?.();
     }
+    // A CV the person removed before goes with the last application that used it, and so its file.
+    // An export may hold this back, so the line goes on before it.
+    await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
   });
 }

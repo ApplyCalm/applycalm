@@ -11,7 +11,6 @@ import { cvFileShown } from "./approved-files.ts";
 import { applicationFolder, storedRoute } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
 import { sinceCard } from "./page-waits.ts";
-import { removeFilesSync } from "./private-file.ts";
 import { append, atWork, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -170,9 +169,9 @@ const keepWithFile = <A, E, R>(staged: string, target: string, rows: Effect.Effe
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const putting = Effect.sync(() => commitStaged(staged, target));
-    yield* sql
-      .withTransaction(Effect.andThen(rows, putting))
-      .pipe(Effect.onError(() => Effect.sync(() => removeFilesSync([staged]))));
+    // A staged file that cannot go either must not hide why nothing was kept.
+    const clearing = Effect.promise(() => unlink(staged).catch(() => undefined));
+    yield* sql.withTransaction(Effect.andThen(rows, putting)).pipe(Effect.onError(() => clearing));
   });
 
 const RunRoute = Schema.Struct({
