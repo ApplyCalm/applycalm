@@ -88,6 +88,8 @@ async function chosen(scope: FillScope, question: AnyQuestion): Promise<Done> {
     answer: await actOf(scope, { kind: "select", ref, option }),
   });
   let done = await select(takenOf(options) ?? writtenFor(label));
+  if ("refused" in done.answer && done.answer.refused === "only_suggests")
+    return typed(scope, question);
   for (let picks = 1; picks < MOST_PICKS && "options" in done.answer; picks += 1) {
     const other = takenOf(done.answer.options);
     if (other === undefined) return done;

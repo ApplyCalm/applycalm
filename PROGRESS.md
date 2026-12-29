@@ -6,7 +6,7 @@
 
 In work:
 
-- A box or radio button that a page hides and draws with words of its own but no label, as the two consent boxes of the saved Korean form `khvatec` are, is ticked by a press on those words. Branch `fix/unlabelled-boxes`, pull request #576. Both looks of the council are fixed. Next: the merge and a check on `main`.
+- A text field for which the browser only suggests answers (a `<datalist>`), as the post of the saved Indonesian form `mitra` is. `select` there told the agent to leave the field to the person, though the field takes any text. Branch `fix/suggested-text`. Next: the council, then the merge.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The agent types its answer where the browser only suggests some, as in a text field with a list of posts. It used to leave such a field to the person. The saved Indonesian form fills 14 of 15 required fields, up from 13, and the world forms 201 of 215.
 - 2026-12-29 The guard also reads the words beside a box when they read the same as the name of the group around it, and the score of the saved forms knows "I do not give consent" as a no. CodeRabbit found both.
 - 2026-12-29 A box that moved with its words into another block is read again before a tick. The guard reads all that a page writes in the block, however its lines break, and words off the page name no box. A very long text or words deep inside a page no longer hide the other boxes. The last round of the council found these.
 - 2026-12-29 The score of the saved forms takes a box that agrees beside one that does not as one question, and knows more Arabic words that agree. The scores stay the same. The council found this.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 An act that stops because a form waits as its read-only box is reached ends at once, where the app stood still before.
 - 2026-12-28 A read-only box that holds an answer already, a list that loads its choices as it opens and a page that goes away as its box is reached each wait for the person as any typing does, and a page that only asks for days is no longer taken for a form, all from the council's second look at #565.
 - 2026-12-28 Going to a read-only box is a step of its own: what the page sends for it waits for the person, the guard judges the box again once it opens, and nothing is typed while a form waits. The council found the first version sent, typed and hung there.
-- 2026-12-28 Fill a box that is read-only until it has the focus, and name one that only a calendar fills to the person at once, where the agent used to wait five seconds and hear only of a timeout.

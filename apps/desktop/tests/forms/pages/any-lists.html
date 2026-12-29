@@ -94,6 +94,23 @@
             Choose
           </div>
         </div>
+        <!-- The browser suggests answers for these, and each takes any text. -->
+        <div class="field">
+          <label for="post">Post you want</label>
+          <input id="post" list="posts" />
+          <datalist id="posts">
+            <option value="Gardener"></option>
+            <option value="بستاني"></option>
+            <option value="Baker">Bakes bread</option>
+            <option value="GB33BUKB20201555555555"></option>
+            <option value=""></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="area">Area</label>
+          <input id="area" list="areas" />
+          <datalist id="areas"></datalist>
+        </div>
         <button type="submit">Submit</button>
       </form>
       <ul id="branches">
@@ -366,6 +383,8 @@
 
       window.kept = () => ({
         ...kept,
+        post: byId("post").value,
+        area: byId("area").value,
         season: byId("season").textContent,
         shift: byId("shift").value,
         team: byId("team").value,
