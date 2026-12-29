@@ -191,3 +191,22 @@ void test("the words of an application count where the list that gave it says th
     await reads(folder, third, [{ ...JOB, address: "https://jobs.example.com/5" }]);
     assert.equal((await jobsNow(folder, third))[0]?.application, null);
   }));
+
+void test("a listing that changed to another job takes no job with the words it had, in either order", () =>
+  inFolder(async (folder) => {
+    for (const changedFirst of [true, false]) {
+      const search = await added(folder);
+      await reads(folder, search, [JOB]);
+      const changed = { ...titled(JOB, "Accountant"), words: "Accountant Kestrel Maps Berlin" };
+      const jobs = changedFirst ? [changed, ON_BOARD] : [ON_BOARD, changed];
+      assert.equal(await reads(folder, search, jobs, "board"), 1);
+      assert.deepEqual(
+        (await jobsNow(folder, search)).map(({ title, places }) => [title, places.length]),
+        [
+          ["Accountant", 0],
+          [ON_BOARD.title, 0],
+        ],
+      );
+      await inStore(folder, removeSearch(search));
+    }
+  }));

@@ -69,3 +69,14 @@ void test("an application whose job is not recorded has no language yet", () =>
     );
     assert.equal(await run(storageLayer(folder), languageGoingOut(folder, application)), null);
   }));
+
+// JSON leaves both of these line ends as they are, and a posting's title can hold either.
+void test("a job whose title holds a line end of Unicode's own is read back as it was recorded", () =>
+  inFolder(async (folder) => {
+    for (const end of ["\u2028", "\u2029"]) {
+      const { application } = await recorded(folder);
+      const job = { ...JOB, role: `Data${end}Analyst` };
+      await atTime(folder, NOW, recordJob(folder, application, job));
+      assert.deepEqual(await run(storageLayer(folder), recordedJob(folder, application)), job);
+    }
+  }));
