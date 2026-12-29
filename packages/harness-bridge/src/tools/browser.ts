@@ -306,6 +306,10 @@ const sliderRefusal = ({ least, most, step }: Extract<ActResult, { refused: "not
 const calendarRefusal = (shown: number) =>
   `That box takes no typing: its page fills it from a calendar, which opened at the year ${shown}. ApplyCalm picks a day in it when you type the date in the box as year-month-day in that same calendar, with the months counted from 1, as ${shown}-02-28. When the page counts its years another way than the date you have, as a Persian calendar does, turn the date into that calendar first. When you typed the date that way already, its calendar did not take it: leave the box to the person, with no question for it, and go on with the other fields. Name the box, with the date that belongs in it, to the person when you hand over or end your turn. It does not hold back the handover.`;
 
+/** The words for a file of another type than the ones the field takes, which `takes` lists. */
+const typeRefusal = (takes: string) =>
+  `The field behind that button takes files of these types alone: ${takes}. The file is of another type, so it is not attached. When the application's folder holds the same document in one of these types, as the data may name under otherCvs, upload that file to the same button. Otherwise go on with the other fields, and name the button, the file and the types to the person when you hand over or end your turn. It does not hold back the handover.`;
+
 /** What the act did, or why it did not, in words for the agent of a turn that `handsOver` or not. */
 function acted(result: ActResult | AfterLook, handsOver: boolean) {
   if ("acted" in result) {
@@ -317,6 +321,7 @@ function acted(result: ActResult | AfterLook, handsOver: boolean) {
     return Effect.fail({ message: offeredRefusal(result.options, result.more, nested) });
   }
   if ("least" in result) return Effect.fail({ message: sliderRefusal(result) });
+  if ("takes" in result) return Effect.fail({ message: typeRefusal(result.takes) });
   if ("shownYear" in result) return Effect.fail({ message: calendarRefusal(result.shownYear) });
   if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
   if ("pagePosted" in result) {

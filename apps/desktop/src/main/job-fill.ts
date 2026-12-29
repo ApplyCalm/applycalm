@@ -9,7 +9,7 @@ import { markStarted } from "@applycalm/browser-engine/page-started";
 import { withoutOutline } from "@applycalm/browser-engine/outline";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { FillOwner } from "./fill-control.ts";
-import { otherCvFiles } from "@applycalm/core/approved-files";
+import { toAttach } from "@applycalm/core/approved-files";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { askFrame } from "@applycalm/core/frame-ask";
@@ -24,6 +24,7 @@ import { startFillTools } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { normalize, sep } from "node:path";
 import { Effect } from "effect";
+import { folderOf } from "./cv-saved.ts";
 import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
 import { browserCalls } from "./job-calls.ts";
@@ -34,6 +35,7 @@ import { readyAfterSite } from "./job-told.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { afterLook } from "./turn-looks.ts";
+import { wordCopyIn } from "./word-copy.ts";
 
 /**
  * What the fill turn of `application` reads before it starts: the job, the form's address, the
@@ -55,9 +57,9 @@ const fillData = (folder: string, application: number) =>
       asked?.kind === "site" && asked.board === true && (!asked.portal || asked.onBoard);
     const board = onBoard ? { board: true as const } : {};
     const none = saidNone(events, new URL(form).hostname) ? { notPortal: true as const } : {};
-    const others = otherCvFiles(approved.file);
-    const inPlace = others.length === 0 ? {} : { otherCvs: others };
-    return { job, form, ...board, ...none, cv: approved.file, ...inPlace, answers };
+    const at = yield* folderOf(folder, application);
+    const files = toAttach(approved.file, yield* Effect.promise(() => wordCopyIn(at)));
+    return { job, form, ...board, ...none, ...files, answers };
   });
 
 /** The fill turn's site, in one read: the cards the person confirmed, and the form it starts on. */

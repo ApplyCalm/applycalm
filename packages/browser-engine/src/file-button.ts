@@ -8,9 +8,11 @@ import { stands } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import type { WaitState } from "./combobox-probe.ts";
 import { controlOf } from "./control.ts";
+import { typesRefusing } from "./file-types.ts";
 import { type ActRefusal, type Element as Control, pressedByBrowser } from "./guard/act.ts";
 import { fitsField, wantsAPhoto } from "./guard/files.ts";
 import { heldChange, holdOnFile } from "./held-step.ts";
+import type { TypesRefusal } from "./refusals.ts";
 import { pressOver, pressStep } from "./step.ts";
 
 type Working = Pick<WaitState, "ended" | "stillAtWork"> & { readonly page: WebContents };
@@ -25,7 +27,7 @@ interface Giving {
   readonly judge: (field: Control) => Promise<object | undefined>;
 }
 
-type Given = { readonly acted: true } | { readonly refused: ActRefusal };
+type Given = { readonly acted: true } | { readonly refused: ActRefusal } | TypesRefusal;
 
 // How long the field may take to get the file.
 const GIVE_MS = 5000;
@@ -80,6 +82,9 @@ async function giveTo(opened: readonly FileChooser[], giving: Giving, on: Workin
   const written = Array.isArray(read.written) ? read.written : [];
   if (!fitsField(control.name, own) || wantsAPhoto(own.accept, [control.name, ...written], path))
     return NONE;
+  // No read shows this field, so the agent hears here which types it takes.
+  const takes = typesRefusing(own.accept, path);
+  if (takes !== "") return { refused: "other_file_type", takes };
   // The field may stand in no document, so the page is read where the button stands.
   await heldChange(
     button,

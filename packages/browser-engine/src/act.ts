@@ -39,7 +39,7 @@ import { PersonsTab } from "./owner.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
-import type { ActAt, EngineRefusal, NumbersRefusal, YesRefusal } from "./refusals.ts";
+import type { ActAt, EngineRefusal, NumbersRefusal, TypesRefusal, YesRefusal } from "./refusals.ts";
 import { showsTyped } from "./shows-typed.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
@@ -83,6 +83,7 @@ type ActAnswer =
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
   | { readonly refused: ActRefusal | EngineRefusal | YesRefusal | "persons_tab" }
   | NumbersRefusal
+  | TypesRefusal
   /** What the page's own list offers, as no read shows a closed one's, or a second list it opened. */
   | ({ readonly refused: "no_such_option" | "answer_not_kept" } & Offered)
   /**

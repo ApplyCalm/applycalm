@@ -27,8 +27,8 @@ const REFUSING = [
 ];
 
 /** What came of an upload to the button `name`, what its page got, and what waits for the person. */
-async function uploaded(tab: Tab, name: string, more: Partial<ActScope> = {}) {
-  const answer = await takeOn(tab, name, (ref) => ({ kind: "upload", ref, path: "cv.pdf" }), more);
+async function uploaded(tab: Tab, name: string, more: Partial<ActScope> = {}, path = "cv.pdf") {
+  const answer = await takeOn(tab, name, (ref) => ({ kind: "upload", ref, path }), more);
   // What the page asks of its site is answered once what it sent before has left.
   await inPage(tab.page, 'fetch("/links").then(() => null)');
   const seen = {
@@ -63,12 +63,23 @@ async function eachIn(tab: Tab, names: readonly string[]) {
 
 async function refusedIn(tab: Tab) {
   const uploads = await eachIn(tab, REFUSING);
+  writeFileSync(join(dirname(tab.run.result), "cv.docx"), "a made-up Word file");
+  const word = await uploaded(tab, "Add document", {}, "cv.docx");
+  const thenPdf = await uploaded(tab, "Add document");
   const persons = await taken(tab, "Upload certificate", () => true);
   // The moment the press is over, before the field it opened is read.
   const later = await taken(tab, "Attach resume", () => pressSettled(tab.page, Date.now()));
   const away = await uploaded(tab, "Upload CV", { confirmedSites: [] });
   noteSocket(tab.page, "wss://orchard-lane.example/live");
-  return { uploads, persons, later, away, bySocket: await uploaded(tab, "Upload CV") };
+  return {
+    uploads,
+    word,
+    thenPdf,
+    persons,
+    later,
+    away,
+    bySocket: await uploaded(tab, "Upload CV"),
+  };
 }
 
 export const fileButtonsOfTab = (run: Run): Promise<void> =>

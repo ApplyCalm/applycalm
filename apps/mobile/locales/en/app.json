@@ -172,12 +172,13 @@
     "unansweredYet": "The agent has not answered your comments yet.",
     "revising": "The agent is working on your comments. Its new changes will replace these.",
     "file": "File this employer gets",
-    "fileHint": "Your file has none of the changes above. Choosing it turns them off, and turning one on sends ApplyCalm’s PDF. If the form doesn’t take your file’s type, the agent attaches ApplyCalm’s PDF or Word file.",
-    "fileHintUnchanged": "If the form doesn’t take your file’s type, the agent attaches ApplyCalm’s PDF or Word file."
+    "fileHint": "Your file has none of the changes above. Choosing it turns them off, and turning one on sends ApplyCalm’s file. If the form doesn’t take your file’s type, the agent attaches one ApplyCalm made. ApplyCalm’s file is a PDF, or a Word file when the CV is in Arabic or another script that many sites misread in a PDF.",
+    "fileHintUnchanged": "If the form doesn’t take your file’s type, the agent attaches one ApplyCalm made. ApplyCalm’s file is a PDF, or a Word file when the CV is in Arabic or another script that many sites misread in a PDF."
   },
   "sentFile": {
     "own": "Your file",
     "made": "ApplyCalm’s PDF",
+    "either": "ApplyCalm’s file",
     "noText": "ApplyCalm found no text in your file. It may be a scan, and employers’ systems may not be able to read it."
   },
   "pdf": {
@@ -584,7 +585,7 @@
     "seeMade": "See ApplyCalm’s PDF",
     "wordFile": "Employers get your Word file. This phone cannot show it, so open it on your computer to read it.",
     "sent": "File employers get",
-    "sentHint": "When you change this CV or anything it shows, or keep a change for a job, employers get ApplyCalm’s PDF, because your file has none of those changes. A form that doesn’t take your file’s type gets ApplyCalm’s PDF or Word file.",
+    "sentHint": "When you change this CV or anything it shows, or keep a change for a job, employers get ApplyCalm’s file, because yours has none of those changes. A form that doesn’t take your file’s type gets it too. ApplyCalm’s file is a PDF, or a Word file when the CV is in Arabic or another script that many sites misread in a PDF.",
     "noOwn": "To send a file you made yourself, add it here or on your computer.",
     "usedBy": "Applications that used it",
     "gone": "This CV is no longer there",
@@ -623,7 +624,7 @@
     "lost": "No longer available for CVs, so taken off this one: {{names}}",
     "theirs": "On your computer now",
     "theirsEmpty": "Nothing",
-    "swaps": "Employers get your own file now. Once you save a change, they get ApplyCalm’s PDF, because your file does not have the change. You can choose your file again after that.",
+    "swaps": "Employers get your own file now. Once you save a change, they get ApplyCalm’s file, because your file does not have the change. You can choose your file again after that.",
     "keepFile": "An application that already has its CV file keeps that file.",
     "remove": "Remove CV",
     "removeAsk": "Remove {{name}}?",
@@ -640,7 +641,7 @@
       "notArrived": "Your computer has not taken this. Press it again.",
       "notRemoved": "This CV changed on your computer, so it was not removed. Look at it again before you remove it.",
       "notRemovedFile": "This CV changed on your computer, so it was not removed. It has your file {{file}} now. Look at it again before you remove it.",
-      "savedMade": "Saved. Employers now get ApplyCalm’s PDF, because your own file does not have the change. You can choose your file again under File employers get.",
+      "savedMade": "Saved. Employers now get ApplyCalm’s file, because your own file does not have the change. You can choose your file again under File employers get.",
       "changedBoth": "This CV changed since you opened it, and your changes are not saved yet. Changed both here and on your computer: {{names}}. The computer’s words stand under yours. To keep yours, press Save CV.",
       "nothingLeft": "This CV changed since you opened it, so your last press did nothing. Below is the CV as it is now.",
       "goneTyped": "This CV was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it."
@@ -677,7 +678,7 @@
       "looks": "Looking at this CV again.",
       "later": "Not connected. Once your computer is back, this phone looks at what became of the file.",
       "notKept": "Your computer did not add this file. Choose it again.",
-      "held": "Your computer has {{file}}, but employers get ApplyCalm’s PDF, because this CV changed after that. You can choose your file under File employers get.",
+      "held": "Your computer has {{file}}, but employers get ApplyCalm’s file, because this CV changed after that. You can choose your file under File employers get.",
       "other": "Your file {{file}} is on its way to another CV. Choose one here after that.",
       "asIs": "A file you add here goes to employers as it is. This CV and My profile stay the same.",
       "unnamed": "My CV"
@@ -838,7 +839,7 @@
       "notArrived": "Your computer has not taken this. Press it again.",
       "goneTyped": "This was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it.",
       "sameName": "Your computer has not taken this. Something with the same name was added there meanwhile, and it says other things. Press Save again only if you want both.",
-      "stopped": "Employers now get ApplyCalm’s PDF for these CVs, because your own file does not have the change: {{names}}. You can choose your file again on the CV’s page.",
+      "stopped": "Employers now get ApplyCalm’s file for these CVs, because your own file does not have the change: {{names}}. You can choose your file again on the CV’s page.",
       "goneAnew": "This was removed, so it can’t be saved here. You can add it again with what you typed.",
       "goneJob": "The job of this entry was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it."
     },

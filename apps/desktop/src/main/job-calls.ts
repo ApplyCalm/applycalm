@@ -67,6 +67,7 @@ const REFUSED: Record<Refusal, CallCame> = {
   line_break_in_field: "notThere",
   outside_application_folder: "fileRefused",
   not_a_file: "fileRefused",
+  other_file_type: "fileRefused",
   in_downloads: "fileRefused",
   waits_for_yes: "notAllowed",
   not_allowed: "notAllowed",

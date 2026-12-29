@@ -18,9 +18,10 @@ export const SAVED = "resume.json";
 export const SAVED_PDF = MADE_PDF;
 
 /** What resume.json holds: the CV as printed, and its card as the person approved it. */
-export const parseSaved = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Struct({ printed: PrintableCvSchema, card: TailoredCvSchema })),
+export const SavedSchema = Schema.fromJsonString(
+  Schema.Struct({ printed: PrintableCvSchema, card: TailoredCvSchema }),
 );
+export const parseSaved = Schema.decodeUnknownSync(SavedSchema);
 
 /** The folder of application `id`, which recording its job made. */
 export const folderOf = (folder: string, id: number) =>

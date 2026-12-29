@@ -66,11 +66,11 @@ for (const [language, appearance] of LOOKS) {
         await shown(choice(page, say, "sentFile.own").and(chosen), { timeout: STEP_MS });
         await shown(preview);
         await shown(swaps);
-        await choice(page, say, "sentFile.made").click();
+        await choice(page, say, "sentFile.either").click();
         await shown(preview, { state: "detached", timeout: STEP_MS });
         assert.equal(await swaps.count(), 0);
         await openSupport(page, say);
-        await shown(choice(page, say, "sentFile.made").and(chosen), { timeout: STEP_MS });
+        await shown(choice(page, say, "sentFile.either").and(chosen), { timeout: STEP_MS });
         await choice(page, say, "sentFile.own").click();
         await shown(preview, { timeout: STEP_MS });
         await attachmentShot(page, join(shots, `own-${language}-${appearance}.png`));
@@ -83,7 +83,7 @@ for (const [language, appearance] of LOOKS) {
         await templates
           .getByRole("radio", { name: new RegExp(`^${say("cvs.modern")}`, "u") })
           .click();
-        await shown(choice(page, say, "sentFile.made").and(chosen), { timeout: STEP_MS });
+        await shown(choice(page, say, "sentFile.either").and(chosen), { timeout: STEP_MS });
         assert.deepEqual([await preview.count(), await swaps.count()], [0, 0]);
 
         rmSync(folder, { recursive: true });

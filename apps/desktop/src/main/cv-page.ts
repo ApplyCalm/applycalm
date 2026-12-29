@@ -1,5 +1,6 @@
 // The PDF that Approve CV would send, page by page as pictures for a phone, which has nothing that
 // shows a PDF (ARCHITECTURE §8). It is made as the approval makes it, from the same revision.
+import { needsWordCopy } from "@applycalm/core/approved-files";
 import { canWait } from "@applycalm/core/attention";
 import type { CvPage, CvPageAsked } from "@applycalm/core/phone-link/job";
 import { waitingTailoring } from "@applycalm/core/tailor";
@@ -9,7 +10,6 @@ import { type Asker, checkStill, Refused } from "./asker.ts";
 import { toApprove, withOwnFile } from "./cv-approval.ts";
 import { refusalOf, type TailoredFiles } from "./cv-approve.ts";
 import type { PageAsked } from "./pdf-page.ts";
-import { needsWordCopy } from "./word-copy.ts";
 
 /** What makes a picture of a page: the print of the CV, and the drawing of a PDF. */
 export interface Makes {

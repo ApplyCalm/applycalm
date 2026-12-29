@@ -1,15 +1,44 @@
-// Which CVs are saved as a Word file beside their PDF (ARCHITECTURE §12.4).
-import { codeOfTag } from "@applycalm/core/languages";
+// Which file of an approved CV a form gets first, by the Word copy in its folder (ARCHITECTURE §12.4).
+import { constants } from "node:fs";
+import { open, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { MADE_DOCX, needsWordCopy, type WordCopy } from "@applycalm/core/approved-files";
+import { cvDocx } from "@applycalm/resume-engine/docx";
+import { Option, Schema } from "effect";
+import { SAVED, SavedSchema } from "./cv-saved.ts";
+import { isLoop, isMissing } from "./file-errors.ts";
 
-// The scripts whose letters pdf.js reads back whole and in order from a PDF that Chromium prints.
-// It loses or moves letters of every other one tried, such as Arabic, Hebrew and Hindi, and gives
-// a lookalike's code for common Japanese and simplified Chinese letters, such as 長 and 门.
-const READ_BACK = "Latn Cyrl Grek Armn Geor Ethi Thai Hant Kore".split(" ");
+const readSaved = Schema.decodeUnknownOption(SavedSchema);
 
-/** Whether a CV in `language` needs a Word file, as an application system misreads its PDF. */
-export function needsWordCopy(language: string): boolean {
-  const code = codeOfTag(language);
-  if (code === undefined) return false;
-  const { script } = new Intl.Locale(code).maximize();
-  return script === undefined || !READ_BACK.includes(script);
+// A link's own folder is not the approval's, so what it leads to may change.
+const OWN_FILE = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+
+/** Whether the file at `path` holds `bytes` and nothing else. */
+async function holds(path: string, bytes: Uint8Array): Promise<boolean> {
+  const file = await open(path, OWN_FILE);
+  try {
+    const seen = await file.stat();
+    if (!seen.isFile() || seen.size !== bytes.byteLength) return false;
+    return (await file.readFile()).equals(bytes);
+  } finally {
+    await file.close();
+  }
+}
+
+/**
+ * When a form gets the Word copy in an application's folder `at`. It counts only as the copy of the
+ * CV approved last, since a restored backup or another program may have put another file there. A
+ * record that cannot be read proves no copy, and the approved PDF goes without it.
+ */
+export async function wordCopyIn(at: string): Promise<WordCopy> {
+  try {
+    const saved = readSaved(await readFile(join(at, SAVED), "utf8"));
+    if (Option.isNone(saved)) return "none";
+    const { printed } = saved.value;
+    if (!(await holds(join(at, MADE_DOCX), cvDocx(printed)))) return "none";
+    return needsWordCopy(printed.language) ? "first" : "last";
+  } catch (error) {
+    if (isMissing(error) || isLoop(error)) return "none";
+    throw error;
+  }
 }

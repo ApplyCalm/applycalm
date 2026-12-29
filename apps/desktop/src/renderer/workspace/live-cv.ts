@@ -1,5 +1,6 @@
 // The tailored CV in the live Workspace's feed (ARCHITECTURE §7, step 3): the card of the changes the
 // agent proposed, the comments the person sent on them, and whether the agent answered those.
+import { isOwnCv, MADE_DOCX, needsWordCopy } from "@applycalm/core/approved-files";
 import { isLanguageCode } from "@applycalm/core/languages";
 import { keptOff } from "@applycalm/core/page-waits";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
@@ -12,6 +13,7 @@ import { CONTINUES } from "./live-end.ts";
 import { heldCv } from "./live-fill.ts";
 import { forkCvOf } from "./live-forks.ts";
 
+type Approval = Extract<FeedEvent, { kind: "tailorApproved" }>;
 type CvItem = Extract<FeedItem, { kind: "cv" }>;
 
 const ON_TAILORING: readonly FeedEvent["kind"][] = ["tailor", "tailorAsked", "tailorApproved"];
@@ -86,21 +88,31 @@ export const keptIn = (lines: CvLines, kept: readonly number[]): CvLines =>
   );
 
 /**
+ * The file a form gets first of the approved one (`toAttach`). A pack or an email names the PDF.
+ */
+function goesFirst(approval: Approval, language: string, events: readonly FeedEvent[]) {
+  const since = events.slice(events.lastIndexOf(approval));
+  const byHand = since.some(({ kind }) => kind === "pack" || kind === "emailDraft");
+  const word = !isOwnCv(approval.file) && !byHand && needsWordCopy(language);
+  return namedCvFile(word ? MADE_DOCX : approval.file);
+}
+
+/**
  * The person's approval settles the card that waits: each change kept or dropped, at its time, and
  * the file this employer gets, which is another of the CV's once the form took that one.
  */
 export function approvedCv(
   items: readonly FeedItem[],
-  approval: Extract<FeedEvent, { kind: "tailorApproved" }>,
+  approval: Approval,
   events: readonly FeedEvent[],
 ): FeedItem[] {
-  const { file = namedCvFile(approval.file) } = heldCv(events);
+  const { file } = heldCv(events);
   return items.map((item) =>
     item.kind === "cv" && item.approvedAt === undefined
       ? {
           ...item,
           approvedAt: new Date(approval.at),
-          file,
+          file: file ?? goesFirst(approval, item.language, events),
           sections: item.sections.map((section) => ({
             ...section,
             lines: keptIn(section.lines, approval.kept),

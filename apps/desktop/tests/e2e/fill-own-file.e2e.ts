@@ -20,6 +20,7 @@ import {
 } from "./fill-steps.ts";
 import { appWith, attachmentShot, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import { wide } from "./frame-steps.ts";
+import { toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -56,8 +57,8 @@ function cardOf(page: Page, say: Say) {
   return {
     own: named("sentFile.own"),
     ownGoes: named("sentFile.own").and(chosen),
-    made: named("sentFile.made"),
-    madeGoes: named("sentFile.made").and(chosen),
+    made: named("sentFile.either"),
+    madeGoes: named("sentFile.either").and(chosen),
     change,
     changeKept: change.and(chosen),
   };
@@ -181,7 +182,8 @@ void test(
   },
 );
 
-// The agent finds that the form takes only the Word file.
+// In English the form takes no other type than the Word file. In Arabic that goes first, as an
+// application system misreads the PDF ApplyCalm makes.
 for (const [language, appearance] of [
   ["en", "light"],
   ["ar", "dark"],
@@ -199,8 +201,14 @@ for (const [language, appearance] of [
       try {
         const card = await toCard(page, say);
         await setPageSize(page, { width: 1440, height: 1000 });
-        await card.own.click();
+        if (language === "en") await card.own.click();
+        else await shown(card.madeGoes);
         const ready = await toReady(page, say);
+        const files =
+          language === "en"
+            ? '"cv":"original/support.pdf","otherCvs":["resume.pdf","resume.docx"]'
+            : '"cv":"resume.docx","otherCvs":["resume.pdf"]';
+        assert.ok(toldData(app.userData).at(-1)?.includes(files));
         // Two boxes, as an Arabic label's last letter would join the word after it in one.
         const line = await approvedLine(page, say).innerText();
         assert.ok(line.startsWith(`${say("cv.file")}\n${say("sentFile.madeWord")}`), line);
