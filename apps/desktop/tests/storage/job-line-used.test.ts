@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { leaveLine } from "@applycalm/core/leave-line";
 import { LIMIT, lineOf, order, pressing, three } from "./job-line-setup.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 
@@ -123,4 +124,41 @@ void test("a Send it on the form of an entry takes it out, whatever its turn", L
     assert.deepEqual(await order(line), []);
     started[0]?.end();
   }),
+);
+
+void test("a deleted application has no page anybody left alone", LIMIT, () =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const { line } = lineOf(workspace);
+    const [never, other] = [line.unusedSince(first), line.unusedSince(second)];
+    await line.used(first);
+    const since = line.unusedSince(first);
+    assert.deepEqual([never(), since(), other()], [false, true, true]);
+    line.forget(first);
+    assert.deepEqual([never(), since(), other()], [false, false, true]);
+  }),
+);
+
+void test(
+  "an application deleted as its turn was to start leaves no word of the line",
+  LIMIT,
+  (t) =>
+    inWorkspace(async (workspace) => {
+      const [first, second] = await three(workspace);
+      const deletes = Promise.withResolvers<() => void>();
+      // The delete comes as the turn is to start, so it starts no run.
+      const { line, started, ask, nth } = lineOf(workspace, {
+        start: async ({ application }) => deletes.resolve(line.holds(application)),
+      });
+      void ask(first);
+      await nth(1, t.signal);
+      await ask(second);
+      started[0]?.end();
+      const release = await deletes.promise;
+      await workspace(leaveLine(second));
+      line.forget(second);
+      release();
+      assert.deepEqual(await order(line), []);
+      assert.equal(await line.placeOf(second), undefined);
+    }),
 );

@@ -178,18 +178,18 @@ export function CvChange(props: ChangeProps) {
   const sent = changes.asked === true ? review.sent : [];
   return (
     <View style={{ gap: SPACE.m, padding: SPACE.l }}>
-      {change.lines.map((line) => (
-        <LineOf key={`${line.change.kind} ${line.text}`} {...{ line, kept }} />
+      {change.lines.map((line, at) => (
+        <LineOf key={`${at} ${line.text}`} {...{ line, kept }} />
       ))}
-      {change.sources.map((source) => (
-        <Words key={source} size="small" tone="inkMuted">
+      {change.sources.map((source, at) => (
+        <Words key={`${at} ${source}`} size="small" tone="inkMuted">
           {t("cv.from", { entry: isolated(source) })}
         </Words>
       ))}
       {sent
         .filter(({ index }) => index === change.index)
-        .map(({ text }) => (
-          <Captioned key={text} caption={t("cv.commentLabel")}>
+        .map(({ text }, at) => (
+          <Captioned key={`${at} ${text}`} caption={t("cv.commentLabel")}>
             {text}
           </Captioned>
         ))}

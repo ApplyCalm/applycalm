@@ -1112,3 +1112,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1263. Show the first bullet of an ordinary achievement that equals its title in the review of a built CV, and key `CvToKeep` by more than a file's name.
 1264. Let the review of an import correct a job's start as well, where the end is right and the start is wrong. It asks for the end alone.
 1265. Show no year before the start in a job's heading while the person still types the end (`endIn` in `EntryDates.tsx`), and match no profile entry whose saved end is before its start to a longer one of a file.
+1266. Free an import whose change fails at once: `edit(of)` in `cv-import-kept.ts` can throw before its `try`, and the import then counts as changing until the app quits.
+1267. Drop the first watch of a tab whose list failed to open (`find-tabs.ts`), and let `pageOf` in `browser.ts` give no page that is destroyed.
+1268. Tell equal lines apart in `WebPage.tsx` (paragraphs) and in the new skills of `ReviewFound.tsx`, which use their text alone as key.

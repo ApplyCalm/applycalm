@@ -90,8 +90,11 @@ export function Lines({ text }: { readonly text: string }) {
 export function Chips({ names }: { readonly names: readonly string[] }) {
   return (
     <ul className="flex flex-wrap gap-1">
-      {names.map((name) => (
-        <li key={name} className="rounded-chip border border-line px-1.5 text-meta text-ink-muted">
+      {names.map((name, at) => (
+        <li
+          key={`${at} ${name}`}
+          className="rounded-chip border border-line px-1.5 text-meta text-ink-muted"
+        >
           <bdi>{name}</bdi>
         </li>
       ))}
@@ -119,8 +122,8 @@ export function FactLines({
 }) {
   return (
     <ul>
-      {lines.map((line) => (
-        <li key={line}>
+      {lines.map((line, at) => (
+        <li key={`${at} ${line}`}>
           <bdi dir={dir}>{line}</bdi>
         </li>
       ))}

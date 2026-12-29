@@ -342,6 +342,45 @@ void test("search filters applications and Pin / Snooze organize records", LIMIT
 });
 
 void test(
+  "a posting that says a line twice shows the new one alone once it is read again",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("applications-posting-twice");
+    const [job] = await seed(folder, [SENT]);
+    if (job === undefined) throw new Error("Missing application");
+    const workspace = join(folder, "workspace");
+    const reads = (...paragraphs: readonly string[]) => {
+      const about = { company: "Orchard Lane", role: "Billing Analyst", language: "en" };
+      const posting = { ...about, description: paragraphs.join("\n\n") };
+      return Effect.runPromise(
+        Effect.provide(recordJob(workspace, job, posting), storageLayer(workspace)),
+      );
+    };
+    await reads("Indoor", "Indoor");
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      await openApplications(app.page, say("frame.applications"));
+      await app.page.locator("main li a").filter({ hasText: "Billing Analyst" }).click();
+      const record = app.page.locator('section[data-part="record"]');
+      const said = record
+        .locator("section")
+        .filter({ hasText: say("record.job") })
+        .locator("[lang] > *");
+      await shown(said.first());
+      assert.deepEqual(await said.allTextContents(), ["Indoor", "Indoor"]);
+      await reads("Outdoor");
+      // The record reads itself again after a change of its application.
+      await record.getByRole("button", { name: say("record.pin") }).click();
+      await shown(record.getByText("Outdoor", { exact: true }));
+      assert.deepEqual(await said.allTextContents(), ["Outdoor"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "the sidebar can open an archived match outside the Applications page filter",
   LIMIT,
   async () => {

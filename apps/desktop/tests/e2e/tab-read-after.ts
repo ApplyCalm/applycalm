@@ -57,6 +57,7 @@ export async function sentDuringFill(page: WebContents, folder: string, local: r
   await page.loadURL("about:blank");
   await sentBeforeHarness(page, join(folder, "start"));
   await sentWhileHandBackWaits(page, join(folder, "waiting"));
+  await givenBackAgainInLine(page, join(folder, "line"));
 }
 
 /** The runs of the host's tab, each turn of them on the harness `harness` gives. */
@@ -262,4 +263,44 @@ async function sentWhileHandBackWaits(page: WebContents, folder: string) {
     assert.equal(runs.driven.has(application), false, took ? "after Take control" : "fresh");
     assert.equal(started, 0);
   }
+}
+
+/** A page given back again and again while its turn waits in the line is listened to once. */
+async function givenBackAgainInLine(page: WebContents, folder: string) {
+  const application = await approvedFill(openWorkspace(folder), folder, [ORCHARD]);
+  const { runs } = runsOnTab(page, folder, () => fakeHarness([]));
+  const kept = {
+    take: () => undefined,
+    room: () => true,
+    waiting: () => 1,
+    holders: () => [application],
+    given: () => page,
+    agentTabs: () => [],
+    showsAgents: () => false,
+  };
+  const inLine: Runs = { ...runs, options: { ...runs.options, kept } };
+  const line = {
+    full: () => true,
+    up: async () => undefined,
+    unusedSince: () => () => true,
+    holds: () => () => undefined,
+    waits: () => true,
+  };
+  const { unlessAtWork } = nextTurnsOf(inLine, oneAtATime());
+  const before = page.listenerCount("did-navigate");
+  const added = () => page.listenerCount("did-navigate") - before;
+  const givesBack = () =>
+    watchHandBack(inLine, application, async () => undefined, {
+      unlessAtWork,
+      line,
+      start: async () => undefined,
+    });
+  for (let time = 0; time < 3; time += 1) await givesBack();
+  assert.equal(added(), 1);
+  await page.loadURL("about:blank");
+  assert.equal(added(), 0);
+  // The next page is given back anew.
+  await givesBack();
+  assert.equal(added(), 1);
+  await page.loadURL("about:blank");
 }

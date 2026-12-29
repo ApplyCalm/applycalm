@@ -17,6 +17,7 @@ import {
   takeNow,
   undoNow,
 } from "../../../src/renderer/workspace/stash-box.ts";
+import { counted } from "../../held.ts";
 
 const ID = "0b0c6a52-5b1e-4d0e-9a51-2f0a3f1f7c11";
 const held = (...texts: readonly string[]): Stash =>
@@ -390,4 +391,23 @@ void test("what a step says goes after some seconds, and the list stays", async 
   fade("stash-14");
   assert.deepEqual([stashes.get("stash-14").said, offered("stash-14")], [undefined, []]);
   assert.deepEqual(now("stash-14").list, ["Lead with the maps.", "Old."]);
+});
+
+void test("a list that was read keeps nothing of the read, nor of why one failed", async () => {
+  const { calls } = callsOver([]);
+  // Why a read failed, which its own caller alone needs.
+  const reasons = counted();
+  const stashedMessages = () => {
+    const reason = new Error("lost");
+    reasons.add(reason);
+    return Promise.reject(reason);
+  };
+  const lost = { ...calls, stashedMessages };
+  const reads = async () => {
+    for (let at = 30; at < 38; at += 1) await assert.rejects(readNow(`stash-${at}`, lost));
+  };
+  await reads();
+  assert.equal(reasons.made(), 8);
+  assert.equal(await reasons.held(0), 0);
+  assert.equal(now("stash-30").problem, "read");
 });

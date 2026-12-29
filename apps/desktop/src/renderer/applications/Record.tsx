@@ -259,8 +259,9 @@ function Job({ kept }: { readonly kept: Kept }) {
   return (
     <Section title={t("record.job")}>
       <div lang={kept.job.language} className="flex flex-col gap-2">
-        {kept.job.text.map((paragraph) => (
-          <ContentText key={paragraph} className="text-body">
+        {kept.job.text.map((paragraph, at) => (
+          // A posting may say one line twice, so its place keeps each key apart.
+          <ContentText key={`${at} ${paragraph}`} className="text-body">
             {paragraph}
           </ContentText>
         ))}
@@ -284,8 +285,9 @@ function Activity({ kept }: { readonly kept: Kept }) {
   return (
     <Section title={t("record.activity")}>
       <ol className="flex flex-col gap-1 text-small">
-        {lines.map((line) => (
-          <li key={line.at.getTime()} className="flex gap-3">
+        {lines.map((line, at) => (
+          // Two moves can have one time.
+          <li key={`${at} ${line.at.getTime()}`} className="flex gap-3">
             <span className="w-16 shrink-0 text-ink-muted tabular-nums">
               {dayMonth(line.at, locale)}
             </span>

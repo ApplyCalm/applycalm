@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import type { CvFileRow } from "../../src/shared/import.ts";
+import { counted } from "../held.ts";
 import { BYTES, FILE, LIMIT, SAVE, finds, importOn, reviewIn } from "./kept-import.ts";
 
 const LATE = "late.pdf";
@@ -153,4 +155,22 @@ void test("the page open as a Save ends hears what it kept, whichever pressed", 
     assert.ok(phase.kind === "review" ? phase.id === review : saved?.during);
   assert.deepEqual(result, { kind: "saved", cvs: [1], leftOut: [], application: 7 });
   assert.deepEqual((await kept.open(null)).saved, { review, during: false, result });
+});
+
+void test("an import keeps nothing of the edits of its files that are over", LIMIT, async () => {
+  const { kept } = importOn(finds);
+  // What an edit answers with, which the import has no use for once it is over.
+  const answers = counted();
+  const edits = async () => {
+    for (let at = 0; at < 8; at += 1)
+      await kept.change(() => {
+        const rows: readonly CvFileRow[] = [];
+        answers.add(rows);
+        return rows;
+      });
+  };
+  await edits();
+  assert.equal(answers.made(), 8);
+  assert.equal(await answers.held(0), 0);
+  assert.equal((await kept.open(null)).opening, false);
 });

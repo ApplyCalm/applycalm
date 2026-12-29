@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { TabName, TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { findTabs, type ListTab } from "../../src/main/find-tabs.ts";
+import { counted } from "../held.ts";
 
 const LIST = "https://jobs.example.com/search?q=maps";
 const OFF = { title: "", canGoBack: false, canGoForward: false, loading: false } as const;
@@ -79,14 +80,20 @@ const changedIn = (names: readonly TabName[], id: number | undefined, change: Pa
 
 /** The person's presses. One that came before a watch of its tab began is lost. */
 function presses() {
-  const hears: ((id: number) => void)[] = [];
+  /** What hears of a press, by the watch it belongs to, and the tab of that watch. */
+  const hears = new Map<object, { readonly id: number; readonly heard: (id: number) => void }>();
+  const watches = counted();
   return {
-    press: (id: number) => hears.forEach((heard) => heard(id)),
+    press: (id: number) => hears.forEach(({ heard }) => heard(id)),
     uses: ({ id }: { readonly id: number }) => {
       let why: "taken" | undefined;
-      hears.push((pressed) => (why = pressed === id ? "taken" : why));
-      return { why: () => why, end: () => undefined };
+      const watch = { why: () => why, end: () => void hears.delete(watch) };
+      watches.add(watch);
+      hears.set(watch, { id, heard: (pressed) => (why = pressed === id ? "taken" : why) });
+      return watch;
     },
+    watched: () => [...hears.values()].map(({ id }) => id),
+    watches,
   };
 }
 
@@ -103,66 +110,105 @@ function closedIn(names: readonly TabName[], id: number, onShow: number) {
   ] as const;
 }
 
-/** The tabs of no application, which open a page in a tab after the others as the engine does. */
-function strip(addresses: readonly string[], onShow: number, opens = true) {
+/** The set of tabs of each browser profile, which has the pages of `addresses` at first. */
+function tabSets(addresses: readonly string[], onShow: number, opens: boolean) {
   const states = new Map<ListTab, TabState>();
-  const names = addresses.map((address, at) => ({ id: at + 1, address, title: "", visit: 1 }));
-  const shows = (now: readonly TabName[], shown: number) =>
-    states.set(tab, { ...OFF, address: "", look: "system", shown, tabs: now });
-  const now = () => states.get(tab)?.tabs ?? [];
-  const onShowNow = () => states.get(tab)?.shown ?? 0;
+  const sets = new Map<string, ListTab>();
   let last = 49;
   const cues: { opening?: (() => void) | undefined } = {};
   /** The addresses loaded in tabs that were there, by the id of each. */
   const loads: [number | undefined, string][] = [];
-  const tab: ListTab = {
-    profile: "work",
-    page: { id: 1 },
-    open: async (url) => {
-      const { id } = now()[onShowNow()] ?? {};
-      loads.push([id, url.href]);
-      // Its site leads on to an address of its own.
-      shows(changedIn(now(), id, { address: `${url.href}?all` }), onShowNow());
-    },
-    openSource: async (url) => {
-      if (opens) {
-        last += 1;
-        const made = { id: last, address: `${url.href}?all`, title: "Openings", visit: 1 };
-        shows([...now(), made], now().length);
-        // The look of the app can keep a new page waiting before it loads.
-        queueMicrotask(() => cues.opening?.());
-        await new Promise(setImmediate);
-      }
-      return opens;
-    },
-    show: (at) => void shows([...now()], at),
-    close: async (id) => void shows(...closedIn(now(), id, onShowNow())),
+  const namesIn = (tab: ListTab) => states.get(tab)?.tabs ?? [];
+  const onShowIn = (tab: ListTab) => states.get(tab)?.shown ?? 0;
+  const shows = (tab: ListTab, now: readonly TabName[], shown: number) =>
+    states.set(tab, { ...OFF, address: "", look: "system", shown, tabs: now });
+  const tabOf = (profile: string): ListTab => {
+    const from = sets.size * 10;
+    const tab: ListTab = {
+      profile,
+      page: { id: from + 1 },
+      open: async (url) => {
+        const { id } = namesIn(tab)[onShowIn(tab)] ?? {};
+        loads.push([id, url.href]);
+        // Its site leads on to an address of its own.
+        shows(tab, changedIn(namesIn(tab), id, { address: `${url.href}?all` }), onShowIn(tab));
+      },
+      openSource: async (url) => {
+        if (opens) {
+          last += 1;
+          const made = { id: last, address: `${url.href}?all`, title: "Openings", visit: 1 };
+          shows(tab, [...namesIn(tab), made], namesIn(tab).length);
+          // The look of the app can keep a new page waiting before it loads.
+          queueMicrotask(() => cues.opening?.());
+          await new Promise(setImmediate);
+        }
+        return opens;
+      },
+      show: (at) => void shows(tab, [...namesIn(tab)], at),
+      close: async (id) => void shows(tab, ...closedIn(namesIn(tab), id, onShowIn(tab))),
+    };
+    const names = addresses.map((address, at) => ({
+      id: from + at + 1,
+      address,
+      title: "",
+      visit: 1,
+    }));
+    shows(tab, names, onShow);
+    sets.set(profile, tab);
+    return tab;
   };
-  shows(names, onShow);
-  const { press, uses } = presses();
+  const of = (profile: string) => sets.get(profile) ?? tabOf(profile);
+  return { states, sets, of, cues, loads, namesIn, onShowIn, shows };
+}
+
+/**
+ * The tabs of no application, which open a page in a tab after the others as the engine does. A
+ * browser profile has its own.
+ */
+function strip(addresses: readonly string[], onShow: number, opens = true) {
+  const { states, sets, of, cues, loads, namesIn, onShowIn, shows } = tabSets(
+    addresses,
+    onShow,
+    opens,
+  );
+  let picked = "work";
+  const work = of("work");
+  const { press, uses, watched, watches } = presses();
   const tabs = findTabs({
-    tabs: { made: () => undefined, persons: () => tab },
+    tabs: { made: () => undefined, persons: () => of(picked) },
     now: () => undefined,
     onFirst: () => false,
     follow: () => undefined,
     states,
     personDrives: () => true,
-    pageOf: (id) => ({ id, getURL: () => now().find((one) => one.id === id)?.address ?? "" }),
-    profiles: { of: () => "work", give: async () => async () => undefined },
+    pageOf: (id) => {
+      const name = [...sets.values()].flatMap(namesIn).find((one) => one.id === id);
+      return name && { id, getURL: () => name.address };
+    },
+    profiles: {
+      of: () => picked,
+      give: async (_application, profile) => {
+        picked = profile;
+        return async () => undefined;
+      },
+    },
     uses,
   });
-  const shown = () => now()[onShowNow()]?.id;
   /** The engine tells that the page of the tab `id` could not even begin to load. */
-  const fails = (id: number) => shows(changedIn(now(), id, { failed: true }), onShowNow());
+  const fails = (id: number) =>
+    shows(work, changedIn(namesIn(work), id, { failed: true }), onShowIn(work));
   return {
     tabs,
-    shown,
+    shown: () => namesIn(work)[onShowIn(work)]?.id,
     press,
     cues,
     loads,
     fails,
-    show: tab.show,
-    ids: () => now().map(({ id }) => id),
+    show: work.show,
+    close: work.close,
+    watched,
+    watches,
+    ids: (profile = "work") => namesIn(of(profile)).map(({ id }) => id),
   };
 }
 
@@ -223,6 +269,56 @@ void test("a list that opens in an empty tab on show is in that one", async () =
   const { tabs, loads } = strip(["", ""], 1);
   const opened = await tabs.openList(NEXT, "work", "on show");
   assert.deepEqual([opened?.page.id, loads], [2, [[2, NEXT]]]);
+});
+
+void test("a tab that is gone is watched no longer, whoever closed it", async () => {
+  const { tabs, ids, close, watched } = strip([LIST], 0);
+  const opened = await tabs.openList(NEXT, "work", { after: 1 });
+  assert.deepEqual(watched(), [50]);
+  await opened?.closes();
+  assert.deepEqual([ids(), watched()], [[1], []]);
+  await tabs.openList(NEXT, "work", { after: 1 });
+  await close(51);
+  await tabs.openList(`${NEXT}/maps`, "work", { after: 1 });
+  assert.deepEqual([ids(), watched()], [[1, 52], [52]]);
+  // One a new list takes the place of is gone as well.
+  await tabs.openList(`${NEXT}/maps`, "work", "on show");
+  assert.deepEqual([ids(), watched()], [[1, 53], [53]]);
+});
+
+/** Tabs of which a look closed one and the person another, with a third still open. */
+async function withTwoClosed() {
+  const { tabs, close, ids, watches } = strip([LIST], 0);
+  await (await tabs.openList(NEXT, "work", { after: 1 }))?.closes();
+  await tabs.openList(NEXT, "work", { after: 1 });
+  await close(51);
+  await tabs.openList(NEXT, "work", { after: 1 });
+  assert.deepEqual(ids(), [1, 52]);
+  return { tabs, watches };
+}
+
+void test("nothing holds the watches of a tab that is gone", async () => {
+  const { tabs, watches } = await withTwoClosed();
+  // The open tab has two: one from while it opened, and one from then on.
+  assert.equal(watches.made(), 6);
+  assert.equal(await watches.held(2), 2);
+  assert.equal(tabs.onShow(), undefined);
+});
+
+void test("looks in two browser profiles by turns keep to one tab in each", async () => {
+  const { tabs, ids, press } = strip([LIST], 0);
+  await tabs.openList(NEXT, "home", "on show");
+  for (const profile of ["work", "home", "work", "home", "work"])
+    await tabs.openList(NEXT, profile, "on show");
+  assert.deepEqual(
+    [ids("work"), ids("home")].map(({ length }) => length),
+    [2, 2],
+  );
+  const later = await tabs.openList(NEXT, "home", "on show");
+  await tabs.openList(NEXT, "work", "on show");
+  // A press in the tab of one is heard after the other opened a list.
+  press(later?.page.id ?? 0);
+  assert.equal(later?.left(), "taken");
 });
 
 void test("a list the person opened by themselves never loads anew in their tab", async () => {

@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { Effect, type Fiber } from "effect";
+import { Effect, Fiber } from "effect";
 import type { Driven } from "../../src/main/job-tools.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
+import { counted } from "../held.ts";
 import { agentHas, agentTakes } from "../../src/main/tab-driver.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
@@ -45,5 +46,50 @@ void test("a turn's agent has its own application's tabs, from its task on, unti
   } finally {
     turn.interruptUnsafe();
     for (const id of [first, ofOther, ofWorking, ofNone, own]) tabOwners.forget(id);
+  }
+});
+
+void test("nothing is kept of a turn that is over, and the next one of its application has the tab", async () => {
+  const runs = noRuns();
+  const takes = (turn: Turn) => {
+    runs.working.set(3, turn);
+    agentTakes(runs, 3);
+  };
+  const [first, tab] = [Promise.withResolvers<string>(), 906];
+  tabOwners.bindPrimary(tab, 3);
+  const reasons = counted();
+  const over = async () => {
+    for (const application of [4, 5, 6]) {
+      const ends = Promise.withResolvers<void>();
+      const fails = Effect.andThen(
+        Effect.promise(() => ends.promise),
+        Effect.suspend(() => {
+          const reason = new Error("lost");
+          reasons.add(reason);
+          return Effect.fail(reason);
+        }),
+      );
+      const turn: Turn = Effect.runFork(fails);
+      const own = { ...runs, working: new Map([[application, turn]]) };
+      agentTakes(own, application);
+      ends.resolve();
+      await Effect.runPromise(Fiber.await(turn));
+    }
+  };
+  await over();
+  assert.equal(reasons.made(), 3);
+  assert.equal(await reasons.held(0), 0);
+  // The end of a turn lets go of its own hold alone.
+  const before = Effect.runFork(Effect.promise(() => first.promise));
+  takes(before);
+  const next = Effect.runFork(Effect.never);
+  takes(next);
+  try {
+    first.resolve("over");
+    await Effect.runPromise(Fiber.join(before));
+    assert.equal(agentHas(tab), true);
+  } finally {
+    next.interruptUnsafe();
+    tabOwners.forget(tab);
   }
 });
