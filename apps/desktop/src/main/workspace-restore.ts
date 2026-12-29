@@ -131,7 +131,10 @@ function ownSentIn(database: DatabaseSync): string[] {
   );
 }
 
-/** Every path in the workspace that the database names: each application's folder and each file. */
+/** One name for all that a Mac or Windows takes for the same folder. */
+const asOneFolder = (path: string) => path.normalize("NFC").toLowerCase();
+
+/** Every file in the workspace that the database names, with the job.md of each application's folder. */
 function pathsIn(database: DatabaseSync): string[] {
   const read = (query: string) => readPaths(database.prepare(query).all()).map(({ path }) => path);
   const [folders, attached, originals] = [read(FOLDERS), read(ATTACHED), read(ORIGINALS)];
@@ -139,12 +142,14 @@ function pathsIn(database: DatabaseSync): string[] {
   if (
     !folders.every((path) => OWN_FOLDER.test(path)) ||
     !attached.every((path) => OWN_FILE.test(path)) ||
-    !originals.every((path) => OWN_CV.test(path))
+    !originals.every((path) => OWN_CV.test(path)) ||
+    new Set(folders.map(asOneFolder)).size !== folders.length
   )
     throw new BackupRefused("damaged");
   const saved = read(APPROVED).flatMap((folder) => [join(folder, SAVED), join(folder, SAVED_PDF)]);
   const word = read(WORD_HELD).map((folder) => join(folder, MADE_DOCX));
-  const all = [...folders, ...attached, ...originals, ...saved, ...ownSentIn(database), ...word];
+  const jobs = folders.map((folder) => join(folder, "job.md"));
+  const all = [...jobs, ...attached, ...originals, ...saved, ...ownSentIn(database), ...word];
   return [...new Set(all)];
 }
 
@@ -248,6 +253,12 @@ async function opens(data: string, folder: string): Promise<string[]> {
     // A phone in the copy may be one the person removed since, so each pairs again.
     await inDatabaseOf(folder, Effect.all([endWorkingRuns, waitForContinue, forgetPhones]));
     await inDatabaseOf(folder, listApplications);
+    // Windows writes its own separator into the paths, and every system reads the other one.
+    onDatabase(folder, (database) =>
+      database.exec(
+        "UPDATE applications SET workspace_dir = replace(workspace_dir, char(92), '/')",
+      ),
+    );
     return onDatabase(folder, pathsIn);
   } catch (error) {
     throw asRefusal(error);

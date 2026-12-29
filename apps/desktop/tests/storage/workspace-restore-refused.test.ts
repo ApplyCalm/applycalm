@@ -13,6 +13,7 @@ import {
 import { join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { test } from "node:test";
+import { applicationFolder } from "@applycalm/core/applications";
 import { keepOriginal, listOriginals, withOriginals } from "@applycalm/core/cv-originals";
 import { addCv } from "@applycalm/core/cvs";
 import { append, startRun } from "@applycalm/core/runs";
@@ -270,6 +271,21 @@ void test("a copy with a file missing says how many, and one with a link is not 
   assert.equal((await links(openWorkspace(folder))).length, 2);
 });
 
+void test("a job whose posting is gone from its folder counts as one missing file", async () => {
+  const { data, copy, dir } = await exported();
+  rmSync(join(copy, dir, "job.md"));
+  assert.equal((await readBackup(data, copy)).missing, 1);
+});
+
+void test("a copy made on Windows finds each application's folder on another system", async () => {
+  const { data, folder, copy, dir } = await exported();
+  inDatabase(copy, `UPDATE applications SET workspace_dir = '${dir.replaceAll("/", "\\")}'`);
+  assert.equal((await readBackup(data, copy)).missing, 0);
+  await stageBackup(data, copy, TIME);
+  await workspaceFolder(data);
+  assert.equal(await openWorkspace(folder)(applicationFolder(1)), dir.replaceAll("\\", "/"));
+});
+
 void test("a copy of an earlier build's workspace opens with this build's migrations run", async () => {
   const { data, folder, copy } = await exported();
   inDatabase(
@@ -327,4 +343,32 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
   const restored = openWorkspace(folder);
   assert.deepEqual(await links(restored), ["https://jobs.example.com/first"]);
   assert.deepEqual(await restored(listSearches), []);
+});
+
+void test("a copy in which two applications share one folder is refused", async () => {
+  const { data, copy } = await exported();
+  inDatabase(
+    copy,
+    `UPDATE applications SET workspace_dir = replace(workspace_dir, '/', char(92));
+     INSERT INTO applications (source_url, status, workspace_dir, created_at, updated_at)
+     SELECT source_url || '/2', status, replace(workspace_dir, char(92), '/'), created_at, updated_at
+     FROM applications`,
+  );
+  assert.equal(await refusal(data, copy), "damaged");
+});
+
+void test("two names that a Mac or Windows reads as one folder are refused too", async () => {
+  for (const [one, other] of [
+    ["applications/orchard", "applications/Orchard"],
+    ["applications/caf\u00E9", "applications/cafe\u0301"],
+  ]) {
+    const { data, copy } = await exported();
+    inDatabase(
+      copy,
+      `UPDATE applications SET workspace_dir = '${one}';
+       INSERT INTO applications (source_url, status, workspace_dir, created_at, updated_at)
+       SELECT source_url || '/2', status, '${other}', created_at, updated_at FROM applications`,
+    );
+    assert.equal(await refusal(data, copy), "damaged", other);
+  }
 });

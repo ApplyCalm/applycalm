@@ -3,17 +3,17 @@ import { rm } from "node:fs/promises";
 import { emptyPage } from "@applycalm/browser-engine/first-page";
 import { ownPage } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { deletedIn, deleteApplication, ownAddresses, wipeDeleted } from "@applycalm/core/delete";
+import { deletedIn, ownAddresses, wipeDeleted } from "@applycalm/core/delete";
 import { familyOf } from "@applycalm/core/fork-hold";
 import { type BrowserWindow, type WebContents, webContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
-import { removeWithFiles } from "./cv-own-file.ts";
 import { downloadingIn } from "./downloads.ts";
 import { fileWriters } from "./file-writers.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
+import { eraseJob } from "./job-erase.ts";
 import type { JobRuns } from "./job-run.ts";
 import { markDrafts } from "./job-stash.ts";
 import type { Workspace } from "./workspace.ts";
@@ -67,12 +67,10 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
       await runs.remove(id, async () => {
         own = await workspace(ownAddresses(id));
         family = (await workspace(familyOf(id))).map((member) => member.id);
-        await fileWriters.erase(id, () =>
-          held.betweenNotes(async () => {
-            // A CV the person removed before goes with the last application that used it.
-            const deleting = () => workspace(deleteApplication(folder, id, aside));
-            naming = await removeWithFiles({ workspace, folder }, deleting, failed);
-          }),
+        naming = await eraseJob(
+          { workspace, folder, writers: fileWriters, held, failed },
+          id,
+          aside,
         );
       });
       // The page reads its drafts again as it hears of the delete, so they are marked by then.

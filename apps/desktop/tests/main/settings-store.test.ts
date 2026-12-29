@@ -65,6 +65,25 @@ void test("a file the app cannot read is set aside, and the app starts from the 
   }
 });
 
+void test("a file set aside before stays when another one cannot be read", async () => {
+  const file = freshFile();
+  const asides = [];
+  for (const text of ["first", "second", "third"]) {
+    writeFileSync(file, text);
+    asides.push((await readSettings(file, ["en"])).setAside ?? "");
+  }
+  assert.deepEqual(
+    asides,
+    [".damaged.json", ".damaged-2.json", ".damaged-3.json"].map((end) =>
+      file.replace(/\.json$/, end),
+    ),
+  );
+  assert.deepEqual(
+    asides.map((aside) => readFileSync(aside, "utf8")),
+    ["first", "second", "third"],
+  );
+});
+
 void test("two changes made at once both reach the file", async () => {
   const file = freshFile();
   const keeper = settingsKeeper(file, { language: "en", appearance: "system" });

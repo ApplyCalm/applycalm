@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   renameSync,
   truncateSync,
@@ -17,7 +16,6 @@ import { addCv } from "@applycalm/core/cvs";
 import { deleteApplication } from "@applycalm/core/delete";
 import { saveProfile } from "@applycalm/core/profile";
 import { removeCv } from "@applycalm/core/remove-cv";
-import { DATABASE_FILE } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { createInstance } from "i18next";
@@ -32,9 +30,10 @@ import { heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
 import { withRecordingsStill } from "../../src/main/recording-files.ts";
 import { exportMarked } from "../../src/main/workspace-export.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
 import { CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
 import { tempFolder } from "../temp-folder.ts";
+import { exportedAround, longEnough } from "./export-setup.ts";
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test files.
 const fixture = (name: string) =>
@@ -169,46 +168,14 @@ void test("a start removes the file of a CV whose removal the app closed on", as
   assert.equal(existsSync(join(folder, "cvs", String(cv))), false);
 });
 
-/** Waits until `done` says so, far longer than a step takes that nothing holds back. */
-async function longEnough(workspace: Workspace, folder: string, done: () => boolean) {
-  for (let round = 0; round < 500 && !done(); round += 1) await workspace(listOriginals(folder));
-}
-
-/** Exports the workspace, and starts `change` just before or after the copy of its database. */
-async function exportedAround(
-  { workspace, folder }: { readonly workspace: Workspace; readonly folder: string },
-  when: "before" | "after",
-  change: () => Promise<unknown>,
-) {
-  const places = join(folder, "..", "copies");
-  mkdirSync(places);
-  let changing: Promise<unknown> | undefined;
-  const begin = async (moment: "before" | "after") => {
-    const [copy] = readdirSync(places);
-    if (changing !== undefined || copy === undefined || moment !== when) return;
-    if (existsSync(join(places, copy, DATABASE_FILE)) !== (when === "after")) return;
-    let over = false;
-    changing = change().then(() => void (over = true));
-    await longEnough(workspace, folder, () => over);
-  };
-  const watched: Workspace = async (effect) => {
-    await begin("before");
-    const done = await workspace(effect);
-    await begin("after");
-    return done;
-  };
-  const copy = await exportMarked({ workspace: watched, folder, failed: assert.ifError }, places);
-  assert.ok(changing, "the change started during the export");
-  await changing;
-  return { copy, rows: await openWorkspace(copy)(listOriginals(copy)) };
-}
+const originalsIn = (copy: string) => openWorkspace(copy)(listOriginals(copy));
 
 void test("an export that began before a CV was removed holds its file, and the file goes after", async () => {
   const { workspace, folder, cv, given } = await withCv();
   const at = { workspace, folder };
   await attachOwnFile(at, cv, given("rana.pdf", readFileSync(fixture("cv.pdf"))));
-  const { rows } = await exportedAround(at, "after", () => removeCvAndFile(at, cv, assert.ifError));
-  assert.equal(rows.get(cv)?.name, "rana.pdf");
+  const copy = await exportedAround(at, "after", () => removeCvAndFile(at, cv, assert.ifError));
+  assert.equal((await originalsIn(copy)).get(cv)?.name, "rana.pdf");
   assert.equal(existsSync(join(folder, "cvs", String(cv))), false);
 });
 
@@ -217,8 +184,8 @@ void test("an export that began before a CV got another file holds the one of be
   const at = { workspace, folder };
   await attachOwnFile(at, cv, given("rana.pdf", readFileSync(fixture("cv.pdf"))));
   const next = given("next.pdf", readFileSync(fixture("blank.pdf")));
-  const { rows } = await exportedAround(at, "after", () => attachOwnFile(at, cv, next));
-  assert.equal(rows.get(cv)?.name, "rana.pdf");
+  const copy = await exportedAround(at, "after", () => attachOwnFile(at, cv, next));
+  assert.equal((await originalsIn(copy)).get(cv)?.name, "rana.pdf");
   assert.equal((await row())?.original?.name, "next.pdf");
 });
 
@@ -233,7 +200,7 @@ void test("a CV removed as an export begins is in its copy with its file, or not
   const at = { workspace, folder };
   await attachOwnFile(at, cv, given("rana.pdf", readFileSync(fixture("cv.pdf"))));
   const removing = () => removeCvAndFile(at, cv, assert.ifError);
-  const { copy } = await exportedAround(at, "before", removing);
+  const copy = await exportedAround(at, "before", removing);
   const { named, held } = await inCopy(copy, cv);
   assert.equal(held, named);
   assert.equal(existsSync(join(folder, "cvs", String(cv))), false);
@@ -261,7 +228,7 @@ void test("so is a removed CV that goes with the last application that used it",
   await removeCvAndFile(at, cv, assert.ifError);
   assert.equal(existsSync(join(folder, "cvs", String(cv))), true);
   const deleting = () => workspace(deleteApplication(folder, id, join(folder, "aside")));
-  const { copy } = await exportedAround(at, "before", () =>
+  const copy = await exportedAround(at, "before", () =>
     removeWithFiles(at, deleting, assert.ifError),
   );
   const { named, held } = await inCopy(copy, cv);

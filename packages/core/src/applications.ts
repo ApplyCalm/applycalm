@@ -214,14 +214,23 @@ const folderName = (createdAt: string, job: JobRecord) =>
 const taken = (cause: unknown) =>
   cause instanceof Error && "code" in cause && cause.code === "EEXIST";
 
-/** Makes the application's own folder in the workspace, and gives its path in the workspace. */
-function makeFolder(workspace: string, name: string, id: number): string {
+/** A path as every system can hold it, as one from Windows has its own separator until a restore. */
+const slashed = (path: string) => path.replaceAll("\\", "/");
+
+/**
+ * Makes the application's own folder in the workspace, and gives its path in the workspace. Two
+ * applications for one job on one day each keep one of their own, also when that of one `held` is
+ * gone. The name with the number can be taken too, by a job whose title ends in it.
+ */
+function makeFolder(
+  workspace: string,
+  first: string,
+  { id, held }: { readonly id: number; readonly held: ReadonlySet<string> },
+): string {
   mkdirSync(join(workspace, "applications"), { recursive: true });
-  const first = join("applications", name);
-  // Two applications for one job on one day each keep a folder of their own. The name with the
-  // number can be taken too, by a job whose title ends in it.
   for (let nth = 0; ; nth += 1) {
     const dir = [first, ...(nth > 0 ? [id] : []), ...(nth > 1 ? [nth] : [])].join("-");
+    if (held.has(slashed(dir))) continue;
     try {
       mkdirSync(join(workspace, dir));
       return dir;
@@ -270,9 +279,14 @@ const keepJob = (sql: SqlClient.SqlClient, workspace: string, id: number, job: J
     const { workspaceDir, createdAt, chosen } = found.value;
     // The files are written without a turn of the event loop, so the transaction holds the
     // store for none.
+    const first = join("applications", folderName(createdAt, job));
+    const others = yield* sql<{ readonly dir: string }>`
+      SELECT replace(workspace_dir, char(92), '/') AS dir FROM applications
+      WHERE instr(replace(workspace_dir, char(92), '/'), ${slashed(first)}) = 1
+    `;
+    const held = new Set(others.map((other) => other.dir));
     const dir =
-      workspaceDir ??
-      (yield* Effect.sync(() => makeFolder(workspace, folderName(createdAt, job), id)));
+      workspaceDir ?? (yield* Effect.sync(() => makeFolder(workspace, first, { id, held })));
     const file = join(workspace, dir, "job.md");
     const staged = `${file}.new`;
     const columns = {

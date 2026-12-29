@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile, rename } from "node:fs/promises";
 import { writePrivateFile } from "@applycalm/core/private-file";
 import {
@@ -49,6 +50,14 @@ export async function peekSettings(
   return typeof saved === "string" ? firstSettings(systemLanguages) : saved;
 }
 
+/** Where a damaged `file` goes: a name of its own, as one set aside before may be all the person has. */
+function freeAside(file: string): string {
+  const named = (end: string) => file.replace(/\.json$/, `.damaged${end}.json`);
+  let [aside, next] = [named(""), 2];
+  for (; existsSync(aside); next += 1) aside = named(`-${next}`);
+  return aside;
+}
+
 /**
  * The saved settings. Before the first save, the language follows the system and the appearance
  * follows the system's. A file the app cannot read is renamed, kept for the person, and the app
@@ -62,7 +71,7 @@ export async function readSettings(
   if (typeof saved !== "string") return { settings: saved };
   const settings = firstSettings(systemLanguages);
   if (saved === "missing") return { settings };
-  const setAside = file.replace(/\.json$/, ".damaged.json");
+  const setAside = freeAside(file);
   await rename(file, setAside);
   return { settings, setAside };
 }

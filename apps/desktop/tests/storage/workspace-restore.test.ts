@@ -13,7 +13,7 @@ import fs, {
   writeFileSync,
 } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { findPhone, listPhones, pairPhone, removePhone } from "@applycalm/core/paired-devices";
@@ -88,6 +88,80 @@ void test("a restore brings the exported workspace back, and keeps the present o
     "https://jobs.example.com/since",
   ]);
   assert.deepEqual(readdirSync(data).toSorted(), ["workspace", `workspace-before-restore-${TIME}`]);
+});
+
+async function fullDisk(target: string) {
+  writeFileSync(target, "half of a database");
+  await Promise.reject(new Error("The disk is full"));
+}
+
+void test("an export that fails leaves no folder that looks like a backup", async () => {
+  const { folder } = await exported();
+  const place = mkdtempSync(join(root, "place-"));
+  await assert.rejects(exportWorkspace(folder, place, { backupDb: fullDisk }), /The disk is full/);
+  assert.deepEqual(readdirSync(place), []);
+});
+
+void test("an export has a backup's name only once it is whole", async () => {
+  const { folder, workspace } = await exported();
+  const place = mkdtempSync(join(root, "place-"));
+  const during: string[] = [];
+  const copy = await exportWorkspace(folder, place, {
+    backupDb: async (target) => {
+      during.push(...readdirSync(place));
+      await workspace(backupDatabase(target));
+    },
+  });
+  assert.deepEqual(
+    during.map((name) => name.startsWith("applycalm-workspace-")),
+    [false],
+  );
+  assert.deepEqual(readdirSync(place), [basename(copy)]);
+  assert.match(basename(copy), /^applycalm-workspace-\d{8}-\d{6}-\w{6}$/);
+});
+
+/** Lets no folder be removed, as while another program holds it. */
+function held() {
+  const { rm } = fs.promises;
+  fs.promises.rm = () => Promise.reject(new Error("Another program holds it"));
+  return () => void (fs.promises.rm = rm);
+}
+
+void test("an export that fails and cannot be removed says both", async () => {
+  const { folder } = await exported();
+  const place = mkdtempSync(join(root, "place-"));
+  await patched(held, () =>
+    assert.rejects(exportWorkspace(folder, place, { backupDb: fullDisk }), (error) => {
+      assert.ok(error instanceof AggregateError);
+      const [first, second] = error.errors.map(String);
+      assert.match(first ?? "", /The disk is full/);
+      assert.match(second ?? "", /Another program holds it/);
+      assert.equal(error.cause, error.errors[0]);
+      return true;
+    }),
+  );
+});
+
+void test("an export waits for a program that holds its folder a moment", async () => {
+  const { folder } = await exported();
+  const place = mkdtempSync(join(root, "place-"));
+  for (const code of ["EBUSY", "EPERM", "EACCES"]) {
+    let tries = 0;
+    const heldAtFirst = () => {
+      const { rename } = fs.promises;
+      fs.promises.rename = (from, to) => {
+        tries += 1;
+        const busy = Object.assign(new Error(code), { code });
+        return tries < 3 ? Promise.reject(busy) : rename(from, to);
+      };
+      return () => void (fs.promises.rename = rename);
+    };
+    await patched(heldAtFirst, async () => {
+      const copy = await exportWorkspace(folder, place);
+      assert.ok(existsSync(join(copy, DATABASE_FILE)), code);
+    });
+    assert.equal(tries, 3);
+  }
 });
 
 void test("a restore brings the searches back, each with its applications", async () => {
