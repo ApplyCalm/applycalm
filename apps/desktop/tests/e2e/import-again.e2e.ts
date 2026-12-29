@@ -1,8 +1,8 @@
 // Every way to go on from a CV import that went wrong (ARCHITECTURE §7, step 1): other files after
 // the app itself failed, a run that found nothing, a Stop, a field Save cannot take, a second review
 // from the same files, a Save that failed, Try again when the page could not read the import, and
-// the file no CV was made from, named before and after Save. The AI is the
-// scripted stand-in, which calls no provider.
+// the file no CV was made from, named before and after Save. A file that ends a job before its start
+// waits for the person's word. The AI is the scripted stand-in, which calls no provider.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts import-again
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -219,6 +219,55 @@ for (const [language, appearance] of [
         const added = await note.innerText();
         assert.ok(added.includes("Shop") && added.includes(SCAN), added);
         assert.equal(await status(page), null);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language} and ${appearance}, a job a file ends before its start waits for its end`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const folder = freshFolder(`import-again-end-${language}`);
+      const { cvs, entries } = PROPOSE.arguments;
+      const early = entries.map((entry) => ({ ...entry, startDate: "2021", endDate: "2019" }));
+      const calls = [{ ...PROPOSE, arguments: { cvs, entries: early } }];
+      writeFileSync(fakeHarnessFile(folder), JSON.stringify({ turns: [{ calls }] }));
+      const app = await startApp(folder, { language, appearance });
+      const { page } = app;
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await comeBack(page, say);
+        await read(page, say);
+        await found(page, say);
+        await button(page, say("import.save")).click();
+        const asked = page.locator("[data-part=end-asked]");
+        // Until they answer, the job's heading gives its start alone, and no "to now".
+        const start = new Intl.NumberFormat(language, { useGrouping: false }).format(2021);
+        await shown(page.getByRole("heading", { level: 3 }).getByText(start, { exact: true }));
+        await shown(asked.getByText(say("import.given.endNeeded")), { timeout: STEP_MS });
+        await shown(asked.getByText(say("import.endAskEarly"), { exact: true }));
+        const chosen = asked.getByRole("radio");
+        assert.equal(await chosen.first().evaluate((one) => one === document.activeElement), true);
+        await page.screenshot({ path: join(shots, `${language}-${appearance}-end-asked.png`) });
+
+        await asked.getByRole("radio", { name: say("import.given.endOtherAlone") }).click();
+        await asked.getByLabel(say("import.given.endYear")).fill("2023");
+        await button(page, say("import.save")).click();
+        await shown(page.locator("[data-part=added]"), { timeout: STEP_MS });
+        const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE), { readOnly: true });
+        try {
+          const kept = db.prepare("SELECT start_date, end_date FROM experience_items").all();
+          assert.deepEqual(kept.map(Object.values), [["2021", "2023"]]);
+        } finally {
+          db.close();
+        }
       } finally {
         await app.close();
       }

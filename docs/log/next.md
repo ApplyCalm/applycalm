@@ -1110,3 +1110,8 @@ The numbers from 1164 to 1169 are left for other branches.
 1261. Say in the review that a year is too long when only spaces follow it, name no limit in the note of an entry that is not ticked, and bring the fault of a field in a closed row into view.
 1262. Keep apart the drafts of two questions the agent asks in the same words while a CV is built, and take or refuse aloud a file dropped before the import is read.
 1263. Show the first bullet of an ordinary achievement that equals its title in the review of a built CV, and key `CvToKeep` by more than a file's name.
+1256. Say in the review that a year is too long when only spaces follow it, name no limit in the note of an entry that is not ticked, and bring the fault of a field in a closed row into view.
+1257. Keep apart the drafts of two questions the agent asks in the same words while a CV is built, and take or refuse aloud a file dropped before the import is read.
+1258. Show the first bullet of an ordinary achievement that equals its title in the review of a built CV, and key `CvToKeep` by more than a file's name.
+1259. Let the review of an import correct a job's start as well, where the end is right and the start is wrong. It asks for the end alone.
+1260. Show no year before the start in a job's heading while the person still types the end (`endIn` in `EntryDates.tsx`), and match no profile entry whose saved end is before its start to a longer one of a file.

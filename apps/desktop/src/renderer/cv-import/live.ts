@@ -8,6 +8,7 @@ import {
 } from "../../shared/import.ts";
 import { FIELD, startingFields } from "../../shared/import-fields.ts";
 import {
+  endsAsked,
   endsEarly,
   IMPORT_MAX,
   type ImportReview,
@@ -172,15 +173,6 @@ const entryChecks = (entries: readonly ReviewEntry[], get: Fields): Checked[] =>
     ];
   });
 
-/** The kept entries whose end the person has to give, and a job with an entry kept under it. */
-const endsAsked = (review: ImportReview, keep: readonly ReviewEntry[]): ReviewEntry[] =>
-  review.groups.flatMap(({ entries }) => {
-    const holds = entries.some((entry) => keep.includes(entry));
-    return entries
-      .filter((entry) => entry.askedEnd !== undefined)
-      .filter((entry) => keep.includes(entry) || (entry.type === "role" && holds));
-  });
-
 /** The end the agent gave `entry` where the text writes none, unless it is before the start. */
 export const agentsEnd = (entry: ReviewEntry): string | undefined =>
   entry.askedEnd === undefined || endsEarly(entry, entry.askedEnd) ? undefined : entry.askedEnd;
@@ -212,6 +204,8 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
   const fullName = get(FIELD.fullName).trim();
   const entries = review.groups.flatMap((group) => group.entries);
   const keep = entries.filter((entry) => get(FIELD.keep(entry.id)) === "on");
+  const ids = keep.map((entry) => entry.id);
+  const asked = endsAsked(review, ids);
   const edited = editedIn(review, get, keep);
   const checks: Checked[] = [
     ...cvs.flatMap((cv, at): Checked[] => [
@@ -220,7 +214,7 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
     ]),
     [FIELD.fullName, review.nameMissing ? nameProblem(fullName, IMPORT_MAX.fullName) : undefined],
     ...entryChecks(edited, get),
-    ...endsAsked(review, keep).map((entry) => endCheck(entry, get)),
+    ...asked.map((entry) => endCheck(entry, get)),
   ];
   const problems = checks.flatMap(([field, problem]) =>
     problem === undefined ? [] : [[field, problem] as const],
@@ -234,9 +228,8 @@ export function readSave(review: ImportReview, get: Fields): SaveRead {
     }),
     ...(review.nameMissing ? [["fullName", fullName]] : []),
   ]);
-  const ids = keep.map((entry) => entry.id);
   const edits = editsOf(edited, get);
-  const ends = endsAsked(review, keep).map((entry) => ({ id: entry.id, end: endOf(entry, get) }));
+  const ends = asked.map((entry) => ({ id: entry.id, end: endOf(entry, get) }));
   const more = { ...(edits.length > 0 && { edits }), ...(ends.length > 0 && { ends }) };
   return { input: { cvs, contact, keep: ids, ...more } };
 }

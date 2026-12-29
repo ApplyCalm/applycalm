@@ -101,6 +101,19 @@ void test("a CV the person changed in the review goes out as ApplyCalm's PDF, wi
   assert.deepEqual(await going({ ...INPUT, cvs: [{ ...english, name: "Mine" }] }), { [EN]: true });
 });
 
+void test("a file whose dates the person put right goes out as ApplyCalm's PDF", async () => {
+  const [handoff, zines] = PROPOSAL.entries;
+  assert.ok(handoff && zines);
+  const early = {
+    ...PROPOSAL,
+    entries: [{ ...handoff, startDate: "2020", endDate: "2019" }, zines],
+  };
+  const cvs = INPUT.cvs.map((kept) => ({ ...kept, title: "Web designer" }));
+  assert.deepEqual(await going({ ...INPUT, cvs }), { [EN]: true, [AR]: true });
+  const ends = [{ id: "handoff", end: "2021" }];
+  assert.deepEqual(await going({ ...INPUT, cvs, ends }, early), { [EN]: false, [AR]: true });
+});
+
 void test("a file goes out with no entry the person unticked, also when the CV's own list left it out", async () => {
   const [design] = PROPOSAL.cvs;
   const [english] = INPUT.cvs;

@@ -2,6 +2,7 @@
 // the save both use it, so the save writes nothing the review did not show (ARCHITECTURE §7, step 1).
 import type { StoredEntry } from "@applycalm/core/profile";
 import type { ProposedEntry } from "@applycalm/harness-bridge/tools/import";
+import { endsEarly } from "../shared/import-review.ts";
 
 /** Two names that differ only in case or spacing are one name. */
 export const same = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
@@ -19,10 +20,16 @@ const endOf = (month: string | null) => {
 // An entry with one date keeps it as its end (ARCHITECTURE §6.2), so it starts there too.
 const firstOf = (dates: Dated) => dates.startDate ?? dates.endDate;
 
-function overlap(a: Dated, b: Dated): boolean {
-  const [aFrom, bFrom] = [firstOf(a), firstOf(b)];
-  if (aFrom === null || bFrom === null) return true;
-  return startOf(aFrom) <= endOf(b.endDate) && startOf(bFrom) <= endOf(a.endDate);
+// An end before the start is none: the review asks the person for it.
+const hasNoEnd = ({ startDate, endDate }: Dated) =>
+  endDate === null || endsEarly({ from: startDate }, endDate);
+
+function overlap(held: Dated, found: Dated): boolean {
+  const [heldFrom, foundFrom] = [firstOf(held), firstOf(found)];
+  if (heldFrom === null || foundFrom === null) return true;
+  // Where the file's end is before the start, all it says for certain is when the entry began.
+  const foundEnd = found.endDate !== null && hasNoEnd(found) ? found.startDate : found.endDate;
+  return startOf(heldFrom) <= endOf(foundEnd) && startOf(foundFrom) <= endOf(held.endDate);
 }
 
 /**
@@ -71,7 +78,10 @@ const UNDER_A_JOB: ReadonlySet<string> = new Set(["project", "achievement"]);
 function holds(job: Dated, entry: Dated): boolean {
   const [jobFrom, entryFrom] = [firstOf(job), firstOf(entry)];
   if (jobFrom === null || entryFrom === null) return false;
-  return startOf(jobFrom) <= endOf(entryFrom) && startOf(entryFrom) <= endOf(job.endDate);
+  return (
+    startOf(jobFrom) <= endOf(entryFrom) &&
+    startOf(entryFrom) <= endOf(hasNoEnd(job) ? null : job.endDate)
+  );
 }
 
 // The job that started last. A job with one date starts at it, and a job with no date comes last.
@@ -81,6 +91,13 @@ const startKey = (job: Placing) => {
 };
 const latest = (jobs: readonly Placing[]) =>
   jobs.toSorted((a, b) => startKey(b).localeCompare(startKey(a)))[0];
+
+// Of the jobs that hold an entry, one whose end the review still asks for may have ended before it.
+const holding = (jobs: readonly Placing[], entry: Dated) => {
+  const all = jobs.filter(({ dates }) => holds(dates, entry));
+  const sure = all.filter(({ dates }) => dates.endDate === null || !hasNoEnd(dates));
+  return latest(sure) ?? latest(all) ?? latest(jobs);
+};
 
 /** The job of My profile an entry goes under, by the entry's id, where that is known. */
 export type Under = Readonly<Record<string, number>>;
@@ -114,9 +131,7 @@ function jobsAt(
       continue;
     }
     if (found.type === "role" || heldAs(found, stored) !== undefined) continue;
-    const job = UNDER_A_JOB.has(found.type)
-      ? (latest(jobs.filter((placing) => holds(placing.dates, found))) ?? latest(jobs))
-      : undefined;
+    const job = UNDER_A_JOB.has(found.type) ? holding(jobs, found) : undefined;
     (job?.entries ?? loose).push(found);
   }
   const placed = jobs

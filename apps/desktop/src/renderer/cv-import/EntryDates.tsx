@@ -1,5 +1,6 @@
-// When something the agent found was, with the months that are saved, which only the review of a CV
-// built with the agent shows. An end the person was asked about shows as they answered it.
+// When something the agent found was, with the months that are saved. The review of a CV built with
+// the agent shows it for every entry, and the review of files where it asks the person for an end.
+// An end they were asked about shows as they answered it.
 import { useTranslation } from "react-i18next";
 import type { ReviewEntry, ReviewGroup } from "../../shared/import-review.ts";
 import { monthYear } from "../format.ts";
@@ -32,11 +33,17 @@ function useTime(): (from: string | null, to: End) => string | undefined {
   };
 }
 
+/** The end of the job of `group`, as the person answers where they are asked for it. */
+export const jobEnd = ({ to, entries }: ReviewGroup, fields: Fields): End =>
+  endIn(
+    entries.find(({ type }) => type === "role"),
+    to,
+    fields,
+  );
+
 /** When the job of `group` ran, or undefined when nothing says so. */
-export function useJobTime({ from, to, entries }: ReviewGroup, fields: Fields) {
-  const own = entries.find(({ type }) => type === "role");
-  return useTime()(from, endIn(own, to, fields));
-}
+export const useJobTime = (group: ReviewGroup, fields: Fields) =>
+  useTime()(group.from, jobEnd(group, fields));
 
 /** When a study, a certificate or anything else that is no job was. The CV prints it so. */
 export function EntryDates({
