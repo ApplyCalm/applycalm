@@ -2,7 +2,7 @@
 // server in place of the registries. A switch in General ends the question.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts newer-tool
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -105,6 +105,22 @@ async function reopen(page: Page, say: Say) {
   await openClaude(page);
 }
 
+const WORK = "claude-11111111-1111-4111-8111-111111111111";
+
+/** Looks for the tool while its installer has it away, on the page of another account that runs it. */
+async function awayFor(page: Page, say: Say, program: string) {
+  const real = readlinkSync(program);
+  rmSync(program);
+  await page.getByRole("link", { name: /Work/ }).click();
+  const detail = detailOf(page);
+  await shown(detail.getByRole("heading", { name: /Work/ }));
+  await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+  await shown(detail.getByText(say("settings.providers.status.missing")).first());
+  const install = detail.getByRole("button", { name: say("settings.providers.install") });
+  assert.deepEqual(await install.allInnerTexts(), []);
+  symlinkSync(real, program);
+}
+
 /** Presses Update, which goes on while Settings is closed, and fails on a full disk. */
 async function failsOnce(page: Page, say: Say, file: (name: string) => string, picture: string) {
   const row = updateRow(page);
@@ -192,7 +208,11 @@ void test(
     );
     const site = await registries();
     const cue = { APPLYCALM_JOB_SYSTEMS: site.origin };
-    const app = await startApp(folder, { language: "en", appearance: "light" }, cue);
+    const app = await startApp(
+      folder,
+      { language: "en", appearance: "light", setups: [{ id: WORK, name: "Work" }] },
+      cue,
+    );
     try {
       const { page } = app;
       await openClaude(page);
@@ -200,6 +220,7 @@ void test(
       const update = { name: say("settings.providers.update"), exact: true };
       await row.getByRole("button", update).click();
       await shown(row.getByText("Downloading 2.2.0"));
+      await awayFor(page, say, file("bin/claude"));
       await rowOf(page, say, "opencode").click();
       await row.getByRole("button", update).click();
       const opencode = say("settings.providers.names.opencode");

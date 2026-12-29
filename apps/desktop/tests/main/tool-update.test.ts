@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { Deferred, Effect, Fiber } from "effect";
-import type { NewestTools } from "../../src/main/newer-tool.ts";
 import { isBehind } from "../../src/main/tool-source.ts";
-import { toolUpdates } from "../../src/main/tool-update.ts";
+import { type PressedTool, toolUpdates } from "../../src/main/tool-update.ts";
 import { toolsAtWork } from "../../src/main/tools-at-work.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-tool-update-"));
@@ -26,28 +26,45 @@ function claude(name: string, script: string) {
   writeFileSync(join(home, "runs"), "");
   // The program the settings name, which a test can change while an update waits.
   const saved = { program };
-  const newest: NewestTools = ({ version }) =>
-    Promise.resolve(
-      saved.program !== "" && isBehind(version, "2.2.0")
-        ? {
-            version: "2.2.0",
-            command: "claude update",
-            start: { program: saved.program, args: ["update"] },
-          }
-        : null,
-    );
+  const toolOf = (): PressedTool => {
+    const pressed = saved.program;
+    return {
+      id: "claude",
+      path: pressed,
+      version: () =>
+        Promise.resolve(readFileSync(join(dirname(pressed), "version"), "utf8").trim()),
+      newest: (version) =>
+        Promise.resolve(
+          registry.answers && isBehind(version, "2.2.0")
+            ? {
+                version: "2.2.0",
+                command: "claude update",
+                start: { program: pressed, args: ["update"] },
+              }
+            : null,
+        ),
+    };
+  };
+  const registry = { answers: true };
   const atWork = toolsAtWork();
   const services = {
     searchRoots: { pathDirs: [], home, appDirs: [], platform: process.platform },
     installEnv: { PATH: "/usr/bin:/bin", ANTHROPIC_API_KEY: "made-up" },
-    newest,
-    versionOf: () => Promise.resolve(readFileSync(join(home, "version"), "utf8").trim()),
+    toolOf,
     atWork,
   };
   const lines: string[] = [];
   const update = toolUpdates(services, (tool, line) => lines.push(`${tool}: ${line}`));
   const file = (named: string) => join(home, named);
-  return { update, atWork, lines, saved, file, runs: () => readFileSync(file("runs"), "utf8") };
+  return {
+    update,
+    atWork,
+    lines,
+    saved,
+    registry,
+    file,
+    runs: () => readFileSync(file("runs"), "utf8"),
+  };
 }
 
 void test("an update brings the new version and tells how far it is, once for two presses", async () => {
@@ -99,14 +116,32 @@ void test("nothing runs while a turn uses the tool", async () => {
 
 void test("an update that waits brings what the person pressed for, whatever path is saved since", async () => {
   const { update, saved, file } = claude("queued", "sleep 0.2; echo 2.2.0 > version");
+  const other = claude("other", "echo 2.2.0 > version");
   const first = update({ tool: "codex", version: "2.2.0" });
   const second = update(PRESSED);
-  await Promise.resolve();
-  saved.program = file("another-claude");
-  assert.deepEqual(await Promise.all([first, second]), [
-    { kind: "updated", version: "2.2.0" },
-    { kind: "updated", version: "2.2.0" },
-  ]);
+  saved.program = other.file("claude");
+  const updated = { kind: "updated", version: "2.2.0" };
+  assert.deepEqual(await Promise.all([first, second]), [updated, updated]);
+  assert.equal(readFileSync(file("version"), "utf8").trim(), "2.2.0");
+  assert.equal(other.runs(), "");
+});
+
+void test("a press while another setup's update has the tool away finds it done", async () => {
+  const { update, file } = claude("shared", "echo > version; sleep 0.5; echo 2.2.0 > version");
+  const first = update({ tool: "codex", version: "2.2.0" });
+  while (readFileSync(file("version"), "utf8").trim() !== "") await setImmediate();
+  const updated = { kind: "updated", version: "2.2.0" };
+  assert.deepEqual(await Promise.all([first, update(PRESSED)]), [updated, updated]);
+});
+
+void test("trying again never runs the installer of a path saved before", async () => {
+  const { update, saved, runs } = claude("left", "echo > version; exit 1");
+  assert.deepEqual(await update(PRESSED), { kind: "failed", reason: "" });
+  const other = claude("silent", "exit 0");
+  writeFileSync(other.file("version"), "");
+  saved.program = other.file("claude");
+  assert.deepEqual(await update(PRESSED), { kind: "failed", reason: "" });
+  assert.equal(runs(), "ran\n");
 });
 
 void test("an update that breaks the tool failed, and trying again can mend it", async () => {
@@ -120,8 +155,8 @@ void test("an update that breaks the tool failed, and trying again can mend it",
 });
 
 void test("an old tool with nothing more to run is not said to be updated", async () => {
-  const { update, saved, runs } = claude("gone", "echo 2.2.0 > version");
-  saved.program = "";
+  const { update, registry, runs } = claude("gone", "echo 2.2.0 > version");
+  registry.answers = false;
   assert.deepEqual(await update(PRESSED), { kind: "failed", reason: "" });
   assert.equal(runs(), "");
 });
