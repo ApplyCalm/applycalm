@@ -90,7 +90,7 @@ void test("a request waits with what it asks, and the person's yes reaches the a
     const { heard } = await ask(COMMAND);
     assert.deepEqual(live.waitingApprovals(application), [{ run, number: 1, ask: COMMAND }]);
     assert.equal(await status(), "needs_you");
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.equal(await live.answerApproval(application, { run, number: 1, allowed: true }), true);
     assert.deepEqual(await heard, { allowed: true });
     assert.deepEqual(live.waitingApprovals(application), []);
     assert.deepEqual(await kept(), ["allowed"]);
@@ -106,7 +106,7 @@ void test("what a change writes is there for its card alone, and never in the wo
     const files: HarnessAsk = { kind: "files", changes: [change] };
     const { heard } = await ask(files);
     assert.deepEqual(live.waitingApprovals(application)[0]?.ask, files);
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    await live.answerApproval(application, { run, number: 1, allowed: true });
     await heard;
     const saved = JSON.stringify(await workspace(runsOf(application)));
     for (const word of ["plum", "Orchard"]) assert.ok(!saved.includes(word), word);
@@ -119,13 +119,13 @@ void test("a yes that no longer stands reaches the agent as a no, and the run sa
     const change = { change: "add", path: "/stand-in/plum.md", diff: "+Orchard" } as const;
     const { heard } = await ask({ kind: "files", changes: [change] }, never, () => way.free);
     way.free = false;
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.equal(await live.answerApproval(application, { run, number: 1, allowed: true }), false);
     assert.deepEqual(await heard, { allowed: false });
     assert.deepEqual(await kept(), ["overtaken"]);
     assert.equal(await status(), "in_progress");
     // A no stays the person's own, whatever stands there.
     const second = await ask({ kind: "files", changes: [change] }, never, () => false);
-    live.answerApproval(application, { run, number: 2, allowed: false });
+    assert.equal(await live.answerApproval(application, { run, number: 2, allowed: false }), true);
     await second.heard;
     assert.deepEqual(await kept(), ["overtaken", "refused"]);
   }));
@@ -135,7 +135,7 @@ void test("a look at the page that fails after the yes leaves no request open", 
     const { application, run, live, ask, failures, kept, status } = await asking(workspace, folder);
     const broken = new Error("The tab is gone.");
     const { heard } = await ask(COMMAND, never, () => Promise.reject(broken));
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.equal(await live.answerApproval(application, { run, number: 1, allowed: true }), false);
     assert.deepEqual(await heard, { allowed: false });
     assert.deepEqual(failures, [broken]);
     assert.deepEqual(await kept(), ["unanswered"]);
@@ -146,8 +146,10 @@ void test("the first press counts, and a press after it changes nothing", () =>
   inWorkspace(async (workspace, folder) => {
     const { application, run, live, ask, kept } = await asking(workspace, folder);
     const { heard } = await ask(COMMAND);
-    live.answerApproval(application, { run, number: 1, allowed: false });
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    const presses = [false, true].map((allowed) =>
+      live.answerApproval(application, { run, number: 1, allowed }),
+    );
+    assert.deepEqual(await Promise.all(presses), [true, false]);
     assert.deepEqual(await heard, { allowed: false });
     assert.deepEqual(await kept(), ["refused"]);
   }));
@@ -157,16 +159,16 @@ void test("an answer for another request, run or application leaves the request 
     const { application, run, live, ask, kept } = await asking(workspace, folder);
     const { heard } = await ask(COMMAND);
     assert.deepEqual(
-      [
+      await Promise.all([
         live.answerApproval(application, { run, number: 2, allowed: true }),
         live.answerApproval(application, { run: run + 1, number: 1, allowed: true }),
         live.answerApproval(application + 1, { run, number: 1, allowed: true }),
-      ],
+      ]),
       [false, false, false],
     );
     assert.equal(live.waitingApprovals(application).length, 1);
     assert.deepEqual(await kept(), []);
-    assert.equal(live.answerApproval(application, { run, number: 1, allowed: false }), true);
+    assert.equal(await live.answerApproval(application, { run, number: 1, allowed: false }), true);
     await heard;
   }));
 
@@ -175,10 +177,10 @@ void test("two requests at once each take their own answer", () =>
     const { application, run, live, ask, status } = await asking(workspace, folder);
     const first = await ask(COMMAND);
     const second = await ask({ ...COMMAND, command: "pwd" });
-    live.answerApproval(application, { run, number: 2, allowed: true });
+    await live.answerApproval(application, { run, number: 2, allowed: true });
     assert.deepEqual(await second.heard, { allowed: true });
     assert.equal(await status(), "needs_you");
-    live.answerApproval(application, { run, number: 1, allowed: false });
+    await live.answerApproval(application, { run, number: 1, allowed: false });
     assert.deepEqual(await first.heard, { allowed: false });
     assert.equal(await status(), "in_progress");
   }));
@@ -192,7 +194,7 @@ void test("a turn that ends refuses what waits, and its end keeps it as unanswer
     assert.deepEqual(live.waitingApprovals(application), []);
     await workspace(endTurn(run, "failed"));
     assert.deepEqual(await kept(), ["unanswered"]);
-    assert.equal(live.answerApproval(application, { run, number: 1, allowed: true }), false);
+    assert.equal(await live.answerApproval(application, { run, number: 1, allowed: true }), false);
     assert.deepEqual(await kept(), ["unanswered"]);
     const late = await ask(COMMAND);
     assert.deepEqual(await late.heard, { allowed: false });
@@ -231,7 +233,7 @@ void test("a yes on a site taken back a moment before is a no", () =>
     const { application, run, site, live, ask, kept } = await asking(workspace, folder);
     const { heard } = await ask(COMMAND);
     site.held = false;
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.equal(await live.answerApproval(application, { run, number: 1, allowed: true }), false);
     assert.deepEqual(await heard, { allowed: false });
     assert.deepEqual(await kept(), ["unanswered"]);
   }));
@@ -259,7 +261,7 @@ void test("a yes the agent stopped waiting for as it was kept is not kept as one
     const gone = new AbortController();
     const { heard } = await ask(COMMAND, gone.signal);
     held.next.write = () => gone.abort();
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.equal(await live.answerApproval(application, { run, number: 1, allowed: true }), false);
     assert.deepEqual(await heard, { allowed: false });
     assert.deepEqual(await kept(), ["unanswered"]);
     assert.equal(await status(), "in_progress");
@@ -282,11 +284,11 @@ void test("a yes to questions needs an answer that fits each, and the answers ar
     const { heard } = await ask(QUESTIONS);
     const yes = { run, number: 1, allowed: true };
     for (const answers of [undefined, [], [" "], ["Bakery"], ["Orchard", "Orchard"]])
-      assert.throws(() =>
+      await assert.rejects(
         live.answerApproval(application, { ...yes, ...(answers === undefined ? {} : { answers }) }),
       );
     assert.equal(live.waitingApprovals(application).length, 1);
-    live.answerApproval(application, { ...yes, answers: ["Orchard"] });
+    await live.answerApproval(application, { ...yes, answers: ["Orchard"] });
     assert.deepEqual(await heard, { allowed: true, answers: { shop: "Orchard" } });
     assert.deepEqual(await kept(), ["allowed"]);
     const saved = JSON.stringify(await workspace(runsOf(application)));
@@ -299,7 +301,12 @@ void test("a question takes its answer whatever the agent calls it", () =>
     const ids = ["constructor", "__proto__", "q".repeat(300)];
     const questions = ids.map((id) => ({ id, header: "", question: id, options: [], other: true }));
     const { heard } = await ask({ kind: "questions", questions });
-    live.answerApproval(application, { run, number: 1, allowed: true, answers: ["a", "b", "c"] });
+    await live.answerApproval(application, {
+      run,
+      number: 1,
+      allowed: true,
+      answers: ["a", "b", "c"],
+    });
     const given = await heard;
     const answers = given.allowed ? Object.entries(given.answers ?? {}) : [];
     assert.deepEqual(

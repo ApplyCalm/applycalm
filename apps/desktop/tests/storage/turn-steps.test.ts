@@ -93,7 +93,7 @@ void test("a card names the step, and the workspace keeps no word of it", LIMIT,
     const step = { does: "type", field: "Email", about: [], value: "mira@example.com" } as const;
     assert.deepEqual(card.ask, { kind: "steps", steps: [step] });
     assert.deepEqual(typed, []);
-    answer(true);
+    await answer(true);
     assert.deepEqual(await heard, { acted: true });
     assert.deepEqual(await kept(), ["allowed"]);
     const saved = JSON.stringify(await workspace(storedJob(application)));
@@ -107,14 +107,14 @@ void test("the mode of Settings holds until the person picks one for the applica
     assert.deepEqual(await act(), { acted: true });
     settings.mode = "ask";
     const first = await asked();
-    first.answer(true);
+    await first.answer(true);
     await first.heard;
     await pick("fill");
     assert.deepEqual(await act(), { acted: true });
     settings.mode = "fill";
     await pick("ask");
     const last = await asked();
-    last.answer(true);
+    await last.answer(true);
     await last.heard;
     assert.equal(typed.length, 4);
   }),
@@ -138,7 +138,7 @@ void test(
         const { card, heard, answer } = await asked();
         assert.ok(card.ask.kind === "steps");
         assert.equal(card.ask.afterLook, why);
-        answer(allowed);
+        await answer(allowed);
         assert.deepEqual(await heard, came);
       }
       assert.equal(typed.length, 2);
@@ -177,7 +177,7 @@ void test("the browser's bar tells of a card that waits, in a fill and before on
     const before = bars();
     const { heard, answer } = await asked();
     const during = bars();
-    answer(true);
+    await answer(true);
     await heard;
     const after = bars();
     await Effect.runPromise(Fiber.interrupt(fiber));
@@ -210,7 +210,7 @@ void test(
         const { application, run, asked, typed, kept } = await turn(workspace, folder, "ask");
         const { heard, answer } = await asked();
         await workspace(meanwhile(run, application));
-        answer(true);
+        await answer(true);
         assert.deepEqual(await heard, { refused: "no_yes_came" });
         assert.deepEqual([typed, await kept()], [[], ["unanswered"]]);
       });

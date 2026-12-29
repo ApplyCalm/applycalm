@@ -85,7 +85,8 @@ void test(
         const { skip } = runs;
         await skip(application);
         assert.deepEqual(runs.waitingApprovals(application), []);
-        runs.answerApproval(application, { run: asked.run, number: asked.number, allowed: true });
+        const late = { run: asked.run, number: asked.number, allowed: true };
+        assert.equal(await runs.answerApproval(application, late), false);
         await works;
         assert.deepEqual(answers(), [NO, NO]);
         assert.deepEqual(await kept(), ["unanswered"]);
