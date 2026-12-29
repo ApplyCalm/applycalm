@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPart, onlyHow, saysChoose } from "../src/answer-words.ts";
-import { asksNothing, elementsOf } from "../src/elements.ts";
+import { elementsOf } from "../src/elements.ts";
+import { asksNothing } from "../src/said-before.ts";
 import { fewestMs, speedTest, within } from "./guard/speed.ts";
 
 const DATES: Readonly<Record<string, readonly string[]>> = {

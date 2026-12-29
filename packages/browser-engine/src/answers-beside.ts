@@ -1,17 +1,12 @@
 // The answer a list shows as plain text beside its field, as react-select and Ant Design draw it,
 // which a read hides as it hides a field's value (values-page.ts). A change here is the owner's to
 // read line by line (AGENTS.md, rule 28).
-import {
-  type ElementLine,
-  elementLinesOf,
-  keyPartsOf,
-  partsOf,
-  type Seen,
-  textOf,
-} from "./elements.ts";
+import { type ElementLine, elementLinesOf, type Seen } from "./elements.ts";
+import { keyPartsOf, partsOf, textOf } from "./read-line.ts";
 import { isPersonsField } from "./guard/odd.ts";
 import { UNSPACED } from "./guard/private-words.ts";
 import { LIST_ROLES } from "./read-roles.ts";
+import { asksNothing } from "./said-before.ts";
 import { DIGIT, isAnswerIn, isAsked, isAskedApart, WORDS } from "./unpicked.ts";
 import { endsOf } from "./values.ts";
 
@@ -76,17 +71,20 @@ function labels(words: string, { seen: { role, name } }: ElementLine): boolean {
 
 /** Those of `around` that may be the answer of `field`, and not what it asks. */
 function answersIn(field: ElementLine, { around, question }: Near): Shown[] {
-  const { role, name, groups = [] } = field.seen;
+  const { role, name, under, groups = [] } = field.seen;
   const isLabel = ({ words }: Shown) => labels(words, field);
   const said = around.filter(({ seen }) => !TOLD.has(seen.role));
   const labelled = said.some(isLabel);
   // With no label on show, the first words before the field may be its question.
   const first = said.find(({ index, seen }) => index < field.index && seen.role !== "button");
-  const beside = name === "" ? question || (field.seen.beside ?? "") : name;
+  // A name that only says how to answer, as "Select...", tells less than the words over the answer.
+  const asks = question || (under ?? field.seen.beside ?? "");
+  const beside = name === "" || (under !== undefined && asksNothing(name)) ? asks : name;
   const asked = { role, name: "", groups, beside };
   const alone = said.filter(({ seen }) => seen.role !== "button").length === 1;
   // Words that stand alone before a field nothing else asks for are its question.
-  const isTheirs = isAskedApart({ role, name: "", groups, beside: question });
+  const isTheirs =
+    under !== undefined || isAskedApart({ role, name: "", groups, beside: question });
   return said.flatMap((one): Shown[] => {
     if (isLabel(one)) return [];
     if (labelled || one !== first) return isAnswerIn(one.words, asked) ? [one] : [];

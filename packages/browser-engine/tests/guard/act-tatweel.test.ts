@@ -2,7 +2,8 @@
 // the question over them reaches the guard (elements.ts, question.ts). Made-up words only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksNothing, elementsOf } from "../../src/elements.ts";
+import { elementsOf } from "../../src/elements.ts";
+import { asksNothing } from "../../src/said-before.ts";
 import { type Act, decideAct, type Element } from "../../src/guard/act.ts";
 import { aroundIn } from "../../src/question.ts";
 

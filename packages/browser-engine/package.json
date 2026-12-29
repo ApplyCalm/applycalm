@@ -26,6 +26,8 @@
     "./links": "./src/links.ts",
     "./listed-page": "./src/listed-page.ts",
     "./private-page": "./src/private-page.ts",
+    "./read-line": "./src/read-line.ts",
+    "./said-before": "./src/said-before.ts",
     "./look": "./src/look.ts",
     "./more-controls": "./src/more-controls.ts",
     "./most-tabs": "./src/most-tabs.ts",

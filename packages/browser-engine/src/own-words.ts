@@ -2,7 +2,8 @@
 // select2's before a choice. The guard judges them as its name, and an act holds the list to them
 // (still-named.ts). A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle } from "playwright-core";
-import { type Seen, spaced } from "./elements.ts";
+import { type Seen } from "./elements.ts";
+import { spaced } from "./read-line.ts";
 
 // A list named by more parts than this is left to the person.
 const MOST_PARTS = 20;

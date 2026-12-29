@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+    <style>
+      .value {
+        display: flex;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <form method="post" action="/applications" id="fields"></form>
+    </main>
+    <script>
+      const form = document.getElementById("fields");
+      const kept = {};
+      const make = (tag, text = "", role = "") => {
+        const one = document.createElement(tag);
+        one.textContent = text;
+        if (role !== "") one.setAttribute("role", role);
+        return one;
+      };
+      /** The part of a page a list has to itself, drawn as react-select draws one, with no name. */
+      const part = (id, answer, options) => {
+        const [whole, control, value] = [make("div"), make("div"), make("div", answer)];
+        // What it tells a screen reader stands before the list.
+        const told = make("span", answer === "" ? "" : `option ${answer}, selected.`, "log");
+        const input = make("input", "", "combobox");
+        input.setAttribute("aria-expanded", "false");
+        input.setAttribute("aria-autocomplete", "list");
+        input.setAttribute("aria-controls", `${id}-options`);
+        const menu = make("div", "", "listbox");
+        menu.id = `${id}-options`;
+        menu.hidden = true;
+        const opens = (open) => {
+          menu.hidden = !open;
+          input.setAttribute("aria-expanded", String(open));
+        };
+        for (const each of options) {
+          const option = make("div", each, "option");
+          option.addEventListener("click", () => {
+            value.textContent = each;
+            opens(false);
+          });
+          menu.append(option);
+        }
+        input.addEventListener("keydown", () => opens(true));
+        input.addEventListener("mousedown", () => opens(true));
+        control.className = "value";
+        control.append(value, input);
+        whole.append(told, control, menu);
+        kept[id] = () => value.textContent;
+        return whole;
+      };
+      /** A question whose label the page forgot to tie to what is under it. */
+      const question = (label, held) => {
+        const whole = make("div");
+        whole.append(make("label", label), held);
+        form.append(whole);
+      };
+      const heard = part("heard", "Newspaper", ["Newspaper", "Job site"]);
+      question("How did you hear about us?", heard);
+      question("Bank name", part("bank", "Cedar Trust", ["Cedar Trust", "Mill Trust"]));
+      const born = make("div");
+      born.append(part("month", "Frimaire", ["Frimaire", "Nivose"]));
+      born.append(part("year", "", ["1990", "1991"]));
+      question("Date of birth", born);
+      window.kept = () =>
+        Object.fromEntries(Object.entries(kept).map(([id, value]) => [id, value()]));
+    </script>
+  </body>
+</html>
