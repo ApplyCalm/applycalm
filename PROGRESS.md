@@ -6,7 +6,7 @@
 
 In work:
 
-- A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`, pull request #578. Both looks of the council and CodeRabbit's three points are fixed. Next: GitHub's checks, then the merge.
+- A slider whose number the agent types, as a text field, in place of a key press for each step. A cookie notice that keeps the keyboard then stops it no more, as on the saved form of Teamtailor. Branch `fix/slider-focus`. Next: the council, then the merge.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The agent sets a slider by typing its number. On the saved Teamtailor form a cookie notice kept the focus, so the arrow keys never reached the slider. It now fills 10 of 10 required fields. A number the slider cannot show is refused with the numbers it takes, before the page is touched. Branch `fix/slider-focus`.
 - 2026-12-29 A drawn list stays the person's also where its label holds two native ones, where its options stand in the label of another list, and where the native one was found private before (`redrawn-lists`).
 - 2026-12-29 A list that a page draws over its native one is left to the person also where only the native one's own name says that it is private. A native list in a part of the page that can be written in no longer keeps ApplyCalm from reading the page. The key that opens a list goes to no field inside a button (`redrawn-lists`).
 - 2026-12-29 The space that opens a drawn list is sent to its field, never to a button or to what took the focus, and a list that loads its options as it opens still loads. A drawn list over a native one that asks for the person's own stays theirs.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 node-forge is 1.5.0, taken before it was three days old as the owner chose, since it closes seven known flaws. Only the phone app's build tool uses it.
 - 2026-12-29 The release check keeps the signing secrets to the Mac build alone, starts a Mac app without the person's own variables, leaves a signed one for a person to open, and never puts files together with an installer missing, all from the council's first look. The first whole guard suite on this Mac found two more old tests: an empty tab has no X since tabs can be opened with the plus, and a failed save is now a write the store refuses, as waits for a locked database add up.
 - 2026-12-28 The release check builds a tagged release only from the tag's own commit, with no file changed or added, and looks again before it puts the files together. GitHub's fresh copy of the code saw to that before (automatic security review).
-- 2026-12-28 GitHub runs no end-to-end test and builds no Mac or Linux installer any more, as the owner ordered. One workflow is left that somebody starts by hand before a release: it builds, installs and opens the Windows app, which a Mac cannot.

@@ -38,8 +38,8 @@ const NEXT = /^\W*(save and )?(next|continue)\b|^\P{L}*(التالي|متابع�
 const ADD = /^\W*(add|إضافة|أضف)\W*$/iu;
 const MOST_STEPS = 12;
 const MOST_QUESTIONS = 200;
-// A slider moves by keys alone, a step for each.
-const SLID = 20;
+// A number most sliders can show.
+const SLID = "20";
 
 /** The questions of `tree` by a key that a later read of the same step gives again. */
 function keyed(tree: string): ReadonlyMap<string, AnyQuestion> {
@@ -99,10 +99,7 @@ async function chosen(scope: FillScope, question: AnyQuestion): Promise<Done> {
 }
 
 async function slid(scope: FillScope, ref: string): Promise<Done> {
-  let answer: ActResult = { acted: true };
-  for (let at = 0; at < SLID && "acted" in answer; at += 1)
-    answer = await actOf(scope, { kind: "press", ref, key: "ArrowRight" });
-  return { asked: String(SLID), answer };
+  return { asked: SLID, answer: await actOf(scope, { kind: "type", ref, text: SLID }) };
 }
 
 /** Answers `question` as the agent's tools do. */

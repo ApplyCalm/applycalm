@@ -42,6 +42,7 @@ import { reachedFrom } from "./reach.ts";
 import type { ActAt, EngineRefusal, YesRefusal } from "./refusals.ts";
 import { showsTyped } from "./shows-typed.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
+import type { SliderNumbers } from "./slider.ts";
 import { pressOver, pressStep } from "./step.ts";
 import { stillNamed } from "./still-named.ts";
 import { tick } from "./tick.ts";
@@ -82,6 +83,8 @@ type ActAnswer =
   | { readonly acted: true; readonly rewritten?: true }
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
   | { readonly refused: ActRefusal | EngineRefusal | YesRefusal | "persons_tab" }
+  /** The numbers of a slider that cannot show the one the agent typed. */
+  | ({ readonly refused: "not_on_slider" } & SliderNumbers)
   /** What the page's own list offers, as no read shows a closed one's, or a second list it opened. */
   | ({ readonly refused: "no_such_option" | "answer_not_kept" } & Offered)
   /**
@@ -130,6 +133,8 @@ interface PerformState {
   readonly stops: AbortSignal;
   /** The option to choose in a <select>. A list the page draws has none before it opens. */
   readonly option?: OptionAt | undefined;
+  /** The number typed onto a slider, as the slider writes it. */
+  readonly number?: string;
   readonly before?: ActScope["before"];
 }
 
@@ -169,7 +174,9 @@ async function choose(
 }
 
 // The refusals of an act that picked nothing, though its page may have sent something meanwhile.
-const UNPICKED = new Set("sensitive_field bank_number no_such_option focus_taken".split(" "));
+const UNPICKED = new Set(
+  "sensitive_field bank_number no_such_option not_on_slider focus_taken".split(" "),
+);
 
 // Keys that can take the focus from the field they are pressed in.
 const LEAVES = new Set(["Tab", "Escape"]);
@@ -214,20 +221,20 @@ async function perform(
     return leftChange(working, () => asAgent(state.page, press), stays);
   }
   const change = async () => {
-    if (act.kind === "type") await element.fill(act.text, timeout);
+    if (act.kind === "type") await element.fill(state.number ?? act.text, timeout);
     else if (act.kind === "check") await element.setChecked(act.checked, timeout);
     else await element.setInputFiles(act.path, timeout);
     agentUses(state.page);
   };
-  // The page hears a tick, and its label's click, and may send its form for either.
-  if (act.kind === "check") await heldChange(element, working, change);
+  // The page hears a tick, its label's click and a slider's move, and may send its form for each.
+  if (act.kind === "check" || state.number !== undefined)
+    await heldChange(element, working, change);
   else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
-  else {
-    await typedChange(element, act.text, working, change);
-    const readBack = READ_BACK.has(control.tag.toLowerCase());
-    if (readBack && !(await showsTyped(element, act.text, state.stops))) return REWRITTEN;
-  }
-  return ACTED;
+  else await typedChange(element, act.text, working, change);
+  if (act.kind !== "type" || !READ_BACK.has(control.tag.toLowerCase())) return ACTED;
+  if (await showsTyped(element, state.number ?? act.text, state.stops)) return ACTED;
+  // A slider writes a number in one way, so another one is another answer.
+  return state.number === undefined ? REWRITTEN : { refused: "answer_not_kept" };
 }
 
 /** Why an act of `on` stopped: its turn ended or the tab is the person's, before any other cause. */
@@ -491,6 +498,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
     const shown = seen.get(act.ref);
     if (shown === undefined) return { refused: "unknown_element" } satisfies ActResult;
     const on = {
+      ...scope,
       page,
       tab,
       act,
@@ -501,13 +509,8 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
         for (const refs of [found.theirs, found.guarded]) refs.set(act.ref, keyOf(shown));
         await mark(found, { ref: act.ref, seen: shown, read: control }, element);
       },
-      confirmedSites: scope.confirmedSites,
       folder,
-      ended: scope.ended,
-      mayDrive: scope.mayDrive,
       stops: AbortSignal.any([scope.ended, ...(scope.taken === undefined ? [] : [scope.taken])]),
-      playbookFor: scope.playbookFor,
-      before: scope.before,
       shownNow: reader.shownNow,
     };
     const lookup = await agentMoves(() =>

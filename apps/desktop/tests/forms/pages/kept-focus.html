@@ -10,6 +10,11 @@
       <form method="post" action="/applications">
         <label>Hours a week <input type="range" id="hours" min="0" max="40" value="0" /></label>
         <label>Old hours <input type="range" id="old" disabled value="5" max="40" /></label>
+        <label
+          >Notice weeks <input type="range" id="weeks" min="2" max="12" step="4" value="2"
+        /></label>
+        <label>Days a week <input type="range" id="days" max="7" value="1" /></label>
+        <label>Card <input type="range" id="card" max="9999999999999999" value="0" /></label>
         <label>Depot <input id="depot" role="combobox" aria-expanded="false" /></label>
       </form>
     </main>
@@ -18,6 +23,16 @@
     </div>
     <script>
       const byId = (id) => document.getElementById(id);
+      // The page hears of each number put on any slider, also one it never shows.
+      const heard = [];
+      const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      Object.defineProperty(HTMLInputElement.prototype, "value", {
+        ...own,
+        set(value) {
+          heard.push(value);
+          own.set.call(this, value);
+        },
+      });
       // The notice keeps the focus until it is answered, as a cookie notice does.
       const notice = byId("notice");
       const keep = ({ target }) => {
@@ -28,7 +43,16 @@
         document.removeEventListener("focusin", keep);
         notice.remove();
       });
-      window.kept = () => ({ hours: byId("hours").value, notice: notice.isConnected });
+      // It takes fewer once a person reaches it.
+      byId("days").addEventListener("focus", ({ target }) => (target.max = "2"));
+      window.kept = () => ({
+        heard,
+        hours: byId("hours").value,
+        weeks: byId("weeks").value,
+        days: byId("days").value,
+        card: byId("card").value,
+        notice: notice.isConnected,
+      });
     </script>
   </body>
 </html>

@@ -111,10 +111,13 @@ async function leftByAnswer(tab: Tab) {
   }));
   await types(tab, "Table name", "Mira Haddad");
   const press = await ticks(tab, "Yes");
+  await types(tab, "Lane name", "Mira Haddad");
+  const slide = await types(tab, "Lane years", "8");
   await types(tab, "Scale town", "Orchard Lane");
   const all = await ticks(tab, "Scale agreed");
   await types(tab, "Cake name", "Mira Haddad");
-  return { tick, other, drawn, pick, press, all, turns: await ticks(tab, "Cake agreed") };
+  const turns = await ticks(tab, "Cake agreed");
+  return { tick, other, drawn, pick, press, slide, all, turns };
 }
 
 /** Answers what is next in forms that send all they hold, each where it kept an answer typed. */

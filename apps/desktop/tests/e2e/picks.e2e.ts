@@ -61,8 +61,9 @@ void test(
       tabs: { opened: ACTED, ...HELD },
       // The key that opens other lists picked an option here.
       plots: LOST,
-      // A key moves a slider as a pick does.
+      // A key moves a slider as a pick does, and so does a number typed onto it.
       slides: HELD,
+      slidesTo: HELD,
       // So does an arrow key on a number and on a radio button.
       counts: HELD,
       dates: HELD,

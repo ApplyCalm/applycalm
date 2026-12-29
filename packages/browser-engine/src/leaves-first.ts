@@ -4,7 +4,7 @@
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
 import type { WaitState } from "./combobox-probe.ts";
-import type { Act, Element as Control } from "./guard/act.ts";
+import { type Act, type Element as Control, slides } from "./guard/act.ts";
 import { leaveLast } from "./held-step.ts";
 import { openBox, type Opened, readOnly } from "./open-box.ts";
 import { opensDrawnList } from "./options.ts";
@@ -27,13 +27,15 @@ export const keyPicks = ({ role, tag, type }: Control, key: string): boolean =>
   (role === "combobox" && key === "Tab");
 
 /**
- * Whether `act` on `control` first leaves the field typed in last, in a step of its own. Typing, other
- * keys and a choice in a list the page draws do so themselves.
+ * Whether `act` on `control` first leaves the field typed in last, in a step of its own. Typing but
+ * on a slider, other keys and a choice in a list the page draws do so themselves.
  */
 export const leavesFirst = (act: Act, control: Control): boolean =>
   act.kind === "press"
     ? keyPicks(control, act.key)
-    : act.kind !== "type" && !(act.kind === "select" && opensDrawnList(control));
+    : act.kind === "type"
+      ? slides(control)
+      : !(act.kind === "select" && opensDrawnList(control));
 
 /** An act, what the guard reads of its element, and which steps of its own it took already. */
 interface Stepping {
