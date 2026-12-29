@@ -8,7 +8,7 @@ import { type BrowserProfile, profilesOf } from "../../shared/browser-profiles.t
 import type { ProfileCloses, ProfileGiven } from "../../shared/profile-calls.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { isolated } from "../format.ts";
-import { latestReads } from "../latest.ts";
+import { readsByKey } from "../latest.ts";
 import { useProfileName } from "../profile-name.ts";
 import { PaneNotice } from "./PaneNotice.tsx";
 
@@ -28,12 +28,41 @@ export interface PaneProfile {
   readonly dismiss: () => void;
 }
 
+type ByKey<A> = Readonly<Record<string, A>>;
+
+/** The profile the person is asked about, and what the change closes. */
+interface Asked {
+  readonly profile: string;
+  readonly closes: ProfileCloses;
+}
+
+/**
+ * What the pane knows of `key`, an application or the next new one. The pane can show another before
+ * an answer comes, so each answer keeps to its own.
+ */
+function useKept(key: string) {
+  const [ids, setIds] = useState<ByKey<string>>({});
+  const [asks, setAsks] = useState<ByKey<Asked | undefined>>({});
+  const [troubles, setTroubles] = useState<ByKey<Trouble | undefined>>({});
+  const setAsked = useCallback(
+    (next: Asked | undefined) => setAsks((before) => ({ ...before, [key]: next })),
+    [key],
+  );
+  const setTrouble = useCallback(
+    (next: Trouble | undefined) => setTroubles((before) => ({ ...before, [key]: next })),
+    [key],
+  );
+  const [readsOf] = useState(() =>
+    readsByKey<string>((of, profile) => setIds((before) => ({ ...before, [of]: profile }))),
+  );
+  const now = { id: ids[key], asked: asks[key], trouble: troubles[key] };
+  return { ...now, reads: readsOf(key), setAsked, setTrouble };
+}
+
 /** The profile `application` is in, or, with none, the next new one's. */
 export function usePaneProfile(application: string | undefined, settings: Settings): PaneProfile {
-  const [id, setId] = useState<string>();
-  const [asked, setAsked] = useState<{ profile: string; closes: ProfileCloses }>();
-  const [trouble, setTrouble] = useState<Trouble>();
-  const [reads] = useState(() => latestReads(setId));
+  const key = application ?? "next";
+  const { id, reads, asked, setAsked, trouble, setTrouble } = useKept(key);
   const read = useCallback(
     () => reads.read(() => window.applycalm.getProfileOf(application ?? null)),
     [reads, application],
@@ -41,7 +70,7 @@ export function usePaneProfile(application: string | undefined, settings: Settin
   // A profile removed, or a new default, in Settings can change it.
   useEffect(() => {
     if (profilesOf(settings).length > 1) read().catch(() => setTrouble("failed"));
-  }, [settings, read]);
+  }, [settings, read, setTrouble]);
   const all = profilesOf(settings);
   const choices = all.length > 1 ? all : [];
   const tried = (step: () => Promise<Trouble | undefined>) => {

@@ -68,6 +68,9 @@ async function added(data: string, settings: Settings, name: string, home?: stri
   return { id: made.account.id, settings: withAccount(settings, made.account) };
 }
 
+/** Erases at once, as nothing else changes meanwhile. */
+const erasing = <T>(erase: () => Promise<T>) => erase();
+
 void test("Add account makes the account a Codex home in ApplyCalm's data folder that only the person can read", async () => {
   const data = freshData();
   const { settings, id } = await added(data, BASE, "  Work  ");
@@ -302,7 +305,7 @@ void test("Add and Remove leave a redirected accounts folder alone", async () =>
   renameSync(accounts, join(data, "saved"));
   mkdirSync(join(other, id));
   symlinkSync(other, accounts, "dir");
-  await assert.rejects(removeAccount(data, keeper, codexSignIns(), id));
+  await assert.rejects(removeAccount(data, keeper, codexSignIns(), { id, erasing }));
   assert.deepEqual(keeper.current().codexAccounts, [{ id, name: "Work" }]);
   await assert.rejects(makeAccount(data, { name: "Side" }));
   assert.deepEqual(readdirSync(other), [id]);
@@ -353,13 +356,13 @@ void test("a Remove whose delete fails keeps the account, so Remove can run agai
   // A folder the person cannot write to keeps the account's folder in it.
   chmodSync(accounts, 0o500);
   try {
-    await assert.rejects(removeAccount(data, keeper, codexSignIns(), id));
+    await assert.rejects(removeAccount(data, keeper, codexSignIns(), { id, erasing }));
   } finally {
     chmodSync(accounts, 0o700);
   }
   assert.deepEqual(keeper.current().codexAccounts, [{ id, name: "Work" }]);
-  const left = await removeAccount(data, keeper, codexSignIns(), id);
-  assert.ok(left !== "busy");
+  const left = await removeAccount(data, keeper, codexSignIns(), { id, erasing });
+  assert.ok(typeof left !== "string");
   assert.deepEqual(left.codexAccounts, []);
   assert.equal(existsSync(join(accounts, id)), false);
 });

@@ -7,8 +7,9 @@ import {
   CodexAccountAddSchema,
   CodexAccountColourSchema,
   CodexAccountDetailsSchema,
-  CodexAccountIdSchema,
   CodexAccountRefSchema,
+  type CodexAccountRemove,
+  CodexAccountRemoveSchema,
   CodexAccountRenameSchema,
 } from "../shared/settings.ts";
 import type { CodexBinaryChoice } from "../shared/settings-info.ts";
@@ -41,15 +42,27 @@ interface AccountsPlace {
   readonly workspace: Workspace;
 }
 
-/** Removes an account, with what the last check said of it. */
+/**
+ * Removes an account, with what the last check said of it. A press can wait behind a change of the
+ * default folder, so what goes is compared with what the person read before anything does.
+ */
 async function accountRemoved(
-  { data, known, secrets, tools }: AccountsPlace,
+  place: AccountsPlace,
   keeper: SettingsKeeper,
   signIns: CodexSignIns,
-  id: string,
+  { id, holdsDefault }: CodexAccountRemove,
 ) {
-  const removed = await removeAccount(data, keeper, signIns, id);
-  if (removed === "busy") return removed;
+  const { data, known, secrets, tools } = place;
+  const takesDefault = async () =>
+    (await defaultHolderOf({ ...place, settings: () => keeper.current() })) === id;
+  const removed = await removeAccount(data, keeper, signIns, {
+    id,
+    erasing: (erase) =>
+      tools.saving.inTurn(async () =>
+        !holdsDefault && (await takesDefault()) ? "changed" : erase(),
+      ),
+  });
+  if (removed === "busy" || removed === "changed") return removed;
   known.accountGone(id);
   // A save for the account that began before this one has ended by its turn, and kept no value.
   await tools.saving.inTurn(() => secrets.drop(id));
@@ -99,8 +112,8 @@ export function serveCodexAccounts(
       return showAccountDetails(current, request);
     });
   });
-  handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, (id) =>
-    accountRemoved(place, keeper, signIns, id),
+  handle(window, CHANNELS.removeCodexAccount, CodexAccountRemoveSchema, (request) =>
+    accountRemoved(place, keeper, signIns, request),
   );
   handle(window, CHANNELS.chooseCodexAccount, CodexAccountRefSchema, (account) =>
     keeper.edit(keepingFollowers(place.workspace, (current) => chooseAccount(current, account))),

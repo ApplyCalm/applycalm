@@ -7,15 +7,18 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
+import { PROFILE_CHANNELS } from "../../src/shared/profile-calls.ts";
 import { startFormServer } from "../forms/server.ts";
 import { QUESTIONS as ASKS } from "./approval-asks.ts";
 import { askedApp, cardOf, closeForms } from "./approval-steps.ts";
 import {
+  freshFolder,
   LIMIT,
   type RunningApp,
   setPageSize,
   shown,
   shownWhen,
+  startApp,
   STEP_MS,
   watchFront,
 } from "./app.ts";
@@ -46,6 +49,7 @@ import {
   TALLBIRD,
   turnPage,
 } from "./turn-steps.ts";
+import { givesAnswer, holdsAnswer } from "./hold-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -170,6 +174,83 @@ void test(
       await siteTab(app, LOCAL.form);
       assert.equal(await addressOf(page, ids.local).getAttribute("aria-current"), "true");
       await forgetsTyped(page, say, ids);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a question about a profile waits for the application it was asked for",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("your-turn-asked");
+    const main = join(import.meta.dirname, "limit-main.ts");
+    const app = await startApp(userData, { language: "en", appearance: "light" }, { main });
+    const { page } = app;
+    const say = messagesOf("en");
+    const asks = page.getByRole("alertdialog");
+    const channel = PROFILE_CHANNELS.change;
+    const answer = { pages: 1, opens: "again", others: false };
+    try {
+      const { local, lumen } = await seedAddresses(userData, LOCAL);
+      await addsProfile(page, say, WORK);
+      await goTo(page, "#applications/turn/addresses");
+      await opens(page, say, local);
+      await shown(mark(page, say("settings.profiles.first")), { timeout: STEP_MS });
+      await holdsAnswer(page, userData, channel, answer);
+      await picks(page, say, WORK);
+      await opens(page, say, lumen);
+      await shown(addressOf(page, lumen).getByRole("alert"), { timeout: STEP_MS });
+      await givesAnswer(page, channel);
+      // A later answer of the same main process has reached the page, and so has this one.
+      await page.evaluate(() => window.applycalm.getProfileChange(null));
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      assert.equal(await asks.count(), 0, "nothing asks over another application's page");
+      // The other application asks the same, and its answer leaves the first question as it is.
+      await picks(page, say, WORK);
+      await shown(asks, { timeout: STEP_MS });
+      await asks.getByRole("button", { name: say("commands.cancel"), exact: true }).click();
+      await shown(asks, { state: "hidden" });
+      await opens(page, say, local);
+      await changes(page, say);
+      await shown(mark(page, WORK), { timeout: STEP_MS });
+      const last = [await profileOf(page, String(local)), await profileOf(page, String(lumen))];
+      assert.deepEqual([last[0] === "1", last[1]], [false, "1"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "why a profile was not changed stays with its application while another one's says the same",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("your-turn-refused");
+    const main = join(import.meta.dirname, "limit-main.ts");
+    const app = await startApp(userData, { language: "en", appearance: "light" }, { main });
+    const { page } = app;
+    const say = messagesOf("en");
+    const why = page.locator("[data-part=profile-trouble]");
+    const channel = PROFILE_CHANNELS.change;
+    try {
+      const { local, lumen } = await seedAddresses(userData, LOCAL);
+      await addsProfile(page, say, WORK);
+      await goTo(page, "#applications/turn/addresses");
+      await opens(page, say, local);
+      await shown(mark(page, say("settings.profiles.first")), { timeout: STEP_MS });
+      await holdsAnswer(page, userData, channel, "working");
+      await picks(page, say, WORK);
+      await opens(page, say, lumen);
+      await shown(addressOf(page, lumen).getByRole("alert"), { timeout: STEP_MS });
+      await givesAnswer(page, channel);
+      await picks(page, say, WORK);
+      await shown(why.getByText(say("browser.profileWorking")), { timeout: STEP_MS });
+      await why.getByRole("button").click();
+      await shown(why, { state: "hidden" });
+      await opens(page, say, local);
+      await shown(why.getByText(say("browser.profileWorking")), { timeout: STEP_MS });
     } finally {
       await app.close();
     }

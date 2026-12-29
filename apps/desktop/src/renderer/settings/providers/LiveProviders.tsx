@@ -340,6 +340,9 @@ const savedCodex = ({ settings }: SettingsState) => ({
   savedSpeed: settings.codexServiceTier ?? "",
 });
 
+const isSigningIn = (notice: ProviderNotice | undefined): boolean =>
+  notice === "signInChecking" || notice === "signInCancelling";
+
 /** The providers' checks, installs and sign-ins, for Settings and for the set-up's choice of an AI. */
 export function useLiveProviders({
   state,
@@ -351,18 +354,18 @@ export function useLiveProviders({
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks(settings.ownCodex);
   const accountViews = useAccountViews(list);
+  const known = { ...checks, ...accountViews };
   const rows = useProviderNotices(checks, visible, settings, accountViews.known.views);
   const show = useSignInOverview(list, checks, accountViews);
   const installs = useInstall(checks, accountViews.checkAll, rows.notify);
   const defaultId = typeof checks.codex === "string" ? undefined : checks.codex.defaultId;
   const signIns = useSignIn(show, rows.notify, defaultId);
   const { onSignOut, signingOut } = useSignOut(show, rows.setNotices);
-  const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
+  const accountActions = useAccountActions(state, signIns.actions.onSignIn, known);
   const setupActions = useSetupActions(state, { ...checks, signIn: signIns.actions.onSignIn });
   const account = setupsOf(settings, selected).find(({ id }) => id === selectedAccount)?.id;
-  const own = useOwnTools(state, { ...checks, ...accountViews, ...rows });
-  const notice = rows.notices["codex"];
-  const checking = notice === "signInChecking" || notice === "signInCancelling";
+  const own = useOwnTools(state, { ...known, ...rows });
+  const checking = isSigningIn(rows.notices["codex"]);
   const checked = {
     read: checks.read,
     ...rows.shown,

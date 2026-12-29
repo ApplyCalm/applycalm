@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { AccountColour, AccountLook } from "../../../shared/account-look.ts";
 import type { ProviderId, ToolKey } from "../../../shared/providers.ts";
 import type {
+  AccountStays,
   CodexAccount,
   CodexAccountAdd,
   OpenCodeChoice,
@@ -77,8 +78,8 @@ export interface ProvidersActions extends Omit<
   readonly onRename: (account: string, name: string) => void;
   readonly onColour: (account: string | null, colour: AccountColour | null) => void;
   readonly onShowDetails: (account: string | null, show: boolean) => void;
-  /** `held` says the default Codex folder goes with the account's, so its check is stale. */
-  readonly onRemove: (account: string, busy: () => void, held: boolean) => void;
+  /** `held` says the default Codex folder goes with the account's, as the person read. */
+  readonly onRemove: (account: string, stays: (why: AccountStays) => void, held: boolean) => void;
   readonly onAddAccount: (request: CodexAccountAdd) => Promise<AddOutcome>;
   /** A Codex home folder the person picks, or undefined when they cancel. */
   readonly onBrowseHome: () => Promise<string | undefined>;

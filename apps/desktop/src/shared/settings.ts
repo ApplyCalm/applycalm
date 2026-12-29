@@ -59,6 +59,11 @@ export const CodexAccountRenameSchema = Schema.Struct({
   id: CodexAccountIdSchema,
   name: SetupNameSchema,
 });
+/** Remove, with whether the person read that their default Codex folder goes with the account's. */
+export const CodexAccountRemoveSchema = Schema.Struct({
+  id: CodexAccountIdSchema,
+  holdsDefault: Schema.Boolean,
+});
 /** An account, or null for the Codex in the person's own home. */
 export const CodexAccountRefSchema = Schema.NullOr(CodexAccountIdSchema);
 /** A colour for an account, or null to take its colour away. */
@@ -374,6 +379,9 @@ export type Settings = typeof SettingsSchema.Type;
 export type CodexAccount = typeof CodexAccountSchema.Type;
 export type CodexAccountAdd = typeof CodexAccountAddSchema.Type;
 export type CodexAccountRename = typeof CodexAccountRenameSchema.Type;
+export type CodexAccountRemove = typeof CodexAccountRemoveSchema.Type;
+/** Why an account stays: Codex uses its folder, or more would go with it than the person read. */
+export type AccountStays = "busy" | "changed";
 export type CodexAccountRef = typeof CodexAccountRefSchema.Type;
 export type CodexAccountColour = typeof CodexAccountColourSchema.Type;
 export type CodexAccountDetails = typeof CodexAccountDetailsSchema.Type;

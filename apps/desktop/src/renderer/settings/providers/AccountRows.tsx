@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog, TextField } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
-import type { CodexAccount } from "../../../shared/settings.ts";
+import type { AccountStays, CodexAccount } from "../../../shared/settings.ts";
 import type { NamedSetup } from "../../../shared/setups.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -70,7 +70,7 @@ interface RemoveRowProps {
   readonly account: CodexAccount;
   /** The default Codex folder is inside this account's folder, so Remove deletes it too. */
   readonly holdsDefault: boolean | undefined;
-  readonly onRemove: (busy: () => void, held: boolean) => void;
+  readonly onRemove: (stays: (why: AccountStays) => void, held: boolean) => void;
   readonly disabled: boolean;
 }
 
@@ -78,10 +78,14 @@ interface RemoveRowProps {
 export function RemoveRow({ account, holdsDefault, onRemove, disabled }: RemoveRowProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [inUse, setInUse] = useState(false);
-  const description = inUse ? (
+  const [stays, setStays] = useState<AccountStays>();
+  // What goes with the account may be more by the next answer, so the person asks for it again.
+  if (open && holdsDefault === undefined) setOpen(false);
+  const description = stays ? (
     <p role="alert" className="text-danger" ref={showWarning}>
-      {t("settings.providers.removeBusy")}
+      {stays === "busy"
+        ? t("settings.providers.removeBusy")
+        : t("settings.providers.removeChanged")}
     </p>
   ) : holdsDefault === undefined ? undefined : holdsDefault ? (
     t("settings.providers.removeHelpDefault")
@@ -113,8 +117,8 @@ export function RemoveRow({ account, holdsDefault, onRemove, disabled }: RemoveR
         cancel={t("remove.cancel")}
         onConfirm={() => {
           setOpen(false);
-          setInUse(false);
-          onRemove(() => setInUse(true), holdsDefault === true);
+          setStays(undefined);
+          onRemove(setStays, holdsDefault === true);
         }}
       >
         <RemoveWhat account={account} holdsDefault={holdsDefault === true} />

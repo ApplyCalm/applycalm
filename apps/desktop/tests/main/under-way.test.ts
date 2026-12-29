@@ -7,8 +7,11 @@ import { FOLLOW_UP_CHANNELS } from "../../src/shared/follow-ups.ts";
 import { FORK_CHANNELS } from "../../src/shared/forks.ts";
 import { PROFILE_CHANNELS } from "../../src/shared/profile-calls.ts";
 import { SCOUT_CHANNELS } from "../../src/shared/scout.ts";
+import { LIMIT_CHANNELS } from "../../src/shared/limits.ts";
 import { OUTSIDE_CHANNELS } from "../../src/shared/outside-agents.ts";
 import { PHONE_CHANNELS } from "../../src/shared/phones.ts";
+import { SETUP_CHANNELS } from "../../src/shared/setup-calls.ts";
+import { TOOL_CHANNELS } from "../../src/shared/tool-calls.ts";
 import { TWO_MODEL_CHANNELS } from "../../src/shared/two-models.ts";
 import { USAGE_CHANNELS } from "../../src/shared/usage.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
@@ -35,6 +38,32 @@ void test("a quit waits for work that began while it waited, and a failure ends 
 void test("what the person says of a job, a page or a list of a search is waited for", () => {
   for (const channel of [FIND_CHANNELS.sayNo, FIND_CHANNELS.dropPage, FIND_CHANNELS.seen])
     assert.equal(workOf(channel), pageWork);
+});
+
+void test("a choice about a usage limit and a change of a provider in Settings are waited for", () => {
+  for (const channel of [
+    LIMIT_CHANNELS.wait,
+    LIMIT_CHANNELS.callOff,
+    LIMIT_CHANNELS.goOnWith,
+    SETUP_CHANNELS.add,
+    SETUP_CHANNELS.look,
+    SETUP_CHANNELS.remove,
+    TOOL_CHANNELS.change,
+    CHANNELS.addCodexAccount,
+    CHANNELS.renameCodexAccount,
+    CHANNELS.colourCodexAccount,
+    CHANNELS.showCodexDetails,
+    CHANNELS.removeCodexAccount,
+    CHANNELS.chooseCodexAccount,
+  ])
+    assert.equal(workOf(channel), pageWork, channel);
+  for (const channel of [
+    LIMIT_CHANNELS.get,
+    TOOL_CHANNELS.check,
+    CHANNELS.chooseCodexHome,
+    CHANNELS.signInCodex,
+  ])
+    assert.equal(workOf(channel), undefined, channel);
 });
 
 void test("a call that keeps the person's words is waited for, and a read is not", () => {
