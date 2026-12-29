@@ -49,7 +49,7 @@ No release has been made, so no probe is recorded yet.
 
 The build on your Mac reads the secrets for macOS as variables. Give them to that one run, from a password manager or a file outside this folder, and never write them into the repository. Only the Mac build gets them, and no other step. With them set, the command does not open the Mac apps, because a signed app asks for a key in your keychain and comes to the front. Open both disk images yourself before you publish.
 
-The secrets for Windows go to the **Windows** workflow. Open the repository's **Settings**, then **Environments**, and create one named `release`:
+The secrets for Windows go to the **Windows** workflow. The command on your Mac stops when one of them is set, as it cannot sign for Windows. Open the repository's **Settings**, then **Environments**, and create one named `release`:
 
 1. Under **Deployment branches and tags**, allow `main` and tags that match `v*`, so no other branch can use the secrets.
 2. Turn on **Required reviewers** and choose yourself. The workflow file of a tag's own commit runs, so someone who can push a tag could change it. With this on, no job gets a secret until you approve the run.

@@ -10,7 +10,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formSuites } from "./guard-suite.ts";
-import { SIGNING_SECRETS, signingOf } from "./signing.ts";
+import { SIGNING_SECRETS, signingOf, WINDOWS_SECRETS } from "./signing.ts";
 import { packagesFor } from "./start-installer.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,6 +20,15 @@ const packed = (system: string): string => join(desktop, "dist", `pack-${system}
 /** `env` without the signing secrets, which only the build that signs with them may read. */
 export const withoutSecrets = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
   Object.fromEntries(Object.entries(env).filter(([name]) => !SIGNING_SECRETS.includes(name)));
+
+/** Stops a run that holds a secret for Windows, whose installer would come out unsigned here. */
+export function refuseWindowsSecrets(env: NodeJS.ProcessEnv): void {
+  const held = WINDOWS_SECRETS.filter((name) => env[name]);
+  if (held.length > 0)
+    throw new Error(
+      `A Mac cannot sign for Windows. Unset ${held.join(", ")} and use the Windows workflow (docs/RELEASING.md).`,
+    );
+}
 
 type Extra = Readonly<{ input?: string; env?: NodeJS.ProcessEnv }>;
 
@@ -173,6 +182,7 @@ function failedOf(steps: readonly Step[]): string[] {
 
 if (import.meta.main) {
   const { tag, steps, whole } = planOf(process.argv.slice(2));
+  refuseWindowsSecrets(process.env);
   if (tag !== undefined) {
     script("release-tag.ts", tag);
     run(process.execPath, ["install", "--frozen-lockfile", "--ignore-scripts"]);

@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The release check on a Mac stops when a secret for signing Windows is set, as its Windows installer would come out unsigned.
 - 2026-12-29 node-forge is 1.5.0, taken before it was three days old as the owner chose, since it closes seven known flaws. Only the phone app's build tool uses it.
 - 2026-12-29 The release check keeps the signing secrets to the Mac build alone, starts a Mac app without the person's own variables, leaves a signed one for a person to open, and never puts files together with an installer missing, all from the council's first look. The first whole guard suite on this Mac found two more old tests: an empty tab has no X since tabs can be opened with the plus, and a failed save is now a write the store refuses, as waits for a locked database add up.
 - 2026-12-28 The release check builds a tagged release only from the tag's own commit, with no file changed or added, and looks again before it puts the files together. GitHub's fresh copy of the code saw to that before (automatic security review).
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 The first page of a look again opens at the site that has the person's yes, as the later ones do.
 - 2026-12-28 An application a phone started no longer goes on at a usage limit's reset once the person removed that phone, also when it waits in the line.
 - 2026-12-28 The phone shows the searches for jobs from Needs you, with each job's fit and address, and starts up to ten with one yes. A press whose answer was lost is asked about first, so no job starts twice (Next 1180).
-- 2026-12-28 An allowed phone may list and open the searches for jobs, look again at one, stop that, say no to a job and start up to ten with one yes. The first yes for a site stays at the computer, and a removed phone ends the look it began.

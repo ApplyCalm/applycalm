@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checksums, planOf, withoutSecrets } from "../../scripts/release-check.ts";
+import {
+  checksums,
+  planOf,
+  refuseWindowsSecrets,
+  withoutSecrets,
+} from "../../scripts/release-check.ts";
 
 const ALL = ["mac", "linux", "windows", "guard"];
 
@@ -46,4 +51,9 @@ void test("no step but the signed build gets a signing secret", () => {
     AZURE_CLIENT_SECRET: "d",
   };
   assert.deepEqual(withoutSecrets({ ...secrets, PATH: "/usr/bin" }), { PATH: "/usr/bin" });
+});
+
+void test("a run with Windows' signing secrets stops, as its installer would come out unsigned", () => {
+  assert.throws(() => refuseWindowsSecrets({ AZURE_CLIENT_SECRET: "d" }), /Windows workflow/);
+  assert.doesNotThrow(() => refuseWindowsSecrets({ CSC_LINK: "a", PATH: "/usr/bin" }));
 });

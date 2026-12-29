@@ -21,6 +21,9 @@ const WINDOWS = [
   "AZURE_SIGNING_PUBLISHER",
 ] as const;
 
+/** The names that hold a secret for signing a Windows installer. */
+export const WINDOWS_SECRETS: readonly string[] = WINDOWS;
+
 /** Every name that can hold a signing secret. */
 export const SIGNING_SECRETS: readonly string[] = [...MAC, ...WINDOWS];
 
