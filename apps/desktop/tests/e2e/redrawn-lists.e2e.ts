@@ -17,6 +17,25 @@ const select = (name: string, option: string) => ({
   option,
 });
 const ACTED = { acted: true };
+const PICKS = [
+  select("Level", "Doctor"),
+  select("Level", "Diploma"),
+  select("Course", "Budding"),
+  select("Course", "Grafting"),
+  select("Pledge", "Weed daily"),
+  select("Year", "1990"),
+  select("Soil", "Clay"),
+  select("Motto", "Grow"),
+  select("Season", "1992"),
+  select("Bed", "1994"),
+  select("Gate", "Open"),
+  select("Shed", "Open"),
+  select("Crop", "Pears"),
+  select("Row", "1996"),
+  select("Team", "1997"),
+  { ...select("Batch", "1998"), means: "Year of birth" },
+  select("Shade", "1998"),
+];
 
 void test(
   "a list drawn over a native one is chosen in, and nothing around it is pressed",
@@ -25,21 +44,7 @@ void test(
     const { answers, kept } = await actsInHost(
       freshFolder("redrawn-lists"),
       forms.pageUrl("redrawn-lists"),
-      [
-        select("Level", "Doctor"),
-        select("Level", "Diploma"),
-        select("Course", "Budding"),
-        select("Course", "Grafting"),
-        select("Pledge", "Weed daily"),
-        select("Year", "1990"),
-        select("Soil", "Clay"),
-        select("Motto", "Grow"),
-        select("Season", "1992"),
-        select("Bed", "1994"),
-        select("Gate", "Open"),
-        select("Shed", "Open"),
-        select("Crop", "Pears"),
-      ],
+      PICKS,
     );
     assert.deepEqual(answers, [
       // The arrow key picks there with Alt too, so the space opens it.
@@ -59,6 +64,12 @@ void test(
       { refused: "drawn_list" },
       { refused: "drawn_list" },
       { refused: "acts_elsewhere" },
+      // Options in the label of another list, and a label that holds two lists.
+      { refused: "drawn_list" },
+      { refused: "drawn_list" },
+      // The agent said what the native list asks, so the one drawn over it is the person's too.
+      { refused: "sensitive_field" },
+      { refused: "sensitive_field" },
     ]);
     assert.deepEqual(kept, {
       level: "Diploma",
@@ -68,12 +79,15 @@ void test(
       season: "Choose",
       bed: "Choose",
       crop: "Choose",
+      row: "Choose",
+      plot: "Choose",
+      shade: "Choose",
       soil: "Clay",
       motto: "",
       agreed: false,
       typed: [],
-      // What each field showed as its list first closed, which the miss before its pick did.
-      closed: { level: "Choose", course: "Choose" },
+      // What each field showed as its list first closed, after a miss or a refusal.
+      closed: { level: "Choose", course: "Choose", row: "Choose" },
       pressed: [],
     });
   },

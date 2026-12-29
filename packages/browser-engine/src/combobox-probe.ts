@@ -212,7 +212,7 @@ export async function offeredIn(
       const target = option.asElement();
       if (
         target !== null &&
-        (await optionRefusal(target, { control, before }, boxes)) === undefined
+        (await optionRefusal(target, { element, control, before }, boxes)) === undefined
       )
         safe.add(index);
       await option.dispose();

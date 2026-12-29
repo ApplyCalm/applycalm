@@ -8,7 +8,7 @@ import { type Element as Control, optionRefused } from "./guard/act.ts";
 import { holdsOdd } from "./guard/odd.ts";
 import { namesSending } from "./guard/sends.ts";
 import { isSensitive } from "./guard/sensitive.ts";
-import { onListsLabel } from "./lists-label.ts";
+import { onSameLabel } from "./lists-label.ts";
 import { writtenOf } from "./written.ts";
 
 /**
@@ -111,6 +111,8 @@ async function namesCommand(target: ElementHandle, before: JSHandle<Before>): Pr
 }
 
 export interface ListOf {
+  /** The field the list is of. */
+  readonly element: ElementHandle;
   readonly control: Control;
   readonly before: JSHandle<Before>;
 }
@@ -123,11 +125,11 @@ export type OptionRefusal = "drawn_list" | "sensitive_field" | "bank_number";
  */
 export async function optionRefusal(
   target: ElementHandle,
-  { control, before }: ListOf,
+  { element, control, before }: ListOf,
   boxes: JSHandle<unknown>,
 ): Promise<OptionRefusal | undefined> {
   const safeTree =
-    (await target.evaluate(isSafeOptionAncestors, await onListsLabel(target))) &&
+    (await target.evaluate(isSafeOptionAncestors, await onSameLabel(target, element))) &&
     (await target.evaluate(isSafeOptionDescendants));
   if (!safeTree || (await namesCommand(target, before))) return "drawn_list";
   return wordsRefusal(target, control, boxes);
@@ -173,8 +175,8 @@ export async function handlesAreSensitive(
 
 /**
  * Verifies an option is enabled, does not itself match an interactive control, and has no
- * interactive ancestor across open shadow roots (fail closed above 1000 steps). The label of a
- * native list counts as none, as the click event an option gets presses no control (click.ts).
+ * interactive ancestor across open shadow roots (fail closed above 1000 steps). The label of its
+ * field's native list counts as none, as the click event an option gets presses no control (click.ts).
  */
 function isSafeOptionAncestors(node: unknown, ofList: boolean): boolean {
   const specs =

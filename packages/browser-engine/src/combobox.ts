@@ -300,7 +300,7 @@ async function clickOption(
   state.stillAtWork();
   const boxes = await resolveCandidateBoxes(element, state.before);
   try {
-    const refused = await optionRefusal(target, state, boxes);
+    const refused = await optionRefusal(target, { ...state, element }, boxes);
     if (refused !== undefined) {
       const restored = await cleanupCombobox(element, state);
       return { refused: restored ? refused : "field_changed" };
