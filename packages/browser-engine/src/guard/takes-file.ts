@@ -1,41 +1,44 @@
 // Tells a control that takes a file of this computer, as "Dateien hochladen" says, in every language
 // that has a table (languages/), by the words of takes-words.ts. English and Arabic are in files.ts,
-// which alone reads this.
+// which alone reads this. An upload presses such a button, so each of its words must be one the lists
+// know, as in the name of a step's button: one more word may say that it sends (ARCHITECTURE §4.4).
 import { hasOnlyEnglish } from "./english.ts";
-import { fold, type Folded, foldedWords } from "./fold.ts";
+import { fold, type Folded } from "./fold.ts";
 import { LANGUAGES } from "./languages/all.ts";
-import { type LanguageWords, phrasesOf } from "./languages/shape.ts";
-import { finderOf, inTables, isWhole, onlyOf } from "./phrases.ts";
+import type { LanguageWords } from "./languages/shape.ts";
+import { finderOf, inTables, isWhole, madeOf, onlyOf } from "./phrases.ts";
 import { TAKES_WORDS } from "./takes-words.ts";
 
-// Words for a file that stand beside any language's own, as in "Pilih file" and "上传 CV".
-const ANY_FILES = "cv, resume, file, files, pdf, document, documents";
+// English words that stand beside any language's own, as in "Upload je CV" and "Pilih file".
+const ANY_TAKES = "upload";
+const ANY_FILES = "cv, resume, file, files, pdf, doc, docx, document, documents";
 
-const wordsFor = (language: string) => TAKES_WORDS.find((one) => one.language === language);
-
-/** What finds in one language a control that takes a file, and says nothing that is the person's. */
+/** What finds in one language a control that takes a file, and says nothing else. */
 function readerOf(words: LanguageWords) {
-  const { takes = "", picks = "", own = "" } = wordsFor(words.language) ?? {};
+  const {
+    takes = "",
+    picks = "",
+    around = "",
+  } = TAKES_WORDS.find(({ language }) => language === words.language) ?? {};
   const listed = (...lists: readonly string[]) => inTables([words], () => lists.join(","));
-  const alone = listed(takes);
+  const alone = listed(takes, ANY_TAKES);
   const [saysTakes, saysPicks] = [finderOf(alone), finderOf(listed(picks))];
   const isWholeName = onlyOf(alone.filter(isWhole), listed(words.asking));
   const saysFile = finderOf(listed(words.files, ANY_FILES));
-  // A step's button never takes a file, so its rule counts these words among those it refuses.
-  const itsOwn = phrasesOf(`${takes},${picks}`).map((text) => foldedWords(text.replace("=", "")));
-  const isOwn = (text: string) =>
-    itsOwn.some((one) => one.startsWith(foldedWords(text.replace("*", ""))));
-  const others = phrasesOf(`${words.refuses},${words.next}`).filter((text) => !isOwn(text));
-  const saysMore = finderOf(listed(others.join(","), own));
+  const known = [takes.replaceAll("=", ""), ANY_TAKES, picks, words.files, ANY_FILES];
+  const saysNoMore = madeOf(listed(...known, words.asking, around));
   return (text: Folded): boolean =>
     (saysTakes(text) || isWholeName(text) || (saysPicks(text) && saysFile(text))) &&
-    !saysMore(text);
+    saysNoMore(text);
 }
 
 const READERS = LANGUAGES.map(readerOf);
 
-/** Whether a control that says `words` asks for a file, in a language that has a table. */
-export function asksForFile(words: string): boolean {
+/**
+ * Whether a control that says `words` asks for a file, in a language that has a table, and each of
+ * its words is one that language's lists know.
+ */
+export function onlyAsksForFile(words: string): boolean {
   if (hasOnlyEnglish(words)) return false;
   const folded = fold(words);
   return READERS.some((asksIn) => asksIn(folded));

@@ -2,7 +2,7 @@
 // its file field only once the button is pressed.
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { noteSocket, personActs } from "@applycalm/browser-engine/agent-press";
+import { noteSocket, personActs, pressSettled } from "@applycalm/browser-engine/agent-press";
 import type { ActScope } from "@applycalm/browser-engine/act";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
@@ -17,6 +17,9 @@ const REFUSING = [
   "Upload portfolio",
   "Select a file",
   "Upload transcript",
+  "Lebenslauf hochladen",
+  "Upload your CV",
+  "Upload CV and Easy Apply",
 ];
 
 /** What came of an upload to the button `name`, what its page got, and what waits for the person. */
@@ -35,16 +38,16 @@ async function uploaded(tab: Tab, name: string, more: Partial<ActScope> = {}) {
   return seen;
 }
 
-/** An upload whose tab the person takes once the page has opened its field. */
-async function taken(tab: Tab) {
+/** An upload to `name` whose tab the person takes once its page opened a field and `now` holds. */
+async function taken(tab: Tab, name: string, now: () => boolean) {
   let opened = false;
   tab.page.debugger.on("message", (_event, method) => {
     opened ||= method === "Page.fileChooserOpened";
   });
   const mayDrive = () => {
-    if (opened) throw new PersonsTab();
+    if (opened && now()) throw new PersonsTab();
   };
-  return uploaded(tab, "Upload certificate", { mayDrive });
+  return uploaded(tab, name, { mayDrive });
 }
 
 async function eachIn(tab: Tab, names: readonly string[]) {
@@ -56,10 +59,12 @@ async function eachIn(tab: Tab, names: readonly string[]) {
 
 async function refusedIn(tab: Tab) {
   const uploads = await eachIn(tab, REFUSING);
-  const persons = await taken(tab);
+  const persons = await taken(tab, "Upload certificate", () => true);
+  // The moment the press is over, before the field it opened is read.
+  const later = await taken(tab, "Attach resume", () => pressSettled(tab.page, Date.now()));
   const away = await uploaded(tab, "Upload CV", { confirmedSites: [] });
   noteSocket(tab.page, "wss://orchard-lane.example/live");
-  return { uploads, persons, away, bySocket: await uploaded(tab, "Upload CV") };
+  return { uploads, persons, later, away, bySocket: await uploaded(tab, "Upload CV") };
 }
 
 export const fileButtonsOfTab = (run: Run): Promise<void> =>

@@ -24,6 +24,9 @@
         <button type="button" data-opens="frame">Upload portfolio</button>
         <button type="button" data-opens="picker">Select a file</button>
         <button type="button" data-opens="placed">Upload certificate</button>
+        <button type="button" data-opens="photo">Lebenslauf hochladen</button>
+        <button type="button" data-opens="foto">Upload your CV</button>
+        <button type="button" data-opens="placed">Upload CV and Easy Apply</button>
         <button data-opens="placed">Upload transcript</button>
         <iframe src="/file-buttons-inside" title="Your portfolio"></iframe>
       </form>
@@ -63,6 +66,7 @@
         },
         menu: () => window.got.push("menu"),
         photo: () => open("photo", { id: "photo", accept: "image/*" }),
+        foto: () => open("foto", { name: "bewerbungsfoto" }),
         passport: () => open("passport", { ariaLabel: "Reisepassnummer" }),
         frame: () => frames[0].document.querySelector("input").click(),
         picker: () => void window.showOpenFilePicker?.().catch(() => window.got.push("no picker")),

@@ -3,7 +3,7 @@
 // person who reads the language can check each one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alsoSends, takesFile } from "../../src/guard/files.ts";
+import { alsoSends, onlyTakesFile, takesFile } from "../../src/guard/files.ts";
 import { LANGUAGES } from "../../src/guard/languages/all.ts";
 import { phrasesOf } from "../../src/guard/languages/shape.ts";
 import { TAKES_WORDS } from "../../src/guard/takes-words.ts";
@@ -89,7 +89,7 @@ void test("each language with a table has words that ask for a file, and labels 
 
 void test("a button that takes a file is told in every language", () => {
   const wrong = Object.values(LABELS).flatMap(([takes]) =>
-    each(takes).filter((name) => !takesFile(name) || alsoSends(name)),
+    each(takes).filter((name) => !onlyTakesFile(name) || alsoSends(name)),
   );
   assert.deepEqual(wrong, []);
 });
@@ -104,7 +104,7 @@ void test("every phrase of the table asks for a file, alone or beside a CV", () 
     [
       ...phrasesOf(takes).map((text) => text.replace("=", "")),
       ...phrasesOf(picks).map((text) => `${text} CV`),
-    ].filter((name) => !takesFile(name)),
+    ].filter((name) => !onlyTakesFile(name)),
   );
   assert.deepEqual(wrong, []);
 });
@@ -121,4 +121,81 @@ void test("one that also sends, signs in or goes a step on is not", () => {
     "上传简历并提交",
   ])
     assert.equal(takesFile(name), false, name);
+});
+
+void test("a button whose name says one more thing is the person's, in any mix of languages", () => {
+  const pressed = [
+    // English
+    "Upload CV and Easy Apply",
+    "Upload CV and continue",
+    "Upload CV, Apply",
+    "Upload CV - Apply now",
+    "Attach resume: Send",
+    "Upload CV and finish",
+    "Confirm and upload CV",
+    "Agree and upload CV",
+    "Pay and upload CV",
+    "Next and upload CV",
+    "Upload resume to autofill",
+    "Upload with Google",
+    "Sign in to upload your CV",
+    "Browse jobs",
+    // Arabic
+    "تأكيد ورفع السيرة الذاتية",
+    "إنهاء وإرفاق السيرة الذاتية",
+    "ارفع سيرتك، تقديم",
+    "ارفع السيرة وتابع",
+    "سجل الدخول لرفع سيرتك",
+    "تصفح الوظائف",
+    // Other languages, and two of them in one name
+    "Aplicar y subir CV",
+    "応募して履歴書をアップロード",
+    "申请并上传简历",
+    "Anmelden und Upload CV",
+    "Bestätigen und Upload CV",
+    "Dateien hochladen and confirm",
+    "Lebenslauf hochladen und Profil anlegen",
+    "آپلود با اپل",
+    "Załącz z LinkedIn",
+    // A word for a file inside another word
+    "profileを選択",
+    "选择 profile",
+    "添加 profile",
+    "เลือก profile",
+  ].filter(onlyTakesFile);
+  assert.deepEqual(pressed, []);
+});
+
+void test("the words people write around it leave it a button that takes a file", () => {
+  const left = [
+    "Browse for files",
+    "Browse for a file",
+    "Click to browse",
+    "Upload your CV (PDF, DOCX, max 5MB)",
+    "Drag and drop your cover letter here or browse",
+    "Upload another document",
+    "Attach supporting documents (optional)",
+    "ارفع سيرتك الذاتية هنا",
+    "إرفاق ملف من جهازك",
+    "اختر ملفًا",
+    "رفع خطاب التغطية",
+    "Upload je CV",
+    "Datei vom Computer auswählen",
+    "Neue Datei hochladen",
+    "Laden Sie hier Ihren Lebenslauf hoch",
+    "Télécharger mon CV depuis mon ordinateur",
+    "Subir mi CV desde el ordenador",
+    "Seleccionar un archivo",
+    "Selecionar arquivo do computador",
+    "Carica il tuo CV",
+    "Загрузить файл с компьютера",
+    "点击上传简历",
+    "ファイルを選択してください",
+    "파일을 선택하세요",
+    "Bilgisayardan dosya seçin",
+    "Tải lên CV của bạn",
+    "انتخاب فایل از کامپیوتر",
+    "Unggah CV Anda di sini",
+  ].filter((name) => !onlyTakesFile(name));
+  assert.deepEqual(left, []);
 });

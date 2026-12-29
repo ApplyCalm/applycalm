@@ -64,6 +64,8 @@ void test("one that sends a form, is a link or says anything else takes none", (
     { ...BUTTON, name: "" },
     { ...BUTTON, name: "Submit application" },
     { ...BUTTON, name: "Upload CV and apply" },
+    { ...BUTTON, name: "Upload CV and Easy Apply" },
+    { ...BUTTON, name: "Upload CV and continue" },
     { ...BUTTON, name: "Lebenslauf hochladen und absenden" },
     { ...BUTTON, name: "Upload from Dropbox" },
     { ...BUTTON, name: "Next" },
@@ -75,7 +77,7 @@ void test("one that sends a form, is a link or says anything else takes none", (
 
 void test("a button for the person's private data stays theirs", () => {
   const passport = { ...BUTTON, name: "Upload passport number page" };
-  assert.equal(verdictOf(UPLOAD, passport), "refuse:sensitive_field");
+  assert.equal(verdictOf(UPLOAD, passport), "refuse:not_a_file_field");
   assert.equal(verdictOf(UPLOAD, { ...BUTTON, persons: true }), "refuse:sensitive_field");
   const grouped = { ...BUTTON, groups: ["Passport number"] };
   assert.equal(verdictOf(UPLOAD, grouped), "refuse:sensitive_field");
