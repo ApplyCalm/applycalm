@@ -95,6 +95,17 @@ void test("where nothing encrypts, a setup with a locked value is not added, nor
   deepEqual(accountsIn(data), []);
 });
 
+void test("a path too long once written out adds no setup, and leaves no Codex folder", async () => {
+  const { data, services } = computer();
+  const path = `~/${"a".repeat(1022)}`;
+  for (const provider of ["claude", "codex"] as const)
+    deepEqual(await addSetup(services, { name: "Work", tool: { provider, path } }), {
+      kind: "tooLong",
+    });
+  deepEqual(services.settings(), FIRST);
+  deepEqual(accountsIn(data), []);
+});
+
 void test("a Codex setup is an account, in the folder the person named and with fields of its own", async () => {
   const { data, services } = computer();
   const home = join(root, "named");

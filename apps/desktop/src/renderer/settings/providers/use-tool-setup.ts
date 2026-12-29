@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { ProviderId, ToolKey } from "../../../shared/providers.ts";
-import type { ToolCheck } from "../../../shared/tool-calls.ts";
+import type { ToolCheck, ToolSaved } from "../../../shared/tool-calls.ts";
 import {
   onlyModels,
+  PLACE_MAX,
   type ToolChange,
   type ToolSetup,
   toolSetupOf,
@@ -24,8 +25,8 @@ export const namedSetup = ({ id, account }: SetupRef) => ({
   ...(account ? { setup: account } : {}),
 });
 
-/** What became of a change: kept, not kept, or refused as nothing here can encrypt a value. */
-export type ToolKept = "saved" | "failed" | "noEncryption";
+/** What became of a change: kept, not kept, or refused by main with the reason. */
+export type ToolKept = "failed" | ToolSaved["kind"];
 
 /** What a provider's page needs to show and change how its tool is started, each setup by its key. */
 export interface ToolSetups {
@@ -48,19 +49,24 @@ async function browse(kind: "file" | "folder"): Promise<string | undefined> {
 
 const checkTool = (key: ToolKey) => window.applycalm.checkTool(key);
 
+/** Whether Browse gave a path main takes in no change. Main also counts one with ~ written out. */
+const isLong = ({ path = "", home = "" }: ToolChange) =>
+  path.length > PLACE_MAX || home.length > PLACE_MAX;
+
 /** The saved settings of each tool. `changed` hears of a change that was kept. */
 export function useToolSetups(
   { settings, saveWith }: Pick<SettingsState, "settings" | "saveWith">,
   changed: (key: ToolKey) => void,
 ): ToolSetups {
   const change = async (next: ToolChange): Promise<ToolKept> => {
-    let refused = false;
+    if (isLong(next)) return "tooLong";
+    let answered: ToolSaved["kind"] = "saved";
     const kept = await saveWith(async () => {
       const answer = await window.applycalm.changeTool(next);
-      refused = answer.kind === "noEncryption";
+      answered = answer.kind;
       return answer.kind === "saved" ? answer.settings : undefined;
     });
-    if (refused) return "noEncryption";
+    if (answered !== "saved") return answered;
     if (!kept) return "failed";
     if (!onlyModels(next)) changed(next.setup ?? next.provider);
     return "saved";

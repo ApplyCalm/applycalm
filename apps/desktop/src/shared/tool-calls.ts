@@ -4,10 +4,10 @@ import { type ToolKey, ToolKeySchema } from "./providers.ts";
 import { SettingsSchema } from "./settings.ts";
 import type { ToolChange } from "./tool-setup.ts";
 
-/** What became of a change: the settings with it, or no change where nothing can encrypt a value. */
+/** The settings with the change, or why there is none: nothing encrypts here, or a path is too long. */
 const ToolSavedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("saved"), settings: SettingsSchema }),
-  Schema.Struct({ kind: Schema.Literal("noEncryption") }),
+  Schema.Struct({ kind: Schema.Literals(["noEncryption", "tooLong"]) }),
 ]);
 export type ToolSaved = typeof ToolSavedSchema.Type;
 export const parseToolSaved = Schema.decodeUnknownSync(ToolSavedSchema);

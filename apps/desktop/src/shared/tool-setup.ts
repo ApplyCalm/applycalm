@@ -15,7 +15,9 @@ import type { Settings } from "./settings.ts";
 
 const Line = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
-const Path = Line(1024);
+/** The longest path of a tool or its folder, with `~` written out. */
+export const PLACE_MAX = 1024;
+const Path = Line(PLACE_MAX);
 const Arguments = Line(8192);
 const Name = Schema.String.check(Schema.isMaxLength(128), Schema.makeFilter(isVariableName));
 const Value = Schema.String.check(Schema.isMaxLength(32_768), Schema.isPattern(/^[^\0]*$/));
@@ -127,6 +129,12 @@ function expanded(path: string, home: string): string {
   if (rest === null) return path;
   return rest === undefined ? home : `${home}/${rest}`;
 }
+
+/** Whether a place `change` names is too long to save, for a person whose home folder is `home`. */
+export const isTooLong = (change: Pick<ToolChange, "path" | "home">, home: string): boolean =>
+  [change.path, change.home].some(
+    (path) => path !== undefined && expanded(path.trim(), home).length > PLACE_MAX,
+  );
 
 /** What `given` leaves of a field, in place of the one `saved` before it. */
 const after = (given: string | undefined, saved: string | undefined): string | undefined =>

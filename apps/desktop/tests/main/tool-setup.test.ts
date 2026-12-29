@@ -112,6 +112,20 @@ void test("where nothing encrypts, a sensitive value is refused and nothing is s
   assert.equal(checkTool(services, "claude").encrypts, false);
 });
 
+void test("a path too long once ~ is written out is refused, and one that just fits is saved", async () => {
+  const { services } = computer();
+  const { home } = services.searchRoots;
+  const fits = `~/${"a".repeat(1024 - home.length - 1)}`;
+  for (const field of ["path", "home"] as const) {
+    const before = services.settings();
+    const change = { provider: "claude", [field]: ` ${fits}a` } as const;
+    assert.deepEqual(await saveTool(services, change), { kind: "tooLong" });
+    assert.equal(services.settings(), before);
+    assert.equal((await saveTool(services, { ...change, [field]: fits })).kind, "saved");
+    assert.equal(services.settings().tools?.claude?.[field]?.length, 1024);
+  }
+});
+
 void test("settings that can't be saved leave the values as they were", async () => {
   const { services } = computer();
   await saveTool(services, { provider: "pi", variables: [{ ...TOKEN, value: "first" }] });

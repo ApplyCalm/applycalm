@@ -7,6 +7,7 @@ import type { Settings } from "../shared/settings.ts";
 import type { ToolCheck, ToolSaved } from "../shared/tool-calls.ts";
 import {
   heldBy,
+  isTooLong,
   onlyModels,
   type SavedVariable,
   type ToolChange,
@@ -111,6 +112,7 @@ export async function saveTool(
   adding: (current: Settings) => Settings = (current) => current,
 ): Promise<ToolSaved> {
   const { secrets, settings, editSettings, cliCatalog, searchRoots } = services;
+  if (isTooLong(change, searchRoots.home)) return { kind: "tooLong" };
   const { provider, setup } = change;
   const key = setup ?? provider;
   // A setup the change adds has nothing saved, where one not there yet would read as Codex's own.
