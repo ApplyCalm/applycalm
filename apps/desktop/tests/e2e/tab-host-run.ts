@@ -75,6 +75,8 @@ export type HostRun =
   | "profiles"
   | "recorded"
   | PhoneRun
+  | "file-buttons"
+  | "file-buttons-refused"
   | "file-covers"
   | "file-sends"
   | "frame-sites"
@@ -263,6 +265,11 @@ export const phoneInHost = (folder: string, address: string, run: PhoneRun) =>
 /** Runs tab-host.ts's uploads to the file fields a page draws a look for, on `address`. */
 export const fileCoversInHost = (folder: string, address: string) =>
   runHost(folder, address, "file-covers");
+export const fileButtonsInHost = (
+  folder: string,
+  address: string,
+  run: "file-buttons" | "file-buttons-refused",
+) => runHost(folder, address, run);
 export const fileSendsInHost = (folder: string, address: string) =>
   runHost(folder, address, "file-sends");
 

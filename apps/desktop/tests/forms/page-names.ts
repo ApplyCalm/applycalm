@@ -65,6 +65,8 @@ export const PAGES = {
   covered: { action: "/applications" },
   "code-fields": {},
   "file-covers": { action: "/applications" },
+  "file-buttons": { action: "/applications" },
+  "file-buttons-inside": {},
   "file-sends": { action: "/applications" },
   "file-sends-inside": {},
   "typed-sends": { action: "/applications" },

@@ -1,15 +1,22 @@
 // The words of a button or a link that takes a file of this computer, and of the file field it may
-// open, in English and Arabic, by which a read finds what stands for a file field its page hides
-// (labelled.ts). They allow nothing: the guard judges the hidden field itself, and refuses one drawn
-// as a button that also sends, in every language that has a table too (ARCHITECTURE §4.4).
+// open: in English and Arabic here, and in every language that has a table in takes-file.ts. By them
+// a read finds what stands for a file field its page hides (labelled.ts), and an upload presses a
+// button that makes its field. The guard judges the field itself as well, and refuses one drawn as a
+// button that also sends (ARCHITECTURE §4.4).
 import { givesAFile } from "./gives-file.ts";
 import { waysOf } from "./readings.ts";
 import { leadsIn } from "./sends.ts";
 import { sendsAsWell } from "./step-words.ts";
+import { asksForFile } from "./takes-file.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
 // Words that ask for a file by themselves.
-const TAKES = setOf("upload attach browse ارفاق ارفق ارفقي رفع ارفع ارفعي تصفح تصفحي استعراض");
+const TAKES = setOf("upload attach ارفاق ارفق ارفقي رفع ارفع ارفعي");
+// One may browse jobs too, so these ask for a file only beside words that say nothing else.
+const BROWSES = setOf("browse تصفح تصفحي استعراض");
+const AROUND = setOf(
+  "or and to here the a from on this your my computer device folder او من هنا جهازك",
+);
 // Words that may ask for anything, so one asks for a file only beside a word for a file.
 const PICKS = setOf(
   "choose select add drop drag pick insert اختر اختاري اختيار حدد حددي تحديد اضف اضيفي اضافه اسحب اسحبي سحب اسحبه",
@@ -30,11 +37,12 @@ const FILES = new Set([
   ...KINDS.flatMap((kind) => [...kind]),
 ]);
 
-// Words of a control that brings no file of this computer, or drops one.
+// Words of a control that brings no file of this computer or drops one, or that signs in.
 const NOT = setOf(
   [
     "paste type write remove delete clear cancel download view preview submit",
-    "dropbox drive onedrive icloud linkedin indeed url",
+    "dropbox drive onedrive icloud linkedin indeed url google",
+    "sign signin signup login register دخول تسجيل سجل جوجل غوغل",
     "لصق الصق اكتب حذف احذف ازاله ازل مسح الغاء تنزيل عرض معاينه درايف دروبوكس لينكد",
   ].join(" "),
 );
@@ -90,7 +98,10 @@ export function takesFile(words: string): boolean {
   const has = (of: ReadonlySet<string>) => each.some((word) => isOne(word, of));
   if (each.length > MOST_WORDS || has(NOT) || alsoSends(words)) return false;
   if (has(LOADS) && has(PAGES_OWN)) return false;
-  return has(TAKES) || ((has(PICKS) || has(LOADS)) && has(FILES));
+  if (has(TAKES) || ((has(PICKS) || has(LOADS)) && has(FILES))) return true;
+  const browses = [BROWSES, AROUND, PICKS, FILES];
+  const onlyBrowses = each.every((word) => browses.some((of) => isOne(word, of)));
+  return (has(BROWSES) && onlyBrowses) || asksForFile(words);
 }
 
 // The types a file field takes when it takes pictures alone.
