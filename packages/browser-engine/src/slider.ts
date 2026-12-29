@@ -27,14 +27,15 @@ interface Decimal {
 }
 
 // How HTML writes a number. One of more digits is no answer of a person's.
-const NUMBER = /^(-?)(\d*)(?:\.(\d+))?(?:e([-+]?0*\d{1,2}))?$/i;
+const NUMBER = /^(-?)(\d*)(?:\.(\d+))?(?:e([-+]?0*\d{1,3}))?$/i;
 const MOST_LENGTH = 40;
 // The agent writes none with a power of ten, which reads as another number than it says.
 const POWER = /e/i;
 
 function decimalOf(text: string | null): Decimal | undefined {
   const found = text === null || text.length > MOST_LENGTH ? null : NUMBER.exec(text);
-  if (found === null) return undefined;
+  // A browser takes a number too large for it for none.
+  if (found === null || !Number.isFinite(Number(text))) return undefined;
   const [, sign, whole = "", part = "", power = "0"] = found;
   if (whole + part === "") return undefined;
   const units = BigInt(`${whole}${part}`) * (sign === "-" ? -1n : 1n);

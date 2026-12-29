@@ -91,8 +91,8 @@ export async function chosenIn(
   if (act.kind === "type" && slides(control)) {
     const typed = await numberOn(element, act.text);
     if ("refused" in typed) return typed;
-    // The slider's own way of writing it is judged too.
-    const refused = optionRefused([typed.number]);
+    // The slider's own way of writing it is judged too, and the number the browser rounds it to.
+    const refused = optionRefused([typed.number, String(Number(typed.number))]);
     return refused === undefined ? { option: undefined, ...typed } : { refused };
   }
   if (act.kind !== "select") return { option: undefined };

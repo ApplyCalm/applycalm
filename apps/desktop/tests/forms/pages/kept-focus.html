@@ -15,6 +15,9 @@
         /></label>
         <label>Days a week <input type="range" id="days" max="7" value="1" /></label>
         <label>Card <input type="range" id="card" max="9999999999999999" value="0" /></label>
+        <label
+          >Any <input type="range" id="any" max="9999999999999999" step="any" value="0"
+        /></label>
         <label>Depot <input id="depot" role="combobox" aria-expanded="false" /></label>
       </form>
     </main>
@@ -51,6 +54,7 @@
         weeks: byId("weeks").value,
         days: byId("days").value,
         card: byId("card").value,
+        any: byId("any").value,
         notice: notice.isConnected,
       });
     </script>

@@ -46,6 +46,7 @@ void test(
       weeks: "2",
       days: "1",
       card: "0",
+      any: "0",
       notice: true,
     });
   },
@@ -64,6 +65,8 @@ void test(
       // Within its ends, and between two of its steps.
       type("Notice weeks", "5"),
       type("Card", "4111111111111111.0"),
+      // The browser rounds it to the same number.
+      type("Any", "4111111111111110.9"),
       // It takes two at most once it has the focus.
       type("Days a week", "5"),
     ]);
@@ -75,6 +78,7 @@ void test(
       hours,
       { refused: "not_on_slider", least: 2, most: 10, step: 4 },
       { refused: "bank_number" },
+      { refused: "bank_number" },
       { refused: "answer_not_kept" },
     ]);
     // Playwright sets the number in a world of its own, so the page hears of none this way.
@@ -84,6 +88,7 @@ void test(
       weeks: "2",
       days: "2",
       card: "0",
+      any: "0",
       notice: true,
     });
   },
