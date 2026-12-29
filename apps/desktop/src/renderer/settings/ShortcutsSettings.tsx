@@ -83,7 +83,7 @@ function useLabels() {
     },
     modEnter: { keys: withMod },
   };
-  // The key that queues, or sends and goes on with no agent at work, takes Shift too where the one
+  // The key that goes the other way, or sends and goes on with no agent at work, takes Shift too where the one
   // without it sends.
   const queue: BySendKey = {
     enter: { keys: withMod },
@@ -148,7 +148,9 @@ function Anywhere() {
 export function ShortcutsSettings({ state }: { readonly state: SettingsState }) {
   const { t } = useTranslation();
   const { chord, held, enter, send, queue } = useLabels();
-  const { sendKey } = choicesOf(state.settings);
+  const { sendKey, whileWorking } = choicesOf(state.settings);
+  // The keys do the way a plain send does not.
+  const other = { now: t("settings.shortcuts.queue"), queue: t("settings.shortcuts.sendNow") };
   return (
     <>
       <Anywhere />
@@ -164,7 +166,7 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
           note={t("settings.shortcuts.inBrowser")}
         />
         <Keys action={t("settings.shortcuts.send")} {...send[sendKey]} />
-        <Keys action={t("settings.shortcuts.queue")} {...queue[sendKey]} />
+        <Keys action={other[whileWorking]} {...queue[sendKey]} />
         <Keys action={t("settings.shortcuts.sendAndNext")} {...queue[sendKey]} />
         <Keys action={t("settings.shortcuts.line")} keys={held(enter, false, true)} />
         <Keys action={t("settings.shortcuts.paste")} keys={chord(PASTE_INLINE)} />

@@ -158,6 +158,13 @@ export const asksOther = (
   mac: boolean,
 ): boolean => (mac ? press.metaKey : press.ctrlKey);
 
+/**
+ * Whether a message goes into a turn at work that takes it, by T3 Code's rule: as the person chose
+ * in Settings, and the other way where the press asks for it.
+ */
+export const intoTurn = (whileWorking: Choices["whileWorking"], other: boolean): boolean =>
+  (whileWorking === "now") !== other;
+
 /** Whether only `mod` with Enter sends `text`, as the person chose in Settings. */
 export const needsMod = (sendKey: Choices["sendKey"], text: string): boolean =>
   sendKey === "modEnter" || (sendKey === "modEnterForLines" && text.includes("\n"));

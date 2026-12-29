@@ -8,6 +8,7 @@ import {
   enterAsksOther,
   enterDoes,
   enterInField,
+  intoTurn,
   needsMod,
   offReasonOf,
   sendStateOf,
@@ -298,6 +299,11 @@ void test("with no agent at work, the key that would queue sends and goes on, wh
   const withShift = { ...WITH_MOD, shiftKey: true };
   assert.deepEqual(enterInField(withShift, { ...idle, sendKey: "modEnter" }, true), goes);
   assert.deepEqual(enterInField(WITH_MOD, { ...idle, sendKey: "modEnter" }, true), stays);
+});
+
+void test("a message goes into the turn at work or waits as Settings says, and the other way when asked", () => {
+  assert.deepEqual([intoTurn("now", false), intoTurn("now", true)], [true, false]);
+  assert.deepEqual([intoTurn("queue", false), intoTurn("queue", true)], [false, true]);
 });
 
 void test("where it sends messages of several lines, Enter still sends a message of one", () => {
