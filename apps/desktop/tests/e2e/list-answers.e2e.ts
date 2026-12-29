@@ -11,10 +11,13 @@ const forms = await startFormServer();
 after(() => forms.close());
 
 const PICKED = [
-  ..."1990 May June 1985 1961 1948".split(" "),
+  ..."1990 May June 1985 1961 1948 1937 1929".split(" "),
   "Orchard Savings",
   "Harbour Union",
   "April 1953",
+  "March 1939",
+  "03/39",
+  "Savings account",
   "04/53",
 ];
 // What says that nothing is chosen, what a field asks, what a button does and ordinary answers.
@@ -25,6 +28,7 @@ const SHOWN = [
   "Bank branch",
   "Open branches",
   "Your date of birth",
+  "Branch street",
   "Python",
   "Java",
   "Oak doors",
