@@ -11,11 +11,11 @@ import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
 import { ChoiceGroup, ContentText, Dot, TextField } from "@applycalm/ui";
 import type { Fields } from "@applycalm/core/profile-forms";
-import { useJobTime } from "./EntryDates.tsx";
+import { jobEnd, useJobTime } from "./EntryDates.tsx";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
 import { FIELD } from "../../shared/import-fields.ts";
 import type { ProblemsByField } from "./live.ts";
-import { isolated, listed } from "../format.ts";
+import { isolated, listed, year } from "../format.ts";
 import { NoCvFrom } from "./NoCvFrom.tsx";
 import { useProblemWords } from "./problem-words.ts";
 import { SourceIcon } from "./ReadingFiles.tsx";
@@ -95,13 +95,14 @@ function CvToKeep({ cv, at, given, fields, change, problems }: CvToKeepProps) {
 const yearOf = (month: string): number => Number(month.slice(0, 4));
 
 /** The years of a job, from the months the files give: its end alone with no start, or none. */
-function JobYears({ group }: { readonly group: ReviewGroup }) {
+function JobYears({ group, fields }: Omit<HeadingProps, "given">) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const [from, to] = [group.from, group.to].map((month) =>
-    month === null ? undefined : yearOf(month),
-  );
-  const shown = someYears(t, locale, from, to);
+  const end = jobEnd(group, fields);
+  const [from, to] = [group.from, end].map((month) => (month ? yearOf(month) : undefined));
+  // Until the person gives the end they are asked for, the job runs neither to it nor to now.
+  const isAsked = from !== undefined && end === undefined;
+  const shown = isAsked ? year(from, locale) : someYears(t, locale, from, to);
   if (shown === undefined) return null;
   return (
     <>
@@ -143,7 +144,7 @@ function JobHeading({ group, given, fields }: HeadingProps) {
       <bdi>{group.org}</bdi>
       <Dot />
       <bdi className="font-normal text-ink-muted">{group.role}</bdi>
-      {given ? <JobMonths {...{ group, fields }} /> : <JobYears group={group} />}
+      {given ? <JobMonths {...{ group, fields }} /> : <JobYears {...{ group, fields }} />}
       <span className="ms-auto rounded-chip border border-line px-1.5 text-meta font-normal text-ink-muted">
         {group.known ? t("import.knownJob") : t("import.newJob")}
       </span>

@@ -3,6 +3,7 @@
 import { Entry } from "@applycalm/core/profile";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
+import { lostFrom } from "./import-lost.ts";
 
 const ToolFailure = Schema.Struct({ message: Schema.String });
 
@@ -107,27 +108,6 @@ export function problemOf(proposal: ImportProposal, files: readonly string[]): s
 /** Names as the agent was given them, so that a quote in one ends nothing. */
 const quoted = (names: readonly string[]): string =>
   names.map((name) => JSON.stringify(name)).join(", ");
-
-const isSame = (one: ProposedEntry, other: ProposedEntry): boolean =>
-  one.id === other.id ||
-  (one.type === other.type &&
-    one.org.toLowerCase() === other.org.toLowerCase() &&
-    one.title.toLowerCase() === other.title.toLowerCase() &&
-    one.startDate === other.startDate);
-
-/** The files `later` gives no CV, and the entries it lost, or no longer lists for their file. */
-function lostFrom(earlier: ImportProposal, later: ImportProposal): readonly string[] {
-  const cvOf = new Map(later.cvs.map((cv) => [cv.file, cv.entryIds]));
-  const entries = earlier.entries.filter((entry) => {
-    const now = later.entries.filter((one) => isSame(entry, one)).map(({ id }) => id);
-    const files = earlier.cvs.filter(({ entryIds }) => entryIds.includes(entry.id));
-    return (
-      now.length === 0 || files.some(({ file }) => !cvOf.get(file)?.some((id) => now.includes(id)))
-    );
-  });
-  const files = earlier.cvs.map(({ file }) => file).filter((file) => !cvOf.has(file));
-  return [...files, ...entries.map(({ id }) => id)];
-}
 
 const WHOLE = "Send the whole proposal again, with every CV and entry, as it replaces this one.";
 

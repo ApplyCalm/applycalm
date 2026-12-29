@@ -190,6 +190,47 @@ void test("an entry is the held one with its own dates, before one whose dates o
   }
 });
 
+void test("an end before the start in a file is no end, and one My profile holds stays as it is", () => {
+  const early = found({ type: "role", title: "Engineer", startDate: "2019", endDate: "2017" });
+  assert.equal(heldAs(early, [HELD]), HELD);
+  // An end My profile holds stays as it is, so another job is not taken for it and loses its end.
+  const kept = stored(8, { startDate: "2021", endDate: "2019" });
+  const valid = found({ type: "role", title: "Engineer", startDate: "2021", endDate: "2023" });
+  assert.equal(heldAs(valid, [kept]), undefined);
+});
+
+void test("an entry sits under the job that began before it, though its end is still asked for", () => {
+  const jobs = jobsOf(
+    [
+      found({ id: "eng", type: "role", title: "Engineer", startDate: "2020", endDate: "2019" }),
+      found({ id: "lead", type: "role", title: "Lead", startDate: "2024" }),
+      found({ id: "tiles", title: "Map tiles", startDate: "2020" }),
+      found({ id: "sync", title: "Offline sync", startDate: "2021" }),
+    ],
+    [],
+  );
+  assert.deepEqual(shape(jobs), [
+    { role: "eng", held: null, entries: ["tiles", "sync"] },
+    { role: "lead", held: null, entries: [] },
+  ]);
+});
+
+void test("a job that surely ran then holds an entry before one whose end is still asked for", () => {
+  const jobs = jobsOf(
+    [
+      found({ id: "eng", type: "role", title: "Engineer", startDate: "2018", endDate: "2024" }),
+      found({ id: "gig", type: "role", title: "Contractor", startDate: "2020", endDate: "2019" }),
+      found({ id: "sync", title: "Offline sync", startDate: "2023" }),
+      found({ id: "later", title: "Map tiles", startDate: "2025" }),
+    ],
+    [],
+  );
+  assert.deepEqual(shape(jobs), [
+    { role: "eng", held: null, entries: ["sync"] },
+    { role: "gig", held: null, entries: ["later"] },
+  ]);
+});
+
 void test("a job taken again years later is a new job, and the old one keeps its own entries", () => {
   const jobs = jobsOf(
     [

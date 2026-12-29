@@ -62,6 +62,32 @@ const PROPOSAL: ImportProposal = {
     entry({ id: "zines", org: "Pale Moth Press", title: "Zine archive", skills: ["archiving"] }),
   ],
 };
+/** The review of files that give `fields`, with nothing in My profile. */
+const reviewed = (...fields: readonly Partial<ImportProposal["entries"][number]>[]) =>
+  reviewOf({ ...PROPOSAL, entries: fields.map(entry) }, undefined, []);
+
+void test("files that give an end before its start ask the person, for a job with no lines too", () => {
+  const job = { id: "job", type: "role", org: "Mill Lane", title: "Guide" } as const;
+  const asked = (startDate: string | null, endDate: string | null) =>
+    reviewed({ ...job, startDate, endDate }).groups[0]?.entries.map((one) => [
+      one.id,
+      one.from,
+      one.to,
+      one.askedEnd,
+    ]);
+  assert.deepEqual(asked("2020", "2019"), [["job", "2020", "2019", "2019"]]);
+  assert.deepEqual(asked("2020-05", "2020-03"), [["job", "2020-05", "2020-03", "2020-03"]]);
+  for (const [from, to] of [
+    ["2020", "2021"],
+    ["2020-05", "2020"],
+    ["2020", null],
+    [null, "2019"],
+  ] as const)
+    assert.deepEqual(asked(from, to), []);
+  const [study] = reviewed({ type: "education", startDate: "2018", endDate: "2014" }).groups;
+  assert.equal(study?.entries[0]?.askedEnd, "2014");
+});
+
 const stored = (id: number, fields: Partial<StoredEntry>): StoredEntry => ({
   id,
   type: "project",
@@ -233,4 +259,14 @@ void test("the review asks for the name only when no file and no profile gives o
   assert.equal(reviewOf(PROPOSAL, undefined, []).nameMissing, false);
   assert.equal(reviewOf(unnamed, undefined, []).nameMissing, true);
   assert.equal(reviewOf(unnamed, { ...PROFILE, fullName: "" }, STORED).nameMissing, true);
+});
+
+void test("a second import of a file knows the job whose end the person put right after the first", () => {
+  const job = { type: "role", org: "Mill Lane", title: "Guide", startDate: "2021" } as const;
+  const { groups } = reviewOf(
+    { ...PROPOSAL, entries: [entry({ ...job, endDate: "2019" })] },
+    undefined,
+    [stored(1, { ...job, endDate: "2023" })],
+  );
+  assert.deepEqual(groups, []);
 });

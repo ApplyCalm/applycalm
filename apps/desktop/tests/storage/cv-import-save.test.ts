@@ -387,3 +387,32 @@ void test("an edit the review did not offer is refused, and nothing is saved", a
     assert.equal((await run(folder, listEntries)).length, 0);
   }
 });
+
+void test("a job of a file that ends before it began is saved as the person says, kept or not", async () => {
+  const early = { type: "role" as const, startDate: "2020", endDate: "2019" };
+  const proposal: ImportProposal = {
+    cvs: [cv(EN, "en", "+44 7700 900481", ["corvid"])],
+    entries: [entry({ ...early, id: "corvid", org: "Corvid Studio", title: "Frontend engineer" })],
+  };
+  const input = { cvs: INPUT.cvs.slice(0, 1), contact: {}, keep: [] };
+  const save = (folder: string, more: object) =>
+    run(folder, saveImport(proposal, { ...input, ...more }, none(folder)));
+  const refused = [{}, { ends: [{ id: "corvid", end: "ended" as const }] }];
+  for (const more of [...refused, { ends: [{ id: "corvid", end: "2018" }] }]) {
+    const folder = fresh();
+    await assert.rejects(save(folder, more), ChoiceRefused);
+    assert.deepEqual((await run(folder, saved)).entries, []);
+  }
+  for (const [end, held] of [
+    ["2021", "2021"],
+    ["now", null],
+  ] as const) {
+    const folder = fresh();
+    await save(folder, { ends: [{ id: "corvid", end }] });
+    const { entries } = await run(folder, saved);
+    assert.deepEqual(
+      entries.map(({ startDate, endDate }) => [startDate, endDate]),
+      [["2020", held]],
+    );
+  }
+});

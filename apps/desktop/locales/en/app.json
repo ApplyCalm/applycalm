@@ -3203,6 +3203,7 @@
     "saveFailedHelp": "What you changed is still here. Press Save to My profile again.",
     "openProfile": "Open My profile",
     "jobDetails": "Your work as {{role}}",
+    "endAskEarly": "When did this end? The dates from your file say it ended before it began.",
     "providerTitle": "Send the text of your files to the AI service in your Codex settings?",
     "providerWaits": "Codex waits for your answer and sends nothing until then. To use another agent, choose one below.",
     "providerYes": "Send it there",

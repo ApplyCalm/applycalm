@@ -24,7 +24,7 @@ import type {
   ProposedEntry,
 } from "@applycalm/harness-bridge/tools/import";
 import { Data, Effect } from "effect";
-import { endsEarly, type ImportSave } from "../shared/import-review.ts";
+import { endsAsked, endsEarly, type ImportSave } from "../shared/import-review.ts";
 import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { joinedBy } from "./cv-given.ts";
 import { CONTACT_FIELDS, type Given, reviewOf } from "./cv-import-review.ts";
@@ -37,20 +37,9 @@ export class NoName extends Data.TaggedError("NoName")<{}> {}
 
 const TEMPLATE = "clean-classic";
 
-/** The entries of what is saved whose end the person has to give, a job with an entry kept too. */
-function endsAsked({ groups }: ReturnType<typeof reviewOf>, keep: readonly string[]): string[] {
-  return groups.flatMap(({ entries }) => {
-    const kept = entries.some(({ id }) => keep.includes(id));
-    return entries
-      .filter((one) => one.askedEnd !== undefined)
-      .filter(({ id, type }) => keep.includes(id) || (type === "role" && kept))
-      .map(({ id }) => id);
-  });
-}
-
 /** The id of an end `input` gives that the review can't take, or of one it lacks. */
 function badEnd({ keep, ends = [] }: ImportSave, offered: ReturnType<typeof reviewOf>) {
-  const asked = endsAsked(offered, keep);
+  const asked = endsAsked(offered, keep).map(({ id }) => id);
   const entries = offered.groups.flatMap((group) => group.entries);
   const unfit = ends.find(({ id, end }) => {
     const entry = entries.find((one) => one.id === id);
@@ -252,7 +241,9 @@ function saidAsFound(found: ProposedEntry, input: ImportSave, { offered, held }:
   if (before !== undefined) return before.useInCvs && sameWords(found, before);
   const shown = offered.groups.some(({ entries }) => entries.some(({ id }) => id === found.id));
   if (!shown) return true;
-  return input.keep.includes(found.id) && sameWords(found, edited(found, input.edits));
+  return (
+    input.keep.includes(found.id) && sameWords(found, ended(edited(found, input.edits), input))
+  );
 }
 
 /**

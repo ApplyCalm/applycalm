@@ -3,7 +3,13 @@
 // process does this, not the agent (ARCHITECTURE §7, step 1).
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
-import type { ContactChoice, ImportReview, ReviewGroup } from "../shared/import-review.ts";
+import {
+  type ContactChoice,
+  endsEarly,
+  type ImportReview,
+  type ReviewEntry,
+  type ReviewGroup,
+} from "../shared/import-review.ts";
 import { type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { type GivenNotes, type GivenText, joinedBy } from "./cv-given.ts";
 
@@ -44,29 +50,37 @@ export interface Given extends GivenNotes {
   readonly source: GivenText;
 }
 
-const reviewEntry = (found: ProposedEntry, given: Given | undefined) => ({
-  id: found.id,
-  type: found.type,
-  title: found.title,
-  // One line for each bullet, as My profile holds an entry's text.
-  text: found.bullets.join("\n"),
-  skills: found.skills,
-  files: found.files,
-  // The review of files shows no date of an entry.
-  ...(given && { from: found.startDate, to: found.endDate }),
-  ...endAsked(given?.openEnds[found.id]),
-});
+/** The end the files give `found` where it is before the start, so that one of the two is wrong. */
+const earlyEnd = ({ startDate, endDate }: ProposedEntry): string | undefined =>
+  endDate !== null && endsEarly({ from: startDate }, endDate) ? endDate : undefined;
 
-const endAsked = (askedEnd: string | undefined) => (askedEnd === undefined ? {} : { askedEnd });
+function reviewEntry(found: ProposedEntry, given: Given | undefined): ReviewEntry {
+  const askedEnd = given === undefined ? earlyEnd(found) : given.openEnds[found.id];
+  // The review of files shows an entry's dates only where it asks about its end.
+  const dated = given !== undefined || askedEnd !== undefined;
+  return {
+    id: found.id,
+    type: found.type,
+    title: found.title,
+    // One line for each bullet, as My profile holds an entry's text.
+    text: found.bullets.join("\n"),
+    skills: found.skills,
+    files: found.files,
+    ...(dated && { from: found.startDate, to: found.endDate }),
+    ...(askedEnd !== undefined && { askedEnd }),
+  };
+}
 
 /**
  * A new job's own bullets and skills, as an entry the person can untick. A CV built with the agent
- * has one for every new job, so none is saved unasked.
+ * has one for every new job, so none is saved unasked. A job of files has one also for its end alone.
  */
 function detailsOf({ role, held }: ImportJob, given: Given | undefined) {
   if (role === undefined || held !== undefined) return [];
   const says = role.bullets.length > 0 || role.skills.length > 0;
-  return says || given !== undefined ? [reviewEntry(role, given)] : [];
+  return says || given !== undefined || earlyEnd(role) !== undefined
+    ? [reviewEntry(role, given)]
+    : [];
 }
 
 /** One heading for each job the save writes, or that the files' new entries join. */

@@ -102,10 +102,10 @@ function EntryFacts({ entry, fields, given }: EntryFactsProps) {
   );
 }
 
-type EndAskedProps = Pick<FoundRowProps, "entry" | "problems" | "fields" | "change">;
+type EndAskedProps = Pick<FoundRowProps, "entry" | "problems" | "fields" | "change" | "given">;
 
-/** Asks when an entry ended whose end the page or the answers don't write, or write before its start. */
-function EndAsked({ entry, problems, fields, change }: EndAskedProps) {
+/** Asks when an entry ended whose end the page or the answers don't write, or that is before its start. */
+function EndAsked({ entry, given: from, problems, fields, change }: EndAskedProps) {
   const { id, askedEnd } = entry;
   const { t } = useTranslation();
   const locale = useLocale();
@@ -116,10 +116,11 @@ function EndAsked({ entry, problems, fields, change }: EndAskedProps) {
   const [, wrong] = endCheck(entry, fields);
   const agents = agentsEnd(entry);
   const given = agents && t("import.given.endGiven", { date: monthYear(agents, locale) });
+  const early = from ? t("import.given.endAskEarly") : t("import.endAskEarly");
   return (
     <div data-part="end-asked" className="flex flex-col items-start gap-2 py-1">
       <ChoiceGroup
-        label={agents === undefined ? t("import.given.endAskEarly") : t("import.given.endAsk")}
+        label={agents === undefined ? early : t("import.given.endAsk")}
         value={fields(name) === "" ? null : fields(name)}
         onChange={(value) => change(name, value)}
         choices={[
@@ -230,8 +231,8 @@ export function FoundRow(props: FoundRowProps) {
           />
         </span>
         <div className="flex flex-col gap-1 ps-6">
-          {given ? <EntryDates {...{ entry, fields }} /> : null}
-          <EndAsked {...{ entry, problems, fields, change }} />
+          <EntryDates {...{ entry, fields }} />
+          <EndAsked {...{ entry, given, problems, fields, change }} />
           {/* Open, the row says where the entry came from first, so Done ends it. */}
           {open ? (
             <>

@@ -238,6 +238,30 @@ void test("a second proposal that lost an entry of a file is refused, and one th
     assert.deepEqual(received, [part, merged]);
   }));
 
+void test("a second proposal that gives an entry's id to another one lost the first", () =>
+  withRun([ENGLISH, ARABIC], async (server, received) => {
+    const first = { ...ROLE, files: [ENGLISH], startDate: "2020", endDate: "2021" };
+    const part = { cvs: [cv(ENGLISH, ["orchard"])], entries: [first] };
+    assert.equal((await propose(server, part)).refused, true);
+    const both = (entry: object) => ({
+      cvs: [cv(ENGLISH, ["orchard"]), cv(ARABIC, ["orchard"])],
+      entries: [{ ...first, files: [ENGLISH, ARABIC], ...entry }],
+    });
+    for (const other of [
+      { org: "Mill Studio", title: "Cartographer", startDate: "2023", endDate: "2024" },
+      { org: "Mill Studio", title: "Cartographer", files: [ARABIC] },
+      { title: "Cartographer", startDate: "2023", endDate: "2024" },
+      { startDate: "2023", endDate: "2024" },
+      { type: "project" as const },
+    ])
+      assert.match((await propose(server, both(other))).words, /you gave before: "orchard"\./);
+    assert.deepEqual(received, [part]);
+    // A name written better, or a date with its month, is still the same entry.
+    const better = both({ title: "Senior support lead", startDate: "2020-03" });
+    assert.equal((await propose(server, better)).refused, false);
+    assert.deepEqual(received, [part, better]);
+  }));
+
 void test("the texts of one page make one CV, so none of them needs its own", () =>
   withRun(
     [ENGLISH, ARABIC],

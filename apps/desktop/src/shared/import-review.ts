@@ -35,10 +35,13 @@ export const ReviewEntrySchema = Schema.Struct({
   text: Schema.String,
   skills: Schema.Array(Schema.String),
   files: Schema.Array(Schema.String),
-  /** For a CV built with the agent, the entry's dates as Save writes them. */
+  /** The entry's dates as Save writes them, for a CV built with the agent or beside `askedEnd`. */
   from: Schema.optionalKey(Schema.NullOr(Schema.String)),
   to: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  /** The end the agent gave where the page or the answers write none, which the person settles. */
+  /**
+   * The end the agent gave where the page or the answers write none, or where it is before the
+   * start, which the person settles.
+   */
   askedEnd: Schema.optionalKey(Schema.String),
 });
 export type ReviewEntry = typeof ReviewEntrySchema.Type;
@@ -74,6 +77,22 @@ export const ImportReviewSchema = Schema.Struct({
   unsaid: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type ImportReview = typeof ImportReviewSchema.Type;
+
+/**
+ * The entries whose end the person has to give: those they keep, by id, and a job with an entry
+ * kept under it. A job of files is saved in any case, with its title and dates alone.
+ */
+export const endsAsked = (
+  { groups, unsaid }: ImportReview,
+  keep: readonly string[],
+): readonly ReviewEntry[] =>
+  groups.flatMap(({ entries }) => {
+    const saved = unsaid === undefined || entries.some(({ id }) => keep.includes(id));
+    return entries.filter(
+      ({ id, type, askedEnd }) =>
+        askedEnd !== undefined && (keep.includes(id) || (type === "role" && saved)),
+    );
+  });
 
 /** The longest texts Save takes, which the review tells the person of before it sends one. */
 export const IMPORT_MAX = {
