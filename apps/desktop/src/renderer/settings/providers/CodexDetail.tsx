@@ -7,7 +7,7 @@ import type { ProviderOverview } from "../../../shared/providers.ts";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
-import type { NewerTool } from "../../../shared/tool-calls.ts";
+import type { NewerAnswer } from "../../../shared/tool-calls.ts";
 import { HomeRow, NameRow, RemoveRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
@@ -142,7 +142,7 @@ export interface CodexDetailProps extends PickerAccess {
   readonly checking?: boolean | undefined;
   /** Whether that new one takes over a second. */
   readonly slow?: boolean | undefined;
-  readonly newer?: NewerTool | undefined;
+  readonly newer?: NewerAnswer | undefined;
   /** What the person set for the tool itself, such as its path. */
   readonly setups: ToolSetups;
   readonly savedModel: string;

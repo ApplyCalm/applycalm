@@ -29,12 +29,13 @@ mkdirSync(shots, { recursive: true });
 
 const CLAUDE = "/downloads.claude.ai/claude-code-releases/latest";
 
-/** Stands for every registry, and tells what it was asked. Only Claude Code's answers. */
-async function registries() {
+/** Stands for every registry, and tells what it was asked. Only Claude Code's answers, once `up`. */
+async function registries(up = true) {
   const asked: string[] = [];
+  const site = { up };
   const server = createServer((request, response) => {
     asked.push(request.url ?? "");
-    response.writeHead(request.url === CLAUDE ? 200 : 404).end("2.2.0\n");
+    response.writeHead(site.up && request.url === CLAUDE ? 200 : 404).end("2.2.0\n");
   });
   const origin = await new Promise<string>((resolve, reject) => {
     server.once("error", reject);
@@ -45,7 +46,7 @@ async function registries() {
     });
   });
   startedSites.push(origin);
-  return { asked, origin, close: () => server.close() };
+  return { asked, origin, site, close: () => server.close() };
 }
 
 /** Claude Code as its vendor's script installs it, saying `version`. */
@@ -85,6 +86,12 @@ for (const [language, appearance] of [
       });
       await shown(row.getByText(words));
       await shown(behind(page, say));
+      const heard = page.locator("[data-part=row-news]");
+      const news = say("settings.providers.changed", {
+        name: say("settings.providers.names.claude"),
+        status: say("settings.providers.updateRow"),
+      });
+      assert.equal(await heard.innerText(), news);
       const command = await row.locator("[data-part=update-command]").innerText();
       assert.equal(command.endsWith("/bin/claude update"), true, command);
       await withoutHome(page);
@@ -104,6 +111,45 @@ for (const [language, appearance] of [
       site.close();
     }
   });
+
+void test("a check that got no answer says so, and Check again asks again", LIMIT, async () => {
+  const say = messagesOf("en");
+  const folder = freshFolder("newer-tool-failed");
+  const { real, link } = claudeAt(folder, "2.1.0");
+  mkdirSync(join(link, ".."), { recursive: true });
+  symlinkSync(real, link);
+  const registry = await registries(false);
+  const cue = { APPLYCALM_JOB_SYSTEMS: registry.origin };
+  const app = await startApp(
+    folder,
+    { language: "en", appearance: "light", textSize: "larger" },
+    cue,
+  );
+  try {
+    const { page } = app;
+    await openClaude(page);
+    const row = detailOf(page).locator("[data-part=update]");
+    await shown(row.getByText(say("settings.providers.updateFailed")));
+    assert.equal(await behind(page, say).count(), 0);
+    await withoutHome(page);
+    await page.screenshot({ path: join(shots, "failed.png") });
+    registry.site.up = true;
+    await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    await shown(behind(page, say));
+    assert.deepEqual(registry.asked, [CLAUDE, CLAUDE]);
+    // With larger text the mark and the status don't fit on one line, and neither is cut.
+    const line = rowOf(page, say, "claude").locator(".truncate");
+    const cut = await line.evaluateAll(
+      (words) => words.filter((w) => w.scrollWidth > w.clientWidth).length,
+    );
+    assert.equal(cut, 0);
+    await withoutHome(page);
+    await page.screenshot({ path: join(shots, "larger.png") });
+  } finally {
+    await app.close();
+    registry.close();
+  }
+});
 
 void test("nothing is asked with the switch in General off", LIMIT, async () => {
   const say = messagesOf("en");
