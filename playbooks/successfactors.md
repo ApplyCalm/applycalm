@@ -27,11 +27,11 @@ SuccessFactors asks for an account before its form shows. The form is one long p
 
 ## Form quirks
 
-- **Closed parts.** A part can be closed, and then its fields are not in your read. You cannot press "Expand all sections". When a part shows its name and no field, hand over with `ac_handoff(reason: "button_needs_human")` and ask the person to press it and hand the tab back.
+- **Closed parts.** A part can be closed, and then its fields are not in your read. You cannot press "Expand all sections". When a part shows its name and neither a field nor an Add button, hand over with `ac_handoff(reason: "button_needs_human")` and ask the person to press it and hand the tab back.
 - **Apply sends.** The button named "Apply" at the end of the form sends the application. "Save" keeps a draft. Both are the person's.
 - **Lists.** A field that reads "No Selection" is a list. Use `select` on it, never `type`.
 - **Dates.** A date is one text field in the order its hint shows, such as MM/DD/YYYY.
-- **Jobs and schools.** Each part has an Add button. Press it once for each entry you have, then read the page again.
+- **Jobs and schools.** Each part has an Add button, and shows no field before the first press. Press it once for each entry you have, then read the page again.
 - **Date of birth.** It can stand among the equal opportunity questions. Leave it to the person and name it in the summary.
 - **Signature.** The form can end with a box that says the answers are true and a field for the person's full name. Leave both to the person and name them in the summary.
 

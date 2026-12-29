@@ -32,10 +32,10 @@ Lever postings usually show the job description at `/<company>/<posting-id>` and
 
 - **Resume upload.** Upload the approved CV file first, before you type anything. Lever reads the file and fills fields from it, sometimes wrongly. Wait until the file name appears, read the page again and check every field against `ac_profile_get`.
 - **Questions without labels.** Many fields read as "Type your response" or have no name. The question is the text just above the field, and ✱ marks a required one.
-- **Contact and link fields.** Lever commonly asks for Full name, Email, Phone, Current company, and portfolio or GitHub links. Fill only from `ac_profile_get` and never invent links.
+- **Contact and link fields.** Lever commonly asks for Full name, Email, Phone, Current company, and portfolio or GitHub links. Fill them from `ac_profile_get`, and never invent a link. For the current company, call `ac_experience_search` with an empty query, which lists every entry. It is the employer of the only job there with a start date and no end date. When there is no such job, or more than one, treat it as a question nothing answers.
 - **Current location.** Leave this box empty for the person, and name it in your handoff summary. It keeps only a place picked from its own suggestions, which ApplyCalm cannot pick. Typed text shows at first, then disappears when the next field takes the focus.
-- **Lists.** Use `select` on native `<select>` elements, which Lever uses for most lists. A list of thousands of universities can return `sensitive_field`, because it is longer than ApplyCalm checks. Leave it for the person and name it in the summary.
-- **Additional questions.** Call `ac_qa_lookup` first. For any required question without a saved answer, call `ac_ask_user` with a draft grounded in the profile.
+- **Lists.** Use `select` on native `<select>` elements, which Lever uses for most lists. A list of thousands of universities can be refused as a field only the person fills, because it is longer than ApplyCalm checks. Leave it for the person and name it in the summary.
+- **Additional questions.** Answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Leave an optional one empty.
 - **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 
 ## Always hand over when

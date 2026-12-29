@@ -31,13 +31,13 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 ## Form quirks
 
 - **CV upload.** Upload the approved CV file. Wait until the file name appears before continuing. If an "autofill from resume" feature runs, check every field again afterwards, because it can overwrite tailored values.
-- **Lists.** Greenhouse draws most of its lists itself, and `select` works on them as it does on a native `<select>`. Name the option in the form's own words. When the list has no such option, the field stays as it was and the refusal names what the list offers. If the answer is `field_changed`, typed text may remain, so leave that field and name it in your handoff summary. Selecting again replaces the choice.
-- **Lists that take several.** Each `select` adds a choice, and none takes one out. Read what the list holds before you add to it. A choice it already holds comes back as `no_such_option`, so never select that one again. If the list holds a choice that is wrong, name it in your handoff summary for the person to remove.
+- **Lists.** Greenhouse draws most of its lists itself, and `select` works on them as it does on a native `<select>`. Name the option in the form's own words. When the list has no such option, the field stays as it was and the refusal names what the list offers. If the refusal says that what the field held could not be put back, typed text may remain, so leave that field and name it in your handoff summary. Selecting again replaces the choice.
+- **Lists that take several.** Each `select` adds a choice, and none takes one out. Read what the list holds before you add to it. A choice it already holds may be gone from what the list offers, so never select that one again. If the list holds a choice that is wrong, name it in your handoff summary for the person to remove.
 - **Location.** A list that searches as you type. Use `select` with the city, then read the page again to check what it kept.
 - **After a choice.** Greenhouse can redraw a list once it holds a choice, so its ref stops working. Read the page again before you act on that list a second time.
 - **Lists ApplyCalm refuses.** A list that still returns `drawn_list` is the person's. Fill the remaining fields and name the list in your handoff summary.
 - **School, degree, discipline.** If the user's exact entry is not offered, do not pick a near match on your own. Ask the user with `ac_ask_user`.
-- **Screening questions.** Call `ac_qa_lookup` first. For any question without a saved answer, call `ac_ask_user` with a draft grounded in the profile. Do not guess.
+- **Screening questions.** Answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Leave an optional one empty. Do not guess.
 - **Voluntary demographic questions.** Never guess. Use the user's saved choice if one exists. Otherwise ask.
 
 ## Always hand over when
@@ -50,7 +50,7 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 ## Before handing over for submission
 
 1. The approved CV file is attached.
-2. Every required field is filled and no validation error is showing.
+2. Every required field is filled, apart from the ones left to the person, and no validation error is showing.
 3. The form is scrolled so the final button is visible.
 4. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the user should look at closely.
 

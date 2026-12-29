@@ -95,6 +95,41 @@ void test("a playbook sends an open question to a card, and none says that no bu
   }
 });
 
+void test("a playbook says only what the tools and the forms do", () => {
+  const told = new Map(readPlaybooks().map(({ id, guidance }) => [id, guidance]));
+  for (const [id, guidance] of told) {
+    // The agent reads a refusal in words, and never its name in the code.
+    assert.doesNotMatch(guidance, /`(?:field_changed|no_such_option|sensitive_field)`/, id);
+    // A field left to the person holds back no handover, and the approved CV can be the original.
+    const checks = guidance.split("## Before handing over for submission")[1] ?? "";
+    assert.match(checks, /ac_handoff\(reason: "ready_to_submit"\)/, id);
+    for (const line of checks.split("\n").filter((one) => /every required/i.test(one)))
+      assert.match(line, /apart from the ones left to the person/, id);
+    assert.doesNotMatch(checks, /tailored/, id);
+    // What the profile answers is no question, and an optional field may stay empty.
+    assert.doesNotMatch(guidance, /question without a saved answer/, id);
+  }
+  // Equal opportunity questions can follow the employer's, so those are no sure end.
+  assert.match(
+    told.get("icims") ?? "",
+    /the employer's questions too, use `ac_handoff\(reason: "button_needs_human"\)`/,
+  );
+  // The page that says an application arrived is no further page of its form.
+  assert.match(
+    told.get("icims") ?? "",
+    /hand the tab back only if another page with fields to fill shows[^\n]*mark the application as applied/,
+  );
+  assert.match(told.get("successfactors") ?? "", /neither a field nor an Add button/);
+  assert.doesNotMatch(
+    told.get("workday") ?? "",
+    /every field empty|refused with other options|other first names/,
+  );
+  assert.match(
+    told.get("lever") ?? "",
+    /current company[^\n]*`ac_experience_search` with an empty query/i,
+  );
+});
+
 void test("a community playbook is a draft that gives its form's shape and no button to press", () => {
   const shipped = readPlaybooks();
   const community = shipped.filter((playbook) => playbook.tier === "community");

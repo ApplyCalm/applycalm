@@ -17,7 +17,7 @@ posting_closed: []
 
 ## Overview
 
-iCIMS asks for an email address first. A new person then fills a profile with a CV, a login and a password. The employer's questions follow on pages of their own. The form may stand in a frame of the employer's page. ApplyCalm reads the frame with the rest of the page.
+iCIMS asks for an email address first. A new person then fills a profile with a CV, a login and a password. The employer's questions follow on pages of their own, and equal opportunity questions can come after those. The form may stand in a frame of the employer's page. ApplyCalm reads the frame with the rest of the page.
 
 ## Reading the job description
 
@@ -26,7 +26,7 @@ iCIMS asks for an email address first. A new person then fills a profile with a 
 
 ## Form quirks
 
-- **Submit at every step.** The buttons that end a step are named "Submit Profile" and "Submit". You cannot press them, and none of them says whether more steps follow. Fill the page and hand over. In the summary, say that this may be a step and not the end, and ask the person to hand the tab back if another page shows.
+- **Submit at every step.** The buttons that end a step are named "Submit Profile" and "Submit". You cannot press them, and none of them says whether more steps follow. Fill the page and hand over. In the summary, say that this may be a step and not the end. On a page before the equal opportunity questions, ask the person to hand the tab back only if another page with fields to fill shows. On every page, ask them to mark the application as applied when the page says it arrived.
 - **No way back.** The person cannot return to an earlier step. Check every field of the page before you hand over.
 - **Login and password.** The profile page can hold these among the other fields. Leave the password to the person and name it in the summary. Fill the rest.
 - **CV upload.** The CV stands at the top of the profile page. Upload the approved CV file first. iCIMS can fill fields from it, so read the page again and check each one against `ac_profile_get`.
@@ -42,7 +42,7 @@ iCIMS asks for an email address first. A new person then fills a profile with a 
 ## Before handing over for submission
 
 1. Every required field of the page is filled, apart from the ones left to the person, and no validation error is showing.
-2. The last step is the page with the employer's questions, after the profile. Nothing tells it from the others for sure, so treat every Submit as one that may send the application.
-3. On the last step, call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check. On an earlier step, use `ac_handoff(reason: "button_needs_human")`.
+2. Nothing tells the last step from the others for sure, so treat every Submit as one that may send the application. The equal opportunity questions are the last step the guides show. The employer's questions before them can be the last one too, when the employer asks no others.
+3. On the page with the equal opportunity questions, call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check. On any page before it, the employer's questions too, use `ac_handoff(reason: "button_needs_human")`, so the person can hand the tab back when another page with fields to fill shows.
 
 The agent does not click any of these buttons. The user does.
