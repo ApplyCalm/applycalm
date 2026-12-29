@@ -2,52 +2,8 @@
 // step 1): the parts the text itself says. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
-import { onlySaid } from "../../src/main/cv-said.ts";
-
-const WORDS = [
-  "Rana Example",
-  "Support engineer at Orchard Lane, Mar 2021 to now",
-  "- Answered billing questions for 2,000 shops.",
-  "Skills: React, Go",
-  "rana@example.com · +44 20 7946 0000",
-].join("\n");
-const ROLE: ProposedEntry = {
-  id: "orchard",
-  type: "role",
-  org: "Orchard Lane",
-  title: "Support engineer",
-  startDate: "2021-03",
-  endDate: null,
-  bullets: ["Answered billing questions for 2,000 shops."],
-  skills: ["React", "Go"],
-  files: ["people.example.com"],
-};
-const contact = {
-  fullName: "Rana Example",
-  email: "rana@example.com",
-  phone: "+44 20 7946 0000",
-  location: null,
-  links: [],
-};
-const proposal = (entries: readonly ProposedEntry[], cv: object = {}): ImportProposal => ({
-  cvs: [
-    {
-      file: "people.example.com",
-      language: "en",
-      name: "Support",
-      title: "Support engineer",
-      summary: "",
-      contact,
-      entryIds: entries.map(({ id }) => id),
-      ...cv,
-    },
-  ],
-  entries,
-});
-type Jobs = Parameters<typeof onlySaid>[1]["jobs"];
-const read = (given: ImportProposal, words = WORDS, jobs: Jobs = []) =>
-  onlySaid(given, { words, jobs });
+import type { ProposedEntry } from "@applycalm/harness-bridge/tools/import";
+import { contact, proposal, read, ROLE, WORDS } from "./cv-said-setup.ts";
 
 void test("what the text says stays as it is, and nothing is named as left out", () => {
   const given = proposal([ROLE]);
@@ -120,35 +76,6 @@ void test("a month counts only beside its own year", () => {
   assert.equal(dated("2021-03", "2021, marketing"), "2021");
 });
 
-const ended = (endDate: string, words: string) => {
-  const { proposal: kept, openEnds } = read(
-    proposal([{ ...ROLE, startDate: null, endDate }]),
-    `Support engineer at Orchard Lane\n${words}`,
-  );
-  return [kept.entries[0]?.endDate, openEnds["orchard"]];
-};
-
-void test("the short end of a range is read, and an end nobody wrote is asked about", () => {
-  assert.deepEqual(ended("2021", "2019-21"), ["2021", undefined]);
-  assert.deepEqual(ended("2021", "2019–21"), ["2021", undefined]);
-  assert.deepEqual(ended("2021", "'19 to '21"), ["2021", undefined]);
-  // Never "to now": the person says how it stands.
-  assert.deepEqual(ended("2021", "2019 for two years"), ["2021", "2021"]);
-  assert.deepEqual(ended("1921", "2019-21"), ["1921", "1921"]);
-});
-
-void test("the day of a date is no end of a range", () => {
-  for (const words of ["2001-05-17", "05/2001-06/2003"])
-    assert.deepEqual(ended("2005", words)[1], "2005", words);
-  for (const words of ["2001-05-2003-08", "2001/05-2020/12", "2001.05-2003.08"])
-    assert.deepEqual(ended("2005", words)[1], "2005", words);
-  assert.deepEqual(ended("2011", "2008-11/2012-2015"), ["2011", undefined]);
-  assert.deepEqual(ended("2017", "01/05/2001-17/06/2003")[1], "2017");
-  assert.deepEqual(ended("2011", "2008-11/2012-15"), ["2011", undefined]);
-  assert.deepEqual(ended("2006", "05/2001-06/2003"), ["2006", "2006"]);
-  assert.deepEqual(ended("2021", "2019-21/2022-24"), ["2021", undefined]);
-});
-
 void test("a month in numbers goes with the year of its own date", () => {
   assert.equal(dated("2020-04", "03/2020-04/2021"), "2020");
   assert.equal(dated("2020-03", "03/2020-04/2021"), "2020-03");
@@ -181,6 +108,25 @@ void test("a month's name goes with the year it stands beside, not with the end 
     assert.equal(dated("2020-03", words), "2020-03", words);
     assert.equal(dated("2021-03", words), "2021", words);
   }
+  for (const commas of ["2020, March - 2021, June", "2020, March-2021, June"]) {
+    assert.equal(dated("2020-03", commas), "2020-03", commas);
+    assert.equal(dated("2021-03", commas), "2021", commas);
+    assert.equal(dated("2021-06", commas), "2021-06", commas);
+  }
+  assert.equal(dated("2021-03", "2020, March - '21, June"), "2021");
+  // The year of the range before is none of the next one's.
+  for (const words of [
+    "Jan-2019 to Dec-2020, Mar-2021 to Jun-2022",
+    "Jun-2018 to Jan-2020/Mar-2021 to now",
+    "2019-2020 Mar-2021",
+    "Jan - 2019 to Dec - 2020, Mar - 2021 to Jun - 2022",
+    "Jan 15, 2020, Mar - 2021",
+    "01/2020, Mar-2021",
+  ]) {
+    assert.equal(dated("2021-03", words), "2021-03", words);
+    assert.equal(dated("2020-03", words), "2020", words);
+  }
+  assert.equal(dated("2020-03", "2019 - 2020 March - 2021 June"), "2020-03");
   assert.equal(dated("2020-03", "- 2020 March to June 2021"), "2020-03");
   assert.equal(dated("2020-03", "Clerk - 2020 March to June 2021"), "2020-03");
   // A year that ends another range, or stands apart, leaves the month to the year both months share.
@@ -319,6 +265,22 @@ void test("the dates of a job the person has, copied as told, are no omission an
   assert.deepEqual([kept.entries[0]?.startDate, kept.entries[0]?.endDate], ["2018-04", "2020"]);
   assert.deepEqual(openEnds, {});
   assert.ok(!unsaid.includes("2018-04"));
+  // An end copied from that job is asked about once it is before another start, as of a job come back to.
+  const back = read(
+    proposal([{ ...more, startDate: "2021" }]),
+    "I came back in 2021 and led four people",
+    [job],
+  );
+  assert.deepEqual(back.openEnds, { orchard: "2020" });
+  const twice = read(
+    proposal([{ ...more, startDate: "2019", endDate: "2016" }]),
+    "I led four people",
+    [
+      { ...job, startDate: "2015", endDate: "2016" },
+      { ...job, startDate: "2019", endDate: "2022" },
+    ],
+  );
+  assert.deepEqual(twice.openEnds, { orchard: "2016" });
   // Other dates are the agent's own.
   const other = read(proposal([{ ...more, startDate: "2015" }]), "I led four people", [job]);
   assert.ok(other.unsaid.includes("2015"));

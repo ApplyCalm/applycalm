@@ -1,6 +1,7 @@
 // The dates the text of a CV writes (ARCHITECTURE §7, step 1). A month counts only beside its own
-// year, and a year also as the short end of a range, as in 2019-21.
+// year.
 import { placesOf, plain } from "./cv-plain.ts";
+import { inFull, namesIn, yearsIn } from "./cv-years.ts";
 
 // Arabic has three sets of month names: Egypt and the Gulf, the Levant and Iraq, and the Maghreb,
 // where Morocco and Algeria differ too.
@@ -36,15 +37,33 @@ const SHARED_YEAR = /^[ .]*(?:-|to|until|till|الى|حتى|bis|à|a) *(?:\p{L}+
 const OWN_YEAR = /(?<!\d|\d *- *)(\d{4}) +$/u;
 const RUNS_ON = /^[ .]*(?:-|(?:to|until|till|الى|حتى|bis|à|a) )/u;
 const YEAR_BEFORE = /(?<!\d)(\d{4})[ ,،/]*$/u;
+/** How far before a month's name its year is looked for. */
+const NEAR = 60;
 
-/** A year written with its last two digits, as in '21. */
-const inFull = (short: string): string => `${Number(short) <= 40 ? "20" : "19"}${short}`;
+/**
+ * Whether the year after the dash starts the range's end, and the month is of the year before it, in
+ * a text that names its months as `name` does. "2020, March - 2021, June" is so, but not
+ * "Dec-2020, Mar-2021", where the year before has its own month, nor a "Mar-2021" with none after it.
+ */
+const goesBack = (name: string) => {
+  const later = String.raw`(?:\d{4}|'\d{2})(?!\d)`;
+  const yearOn = new RegExp(`^\\.?(?: +- *| *- +|-(?=${later}[ ,،/]+${name}))${later}`, "u");
+  const day = String.raw`(?:\d{1,2}(?:st|nd|rd|th)?[ ,.]+)?(?:of )?`;
+  const dated = new RegExp(String.raw`(?:\d[./-]|${name}[ .,-]*${day})\d{4}[ ,،/]*$`, "u");
+  return (before: string, after: string) => yearOn.test(after) && !dated.test(before);
+};
 
 /** The year a month's name goes with, from the text on each side of it. */
-function yearBeside(before: string, after: string): string | undefined {
+function yearBeside(
+  before: string,
+  after: string,
+  isBack: ReturnType<typeof goesBack>,
+): string | undefined {
   // In "2020 March to June 2021" the later year is of the range's end.
   const own = OWN_YEAR.exec(before)?.[1];
   if (own !== undefined && RUNS_ON.test(after)) return own;
+  const near = isBack(before, after) ? YEAR_BEFORE.exec(before)?.[1] : undefined;
+  if (near !== undefined) return near;
   const [, whole, short] = YEAR_AFTER.exec(after) ?? [];
   if (whole !== undefined) return whole;
   if (short !== undefined) return inFull(short);
@@ -89,34 +108,17 @@ function numbered(words: string): ReadonlySet<string> {
   return found;
 }
 
-// "2019-21", but not the start of another date: the 05 of 2001-05-17 and of 04/2001-05/2003, and the
-// 17 of 01/05/2001-17/06/2003. In 2008-11/2012-15 the 11 is such an end, as 2012 starts a range,
-// where the 08 of 2001-05-2003-08 can be a month.
-const DATE_ON =
-  /\d{2}[./-]\d{1,2}[./-]\d{4}|(?:0\d|1[0-2])[./-](?:\d{1,2}(?!\d)|\d{4}(?![./-](?:(?!0\d|1[0-2])\d{2}|\d{4})(?![\d./-])))/;
-const SHORT_END = new RegExp(
-  `(?<!\\d)(\\d{2})(\\d{2}) ?[-/] ?'?(?!${DATE_ON.source})(\\d{2})(?!\\d)`,
-  "g",
-);
-
-/** The years `words` write, whole or as the short end of a range. */
-function yearsIn(words: string): ReadonlySet<string> {
-  const whole = [...words.matchAll(/(?<!\d)\d{4}(?!\d)/g)].map(([year]) => year);
-  const ends = [...words.matchAll(SHORT_END)].flatMap(([, century, from = "", to = ""]) =>
-    to > from ? [`${century}${to}`] : [],
-  );
-  const short = [...words.matchAll(/'(\d{2})(?!\d)/g)].map(([, year = ""]) => inFull(year));
-  return new Set([...whole, ...ends, ...short]);
-}
-
 /** Tells which dates `words`, in their plain form, write. */
 export function datesIn(words: string, language: string) {
-  const [years, months] = [yearsIn(words), numbered(words)];
   const languages = languagesOf(language);
+  const names = Array.from({ length: 12 }, (_, at) => monthNames(at + 1, languages));
+  const name = namesIn(names.flat());
+  const [years, months, isBack] = [yearsIn(words, name), numbered(words), goesBack(name)];
   const isNamed = (year: string, month: number): boolean =>
-    monthNames(month, languages).some((name) =>
-      placesOf(words, name).some(
-        ({ before, after }) => isWord(before, after) && yearBeside(before, after) === year,
+    (names[month - 1] ?? []).some((each) =>
+      placesOf(words, each).some(
+        ({ before, after }) =>
+          isWord(before, after) && yearBeside(before.slice(-NEAR), after, isBack) === year,
       ),
     );
   /** `date` as far as the text writes it: with its month, its year alone, or nothing of it. */

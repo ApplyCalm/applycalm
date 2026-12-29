@@ -6,6 +6,7 @@ import type {
   ProposedCv,
   ProposedEntry,
 } from "@applycalm/harness-bridge/tools/import";
+import { endsEarly } from "../shared/import-review.ts";
 import { datesIn } from "./cv-dates.ts";
 import { same } from "./cv-import-jobs.ts";
 import { plain, saysEmail, saysPhone, standsWhole } from "./cv-plain.ts";
@@ -93,11 +94,14 @@ function reader({ words: text, jobs }: Said, language: string) {
       notes(given, date !== undefined);
       return date ?? null;
     },
-    /** An end nobody wrote stays the agent's word until the person says how it stands: no end is now. */
-    end: (id: string, given: string | null) => {
+    /**
+     * An end nobody wrote stays the agent's word until the person says how it stands: no end is now.
+     * One before the start stays so too, as only the person knows which date is of something else.
+     */
+    end: (id: string, given: string | null, of: { from: string | null; known: boolean }) => {
       if (given === null) return null;
-      const date = written(given);
-      if (date === undefined) openEnds[id] = given;
+      const date = of.known ? given : written(given);
+      if (date === undefined || endsEarly(of, date)) openEnds[id] = date ?? given;
       return date ?? given;
     },
   };
@@ -119,12 +123,13 @@ function entrySaid(
   const own = jobs.filter((job) => same(job.org) === same(org) && same(job.title) === same(title));
   const starts = own.some(({ startDate }) => startDate === entry.startDate);
   const ends = own.some(({ endDate }) => endDate === entry.endDate);
+  const from = starts ? entry.startDate : start(entry.startDate);
   return [
     {
       ...entry,
       org: atOrg ? org : "",
-      startDate: starts ? entry.startDate : start(entry.startDate),
-      endDate: ends ? entry.endDate : end(id, entry.endDate),
+      startDate: from,
+      endDate: end(id, entry.endDate, { from, known: ends }),
       bullets: bullets.filter(holds),
       skills: skills.filter(holds),
     },
@@ -155,7 +160,7 @@ export interface OnlySaid {
   readonly proposal: ImportProposal;
   /** Each part that was left out. */
   readonly unsaid: readonly string[];
-  /** The end the agent gave of each entry, by its id, whose end the text doesn't write. */
+  /** The end the agent gave of each entry, by its id, that the text doesn't write or has too early. */
   readonly openEnds: Readonly<Record<string, string>>;
 }
 

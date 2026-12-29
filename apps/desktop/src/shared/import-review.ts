@@ -2,6 +2,7 @@
 // not the agent finds where the files differ and what My profile holds (ARCHITECTURE §7, step 1).
 import { AgentStep } from "@applycalm/core/run-events";
 import { Schema } from "effect";
+import { IMPORT_ENTRIES_MAX } from "./cv-sheet.ts";
 import { RefusedReasonSchema } from "./import.ts";
 import { AgentSchema } from "./settings.ts";
 
@@ -118,12 +119,16 @@ export const ImportSaveSchema = Schema.Struct({
     location: Schema.optionalKey(Text(200)),
   }),
   /** The ids of the entries the person left ticked. */
-  keep: Schema.Array(Text(64)).check(Schema.isMaxLength(500)),
+  keep: Schema.Array(Text(64)).check(Schema.isMaxLength(IMPORT_ENTRIES_MAX)),
   /** Left out when the person edited no entry. */
-  edits: Schema.optionalKey(Schema.Array(EntryEditSchema).check(Schema.isMaxLength(500))),
+  edits: Schema.optionalKey(
+    Schema.Array(EntryEditSchema).check(Schema.isMaxLength(IMPORT_ENTRIES_MAX)),
+  ),
   /** How each entry stands whose end was asked about: "ended" when the agent said, or "now", or a year. */
   ends: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ id: Text(64), end: EndSchema })).check(Schema.isMaxLength(500)),
+    Schema.Array(Schema.Struct({ id: Text(64), end: EndSchema })).check(
+      Schema.isMaxLength(IMPORT_ENTRIES_MAX),
+    ),
   ),
 });
 export type ImportSave = typeof ImportSaveSchema.Type;

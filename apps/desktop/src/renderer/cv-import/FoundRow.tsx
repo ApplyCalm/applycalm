@@ -99,7 +99,7 @@ function EntryFacts({ entry, fields, given }: EntryFactsProps) {
 
 type EndAskedProps = Pick<FoundRowProps, "entry" | "problems" | "fields" | "change">;
 
-/** Asks when an entry ended whose end the page or the answers don't write, so it is no work of now. */
+/** Asks when an entry ended whose end the page or the answers don't write, or write before its start. */
 function EndAsked({ entry, problems, fields, change }: EndAskedProps) {
   const { id, askedEnd } = entry;
   const { t } = useTranslation();
@@ -114,7 +114,7 @@ function EndAsked({ entry, problems, fields, change }: EndAskedProps) {
   return (
     <div data-part="end-asked" className="flex flex-col items-start gap-2 py-1">
       <ChoiceGroup
-        label={t("import.given.endAsk")}
+        label={agents === undefined ? t("import.given.endAskEarly") : t("import.given.endAsk")}
         value={fields(name) === "" ? null : fields(name)}
         onChange={(value) => change(name, value)}
         choices={[

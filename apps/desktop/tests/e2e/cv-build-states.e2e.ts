@@ -118,6 +118,7 @@ async function saysWhenItEnded({ page, say, language, picture }: Way) {
   await button(page, say("import.given.save")).click();
   const asked = page.locator("[data-part=end-asked]");
   await shown(asked.getByText(say("import.given.endNeeded")), { timeout: STEP_MS });
+  await shown(asked.getByText(say("import.given.endAskEarly"), { exact: true }));
   const inSight = await asked.evaluate((node) => {
     const { top, bottom } = node.getBoundingClientRect();
     return top >= 0 && bottom <= window.innerHeight && node.contains(document.activeElement);

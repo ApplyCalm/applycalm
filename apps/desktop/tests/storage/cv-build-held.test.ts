@@ -1,10 +1,12 @@
 // What a CV built with the agent adds to a job My profile has (ARCHITECTURE §7, step 1): one the
-// person keeps out of their CVs, one that gets skills alone, and ids of the agent's that look like
-// ApplyCalm's own. Made-up data only (AGENTS.md, rule 8).
+// person keeps out of their CVs, one that gets skills alone, one that is removed, and ids of the
+// agent's that look like ApplyCalm's own. Also dates that can't both be right. Made-up data only
+// (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listCvs } from "@applycalm/core/cvs";
 import { addEntry, listEntries, updateEntry } from "@applycalm/core/profile";
+import { removeEntry } from "@applycalm/core/remove";
 import {
   type App,
   appIn,
@@ -177,3 +179,35 @@ void test(
     assert.deepEqual(titles.toSorted(), ["Help desk", "Support engineer", "Wrote help pages."]);
   },
 );
+
+void test("two dates the page writes are not saved the wrong way round", LIMIT, async () => {
+  const text = `Rana Example\nSupport engineer at Orchard Lane, 2020 to 2021\nrana@example.com`;
+  const app = await appIn(newFolder(), {
+    turns: [[propose(SITE, { entries: [{ ...ROLE, startDate: "2021", endDate: "2020" }] })]],
+    page: pageOf(text),
+  });
+  await readsPage(app);
+  const { review } = await reviewOf(app);
+  assert.equal(review.groups[0]?.entries[0]?.askedEnd, "2020");
+  assert.equal((await app.kept.save(PAGE_SAVE)).kind, "refused");
+  assert.deepEqual(await app.workspace(listEntries), []);
+  const saved = await app.kept.save({ ...PAGE_SAVE, ends: [{ id: "orchard", end: "now" }] });
+  assert.equal(saved.kind, "saved");
+  assert.equal((await app.workspace(listEntries))[0]?.endDate, null);
+});
+
+void test("an end is asked about once My profile no longer holds the job", LIMIT, async () => {
+  const app = await appIn(newFolder(), {
+    turns: [[propose(SITE, { entries: [{ ...ROLE, endDate: "2023" }] })]],
+  });
+  const job = { ...BANK, org: ROLE.org, title: ROLE.title, startDate: "2021" };
+  const id = await app.workspace(addEntry({ ...job, endDate: null }));
+  await readsPage(app);
+  const asked = async () =>
+    (await reviewOf(app)).review.groups.flatMap(({ entries }) =>
+      entries.flatMap(({ askedEnd }) => askedEnd ?? []),
+    );
+  assert.deepEqual(await asked(), [], "the job has its own end");
+  await app.workspace(removeEntry(id));
+  assert.deepEqual(await asked(), ["2023"]);
+});

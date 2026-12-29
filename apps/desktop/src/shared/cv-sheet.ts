@@ -8,6 +8,14 @@ const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Lines = (max: number, each: number) =>
   Schema.Array(Text(each)).check(Schema.isMaxLength(max));
 
+/**
+ * How many entries an import holds. An agent gives up to 500, and the new lines of each job My
+ * profile holds become an entry of their own (cv-given.ts).
+ */
+export const IMPORT_ENTRIES_MAX = 1000;
+/** The same of a CV, which a page and then the person's answers can both fill. */
+export const CV_ENTRIES_MAX = 2 * IMPORT_ENTRIES_MAX;
+
 // A job prints its own lines and those of every entry under it. The CVs page reads no CV at all
 // when one is over a bound, so these hold the longest line and the most lines the forms save.
 const PrintableEntrySchema = Schema.Struct({
@@ -47,7 +55,7 @@ export const PrintableCvSchema = Schema.Struct({
   sections: Schema.Array(
     Schema.Struct({
       heading: Text(100),
-      entries: Schema.Array(PrintableEntrySchema).check(Schema.isMaxLength(500)),
+      entries: Schema.Array(PrintableEntrySchema).check(Schema.isMaxLength(CV_ENTRIES_MAX)),
     }),
   ).check(Schema.isMaxLength(10)),
 });
