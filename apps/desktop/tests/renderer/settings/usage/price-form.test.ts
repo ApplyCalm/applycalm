@@ -3,7 +3,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import ar from "../../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../../locales/en/app.json" with { type: "json" };
-import { readPrices, typedOf } from "../../../../src/renderer/settings/usage/price-form.ts";
+import {
+  changedDraft,
+  draftOf,
+  heldDrafts,
+  keepPrice,
+  readPrices,
+  typedOf,
+} from "../../../../src/renderer/settings/usage/price-form.ts";
 
 const typed = (input: string, output: string, cacheRead = "", cacheWrite = "") =>
   readPrices({ input, output, cacheRead, cacheWrite });
@@ -68,4 +75,68 @@ void test("a price that was set fills the form, and none leaves it empty", () =>
   const price = { input: 1.25, output: 10, cacheRead: 0, cacheWrite: 1.25 };
   assert.deepEqual(readPrices(typedOf(price)), price);
   assert.deepEqual(typedOf(undefined), { input: "", output: "", cacheRead: "", cacheWrite: "" });
+});
+
+void test("a small price is shown as a person writes it, so it can be saved again", () => {
+  const small = { input: 0.0000001, output: 10, cacheRead: 0.00000025, cacheWrite: 0 };
+  const shown = typedOf(small);
+  assert.deepEqual(shown, {
+    input: "0.0000001",
+    output: "10",
+    cacheRead: "0.00000025",
+    cacheWrite: "0",
+  });
+  assert.deepEqual(readPrices(shown), small);
+  const least = { ...small, input: 1.5e-120 };
+  assert.deepEqual(readPrices(typedOf(least)), least);
+});
+
+/** An account that pays `input` dollars for what is read. */
+const payer = (account: string | null, input: number) => ({
+  of: { provider: "codex", account, model: "made-up" } as const,
+  price: { input, output: 1, cacheRead: 1, cacheWrite: 1 },
+});
+
+void test("what is typed for one account never becomes the price of another", () => {
+  const [own, second] = [payer(null, 1), payer("work", 5)];
+  const drafts = changedDraft(new Map(), own, (now) => ({ typed: { ...now.typed, input: "2" } }));
+  assert.equal(draftOf(drafts, second).typed.input, "5");
+  assert.equal(draftOf(drafts, own).typed.input, "2", "and it waits for its own account");
+});
+
+void test("fields on the page go with what they show, though the price changes under them", () => {
+  const drafts = heldDrafts(new Map(), payer(null, 1));
+  const saved = payer(null, 3);
+  assert.equal(heldDrafts(drafts, saved), drafts);
+  const typedIn = changedDraft(drafts, saved, (now) => ({ typed: { ...now.typed, output: "5" } }));
+  const { input, output } = draftOf(typedIn, saved).typed;
+  assert.deepEqual([input, output], ["1", "5"]);
+});
+
+/** A dialog that shows one price until it is closed or changed, and what it was told. */
+const dialog = () => {
+  const seen: string[] = [];
+  const now = { same: true };
+  const parts = {
+    isSame: () => now.same,
+    close: () => void seen.push("closed"),
+    failed: (failed: boolean) => void seen.push(failed ? "failed" : "goes"),
+  };
+  return { seen, parts, now };
+};
+
+void test("a price kept closes its dialog, but none that was closed or changed meanwhile", async (t) => {
+  t.mock.method(console, "error", () => undefined);
+  const [changed, open, refused] = [dialog(), dialog(), dialog()];
+  const saved = Promise.withResolvers<void>();
+  const late = keepPrice(() => saved.promise, changed.parts);
+  changed.now.same = false;
+  saved.resolve();
+  await late;
+  await keepPrice(() => Promise.resolve(), open.parts);
+  await keepPrice(() => Promise.reject(new Error("Cannot save")), refused.parts);
+  assert.deepEqual(
+    [changed.seen, open.seen, refused.seen],
+    [["goes"], ["goes", "closed"], ["goes", "failed"]],
+  );
 });

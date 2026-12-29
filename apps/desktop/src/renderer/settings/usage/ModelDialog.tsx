@@ -1,12 +1,23 @@
 // What is known of one model on the Usage page, and the person's own price for it where they pay by
 // the token, as T3 Code's model dialog and custom model prices.
 import { Button, Dialog, TextField } from "@applycalm/ui";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Priced, UsagePrice } from "../../../shared/usage.ts";
 import { count, dollars } from "../../format.ts";
 import { providerName } from "../providers/provider-words.ts";
 import type { Figures, ModelOf, Period } from "./figures.ts";
-import { type Rate, RATES, readPrices, type Typed, typedOf } from "./price-form.ts";
+import {
+  changedDraft,
+  draftOf,
+  heldDrafts,
+  keepPrice,
+  type PriceDraft,
+  type PriceDrafts,
+  type Rate,
+  RATES,
+  readPrices,
+  type Typed,
+} from "./price-form.ts";
 import { UsageKinds } from "./UsageKinds.tsx";
 import {
   amountWords,
@@ -43,6 +54,8 @@ interface ModelDialogProps {
 
 interface PriceFieldsProps {
   readonly speak: Speak;
+  /** Whose price it is, as another account's fields start with that account's own. */
+  readonly of: string;
   readonly typed: Typed;
   readonly wrong: readonly Rate[];
   readonly onType: (rate: Rate, value: string) => void;
@@ -50,7 +63,7 @@ interface PriceFieldsProps {
   readonly onDrop: (() => void) | undefined;
 }
 
-function PriceFields({ speak: { t }, typed, wrong, onType, onDrop }: PriceFieldsProps) {
+function PriceFields({ speak: { t }, of, typed, wrong, onType, onDrop }: PriceFieldsProps) {
   const names: Record<Rate, string> = {
     input: t("usage.price.input"),
     output: t("usage.price.output"),
@@ -64,7 +77,7 @@ function PriceFields({ speak: { t }, typed, wrong, onType, onDrop }: PriceFields
       <div className="grid grid-cols-2 gap-3">
         {RATES.map((rate) => (
           <TextField
-            key={rate}
+            key={`${of} ${rate}`}
             label={names[rate]}
             defaultValue={typed[rate]}
             error={wrong.includes(rate) ? t("usage.price.wrong") : undefined}
@@ -173,37 +186,54 @@ function Buttons({ speak: { t }, onClose, onSave }: ButtonsProps) {
   );
 }
 
+/** What the fields hold, for a save that ends later. Nothing once they or the dialog are gone. */
+function useShown(typed: Typed | undefined) {
+  const shownRef = useRef<Typed>(undefined);
+  useEffect(() => {
+    shownRef.current = typed;
+    return () => {
+      shownRef.current = undefined;
+    };
+  }, [typed]);
+  return shownRef;
+}
+
 /** The one payer's price as it is typed, and what keeping it or dropping it came to. */
 function usePrice(
   payer: Payer | undefined,
   { actions, onClose }: Pick<ModelDialogProps, "actions" | "onClose">,
 ) {
-  const [typed, setTyped] = useState<Typed>(() => typedOf(payer?.price));
-  const [wrong, setWrong] = useState<readonly Rate[]>([]);
-  const [failed, setFailed] = useState(false);
-  const keep = async (change: () => Promise<void>) => {
-    setFailed(false);
-    try {
-      await change();
-      onClose();
-    } catch (error) {
-      console.error(error);
-      setFailed(true);
-    }
-  };
-  if (payer === undefined) return { failed, save: undefined, fields: undefined };
+  const [drafts, setDrafts] = useState<PriceDrafts>(new Map());
+  /** The account whose price could not be saved, as another one's fields can show by then. */
+  const [failedOf, setFailedOf] = useState<string>();
+  const held = payer === undefined ? drafts : heldDrafts(drafts, payer);
+  if (held !== drafts) setDrafts(held);
+  const draft = payer === undefined ? undefined : draftOf(held, payer);
+  const shownRef = useShown(draft?.typed);
+  if (payer === undefined || draft === undefined)
+    return { failed: false, save: undefined, fields: undefined };
+  const { of, typed, wrong } = draft;
+  const keep = (change: () => Promise<void>) =>
+    keepPrice(change, {
+      isSame: () => shownRef.current === typed,
+      close: onClose,
+      failed: (failed) => setFailedOf((now) => (failed ? of : now === of ? undefined : now)),
+    });
+  const change = (by: (now: PriceDraft) => Partial<PriceDraft>) =>
+    setDrafts((now) => changedDraft(now, payer, by));
   const save = () => {
     const read = readPrices(typed);
-    if ("wrong" in read) return setWrong(read.wrong);
+    if ("wrong" in read) return change(() => ({ wrong: read.wrong }));
     void keep(() => actions.setUsagePrice({ ...payer.of, ...read }));
   };
   const drop = () => void keep(() => actions.dropUsagePrice(payer.of));
-  const onType = (rate: Rate, value: string) => {
-    setTyped((was) => ({ ...was, [rate]: value }));
-    setWrong((was) => was.filter((one) => one !== rate));
-  };
+  const onType = (rate: Rate, value: string) =>
+    change((now) => ({
+      typed: { ...now.typed, [rate]: value },
+      wrong: now.wrong.filter((one) => one !== rate),
+    }));
   const onDrop = payer.price === undefined ? undefined : drop;
-  return { failed, save, fields: { typed, wrong, onType, onDrop } };
+  return { failed: failedOf === of, save, fields: { of, typed, wrong, onType, onDrop } };
 }
 
 export function ModelDialog(props: ModelDialogProps) {

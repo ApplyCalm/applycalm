@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { isolated, year } from "../format.ts";
+import { isolated, year, yearTyped } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { Certification, Marked } from "../../shared/profile.ts";
 import type { CertificationInput } from "@applycalm/core/profile-inputs";
@@ -66,12 +66,13 @@ export function CertificationForm({
         name="issuer"
         label={t("certification.issuer")}
         defaultValue={certification?.issuer ?? ""}
+        error={problem(problems.issuer)}
       />
       <div className="grid max-w-md grid-cols-2 gap-x-4">
         <TextField
           name="year"
           label={t("certification.year")}
-          defaultValue={given === undefined ? "" : year(given, locale)}
+          defaultValue={given === undefined ? "" : yearTyped(given, locale)}
           description={t("job.yearHint", { example: year(2022, locale) })}
           error={problem(problems.year)}
         />

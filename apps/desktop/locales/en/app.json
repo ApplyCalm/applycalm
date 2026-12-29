@@ -3066,7 +3066,8 @@
   "form": {
     "required": "Fill this in",
     "year": "Write a year in four digits, such as {{example}}",
-    "tooLong": "Write at most {{max}} characters"
+    "tooLong": "Write at most {{max}} characters",
+    "skills": "Write at most {{lines}} skills of {{max}} characters each"
   },
   "import": {
     "title": "Add CVs",

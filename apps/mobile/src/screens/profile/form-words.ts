@@ -190,6 +190,7 @@ export function problemWords(t: TFunction, { name, problem }: Mending, language:
     toMissing: t("profile.problem.toMissing"),
     toBeforeFrom: t("profile.problem.toBeforeFrom"),
     tooLong: t("profile.problem.tooLong", { max: count(ENTRY_TEXT_MAX) }),
+    line: t("profile.problem.tooLong", { max: limits.max }),
     amount: t("profile.problem.amount", { example: count(45_000) }),
     tooLow: t("profile.problem.tooLow"),
     currency: t("profile.problem.currency"),

@@ -9,9 +9,7 @@ import {
   type PhoneProfileRow,
 } from "@applycalm/core/phone-link/profile";
 import { readPreferences } from "@applycalm/core/preference-form";
-import { LINE_MAX, LINES_MAX } from "@applycalm/core/preferences";
 import {
-  type Problem,
   type Read,
   readCertification,
   readContact,
@@ -82,6 +80,9 @@ export const saveCallOf = ({ kind }: FormOf): CallName => SAVES[kind];
 
 const box = (ticked: boolean): string => (ticked ? "on" : "");
 const number = (value: number | undefined): string => (value === undefined ? "" : String(value));
+/** A year in the four digits its field asks for. */
+const year = (value: number | undefined): string =>
+  value === undefined ? "" : number(value).padStart(4, "0");
 /** A text as a phone's field holds it, whose lines end one way. */
 const lined = (text: string): string => text.replaceAll(/\r\n?/g, "\n");
 
@@ -186,14 +187,14 @@ function calledNow({ kind }: FormOf, get: (name: string) => string): string {
 
 function fieldsOf(row: PhoneProfileRow, work: boolean): Fields {
   if (row.kind === "study")
-    return { what: row.what, where: row.where, from: number(row.from), to: number(row.to) };
+    return { what: row.what, where: row.where, from: year(row.from), to: year(row.to) };
   if (row.kind === "certification")
-    return { name: row.name, issuer: row.issuer, year: number(row.year) };
+    return { name: row.name, issuer: row.issuer, year: year(row.year) };
   const words = { text: lined(row.text), skills: skillsText(row.skills) };
   if (row.kind === "entry") return { name: row.name, ...words, use: box(row.useInCvs) };
   if (work) return words;
   const { company, role, from, to } = row;
-  return { company, role, from: number(from), to: number(to), current: box(to === undefined) };
+  return { company, role, from: year(from), to: year(to), current: box(to === undefined) };
 }
 
 /** What a removal of `row` names. */
@@ -253,26 +254,11 @@ function readFields(
   return readEntry(get, { jobId: null, entryId: of.id }, base.skills);
 }
 
-/** The lists the computer would refuse, for a line that is too long or too many of them. */
-const tooMuch = (input: Readonly<Record<string, unknown>>): Partial<Record<string, Problem>> =>
-  Object.fromEntries(
-    Object.entries(input).flatMap(([name, lines]) =>
-      Array.isArray(lines) &&
-      (lines.length > LINES_MAX || lines.some((line) => String(line).length > LINE_MAX))
-        ? [[name, "lines" as const]]
-        : [],
-    ),
-  );
-
 export type FormRead = Read<{ readonly [name: string]: Schema.Json }, string>;
 
 /** What `fields` say, or what keeps them from being saved. */
-export function readForm(of: FormOf, base: FormBase, fields: Fields): FormRead {
-  const read = readFields(of, base, (name) => fields[name] ?? "");
-  if ("problems" in read) return read;
-  const problems = tooMuch(read.input);
-  return Object.keys(problems).length === 0 ? read : { problems };
-}
+export const readForm = (of: FormOf, base: FormBase, fields: Fields): FormRead =>
+  readFields(of, base, (name) => fields[name] ?? "");
 
 /** What the computer makes of a form: it keeps no empty line and no skill twice. */
 function asKept(of: FormOf, base: FormBase, fields: Fields): string {

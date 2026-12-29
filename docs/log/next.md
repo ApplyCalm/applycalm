@@ -1083,3 +1083,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1234. Write the answers of an application to `answers.json` again after a write that failed. The file lacks the last answer until the next one goes in, though the database has it.
 1235. Say an approval is kept only once the site was checked and the action was written. `job-approvals.ts` answers yes before both. On the Workspace, an approval that comes too late is dropped without a word, where Your turn says so.
 1236. Part two phone numbers of an imported file as well. `cv-plain.ts` does it for pages and answers alone, and a short number after a slash still joins the one before it.
+1237. Hold Save and Drop in the dialog of a model's price while a save runs, and say on the page when a save fails after its dialog closed. It is only in the console today. Words typed and undone during a save keep the dialog open.
+1238. Bring an email or a link of an imported CV down to what its form takes. An import can keep one that is too long, which the person then has to shorten before any other change of the form is saved.

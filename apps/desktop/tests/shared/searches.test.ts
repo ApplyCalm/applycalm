@@ -7,6 +7,7 @@ import {
   PutInSearchSchema,
   RenameSearchSchema,
   SEARCH_NAME_MAX,
+  nameWithSite,
   searchNameOf,
   searchNumber,
 } from "../../src/shared/searches.ts";
@@ -38,4 +39,21 @@ void test("a search takes its name from the wishes, with the comma of their own 
   assert.equal(searchNameOf(["مهندسة واجهات", "القاهرة"]), "مهندسة واجهات، القاهرة");
   assert.equal(searchNameOf([], " Openings ", "jobs.example.com"), "Openings");
   assert.equal(searchNameOf([], "", "jobs.example.com"), "jobs.example.com");
+});
+
+void test("a long name ends in no half of a character, with a site after it or without", () => {
+  const long = `${"a".repeat(SEARCH_NAME_MAX - 1)}🗺️`;
+  assert.equal(searchNameOf([long]), "a".repeat(SEARCH_NAME_MAX - 1));
+  const beside = nameWithSite(`${"a".repeat(72)}🗺️ maps`, "a.io");
+  assert.equal(beside, `${"a".repeat(72)} · a.io`);
+  assert.equal(beside.isWellFormed(), true);
+});
+
+const site = (length: number) => `${"s".repeat(length - 3)}.io`;
+
+void test("a site too long to stand beside a name is the whole name", () => {
+  assert.equal(nameWithSite("Maps", site(76)), `M · ${site(76)}`);
+  for (const length of [77, 78, SEARCH_NAME_MAX])
+    assert.equal(nameWithSite("Maps", site(length)), site(length));
+  assert.equal(nameWithSite("Maps", site(200)), "s".repeat(SEARCH_NAME_MAX));
 });

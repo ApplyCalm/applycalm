@@ -12,12 +12,15 @@ const changesWords = (search: number, words: readonly string[]) =>
   Effect.gen(function* () {
     const { name, wishes, pageUrl } = yield* lookOf(search);
     yield* changeWishes(search, words);
+    const site = pageUrl === null ? undefined : new URL(pageUrl).host;
     const names = [wishes, wishes.filter(({ on }) => on)].flatMap((all) => {
       const own = searchNameOf(all.map(({ text }) => text));
       // Its first page's site joined a name another search had too.
-      return pageUrl === null ? [own] : [own, nameWithSite(own, new URL(pageUrl).host)];
+      return site === undefined ? [own] : [own, nameWithSite(own, site)];
     });
-    const ours = names.includes(name);
+    // A name that is the site alone tells nothing of the words, and the person may have chosen it.
+    const isSite = site !== undefined && name === nameWithSite("", site);
+    const ours = names.includes(name) && !isSite;
     if (ours) yield* renameSearch(search, searchNameOf(words));
   });
 

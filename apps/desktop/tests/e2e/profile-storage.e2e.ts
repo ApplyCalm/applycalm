@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { year } from "../../src/renderer/format.ts";
+import { count, year } from "../../src/renderer/format.ts";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -33,7 +33,7 @@ async function addContact(page: Page, say: Say): Promise<void> {
   await shown(page.locator('[data-screen="profile"]').getByText("Rana Example"));
 }
 
-async function addJob(page: Page, say: Say, from: string): Promise<void> {
+async function addJob(page: Page, say: Say, language: "en" | "ar"): Promise<void> {
   await page.getByRole("button", { name: say("profile.addJob") }).click();
   await page.getByLabel(say("job.company")).fill("Orchard Lane");
   await page.getByLabel(say("job.role")).fill("Support engineer");
@@ -41,8 +41,16 @@ async function addJob(page: Page, say: Say, from: string): Promise<void> {
   await page.getByRole("button", { name: say("job.save") }).click();
   await shown(page.getByText(say("job.toMissing")));
   await page.getByRole("checkbox", { name: say("job.current") }).click();
+  // A job held now takes no last year, so none can be typed that its save would drop.
+  await shown(page.getByText(say("job.toMissing")), { state: "hidden" });
+  assert.equal(await page.getByLabel(say("job.to"), { exact: true }).isDisabled(), true);
+  await page.getByLabel(say("job.role")).fill("s".repeat(201));
   await page.getByRole("button", { name: say("job.save") }).click();
-  await shown(page.locator('[data-screen="profile"]').getByText(say("profile.toNow", { from })));
+  await shown(page.getByText(say("form.tooLong", { max: count(200, language) })));
+  await page.getByLabel(say("job.role")).fill("Support engineer");
+  await page.getByRole("button", { name: say("job.save") }).click();
+  const now = say("profile.toNow", { from: year(2021, language) });
+  await shown(page.locator('[data-screen="profile"]').getByText(now));
 }
 
 /** Saved with a double click, which must still keep one entry. */
@@ -109,7 +117,7 @@ for (const language of ["en", "ar"] as const) {
         assert.equal(await person.textContent(), say("frame.you"));
         await addContact(first.page, say);
         await shown(person.getByText("Rana", { exact: true }), { timeout: STEP_MS });
-        await addJob(first.page, say, from);
+        await addJob(first.page, say, language);
         await addEntry(first.page, say);
         await editEntry(first.page, say);
       } finally {
