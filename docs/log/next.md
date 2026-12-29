@@ -481,7 +481,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 545. Done. The app switcher shows ApplyCalm's mark on an iPhone, and no picture of the app on Android. Android 12 and older then take no screenshot of the app either.
 546. Done. Cancel on the phone just after Allow takes the phone off the computer's list too.
 547. Let a phone open the person's own CV file before they approve it. It hears the file's name, and the PDF it can fetch is ApplyCalm's (`savedCvPdf` in `apps/desktop/src/main/phone-calls.ts`, builder of `original-cv`).
-548. Hold the removal and the change of a CV's own file back while an export copies the workspace, as a restore already waits for it. A CV removed in those seconds leaves the copy with its row and without its file, and a restore then counts one file as missing (council of `original-cv`).
+548. Done.
 549. Look up only the file inputs' own buttons when the browser reads which file types a form takes. A page with hundreds of buttons that change while it is read can use up the ten seconds of a reading (`file-types.ts` in `packages/browser-engine/src`, council of `original-cv`).
 550. Keep a private mark from a field that already stood beside the marked one. `followMarks` in `marks.ts` compares names with those fields too, so a postal "Code" becomes the person's once the verification "Code" goes (council of `any-language-guard`).
 551. Read "Expected monthly salary in NIS (numbers only)" as money. `OF_A_NUMBER` in `guard/other-meanings.ts` sees "numbers" and takes NIS for an identity number, so the field goes to the person (council of `any-language-guard`).
@@ -1057,3 +1057,4 @@ The numbers from 1164 to 1169 are left for other branches.
 1208. Leave a text field with a `<datalist>` to the checks of a drawn list also where only a part around it says that it has one, as `role="combobox"` with `aria-owns` does. `inList` tells it.
 1209. Say that the tab is the person's when they take it while ApplyCalm looks at a list before it opens. The agent hears `only_suggests` or `no_such_option` then, and `persons_tab` only at its next act.
 1210. Judge the native list of a label also where the drawn one stands in a shadow root inside that label. `retargetsOnPage` (`control.ts`) stops at the shadow root, so the native list's own marks, such as `autocomplete="bday-year"`, are not read there. It was so before pull request #578.
+1211. Hold the delete of an application back while an export copies the workspace, as a CV's own file already waits. Its rows are in the copied database by then and its folder can be gone, so a restore counts the files it sent as missing.

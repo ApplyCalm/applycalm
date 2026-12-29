@@ -31,7 +31,7 @@ import { kindOf, mayBeCv } from "./cv-files.ts";
 import { type Makes, wordsOn } from "./cv-page.ts";
 import type { CvsSources } from "./cvs-view.ts";
 import { readAttachment } from "./document-reader.ts";
-import { pageDrawings } from "./one-at-a-time.ts";
+import { cvFileSteps, pageDrawings } from "./one-at-a-time.ts";
 import { FileChecks, FilePart, inTime } from "./phone-file.ts";
 import { phoneList } from "./phone-list.ts";
 
@@ -221,7 +221,9 @@ async function give(
     const given = await inTime((over) => readSent(part.name, whole, over));
     if (typeof given === "string") return given;
     const keeping = Effect.as(keepOriginal(folder, cv, given), "done" as const);
-    return workspace(orGone(withOriginals(folder, changed(part, asker, keeping))));
+    return cvFileSteps.inTurn(() =>
+      workspace(orGone(withOriginals(folder, changed(part, asker, keeping)))),
+    );
   });
 }
 
@@ -235,7 +237,8 @@ async function remove(
   const end = await workspace(
     changed(input, asker, removing).pipe(Effect.catchTag("CvNotFound", gone)),
   );
-  if (end === "done") await workspace(sweepOriginals(folder)).catch(failed);
+  if (end === "done")
+    await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
   return end;
 }
 
