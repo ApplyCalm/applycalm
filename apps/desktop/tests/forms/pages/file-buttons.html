@@ -27,6 +27,10 @@
         <button type="button" data-opens="photo">Lebenslauf hochladen</button>
         <button type="button" data-opens="foto">Upload your CV</button>
         <button type="button" data-opens="placed">Upload CV and Easy Apply</button>
+        <button type="button" data-opens="placed" aria-label="Upload my CV">Apply now</button>
+        <button type="button" data-opens="placed">Upload photo</button>
+        <button type="button" data-opens="labelled">Choose a file</button>
+        <button type="button" data-opens="id">Upload a document</button>
         <button data-opens="placed">Upload transcript</button>
         <iframe src="/file-buttons-inside" title="Your portfolio"></iframe>
       </form>
@@ -53,6 +57,11 @@
           void post(kind, body);
         });
         if (placed) document.querySelector("main").append(field);
+        if (kind === "labelled") {
+          const label = document.createElement("label");
+          field.before(label);
+          label.append("Profile photo ", field);
+        }
         field.click();
       };
       const opens = {
@@ -67,6 +76,8 @@
         menu: () => window.got.push("menu"),
         photo: () => open("photo", { id: "photo", accept: "image/*" }),
         foto: () => open("foto", { name: "bewerbungsfoto" }),
+        labelled: () => open("labelled"),
+        id: () => open("id", { name: "passport_number" }),
         passport: () => open("passport", { ariaLabel: "Reisepassnummer" }),
         frame: () => frames[0].document.querySelector("input").click(),
         picker: () => void window.showOpenFilePicker?.().catch(() => window.got.push("no picker")),

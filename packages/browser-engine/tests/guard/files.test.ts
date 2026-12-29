@@ -142,16 +142,43 @@ void test("one whose own words ask for the same file, or for none, may be", () =
     assert.equal(fitsField(shown, { own, accept }), true, `${shown} / ${own} / ${accept}`);
 });
 
-const wants = (own: string, accept: string | null = null, path = "/apply/cv.pdf") =>
-  wantsAPhoto({ own, accept }, path);
+const wants = (said: readonly string[], accept: string | null = null, path = "/apply/cv.pdf") =>
+  wantsAPhoto(accept, said, path);
 
-void test("a field for a photo alone wants no CV, whatever its button says", () => {
-  assert.equal(wants("profilePhoto", "image/*"), true);
-  assert.equal(wants("upload", ".jpg, .png"), true);
-  for (const own of ["photo", "bewerbungsfoto", "Foto", "証明写真", "Фотография", "صورة شخصية"])
-    assert.equal(wants(own), true, own);
-  for (const own of ["", "resume", "cv_photo_upload", "attachment", "Ausbildung"])
-    assert.equal(wants(own), false, own);
-  assert.equal(wants("resume", ".pdf,image/*"), false);
-  assert.equal(wants("photo", "image/*", "/apply/me.JPG"), false);
+void test("a file asked for as a photo is no CV, by the button, the field or its types", () => {
+  assert.equal(wants(["Upload CV"], "image/*"), true);
+  assert.equal(wants(["Upload file"], ".jpg, .png,"), true);
+  for (const said of [
+    "Upload photo",
+    "ارفع صورتك",
+    "profilePhoto",
+    "bewerbungsfoto",
+    "Foto",
+    "証明写真",
+    "Фотография",
+    "صورة شخصية",
+  ])
+    assert.equal(wants(["Upload CV", said]), true, said);
+  for (const said of ["", "resume", "cv photo upload", "attachment", "Ausbildung"])
+    assert.equal(wants(["Lebenslauf hochladen", said]), false, said);
+  assert.equal(wants(["resume"], ".pdf,image/*"), false);
+  assert.equal(wants(["photo"], "image/*", "/apply/me.JPG"), false);
+});
+
+const fits = (shown: string, own: string) => fitsField(shown, { own, accept: null });
+
+void test("a button for a CV in another language opens no field for a letter", () => {
+  for (const shown of [
+    "Lebenslauf hochladen",
+    "Subir currículum",
+    "上传简历",
+    "Загрузить резюме",
+  ]) {
+    assert.equal(fits(shown, "coverLetter"), false, shown);
+    assert.equal(fits(shown, "certificate"), false, shown);
+    assert.equal(fits(shown, "resume_file"), true, shown);
+    assert.equal(fits(shown, "attachment1"), true, shown);
+  }
+  assert.equal(fits("Anschreiben hochladen", "cover_letter"), true);
+  assert.equal(fits("Anschreiben hochladen", "cv"), false);
 });

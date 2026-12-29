@@ -39,6 +39,10 @@ void test("a button that says it takes a file and does nothing else takes an upl
     BUTTON,
     { ...BUTTON, name: "Upload CV" },
     { ...BUTTON, name: "ارفع سيرتك" },
+    { ...BUTTON, name: "上传CV" },
+    { ...BUTTON, name: "CVをアップロード" },
+    { ...BUTTON, name: "انتخاب فایل\u200Cها" },
+    { ...BUTTON, drawnAt: ["Dateien hochladen"] },
     { ...BUTTON, tag: "input" },
     { ...typeless, tag: "DIV" },
     // With no form around it, a button with no type sends none.
@@ -69,6 +73,10 @@ void test("one that sends a form, is a link or says anything else takes none", (
     { ...BUTTON, name: "Lebenslauf hochladen und absenden" },
     { ...BUTTON, name: "Upload from Dropbox" },
     { ...BUTTON, name: "Next" },
+    // The person reads what is drawn there.
+    { ...BUTTON, name: "Upload CV", drawnAt: ["Apply now"] },
+    { ...BUTTON, name: "Upload CV", drawnAt: ["Upload CV and Easy Apply"] },
+    { ...BUTTON, drawnAt: ["Jetzt bewerben"] },
     // An odd letter may hide what a word says.
     { ...BUTTON, name: "Uplоad CV" },
   ])

@@ -20,6 +20,10 @@ const REFUSING = [
   "Lebenslauf hochladen",
   "Upload your CV",
   "Upload CV and Easy Apply",
+  "Upload my CV",
+  "Upload photo",
+  "Choose a file",
+  "Upload a document",
 ];
 
 /** What came of an upload to the button `name`, what its page got, and what waits for the person. */

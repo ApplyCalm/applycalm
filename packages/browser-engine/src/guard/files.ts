@@ -145,20 +145,31 @@ const saysKind = (word: string, kind: ReadonlySet<string>): boolean =>
       (word.startsWith(one) || word.endsWith(one) || (one.length > 4 && word.includes(one))),
   );
 
-// Words for a photo in other languages, as a page names its field in one: "bewerbungsfoto".
-const PHOTO =
-  /foto|φωτογραφ|фото|снимк|תמונ|फ़?ोटो|तस्वीर|ছবি|写真|照片|相片|사진|รูปถ่าย|รูปภาพ|عکس|تصویر|lichtbild|profilbild|bilde|billede|fénykép|zdjęci|nuotrauk|attēl|resim|slika|gambar|imagen|imagem|immagin|poză/u;
+// The same kinds in other languages, by what their words start with or hold, as a page names its
+// field or a button by one: "bewerbungsfoto", "Lebenslauf hochladen".
+const STEMS = [
+  /foto|φωτογραφ|фото|снимк|תמונ|फ़?ोटो|तस्वीर|ছবি|写真|照片|相片|사진|รูปถ่าย|รูปภาพ|عکس|تصویر|lichtbild|profilbild|bilde|billede|fénykép|zdjęci|nuotrauk|attēl|resim|slika|gambar|imagen|imagem|immagin|poză/u,
+  /lebenslauf|curr[ií]cul|životopis|zivotopis|биограф|резюме|biografij|βιογραφικ|ansioluettelo|önéletrajz|özgeçmiş|履歴書|経歴書|简历|簡歷|履歷|이력서|קורות חיים|रिज्यूमे|बायोडाटा|सीवी|সিভি|জীবনবৃত্তান্ত|เรซูเม่|ประวัติย่อ|رزومه|سی وی|życiorys|sơ yếu lý lịch|gyvenimo aprašym|elulookirjeldus|meritförteckning/u,
+  /anschreiben|motivat|motiva[cč]|мотивац|сопровод|супров|(?<!\p{L})(?:lettre|lettera|carta|scrisoare)|personligt brev|følgebrev|ön yazı|求职信|求職信|자기소개서/u,
+  /zeugnis|certific|zertifi|сертифик|диплом|świadect|证书|證書|証明書|증명서/u,
+];
 const PICTURE_FILE = /\.(?:png|jpe?g|gif|webp|bmp|heic|heif|avif|svg|tiff?)$/i;
 
 /** The kinds of file `words` name, each word of a page's own name apart, as in "profilePhoto". */
 function kindsOf(words: string): ReadonlySet<string>[] {
   const each = wordsOf(words.replaceAll(/(?<=[a-z\d])(?=[A-Z])/g, " "));
-  return KINDS.filter((kind) => each.some((word) => saysKind(word, kind)));
+  const text = words.normalize("NFC").toLowerCase();
+  return KINDS.filter(
+    (kind, at) => each.some((word) => saysKind(word, kind)) || STEMS[at]?.test(text) === true,
+  );
 }
 
 /** Whether a file field that takes the types `accept` takes pictures alone. */
-const takesPictures = (accept: string | null): boolean =>
-  (accept ?? "").split(",").every((type) => PICTURE_TYPE.test(type.trim().toLowerCase()));
+function takesPictures(accept: string | null): boolean {
+  const types = (accept ?? "").split(",").map((type) => type.trim().toLowerCase());
+  const named = types.filter((type) => type !== "");
+  return named.length > 0 && named.every((type) => PICTURE_TYPE.test(type));
+}
 
 /** A file field's own words, its id, name and label, and the types it takes. */
 interface FileField {
@@ -166,17 +177,21 @@ interface FileField {
   readonly accept: string | null;
 }
 
+/** Whether `words` ask for a photo and for no other kind of file. */
+const asksForPhoto = (words: string): boolean => {
+  const [kind, ...others] = kindsOf(words);
+  return kind === PHOTOS && others.length === 0;
+};
+
 /**
- * Whether a file field is for a photo alone and the file at `path` is no picture. A button that opens
- * the field may say so in no language, as "Choose file" does.
+ * Whether the file at `path` is no picture and is asked for as one: by the types a field takes, or by
+ * any of `said`, the name of the button that opens it, its own names and the words around it.
  */
-export function wantsAPhoto({ own, accept }: FileField, path: string): boolean {
-  if (PICTURE_FILE.test(path)) return false;
-  const kinds = kindsOf(own);
-  const namesOther = kinds.some((kind) => kind !== PHOTOS);
-  const namesPhoto = kinds.includes(PHOTOS) || PHOTO.test(own.normalize("NFC").toLowerCase());
-  return takesPictures(accept) || (namesPhoto && !namesOther);
-}
+export const wantsAPhoto = (
+  accept: string | null,
+  said: readonly string[],
+  path: string,
+): boolean => !PICTURE_FILE.test(path) && (takesPictures(accept) || said.some(asksForPhoto));
 
 /**
  * Whether a control the read shows as `shown` may open a file field by the field's own words, its

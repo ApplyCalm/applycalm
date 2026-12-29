@@ -380,11 +380,11 @@ async function actOnElement(
   const opens = on.act.kind === "select" && opensDrawnList(control);
   const hidden = control.hidden === true;
   const checks = on.act.kind === "check" && !presses;
-  const lies = on.act.kind === "upload" && !hidden && !presses;
+  const lies = on.act.kind === "upload" && !hidden;
   // Reading what is drawn there scrolls the page.
   if (checks || lies) stillAtWork(on.ended, on.mayDrive);
   if (lies) {
-    const drawnAt = await drawnAtFile(element);
+    const drawnAt = await drawnAtFile(element, { own: presses });
     if (drawnAt === "unread") return { refused: "not_a_file_field" };
     const looks = await notAllowed(on, { ...control, drawnAt }, at);
     if (looks !== undefined) return looks;

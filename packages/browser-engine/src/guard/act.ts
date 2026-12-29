@@ -274,7 +274,7 @@ export function fileButton(element: Element): boolean {
   if (element.actsElsewhere === true || BLOCKED_CLICK_TAGS.has(tag)) return false;
   if (submitsForm(element) || type === "reset" || (tag === "input" && type !== "button"))
     return false;
-  return onlyTakesFile(element.name) && !oddOnAButton(element.name);
+  return onlyTakesFile(element.name) && !holdsOdd(element.name);
 }
 
 /** Whether the agent takes `act` by pressing `element`, once the guard allows it. */
@@ -355,7 +355,13 @@ function fieldRefusal(
       : undefined;
   }
   if (act.kind === "upload") {
-    if (fileButton(element)) return undefined;
+    // A button's name may be one thing, and the words the person reads there another.
+    if (fileButton(element))
+      return (element.drawnAt ?? []).some(
+        (words) => alsoSends(words) || namesSending(words, "button"),
+      )
+        ? refuse("not_a_file_field")
+        : undefined;
     const takes = tagOf(element) === "input" && typeOf(element) === "file";
     // The name of a hidden one starts with its question, which tells nothing of its button.
     const named = element.hidden === true ? (element.drawn ?? [element.name]) : [];

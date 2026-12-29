@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alsoSends, onlyTakesFile, takesFile } from "../../src/guard/files.ts";
+import { namesSending } from "../../src/guard/sends.ts";
 import { LANGUAGES } from "../../src/guard/languages/all.ts";
 import { phrasesOf } from "../../src/guard/languages/shape.ts";
 import { TAKES_WORDS } from "../../src/guard/takes-words.ts";
@@ -89,7 +90,9 @@ void test("each language with a table has words that ask for a file, and labels 
 
 void test("a button that takes a file is told in every language", () => {
   const wrong = Object.values(LABELS).flatMap(([takes]) =>
-    each(takes).filter((name) => !onlyTakesFile(name) || alsoSends(name)),
+    each(takes).filter(
+      (name) => !onlyTakesFile(name) || alsoSends(name) || namesSending(name, "button"),
+    ),
   );
   assert.deepEqual(wrong, []);
 });
@@ -162,6 +165,11 @@ void test("a button whose name says one more thing is the person's, in any mix o
     "选择 profile",
     "添加 profile",
     "เลือก profile",
+    // An ending that makes another word
+    "Upload documentAndSubmit",
+    "Upload photoID",
+    "Upload failing",
+    "Anexar cartão",
   ].filter(onlyTakesFile);
   assert.deepEqual(pressed, []);
 });
@@ -196,6 +204,11 @@ void test("the words people write around it leave it a button that takes a file"
     "Tải lên CV của bạn",
     "انتخاب فایل از کامپیوتر",
     "Unggah CV Anda di sini",
+    "Tölts fel dokumentumokat",
+    "Lataa ansioluettelosi",
+    "Dokumente hochladen",
+    "Wybierz pliki",
+    "Dosyaları yükle",
   ].filter((name) => !onlyTakesFile(name));
   assert.deepEqual(left, []);
 });

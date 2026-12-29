@@ -82,15 +82,18 @@ interface Drawn {
   readonly most: number;
   /** Whether what can't be judged there leaves the words unread, or counts for nothing. */
   readonly strict: boolean;
+  /** Whether the words on `field` itself count, as those of a button do. */
+  readonly own: boolean;
 }
 
 /** The words of what the page draws at `field`, or null when it kept them from being read. */
 function wordsOnPage(
   field: unknown,
-  { kit, place, css, isHidden, valued, most, strict }: Drawn,
+  { kit, place, css, isHidden, valued, most, strict, own }: Drawn,
 ): unknown[] | null {
   const { call, listOf, state } = kit;
   const seen = { opacityProperty: true, visibilityProperty: true };
+  const isIn = (element: unknown) => call("Node", "contains", field, element) === true;
   // The browser writes Submit, in its own language, on a button of that type with no words.
   const valueOf = (button: unknown): unknown => {
     const value = call("HTMLInputElement", "value", button);
@@ -114,7 +117,7 @@ function wordsOnPage(
       (call("Element", "shadowRoot", element) ?? null) !== null ||
       call("Element", "matches", element, "iframe, object, embed") === true;
     const long = words.some((one) => typeof one === "string" && !short.includes(one));
-    state.unread ||= strict && (hides || long);
+    state.unread ||= strict ? hides || long : long && isIn(element);
     return short;
   };
   const words = place.roots
@@ -123,22 +126,28 @@ function wordsOnPage(
       return listOf(call(kind, "querySelectorAll", root, "*"));
     })
     // What stands inside a control is its own, and is read as a whole. A file field holds nothing.
-    .filter((each) => call("Node", "contains", field, each) !== true && place.isThere(each))
+    .filter((each) => (isIn(each) ? own : place.isThere(each)))
     .filter((each) => call("Element", "checkVisibility", each, seen) === true && !isHidden(each))
     .flatMap(wordsOf);
   return state.unread ? null : words.filter((each) => typeof each === "string");
+}
+
+interface Look {
+  readonly strict?: boolean;
+  readonly own?: boolean;
+  readonly mayMove?: () => void;
 }
 
 /**
  * The words of what the page draws under, over and around `field`, a file field a person can see or
  * could, no further than the field reaches, and nothing behind the ground it lies on. `unread` when
  * the page kept them from the guard. A text too long for a button's, a shadow root and a frame count
- * for nothing there, or leave them `unread` when `strict`. `mayMove` throws where the page may not
- * scroll to the field.
+ * for nothing there, or leave them `unread` when `strict`. With `own`, `field` is a button and its own
+ * words count too. `mayMove` throws where the page may not scroll to the field.
  */
 export async function drawnAtFile(
   field: ElementHandle,
-  { strict = false, mayMove }: { readonly strict?: boolean; readonly mayMove?: () => void } = {},
+  { strict = false, own = false, mayMove }: Look = {},
 ): Promise<readonly string[] | "unread"> {
   const kit = await field.evaluateHandle(kitOnPage);
   const held: { dispose(): Promise<void> }[] = [kit];
@@ -154,7 +163,7 @@ export async function drawnAtFile(
     held.push(isHidden);
     const css = await field.evaluateHandle(cssOnPage, kit);
     held.push(css);
-    const asked = { kit, place, css, isHidden, valued: VALUED, most: MOST_WORDS, strict };
+    const asked = { kit, place, css, isHidden, valued: VALUED, most: MOST_WORDS, strict, own };
     return readWords(await field.evaluate(wordsOnPage, asked)) ?? "unread";
   } finally {
     await Promise.all(held.map((handle) => handle.dispose()));
