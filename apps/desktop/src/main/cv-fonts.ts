@@ -64,10 +64,19 @@ export const CV_FACES: readonly CvFace[] = [
   },
 ];
 
-/** The faces in `folder`, where the build puts them, read on first use and kept for the next. */
+/** The faces in `folder`, where the build puts them, kept once they were read. */
 export function facesIn(folder: string): () => Promise<FontFile[]> {
   let faces: Promise<FontFile[]> | undefined;
-  return () => (faces ??= readCvFonts((face) => join(folder, face.file)));
+  return async () => {
+    const reading = (faces ??= readCvFonts((face) => join(folder, face.file)));
+    try {
+      return await reading;
+    } catch (error) {
+      // The next print reads them again, unless another one does by now.
+      if (faces === reading) faces = undefined;
+      throw error;
+    }
+  };
 }
 
 /** Each face of the CV, read from where `locate` says its file is, as the page embeds it. */

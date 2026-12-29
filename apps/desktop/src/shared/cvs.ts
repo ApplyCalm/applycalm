@@ -2,7 +2,7 @@
 import { CV_NAME_MAX, CV_SUMMARY_MAX, CV_TITLE_MAX } from "@applycalm/core/phone-link/cvs";
 import { CV_TEMPLATES } from "@applycalm/resume-engine/templates";
 import { Schema } from "effect";
-import { CV_ENTRIES_MAX, PrintableCvSchema } from "./cv-sheet.ts";
+import { CV_ENTRIES_MAX, CV_SKILLS_MAX, PrintableCvSchema } from "./cv-sheet.ts";
 
 /**
  * The person's own file of a CV, by the name they gave it. `goes` says that employers get it as the
@@ -51,7 +51,7 @@ export const CvEditInputSchema = Schema.Struct({
   /** The profile entries it shows, in its order. */
   entries: Schema.Array(Id).check(Schema.isMaxLength(CV_ENTRIES_MAX)),
   /** The person's own order of its skills, or empty while they follow its entries. */
-  skillOrder: Schema.Array(Text(200)).check(Schema.isMaxLength(1000)),
+  skillOrder: Schema.Array(Text(200)).check(Schema.isMaxLength(CV_SKILLS_MAX)),
   template: Template,
   /** The CV they opened. A save over another one changes nothing. */
   mark: CvMarkSchema,

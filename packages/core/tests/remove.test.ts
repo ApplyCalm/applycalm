@@ -77,6 +77,25 @@ void test("removing a job removes the entries saved under it, from the profile a
     });
   }));
 
+void test(
+  "removing an entry keeps the order of as many skills as a CV may hold",
+  { timeout: 30_000 },
+  () =>
+    inFolder(async (folder) => {
+      const store = storageLayer(folder);
+      const ids = await run(store, profile);
+      const skills = Array.from({ length: 100_000 }, (_, at) => `Skill ${String(at)}`);
+      await run(store, updateEntry(ids.role, { ...ROLE, skills }));
+      const id = (await run(store, listCvs)).find((cv) => cv.name === "Support")?.id ?? 0;
+      const order = skills.toReversed();
+      const showing = cvOf("Support", [ids.role, ids.pages]);
+      await run(store, updateCv(id, { ...showing, skillOrder: ["Welding", ...order] }));
+      await run(store, removeEntry(ids.pages));
+      const kept = (await run(store, listCvs)).find((cv) => cv.id === id);
+      assert.deepEqual(kept?.skillOrder, order);
+    }),
+);
+
 void test("removing an entry leaves the person's order of the skills a CV still has, and none of its own", () =>
   inFolder(async (folder) => {
     const store = storageLayer(folder);

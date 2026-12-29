@@ -65,6 +65,8 @@ export interface ImportFlowOptions extends AgentTurnOptions {
   readonly workspace: Workspace;
   /** The workspace's folder, where each CV's own file is kept. */
   readonly folder: string;
+  /** Hears that the page or the answers of a CV built with the agent now go to an AI. */
+  readonly givenSent?: () => void;
 }
 
 export interface ImportFlow {
@@ -178,12 +180,13 @@ type Sorted = Extract<FindOutcome, { readonly kind: "found" }> & Pick<Found, "no
 
 /** The one turn on the page or the answers of a CV built with the agent. */
 async function sortGiven(
-  { workspace, runs }: ImportFlowOptions,
+  { workspace, runs, givenSent: starts = () => undefined }: ImportFlowOptions,
   given: GivenText,
   harness: Harness<unknown>,
   stop: AbortSignal,
 ): Promise<Sorted | Unfound> {
-  const ended = await toolTurn(givenTurn(given, await workspace(listEntries)), harness, runs, stop);
+  const turn = { ...givenTurn(given, await workspace(listEntries)), starts };
+  const ended = await toolTurn(turn, harness, runs, stop);
   if (ended.kind !== "found") return ended;
   const found = foundIn(given, ended.found, await workspace(listEntries));
   return found === undefined ? { kind: "nothing" } : { kind: "found", ...found };

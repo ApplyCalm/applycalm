@@ -165,20 +165,24 @@ export const everyCv = readCvs("every");
 
 /**
  * Takes each skill no entry of its CV names any more out of the order the person gave that CV's
- * skills, so what they removed from the profile is not kept there. Run it after the change.
+ * skills, so what they removed from the profile is not kept there. Run it after the change. It
+ * groups both lists, as a CV may hold too many skills to compare each with each.
  */
 export const dropGoneSkills = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`
     UPDATE cvs SET skills_json = (
-      SELECT json_group_array(ordered.value ORDER BY ordered.key)
-      FROM json_each(cvs.skills_json) AS ordered
-      WHERE EXISTS (
-        SELECT 1 FROM json_each(cvs.entry_ids_json) AS shown
-        JOIN experience_items ON experience_items.id = shown.value
-        JOIN json_each(experience_items.skills_json) AS skill
-        WHERE skill.value = ordered.value
+      SELECT json_group_array(value ORDER BY place) FROM (
+        SELECT value, min(place) AS place, max(named) AS named FROM (
+          SELECT value, key AS place, 0 AS named FROM json_each(cvs.skills_json)
+          UNION ALL
+          SELECT skill.value, NULL, 1 FROM json_each(cvs.entry_ids_json) AS shown
+          JOIN experience_items ON experience_items.id = shown.value
+          JOIN json_each(experience_items.skills_json) AS skill
+        )
+        GROUP BY value
       )
+      WHERE named = 1 AND place IS NOT NULL
     )
     WHERE skills_json <> '[]'
   `;

@@ -60,7 +60,7 @@ const wordsIn = ({ t }: i18n) => ({
   },
 });
 
-export interface ServedBuild extends Pick<CvBuild, "saved" | "status" | "quit"> {
+export interface ServedBuild extends Pick<CvBuild, "saved" | "sent" | "status" | "quit"> {
   /** Whether a quit now would lose the pages read or the answers, as they could not be written. */
   readonly loses: () => boolean;
   /** The write of them under way, if any, which a quit waits for before it asks. */
@@ -102,6 +102,7 @@ export async function serveCvBuild(
   handle(window, BUILD_CHANNELS.end, Schema.Undefined, build.end);
   return {
     saved: build.saved,
+    sent: build.sent,
     status: build.status,
     loses: () => !drafts.safe(),
     settled: drafts.settled,

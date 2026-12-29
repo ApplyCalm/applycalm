@@ -89,6 +89,8 @@ export interface CvBuild {
    * things the text does not say.
    */
   readonly saved: (cvs: readonly number[], unsaid: number) => void;
+  /** Hears that the import has an AI read what this gave it, whichever page started that. */
+  readonly sent: () => void;
   /** Hears that Settings changed. What the page says of an AI goes once they name another. */
   readonly settingsSaved: () => void;
   readonly restore: (draft: BuildDraft) => void;
@@ -322,7 +324,6 @@ function sends({ imports, words, failed }: CvBuildOptions, hand: InHand, to: Age
   const given = draft && givenBy(draft, words);
   if (given === undefined) return "nothing";
   if (!imports.give(given)) return "importOpen";
-  hand.change(withSent);
   // The import's page shows the run, and each way it can end.
   void imports.find(to).catch(failed);
   return "sent";
@@ -386,6 +387,7 @@ export function cvBuild(options: CvBuildOptions): CvBuild {
       hand.end();
     },
     saved: (cvs, unsaid) => goesOn(hand, cvs, unsaid),
+    sent: () => hand.change(withSent),
     settingsSaved: asks.settingsSaved,
     restore: hand.set,
     status: () => {

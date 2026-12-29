@@ -130,7 +130,11 @@ export async function appIn(folder: string, scene: Scene = {}) {
     }),
   };
   const kept = keptImport({
-    flow: importFlow({ ...options, folder: join(folder, "workspace") }),
+    flow: importFlow({
+      ...options,
+      folder: join(folder, "workspace"),
+      givenSent: () => build.sent(),
+    }),
     atWork: () => Promise.resolve(true),
     changed: () => undefined,
     draft: drafts.import,

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CV_FACES, readCvFonts } from "../../src/main/cv-fonts.ts";
+import { CV_FACES, facesIn, readCvFonts } from "../../src/main/cv-fonts.ts";
 
 function withFolder(body: (folder: string) => Promise<void>) {
   const folder = mkdtempSync(join(tmpdir(), "cv-fonts-"));
@@ -32,6 +32,16 @@ void test("a missing font file stops the print, so no CV goes out in a fallback 
       readCvFonts((face) => join(folder, face.file)),
       /ENOENT/,
     );
+  }));
+
+void test("fonts that could not be read are read again for the next print", () =>
+  withFolder(async (folder) => {
+    const faces = facesIn(folder);
+    await assert.rejects(faces(), /ENOENT/);
+    for (const face of CV_FACES) writeFileSync(join(folder, face.file), face.file);
+    const read = await faces();
+    assert.equal(read.length, CV_FACES.length);
+    assert.equal(await faces(), read, "read once, they are kept");
   }));
 
 /** Whether `range`, a face's list of code points, holds the character `letter`. */

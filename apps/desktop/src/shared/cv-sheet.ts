@@ -15,6 +15,8 @@ const Lines = (max: number, each: number) =>
 export const IMPORT_ENTRIES_MAX = 1000;
 /** The same of a CV, which a page and then the person's answers can both fill. */
 export const CV_ENTRIES_MAX = 2 * IMPORT_ENTRIES_MAX;
+/** How many skills a CV prints and orders, as each entry holds up to 50 (core/profile-inputs.ts). */
+export const CV_SKILLS_MAX = 50 * CV_ENTRIES_MAX;
 
 // A job prints its own lines and those of every entry under it. The CVs page reads no CV at all
 // when one is over a bound, so these hold the longest line and the most lines the forms save.
@@ -51,7 +53,7 @@ export const PrintableCvSchema = Schema.Struct({
   contact: Lines(1000, 500),
   summary: Text(10_000),
   skillsHeading: Text(100),
-  skills: Lines(10_000, 200),
+  skills: Lines(CV_SKILLS_MAX, 200),
   sections: Schema.Array(
     Schema.Struct({
       heading: Text(100),
