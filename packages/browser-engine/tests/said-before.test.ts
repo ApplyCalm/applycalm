@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { elementsOf } from "../src/elements.ts";
 import { isPersonsField } from "../src/guard/odd.ts";
+import { fewestMs, speedTest, within } from "./guard/speed.ts";
 
 const LIST = "combobox [ref=e6]";
 
@@ -157,13 +158,28 @@ void test("a list with no name is the agent's where the words over its part ask 
   assert.equal(isTheirs(listUnder([BANK], [ANSWER, "generic [ref=e7]: Required *"])), true);
 });
 
-void test("a page with thousands of lines for a screen reader is read in time", () => {
-  const rows = Array.from({ length: 4000 }, (_, at) => [
+/** A page whose list with no name stands after `size` rows, each with a line for a screen reader. */
+function longPage(size: number): string {
+  const rows = Array.from({ length: size }, (_, at) => [
     `  - generic [ref=r${String(at)}]: Row ${String(at)}`,
     `  - status [ref=s${String(at)}]: Saved`,
   ]).flat();
   const [first = "", ...rest] = listUnder([], [ANSWER]);
-  const from = performance.now();
-  elementsOf([first, ...rows, ...rest].join("\n"));
-  assert.ok(performance.now() - from < 1500);
-});
+  return [first, ...rows, ...rest].join("\n");
+}
+
+speedTest(
+  "a page with thousands of lines for a screen reader is read in time that grows as it",
+  100,
+  () => {
+    const [short, long] = [longPage(1_000), longPage(4_000)];
+    const base = fewestMs(() => elementsOf(short), "1,000 rows");
+    within(
+      fewestMs(() => elementsOf(long), "4,000 rows"),
+      // Four times the rows, so four times the time, and not sixteen.
+      2 * base,
+      40,
+      "4,000 rows",
+    );
+  },
+);

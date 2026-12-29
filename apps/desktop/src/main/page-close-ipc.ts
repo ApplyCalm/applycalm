@@ -12,7 +12,7 @@ import type { OpenPage, PageClosing } from "./job-page-close.ts";
 import type { States } from "./tabs-told.ts";
 
 /** What the close of a page asks of the runs, and tells them. */
-export interface ClosesPages extends PageClosing {
+export interface ClosesPages extends Pick<PageClosing, "keepsPage" | "closesPage" | "pageLetGo"> {
   /** The person used the page of `application`, which takes it back from the waiting line. */
   readonly personUses: (application: number) => void;
 }
@@ -23,6 +23,29 @@ interface Tabs extends ClosesPages {
   readonly states: States;
 }
 
+/** The page `id` of the tabs `tab`, for its close, or nothing once it is gone. */
+export function openPage(
+  { states, personUses }: Pick<Tabs, "states" | "personUses">,
+  tab: BrowserTab,
+  id: number,
+): OpenPage | undefined {
+  const page = webContents.fromId(id);
+  if (page === undefined) return undefined;
+  return {
+    visit: () => visitOf(page),
+    started: () => startedOn(page),
+    sending: () => stillSending([id]),
+    used: () => {
+      const application = tabOwners.ownerOf(id);
+      if (application !== undefined) personUses(application);
+    },
+    close: async (over) => {
+      await tab.close(id, over);
+      return tab.page.id === id && states.get(tab)?.emptied === true;
+    },
+  };
+}
+
 export function servePageClose(window: BrowserWindow, tabs: Tabs): void {
   const { states } = tabs;
   const shown = () => {
@@ -31,22 +54,10 @@ export function servePageClose(window: BrowserWindow, tabs: Tabs): void {
   };
   /** The page of the tab `id`, while the pane shows that tab among its own. */
   const pageIn = (id: number): OpenPage | undefined => {
-    const [tab, page] = [tabs.now(), webContents.fromId(id)];
-    if (tab === undefined || page === undefined || !shown().some((one) => one.id === id))
-      return undefined;
-    return {
-      visit: () => visitOf(page),
-      started: () => startedOn(page),
-      sending: () => stillSending([id]),
-      used: () => {
-        const application = tabOwners.ownerOf(id);
-        if (application !== undefined) tabs.personUses(application);
-      },
-      close: async (over) => {
-        await tab.close(id, over);
-        return tab.page.id === id && states.get(tab)?.emptied === true;
-      },
-    };
+    const tab = tabs.now();
+    return tab === undefined || !shown().some((one) => one.id === id)
+      ? undefined
+      : openPage(tabs, tab, id);
   };
   handle(window, PAGE_CLOSE_CHANNELS.kept, Schema.Undefined, () =>
     shown().flatMap(({ id }) => {

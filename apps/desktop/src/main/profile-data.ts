@@ -9,10 +9,14 @@ export async function sitesIn(id: string): Promise<string[]> {
   return sitesOf(cookies.flatMap(({ domain }) => domain ?? []));
 }
 
-/** Deletes all that the sites left in the profile `id`, whose tabs are closed. */
-export async function eraseProfile(id: string): Promise<void> {
+/**
+ * Deletes all that the sites left in the profile `id`, whose pages are closed. It fails before it
+ * deletes anything once `over` aborts.
+ */
+export async function eraseProfile(id: string, over?: AbortSignal): Promise<void> {
   const own = sessionOf(id);
   await own.closeAllConnections();
+  over?.throwIfAborted();
   await Promise.all([own.clearData(), own.clearCache(), own.clearAuthCache()]);
   await own.cookies.flushStore();
 }

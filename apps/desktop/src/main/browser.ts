@@ -43,7 +43,6 @@ import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
-import type { PageClosing } from "./job-page-close.ts";
 import { type ClosesPages, servePageClose } from "./page-close-ipc.ts";
 import { type OpenNow, openNow } from "./open-now.ts";
 import { panePlace } from "./pane-place.ts";
@@ -170,7 +169,7 @@ function serveKeys(window: BrowserWindow, reads: PersonReads, turned: () => void
   };
 }
 
-export interface BrowserOptions extends FormPageOptions, NewTabOptions, PageClosing {
+export interface BrowserOptions extends FormPageOptions, NewTabOptions, ClosesPages {
   /** Where each file a page of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
   /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
@@ -491,7 +490,7 @@ export function serveBrowser(
     const picture = await now()?.picture();
     return picture === undefined || moves !== before ? null : picture;
   });
-  options.profiles.serve(profilePages({ ...onShow, states, byPerson }));
+  options.profiles.serve(profilePages({ ...options, ...onShow, states, byPerson }));
   const liveTabs = tabsForPhone({ ...onShow, window, states, points, byPerson, turned });
   looksSmall = serveFloating(window, liveTabs);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);

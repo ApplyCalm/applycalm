@@ -61,6 +61,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     PROFILE_CHANNELS.add,
     PROFILE_CHANNELS.rename,
     PROFILE_CHANNELS.choose,
+    PROFILE_CHANNELS.clear,
     PROFILE_CHANNELS.remove,
     PROFILE_CHANNELS.give,
     FOLLOW_UP_CHANNELS.set,

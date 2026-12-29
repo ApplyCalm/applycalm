@@ -94,7 +94,10 @@ void test("the profile given on New application goes to the one that begins next
   await profiles.remove(WORK, () => Promise.resolve());
   assert.equal(profiles.of(undefined), WORK, "an application at work kept the profile");
   await profiles.give(first, "1");
+  profiles.needs(WORK);
   await profiles.remove(WORK, () => Promise.resolve());
+  assert.throws(() => profiles.needs(WORK), /no such browser profile/, "its data is not cleared");
+  profiles.needs("1");
   const third = await profiles.adds(addApplication(job("Editor")));
   assert.equal(profiles.of(third), "1", "the profile given for it is gone");
 });

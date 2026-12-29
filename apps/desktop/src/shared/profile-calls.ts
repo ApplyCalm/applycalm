@@ -18,22 +18,36 @@ const AtWorkSchema = Schema.Struct({
   name: Schema.NullOr(Schema.String),
 });
 
-/** What Remove would take with a profile. */
-const ProfileUseSchema = Schema.Struct({
-  /** The sites with something saved there, as a sign-in is, by name. */
-  sites: Schema.Array(Schema.String),
-  /** The applications at work in it. While there is one, the profile stays. */
-  atWork: Schema.Array(AtWorkSchema),
-});
-export type ProfileUse = typeof ProfileUseSchema.Type;
-export const parseProfileUse = Schema.decodeUnknownSync(ProfileUseSchema);
-
 /**
  * What keeps an application in its profile: a turn at work, a form that waits for the person's
  * Send it, or one they sent that its site has not answered yet.
  */
 const ProfileKeptSchema = Schema.Literals(["working", "held", "sending"]);
 export type ProfileKept = typeof ProfileKeptSchema.Type;
+
+/** What keeps the pages of a profile open, so Clear data waits. */
+const ProfileKeepsSchema = Schema.Array(
+  Schema.Struct({
+    /** None for a page that is no application's yet. */
+    application: ProfileOfSchema,
+    name: Schema.NullOr(Schema.String),
+    why: ProfileKeptSchema,
+  }),
+);
+export type ProfileKeeps = typeof ProfileKeepsSchema.Type;
+export const parseProfileKeeps = Schema.decodeUnknownSync(ProfileKeepsSchema);
+
+/** What Clear data or Remove would take from a profile, or with it. */
+const ProfileUseSchema = Schema.Struct({
+  /** The sites with something saved there, as a sign-in is, by name. */
+  sites: Schema.Array(Schema.String),
+  /** The applications at work in it. While there is one, the profile stays. */
+  atWork: Schema.Array(AtWorkSchema),
+  /** What keeps its pages open now. While anything does, its data stays. */
+  keeps: ProfileKeepsSchema,
+});
+export type ProfileUse = typeof ProfileUseSchema.Type;
+export const parseProfileUse = Schema.decodeUnknownSync(ProfileUseSchema);
 
 /** What a change of an application's profile does to its open pages. */
 const ProfileClosesSchema = Schema.Struct({
@@ -69,6 +83,7 @@ export const PROFILE_CHANNELS = {
   rename: "browser-profiles:rename",
   choose: "browser-profiles:choose",
   use: "browser-profiles:use",
+  clear: "browser-profiles:clear",
   remove: "browser-profiles:remove",
   of: "browser-profiles:of",
   change: "browser-profiles:change",
@@ -81,8 +96,13 @@ export interface ProfilesBridge {
   readonly renameBrowserProfile: (profile: typeof ProfileSchema.Type) => Promise<Settings>;
   /** Makes a profile the one new applications open in. The others stay where they are. */
   readonly chooseBrowserProfile: (id: string) => Promise<Settings>;
-  /** What Remove would take with the profile, and what keeps it. */
+  /** What Clear data or Remove would take, and what keeps it. */
   readonly getProfileUse: (id: string) => Promise<ProfileUse>;
+  /**
+   * Closes the profile's pages and deletes all that sites saved in it. Answers with what kept it
+   * from doing either, or with nothing once it is done.
+   */
+  readonly clearBrowserProfile: (id: string) => Promise<ProfileKeeps>;
   readonly removeBrowserProfile: (id: string) => Promise<Settings | "busy">;
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly getProfileOf: (application: string | null) => Promise<string>;

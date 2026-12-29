@@ -843,12 +843,23 @@
       "found": "Recovered profile",
       "inUse": "These applications still use it:",
       "unnamed": "An application with no job yet",
+      "nobodys": "A page with no application",
       "freeFirst": "Open each one. Pick another profile under More in the browser, or change its status to Applied or Archived.",
       "removeTitle": "Remove the browser profile “{{name}}”?",
       "removeSaved": "Everything the sites saved in this profile on this computer is deleted, drafts too. You are signed out of them here.",
       "removeWhat": "Its open pages close. Your accounts on those sites stay. Finished applications move to “{{name}}”.",
       "removeSites": "Sites that saved something there:",
-      "removeNone": "No site saved a cookie there."
+      "removeNone": "No site saved a cookie there.",
+      "clear": "Clear data",
+      "clearing": "Clearing…",
+      "clearTitle": "Clear the data of “{{name}}”?",
+      "clearPages": "Its open pages close, and what was typed there and not sent is lost. Your accounts on those sites stay.",
+      "cleared": "The data of “{{name}}” was cleared. You are signed out of its sites.",
+      "clearKept": "Nothing was cleared, because pages in this profile are in use:",
+      "clearWorking": "The agent is at work on it. Stop it, then clear the data.",
+      "clearHeld": "A form waits for you to press “Send it”. Send it, or press “Reload” to drop it. Then clear the data.",
+      "clearSending": "A form you sent is still on its way. Wait for the site to answer, then clear the data.",
+      "clearFailed": "The data could not be cleared. Try again."
     }
   },
   "closing": {

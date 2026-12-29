@@ -7,7 +7,12 @@ import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect, Fiber } from "effect";
 import { asQueued, formHeld, holdsPage, unsentSince } from "../../src/main/fill-control.ts";
-import { CLOSE_LIMIT_MS, pageClosing } from "../../src/main/job-page-close.ts";
+import {
+  CLEAR_LIMIT_MS,
+  CLOSE_LIMIT_MS,
+  type OpenPage,
+  pageClosing,
+} from "../../src/main/job-page-close.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
@@ -233,4 +238,177 @@ void test("a page that never closes fails its press and holds up no turn", (t) =
     await turn;
     assert.equal(began, true);
     assert.equal(tabOwners.filledFor(TAB), APPLICATION, "its form is there still");
+  }));
+
+/** The pages of a browser profile: the first tab, one its page opened, and one of nobody's. */
+function profileTabs(closing: ReturnType<typeof pageClosing>) {
+  const did: string[] = [];
+  const sends = new Set<number>();
+  const fails = new Set<number>();
+  /** What happens as the page of a tab closes, once. */
+  const meanwhile = new Map<number, () => void>();
+  const pageOf = (tab: number): OpenPage => ({
+    visit: () => 1,
+    started: () => true,
+    sending: () => sends.has(tab),
+    used: () => undefined,
+    close: async () => {
+      if (fails.has(tab)) throw new Error("The page did not go");
+      did.push(`close ${tab}`);
+      const empties = all.find((one) => one.tab === tab);
+      if (empties) empties.empty = true;
+      meanwhile.get(tab)?.();
+      meanwhile.delete(tab);
+      return tab === TAB;
+    },
+  });
+  const all: { tab: number; application: number | undefined; empty: boolean }[] = [
+    { tab: POPUP, application: APPLICATION, empty: false },
+    { tab: TAB, application: APPLICATION, empty: false },
+    { tab: NOBODYS, application: undefined, empty: false },
+    { tab: NOBODYS + 1, application: undefined, empty: true },
+  ];
+  const tabs = {
+    pages: () => all.map((one) => ({ ...one, page: pageOf(one.tab) })),
+    uses: (application: number) => application !== ELSEWHERE,
+  };
+  /** The page of `tab` shows a site again, as one that goes on to another address does. */
+  const reopens = (tab: number) => {
+    const page = all.find((one) => one.tab === tab);
+    if (page) page.empty = false;
+  };
+  const erases = {
+    hangs: false,
+    meanwhile: () => undefined as void,
+    over: undefined as AbortSignal | undefined,
+  };
+  const clear = () =>
+    closing.clearsPages(tabs, async (over?: AbortSignal) => {
+      erases.over = over;
+      if (erases.hangs) await new Promise(() => undefined);
+      did.push("clear");
+      const { meanwhile: once } = erases;
+      erases.meanwhile = () => undefined;
+      once();
+    });
+  return { did, sends, fails, tabs, clear, meanwhile, reopens, erases };
+}
+const NOBODYS = 9410;
+/** An application whose pages open in another profile. */
+const ELSEWHERE = 3;
+
+void test("a profile's data goes once every page there closed, a started form's too", () =>
+  withRuns(async ({ runs, closing }) => {
+    tabOwners.markFilled(TAB, FORM);
+    const elsewhere = Effect.runFork(Effect.never);
+    runs.working.set(ELSEWHERE, elsewhere);
+    const { did, clear } = profileTabs(closing);
+    assert.deepEqual(await clear(), []);
+    assert.deepEqual(did, [`close ${POPUP}`, `close ${TAB}`, `close ${NOBODYS}`, "clear"]);
+    assert.equal(tabOwners.filledFor(TAB), undefined);
+    assert.equal(tabOwners.ownerOf(TAB), APPLICATION, "Hand back still opens its form there");
+    await Effect.runPromise(Fiber.interrupt(elsewhere));
+  }));
+
+void test("a page sent from a phone while another one closes stays, with the profile's data", () =>
+  withRuns(async ({ closing }) => {
+    const { did, sends, clear, meanwhile } = profileTabs(closing);
+    meanwhile.set(POPUP, () => void sends.add(NOBODYS));
+    assert.deepEqual(await clear(), [{ application: undefined, why: "sending" }]);
+    assert.deepEqual(did, [`close ${POPUP}`]);
+  }));
+
+void test("a page that opens again before or while the data goes is closed too, and its data goes", () =>
+  withRuns(async ({ closing }) => {
+    const { did, clear, meanwhile, reopens, erases } = profileTabs(closing);
+    meanwhile.set(TAB, () => reopens(TAB));
+    erases.meanwhile = () => reopens(NOBODYS);
+    assert.deepEqual(await clear(), []);
+    const first = [`close ${POPUP}`, `close ${TAB}`, `close ${TAB}`, `close ${NOBODYS}`, "clear"];
+    assert.deepEqual(did, [...first, `close ${NOBODYS}`, "clear"]);
+  }));
+
+void test("what a page sends as it closes keeps no data, as no page is there any more", () =>
+  withRuns(async ({ closing }) => {
+    const { did, sends, clear, meanwhile } = profileTabs(closing);
+    meanwhile.set(TAB, () => void sends.add(TAB));
+    assert.deepEqual(await clear(), []);
+    assert.equal(did.at(-1), "clear");
+  }));
+
+void test("a page that has to stay once the data went leaves the profile cleared", () =>
+  withRuns(async ({ closing }) => {
+    const { did, sends, clear, reopens, erases } = profileTabs(closing);
+    erases.meanwhile = () => {
+      reopens(NOBODYS);
+      sends.add(NOBODYS);
+    };
+    assert.deepEqual(await clear(), []);
+    assert.equal(did.at(-1), "clear", "the page stays with what it sends");
+  }));
+
+void test("a page that opens again and again fails the clear and leaves the data", () =>
+  withRuns(async ({ closing }) => {
+    const { did, clear, meanwhile, reopens } = profileTabs(closing);
+    const again = () => {
+      reopens(TAB);
+      queueMicrotask(() => meanwhile.set(TAB, again));
+    };
+    meanwhile.set(TAB, again);
+    await assert.rejects(clear(), /kept opening/);
+    assert.equal(did.includes("clear"), false);
+  }));
+
+void test("data that never goes fails the clear and holds up no turn", (t) =>
+  withRuns(async ({ closing, starting }) => {
+    const { clear, erases } = profileTabs(closing);
+    erases.hangs = true;
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const failed = assert.rejects(clear(), /did not end in time/);
+    let began = false;
+    const turn = starting.inTurn(async () => {
+      began = true;
+    });
+    await setImmediate();
+    assert.equal(began, false);
+    assert.equal(erases.over?.aborted, false);
+    t.mock.timers.tick(CLEAR_LIMIT_MS);
+    await failed;
+    assert.equal(erases.over?.aborted, true, "a delete that comes late takes no newer sign-in");
+    await turn;
+    assert.equal(began, true);
+  }));
+
+void test("a profile keeps its data and pages while one of them is in use, and says whose", () =>
+  withRuns(async ({ runs, held, closing }) => {
+    const { did, sends, tabs, clear } = profileTabs(closing);
+    const stays = async (...kept: { application: number | undefined; why: string }[]) => {
+      assert.deepEqual(closing.keptIn(tabs), kept);
+      assert.deepEqual(await clear(), kept);
+    };
+    held.set(POPUP, "a form");
+    await stays({ application: APPLICATION, why: "held" });
+    sends.add(NOBODYS);
+    await stays(
+      { application: APPLICATION, why: "held" },
+      { application: undefined, why: "sending" },
+    );
+    held.clear();
+    sends.clear();
+    // This one has no page there yet, and its turn may open one at any moment.
+    const fiber = Effect.runFork(Effect.never);
+    runs.working.set(2, fiber);
+    await stays({ application: 2, why: "working" });
+    assert.deepEqual(did, []);
+    runs.working.delete(2);
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    assert.deepEqual(await clear(), []);
+  }));
+
+void test("a page that does not close keeps the profile's data", () =>
+  withRuns(async ({ closing }) => {
+    const { did, fails, clear } = profileTabs(closing);
+    fails.add(TAB);
+    await assert.rejects(clear(), /did not go/);
+    assert.deepEqual(did, [`close ${POPUP}`]);
   }));

@@ -596,7 +596,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 ## Browser profiles
 
-610. Offer "Clear sign-ins and site data" for each browser profile in Settings. Today the first profile's sign-ins go only with the whole data folder, and another's only with the profile. T3 Code has "Clear cookies and cache" in the same place.
+610. Done.
 611. Name in the Remove dialog of a browser profile also the sites that kept something without a cookie.
 612. Give the two questions of a change of browser profile an Arabic picture: the one about a page that answers a form, and the one that closes other tabs beside another application's page.
 613. Make the waits of `phone-live.e2e.ts` and `phone-calls.e2e.ts` that give `shownWhen` an async test ask again from Node. A promise counts as a yes there, so they pass at once. Add a check that refuses an async test in `shownWhen` and `waitForFunction`.
@@ -1061,7 +1061,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1212. Eight small points of the Word copy of a CV. An Arabic CV approved before an update of the app goes as a PDF when the update writes Word files another way, and **Show CV file** shows the PDF until a form holds the Word file (`word-copy.ts`, `cv-saved.ts`). A button whose field lists a kind ApplyCalm does not know, such as `application/vnd.apple.pages`, still gets a file it may not take (`file-types.ts`), and one that works only once takes no second file after a refusal (`file-button.ts`). The record offers no **Open the PDF** once a form holds the Word file (`Record.tsx`). A backup of an approved Arabic CV that lost its Word file is reported as whole while no form got it (`workspace-restore.ts`). A file attached to an earlier form still counts as the one a later form holds (`tracking.ts`). The brief for another agent and the pack for applying by hand name the PDF alone (`helpers.ts`, `job-pack.ts`).
 1213. When a found job changes its title, take the addresses of other sites that were merged into it for the old title apart again. They stay with it now, so a job that another site still lists under the old title does not show. Seen by reading, not reproduced.
 1214. Let the review of a CV built with the agent mend a job's start and end where the text writes them another way. It asks about an end nobody wrote, and shows the other dates without a way to change them.
-1215. Done.
+1215. Let `/model` open its menu after words with a digit that are no amount. After "GPT-5", "5 years", "2027." or a job link with a digit in it the menu waits for `/mod`, so "/mo" and Enter sends the message. Three or more words between an amount and the slash, as in "6,000 SAR before tax /mo", still open it (`AMOUNT` in `slash-commands.ts`). The amount could have to be a word that begins with a digit or a sign of money.
 1216. Take "C++17" in a CV's text as a proof of the skill "C++". It is left out and named as left out now.
 1217. Done.
 1218. Type a number above 1e21 or below 1e-6 onto a slider, which the browser writes with a power of ten and the act then takes for another number, and hold `20.0` for the same answer as `20` once the person said no to it.
@@ -1102,3 +1102,8 @@ The numbers from 1164 to 1169 are left for other branches.
 1253. Show no success mark over a start that began no application (`finds.startedNone` on the phone), say on the desktop that a CV may have been added since, and show the numbers of a CV’s copies beside each other in the digits of the language.
 1254. Give a long list of file names in an import a way to be read whole, name no file as the only one when just one was imported, and isolate the file's name in `import.fromFile`.
 1255. Check what OpenCode's help says about a key against `packages/harness-bridge/src/opencode`, as Pi's was wrong.
+1256. Say that Clear data or Remove ended a look for jobs. Both close the tab the look reads in, and it then says that the person went to another page. Clear data could refuse while a look reads in the profile, as it does for a turn (council on Next 610).
+1257. Keep the X of a tab and a change of profile off a form that may still follow its file. Both ask `stillSending`, which misses what a page sends in the ten seconds after its last answer, where Clear data asks `mayDropForm` (council on Next 610).
+1258. Name the sites that kept something without a cookie in the questions of Clear data and Remove, which read cookies alone (council on Next 610).
+1259. Wake the line only once Clear data has ended. A page it closes frees its tabs, so a turn the person handed back can start in the profile, and Clear data then stops after some pages closed. It says why, and a second press works (`freed` in `job-page-close.ts`, council on Next 610).
+1260. Let a late answer about a profile change nothing in its row in Settings. One that fails after a newer press shows its error there, and Clear data or Remove can open over the dialog of Rename (`tried` in `ProfileClear.tsx` and `BrowserProfiles.tsx`, council on Next 610).

@@ -1,6 +1,6 @@
 // Settings' browser profiles, which keep two sign-ins of one site apart (ARCHITECTURE §4.1).
 import { Plus, Trash2 } from "lucide-react";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog } from "@applycalm/ui";
 import {
@@ -13,21 +13,16 @@ import type { ProfileUse } from "../../shared/profile-calls.ts";
 import { isolated } from "../format.ts";
 import { useProfileName } from "../profile-name.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { ClearDialog, ClearKept, useClear } from "./ProfileClear.tsx";
 import { ProfileNameDialog } from "./ProfileNameDialog.tsx";
+import { KeptList, Problem, SavedSites } from "./ProfileParts.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 const FIRST = "1";
+const OFF = "aria-disabled:text-line-strong aria-disabled:hover:bg-raised";
 /** The profile whose name a dialog asks for, or a new one. */
 type Naming = BrowserProfile | "new" | undefined;
-
-function Problem({ children }: { readonly children: ReactNode }) {
-  return (
-    <p role="alert" className="text-small text-danger">
-      {children}
-    </p>
-  );
-}
 
 /** What Remove takes with the profile called `name`, which the person reads before they choose. */
 function RemoveDialog({ name, next, list, removal }: RemoveDialogProps) {
@@ -54,20 +49,7 @@ function RemoveDialog({ name, next, list, removal }: RemoveDialogProps) {
       <p>{t("settings.profiles.removeSaved")}</p>
       <p>{t("settings.profiles.removeWhat", { name: isolated(next) })}</p>
       <p className="text-ink-muted">{t("remove.final")}</p>
-      {use.sites.length === 0 ? (
-        <p>{t("settings.profiles.removeNone")}</p>
-      ) : (
-        <div className="flex flex-col gap-1">
-          <p>{t("settings.profiles.removeSites")}</p>
-          <ul className="flex flex-col gap-1 ps-4 font-medium">
-            {use.sites.map((site) => (
-              <li key={site} className="wrap-anywhere">
-                <bdi dir="ltr">{site}</bdi>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <SavedSites sites={use.sites} />
     </ConfirmDialog>
   );
 }
@@ -77,11 +59,8 @@ function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () 
   const [use, setUse] = useState<ProfileUse>();
   const [open, setOpen] = useState(false);
   const [kept, setKept] = useState<ProfileUse["atWork"] | "failed">();
-  const read = async () => {
-    const now = await window.applycalm.getProfileUse(profile.id);
-    setKept(now.atWork.length === 0 ? undefined : now.atWork);
-    return now;
-  };
+  const read = () => window.applycalm.getProfileUse(profile.id);
+  const says = ({ atWork }: ProfileUse) => setKept(atWork.length === 0 ? undefined : atWork);
   const tried = (step: () => Promise<void>) => {
     step().catch((error: unknown) => {
       console.error(error);
@@ -93,13 +72,16 @@ function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () 
     use,
     open,
     kept,
-    ask: () =>
+    ask: (latest: () => boolean) =>
       tried(async () => {
         const now = await read();
+        if (!latest()) return;
+        says(now);
         setUse(now);
         setOpen(now.atWork.length === 0);
       }),
     close: () => setOpen(false),
+    forget: () => setKept(undefined),
     remove: () => {
       setOpen(false);
       tried(async () => {
@@ -110,7 +92,7 @@ function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () 
           return answer === "busy" ? undefined : answer;
         });
         // An application came to work in it since the person was asked.
-        if (busy) await read();
+        if (busy) says(await read());
         else if (saved) onRemoved();
         else setKept("failed");
       });
@@ -122,17 +104,11 @@ function Kept({ kept }: { readonly kept: ProfileUse["atWork"] | "failed" }) {
   const { t } = useTranslation();
   if (kept === "failed") return <Problem>{t("settings.profiles.failed")}</Problem>;
   return (
-    <div role="alert" className="flex flex-col gap-1 text-small">
-      <p className="text-danger">{t("settings.profiles.inUse")}</p>
-      <ul className="ps-4 font-medium">
-        {kept.map(({ application, name }) => (
-          <li key={application} className="wrap-anywhere">
-            <bdi>{name ?? t("settings.profiles.unnamed")}</bdi>
-          </li>
-        ))}
-      </ul>
-      <p className="text-ink-muted">{t("settings.profiles.freeFirst")}</p>
-    </div>
+    <KeptList
+      says={t("settings.profiles.inUse")}
+      kept={kept}
+      after={t("settings.profiles.freeFirst")}
+    />
   );
 }
 
@@ -160,18 +136,93 @@ function afterRemoval({ settings }: SettingsState, profile: BrowserProfile): Bro
   return profilesOf(settings).find((one) => one.id === id) ?? { id: FIRST };
 }
 
+interface RowButtonsProps {
+  readonly rename: RefObject<HTMLButtonElement | null>;
+  /** Whether the profile's data is on its way out. */
+  readonly clears: boolean;
+  /** None for the default profile. */
+  readonly onChoose: (() => void) | undefined;
+  readonly onRename: () => void;
+  readonly onClear: () => void;
+  /** None for the first profile, which always stays. */
+  readonly onRemove: (() => void) | undefined;
+}
+
+function RowButtons(props: RowButtonsProps) {
+  const { rename, clears, onChoose, onRename, onClear, onRemove } = props;
+  const { t } = useTranslation();
+  return (
+    <>
+      {onChoose === undefined ? null : (
+        <Button size="small" onClick={onChoose}>
+          {t("settings.profiles.makeDefault")}
+        </Button>
+      )}
+      <Button ref={rename} size="small" onClick={onRename}>
+        {t("settings.profiles.rename")}
+      </Button>
+      {/* Not `disabled`, which would drop the focus the question gives back to it. */}
+      <Button
+        size="small"
+        className={OFF}
+        aria-disabled={clears}
+        onClick={clears ? undefined : onClear}
+      >
+        {clears ? t("settings.profiles.clearing") : t("settings.profiles.clear")}
+      </Button>
+      {onRemove === undefined ? null : (
+        <Button
+          size="small"
+          kind="remove"
+          icon={Trash2}
+          className={OFF}
+          aria-disabled={clears}
+          onClick={clears ? undefined : onRemove}
+        >
+          {t("settings.profiles.remove")}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/**
+ * Remove and Clear data of the row of `name`, and `anew`, which takes away what the row said last
+ * and gives whether nothing else was pressed there since.
+ */
+function useAsks(
+  { profile, state, onSaid }: Pick<RowProps, "profile" | "state" | "onSaid">,
+  name: string,
+) {
+  const { t } = useTranslation();
+  const removal = useRemove(profile, state, () =>
+    onSaid(t("settings.profiles.removed", { name: isolated(name) })),
+  );
+  const clearing = useClear(profile.id, () =>
+    onSaid(t("settings.profiles.cleared", { name: isolated(name) })),
+  );
+  const presses = useRef(0);
+  const anew = () => {
+    onSaid(undefined);
+    removal.forget();
+    clearing.forget();
+    presses.current += 1;
+    const mine = presses.current;
+    return () => presses.current === mine;
+  };
+  return { removal, clearing, anew };
+}
+
 function ProfileRow({ profile, state, list, onRename, onSaid }: RowProps) {
   const { t } = useTranslation();
   const nameOf = useProfileName();
   const rename = useRef<HTMLButtonElement>(null);
   const name = nameOf(profile);
   const title = <bdi className="wrap-anywhere">{name}</bdi>;
-  const removal = useRemove(profile, state, () =>
-    onSaid(t("settings.profiles.removed", { name: isolated(name) })),
-  );
+  const { removal, clearing, anew } = useAsks({ profile, state, onSaid }, name);
   const isDefault = defaultProfile(state.settings) === profile.id;
   const choose = async () => {
-    onSaid(undefined);
+    anew();
     const chosen = await state.saveWith(() => window.applycalm.chooseBrowserProfile(profile.id));
     if (!chosen) return;
     // The button pressed is gone with the choice, so the next one of the row takes the focus.
@@ -185,32 +236,27 @@ function ProfileRow({ profile, state, list, onRename, onSaid }: RowProps) {
       title={title}
       description={isDefault ? t("settings.profiles.isDefault") : undefined}
       control={
-        <>
-          {isDefault ? null : (
-            <Button size="small" onClick={() => void choose()}>
-              {t("settings.profiles.makeDefault")}
-            </Button>
-          )}
-          <Button ref={rename} size="small" onClick={onRename}>
-            {t("settings.profiles.rename")}
-          </Button>
-          {profile.id === FIRST ? null : (
-            <Button
-              size="small"
-              kind="remove"
-              icon={Trash2}
-              onClick={() => {
-                onSaid(undefined);
-                removal.ask();
-              }}
-            >
-              {t("settings.profiles.remove")}
-            </Button>
-          )}
-        </>
+        <RowButtons
+          rename={rename}
+          clears={clearing.runs}
+          onChoose={isDefault ? undefined : () => void choose()}
+          onRename={onRename}
+          onClear={() => {
+            clearing.ask(anew());
+          }}
+          onRemove={
+            profile.id === FIRST
+              ? undefined
+              : () => {
+                  removal.ask(anew());
+                }
+          }
+        />
       }
     >
       {removal.kept === undefined ? null : <Kept kept={removal.kept} />}
+      {clearing.kept === undefined ? null : <ClearKept kept={clearing.kept} />}
+      <ClearDialog name={name} clearing={clearing} />
       <RemoveDialog
         name={name}
         next={nameOf(afterRemoval(state, profile))}

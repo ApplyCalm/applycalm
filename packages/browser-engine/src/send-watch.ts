@@ -313,6 +313,9 @@ async function follow(sending: Sending): Promise<void> {
 /** Whether one of the tabs `tabs` sent something of the person's press that no site answered yet. */
 export const stillSending = (tabs: Iterable<number>): boolean => way.anyOf(tabs);
 
+/** Whether a close of `tab` could drop a form of the person's, one that follows its file too. */
+export const mayDropForm = (tab: number): boolean => way.holds(tab);
+
 /** Calls `hear` as a site answered something they sent, or it failed, until what it gives is run. */
 export const onAnswered = way.onOver;
 
