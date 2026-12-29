@@ -13,8 +13,17 @@ export interface WalkUp {
   readonly pressed: string;
 }
 
-/** The one <select> of every label around `node`, or null with none or when a press reaches more. */
-function listOnLabelOf(node: unknown, { kit: { call, state }, pressed }: WalkUp): unknown {
+// What a label may hold beside its list, whose answers the guard would not know of.
+const FIELDS = 'select, textarea, input:not([type="hidden" i])';
+
+/**
+ * The one <select> of every label around `node`, or null with none, when a press reaches more or
+ * when such a label holds another field too.
+ */
+function listOnLabelOf(
+  node: unknown,
+  { kit: { call, listOf, state }, pressed, fields }: WalkUp & { readonly fields: string },
+): unknown {
   const isHtml = (one: unknown, name: string) =>
     call("Element", "localName", one) === name &&
     call("Element", "namespaceURI", one) === "http://www.w3.org/1999/xhtml";
@@ -30,6 +39,8 @@ function listOnLabelOf(node: unknown, { kit: { call, state }, pressed }: WalkUp)
       const control = call("HTMLLabelElement", "control", at);
       if (!isHtml(control, "select") || (list !== null && list !== control)) return null;
       list = control;
+      const inside = listOf(call("Element", "querySelectorAll", at, fields));
+      if (inside.some((field) => field !== list && field !== node)) return null;
     }
     at = call("Element", "assignedSlot", at) ?? call("Node", "parentElement", at) ?? hostOf(at);
   }
@@ -43,7 +54,11 @@ function listOnLabelOf(node: unknown, { kit: { call, state }, pressed }: WalkUp)
 export async function listOnLabel(element: ElementHandle): Promise<ElementHandle | null> {
   const kit = await element.evaluateHandle(kitOnPage);
   try {
-    const found = await element.evaluateHandle(listOnLabelOf, { kit, pressed: PRESSED });
+    const found = await element.evaluateHandle(listOnLabelOf, {
+      kit,
+      pressed: PRESSED,
+      fields: FIELDS,
+    });
     const list = found.asElement();
     if (list === null) await found.dispose();
     return list;
@@ -52,9 +67,14 @@ export async function listOnLabel(element: ElementHandle): Promise<ElementHandle
   }
 }
 
-/** Whether `element` stands in the label of a native list and in no other. */
-export async function onListsLabel(element: ElementHandle): Promise<boolean> {
-  const list = await listOnLabel(element);
-  await list?.dispose();
-  return list !== null;
+/** Whether `option` stands in the label of the native list on whose label `field` stands. */
+export async function onSameLabel(option: ElementHandle, field: ElementHandle): Promise<boolean> {
+  const own = await listOnLabel(option);
+  if (own === null) return false;
+  const its = await listOnLabel(field);
+  try {
+    return its !== null && (await own.evaluate((list, other) => list === other, its));
+  } finally {
+    await Promise.all([own.dispose(), its?.dispose()]);
+  }
 }

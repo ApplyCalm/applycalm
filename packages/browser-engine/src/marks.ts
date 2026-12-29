@@ -5,10 +5,12 @@
 import { Schema } from "effect";
 import type { ElementHandle, Page } from "playwright-core";
 import type { Seen } from "./elements.ts";
+import type { Element as Control } from "./guard/act.ts";
 import { isPersonsField, type OddWords } from "./guard/odd.ts";
 import { tells } from "./guard/meaning.ts";
 import { BATCH, withElement } from "./links.ts";
 import { type Now, nowOn } from "./list-captions.ts";
+import { listOnLabel } from "./lists-label.ts";
 import { keyOf } from "./values.ts";
 
 /** A field found the person's. */
@@ -161,6 +163,32 @@ async function compare(held: ElementHandle, element: ElementHandle) {
     // An element of another document cannot be compared, so it is another one.
     .catch(() => ({ same: false, holds: false }));
   return readSame(answer);
+}
+
+/** Whether the native list that `element` is drawn over was found the person's (lists-label.ts). */
+export async function overTheirs(
+  { marked }: Found,
+  element: ElementHandle,
+  { over }: Pick<Control, "over">,
+): Promise<boolean> {
+  const list = over === undefined ? null : await listOnLabel(element);
+  if (list === null) return false;
+  try {
+    const each = await Promise.all(marked.marks.map((one) => compare(one.element, list)));
+    return each.some(({ same }) => same);
+  } finally {
+    await list.dispose();
+  }
+}
+
+/** Whether `element`, which the read showed as `seen` with `ref`, or the list under it was found so. */
+export async function foundTheirs(
+  found: Found,
+  [ref, seen]: readonly [ref: string, seen: Seen],
+  element: ElementHandle,
+  read: Pick<Control, "over">,
+): Promise<boolean> {
+  return found.guarded.get(ref) === keyOf(seen) || (await overTheirs(found, element, read));
 }
 
 /** Adds `ref`, which the read shows as `seen`, to `one`, and hides and guards it as `one` was. */

@@ -8,7 +8,7 @@ import type { Labelled } from "./labelled.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { BATCH, withElement } from "./links.ts";
 import { captionsOf } from "./list-captions.ts";
-import { type Found, followMarks, mark, markCaption } from "./marks.ts";
+import { type Found, followMarks, mark, markCaption, overTheirs } from "./marks.ts";
 import { asName } from "./opens-list.ts";
 import {
   type Field,
@@ -90,7 +90,7 @@ async function isPersons(
   const lookup = await withElement(tab, ref, async (element) => {
     const control = await controlOfRef(tab, ref, element, seen);
     if (field.asInput === true && !INPUTS.has(control.tag.toUpperCase())) return theirs;
-    if (!onlyTheirs(control)) return theirs;
+    if (!onlyTheirs(control) && !(await overTheirs(found, element, control))) return theirs;
     await mark(found, { ref, seen, read: control }, element);
     return "guard";
   });

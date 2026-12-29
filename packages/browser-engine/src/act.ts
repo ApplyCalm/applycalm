@@ -32,7 +32,7 @@ import {
 import { keyPicks, stepsFirst } from "./leaves-first.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { withElement } from "./links.ts";
-import { mark } from "./marks.ts";
+import { foundTheirs, mark } from "./marks.ts";
 import { wordsAtButton } from "./opens-list.ts";
 import { chosenIn, type OptionAt, opensDrawnList } from "./options.ts";
 import { PersonsTab } from "./owner.ts";
@@ -258,8 +258,8 @@ interface OnElement {
   readonly seen: Seen;
   /** Every element of that read, by its ref. */
   readonly all: ReadonlyMap<string, Seen>;
-  /** Whether a read of the document found the element the person's. */
-  readonly persons: boolean;
+  /** Whether a read of the document found the element, or the list under it, the person's. */
+  readonly persons: (element: ElementHandle, read: Control) => Promise<boolean>;
   /** Marks the element the person's, so later reads hide its value and later acts leave it. */
   readonly nowTheirs: (element: ElementHandle, control: Control) => Promise<void>;
   readonly confirmedSites: readonly string[];
@@ -287,7 +287,7 @@ async function onNow(on: OnElement): Promise<OnElement | undefined> {
 /** What the guard reads of `element`, with the words beside and over a button that opens a list. */
 async function readControl(element: ElementHandle, on: OnElement): Promise<Control> {
   const read = await controlOfRef(on.tab, on.act.ref, element, on.seen);
-  const control = { ...read, persons: on.persons };
+  const control = { ...read, persons: await on.persons(element, read) };
   if (on.act.kind !== "select" || !listButton(control)) return control;
   const { asks = control.name, ...words } = await wordsAtButton(on.tab, on.all, on.act.ref);
   const asked = { ...control, ...words };
@@ -496,7 +496,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       act,
       seen: shown,
       all: seen,
-      persons: found.guarded.get(act.ref) === keyOf(shown),
+      persons: foundTheirs.bind(undefined, found, [act.ref, shown]),
       nowTheirs: async (element: ElementHandle, control: Control) => {
         for (const refs of [found.theirs, found.guarded]) refs.set(act.ref, keyOf(shown));
         await mark(found, { ref: act.ref, seen: shown, read: control }, element);

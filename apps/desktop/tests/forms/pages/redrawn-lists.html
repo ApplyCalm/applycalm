@@ -134,6 +134,45 @@
             </select></label
           >
         </div>
+        <!-- Its options stand in the label of another list, which is private. -->
+        <div class="field">
+          <span id="row" role="combobox" tabindex="0" aria-label="Row" aria-owns="row-list"
+            >Choose</span
+          >
+        </div>
+        <label class="field">
+          <span id="row-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">1996</span>
+          </span>
+          <select autocomplete="bday-year" hidden></select>
+        </label>
+        <!-- One label holds two native lists, and the second is private. -->
+        <label class="field">
+          <select hidden></select>
+          <span id="plot" role="combobox" tabindex="0" aria-label="Team" aria-owns="plot-list"
+            >Choose</span
+          >
+          <span id="plot-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">1997</span>
+          </span>
+          <select autocomplete="bday-year" hidden></select>
+        </label>
+        <!-- The agent says that the native list asks for a year of birth. -->
+        <label class="field">
+          <select id="batch" aria-label="Batch">
+            <option>Choose</option>
+            <option>1998</option>
+          </select>
+          <span id="shade" role="combobox" tabindex="0" aria-label="Shade" aria-owns="shade-list"
+            >Choose</span
+          >
+          <span id="shade-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">1998</span>
+          </span>
+        </label>
         <!-- Alt and the arrow open it, and it asks its site for its options then. -->
         <div class="field">
           <span id="soil-name">Soil</span>
@@ -159,7 +198,17 @@
       const kept = { typed: [], closed: {}, pressed: [] };
 
       // Any arrow key picks the next option, and only the space opens the list.
-      for (const id of ["level", "course", "pledge", "year", "season", "bed"]) {
+      for (const id of [
+        "level",
+        "course",
+        "pledge",
+        "year",
+        "season",
+        "bed",
+        "row",
+        "plot",
+        "shade",
+      ]) {
         const field = byId(id);
         const list = byId(`${id}-list`);
         // It fades for a moment as it closes, and still shows meanwhile.
@@ -229,10 +278,19 @@
       window.kept = () => ({
         ...kept,
         ...Object.fromEntries(
-          ["level", "course", "pledge", "year", "season", "bed", "soil", "motto"].map((id) => [
-            id,
-            byId(id).textContent.trim(),
-          ]),
+          [
+            "level",
+            "course",
+            "pledge",
+            "year",
+            "season",
+            "bed",
+            "row",
+            "plot",
+            "shade",
+            "soil",
+            "motto",
+          ].map((id) => [id, byId(id).textContent.trim()]),
         ),
         crop: byId("crop").value,
         agreed: byId("agree").checked,
