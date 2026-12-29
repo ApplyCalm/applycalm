@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-29 A CV that goes with the last application that used it leaves no copy in an export that holds its file and not its row: the delete's rows and files are one step for an export, as the removal of a CV is (council on #579, second round).
 - 2026-12-29 An export holds a change of a CV's file back only while it copies the database and the CV files, not for its whole length, and a CV removed as it begins leaves no file without its row in the copy (council on #579).
+- 2026-12-29 A phone asks about a form that left after its posting closed too, as the computer does, and an end-to-end test now sends words typed after a late form was ticked through Try again (council on P03 to P08).
 - 2026-12-29 A search keeps a new job whose title is the old one of a listing that changed. An application gets a folder where another's name takes both of its names, and a job title with a line separator no longer makes its text unreadable (code audit P05, P07 and P08).
 - 2026-12-29 A form that a site takes after its posting closed asks the person instead of moving the application to Applied, and a page closed under a ready form is noted whatever the agent wrote (code audit P04 and P06).
 - 2026-12-29 An answer to a question that several forms share also goes to a form that joined later. Trying again used to send that form the older answer (code audit P03).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 Once the person takes the tab, an act tells nothing more of the box it typed in. A box still wrong after a second try stops the agent before Next, and it hands over on that page (the council's first look).
 - 2026-12-29 The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does. It reads the page, types the answer once more in the box's own way, and otherwise leaves the field to the person by name.
 - 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
-- 2026-12-29 The Windows workflow checks a tag before a job that holds a signing secret starts.
