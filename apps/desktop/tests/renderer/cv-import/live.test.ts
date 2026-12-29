@@ -13,6 +13,7 @@ import {
   agentsEnd,
   droppedFile,
   filesOf,
+  linesUnder,
   readSave,
   viewOf,
 } from "../../../src/renderer/cv-import/live.ts";
@@ -402,4 +403,26 @@ void test("an end nobody wrote is the agent's, now, or a year read as the job fo
   assert.deepEqual(readSave(early, startedWith(early, { [end]: "ended" })), {
     problems: { [end]: "required" },
   });
+});
+
+void test("an entry shows each of its lines but the name it begins with, and a job shows them all", () => {
+  const pages = {
+    id: "help",
+    type: "project",
+    title: "Help pages",
+    text: "",
+    skills: [],
+    files: [],
+  } as const;
+  const under = (type: "achievement" | "project" | "role", text: string, name = "Help pages") =>
+    linesUnder(
+      { ...pages, type },
+      formWith({ [FIELD.entryName("help")]: name, [FIELD.entryText("help")]: text }),
+    );
+  assert.deepEqual(under("achievement", "Help pages\nWrote them.\nHelp pages"), [
+    "Wrote them.",
+    "Help pages",
+  ]);
+  assert.deepEqual(under("project", "Help pages\nWrote them."), ["Help pages", "Wrote them."]);
+  assert.deepEqual(under("role", "Help pages\nWrote them."), ["Help pages", "Wrote them."]);
 });
