@@ -21,7 +21,7 @@ import {
 } from "./app.ts";
 import { endings, send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { within } from "./waits.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -64,12 +64,14 @@ const submits = () => forms.requests.filter((request) => request.submit).length;
 
 /** The page `opener` opens as `act` runs, once its document has loaded. */
 async function popupOf(opener: Page, act: () => Promise<unknown>): Promise<Page> {
-  const popup = opener.waitForEvent("popup", { timeout: STEP_MS });
-  await act();
-  const opened = await popup;
+  const [opened] = await Promise.all([opener.waitForEvent("popup", { timeout: STEP_MS }), act()]);
   await opened.waitForLoadState("domcontentloaded", { timeout: STEP_MS });
   return opened;
 }
+
+/** Waits until `page` has closed as `act` runs. */
+const closesBy = (page: Page, act: () => Promise<unknown>) =>
+  Promise.all([page.waitForEvent("close", { timeout: STEP_MS }), act()]);
 
 /** The tab strip's names, in order, and the name of the tab on show. */
 async function stripOf(app: RunningApp): Promise<{ names: string[]; shown: string }> {
@@ -119,12 +121,11 @@ void test(
       await open(app, forms.pageUrl("popups"), "Orchard Lane links");
       const tab = tabPage(app, "popups");
       // The page waits for word from its popup, as a page waits for a single sign-on to report.
-      const answered = tab.evaluate(
-        () =>
-          new Promise<string>((resolve) => {
-            addEventListener("message", (event) => resolve(String(event.data)), { once: true });
-          }),
-      );
+      await tab.evaluate(() => {
+        addEventListener("message", ({ data }) => (document.body.dataset["heard"] = String(data)), {
+          once: true,
+        });
+      });
       const popup = await popupOf(tab, () => tab.evaluate(() => window.open("/account") !== null));
       assert.equal(popup.url(), forms.pageUrl("account"));
       assert.equal(await popup.locator("#state").textContent(), "Signed in");
@@ -137,11 +138,9 @@ void test(
       await app.page.getByRole("button", { name: "Orchard Lane links" }).click();
       await untilStrip(app, both, "Orchard Lane links");
       await popup.evaluate(() => window.opener?.postMessage("Signed in", "*"));
-      const heard = await within(answered, "The page heard nothing from its popup");
-      assert.equal(heard, "Signed in");
-      const closed = popup.waitForEvent("close", { timeout: STEP_MS });
-      await popup.evaluate(() => window.close());
-      await closed;
+      const heard = () => tab.evaluate(() => document.body.dataset["heard"]);
+      assert.equal(await until("word from the popup", heard), "Signed in");
+      await closesBy(popup, () => popup.evaluate(() => window.close()));
       await untilStrip(app, ["Orchard Lane links"], "Orchard Lane links");
       assert.ok(!addresses(app).includes(forms.pageUrl("account")), "the popup stayed");
     } finally {
@@ -171,9 +170,7 @@ void test(
         async () => (await window.applycalm.getTabState())?.tabs[1]?.id,
       );
       assert.ok(pressed !== undefined, "the second tab has no id");
-      const closed = first.waitForEvent("close", { timeout: STEP_MS });
-      await first.evaluate(() => window.close());
-      await closed;
+      await closesBy(first, () => first.evaluate(() => window.close()));
       await untilStrip(app, [links, signIn], signIn);
       await app.page.evaluate(
         (id) => window.applycalm.closePage({ tab: id, yesTo: null }),
@@ -181,9 +178,7 @@ void test(
       );
       await untilStrip(app, [links, signIn], signIn);
       assert.equal(second.isClosed(), false, "the neighbour closed");
-      const gone = second.waitForEvent("close", { timeout: STEP_MS });
-      await closeOf(app, 1).click();
-      await gone;
+      await closesBy(second, () => closeOf(app, 1).click());
       await untilStrip(app, [links], links);
     } finally {
       await app.close();
@@ -219,9 +214,7 @@ void test(
       const application = "Job Application for Support Engineer at Orchard Lane";
       const three = ["Orchard Lane links", application, "Orchard Lane account"];
       await untilStrip(app, three, "Orchard Lane account");
-      const closed = job.waitForEvent("close", { timeout: STEP_MS });
-      await closeOf(app, 1).click();
-      await closed;
+      await closesBy(job, () => closeOf(app, 1).click());
       await untilStrip(app, ["Orchard Lane links", "Orchard Lane account"], "Orchard Lane account");
       assert.equal(submits(), sent);
     } finally {

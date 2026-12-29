@@ -1,10 +1,9 @@
 // ac_pack_prepare and ac_email_draft over MCP (ARCHITECTURE §3.6, PRD Journey C):
 // neither tool server exposes any browser tool.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { symlinkSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, applicationFolder, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
@@ -21,8 +20,8 @@ import { startEmailTools, startPackTools } from "../../src/tools/server.ts";
 import { slowTest } from "./fill-run.ts";
 import { statusWithout } from "./mcp.ts";
 import { parted } from "./person-shapes.ts";
+import { testFolder } from "./test-folder.ts";
 
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
 
@@ -54,8 +53,7 @@ const CallResult = Schema.Struct({
 });
 
 async function setupFolder(kind: "board_only" | "email", approved = true) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, `${kind}-tools-`));
+  const folder = testFolder(`${kind}-tools`);
   const application = await store(
     folder,
     addApplication({
@@ -132,7 +130,6 @@ void test("startPackTools exposes only profile and ac_pack_prepare, requires aut
     );
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 });
 
@@ -181,7 +178,6 @@ void test("startEmailTools exposes only profile and ac_email_draft, rejects bad 
     );
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 });
 
@@ -227,7 +223,6 @@ async function answersTo(calls: Calls): Promise<string[]> {
     return answers;
   } finally {
     await server.stop();
-    rmSync(prepared.folder, { recursive: true, force: true });
   }
 }
 

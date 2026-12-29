@@ -16,12 +16,13 @@ import { env } from "node:process";
 import { after, afterEach, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { Schema } from "effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
 import type { Section } from "../../src/renderer/settings/sections.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
+import { atTestEnd } from "./at-test-end.ts";
 import { keepPictures } from "./kept-pictures.ts";
+import { exitCode, isOver, windowOpened } from "./launched.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
 import { type Cues, type StartOptions, switchesOf } from "./start-options.ts";
 import { writeNew } from "./write-new.ts";
@@ -177,99 +178,6 @@ export function watchFront(bundleId: string = BUNDLE_ID): () => void {
   };
 }
 
-// Chromium prints the DevTools address on stderr once its port is open.
-function devToolsEndpoint(child: ChildProcess): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let output = "";
-    const timer = setTimeout(
-      () => reject(new Error(`No DevTools address in ${STEP_MS} ms`)),
-      STEP_MS,
-    );
-    child.once("exit", (code, signal) => {
-      clearTimeout(timer);
-      reject(new Error(`The app exited (${code ?? signal}) before DevTools opened: ${output}`));
-    });
-    child.stderr?.on("data", (chunk: Buffer) => {
-      output += chunk.toString();
-      const address = /DevTools listening on (ws:\/\/\S+)/.exec(output)?.[1];
-      if (address === undefined) return;
-      clearTimeout(timer);
-      resolve(address);
-    });
-  });
-}
-
-const parseMessage = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Struct({
-      method: Schema.optionalKey(Schema.String),
-      params: Schema.optionalKey(
-        Schema.Struct({
-          targetInfo: Schema.optionalKey(
-            Schema.Struct({ type: Schema.String, url: Schema.String }),
-          ),
-        }),
-      ),
-    }),
-  ),
-);
-
-const PAGE_EVENTS: readonly (string | undefined)[] = [
-  "Target.targetCreated",
-  "Target.targetInfoChanged",
-];
-
-/**
- * Whether DevTools' `message` tells of a page that is loading an address. The window's page is
- * announced with none, and gets the app's address a moment later. Playwright attached in between,
- * under load, and then reported no page.
- */
-export function pageLoading(message: string): boolean {
-  const { method, params } = parseMessage(message);
-  const target = params?.targetInfo;
-  if (!PAGE_EVENTS.includes(method) || target?.type !== "page") return false;
-  return target.url !== "" && target.url !== "about:blank";
-}
-
-/**
- * Resolves once DevTools tells of a page loading an address. Asked to, it announces the pages open
- * already too.
- */
-function pageAnnounced(endpoint: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(endpoint);
-    const timer = setTimeout(() => {
-      socket.close();
-      reject(new Error(`The app opened no window in ${STEP_MS} ms`));
-    }, STEP_MS);
-    socket.addEventListener("open", () => {
-      socket.send(
-        JSON.stringify({ id: 1, method: "Target.setDiscoverTargets", params: { discover: true } }),
-      );
-    });
-    socket.addEventListener("message", (event) => {
-      if (!pageLoading(String(event.data))) return;
-      clearTimeout(timer);
-      socket.close();
-      resolve();
-    });
-    socket.addEventListener("error", () => {
-      clearTimeout(timer);
-      reject(new Error("The app's DevTools closed before its window opened"));
-    });
-  });
-}
-
-/**
- * The app's DevTools address, once its window has a page. Playwright never reports a page that
- * Electron opens after Playwright attached, so a test that attached first waited in vain.
- */
-async function windowOpened(child: ChildProcess): Promise<string> {
-  const endpoint = await devToolsEndpoint(child);
-  await pageAnnounced(endpoint);
-  return endpoint;
-}
-
 /** The page of the app's window. */
 function windowPage(browser: Browser): Page {
   const page = browser.contexts()[0]?.pages()[0];
@@ -279,7 +187,7 @@ function windowPage(browser: Browser): Page {
 
 /** Answers whether `child` has exited, waiting up to `ms` for it. */
 function exitedWithin(child: ChildProcess, ms: number): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  if (isOver(child)) return Promise.resolve(true);
   return Promise.race([
     new Promise<boolean>((resolve) => child.once("exit", () => resolve(true))),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref()),
@@ -290,14 +198,18 @@ function exitedWithin(child: ChildProcess, ms: number): Promise<boolean> {
 const endingOf = (child: ChildProcess): string =>
   child.exitCode === 0 ? "quit" : `ended with ${String(child.signalCode ?? child.exitCode)}`;
 
-/** Closes the app, and answers how it ended, as `endingOf` says, unless it was killed after 10 s. */
+// Longer than the 13 s the app gives its own stops (quit.ts) and the 10 s after them in which
+// Chromium waits for its network process to end (browser_process_io_thread.cc).
+const QUIT_MS = 25_000;
+
+/** Closes the app, and answers how it ended, as `endingOf` says, unless it had to be killed. */
 async function closed(child: ChildProcess, browser: Browser | undefined): Promise<string> {
   await browser?.close();
-  if (child.exitCode !== null || child.signalCode !== null) return endingOf(child);
+  if (isOver(child)) return endingOf(child);
   child.kill("SIGTERM");
-  if (await exitedWithin(child, 10_000)) return endingOf(child);
+  if (await exitedWithin(child, QUIT_MS)) return endingOf(child);
   child.kill("SIGKILL");
-  return "was still running 10 s after SIGTERM, and was killed";
+  return `was still running ${String(QUIT_MS)} ms after SIGTERM, and was killed`;
 }
 
 /** Stops the app and answers how it ended, after a picture of it when the run keeps them. */
@@ -314,6 +226,24 @@ async function stop(
     ending = await closed(child, browser);
   }
   return ending;
+}
+
+/**
+ * Starts an app that ends with the test at work, which fails when it passed and left the app open.
+ * Nothing starts once that test is over.
+ */
+function startedInTest<Child extends ChildProcess>(
+  start: () => Child,
+  end: (child: Child) => Promise<unknown>,
+): Child {
+  let child: Child | undefined;
+  atTestEnd(async () => {
+    if (child === undefined || isOver(child)) return;
+    await end(child);
+    throw new Error("The test ended with its app still open");
+  });
+  child = start();
+  return child;
 }
 
 /**
@@ -372,16 +302,7 @@ export function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
 export function exitCodeOf(userData: string, cues: Cues = {}, ...args: string[]) {
   const quiet = backgroundEnv(userData, cues);
   const child = spawn(appExecutable(), args, { stdio: "ignore", env: quiet });
-  return new Promise<number | null>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new Error(`The copy was still running after ${STEP_MS} ms`));
-    }, STEP_MS);
-    child.once("exit", (code) => {
-      clearTimeout(timer);
-      resolve(code);
-    });
-  });
+  return exitCode(child, STEP_MS);
 }
 
 /**
@@ -436,15 +357,19 @@ export async function startApp(
   const args = shaderCache === "default" ? [DEBUG_PORT] : FRESH_PROFILE_ARGS;
   const switches = [...switchesOf(siteHere, withoutGpu), ...words];
   const from = main === undefined ? [] : [main];
-  const child = spawn(main ? process.execPath : appExecutable(), [...from, ...args, ...switches], {
-    stdio: ["ignore", "ignore", "pipe"],
-    env: backgroundEnv(userData, cues),
-  });
   let browser: Browser | undefined;
+  const child = startedInTest(
+    () =>
+      spawn(main ? process.execPath : appExecutable(), [...from, ...args, ...switches], {
+        stdio: ["ignore", "ignore", "pipe"],
+        env: backgroundEnv(userData, cues),
+      }),
+    (app) => stop(app, browser, userData),
+  );
   try {
     // Playwright can tell a new tab to use Light before its first script runs. Other tests
     // need Playwright's focus emulation and download events, which noDefaults also removes.
-    browser = await chromium.connectOverCDP(await windowOpened(child), {
+    browser = await chromium.connectOverCDP(await windowOpened(child, STEP_MS), {
       timeout: STEP_MS,
       noDefaults: preserveTabScheme,
     });
@@ -482,13 +407,19 @@ export async function startDevApp(
   const saved = join(`${userData} Dev`, "settings.json");
   mkdirSync(dirname(saved), { recursive: true });
   writeNew(saved, `${JSON.stringify({ language: "en", appearance: "light" })}\n`);
-  const child = spawn(process.execPath, [main, ...FRESH_PROFILE_ARGS], {
-    stdio: ["ignore", "ignore", "pipe"],
-    env: { ...backgroundEnv(userData, cues), APPLYCALM_DEV_URL: devUrl },
-  });
   let browser: Browser | undefined;
+  const child = startedInTest(
+    () =>
+      spawn(process.execPath, [main, ...FRESH_PROFILE_ARGS], {
+        stdio: ["ignore", "ignore", "pipe"],
+        env: { ...backgroundEnv(userData, cues), APPLYCALM_DEV_URL: devUrl },
+      }),
+    (app) => stop(app, browser, userData),
+  );
   try {
-    browser = await chromium.connectOverCDP(await windowOpened(child), { timeout: STEP_MS });
+    browser = await chromium.connectOverCDP(await windowOpened(child, STEP_MS), {
+      timeout: STEP_MS,
+    });
     const page = windowPage(browser);
     const opened = browser;
     const close = async () => {

@@ -4,12 +4,15 @@
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { getTestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
 const LOOK_MS = 50;
 const MOST = 150;
+// Under the 5 s Bun gives a test, so its `finally` still runs and ends the made-up programs.
+const PATIENCE_MS = process.versions["bun"] === undefined ? 20_000 : 4_000;
 
 /**
  * What the agent runs: a program beside it, one in a session of its own, and one whose parent ended.
@@ -24,24 +27,36 @@ export const runs = (pid: number): boolean => {
   }
 };
 
+/**
+ * Waits until `met` holds, or fails with `late` once it waited too long, or as the test at work
+ * ends. Bun gives a test past its time no signal, and a wait that goes on keeps the test's folder,
+ * and so the made-up programs in it.
+ */
+export async function until(met: () => boolean, late: string): Promise<void> {
+  const end = performance.now() + PATIENCE_MS;
+  const signal = getTestContext()?.signal;
+  while (!met()) {
+    signal?.throwIfAborted();
+    if (performance.now() > end) throw new Error(late);
+    await setImmediate();
+  }
+}
+
 /** The pid the program `name` wrote to `folder`, once it did. */
 export async function pidOnce(folder: string, name: string): Promise<number> {
   const file = join(folder, name);
-  while (!existsSync(file)) await setImmediate();
+  await until(() => existsSync(file), `The program ${name} wrote no pid`);
   return Number(readFileSync(file, "utf8"));
 }
 
-/**
- * The pid of each program that runs in `folder`, once all of them do and the orphan's parent ended.
- * `signal`, the test's own, calls the wait off.
- */
-export async function pidsOnce(folder: string, signal?: AbortSignal): Promise<readonly number[]> {
+/** The pid of each program that runs in `folder`, once all of them do and the orphan's parent ended. */
+export async function pidsOnce(folder: string): Promise<readonly number[]> {
   const pidOf = (name: string) => Number(readFileSync(join(folder, name), "utf8"));
   const running = () => {
     const there = new Set(readdirSync(folder));
     return [...PROGRAMS, "between"].every((name) => there.has(name)) && !runs(pidOf("between"));
   };
-  while (!running()) await setImmediate(undefined, { signal });
+  await until(running, "The made-up agent did not start all its programs");
   return PROGRAMS.map(pidOf);
 }
 

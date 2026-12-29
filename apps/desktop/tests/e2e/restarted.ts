@@ -4,12 +4,13 @@ import { readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "./until.ts";
 
-/** The process that has the app's lock on `userData`, as Chromium names it in the lock's link. */
+/** The process that has the app's lock on `userData`, as Chromium names it in the lock's link, if any. */
 function lockedBy(userData: string): number | undefined {
   try {
     return Number(readlinkSync(join(userData, "SingletonLock")).split("-").at(-1));
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
   }
 }
 

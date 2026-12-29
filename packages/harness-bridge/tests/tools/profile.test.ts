@@ -1,28 +1,22 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addEntry, type Entry, type Profile, saveProfile } from "@applycalm/core/profile";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
 import { connect } from "../../src/mcp-client.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { testFolder } from "./test-folder.ts";
 
 /** A fresh workspace folder with the tool server on it, both gone after the test. */
 async function withServer(body: (server: ToolServer, folder: string) => Promise<void>) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "tools-"));
+  const folder = testFolder("tools");
   // The profile tools read no application, so the run names one the workspace does not hold.
   const server = await serveTools(fitTools({ folder, run: 1 }));
   try {
     await body(server, folder);
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 

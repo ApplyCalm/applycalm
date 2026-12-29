@@ -117,7 +117,7 @@ void test(
   LIMIT,
   async () => {
     const { app, userData, id } = await turnAtWork("quit-system", LINK, "default");
-    // close() sends SIGTERM, and fails when the app was still running 10 s later.
+    // close() sends SIGTERM, and fails when the app does not quit.
     await app.close();
     assert.deepEqual(await lastEnding(userData, id), STOPPED);
   },

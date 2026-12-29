@@ -1,10 +1,7 @@
 // ac_route_propose and ac_site_confirm over MCP, as Codex calls them, on a real workspace folder
 // (ARCHITECTURE §3.6 and §5). The server is one run's, so its calls change that run's application.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import {
@@ -20,8 +17,7 @@ import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { testFolder } from "./test-folder.ts";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -54,8 +50,7 @@ async function withRun(
   body: (run: Run) => Promise<void>,
   answered?: (folder: string, application: number) => void,
 ) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "route-"));
+  const folder = testFolder("route");
   const other = await store(folder, addApplication(UNREAD));
   const application = await store(folder, addApplication(UNREAD));
   const run = await store(folder, startRun(application, "codex"));
@@ -66,7 +61,6 @@ async function withRun(
     await body({ server, folder, application, other });
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 

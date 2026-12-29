@@ -251,13 +251,15 @@ void test("a stop cuts a call that waits, tells the app its agent left, and free
   );
 });
 
-void test("a port another program holds is said, and nothing listens", async () => {
+void test("a port another program holds is said, and nothing listens", async (t) => {
   const other = createServer();
+  t.after(() => other.close());
   other.listen(0, "127.0.0.1");
   await once(other, "listening");
   const at = other.address();
   assert.ok(typeof at === "object" && at !== null);
   const calls = { propose: noCall, stateOf: noCall, failed: noCall };
-  assert.equal(await serveOutside({ port: at.port, token: Redacted.make(KEY), calls }), "taken");
-  other.close();
+  const answer = await serveOutside({ port: at.port, token: Redacted.make(KEY), calls });
+  if (answer !== "taken") await answer.stop();
+  assert.equal(answer, "taken");
 });

@@ -1,10 +1,7 @@
 // What the fill turn's tool tests share: a real workspace folder with two applications, the fill
 // turn's workspace tools of a run of the second one, and MCP calls as Codex makes them.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
@@ -14,8 +11,7 @@ import { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import type { Playbook } from "../../src/playbooks.ts";
 import { fillTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { testFolder } from "./test-folder.ts";
 
 /**
  * A test that reads many questions, or long ones, with 120 s, as CI's computers read a question
@@ -67,8 +63,7 @@ export interface FillRun {
 
 /** A workspace with two applications in English, and the fill turn's tools of a run of the second one. */
 export async function withRun(name: string, body: (run: FillRun) => Promise<void>) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, `${name}-`));
+  const folder = testFolder(name);
   const [other, application, run] = await store(
     folder,
     Effect.gen(function* () {
@@ -100,7 +95,6 @@ export async function withRun(name: string, body: (run: FillRun) => Promise<void
     await body({ server, folder, other, application, run, ...counts });
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 

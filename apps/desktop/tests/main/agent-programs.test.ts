@@ -1,10 +1,9 @@
 // A force stop ends every program a turn started, however far down, and no other (T3_FEATURES §3).
 import { expect, test } from "bun:test";
 import { ChildProcess, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate } from "node:timers/promises";
 import {
   agentPrograms,
   familyOf,
@@ -19,6 +18,7 @@ import {
   runs,
   startBreeding,
   startHanding,
+  until,
 } from "../stubborn-agent.ts";
 
 /** Starts a made-up agent in a folder of its own, and gives its pids once all it starts run. */
@@ -124,7 +124,7 @@ async function handedOver(folder: string, programs: ReturnType<typeof agentProgr
   await programs.look();
   writeFileSync(join(at, "go"), "");
   const heir = await pidOnce(at, "heir");
-  while (runs(leader) || runs(hander)) await setImmediate();
+  await until(() => !runs(leader) && !runs(hander), "The starters of the last program go on");
   return heir;
 }
 
@@ -202,7 +202,7 @@ test("a force stop ends an agent that keeps starting programs whose parent ends 
     const at = join(folder, "pids");
     mkdirSync(at);
     const child = startBreeding(at);
-    while (!existsSync(join(at, "breeder"))) await setImmediate();
+    await pidOnce(at, "breeder");
     const programs = agentPrograms();
     programs.started(child);
     await programs.kill();

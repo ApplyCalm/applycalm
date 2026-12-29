@@ -15,7 +15,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
@@ -33,6 +32,7 @@ import {
 import { attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -253,9 +253,7 @@ const saidYes = (page: Page) =>
   });
 
 /** Waits until the stand-in Codex left `file`. */
-async function until(file: string): Promise<void> {
-  while (!existsSync(file)) await setImmediate();
-}
+const untilLeft = (file: string) => until(file, () => existsSync(file) || undefined);
 
 for (const way of ["chatgpt", "apiKey", "signOut"] as const)
   void test(
@@ -298,7 +296,9 @@ void test("no yes is taken while a sign-in runs", LIMIT, async () => {
       async (account) => (await window.applycalm.signInCodexKey(account, "made-up-key-0001")).kind,
       WORK,
     );
-    await until(join(work, "saving"));
+    // Both are watched, so a sign-in that fails once the app closes is no error of its own.
+    await Promise.race([untilLeft(join(work, "saving")), signIn]);
+    assert.ok(existsSync(join(work, "saving")));
     // Codex has the new sign-in in hand, so a yes now would be to an account no one has seen.
     const during = await page.evaluate(
       (account) =>
@@ -332,7 +332,8 @@ void test("a check that runs as the person hides the details brings none", LIMIT
     writeFileSync(join(work, "before-read"), "");
     rmSync(join(work, "reading"), { force: true });
     const check = page.evaluate((account) => window.applycalm.getCodexOverview(account), WORK);
-    await until(join(work, "reading"));
+    await Promise.race([untilLeft(join(work, "reading")), check]);
+    assert.ok(existsSync(join(work, "reading")));
     await show(false);
     rmSync(join(work, "before-read"));
     const { state, accountKind, details: brought } = await check;
@@ -363,7 +364,7 @@ void test(
         writeFileSync(join(home, "before-read"), "");
         rmSync(join(home, "reading"), { force: true });
         await press(page, say, "settings.providers.detailsShow");
-        await until(join(home, "reading"));
+        await untilLeft(join(home, "reading"));
         await shown(details(page).getByText(say("settings.providers.checking")));
         assert.equal(await email.count(), 0);
         rmSync(join(home, "before-read"));

@@ -1,6 +1,5 @@
 // An application at work with the thread tools, and the person's others beside it (ARCHITECTURE §3.6).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addApplication } from "@applycalm/core/applications";
@@ -10,6 +9,7 @@ import { Effect, Schema } from "effect";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
 import type { Proposal, ThreadCalls } from "../../src/tools/threads.ts";
 import { call, store, toolNames } from "./fill-run.ts";
+import { testFolder } from "./test-folder.ts";
 
 export const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 
@@ -69,8 +69,7 @@ interface Scene {
 
 /** An application at work with its thread tools, in a workspace of its own. */
 export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Proposal) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "threads-"));
+  const folder = testFolder("threads");
   const own = await store(folder, addApplication(job("Lumen Press", "Designer")));
   const run = await store(folder, startRun(own, "codex"));
   const settings = { on: true, asked: async () => {}, told: () => {} };
@@ -93,9 +92,6 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
     },
   };
   const server = await serveTools(fitTools({ folder, run, threads }));
-  // The server opens the file while it starts. A test that writes before it has could hold it up for
-  // 5 s, after which it answers no call.
-  await toolNames(server);
   const read: Scene["read"] = async (tool, args, as) => {
     const reply = await call(server, tool, args);
     assert.equal(reply?.isError, false, JSON.stringify(reply));
@@ -107,10 +103,12 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
     return JSON.stringify(reply);
   };
   try {
+    // The server opens the file while it starts. A test that writes before it has could hold it up
+    // for 5 s, after which it answers no call.
+    await toolNames(server);
     await body({ server, folder, own, run, settings, proposed, read, refused });
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 

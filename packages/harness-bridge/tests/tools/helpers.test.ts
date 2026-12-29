@@ -1,10 +1,7 @@
 // Helper agent MCP tools (ac_send_to_user, ac_delegate, ac_task_status) and read-only helper
 // tool server scope (ARCHITECTURE §3.6-3.7).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication } from "@applycalm/core/applications";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
@@ -20,8 +17,7 @@ import {
 } from "../../src/tools/helpers.ts";
 import { serveTools, type ToolServer } from "../../src/tools/server.ts";
 import { statusWithout } from "./mcp.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { testFolder } from "./test-folder.ts";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -48,8 +44,7 @@ async function withHelperServer(
     notified: () => number;
   }) => Promise<void>,
 ) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "helper-tools-"));
+  const folder = testFolder("helper-tools");
   const application = await store(
     folder,
     addApplication({
@@ -86,13 +81,11 @@ async function withHelperServer(
     await body({ server, folder, application, run, delegated, notified: () => count });
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 
 void test("startHelperSessionTools exposes only read-only profile tools and refuses unauthenticated requests", async () => {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "helper-ro-"));
+  const folder = testFolder("helper-ro");
   const server = await startHelperSessionTools(folder);
   try {
     assert.equal(await statusWithout(server, ""), 401);
@@ -104,7 +97,6 @@ void test("startHelperSessionTools exposes only read-only profile tools and refu
     assert.deepEqual(names, ["ac_experience_search", "ac_profile_get"]);
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 });
 

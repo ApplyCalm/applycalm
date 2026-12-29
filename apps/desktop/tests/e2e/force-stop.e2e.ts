@@ -16,6 +16,7 @@ import { Effect } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { pidsOnce, plantAgent } from "../stubborn-agent.ts";
 import { freshFolder, LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { atTestEnd } from "./at-test-end.ts";
 import { pressedButton, pressFoot } from "./composer-buttons-steps.ts";
 import { browserBar, choose, read, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
@@ -59,12 +60,10 @@ const sent = () => forms.requests.filter((request) => request.submit).length;
 function stubborn(name: string) {
   const folder = join(freshFolder(`${name}-agent`), "pids");
   mkdirSync(folder);
-  return {
-    program: plantAgent(folder, process.execPath),
-    pids: () => pidsOnce(folder),
-    /** Each of its programs ends once the folder is gone, so a test that fails leaves none. */
-    clear: () => rmSync(folder, { recursive: true, force: true }),
-  };
+  /** Each of its programs ends once the folder is gone, so a test that fails leaves none. */
+  const clear = () => rmSync(folder, { recursive: true, force: true });
+  atTestEnd(clear);
+  return { program: plantAgent(folder, process.execPath), pids: () => pidsOnce(folder), clear };
 }
 
 /** Which of the programs `pids` still run. */

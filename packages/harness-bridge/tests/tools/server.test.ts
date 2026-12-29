@@ -2,12 +2,9 @@
 import assert from "node:assert/strict";
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { Agent, type IncomingMessage, request } from "node:http";
 import { Socket } from "node:net";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry } from "@applycalm/core/profile";
@@ -25,8 +22,7 @@ import {
   workspaceTools,
 } from "../../src/tools/server.ts";
 import { statusWithout } from "./mcp.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { testFolder } from "./test-folder.ts";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -80,8 +76,7 @@ interface FitRun {
 }
 
 async function withFitRun(body: (run: FitRun) => Promise<void>) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "fit-server-"));
+  const folder = testFolder("fit-server");
   const application = await store(folder, addApplication(UNREAD));
   const role = await store(folder, addEntry(ROLE));
   const cv = await store(
@@ -104,15 +99,13 @@ async function withFitRun(body: (run: FitRun) => Promise<void>) {
     await body({ server, folder, application, run, cv, answered });
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 
 // The first turn opens pages the person has not confirmed, so it holds nothing of theirs.
 // A helper reads the profile and answers the turn that started it, so this turn starts none.
 void test("the first turn's workspace tools keep the job, its route and its site, show a note and give the person the tab, and read no profile, no CV and start no helper", async () => {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "run-server-"));
+  const folder = testFolder("run-server");
   const application = await store(folder, addApplication(UNREAD));
   const run = await store(folder, startRun(application, "codex"));
   const server = await serveTools(workspaceTools({ folder, application, run }));
@@ -130,7 +123,6 @@ void test("the first turn's workspace tools keep the job, its route and its site
     ]);
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 });
 
@@ -183,8 +175,7 @@ const NO_HELPER: HelperRunner = {
 
 // The fit turn opens no page, so what a helper reads of the profile stays off every page.
 void test("startFitTools with a helper runner adds the helper tools, and no note, browser, job or route tool", async () => {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "fit-helpers-"));
+  const folder = testFolder("fit-helpers");
   const application = await store(folder, addApplication(UNREAD));
   const run = await store(folder, startRun(application, "codex"));
   const server = await startFitTools({ folder, run }, () => undefined, NO_HELPER);
@@ -209,7 +200,6 @@ void test("startFitTools with a helper runner adds the helper tools, and no note
     assert.equal(Schema.decodeUnknownSync(CallResult)(status.result).isError, true);
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 });
 

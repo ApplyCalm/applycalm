@@ -72,8 +72,11 @@ for (const language of ["en", "ar"] as const)
 
         // With a workspace it can't read, the app says what it did not look for and still opens.
         const file = new DatabaseSync(join(userData, "workspace", "applycalm.db"));
-        file.exec("ALTER TABLE applications RENAME TO applications_gone");
-        file.close();
+        try {
+          file.exec("ALTER TABLE applications RENAME TO applications_gone");
+        } finally {
+          file.close();
+        }
         await field(page, say, "report.titleField").fill("Unread");
         await says(page, say, "report.personUnread");
         await button(page, say, "report.open").click();
