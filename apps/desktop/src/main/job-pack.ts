@@ -10,6 +10,7 @@ import { listSavedAnswers } from "@applycalm/core/saved-answers";
 import { emailTurn, packTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startEmailTools, startPackTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
+import type { OpenEmailResult } from "../shared/open-email.ts";
 import type { NextTurns } from "./job-next.ts";
 import { jobCopies } from "./one-at-a-time.ts";
 import { atOnce } from "./job-mentions.ts";
@@ -103,16 +104,10 @@ export async function emailTurnScope(
   return { application, link, turn, tools };
 }
 
-/** Result of opening a saved email draft in the user's mail app. */
-export interface OpenEmailResult {
-  /** True when the body was copied to the clipboard because the mailto URI exceeded OS limits. */
-  readonly bodyCopied: boolean;
-}
-
 /**
  * Opens application `id`'s latest stored email draft in the user's mail app via a strictly
  * validated RFC 6068 `mailto:` URL built from SQLite (never trusting renderer-supplied text).
- * If the body had to be omitted to stay under OS URL limits, copies the body to the clipboard first.
+ * What had to be omitted to stay under OS URL limits is copied to the clipboard first.
  */
 export async function openEmailDraft(
   workspace: Workspace,
@@ -123,10 +118,11 @@ export async function openEmailDraft(
   return jobCopies.inTurn(async () => {
     const draft = await workspace(latestEmailDraft(id));
     if (draft === undefined) throw new Error(`Application ${id} has no saved email draft.`);
-    const { url, bodyOmitted } = mailtoUrl(draft);
+    const { url, bodyOmitted, subjectOmitted = false } = mailtoUrl(draft);
     const bodyCopied = bodyOmitted && copyText !== undefined;
-    if (bodyCopied) await copyText(draft.body);
+    if (bodyCopied)
+      await copyText(subjectOmitted ? `${draft.subject}\n\n${draft.body}` : draft.body);
     await openExternal(url);
-    return { bodyCopied };
+    return bodyCopied && subjectOmitted ? { bodyCopied, subjectCopied: true } : { bodyCopied };
   });
 }

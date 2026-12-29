@@ -178,7 +178,7 @@ export const EmailDraftCard = ({ item }: { readonly item: EmailItem }) =>
 function CurrentEmailDraft({ item }: { readonly item: EmailItem }) {
   const { t } = useTranslation();
   const actions = useRunActions();
-  const [notice, setNotice] = useState<"copied" | "mailFailed" | "cvFailed" | undefined>();
+  const [notice, setNotice] = useState<"copied" | "allCopied" | "mailFailed" | "cvFailed">();
   const openMail = async () => {
     setNotice(undefined);
     if (actions?.openEmailDraft === undefined) {
@@ -187,7 +187,7 @@ function CurrentEmailDraft({ item }: { readonly item: EmailItem }) {
     }
     try {
       const result = await actions.openEmailDraft();
-      if (result.bodyCopied) setNotice("copied");
+      if (result.bodyCopied) setNotice(result.subjectCopied ? "allCopied" : "copied");
     } catch {
       setNotice("mailFailed");
     }
@@ -208,9 +208,9 @@ function CurrentEmailDraft({ item }: { readonly item: EmailItem }) {
     <article className={CARD} data-part="email-draft-card">
       <h2 className={HEADING}>{t("emailDraft.heading")}</h2>
       <EmailDraftBody item={item} />
-      {notice === "copied" ? (
+      {notice === "copied" || notice === "allCopied" ? (
         <p role="status" className="mt-3 text-small text-ink-muted">
-          {t("emailDraft.bodyCopied")}
+          {notice === "copied" ? t("emailDraft.bodyCopied") : t("emailDraft.allCopied")}
         </p>
       ) : null}
       {notice === "mailFailed" || notice === "cvFailed" ? (

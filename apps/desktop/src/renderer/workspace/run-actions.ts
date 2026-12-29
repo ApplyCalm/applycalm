@@ -2,7 +2,8 @@
 import { createContext, useContext } from "react";
 import type { ApprovalGiven } from "../../shared/approval-answer.ts";
 import type { AskedSite } from "../../shared/asked-site.ts";
-import type { JobView, NamedAgent, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
+import type { JobView, NamedAgent, SiteAnswer } from "../../shared/job.ts";
+import type { OpenEmailResult } from "../../shared/open-email.ts";
 import type { QueuedMessage } from "../../shared/job-queued.ts";
 import type { AskedAgain, FormWay } from "../../shared/form-asks.ts";
 import type { FormPress } from "../../shared/sent-form.ts";

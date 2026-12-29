@@ -7,9 +7,12 @@ const MenuSource = Schema.Literals(["codex", "pi", "openCode", ...cliProviders])
 /** A provider of the agent menu. Codex's entry covers all its accounts. */
 export type MenuSource = typeof MenuSource.Type;
 
+/** The most models one list of Settings holds. */
+const MODELS_MAX = 5000;
+
 const ModelIds = Schema.Array(
   Schema.String.check(Schema.isMaxLength(200), Schema.isPattern(/^[^\0\r\n]+$/)),
-).check(Schema.isMaxLength(500));
+).check(Schema.isMaxLength(MODELS_MAX));
 
 export const MenuModelsSchema = Schema.Struct({
   source: MenuSource,
@@ -61,7 +64,9 @@ export function withMove(
   const next = moved(now, id, step);
   if (next === now) return entry;
   // A model the provider does not list now keeps its place for when it comes back.
-  return { ...entry, order: [...next, ...entry.order.filter((one) => !listed.includes(one))] };
+  const rest = [...next];
+  const order = entry.order.flatMap((one) => (listed.includes(one) ? rest.splice(0, 1) : [one]));
+  return { ...entry, order: [...order, ...rest] };
 }
 
 const none = (): boolean => false;

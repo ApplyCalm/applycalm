@@ -7,6 +7,7 @@ import {
   codeOfTag,
   LanguageCode,
   languageIn,
+  languageOf,
   mayBeIn,
   UNKNOWN_LANGUAGE,
 } from "../src/languages.ts";
@@ -81,4 +82,9 @@ void test("a tag that joins its parts with an underscore is read as its code", (
     "de-CH",
   ]);
   assert.deepEqual(["Arabic", "", "de_"].map(codeOfTag), [undefined, undefined, undefined]);
+});
+
+void test("the digits of a text say nothing of its language", () => {
+  assert.equal(languageOf("٣ weeks"), "en");
+  assert.equal(languageOf("٣ أسابيع"), "ar");
 });

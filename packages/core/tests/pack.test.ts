@@ -307,6 +307,12 @@ void test("mailtoUrl omits body when long Arabic draft exceeds URL length cap", 
   assert.ok(built.url.length <= 2000);
 });
 
+void test("mailtoUrl says when a long subject is not in the address either", () => {
+  const to = "jobs@imaginary.example";
+  const built = mailtoUrl({ to, subject: "応".repeat(250), body: "Hello" });
+  assert.deepEqual(built, { url: `mailto:${to}`, bodyOmitted: true, subjectOmitted: true });
+});
+
 /** Puts a folder in the place of `file` once its new text waits beside it, so the last step fails. */
 async function blockOnceStaged(dir: string, file: string, saving: Promise<unknown>) {
   let over = false;
