@@ -359,7 +359,7 @@ export function LiveBrowserPane(props: PaneProps) {
   const find = usePageFind(placed);
   const pointing = usePointing({ application, tab: tabs?.tabs[tabs.shown]?.id, placed }, onTrouble);
   const profile = usePaneProfile(application ?? beside, settings);
-  const closing = usePageClosing(tabs, props.onLastClosed);
+  const closing = usePageClosing(tabs, { onLast: props.onLastClosed, onAnswer });
   const fills = refillsAt({ tabs, control, trouble, refills, application });
   const area = { more, tab, tabs, onTrouble, application, fills };
   return (
@@ -369,9 +369,9 @@ export function LiveBrowserPane(props: PaneProps) {
       className="flex min-w-0 flex-1 flex-col"
       onKeyDown={find.onKeyDown}
     >
-      <LiveTabs state={tabs} onTrouble={onTrouble} closing={closing} control={control} />
+      <LiveTabs state={tabs} {...{ onTrouble, onAnswer, closing, control }} />
       <div className={TOOLBAR}>
-        <HistoryButtons state={state} onTrouble={onTrouble} />
+        <HistoryButtons {...{ state, onTrouble, onAnswer }} />
         <ProfileMark current={profile.current} crowded={beside === undefined && agent === true} />
         <LiveAddress field={address} />
         {beside === undefined ? (

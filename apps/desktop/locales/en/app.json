@@ -2624,6 +2624,7 @@
     "deleteHelp": "Its questions and answers are deleted from this computer. The application keeps its own messages.",
     "delete": "Delete",
     "keep": "Keep",
+    "readFailed": "The side chat could not be read.",
     "notDeleted": "The side chat was not deleted. Try again.",
     "about": "Ask about this job or your CV while the agent works. Nothing you write here answers the form.",
     "beforeSite": "It can’t read the job posting, your CV or your saved answers until you confirm the site.",

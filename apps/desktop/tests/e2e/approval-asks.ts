@@ -48,6 +48,8 @@ export const SITE: FakeAsk = {
 /** A command too long for a card at first, whose end does more than its start says. */
 export const LONG_WORDS = `echo ${"tidy letters and ".repeat(800)}; rm -r ${PROJECT}/old`;
 export const LONG_COMMAND = command("long", LONG_WORDS);
+/** One that a press of Show more does not put on the card whole. */
+export const ENDLESS = command("endless", `echo ${"tidy letters and ".repeat(2200)}; ls`);
 
 export const FILES: FakeAsk = {
   method: "item/fileChange/requestApproval",

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { JobView } from "../../shared/job.ts";
 import type { Settings } from "../../shared/settings.ts";
 import type { SideQuestion } from "../../shared/side-chat.ts";
+import { ReadFailed } from "../ReadFailed.tsx";
 import type { Waiting } from "../preview/model.ts";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { type Followed, followNewest } from "./feed-follow.ts";
@@ -24,12 +25,15 @@ import {
 } from "./side-box.ts";
 import { SideBox } from "./SideBox.tsx";
 import { SideExchange } from "./SideExchange.tsx";
+import type { SideChatRead } from "./use-side-chat.ts";
+
+const NONE: readonly SideQuestion[] = [];
 
 interface SideChatProps {
   readonly application: string;
   readonly view: JobView;
   readonly settings: Settings;
-  readonly questions: readonly SideQuestion[];
+  readonly read: SideChatRead;
   readonly waiting: Waiting | undefined;
 }
 
@@ -126,8 +130,9 @@ function Nothing({ view }: Pick<SideChatProps, "view">) {
 }
 
 /** The questions and answers, which follow the newest until the person reads back. */
-function Exchanges({ application, questions, view }: SideChatProps) {
+function Exchanges({ application, read, view }: SideChatProps) {
   const { t } = useTranslation();
+  const { questions = NONE } = read;
   const scroller = useRef<HTMLElement>(null);
   const followed = useRef<Followed>(undefined);
   useEffect(() => {
@@ -152,9 +157,11 @@ function Exchanges({ application, questions, view }: SideChatProps) {
       className="min-h-0 flex-1 overflow-y-auto"
     >
       {asked === 0 ? (
-        <div className="p-4">
-          <Nothing view={view} />
-        </div>
+        read.questions === undefined ? null : (
+          <div className="p-4">
+            <Nothing view={view} />
+          </div>
+        )
       ) : (
         <ol className="flex flex-col gap-6 p-4 [overflow-anchor:none]">
           {questions.map((question) => (
@@ -189,25 +196,31 @@ function Waits({ application, waiting }: Pick<SideChatProps, "application" | "wa
 }
 
 export function SideChat(props: SideChatProps) {
-  const { application, questions, waiting, view, settings } = props;
+  const { application, read, waiting, view, settings } = props;
+  const { questions, failed, again } = read;
   const { t } = useTranslation();
   useEffect(() => focusFieldEnd(SIDE_FIELD), []);
-  useEffect(() => seeSide(application, questions), [application, questions]);
-  const last = questions.at(-1);
+  useEffect(() => {
+    if (questions !== undefined) seeSide(application, questions);
+  }, [application, questions]);
+  const last = questions?.at(-1);
   return (
     <section
       data-part="side-chat"
       aria-label={t("side.name")}
       className="absolute inset-0 flex flex-col"
     >
-      <SideHeader application={application} empty={questions.length === 0} />
+      <SideHeader application={application} empty={last === undefined} />
       <DeleteSide application={application} />
+      {/* Over the questions, which can fill the pane. */}
+      {failed ? <ReadFailed className="p-4" words={t("side.readFailed")} again={again} /> : null}
       <Exchanges {...props} />
       <Waits {...{ application, waiting }} />
       <SideBox
         {...{ application, settings }}
         agent={view.agent}
         working={last?.state === "working" ? last.id : undefined}
+        unread={failed}
       />
     </section>
   );

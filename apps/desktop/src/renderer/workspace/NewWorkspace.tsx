@@ -31,7 +31,7 @@ import { PageLink } from "./PageLink.tsx";
 import { goesToWords } from "./handover-words.ts";
 import { HandoverNote, TrainingNote } from "./TrainingNote.tsx";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
-import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
+import { isNewIn, linkStarter, type LinkStarter } from "./new-start.ts";
 import { StandInContext, useStandIn } from "./stand-in.ts";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { STAND_IN_WORDS, StandInNotice } from "./StandInNotice.tsx";
@@ -143,8 +143,14 @@ function AddJob({ links, note }: AddJobProps) {
   );
 }
 
+interface NewPlace {
+  readonly search: string | null;
+  /** The search the address names, which can be gone since. */
+  readonly named: string | null;
+}
+
 /** Starts what the box sends, in `search`, for as long as the page shows it. */
-function useStarter(search: string | null) {
+function useStarter({ search, named }: NewPlace) {
   const starter = useRef<LinkStarter | undefined>(undefined);
   // Under Settings the job opens behind it, so Close goes back to the application.
   const address = use(PageAddressContext);
@@ -157,13 +163,13 @@ function useStarter(search: string | null) {
       },
       started: () => dropPick?.(),
       open: (application) => address.go(`#workspace/${application}`),
-      stillHere: () => isNewWorkspaceHash(address.current()),
+      stillHere: () => isNewIn(address.current(), named),
     });
     starter.current = current;
     return () => {
       current.leave();
     };
-  }, [address, search]);
+  }, [address, search, named]);
   return starter;
 }
 
@@ -223,10 +229,10 @@ function NewTools({ of, state }: { readonly of: NewAgent; readonly state: Settin
 }
 
 /** Sends the box's words to the agent the page names. One that is another by now lets go of the pick. */
-function useSendTo(search: string | null, state: SettingsState, { agent, to, again }: NewAgent) {
-  const starter = useStarter(search);
+function useSendTo(place: NewPlace, state: SettingsState, { agent, to, again }: NewAgent) {
+  const starter = useStarter(place);
   return async (text: string) => {
-    const dropPick = pickSent(search);
+    const dropPick = pickSent(place.search);
     const refused = await starter.current?.send(text, to ?? shownAgentOf(startsWithAgent(agent)));
     if (refused === undefined) return undefined;
     dropPick();
@@ -239,13 +245,14 @@ function useSendTo(search: string | null, state: SettingsState, { agent, to, aga
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
 export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspaceProps) {
   const { t } = useTranslation();
-  const search = useKnownSearch()(at.search ?? null);
+  const { search: named = null } = at;
+  const search = useKnownSearch()(named);
   const of = useNewAgent(search, state, live);
   const { agent, standIn, to, waits, now, refuse, inSearch, picked } = of;
   const starts = startsWithAgent(agent);
   const links = onlyLinks(starts);
   const note = <AgentNote live={live} settings={starts} inNotice={standIn !== undefined} />;
-  const onSend = useSendTo(search, state, of);
+  const onSend = useSendTo({ search, named }, state, of);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <AgentPane>

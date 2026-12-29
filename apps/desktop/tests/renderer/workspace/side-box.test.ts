@@ -69,6 +69,16 @@ void test("a question that was not asked stays in the box, which says why", asyn
   }
 });
 
+void test("a question that waited for another may go once that one ended", async () => {
+  came = "busy";
+  write("55", "Is it remote?");
+  await askSide({ application: "55", agent: OWN, ask });
+  seeSide("55", [question(1, "working")]);
+  assert.equal(box("55").unsent, "sideBusy");
+  seeSide("55", [question(1, "answered")]);
+  assert.deepEqual(box("55"), { ...EMPTY, text: "Is it remote?" });
+});
+
 void test("a box with nothing the app would take asks nothing", async () => {
   for (const text of ["  ", "a".repeat(MESSAGE_MAX + 1)]) {
     write("4", text);
@@ -152,6 +162,8 @@ const question = (id: number, state: SideQuestion["state"]): SideQuestion => ({
 void test("the button marks a question at work, then an answer the person has not seen", () => {
   assert.equal(sideMark([], 0), undefined);
   assert.equal(sideMark([question(1, "answered"), question(2, "working")], 1), "working");
+  const read = [question(1, "answered"), question(2, "working")];
+  assert.equal(sideMark(read, 1, true), undefined, "a read that failed since");
   assert.equal(sideMark([question(1, "answered"), question(2, "answered")], 1), "new");
   assert.equal(sideMark([question(2, "answered")], 2), undefined);
   // Before the page has read what there was, nothing counts as new.

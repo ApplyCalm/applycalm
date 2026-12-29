@@ -58,8 +58,10 @@ export function sideNews(
 export function sideMark(
   questions: readonly SideQuestion[],
   seen: number | undefined,
+  unread = false,
 ): "working" | "new" | undefined {
-  if (questions.at(-1)?.state === "working") return "working";
+  // The one at work can have ended since a read that failed.
+  if (questions.at(-1)?.state === "working") return unread ? undefined : "working";
   return sideNews(questions, seen) === undefined ? undefined : "new";
 }
 
@@ -69,6 +71,10 @@ export function seeSide(application: string, questions: readonly SideQuestion[])
   const last = endedId(questions);
   if ((open || seen === undefined) && seen !== last)
     sides.change(application, (side) => ({ ...side, seen: last }));
+  // "Wait for it" is over with the answer, and a later read that fails must not say it again.
+  const key = sideBox(application);
+  if (questions.at(-1)?.state !== "working" && boxes.get(key).unsent === "sideBusy")
+    boxes.change(key, (box) => ({ ...box, unsent: false }));
 }
 
 /** An application's side chat, and who answers there unless the person names a model. */

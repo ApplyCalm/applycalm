@@ -1131,3 +1131,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1282. Take Enter with key code 229 for a word of an input method in the other fields that ask only `isComposing`: `AgentList.tsx`, `StashControl.tsx`, `CvComment.tsx`, `CustomModelsRow.tsx` and `AgentTraits.tsx`.
 1283. Give the focus to a row that shows when a notice goes: a collapsed Settled keeps its hidden links in the page, and `focus-after.ts` can choose one.
 1284. Keep a pick and a reset of a search's agent in the order the person made them: the main process queues neither, so a slow pick can end after a later reset.
+1285. Give a job that could not be saved a line of its own beside the page, with a Try again. It now takes the place of the whole page (`LiveBrowser.tsx`).
+1286. Open the job of a start whose search is removed while it is on its way (`useStarter` in `NewWorkspace.tsx` leaves as its search changes).
+1287. Test the phone's timer at midnight and the Yes that waits for the computer, once the phone's tests can draw a screen.

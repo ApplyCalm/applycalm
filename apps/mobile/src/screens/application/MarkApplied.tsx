@@ -25,6 +25,7 @@ export function MarkApplied({ job: { application }, open, off }: CardOf) {
       {asking ? (
         <Question
           title={t("job.applied.ask")}
+          off={off}
           help={t("job.applied.help")}
           yes={t("workspace.markApplied")}
           onYes={mark}

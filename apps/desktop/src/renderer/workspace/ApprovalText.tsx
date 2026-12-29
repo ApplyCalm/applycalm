@@ -47,10 +47,11 @@ function beyondIn({ scrollTop, scrollHeight, clientHeight }: HTMLElement): Beyon
 export function ScrollBox({ label, dir, fromEnd = false, tall = false, children }: BoxProps) {
   const { t } = useTranslation();
   const area = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLDivElement>(null);
   const [beyond, setBeyond] = useState<Beyond>();
   useLayoutEffect(() => {
     const box = area.current;
-    if (box === null) return undefined;
+    if (box === null || text.current === null) return undefined;
     // A narrower pane wraps the text again, and the box stays on its last line until it is scrolled.
     let atEnd = fromEnd;
     const scrolled = () => {
@@ -65,6 +66,8 @@ export function ScrollBox({ label, dir, fromEnd = false, tall = false, children 
     measure();
     const sizes = new ResizeObserver(measure);
     sizes.observe(box);
+    // More text in a box that is at its full height changes the size of the text alone.
+    sizes.observe(text.current);
     box.addEventListener("scroll", scrolled);
     return () => {
       sizes.disconnect();
@@ -86,7 +89,7 @@ export function ScrollBox({ label, dir, fromEnd = false, tall = false, children 
         dir={dir}
         className={`mt-1 ${tall ? "max-h-80" : "max-h-40"} overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small whitespace-pre-wrap wrap-anywhere ${dir === "auto" ? "[text-align:-webkit-match-parent]" : ""} ${FOCUS}`}
       >
-        {children}
+        <div ref={text}>{children}</div>
       </div>
       {beyond === undefined ? null : (
         <p className="mt-1 text-small text-attention">{more[beyond]}</p>

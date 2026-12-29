@@ -34,6 +34,7 @@ import {
   settings,
 } from "./phone.ts";
 import type { SettingsView } from "./settings/app-settings.ts";
+import { untilTomorrow } from "./when.ts";
 
 export const useLink = (): LinkView => useSyncExternalStore(link.listen, link.view);
 export const useSettings = (): SettingsView => useSyncExternalStore(settings.listen, settings.view);
@@ -74,6 +75,23 @@ function useBefore(leaves: () => void): boolean {
     return () => watching.remove();
   }, [leaves]);
   return front && focused;
+}
+
+/** A time of today, which is another one once the day is over, also while the app was away. */
+export function useToday(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const look = () => setNow(new Date());
+    const over = setTimeout(look, untilTomorrow(now));
+    const watching = AppState.addEventListener("change", (state) => {
+      if (state === "active") look();
+    });
+    return () => {
+      clearTimeout(over);
+      watching.remove();
+    };
+  }, [now]);
+  return now;
 }
 
 /** The tabs an application has open on the computer, as far as this connection named them. */

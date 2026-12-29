@@ -37,6 +37,8 @@ interface SideBoxProps {
   readonly settings: Settings;
   /** The question at work. */
   readonly working: number | undefined;
+  /** The last read of the side chat failed, so one can be at work that is not known here. */
+  readonly unread: boolean;
 }
 
 /** Why the last question was not asked, over the box that still holds it. */
@@ -178,12 +180,13 @@ function useSideBox({ application, agent, settings, working }: SideBoxProps) {
 }
 
 export function SideBox(props: SideBoxProps) {
-  const { application, working } = props;
+  const { application, working, unread } = props;
   const { t } = useTranslation();
   const { box, change, field, place, models, send, removeModel, onKeyDown } = useSideBox(props);
   const { text, asks, sending = false } = box;
   // "Wait for it" is over with the answer.
-  const unsent = box.unsent === "sideBusy" && working === undefined ? false : box.unsent;
+  const waited = box.unsent === "sideBusy" && working === undefined && !unread;
+  const unsent = waited ? false : box.unsent;
   return (
     <div data-part="side-box" className="mx-4 mb-3 flex flex-col gap-2">
       <NotAsked {...{ unsent, asks }} />

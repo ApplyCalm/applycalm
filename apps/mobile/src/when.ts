@@ -6,6 +6,10 @@ export const LOCALE: Readonly<Record<Language, string>> = { en: "en", ar: "ar-u-
 
 const sameDay = (one: Date, two: Date) => one.toDateString() === two.toDateString();
 
+/** How long `now` is from the next day, in milliseconds. */
+export const untilTomorrow = (now: Date): number =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+
 /** The time of day today, and the date before that. */
 export function whenShort(then: Date, now: Date, language: Language): string {
   const style = sameDay(then, now)

@@ -41,16 +41,17 @@ interface SideRoomProps {
 }
 
 export function SideRoom({ application, view, settings, waiting, children }: SideRoomProps) {
-  const questions = use(SideChatContext);
+  const read = use(SideChatContext);
+  const { questions, failed } = read;
   const [{ open }] = useKept(sides, application);
-  const shows = open && view !== undefined && questions !== undefined;
+  const shows = open && view !== undefined && (questions !== undefined || failed);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* Hidden and not gone, so the feed keeps its place. Its live regions show themselves again. */}
       <div className={`flex min-h-0 flex-1 flex-col ${shows ? "invisible" : ""}`}>{children}</div>
       <SideSaid key={application} questions={questions} />
       {shows ? (
-        <SideChat key={application} {...{ application, view, settings, questions, waiting }} />
+        <SideChat key={application} {...{ application, view, settings, read, waiting }} />
       ) : null}
     </div>
   );

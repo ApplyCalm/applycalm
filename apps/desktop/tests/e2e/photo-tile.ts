@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
 import { shown } from "./app.ts";
-import { messagesOf } from "./messages.ts";
-import { holds, pick, type Sent } from "./picture-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import { held, holds, pick, type Sent } from "./picture-steps.ts";
 
 export async function holdWorker(page: Page, release: Promise<void>, url = /worker_file/u) {
   const started = Promise.withResolvers<void>();
@@ -44,6 +44,27 @@ export async function checkShortName(
     release.resolve();
     await holds(page, say, 1);
     assert.equal(await status.textContent(), "");
+  } finally {
+    release.resolve();
+  }
+}
+
+/** A double click on the Remove of `ready` leaves the photo that takes its place. */
+export async function checkDoubleClick(page: Page, say: Say, blocks: Sent, ready: string) {
+  const release = Promise.withResolvers<void>();
+  try {
+    const started = await holdWorker(page, release.promise);
+    await pick(page, [blocks]);
+    await started();
+    const preparing = page.locator("[data-part=preparing-photo]");
+    await shown(preparing);
+    await page
+      .getByRole("button", { name: say("composer.removePicture", { name: ready }) })
+      .dblclick();
+    assert.deepEqual(await held(page, say), []);
+    assert.equal(await preparing.count(), 1, "the second click removed the next photo");
+    release.resolve();
+    await holds(page, say, 1);
   } finally {
     release.resolve();
   }

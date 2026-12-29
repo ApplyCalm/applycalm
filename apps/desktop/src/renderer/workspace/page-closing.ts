@@ -118,11 +118,21 @@ function onOpened(from: Element | null): void {
   if ([from, document.body].includes(document.activeElement)) toAddress();
 }
 
+interface Hears {
+  /** Runs once the person closed the last page. */
+  readonly onLast: (() => void) | undefined;
+  /** Runs once a tab opened or closed, as the browser answers again. */
+  readonly onAnswer: () => void;
+}
+
 /** Opens an empty tab and goes to its address, or gives why none opened. */
-async function opensTab(): Promise<"full" | "noTab" | undefined> {
+async function opensTab({
+  onAnswer,
+}: Pick<Hears, "onAnswer">): Promise<"full" | "noTab" | undefined> {
   const from = document.activeElement;
   try {
     if (!(await window.applycalm.newTab())) return "full";
+    onAnswer();
     onOpened(from);
     return undefined;
   } catch (error) {
@@ -143,8 +153,8 @@ function useOnce() {
   };
 }
 
-/** The close of the pages in the tabs of `state`. `onLast` runs once the person closed the last. */
-export function usePageClosing(state: TabState | undefined, onLast?: () => void): PageClosing {
+/** The close of the pages in the tabs of `state`. */
+export function usePageClosing(state: TabState | undefined, hears: Hears): PageClosing {
   const tabs = state?.tabs ?? [];
   const [said, setSaid] = useState<Said>();
   const { kept, read } = useKept(tabs, (now) => {
@@ -163,9 +173,10 @@ export function usePageClosing(state: TabState | undefined, onLast?: () => void)
       const last = isLastPage(now.current?.tabs ?? [], tab);
       try {
         const closed = await window.applycalm.closePage({ tab, yesTo });
+        hears.onAnswer();
         if (closed === "moved") return;
         if (closed === "closed") {
-          if (now.current?.tabs[0]?.id === among) onClosed(last ? onLast : undefined);
+          if (now.current?.tabs[0]?.id === among) onClosed(last ? hears.onLast : undefined);
           return;
         }
         // What the pane says then, and its Reload, are about the tab on show.
@@ -182,7 +193,7 @@ export function usePageClosing(state: TabState | undefined, onLast?: () => void)
   const open = () =>
     once(async () => {
       setSaid(undefined);
-      const what = await opensTab();
+      const what = await opensTab(hears);
       if (what !== undefined) setSaid({ tab: 0, visit: 0, what });
     });
   const keptBy = (tab: number) => kept.find((one) => one.tab === tab)?.why;

@@ -9,6 +9,7 @@ import { assertNoErrorsLogged, freshFolder, LIMIT, shown, STEP_MS, watchFront } 
 import {
   ARABIC,
   COMMAND,
+  ENDLESS,
   FILES,
   QUESTIONS,
   SCROLLS,
@@ -50,6 +51,19 @@ async function answerScrolls(page: Page, say: Say, shot: Shot) {
   await press(card, say("approval.refuse"));
 }
 
+/** The start of a text, read to its last line, says that more of it came in below. */
+async function growsBelow(page: Page, say: Say) {
+  const card = await asking(page, say("approval.command"));
+  const start = card.getByRole("region", { name: say("approval.commandLabel") });
+  await start.evaluate((area) => area.scrollTo({ top: area.scrollHeight }));
+  // The end stands in a box of its own, which also has all its rest above.
+  await shown(card.getByText(say("approval.moreAbove"), { exact: true }).nth(1));
+  await press(card, say("approval.showMore"));
+  await shown(card.getByText(say("approval.moreBoth"), { exact: true }));
+  assert.ok((await belowIn(start)) > 1);
+  await press(card, say("approval.refuse"));
+}
+
 /** The labels of an Arabic question start where the page does, also in an English page. */
 async function answerArabic(page: Page, say: Say, shot: Shot, language: Look["language"]) {
   const card = await asking(page, say("approval.questions"));
@@ -70,11 +84,12 @@ for (const look of LOOKS) {
     `in ${look.language}, a box says where its rest is, and a card names a site and a program at work`,
     LIMIT,
     async () => {
-      const asks = [SCROLLS, SITE, TYPES, SECRET, ARABIC];
+      const asks = [SCROLLS, ENDLESS, SITE, TYPES, SECRET, ARABIC];
       const { page, say, userData, close } = await askedApp(`cards-${look.language}`, asks, look);
       const shot = shotsOf(page, look);
       try {
         await answerScrolls(page, say, shot);
+        await growsBelow(page, say);
         const site = await asking(page, say("approval.site"));
         await shown(site.getByText("https://books.example.com", { exact: true }));
         await shot("site");
