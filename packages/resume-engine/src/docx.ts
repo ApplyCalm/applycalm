@@ -14,7 +14,7 @@ import {
   stylesXml,
 } from "./docx-parts.ts";
 import { lineDirection, RIGHT_TO_LEFT } from "./line-direction.ts";
-import { directionOf, type PrintableCv, type PrintableEntry } from "./print.ts";
+import type { PrintableCv, PrintableEntry } from "./print.ts";
 import { zip } from "./zip.ts";
 
 const ESCAPES: Record<string, string> = {
@@ -63,12 +63,12 @@ function byScript(text: string): string[] {
 
 const RIGHT_TO_LEFT_LETTER = new RegExp(`(?=\\p{L})${RIGHT_TO_LEFT.source}`, "u");
 
-/** The direction of `part` of `line`: its first letter's, or for Arabic digits alone the line's. */
+/** Whether `part` of `line` holds a letter written so, or Arabic digits alone in a line that does. */
 const isRightToLeft = (part: string, line: string): boolean =>
-  directionOf(part) === "rtl" ||
+  RIGHT_TO_LEFT_LETTER.test(part) ||
   (!/\p{L}/u.test(part) && RIGHT_TO_LEFT.test(part) && RIGHT_TO_LEFT_LETTER.test(line));
 
-/** The runs of one piece of text, each right to left when its first letter is written so. */
+/** The runs of one piece of text, each right to left where a letter of it is written so. */
 function runXml(run: Run): string {
   // Three spaces make the PDF's 8 pt gap. The tab after them, to a stop 1 mm on, ends the segment.
   if (run.text === GAP) return '<w:r><w:t xml:space="preserve">   </w:t><w:tab/></w:r>';

@@ -192,6 +192,12 @@ void test("the digits of an Arabic line after a Latin name run with the line, an
   assert.doesNotMatch(runOf("٠١٠٠ ١٢٣ ٤٥٦٧"), /<w:rtl\/>/);
 });
 
+void test("an Arabic line that starts with a word in another alphabet keeps its run right to left", () => {
+  const summary = "Москва مدينة كبيرة.";
+  const runs = partOf(cvDocx({ ...ARABIC, summary }), "word/document.xml").split("<w:r>");
+  assert.match(runs.find((run) => run.includes("Москва")) ?? "", /<w:rtl\/>/);
+});
+
 void test("a tab parts each piece of a line, so an Arabic line keeps its phone and email apart", () => {
   const document = partOf(cvDocx(ARABIC), "word/document.xml");
   const pieces = ARABIC.contact.length - 1 + ARABIC.skills.length - 1 + 2;
