@@ -220,3 +220,10 @@ void test("each look at the person's other applications is news, though they sha
     [undefined, [look(1)], [], [look(2)]],
   );
 });
+
+void test("a problem the agent tells of is news once, and the end of its run is still told", () => {
+  const met: FeedItem = { kind: "toolProblem", at: at(2), tool: "other", problem: "failed" };
+  const [, first, over] = readings([run(1, true)], [run(1, true), met], [run(1, false), met]);
+  assert.deepEqual(first?.entries, [met]);
+  assert.deepEqual(over, { ...QUIET, done: true });
+});

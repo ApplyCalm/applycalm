@@ -11,7 +11,7 @@ import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { SuggestedItem } from "../workspace/suggested-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
-import type { Looks } from "../workspace/live-looks.ts";
+import type { LookedItem, ToolProblemItem } from "../workspace/agent-items.ts";
 import type { LimitEnd } from "../workspace/limit-end.ts";
 import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 import type { ReadyItem } from "./ready-item.ts";
@@ -302,8 +302,8 @@ export type FeedItem =
       /** The number of an "Edit from here", whose line ends what it set aside. */
       readonly rewind?: number;
     }
-  /** The agent looked at the person's other applications (ARCHITECTURE §3.6). */
-  | ({ readonly kind: "lookedAt"; readonly at: Date } & Looks)
+  | LookedItem
+  | ToolProblemItem
   | SuggestedItem
   | ForkedItem
   | CopyMadeItem

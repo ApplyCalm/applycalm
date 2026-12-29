@@ -23,7 +23,7 @@ const READY = {
 
 const withFill = (body: (run: FillRun) => Promise<void>) => withRun("handoff", body);
 
-void test("the fill turn's workspace tools are the profile's, ac_handoff, the question tools and the playbook's, and nothing else", () =>
+void test("the fill turn's workspace tools are the profile's, ac_handoff, the question tools, the playbook's and ac_problem_report, and nothing else", () =>
   withFill(async ({ server }) => {
     assert.deepEqual(await toolNames(server), [
       "ac_profile_get",
@@ -32,6 +32,7 @@ void test("the fill turn's workspace tools are the profile's, ac_handoff, the qu
       "ac_qa_lookup",
       "ac_ask_user",
       "ac_playbook_get",
+      "ac_problem_report",
     ]);
   }));
 

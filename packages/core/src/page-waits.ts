@@ -175,6 +175,7 @@ const ON_THE_WAY: readonly RunEvent["kind"][] = [
   "agent",
   "call",
   "lookedAt",
+  "toolProblem",
   "filled",
   "attached",
   "download",

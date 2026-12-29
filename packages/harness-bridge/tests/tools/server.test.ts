@@ -117,6 +117,7 @@ void test("the first turn's workspace tools keep the job, its route and its site
     assert.deepEqual(names, [
       "ac_handoff",
       "ac_job_record",
+      "ac_problem_report",
       "ac_route_propose",
       "ac_send_to_user",
       "ac_site_confirm",
@@ -136,6 +137,7 @@ void test("startFitTools exposes only the profile and CV tools, and refuses unau
       .toSorted();
     assert.deepEqual(names, [
       "ac_experience_search",
+      "ac_problem_report",
       "ac_profile_get",
       "ac_resume_list",
       "ac_resume_propose",
@@ -188,6 +190,7 @@ void test("startFitTools with a helper runner adds the helper tools, and no note
     assert.deepEqual(names, [
       "ac_delegate",
       "ac_experience_search",
+      "ac_problem_report",
       "ac_profile_get",
       "ac_resume_list",
       "ac_resume_propose",

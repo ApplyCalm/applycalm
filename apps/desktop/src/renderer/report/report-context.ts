@@ -15,13 +15,19 @@ export interface Reporting {
   /** Whether it keeps the browser's native page away: while open, and for a double click after. */
   readonly covers: boolean;
   readonly start: () => void;
+  /**
+   * Opens on `draft`, a report the agent asked for, kept under `name` beside the one the person
+   * began themselves, so neither takes the other's place. It opens as they left it, or as new once
+   * they cleared it.
+   */
+  readonly startFrom: (name: string, draft: ReportDraft) => void;
   /** `event` is what closed it, so a double click stays off the page under it. */
   readonly close: (event: Event) => void;
   readonly kept: KeptDraft;
 }
 
-function keptDraft(): KeptDraft {
-  let draft = NO_REPORT;
+function keptDraft(first = NO_REPORT): KeptDraft {
+  let draft = first;
   return {
     get: () => draft,
     set: (next) => {
@@ -30,21 +36,50 @@ function keptDraft(): KeptDraft {
   };
 }
 
+/** The person's own report, and each the agent asked for by its name. */
+export function keptDrafts() {
+  const own = keptDraft();
+  const asked = new Map<string, KeptDraft>();
+  return {
+    own,
+    of: (name: string, draft: ReportDraft): KeptDraft => {
+      const before = asked.get(name);
+      if (before !== undefined && before.get() !== NO_REPORT) return before;
+      const kept = keptDraft(draft);
+      asked.set(name, kept);
+      return kept;
+    },
+  };
+}
+
 export const ReportContext = createContext<Reporting>({
   open: false,
   covers: false,
   start: () => undefined,
+  startFrom: () => undefined,
   close: () => undefined,
   kept: keptDraft(),
 });
 
 export function useReporting(): Reporting {
   const [open, setOpen] = useState(false);
-  const [kept] = useState(keptDraft);
+  const [drafts] = useState(keptDrafts);
+  const [kept, setKept] = useState(drafts.own);
   const cover = useCommandCover();
   const close = (event: Event) => {
     cover.dismissed(event);
     setOpen(false);
   };
-  return { open, covers: open || cover.held, start: () => setOpen(true), close, kept };
+  const startOn = (draft: KeptDraft) => {
+    setKept(draft);
+    setOpen(true);
+  };
+  return {
+    open,
+    covers: open || cover.held,
+    start: () => startOn(drafts.own),
+    startFrom: (name, draft) => startOn(drafts.of(name, draft)),
+    close,
+    kept,
+  };
 }

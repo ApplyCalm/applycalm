@@ -145,8 +145,10 @@ export function toolCalls(kept: Kept, scope: CallScope): CallHeard {
   return async (tool, done) => {
     const did = TOOLS.get(tool);
     if (did !== undefined) await keep(did, done ? "done" : "failed");
-    // The run keeps a look at another application itself, and the open page shows it at once.
-    else if (tool.startsWith("ac_thread_")) kept.changed(scope.application);
+    // The run keeps a look at another application, and a problem the agent tells of, itself, and
+    // the open page shows it at once.
+    else if (tool.startsWith("ac_thread_") || tool === "ac_problem_report")
+      kept.changed(scope.application);
   };
 }
 

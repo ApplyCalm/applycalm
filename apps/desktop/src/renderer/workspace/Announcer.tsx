@@ -55,6 +55,7 @@ function useEntryWords() {
     if (item.kind === "cleared") return clearedWords(t, item);
     if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
     if (item.kind === "lookedAt") return lookWords(t, item);
+    if (item.kind === "toolProblem") return t("feed.problem");
     if (item.kind === "provider") return t("import.providerTitle");
     if (item.kind === "pack") return t("pack.heading");
     if (item.kind === "emailDraft") return t("emailDraft.heading");
