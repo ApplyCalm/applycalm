@@ -181,3 +181,56 @@ void test("an open list beside its field, or a chip alone, still tells the answe
     ],
   );
 });
+
+void test("a label that names the field by its answer first is no question", () => {
+  assert.deepEqual(
+    besideIn([
+      "- generic [ref=e1]:",
+      "  - generic [ref=e2]: Orchard Savings",
+      '  - combobox "Orchard Savings Bank name" [ref=e3]',
+      "- generic [ref=e4]:",
+      "  - generic [ref=e5]: Bank name",
+      '  - combobox "Bank name of your employer" [ref=e6]',
+    ]),
+    [["e3", "Orchard Savings"]],
+  );
+});
+
+void test("a field with no name is asked by the words before the part that shows its answer", () => {
+  const [bank, town] = answersBeside(
+    [
+      "- generic [ref=e1]:",
+      "  - generic [ref=e2]: Bank name",
+      "  - generic [ref=e3]:",
+      "    - generic [ref=e4]: Cedar Trust",
+      "    - combobox [ref=e5]",
+      "- generic [ref=e6]:",
+      "  - generic [ref=e7]: Nearest town",
+      "  - generic [ref=e8]:",
+      "    - generic [ref=e9]: Leeds",
+      "    - combobox [ref=e10]",
+    ].join("\n"),
+  );
+  assert.deepEqual([bank?.theirs, wordsOf(bank)], [true, ["Cedar Trust"]]);
+  assert.equal(town, undefined);
+});
+
+void test("an answer that may be the question too is marked, and an open list is given", () => {
+  const [account, year] = answersBeside(
+    [
+      "- generic [ref=e1]:",
+      "  - generic [ref=e2]: Personal checking account",
+      '  - combobox "Bank account type" [ref=e3]',
+      "- generic [ref=e4]:",
+      '  - generic [ref=e5]: "1977"',
+      '  - combobox "Year of birth" [expanded] [ref=e6]',
+      '  - listbox "Years" [ref=e7]:',
+      '    - option "1977" [selected] [ref=e8]',
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    account?.answers.map(({ words, unsure }) => [words, unsure]),
+    [["Personal checking account", true]],
+  );
+  assert.equal(year?.list?.ref, "e7");
+});

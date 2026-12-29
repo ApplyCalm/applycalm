@@ -1,7 +1,15 @@
 // The answer a list shows as plain text beside its field, as react-select and Ant Design draw it,
 // which a read hides as it hides a field's value (values-page.ts). A change here is the owner's to
 // read line by line (AGENTS.md, rule 28).
-import { type ElementLine, elementLinesOf, keyPartsOf, partsOf, textOf } from "./elements.ts";
+import {
+  type ElementLine,
+  elementLinesOf,
+  keyPartsOf,
+  partsOf,
+  type Seen,
+  textOf,
+} from "./elements.ts";
+import { isPersonsField } from "./guard/odd.ts";
 import { UNSPACED } from "./guard/private-words.ts";
 import { LIST_ROLES } from "./read-roles.ts";
 import { DIGIT, isAnswerIn, isAsked, isAskedApart, WORDS } from "./unpicked.ts";
@@ -24,6 +32,8 @@ const NO_WORD = /^[^\p{L}\p{N}]+/u;
 export interface Shown extends ElementLine {
   readonly words: string;
   readonly end: number;
+  /** True for one that may also be the field's question, where the page draws it above the field. */
+  readonly unsure?: true;
 }
 
 /** A field of a read, and what stands beside it. */
@@ -33,6 +43,18 @@ export interface Beside {
   readonly answers: readonly Shown[];
   /** Every line of the same part of the page that shows words. */
   readonly around: readonly Shown[];
+  /** The field's own list, when it stands open there. */
+  readonly list?: Shown;
+  /** True where the words before that part ask for something of the person's, and the field has no name. */
+  readonly theirs?: true;
+}
+
+/** The nearest part around a field that shows words. */
+interface Near {
+  readonly around: readonly Shown[];
+  readonly list?: Shown;
+  /** The words of the next part out that stand before that one, for a field with no name. */
+  readonly question: string;
 }
 
 /** The words the line of `element` shows, its text before its name. */
@@ -42,30 +64,40 @@ function wordsOf(lines: readonly string[], { index, seen }: ElementLine): string
   return text === "" || seen.role === "button" ? seen.name : text;
 }
 
+/** Whether `words` are the question that the name of `field` starts with. */
+function labels(words: string, { seen: { role, name } }: ElementLine): boolean {
+  if (!WORDS.test(words) || NUMBER.test(words)) return false;
+  const start = [name, name.replace(NO_WORD, "")].find((one) => one.startsWith(words));
+  if (start === undefined || joins(words.at(-1) ?? "", start.charAt(words.length))) return false;
+  // A label drawn over its list may name the field by its answer first, as "May Month of birth".
+  const rest = start.slice(words.length);
+  return !isAskedApart({ role, name: "", beside: rest }) || isPersonsField({ role, name: words });
+}
+
 /** Those of `around` that may be the answer of `field`, and not what it asks. */
-function answersIn(field: ElementLine, around: readonly Shown[]): Shown[] {
+function answersIn(field: ElementLine, { around, question }: Near): Shown[] {
   const { role, name, groups = [] } = field.seen;
-  const asks = name.replace(NO_WORD, "");
-  const isLabel = ({ words }: Shown) =>
-    asks !== "" &&
-    WORDS.test(words) &&
-    !NUMBER.test(words) &&
-    [name, asks].some((one) => one.startsWith(words));
+  const isLabel = ({ words }: Shown) => labels(words, field);
   const said = around.filter(({ seen }) => !TOLD.has(seen.role));
   const labelled = said.some(isLabel);
   // With no label on show, the first words before the field may be its question.
   const first = said.find(({ index, seen }) => index < field.index && seen.role !== "button");
-  const asked = { role, name: "", groups, beside: name === "" ? (field.seen.beside ?? "") : name };
+  const beside = name === "" ? question || (field.seen.beside ?? "") : name;
+  const asked = { role, name: "", groups, beside };
   const alone = said.filter(({ seen }) => seen.role !== "button").length === 1;
-  // Words that stand alone before a field nothing names are its question.
-  const grouped = isAskedApart({ role, name: "", groups });
-  return said.filter((one) => {
-    if (isLabel(one)) return false;
-    if (labelled || one !== first) return isAnswerIn(one.words, asked);
-    if (name === "" && alone && !grouped) return false;
+  // Words that stand alone before a field nothing else asks for are its question.
+  const isTheirs = isAskedApart({ role, name: "", groups, beside: question });
+  return said.flatMap((one): Shown[] => {
+    if (isLabel(one)) return [];
+    if (labelled || one !== first) return isAnswerIn(one.words, asked) ? [one] : [];
+    if (name === "" && alone && !isTheirs) return [];
+    // The question of a group's only field may stand above it, and its answer on its line.
+    const sure = name !== "" || !alone || NUMBER.test(one.words);
+    if (sure && isAnswerIn(one.words, { role, name: "" })) return [one];
     // "Savings account" may answer a field of its own name, and asks for one elsewhere.
-    const answers = name !== "" && isAsked(one.words);
-    return isAnswerIn(one.words, answers ? asked : { role, name: "" });
+    const answers = (name !== "" || isTheirs) && isAnswerIn(one.words, asked);
+    if (!answers) return [];
+    return [name !== "" && isAsked(one.words) ? one : { ...one, unsure: true }];
   });
 }
 
@@ -87,7 +119,7 @@ function readOf(tree: string): Read {
   for (const { index, seen } of elements) {
     if (index < within) continue;
     if (FIELDS.has(seen.role)) starts.set(index, seen.role);
-    if (holdsItsOwn(seen.role)) within = ends[index] ?? lines.length;
+    if (holdsItsOwn(seen)) within = ends[index] ?? lines.length;
   }
   const countOf = (isOne: (role: string) => boolean): number[] => {
     const before = [0];
@@ -99,8 +131,9 @@ function readOf(tree: string): Read {
   return { lines, ends, elements, fields, lists: countOf((role) => role === "listbox") };
 }
 
-/** Whether what stands in an element of `role`, a list, an option or a button, is its own. */
-const holdsItsOwn = (role: string): boolean => LIST_ROLES.has(role) || role === "button";
+/** Whether what stands in a list, an option or a button is its own. A chip may have no name. */
+const holdsItsOwn = ({ role, name }: Seen): boolean =>
+  LIST_ROLES.has(role) || (role === "button" && name !== "");
 
 /**
  * What stands beside each field of `tree` that may be a list's: the words of the smallest part of
@@ -114,21 +147,42 @@ export function answersBeside(tree: string): Beside[] {
     open = open.filter(({ element }) => element.depth < field.depth);
     const inList = open.some(({ element }) => LIST_ROLES.has(element.seen.role));
     if (OWN.has(field.seen.role) && !inList) {
-      const around = nearestWords(read, field, open.toReversed());
-      const answers = answersIn(field, around);
-      if (answers.length > 0) found.push({ field, answers, around });
+      const near = nearestWords(read, field, open.toReversed());
+      const answers = answersIn(field, near);
+      const { role, name } = field.seen;
+      const theirs = name === "" && isAskedApart({ role, name: "", beside: near.question });
+      if (answers.length > 0)
+        found.push({ field, answers, ...near, ...(theirs ? { theirs: true } : {}) });
     }
     open = [...open, { element: field, at }];
   }
   return found;
 }
 
-/** The lines with words in the nearest of `outer`, the parts around `field`, that shows some. */
-function nearestWords(
-  { lines, ends, elements, fields, lists }: Read,
-  field: ElementLine,
-  outer: readonly { readonly element: ElementLine; readonly at: number }[],
-): Shown[] {
+type Open = { readonly element: ElementLine; readonly at: number };
+
+/** The lines under `element`, less those of `field`, and the list among them. */
+function linesIn({ lines, ends, elements }: Read, { element, at }: Open, field: ElementLine) {
+  const end = ends[element.index] ?? lines.length;
+  const own = ends[field.index] ?? field.index;
+  const shown: Shown[] = [];
+  let [within, list]: [number, Shown | undefined] = [-1, undefined];
+  for (let next = at + 1; (elements[next]?.index ?? end) < end; next += 1) {
+    const one = elements[next];
+    if (one === undefined || one.index < within) continue;
+    if (one.index >= field.index && one.index < own) continue;
+    const last = ends[one.index] ?? lines.length;
+    if (holdsItsOwn(one.seen)) within = last;
+    const words = LIST_ROLES.has(one.seen.role) ? "" : wordsOf(lines, one);
+    if (words !== "") shown.push({ ...one, words, end: last });
+    if (one.seen.role === "listbox") list = { ...one, words, end: last };
+  }
+  return { shown, list };
+}
+
+/** The words in the nearest of `outer`, the parts around `field`, that shows some. */
+function nearestWords(read: Read, field: ElementLine, outer: readonly Open[]): Near {
+  const { lines, ends, fields, lists } = read;
   const own = ends[field.index] ?? field.index;
   const key = partsOf(lines[field.index] ?? "")?.key;
   const isOpen = key !== undefined && keyPartsOf(key)?.attributes.includes(OPEN) === true;
@@ -138,28 +192,28 @@ function nearestWords(
     const all = countTo(ends[element.index] ?? lines.length) - countTo(element.index + 1);
     return all - (countTo(own) - countTo(field.index));
   };
-  let buttons: Shown[] = [];
-  for (const { element, at } of outer) {
-    const end = ends[element.index] ?? lines.length;
+  let near: Near = { around: [], question: "" };
+  let from: number | undefined;
+  for (const each of outer) {
     // The options of the field's own open list may stand beside it.
-    const options = isOpen ? Math.min(1, others(lists, element)) : 0;
-    if (others(fields, element) > options) return buttons;
-    const shown: Shown[] = [];
-    let within = -1;
-    for (let next = at + 1; (elements[next]?.index ?? end) < end; next += 1) {
-      const one = elements[next];
-      if (one === undefined || one.index < within) continue;
-      if (one.index >= field.index && one.index < own) continue;
-      const last = ends[one.index] ?? lines.length;
-      if (holdsItsOwn(one.seen.role)) within = last;
-      const words = LIST_ROLES.has(one.seen.role) ? "" : wordsOf(lines, one);
-      if (words !== "") shown.push({ ...one, words, end: last });
-    }
+    const options = isOpen ? Math.min(1, others(lists, each.element)) : 0;
+    if (others(fields, each.element) > options) return near;
+    const { shown, list } = linesIn(read, each, field);
     // A button alone may open the list, so what stands further out counts too.
-    if (shown.some(({ seen }) => seen.role !== "button" && !TOLD.has(seen.role))) return shown;
-    buttons = shown;
+    const isWords = ({ seen }: Shown) => seen.role !== "button" && !TOLD.has(seen.role);
+    if (from !== undefined) {
+      const start = from;
+      const before = shown.filter((one) => isWords(one) && one.index < start);
+      if (before.length > 0)
+        return { ...near, question: before.map(({ words }) => words).join(" ") };
+      continue;
+    }
+    near = { around: shown, question: "", ...(list === undefined ? {} : { list }) };
+    if (!shown.some(isWords)) continue;
+    if (field.seen.name !== "") return near;
+    from = each.element.index;
   }
-  return buttons;
+  return near;
 }
 
 /**
