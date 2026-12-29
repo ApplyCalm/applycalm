@@ -8,6 +8,7 @@ import {
 import { type Attention, statusStands } from "@applycalm/core/attention";
 import { goesOnAtReset } from "@applycalm/core/limit-waits";
 import { waitsUnanswered } from "@applycalm/core/next-step";
+import { lastWord } from "@applycalm/core/page-waits";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { anyAtWork, cutOff, goesOn } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
@@ -51,7 +52,7 @@ const quietStage = (application: number, status: ApplicationStatus) =>
     // They go on by hand from here, so no turn comes by itself.
     if (yield* statusStands(application))
       return status === "ready" ? "ready" : status === "needs_you" ? "needsYou" : "stopped";
-    if (last?.events.at(-1)?.kind === "ended") return "stopped";
+    if (lastWord(last?.events ?? [])?.kind === "ended") return "stopped";
     // Their answer or request ends this status at once, so here no turn comes by itself.
     return status === "needs_you" ? "needsYou" : "idle";
   });

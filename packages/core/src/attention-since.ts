@@ -3,6 +3,7 @@
 import { Effect } from "effect";
 import type { Attention } from "./attention.ts";
 import { helpersOf } from "./helpers.ts";
+import { lastWord } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEvent } from "./run-events.ts";
 import { runsOf } from "./runs.ts";
@@ -29,7 +30,7 @@ const beganIn = (
     }
     if (what === "approval")
       return events.find((event) => event.kind === "approval" && String(event.number) === on);
-    if (what === "ended") return events.at(-1);
+    if (what === "ended") return lastWord(events);
     const kinds = BEGAN.get(what ?? "") ?? [];
     const last = events.findLast(({ kind }) => kinds.includes(kind));
     return last?.kind === "skip" ? undefined : last;

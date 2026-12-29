@@ -196,7 +196,7 @@ export const workedOnFrom = (from: string) =>
           SELECT DISTINCT application_id FROM usage_counts WHERE at >= ${at}
         ), totals AS (
           SELECT application_id, CAST(ROUND(
-            COALESCE(SUM(julianday(${lasted}) - julianday(started_at)), 0) * ${DAY}
+            COALESCE(SUM(MAX(0, julianday(${lasted}) - julianday(started_at))), 0) * ${DAY}
           ) AS INTEGER) AS agentMs
           FROM agent_runs
           WHERE application_id IN (SELECT application_id FROM included)

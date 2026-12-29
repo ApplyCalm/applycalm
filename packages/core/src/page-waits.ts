@@ -182,6 +182,10 @@ const ON_THE_WAY: readonly RunEvent["kind"][] = [
   "approvalAnswer",
 ];
 
+/** The last of `events` that says how a run stands. A file its page gave can come after its end. */
+export const lastWord = <E extends { readonly kind: string }>(events: readonly E[]) =>
+  events.findLast(({ kind }) => kind !== "download");
+
 /**
  * Whether the last turn of `runs` ended by itself with nothing for the person to answer. One that
  * ended early or left a card has its own words, and a page still with the person has Hand back.

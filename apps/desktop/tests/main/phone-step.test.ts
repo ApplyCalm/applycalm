@@ -14,7 +14,13 @@ const FIT = { kind: "fit", cv: 1, reasons: [], at } as const;
 const READY = { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at } as const;
 const COMMENTS = { kind: "tailorAsked", comments: [], dropped: [], at } as const;
 
-const KNOWN: Known = { route: "employer_site", waits: null, made: undefined, cvSaved: false };
+const KNOWN: Known = {
+  route: "employer_site",
+  waits: null,
+  made: undefined,
+  cvSaved: false,
+  siteTaken: false,
+};
 const stepOf = (events: readonly FeedEvent[], known: Partial<Known> = {}) =>
   phoneStep(events, { ...KNOWN, ...known });
 
@@ -41,6 +47,14 @@ void test("another site to confirm is the step in hand, and a frame of the form 
   assert.equal(stepOf([SITE, YES, FIT, SITE], { cvSaved: true, waits: "site" }), "site");
   for (const answered of [[FRAME], [FRAME, NO], [FRAME, YES]])
     assert.equal(stepOf([SITE, YES, FIT, ...answered], { cvSaved: true }), "form");
+});
+
+void test("a yes to the site that the person took back leaves the site to confirm again", () => {
+  const taken = { cvSaved: true, siteTaken: true };
+  assert.equal(stepOf([SITE, YES, FIT], taken), "site");
+  assert.equal(stepOf([SITE, YES, FIT, FRAME, YES], taken), "site");
+  assert.equal(stepOf([SITE, YES, FIT, READY], { ...taken, waits: "ready" }), "submit");
+  assert.equal(stepOf([FIT], { ...taken, route: "email" }), undefined);
 });
 
 void test("no step is told where the application does not take them", () => {

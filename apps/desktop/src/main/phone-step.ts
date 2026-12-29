@@ -11,6 +11,8 @@ export interface Known extends Pick<PhoneJob, "waits" | "cvSaved"> {
   /** The route core keeps, as the page's list names a board's form and applying by hand alike. */
   readonly route: string | null;
   readonly made: Attention["made"];
+  /** Whether the person took back their yes to the site since, as in Settings. */
+  readonly siteTaken: boolean;
 }
 
 /** Whether the person said yes to the last site asked about. A frame is part of its form. */
@@ -27,11 +29,12 @@ function siteConfirmed(events: readonly FeedEvent[]): boolean {
  */
 export function phoneStep(
   events: readonly FeedEvent[],
-  { route, waits, made, cvSaved }: Known,
+  { route, waits, made, cvSaved, siteTaken }: Known,
 ): PhoneJob["step"] {
   if (made !== undefined || (route !== null && !fillsForm(route))) return undefined;
   if (byHand([{ events }])) return undefined;
-  if (!siteConfirmed(events)) return "site";
+  // A form that is ready is theirs to send, as its card still says.
+  if ((siteTaken && waits !== "ready") || !siteConfirmed(events)) return "site";
   if (!cvSaved) return "cv";
   return waits === "ready" ? "submit" : "form";
 }

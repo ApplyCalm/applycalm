@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, ApplicationNotFound } from "@applycalm/core/applications";
 import { askApproval } from "@applycalm/core/approvals";
+import { noteDownload } from "@applycalm/core/downloads";
 import { handOff } from "@applycalm/core/fill";
 import { waitForReset } from "@applycalm/core/limit-waits";
 import { keepPostingAnswer } from "@applycalm/core/postings";
@@ -48,10 +49,12 @@ const stage = (id: number) => Effect.map(stageOf(id), (now) => now.stage);
 const ending = (
   state: "ended" | "failed",
   why: { reason: RunEndReason; cutOff?: "agent" | "person" },
+  file?: string,
 ) =>
   Effect.gen(function* () {
     const id = yield* adding("Baker");
     yield* endRun(yield* startRun(id, "codex"), state, { kind: "ended", ...why });
+    if (file !== undefined) yield* noteDownload(id, { file, kept: true });
     return yield* stage(id);
   });
 
@@ -88,6 +91,8 @@ void test("an application ends as failed or stopped", () =>
     Effect.gen(function* () {
       assert.equal(yield* ending("failed", { reason: "stopped" }), "failed");
       assert.equal(yield* ending("ended", { reason: "byPerson" }), "stopped");
+      const late = yield* ending("ended", { reason: "byPerson" }, "terms.pdf");
+      assert.equal(late, "stopped", "a file its page gave came after the Stop");
       assert.equal(yield* ending("ended", { reason: "tookControl" }), "stopped");
       const archived = yield* adding("Baker");
       yield* moveApplication(archived, "archived");

@@ -38,6 +38,11 @@ void test("a change under an hour ago shows minutes, under a day hours", () => {
   assert.equal(sinceShort(earlier(150), now, "en"), "2h");
 });
 
+void test("a change dated after now, as after the clock was set back, reads as just made", () => {
+  for (const minutes of [-3, -150, -3 * 24 * 60])
+    assert.equal(sinceShort(earlier(minutes), now, "en"), "0m");
+});
+
 void test("a change from an earlier day this week shows the weekday, an older one the date", () => {
   assert.equal(sinceShort(new Date(2026, 10, 30, 16, 40), now, "en"), "Mon");
   assert.equal(sinceShort(new Date(2026, 10, 17, 9, 0), now, "en"), "Nov 17");

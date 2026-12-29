@@ -12,6 +12,7 @@ import {
   countedRuns,
   cvStep,
   formOver,
+  lastWord,
   maybeSentIn,
   saidByHand,
   waitingApprovals,
@@ -97,7 +98,7 @@ function corrected(runs: readonly StoredRun[]): string | undefined {
   if (answer?.kind !== "siteAnswer" || !answer.confirmed) return undefined;
   if (events.slice(0, at).some((event) => event.kind === "pack")) return answer.at;
   const before = [...runs.slice(0, -1).flatMap((run) => run.events), ...events.slice(0, at)];
-  return at === events.length - 1 && saidByHand(before) ? answer.at : undefined;
+  return lastWord(events) === answer && saidByHand(before) ? answer.at : undefined;
 }
 
 /**
@@ -146,7 +147,7 @@ function ofRuns(runs: readonly StoredRun[], due: boolean): Attention | undefined
     const key = `made:${String(made.id)}`;
     return { kind: "ready" as const, key, made: pack ? ("pack" as const) : ("email" as const) };
   }
-  const kind = run.state === "working" ? undefined : endKind(run.events.at(-1));
+  const kind = run.state === "working" ? undefined : endKind(lastWord(run.events));
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }
 

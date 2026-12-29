@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { listApplications } from "../src/applications.ts";
 import { type Attention, attentionOf } from "../src/attention.ts";
+import { noteDownload } from "../src/downloads.ts";
 import { handOff, waitsForHandBack } from "../src/fill.ts";
 import { dueTurn, proposeCv, SiteNotConfirmed } from "../src/fit.ts";
 import { askFrame } from "../src/frame-ask.ts";
@@ -167,6 +168,9 @@ for (const [how, end] of NO_PACK)
       await change(folder, application, true, LATER + MINUTE);
       assert.equal(await waitsOf(folder, application), undefined);
       await inStore(folder, changeStatus(application, "needs_you"));
+      assert.equal((await waitsOf(folder, application))?.kind, "form");
+      // So does it once the page they filled gives a file.
+      await inStore(folder, noteDownload(application, { file: "receipt.pdf", kept: true }));
       assert.equal((await waitsOf(folder, application))?.kind, "form");
       // A turn that went on and failed says so.
       const next = await atTime(folder, LATER + MINUTE, startRun(application, "codex"));

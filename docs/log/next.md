@@ -1091,3 +1091,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1242. Say on the phone how many jobs started over all presses, as the computer does, and close the tab of a later page of a list whose read could not be kept.
 1243. On Find jobs: end the Undo of a no that failed twice, and say it when a save fails after its dialog has closed. Today the first stays ready to press and the second is told to nobody.
 1244. Keep one press on "Find jobs here" from answering a later one, and mark a job as said no to only once that is saved.
+1245. Tell the phone when Settings takes a site back. A phone with that application open keeps its step until it reads again.
+1246. Keep why a turn stopped behind the lines of a held download and of a form that may have been sent, as it is kept behind a download, and take the step back when only the later of two confirmed sites is taken back.

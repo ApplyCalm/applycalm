@@ -1,6 +1,7 @@
 // What an application that stands still needs of the person: an answer to its agent's request, or
 // what no card asks, by core's rule, which the phones are told by too (attention.ts): its agent
 // stopped, it waits for a CV or a provider, or the page of its filled form closed.
+import { lastWord } from "@applycalm/core/page-waits";
 import type { JobView } from "../../shared/job.ts";
 import type { Application, Waiting } from "../preview/model.ts";
 
@@ -25,7 +26,7 @@ function standsFor(view: JobView): Waiting | undefined {
   if (view.needs === "failed") return "stopped";
   if (view.needs === "again") return "tryAgain";
   if (view.needs === "agent")
-    return view.runs.at(-1)?.events.at(-1)?.kind === "noCv" ? "noCv" : "provider";
+    return lastWord(view.runs.at(-1)?.events ?? [])?.kind === "noCv" ? "noCv" : "provider";
   const { status, postingClosedAt } = view.application;
   if (status === "inProgress" && postingClosedAt === null && stoppedShort(view)) return "stopped";
   // Its header says the saved status, as after the person took it out of the waiting line.
