@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql";
 import {
   applicationProfiles,
   applicationsAtWork,
+  applicationsNamed,
   addedIn,
   forgetProfile,
   giveProfile,
@@ -143,6 +144,22 @@ void test("only the applications the agent works on are at work, by the person's
         [seen.first, "The orchard one"],
         [seen.third, "Systems Designer 3"],
       ]),
+    );
+  }));
+
+void test("the applications asked for are named also once they left work", () =>
+  inFolder(async (folder) => {
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        yield* addApplication(job(1));
+        const sent = yield* addApplication(job(2, "applied"));
+        return { sent, named: yield* applicationsNamed([sent, 41]) };
+      }),
+    );
+    assert.deepEqual(
+      seen.named.map(({ id, roleTitle }) => [id, roleTitle]),
+      [[seen.sent, "Systems Designer 2"]],
     );
   }));
 

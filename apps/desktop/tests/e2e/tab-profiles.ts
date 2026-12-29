@@ -101,6 +101,16 @@ async function keptIn(window: BrowserWindow, page: string): Promise<unknown> {
   return kept;
 }
 
+/** Deletes the profile's data, and gives what stayed of it after a delete whose time was over. */
+async function erases(): Promise<unknown> {
+  const late = await eraseProfile(WORK, AbortSignal.abort()).then(
+    () => "erased",
+    () => sitesIn(WORK),
+  );
+  await eraseProfile(WORK);
+  return late;
+}
+
 export async function profilesOfTab({ page, result }: Run): Promise<void> {
   const window = new BrowserWindow(HIDDEN);
   const seen: Record<string, unknown> = {};
@@ -142,7 +152,7 @@ export async function profilesOfTab({ page, result }: Run): Promise<void> {
   const sites = await Promise.all([sitesIn(WORK), sitesIn(FIRST_PROFILE)]);
   reports.length = 0;
   const left = await leftBy(work);
-  await eraseProfile(WORK);
+  const late = await erases();
   const kept = await keptIn(window, page);
   const erased = await Promise.all([sitesIn(WORK), sitesIn(FIRST_PROFILE)]);
   writeFileSync(
@@ -151,6 +161,7 @@ export async function profilesOfTab({ page, result }: Run): Promise<void> {
       ...seen,
       sites,
       erased,
+      late,
       kept,
       cookies: cookies.map((each) => each.length),
       discarded: { left, reports: reports.length, views: window.contentView.children.length },

@@ -12,10 +12,11 @@ import {
   addedIn,
   applicationProfiles,
   applicationsAtWork,
-  type AtWork,
+  applicationsNamed,
   forgetProfile,
   giveProfile,
   keepDefault,
+  type NamedApplication,
 } from "@applycalm/core/application-profiles";
 import type { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -44,8 +45,8 @@ interface ProfilesOptions {
   readonly failed: (error: unknown) => void;
 }
 
-/** An application in a profile, by its number and what the person calls it, if anything yet. */
-interface InProfile {
+/** An application by its number and what the person calls it, if anything yet. */
+export interface InProfile {
   readonly application: string;
   readonly name: string | null;
 }
@@ -83,8 +84,12 @@ export interface BrowserProfiles {
    * the pick for the next new one and, while a page `isOpen` on New application, that page.
    */
   readonly choose: (id: string, isOpen: boolean) => Promise<Settings>;
+  /** Fails where the profile `id` is not in the settings, as one the person removed is not. */
+  readonly needs: (id: string) => void;
   /** The applications at work in the profile `id`. */
   readonly atWork: (id: string) => Promise<readonly InProfile[]>;
+  /** The applications `ids`, at work or not. */
+  readonly named: (ids: readonly number[]) => Promise<readonly InProfile[]>;
   /**
    * Takes the profile `id` out of the settings, and its applications to the default one, then
    * deletes what `erase` and its folder hold. Answers "busy" while an application at work uses it.
@@ -127,10 +132,15 @@ async function settle({ data, settings, foundName, failed }: ProfilesOptions): P
   await settings.edit((current) => withFound(withoutGone(current, deleted), found, foundName));
 }
 
-const nameOf = ({ name, company, roleTitle }: AtWork): string | null => {
+const nameOf = ({ name, company, roleTitle }: NamedApplication): string | null => {
   const job = [roleTitle, company].filter((part) => part !== null).join(", ");
   return name ?? (job === "" ? null : job);
 };
+
+const asNamed = (application: NamedApplication): InProfile => ({
+  application: String(application.id),
+  name: nameOf(application),
+});
 
 /** What the person gave the next new application, until one begins. */
 function nextPick() {
@@ -184,6 +194,24 @@ const copiesWith =
     return made;
   };
 
+/** The applications of a profile, or those asked for, by name. */
+const namesWith = (
+  workspace: Workspace,
+  of: BrowserProfiles["of"],
+): Pick<BrowserProfiles, "atWork" | "named"> => ({
+  atWork: async (id) =>
+    (await workspace(applicationsAtWork))
+      .filter((application) => of(application.id) === id)
+      .map(asNamed),
+  named: async (ids) => (await workspace(applicationsNamed(ids))).map(asNamed),
+});
+
+const needsIn =
+  ({ current }: Pick<ProfilesOptions["settings"], "current">): BrowserProfiles["needs"] =>
+  (id) => {
+    if (profileOr(current(), id) !== id) throw new Error("There is no such browser profile.");
+  };
+
 /** The profiles of the settings, once those removed before are off the disk. */
 export async function browserProfiles(options: ProfilesOptions): Promise<BrowserProfiles> {
   const { data, workspace, settings, failed } = options;
@@ -196,16 +224,15 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
   const of = (application: number | undefined) =>
     profileOr(settings.current(), application === undefined ? next.now() : own.get(application));
   const kept = (application: number, profile: string) => void own.set(application, profile);
-  const atWork = async (id: string) =>
-    (await workspace(applicationsAtWork))
-      .filter((application) => of(application.id) === id)
-      .map((application) => ({ application: String(application.id), name: nameOf(application) }));
+  const { atWork, named } = namesWith(workspace, of);
+  const needs = needsIn(settings);
   return {
     of,
+    needs,
     atWork,
+    named,
     give: async (application, profile) => {
-      if (profileOr(settings.current(), profile) !== profile)
-        throw new Error("There is no such browser profile.");
+      needs(profile);
       if (application === undefined) {
         const back = next.put(profile);
         return () => Promise.resolve(back());

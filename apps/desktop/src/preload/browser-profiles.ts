@@ -4,6 +4,7 @@ import {
   parseProfileChange,
   parseProfileGiven,
   parseProfileId,
+  parseProfileKeeps,
   parseProfileRemoved,
   parseProfileUse,
   PROFILE_CHANNELS,
@@ -19,6 +20,8 @@ export const profilesBridge: ProfilesBridge = {
   chooseBrowserProfile: async (id) =>
     parseSettings(await ipcRenderer.invoke(PROFILE_CHANNELS.choose, id)),
   getProfileUse: async (id) => parseProfileUse(await ipcRenderer.invoke(PROFILE_CHANNELS.use, id)),
+  clearBrowserProfile: async (id) =>
+    parseProfileKeeps(await ipcRenderer.invoke(PROFILE_CHANNELS.clear, id)),
   removeBrowserProfile: async (id) =>
     parseProfileRemoved(await ipcRenderer.invoke(PROFILE_CHANNELS.remove, id)),
   getProfileOf: async (application) =>

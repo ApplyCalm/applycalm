@@ -63,6 +63,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   PROFILE_CHANNELS.add,
   PROFILE_CHANNELS.rename,
   PROFILE_CHANNELS.choose,
+  PROFILE_CHANNELS.clear,
   PROFILE_CHANNELS.remove,
   PROFILE_CHANNELS.give,
   RECORDING_CHANNELS.remove,

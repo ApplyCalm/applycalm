@@ -30,6 +30,7 @@ const readSeen = Schema.decodeUnknownSync(
     cookies: Schema.Unknown,
     sites: Schema.Unknown,
     erased: Schema.Unknown,
+    late: Schema.Unknown,
     kept: Schema.Unknown,
     discarded: Schema.Unknown,
     folders: Schema.Unknown,
@@ -88,9 +89,10 @@ void test(
 );
 
 void test("Remove names the sites of its profile and deletes theirs alone", LIMIT, async () => {
-  const { sites, erased, kept } = await seen();
+  const { sites, erased, late, kept } = await seen();
   const site = new URL(forms.pageUrl("account")).hostname;
   assert.deepEqual({ sites, erased }, { sites: [[site], [site]], erased: [[], [site]] });
+  assert.deepEqual(late, [site], "a delete that comes too late takes nothing");
   assert.equal(kept, null, "the page finds nothing it kept there before");
 });
 

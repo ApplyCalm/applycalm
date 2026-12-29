@@ -54,7 +54,7 @@ function siteAt(address: string | undefined): URL | undefined {
 }
 
 /** The application of a tab a page opened, or whose search result it shows, at work or not. */
-const whose = (id: number) =>
+export const whose = (id: number) =>
   tabOwners.ownerOf(id) ?? tabOwners.sourceOf(id) ?? tabOwners.lastOwnerOf(id);
 
 /** The tabs of `application`, whose page `from` shows. */
