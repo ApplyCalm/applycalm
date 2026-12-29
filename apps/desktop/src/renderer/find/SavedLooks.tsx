@@ -10,7 +10,7 @@ import {
   Scale,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, use, useState } from "react";
+import { type ReactNode, use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListedLook } from "../../shared/find-jobs.ts";
 import type { Settings } from "../../shared/settings.ts";
@@ -21,10 +21,11 @@ import { PageAddressContext } from "../frame/page-address.ts";
 import { useSearchActions } from "../frame/SearchActions.tsx";
 import { looksNow } from "../frame/visits.ts";
 import { useLocale } from "../i18n.ts";
+import { latestMoves } from "../latest.ts";
 import { whenWords } from "../when-words.ts";
 import { FindHereContext } from "./find-here.ts";
 import { lookHash } from "./find-route.ts";
-import { asksWhose, type TheirList, waitingJobs } from "./followed-ask.ts";
+import { asksWhose, type TheirList, waitingJobs, waitingOf } from "./followed-ask.ts";
 import { FollowedDialog } from "./FollowedDialog.tsx";
 import { Turning } from "./Turning.tsx";
 import { useLooks } from "./use-looks.ts";
@@ -108,14 +109,14 @@ function About({ look }: { readonly look: ListedLook }) {
 
 interface LookRowProps {
   readonly look: ListedLook;
-  /** How many new jobs of followed employers wait. */
-  readonly waiting: number;
+  /** How many new jobs of followed employers wait, or undefined while they are not read. */
+  readonly waiting: number | undefined;
   /** Asks whose new jobs to compare, for the list of theirs. */
   readonly onCompare: (list: TheirList) => void;
   /** Opens the page its list was read from, beside the list. */
   readonly onOpen: (search: string) => void;
   /** Asks whether to remove the search, and hears the button that asked. */
-  readonly onRemove: (search: string, anchor: HTMLElement) => void;
+  readonly onRemove: (look: ListedLook, anchor: HTMLElement) => void;
 }
 
 /** How many jobs a search has, after those the person has not seen. */
@@ -191,7 +192,7 @@ function LookRow({ look, onRemove, ...press }: LookRowProps) {
             icon={Trash2}
             name={t("findJobs.removeSearch", { name: isolated(name) })}
             aria-haspopup="dialog"
-            onClick={(event) => onRemove(id, event.currentTarget)}
+            onClick={(event) => onRemove(look, event.currentTarget)}
           />
         </div>
       }
@@ -214,7 +215,7 @@ function EmployersAbout({ followed }: Pick<EmployersRowProps, "followed">) {
     );
   const many = followed.employers.length;
   if (many === 0) return t("findJobs.noEmployers");
-  const waiting = waitingJobs(followed);
+  const waiting = waitingOf(followed.employers);
   const employers = t("findJobs.employers", { count: many, n: count(many, locale) });
   const wait =
     waiting === 0
@@ -231,7 +232,7 @@ function EmployersRow({ followed, again, onCompare }: EmployersRowProps) {
     <Button size="small" icon={RotateCcw} onClick={() => void again()}>
       {t("findJobs.tryAgain")}
     </Button>
-  ) : waitingJobs(followed) === 0 ? undefined : (
+  ) : (waitingJobs(followed) ?? 0) === 0 ? undefined : (
     <Button size="small" icon={Scale} aria-haspopup="dialog" onClick={onCompare}>
       {t("findFollowed.press")}
     </Button>
@@ -250,16 +251,23 @@ function EmployersRow({ followed, again, onCompare }: EmployersRowProps) {
 function useListPage() {
   const address = use(PageAddressContext);
   const [failed, setFailed] = useState(false);
+  const [moves] = useState(latestMoves);
+  // They can be back on this page by the time a page opens that they left waiting.
+  useEffect(() => () => moves.shown(), [moves]);
   const open = (search: string) => {
     setFailed(false);
+    const leads = moves.begin();
+    const from = address.current();
     const opens = async () => {
       const opened = await window.applycalm.openLookJob({ search, job: null, place: null });
+      // They went on to another page meanwhile, or opened another list.
+      if (!leads() || address.current() !== from) return;
       if (opened) address.go(lookHash(search));
       setFailed(!opened);
     };
     opens().catch((error: unknown) => {
       window.reportError(error);
-      setFailed(true);
+      if (leads()) setFailed(true);
     });
   };
   return { failed, open };
@@ -269,15 +277,12 @@ export function SavedLooks({ settings }: { readonly settings: Settings }) {
   const { t } = useTranslation();
   const { now, again } = useLooks();
   const { failed, open } = useListPage();
-  const { searches } = useFrameData();
   const employers = useFollowed();
   const [compares, setCompares] = useState<{ readonly list?: TheirList }>();
   // The question of its folder's menu in the sidebar.
   const { ask, dialog } = useSearchActions(settings);
-  const remove = (id: string, anchor: HTMLElement) => {
-    const search = searches?.find((one) => one.id === id);
-    if (search !== undefined) ask({ kind: "remove", search, anchor });
-  };
+  const remove = ({ id, name, jobs }: ListedLook, anchor: HTMLElement) =>
+    ask({ kind: "remove", search: { id, name, jobs }, anchor });
   const looks = now !== undefined && "value" in now ? now.value : [];
   return (
     <section aria-labelledby="find-searches" className="flex flex-col gap-3">

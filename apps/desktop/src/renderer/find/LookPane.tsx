@@ -239,10 +239,11 @@ function focusRow(list: HTMLElement, id: string) {
  * line goes at its press, so the keys go to the job that came back, or to the list.
  */
 function useNo({ jobs }: Look, actions: LookActions, list: RefObject<HTMLElement | null>) {
-  const [last, setLast] = useState<string>();
+  const [last, setLast] = useState<{ readonly id: string; readonly shown: boolean }>();
   const undone = useRef<string>(undefined);
   const sayNo: RowActions["sayNo"] = (job, no) => {
-    setLast(no ? job : undefined);
+    // Its line stays with the Undo until the job is back, as the save can fail.
+    setLast((was) => (no ? { id: job, shown: false } : was?.id === job ? was : undefined));
     undone.current = no ? undefined : job;
     actions.sayNo(job, no);
   };
@@ -252,8 +253,10 @@ function useNo({ jobs }: Look, actions: LookActions, list: RefObject<HTMLElement
     undone.current = undefined;
     focusRow(list.current, back.id);
   }, [jobs, list]);
-  // Once it was taken back, there is nothing to say of it.
-  const job = jobs.find(({ id, no }) => no && id === last);
+  const job = jobs.find(({ id, no }) => no && id === last?.id);
+  // Once it was taken back, here or on the phone, there is nothing to say of it.
+  if (last !== undefined && last.shown !== (job !== undefined))
+    setLast(last.shown ? undefined : { ...last, shown: true });
   const says =
     job === undefined ? null : (
       <JustRefused
@@ -262,6 +265,7 @@ function useNo({ jobs }: Look, actions: LookActions, list: RefObject<HTMLElement
         onUndo={() => sayNo(job.id, false)}
         onDismiss={() => {
           setLast(undefined);
+          undone.current = undefined;
           list.current?.focus({ preventScroll: true });
         }}
       />

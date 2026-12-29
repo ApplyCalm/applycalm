@@ -62,7 +62,8 @@ export function FollowedWait({ look }: { readonly look: Look }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const question = use(FollowedAskContext);
-  const waiting = waitingJobs(useFollowed().followed);
+  const waiting = waitingJobs(useFollowed().followed) ?? 0;
+  const opens = use(FindHereContext)?.pressing === true;
   if (question === undefined || waiting === 0 || lookWorks(look)) return null;
   return (
     <div data-part="followed-wait" className="flex items-start justify-between gap-3">
@@ -70,7 +71,14 @@ export function FollowedWait({ look }: { readonly look: Look }) {
       <p role="status" className="min-w-0 py-1.5 text-small wrap-anywhere">
         {t("findFollowed.wait", { count: waiting, n: count(waiting, locale) })}
       </p>
-      <Button size="small" icon={Scale} aria-haspopup="dialog" onClick={question.open}>
+      <Button
+        size="small"
+        icon={Scale}
+        aria-haspopup="dialog"
+        title={opens ? t("findPages.waitsOpening") : undefined}
+        disabled={opens}
+        onClick={question.open}
+      >
         {t("findFollowed.press")}
       </Button>
     </div>

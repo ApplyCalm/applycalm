@@ -2045,6 +2045,7 @@
       "tickGone_other": "{{n}} you ticked were left out",
       "addFilter": "Add “{{what}}”",
       "addFilterWhy": "The AI compares every job in this list again.",
+      "addFilterLong": "Keep it to {{max}} characters to add it.",
       "goesOn": "You can leave this page. ApplyCalm goes on by itself and tells you when it ends."
     },
     "state": {

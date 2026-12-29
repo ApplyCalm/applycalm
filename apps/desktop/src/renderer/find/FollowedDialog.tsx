@@ -14,7 +14,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { lookHash } from "./find-route.ts";
-import { isTicked, type TheirList, waitingJobs } from "./followed-ask.ts";
+import { isTicked, manyToCompare, type TheirList, waitingOf } from "./followed-ask.ts";
 import { recipientOf } from "./recipient.ts";
 import { Turning } from "./Turning.tsx";
 import { type CompareTrouble, useCompare } from "./use-compare.ts";
@@ -156,7 +156,7 @@ interface AsksProps extends Pick<FollowedDialogProps, "agent"> {
 function Asks({ employers, ticked, pages, agent, children }: AsksProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  if (waitingJobs({ employers }) === 0) return <NothingWaits employers={employers} />;
+  if (waitingOf(employers) === 0) return <NothingWaits employers={employers} />;
   return (
     <>
       {children}
@@ -251,8 +251,8 @@ export function FollowedDialog({ list, agent, named, onClose }: FollowedDialogPr
   const employers = isRead ? followed.employers : [];
   const waits = employers.filter(({ waiting }) => waiting > 0);
   const chosen = waits.filter(({ id }) => isTicked(id, picks, named));
-  const ticked = waitingJobs({ employers: chosen });
-  const many = waits.length === 0 ? undefined : Math.min(ticked, JOBS_MAX);
+  const ticked = waitingOf(chosen);
+  const many = manyToCompare(followed, ticked, pages);
   return (
     <Dialog
       open

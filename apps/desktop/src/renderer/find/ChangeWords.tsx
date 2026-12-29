@@ -1,7 +1,7 @@
 // The words of a search in a field, to change them and search the web again.
 import { Button, FOCUS, inputDirection } from "@applycalm/ui";
 import { Search } from "lucide-react";
-import { useId, useState } from "react";
+import { use, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Look, WISH_MAX } from "../../shared/find-jobs.ts";
 import type { Settings } from "../../shared/settings.ts";
@@ -9,6 +9,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { linesOf, wishesIn } from "./changed-words.ts";
 import { searchesWeb } from "./can-search.ts";
+import { FindHereContext } from "./find-here.ts";
 import { SearchNote } from "./SearchNote.tsx";
 import type { WebSearch } from "./use-web-search.ts";
 
@@ -20,6 +21,24 @@ interface ChangeWordsProps {
   /** Which AI gets the words. */
   readonly settings: Settings;
   readonly onClose: () => void;
+}
+
+/** Off with the reason while a listed page opens, as one press is at work at a time. */
+function SendWords({ first, ready }: { readonly first: boolean; readonly ready: boolean }) {
+  const { t } = useTranslation();
+  const opens = use(FindHereContext)?.pressing === true;
+  return (
+    <Button
+      type="submit"
+      kind="main"
+      size="small"
+      icon={Search}
+      title={opens ? t("findPages.waitsOpening") : undefined}
+      disabled={!ready || opens}
+    >
+      {first ? t("findAgain.web") : t("findPages.again")}
+    </Button>
+  );
 }
 
 export function ChangeWords({ look, web, settings, onClose }: ChangeWordsProps) {
@@ -67,9 +86,7 @@ export function ChangeWords({ look, web, settings, onClose }: ChangeWordsProps) 
         {trouble}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" kind="main" size="small" icon={Search} disabled={!ready}>
-          {look.wishes.length === 0 ? t("findAgain.web") : t("findPages.again")}
-        </Button>
+        <SendWords first={look.wishes.length === 0} ready={ready} />
         <Button size="small" onClick={onClose}>
           {t("findJobs.start.cancel")}
         </Button>
