@@ -281,16 +281,18 @@ export const latestEmailDraft = (application: number) =>
     return { to: found.to, subject: found.subject, body: found.body, file: found.file };
   });
 
-/** Built `mailto:` URL and whether the body had to be omitted to stay under OS URL length limits. */
+/** Built `mailto:` URL and what had to be omitted to stay under OS URL length limits. */
 export interface MailtoLink {
   readonly url: string;
   readonly bodyOmitted: boolean;
+  /** The subject alone was too long too. */
+  readonly subjectOmitted?: true;
 }
 
 /**
  * Builds a strictly validated RFC 6068 `mailto:` URL from a saved email draft (leaving `@`
- * unencoded). If the encoded URL exceeds `MAILTO_MAX_LENGTH`, omits the body so the mail app
- * still opens cleanly and the caller can copy the body to the clipboard.
+ * unencoded). If the encoded URL exceeds `MAILTO_MAX_LENGTH`, omits the body, and a subject that is
+ * too long by itself, so the mail app still opens and the caller can copy them to the clipboard.
  */
 export function mailtoUrl(draft: EmailDraftInput): MailtoLink {
   const to = draft.to.trim();
@@ -301,8 +303,6 @@ export function mailtoUrl(draft: EmailDraftInput): MailtoLink {
   const base = `mailto:${to}?subject=${encodeURIComponent(draft.subject)}`;
   const full = `${base}&body=${encodeURIComponent(draft.body)}`;
   if (full.length <= MAILTO_MAX_LENGTH) return { url: full, bodyOmitted: false };
-  return {
-    url: base.length <= MAILTO_MAX_LENGTH ? base : `mailto:${to}`,
-    bodyOmitted: true,
-  };
+  if (base.length <= MAILTO_MAX_LENGTH) return { url: base, bodyOmitted: true };
+  return { url: `mailto:${to}`, bodyOmitted: true, subjectOmitted: true };
 }

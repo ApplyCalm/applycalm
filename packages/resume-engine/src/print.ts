@@ -67,7 +67,7 @@ function fontFace(font: FontFile): string {
   return `@font-face { font-family: "${text(font.family)}"; font-weight: ${font.weight}; src: url("${font.source}") format("woff2");${rangeOf(font)} }`;
 }
 
-const strong = /[A-Za-z\u00C0-\u024F]|([\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF])/;
+const strong = /[A-Za-z\u00C0-\u024F]|((?=\p{L})[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF])/u;
 
 /** The direction of a line's first letter, or left to right for one with none, such as a phone. */
 export const directionOf = (line: string): "ltr" | "rtl" =>

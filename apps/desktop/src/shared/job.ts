@@ -16,6 +16,7 @@ import { FormEventSchema, readyFormFields } from "./sent-form.ts";
 import { leftFields, RunEndSchema } from "./run-end.ts";
 import { clearFields, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { LookedAtSchema } from "./looked-at.ts";
+import { OpenEmailResultSchema } from "./open-email.ts";
 import { SENT_MAX } from "./sent-job.ts";
 import { AgentSchema, CliModelId, CliProviderSchema, OpenCodeModelId } from "./settings.ts";
 import { TailoredCvSchema } from "./tailored-cv.ts";
@@ -192,10 +193,6 @@ export const SaveTabJobResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("none") }),
 ]);
 export type SaveTabJobResult = typeof SaveTabJobResultSchema.Type;
-
-/** Result of opening a drafted email in the user's mail app. */
-export const OpenEmailResultSchema = Schema.Struct({ bodyCopied: Schema.Boolean });
-export type OpenEmailResult = typeof OpenEmailResultSchema.Type;
 
 const cites = { cites: Schema.Array(Schema.Int) };
 /** A change to the chosen CV that a tailoring turn kept, as core keeps it. */

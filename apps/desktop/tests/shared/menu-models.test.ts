@@ -5,6 +5,7 @@ import {
   moved,
   withMenuModels,
   withModel,
+  withMove,
 } from "../../src/shared/menu-models.ts";
 import { parseSettings } from "../../src/shared/settings.ts";
 
@@ -65,6 +66,37 @@ describe("a change of the agent menu's list", () => {
     const all = { ...none, hidden: ["a", "b"] };
     expect(withModel(all, ["a", "b"], { id: "b", shown: true }).hidden).toEqual([]);
   });
+});
+
+describe("a full or partly listed agent menu", () => {
+  test("a model the provider does not list now keeps its place among the others", () => {
+    const entry = { source: "pi", hidden: [], order: ["a", "b", "c", "d"] } as const;
+    const move = (id: string, step: 1 | -1) => withMove(entry, ["a", "c", "d"], { id, step }).order;
+    expect(move("d", -1)).toEqual(["a", "b", "d", "c"]);
+    expect(move("a", 1)).toEqual(["c", "b", "a", "d"]);
+    expect(withMove(entry, ["a", "c", "d", "new"], { id: "new", step: -1 }).order).toEqual([
+      "a",
+      "b",
+      "c",
+      "new",
+      "d",
+    ]);
+  });
+
+  test("a change of a long list can be saved, and forgets no choice", () => {
+    const base = { language: "en", appearance: "light" };
+    const before = Array.from({ length: 501 }, (_, at) => `m${String(at)}`);
+    const listed = ["fresh", ...before.slice(1), "last"];
+    const full = { source: "pi", hidden: before, order: before } as const;
+    const next = withMove(full, listed, { id: "m3", step: 1 });
+    expect(next.order).toHaveLength(503);
+    expect(next.order[0]).toBe("m0");
+    const hides = withModel(full, listed, { id: "fresh", shown: false });
+    // The one the provider does not list now stays hidden for when it comes back.
+    expect(hides.hidden).toEqual([...before, "fresh"]);
+    for (const menuModels of [[next], [hides]])
+      expect(() => parseSettings({ ...base, menuModels })).not.toThrow();
+  });
 
   test("the settings refuse a provider or a model id the menu cannot have", () => {
     const base = { language: "en", appearance: "light" };
@@ -73,7 +105,7 @@ describe("a change of the agent menu's list", () => {
       { ...pi, source: "other" },
       { ...pi, hidden: ["two\nlines"] },
       { ...pi, hidden: [""] },
-      { ...pi, order: Array.from({ length: 501 }, (_, at) => `m${String(at)}`) },
+      { ...pi, order: Array.from({ length: 5_001 }, (_, at) => `m${String(at)}`) },
     ])
       expect(() => parseSettings({ ...base, menuModels: [wrong] })).toThrow();
   });

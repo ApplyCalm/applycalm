@@ -182,6 +182,16 @@ void test("an English line under a job keeps its marker on an Arabic CV's side, 
   assert.doesNotMatch(paragraph, /<w:jc|<w:rtl/);
 });
 
+void test("the digits of an Arabic line after a Latin name run with the line, and a phone's do not", () => {
+  const summary = "استخدمت Excel ٢٠٢٠–٢٠٢٤.";
+  const cv = { ...ARABIC, summary, contact: ["٠١٠٠ ١٢٣ ٤٥٦٧"] };
+  const runs = partOf(cvDocx(cv), "word/document.xml").split("<w:r>");
+  const runOf = (text: string) => runs.find((run) => run.includes(`>${text}</w:t>`)) ?? "";
+  assert.match(runOf(" ٢٠٢٠–٢٠٢٤."), /<w:rtl\/>/);
+  assert.notEqual(runOf("٠١٠٠ ١٢٣ ٤٥٦٧"), "");
+  assert.doesNotMatch(runOf("٠١٠٠ ١٢٣ ٤٥٦٧"), /<w:rtl\/>/);
+});
+
 void test("a tab parts each piece of a line, so an Arabic line keeps its phone and email apart", () => {
   const document = partOf(cvDocx(ARABIC), "word/document.xml");
   const pieces = ARABIC.contact.length - 1 + ARABIC.skills.length - 1 + 2;

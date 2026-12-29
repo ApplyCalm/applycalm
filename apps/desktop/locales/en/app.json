@@ -1883,6 +1883,7 @@
     "subject": "Subject",
     "attachNote": "Attach your CV",
     "openMail": "Open in mail app",
+    "allCopied": "The subject and the message text were copied to your clipboard. Paste them into the email, and move the first line to the subject before sending.",
     "bodyCopied": "The message text was copied to your clipboard. Paste it into the email before sending.",
     "openFailed": "Could not open your mail app for this draft.",
     "earlier": "This email was written for an earlier CV, so it can’t be opened in your mail app. A new one is written once you approve the CV you have now."
