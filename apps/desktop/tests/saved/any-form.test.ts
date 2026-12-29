@@ -220,6 +220,15 @@ void test("boxes that each agree to something are questions of their own", () =>
   assert.deepEqual(boxes(...korean), korean);
   assert.deepEqual(boxes("I agree to the terms", "I consent to a call").length, 2);
   assert.deepEqual(boxes("Mornings", "Evenings").length, 1);
+  assert.deepEqual(boxes("اوافق على الشروط", "موافق على مكالمة").length, 2);
+});
+
+void test("a box that agrees beside one that does not is one question", () => {
+  assert.deepEqual(boxes("I agree", "I do not agree").length, 1);
+  assert.deepEqual(boxes("I don't consent", "I consent").length, 1);
+  assert.deepEqual(boxes("أوافق", "لا أوافق").length, 1);
+  assert.deepEqual(boxes("موافق", "غير موافق").length, 1);
+  assert.deepEqual(boxes("동의합니다", "동의하지 않습니다").length, 1);
 });
 
 void test("a page that requires only what it marks leaves the rest to choice", () => {
