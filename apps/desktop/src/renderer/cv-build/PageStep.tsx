@@ -133,10 +133,13 @@ function useReading({ state, steps }: Pick<PageStepProps, "state" | "steps">, pa
 function Parts({
   parts,
   again,
+  busy,
   drop,
 }: {
   readonly parts: readonly PagePart[];
   readonly again: string | undefined;
+  /** Another step is under way, which a press would be lost in. */
+  readonly busy: boolean;
   readonly drop: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -167,6 +170,7 @@ function Parts({
               <IconButton
                 icon={X}
                 name={t("cvBuild.page.drop", { title: name })}
+                disabled={busy}
                 onClick={() => drop(id)}
               />
             </li>
@@ -217,6 +221,7 @@ function SendParts({ state, parts, steps, again }: SendPartsProps) {
       <Parts
         parts={parts}
         again={again}
+        busy={steps.busy}
         drop={(id) => void steps.run(() => window.applycalm.dropCvPage(id))}
       />
       <p className="text-small text-pretty text-ink-muted">{t("cvBuild.page.more")}</p>

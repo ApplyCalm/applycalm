@@ -7,8 +7,9 @@ import type { ImportFor, ImportState } from "../../shared/import-state.ts";
 import type { Agent } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
 import { type SettingsState, showsAnew } from "../use-settings.ts";
+import { takeAskForFiles } from "./ask-files.ts";
 import { droppedFile } from "./live.ts";
-import { type Failed, type Read, savedHere, shownView } from "./shown-view.ts";
+import { type Failed, type Read, savedHere, shownView, stillFailed } from "./shown-view.ts";
 import type { ImportActions, ImportView } from "./view.ts";
 
 // The IPC call takes at most this many dropped files at once (DroppedFilesSchema).
@@ -38,6 +39,21 @@ function useAttempt() {
       .finally(() => {
         busy.current = false;
       });
+  };
+}
+
+/** Runs each drop after the one before it, as a drop has no button that could wait. */
+function useQueue() {
+  const last = useRef(Promise.resolve());
+  return (work: () => Promise<unknown>, failed: () => void): void => {
+    last.current = last.current.then(work).then(
+      () => undefined,
+      (error: unknown) => {
+        // The page says the step failed. The cause goes to the console.
+        console.error(error);
+        failed();
+      },
+    );
   };
 }
 
@@ -108,21 +124,22 @@ async function findWith(to: Agent, state: SettingsState): Promise<void> {
 /** The steps the page has under way or that failed on their way, and how each kind of step runs. */
 function useSteps() {
   const [failed, setFailed] = useState<Failed>();
-  const [adding, setAdding] = useState(false);
+  /** How many drops are still to be read, the one at work among them. */
+  const [drops, setDrops] = useState(0);
   // A run that fails at once still shows that it ran, whenever the main process's word comes.
   const [finding, setFinding] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [saving, setSaving] = useState(false);
   const stepFailed = () => setFailed("step");
   // Files on their way never swallow a press of Read my CVs, nor a run a new file.
-  const [attempt, attemptFiles] = [useAttempt(), useAttempt()];
-  /** What the last step came to goes as the next one starts. */
+  const [attempt, attemptFiles, queue] = [useAttempt(), useAttempt(), useQueue()];
+  /** What the last step came to goes as the next one starts, unless the page still hides it. */
   const begin = () => {
-    setFailed(undefined);
+    setFailed((now) => stillFailed(now, drops));
     setStopped(false);
   };
   return {
-    underWay: { failed, adding, finding, stopped, saving },
+    underWay: { failed, adding: drops > 0, finding, stopped, saving },
     begin,
     run: (find: () => Promise<unknown>) => {
       begin();
@@ -134,7 +151,8 @@ function useSteps() {
     },
     drop: (work: () => Promise<unknown>) => {
       begin();
-      attemptFiles(() => during(setAdding, work), stepFailed);
+      setDrops((many) => many + 1);
+      queue(() => work().finally(() => setDrops((many) => many - 1)), stepFailed);
     },
     /** Goes past a step at work, as Stop does past the run it ends. */
     tell: (work: Promise<unknown>) => {
@@ -172,6 +190,18 @@ export function useImport({ from, state: settings, saved }: ImportOf): {
   const state = kept !== undefined && "state" in kept ? kept.state : undefined;
   useSaved(state, saved);
   const review = state?.phase.kind === "review" ? state.phase.id : undefined;
+  const { choose } = steps;
+  // Taken as the page opens, so a page that closes before its import is read leaves no window due.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (takeAskForFiles()) asked.current = true;
+  }, []);
+  useEffect(() => {
+    if (kept === undefined || !asked.current) return;
+    asked.current = false;
+    // An import that could not be read shows no files, so no window opens over it.
+    if ("state" in kept) choose(() => window.applycalm.chooseCvFiles());
+  }, [kept, choose]);
 
   const actions: ImportActions = {
     choose: () => steps.choose(() => window.applycalm.chooseCvFiles()),

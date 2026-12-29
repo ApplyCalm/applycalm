@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { savedHere, shownView } from "../../../src/renderer/cv-import/shown-view.ts";
+import { savedHere, shownView, stillFailed } from "../../../src/renderer/cv-import/shown-view.ts";
 import type { ImportState } from "../../../src/shared/import-state.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -108,6 +108,13 @@ void test("files the page still reads count as being opened", () => {
   assert.equal(adding?.step === "ready" && adding.opening, true);
 });
 
+void test("a drop that failed says so once the drops after it are read", () => {
+  const failed = { ...IDLE, failed: "step" } as const;
+  const adding = shownView({ state: FILES }, { ...failed, adding: true });
+  assert.equal(adding?.step === "ready" && adding.opening, true);
+  assert.equal(shownView({ state: FILES }, failed)?.step, "failed");
+});
+
 void test("a Save leads on the page that saw its review, or that was read as it ran, and no other", () => {
   const result = { kind: "saved", cvs: [1], leftOut: [] } as const;
   const saved = { review: 4, during: false, result };
@@ -117,4 +124,9 @@ void test("a Save leads on the page that saw its review, or that was read as it 
   assert.equal(savedHere({ ...FILES, saved }, 3), undefined);
   const during = { ...saved, during: true };
   assert.equal(savedHere({ ...FILES, saved: during }, undefined), during);
+});
+
+void test("a drop that failed is still told of when another is dropped before the queue ends", () => {
+  assert.equal(stillFailed("step", 1), "step");
+  assert.equal(stillFailed("step", 0), undefined);
 });

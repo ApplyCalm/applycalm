@@ -260,9 +260,10 @@ function Groups({ title, groups, ...rest }: GroupsProps) {
   if (groups.length === 0) return null;
   return (
     <Section title={title}>
-      {groups.map((group) => (
+      {groups.map((group, at) => (
         <FoundJobEntries
-          key={`${group.org} ${group.role} ${group.from} ${group.to}`}
+          // Two jobs of a file may both have no entries, so the place tells them apart.
+          key={[at, ...group.entries.map(({ id }) => id)].join(" ")}
           group={group}
           {...rest}
         />
