@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { elementsOf } from "../src/elements.ts";
+import { isPersonsField } from "../src/guard/odd.ts";
 
 const besideOf = (lines: readonly string[], ref: string) =>
   elementsOf(lines.join("\n")).get(ref)?.beside;
@@ -362,4 +363,36 @@ void test("a button that opens a list carries the words beside it, up to the lis
   // A button that opens none asks nothing.
   assert.equal(besideButton(tree, "e8", lists), undefined);
   assert.equal(besideOf(tree, "e3"), undefined);
+});
+
+/** The words inside the element e1 of a read of `lines`, and whether only the person fills it. */
+const inside = (...lines: readonly string[]) => {
+  const seen = elementsOf(lines.join("\n")).get("e1");
+  return { inside: seen?.inside, theirs: seen !== undefined && isPersonsField(seen) };
+};
+
+void test("a list with no name keeps the words inside it, and is the person's by them", () => {
+  const list = "- combobox [ref=e1]:";
+  assert.deepEqual(inside(list, '  - textbox "Open application" [ref=e2]', "- button [ref=e3]"), {
+    inside: ["Open application"],
+    theirs: false,
+  });
+  assert.deepEqual(inside("- combobox [ref=e1]: سنة الميلاد"), {
+    inside: ["سنة الميلاد"],
+    theirs: true,
+  });
+  const born = ['  - generic [ref=e2]: "Date of birth"', "  - listbox [ref=e3]:"];
+  assert.deepEqual(inside(list, ...born, '    - option "1990" [ref=e4]'), {
+    inside: ["Date of birth"],
+    theirs: true,
+  });
+  // The read shows no words of a text box a page draws.
+  assert.deepEqual(inside(list, "  - textbox [ref=e2]"), { inside: [], theirs: false });
+  const arrow = ["  - textbox [ref=e2]", "  - generic [ref=e3]: ▾"];
+  assert.deepEqual(inside(list, ...arrow), { inside: [], theirs: false });
+  assert.deepEqual(inside("- combobox [ref=e1]"), { inside: undefined, theirs: false });
+  assert.deepEqual(inside('- combobox "Trade" [ref=e1]:', "  - text: Oak"), {
+    inside: undefined,
+    theirs: false,
+  });
 });

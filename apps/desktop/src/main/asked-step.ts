@@ -46,8 +46,10 @@ function valueOf(step: Step, { option }: ActAt): string | undefined {
 
 /** `step` on the element of `at`, by the names the page gives it. */
 export function askedStep(step: Step, at: ActAt): AskStep {
-  const { name, placeholder = "", groups = [], beside = "" } = at.control;
-  const field = [name, placeholder].find((words) => words.trim() !== "");
+  const { name, placeholder = "", groups = [], beside = "", inside = [] } = at.control;
+  // Beside a question, the words inside a list may be the answer it shows.
+  const own = beside.trim() === "" ? inside.join(" ") : "";
+  const field = [name, placeholder, own].find((words) => words.trim() !== "");
   const value = valueOf(step, at);
   const around = [...groups, beside].filter((words) => words.trim() !== "" && words !== field);
   return {

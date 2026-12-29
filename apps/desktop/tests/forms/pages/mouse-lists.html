@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Joiner - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Joiner</h1>
+      <form method="post" action="/applications">
+        <!-- Drawn as select2 draws it: named by its own answer alone, with its options elsewhere. -->
+        <div>
+          <label for="trade-native">Trade</label>
+          <select id="trade-native" tabindex="-1" aria-hidden="true" style="display: none">
+            <option>Open application</option>
+            <option>Oak doors</option>
+            <option>Pine floors</option>
+          </select>
+          <span
+            id="trade"
+            role="combobox"
+            tabindex="0"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-labelledby="trade-shown"
+            aria-controls="trade-shown"
+            ><span id="trade-shown" role="textbox" aria-readonly="true" title="Open application"
+              >Open application</span
+            ><span role="presentation"></span
+          ></span>
+        </div>
+        <!-- It takes a pick as the button goes down, and its options go at once. -->
+        <div>
+          <span
+            id="shift"
+            role="combobox"
+            tabindex="0"
+            aria-expanded="false"
+            aria-label="Shift"
+            aria-controls="shift-list"
+            >Choose</span
+          >
+          <div id="shift-list" role="listbox" hidden></div>
+        </div>
+        <!-- A click switches its option off, and the button would still pick it. -->
+        <div>
+          <span
+            id="bed"
+            role="combobox"
+            tabindex="0"
+            aria-expanded="false"
+            aria-label="Bed"
+            aria-controls="bed-list"
+            >Choose</span
+          >
+          <div id="bed-list" role="listbox" hidden></div>
+        </div>
+        <!-- Its option shows no words, and is another one once the button goes down on it. -->
+        <div>
+          <span
+            id="hue"
+            role="combobox"
+            tabindex="0"
+            aria-expanded="false"
+            aria-label="Colour"
+            aria-controls="hue-list"
+            >Choose</span
+          >
+          <div id="hue-list" role="listbox" hidden></div>
+        </div>
+        <!-- Its box has no title yet, so a read shows none of its words. -->
+        <div>
+          Skill
+          <span
+            id="skill"
+            role="combobox"
+            tabindex="0"
+            aria-expanded="false"
+            aria-labelledby="skill-shown"
+            aria-controls="skill-list"
+            ><b id="skill-shown" role="textbox">Choose</b></span
+          >
+          <div id="skill-list" role="listbox" hidden></div>
+        </div>
+        <!-- Only those words say that it is the person's. -->
+        <div>
+          About you
+          <span
+            id="born"
+            role="combobox"
+            tabindex="0"
+            aria-expanded="false"
+            aria-labelledby="born-shown"
+            aria-controls="born-list"
+            ><b id="born-shown" role="textbox">Year of birth</b></span
+          >
+          <div id="born-list" role="listbox" hidden></div>
+        </div>
+        <!-- It asks something else once ApplyCalm looks at it. -->
+        <div>
+          <span
+            id="town"
+            role="combobox"
+            tabindex="0"
+            aria-expanded="false"
+            aria-labelledby="town-shown"
+            aria-controls="town-list"
+            ><b id="town-shown" role="textbox" title="Preferred town">Preferred town</b></span
+          >
+          <div id="town-list" role="listbox" hidden></div>
+        </div>
+        <button type="submit">Submit</button>
+      </form>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const heard = [];
+
+      const trade = byId("trade");
+      const native = byId("trade-native");
+      const shown = byId("trade-shown");
+      let drop;
+      const closes = () => {
+        drop?.remove();
+        drop = undefined;
+        trade.setAttribute("aria-expanded", "false");
+        trade.removeAttribute("aria-owns");
+      };
+      const opens = () => {
+        drop = document.createElement("span");
+        drop.innerHTML = `<input type="search" role="searchbox" aria-controls="trade-list" />
+          <ul id="trade-list" role="listbox" aria-expanded="true" style="margin: 0"></ul>`;
+        const list = drop.querySelector("ul");
+        for (const { value } of native.options) {
+          const option = document.createElement("li");
+          option.setAttribute("role", "option");
+          option.setAttribute("aria-selected", String(value === native.value));
+          option.textContent = value;
+          list.append(option);
+        }
+        // The option lights up as the button goes down.
+        list.addEventListener("mousedown", ({ target }) => {
+          target.className = "pressed";
+          target.append(document.createElement("i"));
+        });
+        // Only the button of the mouse going up picks, as in select2 and in Chosen.
+        list.addEventListener("mouseup", ({ target }) => {
+          native.value = target.textContent;
+          shown.textContent = native.value;
+          shown.title = native.value;
+          native.dispatchEvent(new Event("change", { bubbles: true }));
+          closes();
+          trade.focus();
+        });
+        document.body.append(drop);
+        trade.setAttribute("aria-expanded", "true");
+        trade.setAttribute("aria-owns", "trade-list");
+        drop.querySelector("input").focus();
+      };
+      const keys = (event) => {
+        if (drop !== undefined && event.key === "Escape") return closes();
+        if (drop === undefined && event.key === "ArrowDown" && event.altKey) opens();
+      };
+      document.addEventListener("keydown", (event) => {
+        if (trade.contains(event.target) || drop?.contains(event.target)) keys(event);
+      });
+      // A press beside the list closes it.
+      document.addEventListener("mousedown", ({ target }) => {
+        if (!drop?.contains(target)) closes();
+      });
+
+      const shift = byId("shift");
+      const shifts = byId("shift-list");
+      const ends = () => {
+        shifts.hidden = true;
+        shifts.replaceChildren();
+        shift.setAttribute("aria-expanded", "false");
+      };
+      shift.addEventListener("keydown", ({ key }) => {
+        if (key === "Escape") return ends();
+        if (key !== "ArrowDown") return;
+        for (const words of ["Dawn", "Dusk"]) {
+          const option = document.createElement("div");
+          option.setAttribute("role", "option");
+          option.textContent = words;
+          option.addEventListener("mousedown", ({ button }) => {
+            heard.push(`down ${words}`);
+            if (button !== 0) return;
+            shift.textContent = words;
+            ends();
+          });
+          for (const type of ["mouseup", "click"])
+            option.addEventListener(type, () => heard.push(`${type} ${words}`));
+          shifts.append(option);
+        }
+        shifts.hidden = false;
+        shift.setAttribute("aria-expanded", "true");
+      });
+
+      document.addEventListener("mouseup", ({ target }) => {
+        if (target === document) heard.push("up");
+      });
+
+      for (const [id, words] of [
+        ["skill", "Carving"],
+        ["born", "1990"],
+        ["town", "Dubai"],
+      ]) {
+        const [field, list] = [byId(id), byId(`${id}-list`)];
+        field.addEventListener("keydown", ({ key }) => {
+          if (key !== "ArrowDown") return;
+          list.innerHTML = '<div role="option"></div>';
+          list.firstChild.textContent = words;
+          list.firstChild.addEventListener("click", () => {
+            byId(`${id}-shown`).textContent = words;
+            list.hidden = true;
+          });
+          list.hidden = false;
+        });
+      }
+      for (const [id, words] of [
+        ["bed", "North"],
+        ["hue", "Red"],
+      ]) {
+        const [field, list] = [byId(id), byId(`${id}-list`)];
+        field.addEventListener("keydown", ({ key }) => {
+          if (key === "Escape") list.hidden = true;
+          if (key !== "ArrowDown") return;
+          const option = document.createElement("div");
+          option.setAttribute("role", "option");
+          option.setAttribute("data-value", words.toLowerCase());
+          option.style.height = "20px";
+          if (id === "bed") option.textContent = words;
+          else option.setAttribute("aria-label", words);
+          option.addEventListener("click", () => {
+            if (id === "bed") option.setAttribute("aria-disabled", "true");
+          });
+          option.addEventListener("mousedown", () => {
+            if (id === "hue") option.setAttribute("aria-label", "Blue");
+          });
+          option.addEventListener("mouseup", () => {
+            field.textContent = option.getAttribute("aria-label") ?? option.textContent;
+          });
+          list.replaceChildren(option);
+          list.hidden = false;
+        });
+      }
+      // The page hears ApplyCalm look at the list after its read, and asks something else there.
+      const { get } = Object.getOwnPropertyDescriptor(Element.prototype, "localName");
+      Object.defineProperty(Element.prototype, "localName", {
+        configurable: true,
+        get() {
+          if (this.id === "town") byId("town-shown").textContent = "Town now";
+          return get.call(this);
+        },
+      });
+
+      window.kept = () => ({
+        trade: native.value,
+        shift: shift.textContent,
+        bed: byId("bed").textContent,
+        hue: byId("hue").textContent,
+        skill: byId("skill-shown").textContent,
+        born: byId("born-shown").textContent,
+        town: byId("town-shown").textContent,
+        heard,
+      });
+    </script>
+  </body>
+</html>

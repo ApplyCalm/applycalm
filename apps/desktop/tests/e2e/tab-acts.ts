@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
-import { elementsOf } from "@applycalm/browser-engine/elements";
+import { elementsOf, type Seen } from "@applycalm/browser-engine/elements";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
@@ -12,6 +12,10 @@ import { BrowserWindow } from "electron";
 import { stepsIn } from "./tab-acts-file.ts";
 
 const SIZE = { width: 1000, height: 800 };
+
+/** The name of an element, or for a list with none the words inside it or else beside it. */
+const nameOf = ({ name, inside, beside = "" }: Seen) =>
+  name === "" && inside !== undefined ? (inside[0] ?? beside) : name;
 
 export async function actsOfTab(run: { page: string; result: string }): Promise<void> {
   const folder = dirname(run.result);
@@ -38,7 +42,7 @@ export async function actsOfTab(run: { page: string; result: string }): Promise<
     for (const { role, name, ...act } of steps) {
       const read = await reader.snapshot();
       const found = [...elementsOf("read" in read ? read.read.tree : "")];
-      const ref = found.find(([, seen]) => seen.role === role && seen.name === name)?.[0] ?? "";
+      const ref = found.find(([, seen]) => seen.role === role && nameOf(seen) === name)?.[0] ?? "";
       answers.push(await actTab(reader, scope, { ...act, ref }));
     }
     const kept: unknown = await page.executeJavaScript("window.kept()");

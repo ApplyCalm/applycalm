@@ -21,7 +21,7 @@ import {
 } from "./combobox-kept.ts";
 import { listsFor } from "./combobox-lists.ts";
 import { openByKey } from "./combobox-keys.ts";
-import { dispatchClick } from "./click.ts";
+import { dispatchClick, type Press } from "./click.ts";
 import { giveFocus } from "./focus.ts";
 import { type HeldOn, heldStep, holdOn, stepHeard, untilLeft } from "./held-step.ts";
 import { personsNow } from "./step.ts";
@@ -312,9 +312,9 @@ async function clickOption(
     const offered = [...listed.options, ...state.offered.options];
     if (holdsPick(words, was, heldSince(state, was))) return await skipPick(element, state, words);
     state.stillAtWork();
-    const press = () => target.evaluate(dispatchClick, { picked, boxes });
-    if (!(await heldStep(state.held, press))) return "redrawn";
-    const { kept, now } = await keptPick(element, asked, { ...state, was, offered });
+    const press = (by: Press) => heldStep(state.held, () => target.evaluate(by, { picked, boxes }));
+    if (!(await press(dispatchClick))) return "redrawn";
+    const { kept, now } = await keptPick(element, asked, { ...state, was, offered, press });
     // Before a key that closes the list, as the tab is the person's once the page sent something.
     await stepHeard(state.page, state);
     if (kept) return await endPick(element, state, { asked, was, now, offered });

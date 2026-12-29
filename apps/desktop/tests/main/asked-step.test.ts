@@ -48,6 +48,10 @@ void test("the words around a field stand beside it once, and an unnamed field h
     does: "pressButton",
     about: ["Your city"],
   });
+  const inside = ["Preferred", "town"];
+  assert.equal(askedStep(click, at({ name: "", inside })).field, "Preferred town");
+  // Beside a question they may be the answer the list shows.
+  assert.equal(askedStep(click, at({ name: "", inside, beside: "Town" })).field, undefined);
 });
 
 const named = (option: string) => ({ kind: "select", ref: "e1", option }) as const;

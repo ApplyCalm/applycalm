@@ -384,3 +384,24 @@ void test("a question whose joined words may ask for a private thing, or are of 
   ];
   for (const text of plain) assert.equal(oddToAsk(text), false, text);
 });
+
+/** Whether a list with no name that holds `words` is the person's, with `beside` written beside it. */
+const holding = (beside: string | undefined, ...words: readonly string[]) =>
+  isPersonsField({
+    name: "",
+    role: "combobox",
+    inside: words,
+    ...(beside === undefined ? {} : { beside }),
+  });
+
+void test("the words inside a list count together, and are an answer beside a question", () => {
+  assert.equal(holding(undefined, "Year of", "birth"), true);
+  assert.equal(holding(undefined, "تاريخ", "الميلاد"), true);
+  assert.equal(holding("Birth", "Year"), true);
+  assert.equal(holding("Passport", "Number"), true);
+  assert.equal(holding("About you", "Date of birth"), true);
+  assert.equal(holding("Industry", "Bank"), false);
+  assert.equal(holding("القطاع", "بنك"), false);
+  assert.equal(holding(undefined, "Bank"), true);
+  assert.equal(holding("Trade", "Oak doors"), false);
+});

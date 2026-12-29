@@ -402,7 +402,7 @@ async function actOnElement(
   if (sends !== undefined) return sends;
   // No press can reach a box its page hides or draws over, so the tick goes to the control itself.
   const ticks = checks && (hidden || drawn !== undefined);
-  if ((presses || opens || hidden || ticks) && !(await stillNamed(on.tab, on.act.ref, on.seen)))
+  if ((presses || opens || hidden || ticks) && !(await stillNamed(on, control.inside)))
     return { refused: "unknown_element" };
   const chosen = await chosenIn(element, control, on.act);
   if ("refused" in chosen) return chosen;

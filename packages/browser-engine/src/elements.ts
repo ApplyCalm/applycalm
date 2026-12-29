@@ -9,6 +9,7 @@ import { holdsOdd, isPersonsField } from "./guard/odd.ts";
 import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
 import { rememberingLast } from "./last-few.ts";
 import { partReader } from "./part-kind.ts";
+import { GROUP_ROLES, LIST_ROLES } from "./read-roles.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
@@ -22,6 +23,11 @@ export interface Seen {
   readonly beside?: string;
   /** For a field that names only a part, as "Number": the words over its group that name an ID. */
   readonly under?: string;
+  /**
+   * For a list with no name: the words the read shows inside it, which may be its name, and none
+   * where it shows a text box there without its words, as it does for one a page draws.
+   */
+  readonly inside?: readonly string[];
   /** For a list with no name right after a birth date: the question its first option asks. */
   readonly own?: OwnQuestion;
 }
@@ -121,30 +127,6 @@ function elementOf(line: string): { readonly ref?: string; readonly seen: Seen }
   const seen = { role, name: name.value };
   return ref === undefined ? { seen } : { ref, seen };
 }
-
-// A group the read names, as "Date of birth" over "Day", names the elements under it too: each
-// role a form groups its fields in, named by its author alone. A row, a cell or a list's item takes
-// its name from what it holds, and a landmark, an article or a menu groups a page, so none counts.
-// A line's depth is the spaces before its dash.
-export const GROUP_ROLES: ReadonlySet<string> = new Set([
-  "alertdialog",
-  "combobox",
-  "dialog",
-  "form",
-  "grid",
-  "group",
-  "list",
-  "listbox",
-  "radiogroup",
-  "region",
-  "search",
-  "table",
-  "tabpanel",
-  "treegrid",
-]);
-
-// A list box, a combobox or an option holds the elements the read shows under it, named or not.
-const LIST_ROLES = new Set(["combobox", "listbox", "option"]);
 
 interface OpenGroup {
   readonly depth: number;
@@ -457,6 +439,24 @@ function withUnder(read: Read, found: readonly ElementLine[]): ElementLine[] {
   });
 }
 
+// More parts than a list's field draws are a list's options.
+const MOST_INSIDE = 20;
+
+/** The words inside `element`, a list with no name, but for those of its options. */
+function insideOf({ lines, seenAt }: Read, element: ElementLine): Pick<Seen, "inside"> {
+  if (element.seen.role !== "combobox" || element.seen.name !== "") return {};
+  const words = [wordsIn(lines[element.index] ?? "")];
+  for (let at = element.index + 1; depthOf(lines[at]) > element.depth; at += 1) {
+    const role = seenAt.get(at)?.seen.role ?? "";
+    if (LIST_ROLES.has(role) || words.length > MOST_INSIDE) break;
+    const said = wordsIn(lines[at] ?? "");
+    if (role === "textbox" && said === "") return { inside: [] };
+    words.push(said);
+  }
+  const inside = words.filter((one) => one !== "");
+  return inside.length === 0 ? {} : { inside };
+}
+
 /** `found` with the words beside each field that its own name does not show. */
 function withBeside(
   lines: readonly string[],
@@ -472,7 +472,7 @@ function withBeside(
     const { name, groups = [] } = element.seen;
     const words = said.beside ?? (namelessIn(read, element) ? "" : name);
     asked.set(element.index, { words, groups });
-    return said.beside === undefined ? element : { ...element, seen: { ...element.seen, ...said } };
+    return { ...element, seen: { ...element.seen, ...said, ...insideOf(read, element) } };
   });
   return withUnder(read, shown);
 }

@@ -81,6 +81,7 @@ export const PAGES = {
   "button-lists": { action: "/applications" },
   "redrawn-lists": { action: "/applications" },
   "kept-focus": { action: "/applications" },
+  "mouse-lists": { action: "/applications" },
   "read-only-boxes": { action: "/applications" },
   rewritten: { action: "/applications" },
   "read-only-sends": { action: "/applications" },

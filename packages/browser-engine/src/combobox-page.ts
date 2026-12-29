@@ -229,14 +229,20 @@ export function pickOptionElement(
   // The words count too, as a page can give an option's through a slot or a shadow root.
   const written = () => [call("Element", "outerHTML", element), lists.words(element)].join("\n");
   const first = written();
+  const words = lists.says(element);
+  // A page may light it up as it is pressed, but its words must stay.
+  const stands = () => {
+    const now = matches();
+    return now.length === 1 && now[0] === element && lists.says(element) === words && !state.unread;
+  };
   // A virtual list can reuse the same node for another answer during the hover wait.
   const valid = (current: unknown) => {
     if (!Array.isArray(current) || current.length !== boxes.length) return false;
     if (boxes.some((box, i) => box !== current[i])) return false;
-    const now = matches();
-    return now.length === 1 && now[0] === element && written() === first && !state.unread;
+    return stands() && written() === first && !state.unread;
   };
-  return { element, valid };
+  const page = () => call("Node", "ownerDocument", element);
+  return { element, valid, stands, page };
 }
 
 /**

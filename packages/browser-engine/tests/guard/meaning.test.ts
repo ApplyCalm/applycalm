@@ -232,6 +232,15 @@ void test("English is read by its words' endings, and every word has to be known
   assert.equal(isRead("Work with data"), true);
 });
 
+/** Whether the agent has to say what a list beside "About you" asks that holds `words`. */
+const asksInside = (words: string): boolean =>
+  needsMeaning({ name: "", role: "combobox", beside: "About you", inside: [words] }, undefined);
+
+void test("the words inside a list with no name ask too, also beside words it can read", () => {
+  assert.equal(asksInside("Fæðingarár"), true); // Icelandic, year of birth
+  assert.equal(asksInside("Choose"), false);
+});
+
 /** The CPU milliseconds it takes to read a field that says `name` wherever a field has words. */
 const readMs = (name: string) => {
   const field = { name, role: "textbox", placeholder: name, beside: name, groups: [name] };
