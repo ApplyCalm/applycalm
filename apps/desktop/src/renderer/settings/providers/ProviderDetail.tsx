@@ -29,7 +29,7 @@ import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
-import type { ToolNews } from "./tool-updates.ts";
+import { isUpdating, type ToolNews } from "./tool-updates.ts";
 
 /** Which of the provider's setups the page is of, and what the person can change about its look. */
 export interface SetupPlace {
@@ -181,7 +181,12 @@ function installControl(props: ProviderDetailProps) {
   const missing = provider.state === "missing";
   // No install and no guide would change the saved path, which ApplyCalm keeps using.
   const astray = missing && savedPath(props) !== undefined;
-  const offered = phase === "answered" && !astray && (missing || provider.state === "error");
+  const offered =
+    phase === "answered" &&
+    !astray &&
+    // An installer takes the tool away for a while as it updates it.
+    !isUpdating(props.news) &&
+    (missing || provider.state === "error");
   // A running install keeps its Cancel through a check, whatever the check finds.
   return installing || offered ? (
     <InstallButtons
@@ -223,7 +228,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
           control={installControl(props)}
           part="status"
         />
-        <UpdateRow id={provider.id} version={provider.version} news={props.news} />
+        <UpdateRow key={`${key} update`} id={provider.id} news={props.news} />
         <LookRows place={place} disabled={disabled} />
         <LocationRow provider={provider} follows={setups.of(key).path === undefined}>
           <PathField key={key} {...own} />

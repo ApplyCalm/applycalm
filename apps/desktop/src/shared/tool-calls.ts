@@ -44,6 +44,10 @@ const NewerAnswerSchema = Schema.Union([NewerToolSchema, Schema.Literal("failed"
 export type NewerAnswer = typeof NewerAnswerSchema.Type;
 export const parseNewerAnswer = Schema.decodeUnknownSync(Schema.NullOr(NewerAnswerSchema));
 
+/** The press of Update: the tool, and the newer version its page offers. */
+export const ToolUpdateSchema = ShownToolSchema;
+export type ToolUpdate = typeof ToolUpdateSchema.Type;
+
 /** How an update of a tool ended. */
 const ToolUpdatedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("updated"), version: Schema.String }),
@@ -79,7 +83,7 @@ export interface ToolSetupBridge {
   /** Whether a newer version is out, asked of the registry the tool came from. Null when none is known. */
   readonly newerTool: (shown: ShownTool) => Promise<NewerAnswer | null>;
   /** Runs the command that brings the newest version, which the main process works out itself. */
-  readonly updateTool: (tool: ToolKey) => Promise<ToolUpdated>;
+  readonly updateTool: (update: ToolUpdate) => Promise<ToolUpdated>;
   /** Hears each new line of an update that runs. */
   readonly onToolUpdating: (listener: (updating: ToolUpdating) => void) => () => void;
 }

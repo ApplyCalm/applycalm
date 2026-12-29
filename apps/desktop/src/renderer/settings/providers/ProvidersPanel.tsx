@@ -1,4 +1,4 @@
-import { CircleArrowUp, LoaderCircle, type LucideIcon, Plus, RefreshCw } from "lucide-react";
+import { CircleArrowUp, Clock, LoaderCircle, type LucideIcon, Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -98,6 +98,9 @@ function Row({ row, selected, slow, news }: RowProps) {
           {kind === "updating" ? (
             <Mark icon={LoaderCircle} spins words={t("settings.providers.updating")} />
           ) : null}
+          {kind === "waiting" ? (
+            <Mark icon={Clock} words={t("settings.providers.updateWaits")} />
+          ) : null}
         </span>
       </span>
     </a>
@@ -134,6 +137,7 @@ const NEWS = {
   out: (t: TFunction) => t("settings.providers.updateRow"),
   failed: (t: TFunction) => t("settings.providers.updateFailed"),
   updating: (t: TFunction) => t("settings.providers.updating"),
+  waiting: (t: TFunction) => t("settings.providers.updateWaits"),
   updated: (t: TFunction) => t("settings.providers.updated"),
 };
 

@@ -40,6 +40,9 @@ const INSTALL_SETTINGS = new Set([
   "CURL_HOME",
   "NIX_SSL_CERT_FILE",
   "NODE_EXTRA_CA_CERTS",
+  // Where pnpm and Bun keep what they install for the whole computer.
+  "PNPM_HOME",
+  "BUN_INSTALL",
 ]);
 const WINDOWS_SETTINGS = new Set([
   "OS",
