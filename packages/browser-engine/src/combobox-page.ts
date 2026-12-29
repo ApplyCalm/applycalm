@@ -208,14 +208,19 @@ export function pickOptionElement(
     lists.again();
     return boxes.flatMap((box) => lists.options(box)).filter(lists.visible);
   };
-  const said = (el: unknown) => lists.attribute(el, "aria-label").replace(/\s+/g, " ").trim();
   const matches = () => {
     const options = shown();
-    if (byWords) return options.filter((el) => wanted !== "" && lists.says(el) === wanted);
+    const names = lists.names(options);
+    if (byWords)
+      return options.filter(
+        (el, at) => wanted !== "" && (names[at]?.name || lists.label(el)) === wanted,
+      );
     // The words come before the page's own value, which no one sees and may be another option's words.
-    const texts = options.filter((el) => wanted !== "" && lists.words(el) === wanted);
+    const texts = options.filter((_, at) => wanted !== "" && names[at]?.name === wanted);
     if (texts.length) return texts;
-    const labels = options.filter((el) => wanted !== "" && said(el) === wanted);
+    const whole = options.filter((_, at) => wanted !== "" && names[at]?.whole === wanted);
+    if (whole.length) return whole;
+    const labels = options.filter((el) => wanted !== "" && lists.label(el) === wanted);
     if (labels.length || wanted === "") return labels;
     return options.filter((el) =>
       ["data-value", "value"].some((name) => lists.attribute(el, name) === option),
@@ -229,11 +234,12 @@ export function pickOptionElement(
   // The words count too, as a page can give an option's through a slot or a shadow root.
   const written = () => [call("Element", "outerHTML", element), lists.words(element)].join("\n");
   const first = written();
-  const words = lists.says(element);
+  const holds = () => lists.words(element) || lists.label(element);
+  const words = holds();
   // A page may light it up as it is pressed, but its words must stay.
   const stands = () => {
     const now = matches();
-    return now.length === 1 && now[0] === element && lists.says(element) === words && !state.unread;
+    return now.length === 1 && now[0] === element && holds() === words && !state.unread;
   };
   // A virtual list can reuse the same node for another answer during the hover wait.
   const valid = (current: unknown) => {
@@ -256,13 +262,12 @@ export function readShownOptions(
 ): { options: { element: unknown; words: string }[]; more: boolean } {
   if (!Array.isArray(boxes)) return { options: [], more: false };
   lists.again();
-  const all = boxes
-    .flatMap((box) => lists.options(box))
-    .filter(lists.visible)
-    .flatMap((element) => {
-      const words = lists.says(element);
-      return words === "" ? [] : [{ element, words }];
-    });
+  const shown = boxes.flatMap((box) => lists.options(box)).filter(lists.visible);
+  const names = lists.names(shown);
+  const all = shown.flatMap((element, at) => {
+    const words = names[at]?.name || lists.label(element);
+    return words === "" ? [] : [{ element, words }];
+  });
   if (lists.kit.state.unread) return { options: [], more: false };
   const each = all.filter((one, at) => all.findIndex(({ words }) => words === one.words) === at);
   const options = each.filter(({ words }) => words.length <= 300).slice(0, 50);

@@ -13,8 +13,9 @@ import {
   holdsPick,
   keptPick,
   lostPick,
-  type Read,
+  type Picked,
   sameAnswer,
+  saidOf,
   showsNow,
   tookOut,
   typedStays,
@@ -306,18 +307,18 @@ async function clickOption(
       return { refused: restored ? refused : "field_changed" };
     }
     const listed = await offeredIn(element, state.before, state);
-    const words = await state.before.evaluate(({ lists }, one) => lists.says(one), target);
-    const asked = { before: state.before, boxes, target, words };
+    const asked = { before: state.before, boxes, target, ...(await saidOf(target, state.before)) };
     const was = await answerNow(element, asked);
     const offered = [...listed.options, ...state.offered.options];
-    if (holdsPick(words, was, heldSince(state, was))) return await skipPick(element, state, words);
+    if (holdsPick(asked.words, was, heldSince(state, was)))
+      return await skipPick(element, state, asked.words);
     state.stillAtWork();
     const press = (by: Press) => heldStep(state.held, () => target.evaluate(by, { picked, boxes }));
     if (!(await press(dispatchClick))) return "redrawn";
-    const { kept, now } = await keptPick(element, asked, { ...state, was, offered, press });
+    const { picked: kept, now } = await keptPick(element, asked, { ...state, was, offered, press });
     // Before a key that closes the list, as the tab is the person's once the page sent something.
     await stepHeard(state.page, state);
-    if (kept) return await endPick(element, state, { asked, was, now, offered });
+    if (kept !== undefined) return await endPick(element, state, kept);
     if (personsNow(state)) return { refused: "answer_not_kept" };
     if (tookOut(was, now)) return "taken_out";
     const inner = await openedSince(element, state.before, state, [listed, state.offered]);
@@ -350,13 +351,6 @@ async function skipPick(
     : { refused: "field_changed" };
 }
 
-interface Picked {
-  readonly asked: Read;
-  readonly was: Answer;
-  readonly now: Answer;
-  readonly offered: readonly string[];
-}
-
 /**
  * Closes the list of a pick the field shows, as one with several picks stays open for the next,
  * takes out the words typed to find it, and reads the answer again, which either can clear.
@@ -364,16 +358,16 @@ interface Picked {
 async function endPick(
   element: ElementHandle,
   state: PickState,
-  { asked, was, now, offered }: Picked,
+  { asked, was, now, proof }: Picked,
 ): Promise<ComboboxOutcome> {
   // The page may go to its next step with the pick, and the field with it.
   if (personsNow(state) || !(await isConnected(element))) return { acted: true };
-  const filled = state.filled && typedStays(asked.words, { was, now }, state.option);
+  const filled = state.filled && typedStays(proof.words, { was, now }, state.option);
   if (!(await cleanupCombobox(element, { ...state, filled }))) return { refused: "field_changed" };
   await waitNodeSlice(POLL_MS, state.ended);
   const end = await answerNow(element, asked);
   const shown = filled ? { ...now, value: end.value } : now;
-  return lostPick(asked.words, { was, now: shown, end }, offered)
+  return lostPick(proof.words, { was, now: shown, end }, proof.others)
     ? takeBack(element, state, end)
     : { acted: true };
 }

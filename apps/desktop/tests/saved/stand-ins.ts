@@ -102,6 +102,18 @@ function uploadsFor(fields: readonly string[]) {
 /** The countries BambooHR's page loads as it opens, too late for the copy to hold them. */
 const COUNTRIES = { success: true, data: { "1": "Egypt", "2": "Ireland", "3": "Qatar" } };
 
+const SMART_PLACES = "/oneclick-ui/api/location/autocomplete";
+
+/** The places SmartRecruiters' page is offered for `typed`, in the shape its script reads. */
+const smartPlacesFor = (typed: string) =>
+  citiesFor(typed).map((one) => ({
+    id: `made-up ${labelOf(one)}`,
+    text: labelOf(one),
+    city: one.city,
+    country: one.country,
+    countryCode: one.code,
+  }));
+
 /** The made-up answer to a GET of `address`, or nothing when a copy or a miss answers it. */
 export function standInFor(address: string): unknown {
   const url = new URL(address);
@@ -109,6 +121,8 @@ export function standInFor(address: string): unknown {
     return placesFor(url.searchParams.get("text") ?? "");
   if (url.host === "jobs.lever.co" && url.pathname === "/searchLocations")
     return citiesFor(url.searchParams.get("text") ?? "").map((one) => ({ name: labelOf(one) }));
+  if (url.host === "jobs.smartrecruiters.com" && url.pathname === SMART_PLACES)
+    return smartPlacesFor(url.searchParams.get("q") ?? "");
   if (url.pathname === "/ajax/get_countries") return COUNTRIES;
   if (url.pathname === "/uncacheable_attributes/presigned_fields")
     return uploadsFor(url.searchParams.getAll("fields[]"));

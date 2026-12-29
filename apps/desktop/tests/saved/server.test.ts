@@ -126,6 +126,17 @@ void test("a CV the page stores on a choice counts as stored, not sent, and Leve
   );
   const cities = await ask(served, "jobs.lever.co", "/searchLocations?text=Dublin%2C%20I");
   assert.deepEqual(JSON.parse(cities.body), [{ name: "Dublin, Ireland" }]);
+  const places = "/oneclick-ui/api/location/autocomplete?q=Dublin%2C%20I&dcId=1&language=en";
+  const offered = await ask(served, "jobs.smartrecruiters.com", places);
+  assert.deepEqual(JSON.parse(offered.body), [
+    {
+      id: "made-up Dublin, Ireland",
+      text: "Dublin, Ireland",
+      city: "Dublin",
+      country: "Ireland",
+      countryCode: "ie",
+    },
+  ]);
   await served.close();
 });
 

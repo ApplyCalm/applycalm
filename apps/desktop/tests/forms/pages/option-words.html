@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Beekeeper - Orchard Lane</title>
+    <style>
+      [role="listbox"] {
+        border: 1px solid;
+      }
+      .tip,
+      .mark,
+      .country {
+        display: none;
+      }
+      [role="option"]:hover .hover,
+      .open .tip,
+      [aria-selected="true"] .mark {
+        display: inline;
+      }
+      .unseen {
+        visibility: hidden;
+      }
+      .unseen b {
+        visibility: visible;
+      }
+      .fades {
+        display: block;
+        visibility: hidden;
+      }
+      .fades.shown {
+        visibility: visible;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Beekeeper</h1>
+      <form method="post" action="/applications" id="fields"></form>
+    </main>
+    <script>
+      const kept = {};
+      const form = document.getElementById("fields");
+
+      /**
+       * A list of `options`, each as HTML, which shows `short(option)` once one is picked. One that
+       * `leaves` takes its options off the page then, and one that `lights` marks the option its keys
+       * stand on, which `opens` its tip too.
+       */
+      const list = (id, label, options, how = {}) => {
+        const { several = false, fades = false, leaves = false, lights = false } = how;
+        const { opens = false, closes = false, first = "Choose", short } = how;
+        const field = document.createElement("div");
+        field.innerHTML = `<span id="${id}-name">${label}</span>
+          <div id="${id}" role="combobox" tabindex="0" aria-labelledby="${id}-name"
+            aria-controls="${id}-list" aria-expanded="false"><span class="shows">${first}</span></div>
+          <div id="${id}-list" role="listbox" aria-multiselectable="${several}"></div>`;
+        form.append(field);
+        const [box, drawn] = [`#${id}`, `#${id}-list`].map((one) => field.querySelector(one));
+        const shows = field.querySelector(".shows");
+        const light = (at) => {
+          stand = at;
+          for (const [index, one] of made.entries()) {
+            if (lights) one.setAttribute("aria-selected", String(index === at));
+            if (opens) one.classList.toggle("open", index === at);
+          }
+        };
+        const open = (on) => {
+          if (leaves) drawn.replaceChildren(...(on ? made : []));
+          if (fades) drawn.classList.toggle("shown", on);
+          else drawn.hidden = !on;
+          box.setAttribute("aria-expanded", String(on));
+        };
+        drawn.classList.toggle("fades", fades);
+        const made = [];
+        let stand = -1;
+        const picked = () => [...drawn.querySelectorAll('[aria-selected="true"]')];
+        for (const html of options) {
+          const option = document.createElement("div");
+          option.setAttribute("role", "option");
+          option.setAttribute("aria-selected", "false");
+          option.innerHTML = html;
+          option.dataset.value = `${id}-${made.length}`;
+          option.addEventListener("mouseenter", () => option.classList.add("open"));
+          option.addEventListener("mouseleave", () => option.classList.remove("open"));
+          option.addEventListener("click", () => {
+            const was = option.getAttribute("aria-selected") === "true";
+            if (!several) for (const one of picked()) one.setAttribute("aria-selected", "false");
+            option.setAttribute("aria-selected", String(several ? !was : true));
+            const words = picked().map((one) => one.firstChild.textContent);
+            kept[id] = words;
+            if (closes) option.classList.remove("open");
+            shows.textContent = short ? short(words) : words.join(", ");
+            if (!several) open(false);
+          });
+          made.push(option);
+        }
+        drawn.append(...made);
+        // The list with the lights starts on its last option.
+        if (lights) stand = made.length - 2;
+        open(false);
+        box.addEventListener("click", () => open(true));
+        box.addEventListener("keydown", ({ key }) => {
+          if (key === "ArrowDown") {
+            open(true);
+            light(Math.min(stand + 1, made.length - 1));
+          }
+          if (key === "Escape") open(false);
+        });
+      };
+
+      // A tip that says the words once more opens over an option: by the style sheet, and by a class.
+      const towns = ["Dublin, Ireland", "Dublin, Ohio"];
+      const tip = (words, by) => `<span>${words}</span><span class="tip ${by}">${words}</span>`;
+      list(
+        "hover",
+        "Nearest hive",
+        towns.map((one) => tip(one, "hover")),
+      );
+      list(
+        "class",
+        "Second hive",
+        towns.map((one) => tip(one, "")),
+      );
+      // The list fades out, so its options are laid out and unseen at once, and the field shows a code.
+      list(
+        "fades",
+        "Third hive",
+        towns.map((one) => tip(one, "")),
+        {
+          fades: true,
+          short: () => "Chosen",
+        },
+      );
+      // Codes of two countries, whose names a narrow page hides.
+      list(
+        "code",
+        "Country code",
+        ["Testland", "Otherland"].map(
+          (one) => `<span class="country">${one} </span><span>+1</span>`,
+        ),
+      );
+      // Words seen inside a part that is not.
+      list("place", "Workplace", [
+        `<span>Remote</span><span class="unseen"><b> (Testland only)</b></span>`,
+        `<span>Orchard</span>`,
+      ]);
+      // A tick that shows on a chosen option alone, in a list with several picks.
+      list(
+        "tools",
+        "Tools",
+        ["Smoker", "Veil"].map((one) => `<span>${one}</span><span class="mark"> ✓</span>`),
+        { several: true, short: (words) => `${words.length} chosen` },
+      );
+      // The same codes, in a list that takes its options away with a pick, or that calls the option its
+      // keys stand on chosen, while the field holds the other country's.
+      const codes = ["Testland", "Otherland"].map(
+        (one) => `<span class="country">${one} </span><span>+1</span>`,
+      );
+      list("gone", "Home code", codes, { leaves: true, short: (words) => `${words[0]}+1` });
+      list("held", "Work code", codes, { lights: true, first: "+1", short: () => "+1" });
+      // Two towns of one name, the first with its tip open as its list opens.
+      list(
+        "alike",
+        "Summer hive",
+        ["Ireland", "Ohio"].map(
+          (one) => `<span>Dublin</span><span class="tip"> Dublin, ${one}</span>`,
+        ),
+        { opens: true },
+      );
+      // The tip stands open as the list is first read and closes with a pick, in a list with several.
+      list(
+        "closes",
+        "Other hives",
+        towns.map((one) => tip(one, "")),
+        { several: true, opens: true, closes: true, short: (words) => `${words.length} chosen` },
+      );
+      // Words cut short, whose field shows them whole.
+      const degrees = {
+        "Bachelor of Sci…": "Bachelor of Science",
+        "Bachelor of Mus…": "Bachelor of Music",
+      };
+      list(
+        "degree",
+        "Degree",
+        Object.entries(degrees).map(
+          ([cut, whole]) => `<span>${cut}</span><span class="tip"> ${whole}</span>`,
+        ),
+        { leaves: true, short: ([cut]) => degrees[cut] },
+      );
+      // So many options that reading each twice is too much.
+      list(
+        "many",
+        "Hive number",
+        Array.from({ length: 6000 }, (_, at) => `<span>Hive ${at + 1}</span>`),
+      );
+      window.kept = () => kept;
+    </script>
+  </body>
+</html>

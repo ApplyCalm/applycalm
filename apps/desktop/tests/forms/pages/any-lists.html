@@ -358,11 +358,16 @@
       part("town-words", "<style>span { color: green }</style><span><slot></slot></span>");
       part(
         "town-option",
-        `<div role="option" tabindex="-1"><town-words><slot></slot></town-words></div>`,
-        (root, host) =>
+        `<div role="option" tabindex="-1">
+           <town-words><slot></slot></town-words><div role="tooltip" style="display: none"></div>
+         </div>`,
+        (root, host) => {
+          // A tip that shows on hover alone says a long option's words once more.
+          root.querySelector("[role=tooltip]").textContent = host.textContent;
           root.querySelector("[role=option]").addEventListener("click", () => {
             host.dispatchEvent(new CustomEvent("picked", { bubbles: true, composed: true }));
-          }),
+          });
+        },
       );
       part(
         "town-input",
