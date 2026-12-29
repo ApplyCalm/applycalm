@@ -1,13 +1,14 @@
 // Whether a page says that an application arrived in a language of the tables in arrived-in/, for
 // outcome.ts. arrived.ts reads English and Arabic. A false "applied" is worse than a missed one, so
 // here a whole sentence must be one the table holds, and one that denies it anywhere ends it.
-import { isAsked, quotedOf } from "./arrived.ts";
+import { isAsked, partsOf, quotedOf } from "./arrived.ts";
 import { GERMANIC } from "./arrived-in/germanic.ts";
 import { ENGLISH_ARABIC, goesOnBy, type Leads } from "./arrived-in/goes-on.ts";
 import { JOINED } from "./arrived-in/joined.ts";
 import { OTHERS } from "./arrived-in/others.ts";
 import { ROMANCE } from "./arrived-in/romance.ts";
 import { SLAVIC } from "./arrived-in/slavic.ts";
+import { isStep } from "./arrived-in/steps.ts";
 import type { ArrivedWords } from "./arrived-in/words.ts";
 import { wordsOf } from "./guard/words.ts";
 
@@ -78,6 +79,10 @@ interface Read {
   readonly leads: Leads;
   readonly alone: RegExp;
   readonly denies: RegExp;
+  readonly trouble: RegExp;
+  readonly stillSends: RegExp;
+  readonly mayCome: RegExp;
+  readonly mayEnd: RegExp | undefined;
   readonly not: RegExp | undefined;
   readonly got: RegExp | undefined;
 }
@@ -125,6 +130,10 @@ function readOf(of: ArrivedWords): Read {
     ),
     alone: whole(of.alone),
     denies: words(of.denies),
+    trouble: new RegExp(words(of.trouble), "gu"),
+    stillSends: words(of.stillSends),
+    mayCome: words(of.mayCome),
+    mayEnd: of.mayEnd === undefined ? undefined : new RegExp(`^(?:${lettersOf(of.mayEnd)})`, "u"),
     not: of.not === undefined ? undefined : words(of.not),
     got: of.got === undefined ? undefined : words(of.got),
   };
@@ -138,8 +147,10 @@ const NAMELESS = new RegExp(
 const TABLES: readonly Read[] = Object.values(ARRIVED_IN).map(readOf);
 
 /** `text` as the table `of` reads it. */
-function readBy({ of }: Read, text: string): string {
-  const plain = folded(text);
+const readBy = (table: Read, text: string): string => readPlain(table, folded(text));
+
+/** The same of a text whose letters are `folded` already. */
+function readPlain({ of }: Read, plain: string): string {
   if (of.joined === true) return plain.replaceAll(" ", "");
   return of.cyrillic === true ? inLatin(plain) : plain;
 }
@@ -148,6 +159,8 @@ function readBy({ of }: Read, text: string): string {
 interface Sentence {
   readonly raw: string;
   readonly asks: boolean;
+  /** What stands before it with a colon, as in "Reference: 12/34". */
+  readonly label: string;
 }
 
 // A Greek question ends in a mark that looks like a semicolon, and often is one.
@@ -161,10 +174,15 @@ function sentencesOf(text: string): readonly Sentence[] {
     ),
   ].map(([, raw = "", mark = ""]) => ({
     raw: raw.trim(),
+    labels: /^[:：]$/.test(mark),
     asks: isAsked(mark) || mark.includes("\u037E") || (mark.startsWith(";") && GREEK.test(raw)),
   }));
   const quoted = quotedOf(parts);
-  return parts.map(({ raw, asks }, at) => ({ raw, asks: asks || quoted[at] === true }));
+  return parts.map(({ raw, asks }, at) => {
+    const before = parts[at - 1];
+    const label = before?.labels === true ? before.raw : "";
+    return { raw, asks: asks || quoted[at] === true, label };
+  });
 }
 
 // A name has a capital in each word, in a writing that has them, or is a small word of a family's.
@@ -206,38 +224,45 @@ function saysIt(table: Read, raw: string): boolean {
   });
 }
 
-/** Whether `raw` denies that anything arrived, or names a step of hiring or a list, in `table`. */
-function deniesIt(table: Read, raw: string): boolean {
-  const { of, alone, denies, not, got } = table;
-  const words = readBy(table, raw);
-  return (
-    alone.test(words) ||
-    denies.test(of.joined === true ? joinedOf(raw) : words) ||
-    (not?.test(words) === true && got?.test(words) === true)
-  );
+/** A sentence as every table reads it, its letters `folded` once. */
+interface Told {
+  readonly plain: string;
+  /** What stands between its commas and dashes. */
+  readonly parts: readonly string[];
+  readonly joined: string;
+  readonly asks: boolean;
 }
 
-// "Schritt 2/3", "Etape 2 sur 3" or "2 از 3" alone on a line, in any language.
-const OF_ALL =
-  "von|van|av|af|sur|de|di|din|z|ze|zo|от|из|із|з|od|απο|από|מתוך|از|में से|এর|dari|daripada|trên|trong";
-const STEP = new RegExp(
-  `^(?:[\\p{L}\\p{M}]+[\\s:]+){0,2}(\\p{N}{1,2})(?:\\s*/\\s*|\\s*(of|${OF_ALL})\\s*)(\\p{N}{1,2})(?:\\s+[\\p{L}\\p{M}]+)?$`,
-  "u",
-);
+const toldIn = (raw: string, asks: boolean): Told => ({
+  plain: folded(raw),
+  parts: partsOf(raw).map(folded),
+  joined: joinedOf(raw),
+  asks,
+});
 
-const GLUED = /\p{N}[\p{L}\p{M}]+\p{N}/u;
+/** Whether `words`, one part of a sentence, tell in `table` of trouble that came. */
+const troubled = (table: Read, words: string): boolean =>
+  [...words.matchAll(table.trouble)].some(({ index, 0: found }) => {
+    const end = index + found.length;
+    // A condition after the trouble is one for something else, as "if you need help".
+    const mayCome =
+      table.mayCome.test(words.slice(0, end)) || table.mayEnd?.test(words.slice(end)) === true;
+    return !mayCome;
+  });
 
-/**
- * Whether `raw` counts a step of a form. "24/7" and "2–3 Tage" do not. When arrived.ts read the page
- * (`plain`), it read "2 of 3" too, and tells it from "1 of 12 jobs".
- */
-function isStep(raw: string, plain: boolean): boolean {
-  const [, at = "", of = "", last = ""] =
-    STEP.exec(raw.normalize("NFKC").toLowerCase().trim()) ?? [];
-  if (plain && of === "of") return false;
-  // "2von3" counts a step, "12af34" may be a reference.
-  if (GLUED.test(raw) && (of.length < 2 || (of.length < 3 && last.length > 1))) return false;
-  return at !== "" && (at.length < last.length || (at.length === last.length && at <= last));
+/** Whether what is `told` denies that anything arrived, or names a step or a list, in `table`. */
+function deniesIt(table: Read, { plain, parts, joined, asks }: Told): boolean {
+  const { of, alone, denies, stillSends, not, got } = table;
+  const words = readPlain(table, plain);
+  const read = parts.map((part) => readPlain(table, part));
+  return (
+    alone.test(words) ||
+    denies.test(of.joined === true ? joined : words) ||
+    (!asks && [words, ...read].some((part) => stillSends.test(part))) ||
+    // What stands before the last comma of a question is told, not asked.
+    read.slice(0, asks ? -1 : undefined).some((part) => troubled(table, part)) ||
+    (not?.test(words) === true && got?.test(words) === true)
+  );
 }
 
 /** The sentences of `after` that `before` did not show. */
@@ -270,11 +295,11 @@ const SHARED: ReadonlySet<ArrivedWords> = new Set([OTHERS.fa, OTHERS.ur]);
  * arrived.ts read the yes (`plain`), it also read what the page says in English and Arabic.
  */
 export function deniedElsewhere(before: string, after: string, plain: boolean): boolean {
-  return freshOf(before, after).some(({ raw }) => {
-    if (isStep(raw, plain)) return true;
+  return freshOf(before, after).some(({ raw, asks, label }) => {
+    if (isStep(raw, label)) return true;
     const arabic = plain && ARABIC.test(raw) && !NOT_ARABIC.test(raw);
-    const said = plain ? lessEnglish(raw) : raw;
-    return TABLES.some((table) => !(arabic && SHARED.has(table.of)) && deniesIt(table, said));
+    const told = toldIn(plain ? lessEnglish(raw) : raw, asks);
+    return TABLES.some((table) => !(arabic && SHARED.has(table.of)) && deniesIt(table, told));
   });
 }
 

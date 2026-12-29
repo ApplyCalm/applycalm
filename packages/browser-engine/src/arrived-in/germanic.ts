@@ -21,6 +21,11 @@ export const GERMANIC: Readonly<Record<"de" | "nl" | "sv" | "no" | "da" | "fi", 
     got: "eingegangen|erhalten|übermittelt|gesendet|versendet|abgesendet|abgeschickt|verschickt|eingereicht|empfangen|angekommen|senden|absenden|versenden|abschicken|verschicken|übermitteln|einreichen|empfangen|abgeschlossen|fertig|vollständig|beendet|fertiggestellt",
     denies:
       "fehler|fehlgeschlagen|gescheitert|ungültig\\p{L}*|versuchen sie es|versuche es|erneut versuchen|noch einmal|nochmal|unvollständig\\p{L}*|abschließen|abzuschließen|vervollständigen|entwurf|abgelaufen|geschlossen|nicht mehr (?:verfügbar|online|aktiv)|bestätigen sie|bestätige|bestätigungscode|code eingeben|bereits beworben|schon beworben|fast geschafft|fast fertig|schritt \\p{N}+ (?:von )?\\p{N}+|pflichtfeld\\p{L}*|verifizier\\p{L}*|(?:bitte|müssen|musst|zu) (?:\\p{L}+ ){0,6}bestätigen|zu bestätigen|überprüfen sie|prüfen sie|überprüfe|prüfe|fertigstellen|fertigzustellen|fertig zu stellen|stellen sie (?:\\p{L}+ ){1,6}fertig|beenden|fortzusetzen|leider",
+    trouble:
+      "problem\\p{L}* (?:(?:ist|sind) )?(?:\\p{L}+ ){0,3}aufgetreten|zeitüberschreitung\\p{L}*|es (?:gab|gibt) (?:\\p{L}+ ){0,2}problem\\p{L}*|trat(?:en)? (?:\\p{L}+ )?problem\\p{L}* auf|technische (?:probleme|schwierigkeiten)",
+    stillSends:
+      "(?:bewerbung|unterlagen|formular|anfrage) (?:wird|werden) (?:noch |gerade |derzeit |jetzt )?(?:gesendet|übermittelt|übertragen|hochgeladen|eingereicht|abgeschickt|versendet)|^wird (?:gerade )?(?:gesendet|übermittelt)$",
+    mayCome: "wenn|falls|sollten?|kein\\p{L}*|ohne|ob",
     alone:
       "(?:vorstellungsgespräch|bewerbungsgespräch|interview|erstgespräch|kennenlernen|angebot|vertragsangebot|einstellung)|(?:meine|ihre|deine|alle|frühere|aktive|gesendete) bewerbungen(?: \\p{N}+)?|bewerbungen|(?:bewerbung )?zurückziehen",
   },
@@ -42,6 +47,11 @@ export const GERMANIC: Readonly<Record<"de" | "nl" | "sv" | "no" | "da" | "fi", 
     got: "ontvangen|verzonden|verstuurd|ingediend|binnengekomen|versturen|verzenden|indienen|ontvangen|voltooid|afgerond|compleet|volledig|klaar",
     denies:
       "fout|fouten|foutmelding|mislukt|misgegaan|ging iets mis|ongeldig\\p{L}*|probeer het opnieuw|opnieuw proberen|onvolledig\\p{L}*|voltooien|af te ronden|(?:als|een|in|is|je|jouw|nog|uw) concept|verlopen|gesloten|niet meer beschikbaar|bevestig (?:je|uw)|voer de code in|al gesolliciteerd|bijna klaar|stap \\p{N}+ (?:van )?\\p{N}+|verplicht veld|voltooi|voltooit|afronden|afmaken|af te maken|rond (?:je|uw)|maak (?:\\p{L}+ ){1,6}af|verifieer|verifiëren|bevestig|te bevestigen|controleer (?:je|uw)|helaas",
+    trouble:
+      "(?:probleem|problemen) (?:(?:is|zijn) )?opgetreden|er (?:was|is) een (?:\\p{L}+ )?probleem|er (?:waren|zijn) (?:\\p{L}+ )?problemen|er ging iets fout|technische problemen",
+    stillSends:
+      "(?:sollicitatie|formulier|gegevens) (?:wordt|worden) (?:nog |momenteel |nu )?(?:verzonden|verstuurd)|^wordt (?:nog )?(?:verzonden|verstuurd)$",
+    mayCome: "als|indien|mocht|mochten|geen|zonder|bij",
     alone:
       "(?:sollicitatiegesprek|gesprek|eerste gesprek|interview|aanbod|arbeidsvoorwaardengesprek|contract)|(?:mijn|je|jouw|uw|alle|eerdere|actieve) sollicitaties(?: \\p{N}+)?|sollicitaties|(?:sollicitatie )?intrekken",
   },
@@ -60,6 +70,10 @@ export const GERMANIC: Readonly<Record<"de" | "nl" | "sv" | "no" | "da" | "fi", 
     got: "mottagen|mottagit|skickad|inskickad|skickats|tagit emot|tagits emot|fått|registrerats|registrerad|skicka|skickas|ta emot|klar|klart|färdig|slutförd|slutfört|komplett|registrera",
     denies:
       "fel|felaktig\\p{L}*|misslyckades|misslyckats|gick fel|ogiltig\\p{L}*|försök igen|ofullständig\\p{L}*|slutföra|slutför|utkast|gått ut|stängd|avslutad|bekräfta din|ange koden|redan (?:sökt|ansökt)|nästan klar\\p{L}*|steg \\p{N}+ (?:av )?\\p{N}+|obligatoriskt fält|gick inte|går inte|kunde inte|fullborda|fullfölj\\p{L}*|avsluta|göra klart|gör klart|verifiera|bekräfta|kontrollera din|tyvärr",
+    trouble:
+      "problem (?:har )?uppst(?:od|ått)|uppstod (?:ett )?(?:\\p{L}+ )?problem|det (?:finns|var) (?:ett )?(?:\\p{L}+ )?problem|tekniska problem",
+    stillSends: "ansökan (?:håller på att skickas|skickas nu)|^skickar(?: (?:din )?ansökan)?$",
+    mayCome: "(?<!ansökan )om|ifall|skulle|inga|inget|utan|vid",
     alone:
       "(?:intervju|första intervjun|erbjudande|anställning)|(?:mina|dina|alla|tidigare) ansökningar(?: \\p{N}+)?|ansökningar|(?:återkalla|dra tillbaka)(?: ansökan)?",
   },
@@ -78,6 +92,11 @@ export const GERMANIC: Readonly<Record<"de" | "nl" | "sv" | "no" | "da" | "fi", 
     got: "mottatt|sendt|levert|registrert|sende|sendes|levere|motta|ferdig|fullført|komplett|registrere",
     denies:
       "feil|feilet|mislyktes|gikk galt|ugyldig\\p{L}*|prøv igjen|prøv på nytt|ufullstendig\\p{L}*|fullføre|fullfør|utkast|kladd|utløpt|stengt|lukket|bekreft (?:din|e posten)|skriv inn koden|allerede søkt|nesten ferdig|steg \\p{N}+ (?:av )?\\p{N}+|obligatorisk felt|kunne ikke|gikk ikke|avslutte|avslutt|gjøre ferdig|gjør ferdig|bekreft|bekrefte|verifiser|verifisere|sjekk e posten|dessverre",
+    trouble:
+      "problem oppstod|oppst(?:od|ått) (?:et )?(?:\\p{L}+ )?problem|det (?:var|er) et (?:\\p{L}+ )?problem|tekniske problemer",
+    stillSends:
+      "søknaden(?: din)? (?:sendes|blir sendt|er under innsending)(?= nå|$)|^sender søknaden$",
+    mayCome: "hvis|dersom|skulle|(?<!søknad )(?<!søknaden )(?<!søknaden din )om|ingen|uten|ved",
     alone:
       "(?:intervju|førstegangsintervju|tilbud|ansettelse)|(?:mine|dine|alle|tidligere) søknader(?: \\p{N}+)?|søknader|trekk (?:søknad|søknaden)",
   },
@@ -97,6 +116,11 @@ export const GERMANIC: Readonly<Record<"de" | "nl" | "sv" | "no" | "da" | "fi", 
     got: "modtaget|sendt|indsendt|afsendt|registreret|sende|sendes|indsende|modtage|færdig|fuldført|gennemført|afsluttet|komplet",
     denies:
       "fejl|fejlede|mislykkedes|gik galt|ugyldig\\p{L}*|prøv igen|ufuldstændig\\p{L}*|færdiggøre|færdiggør|fuldføre|kladde|udkast|udløbet|lukket|bekræft din|indtast koden|allerede (?:søgt|ansøgt)|næsten færdig|trin \\p{N}+ (?:af )?\\p{N}+|obligatorisk felt|kunne ikke|lykkedes ikke|gennemfør|gennemføre|afslut|afslutte|fuldfør|gør færdig|gøre færdig|bekræft|bekræfte|verificer|verificere|tjek din|desværre",
+    trouble:
+      "problem opstod|opst(?:od|ået) (?:et )?(?:\\p{L}+ )?problem|der (?:var|er) et (?:\\p{L}+ )?problem|tekniske problemer",
+    stillSends:
+      "ansøgning(?:en)? (?:sendes|bliver sendt|er ved at blive sendt)(?= nu|$)|^sender ansøgningen$",
+    mayCome: "hvis|dersom|såfremt|skulle|(?<!ansøgning )(?<!ansøgningen )om|ingen|uden|ved",
     alone:
       "(?:samtale|jobsamtale|første samtale|tilbud|ansættelse)|(?:mine|dine|alle|tidligere) ansøgninger(?: \\p{N}+)?|ansøgninger|træk (?:ansøgning|ansøgningen) tilbage",
   },
@@ -114,6 +138,10 @@ export const GERMANIC: Readonly<Record<"de" | "nl" | "sv" | "no" | "da" | "fi", 
     got: "vastaanot\\p{L}*|lähete\\p{L}*|saan\\p{L}*|saat\\p{L}*|toimit\\p{L}*|lähettää|lähetty\\p{L}*|valmis|valmiina|täydellinen|loppuun",
     denies:
       "virhe\\p{L}*|epäonnistui|epäonnistunut|pieleen|virheellinen|yritä uudelleen|kesken|keskeneräi\\p{L}*|viimeistele|täydennä|luonno\\p{L}*|vanhentunut|sulkeutunut|päättynyt|vahvista|syötä koodi|olet jo hakenut|melkein valmis|vaihe \\p{N}+ \\p{N}+|pakollinen kenttä|viimeistel\\p{L}*|täydentä\\p{L}*|loppuun|valmiiksi|vahvistaa|vahvistaaksesi|vahvistakaa|vahvistathan|varmenna|varmentaa|varmista|todenna|tarkista|valitettavasti",
+    trouble: "ongelma ilmeni|ilmeni (?:\\p{L}+ )?ongelma|tapahtui ongelma|teknisiä ongelmia",
+    stillSends: "hakemusta\\p{L}* lähetetään|lähetetään hakemusta\\p{L}*|^lähetetään$",
+    mayCome: "jos|mikäli|ei|ilman",
+    mayEnd: " ei(?= |$)",
     alone:
       "(?:haastattelu|ensimmäinen haastattelu|tarjous|työtarjous|valinta)|(?:omat|kaikki|aiemmat) (?:hakemukset|hakemukseni)(?: \\p{N}+)?|hakemukset|hakemukseni|peru hakemus",
   },

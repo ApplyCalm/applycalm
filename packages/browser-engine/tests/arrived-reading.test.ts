@@ -2,24 +2,7 @@
 // spans of days that folding its letters would lose.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type PageSaid, outcomeOf } from "../src/outcome.ts";
-
-const page = (text: string): PageSaid => ({
-  text,
-  fields: [],
-  password: false,
-  file: false,
-  invalid: false,
-  buttons: [],
-});
-const FORM: PageSaid = {
-  ...page("Obstgasse"),
-  fields: ["a", "b", "c"],
-  file: true,
-  buttons: ["Submit application"],
-  pressed: "Submit application",
-};
-const after = (text: string) => outcomeOf(FORM, page(text));
+import { after } from "./arrived-after.ts";
 
 void test("a greeting may name the person", () => {
   for (const text of [

@@ -21,6 +21,12 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "\\p{L}*(?:kaptuk|küldtük|küldve|rögzít\\p{L}*|fogadtuk|érkezett|kaptunk)|\\p{L}*(?:küldeni|küldenünk|fogadni|fogadnunk)|teljes|kész|befejezett",
     denies:
       "hiba|hibá\\p{L}*|sikertelen\\p{L}*|nem sikerült|érvénytelen\\p{L}*|próbálja (?:meg )?újra|próbáld (?:meg )?újra|újra|hiányos\\p{L}*|befejez\\p{L}*|véglegesít\\p{L}*|töltse ki|töltsd ki|piszkozat\\p{L}*|vázlat|lejárt|lezárt\\p{L}*|lezárult|már nem|már jelentkezett|már jelentkeztél|erősítse meg|erősítsd meg|kódot|majdnem kész|\\p{N}+ lépés \\p{N}+|kötelező mező\\p{L}*|nem tudtuk|nem lehetett|nem lehet|nem teljes|kitölteni|megerősíteni|megerősítéséhez|megerősítse|igazolja|igazold|igazolni|igazolásához|hitelesítse|ellenőrizze|ellenőrizd|sajnos",
+    trouble:
+      "probléma (?:merült fel|lépett fel|történt|adódott|van)|(?:technikai|műszaki) problém\\p{L}*",
+    stillSends:
+      "^küldés folyamatban$|(?:jelentkezés\\p{L}*|pályázat\\p{L}*) (?:el)?küldése folyamatban",
+    mayCome: "ha|amennyiben|nincs",
+    mayEnd: " (?:esetén|nélkül)(?= |$)",
     alone:
       "(?:interjú|első interjú|állásinterjú|ajánlat|felvétel)|(?:jelentkezéseim|pályázataim|jelentkezések)(?: \\p{N}+)?|(?:jelentkezés )?visszavonása",
   },
@@ -39,6 +45,11 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "υποβληθ\\p{L}*|εσταλη|σταλ\\p{L}*|ληφθ\\p{L}*|λαβ\\p{L}*|καταχωρηθ\\p{L}*|υποβολη|υποβαλουμε|αποστολη|στειλουμε|λαβουμε|παραλαβ\\p{L}*|ολοκληρωθ\\p{L}*|ολοκληρωμενη|πληρησ|ετοιμη",
     denies:
       "σφαλμα\\p{L}*|λαθοσ|λαθη|απετυχε|αποτυχια|μη εγκυρ\\p{L}*|δοκιμαστε ξανα|προσπαθηστε ξανα|ξανα|ελλιπ\\p{L}*|ολοκληρωστε|για να ολοκληρωσετε|συμπληρωστε|προχειρ\\p{L}*|εληξε|εχει λη[ξγ]\\p{L}*|εκλεισε|κλειστη|δεν ειναι πλεον|επιβεβαιωστε|επαληθευστε|εισαγετε τον κωδικο|εχετε ηδη|σχεδον ετοιμο|βημα \\p{N}+ (?:απο )?\\p{N}+|υποχρεωτικ\\p{L}* πεδι\\p{L}*|δεν μπορεσαμε|δεν ηταν δυνατ\\p{L}*|αδυνατ\\p{L}*|ολοκληρωση|ολοκληρωσησ|ολοκληρωσετε|ολοκληρωσε|συμπληρωσετε|επιβεβαιωσετε|επιβεβαιωσε|επαληθευσετε|επαληθευσε|επαληθευση|ελεγξτε|δυστυχωσ",
+    trouble:
+      "(?:παρουσιαστηκε|προεκυψε|υπηρξε|υπαρχει) (?:ενα )?(?:\\p{L}+ )?προβλημα|τεχνικα προβληματα",
+    stillSends:
+      "^(?:αποστολη σε εξελιξη|γινεται αποστολη)$|αιτηση (?:σασ|σου) (?:αποστελλεται|υποβαλλεται)",
+    mayCome: "αν|εαν|σε περιπτωση|τυχον|κανενα|χωρισ",
     alone:
       "(?:συνεντευξη|πρωτη συνεντευξη|προσφορα|προσληψη)|(?:οι αιτησεισ (?:μου|σασ))(?: \\p{N}+)?|αιτησεισ|αποσυρση(?: αιτησησ)?",
   },
@@ -58,7 +69,13 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     not: "değil|yok|hiç|\\p{L}+(?:madi|medi|mamiş\\p{L}*|memiş\\p{L}*|amadi|emedi|amadik|emedik|madik|medik|miyor|miyor\\p{L}*|mayacak|meyecek)|henüz|olmadan",
     got: "alin\\p{L}*|aldik|al[ma]m?\\p{L}*|gönderil\\p{L}*|iletil\\p{L}*|iletim|ulaş\\p{L}*|tamamlan\\p{L}*|gönder\\p{L}*|ilet\\p{L}*|tamamla\\p{L}*|aldi\\p{L}*",
     denies:
-      "hata|hatasi|hatali|bir sorun|başarisiz\\p{L}*|geçersiz\\p{L}*|tekrar deneyin|yeniden deneyin|tekrar|eksik|tamamlayin|tamamlamak için|doldurun|taslak|taslağ\\p{L}*|süresi dol\\p{L}*|kapan\\p{L}*|kapali|artik|onaylayin|doğrulayin|kodu girin|daha önce başvur\\p{L}*|zaten|neredeyse|adim \\p{N}+ \\p{N}+|\\p{N}+ adim|zorunlu alan\\p{L}*|gönderemedik|alamadik|mümkün olmadi|tamamlayiniz|tamamlamaniz|tamamlayabil\\p{L}*|bitirin|bitirmek|doğrula|doğrulamak|doğrulamaniz|doğrulayiniz|onayla|onaylamak|onaylamaniz|onaylayiniz|kontrol edin|maalesef|yarim",
+      "hata|hatasi|hatali|başarisiz\\p{L}*|geçersiz\\p{L}*|tekrar deneyin|yeniden deneyin|tekrar|eksik|tamamlayin|tamamlamak için|doldurun|taslak|taslağ\\p{L}*|süresi dol\\p{L}*|kapan\\p{L}*|kapali|artik|onaylayin|doğrulayin|kodu girin|daha önce başvur\\p{L}*|zaten|neredeyse|adim \\p{N}+ \\p{N}+|\\p{N}+ adim|zorunlu alan\\p{L}*|gönderemedik|alamadik|mümkün olmadi|tamamlayiniz|tamamlamaniz|tamamlayabil\\p{L}*|bitirin|bitirmek|doğrula|doğrulamak|doğrulamaniz|doğrulayiniz|onayla|onaylamak|onaylamaniz|onaylayiniz|kontrol edin|maalesef|yarim",
+    trouble:
+      "bir sorun|sorun (?:oluştu|yaşandi|çikti|var|yaşiyoruz|meydana geldi)|teknik (?:bir )?(?:sorun|ariza)",
+    stillSends: "başvurunuz (?:şu anda |şimdi )?gönderiliyor|^gönderiliyor$",
+    mayCome: "eğer|herhangi",
+    mayEnd:
+      " (?:yok|olmadan|durumunda|halinde|olmasi (?:durumunda|halinde)|(?:\\p{L}+ )?(?:var|ol|yaş|çik|karşilaş)\\p{L}*s[ae](?:niz|n|k|m)?)(?= |$)",
     alone:
       "(?:mülakat|ilk görüşme|görüşme|teklif|iş teklifi|işe alim)|(?:başvurularim|başvurular|tüm başvurular)(?: \\p{N}+)?|(?:başvuruyu )?geri çek",
   },
@@ -77,6 +94,10 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "[הו]?ש?התקבל\\p{L}*|נשלח\\p{L}*|הוגש\\p{L}*|נקלט\\p{L}*|קיבלנו|הגיע\\p{L}*|לשלוח|לקבל|להגיש|לקלוט|הושלמ\\p{L}*|הסתיימ\\p{L}*|מוכנה|מלאה|לאשר (?:את )?ה?קבל\\p{L}*",
     denies:
       "שגיאה|שגיאות|נכשל\\p{L}*|השתבש\\p{L}*|תקלה|לא תקי\\p{L}*|נסה שוב|נסו שוב|שוב|חלקי\\p{L}*|להשלמת|השלם|השלימו|כדי להשלים|טיוטה|טיוטת|פג|פגה|נסגרה|סגורה|כבר לא|כבר הגשת|אשר את|אמת את|אשרו|הזן את הקוד|הזינו את הקוד|כמעט סיימ\\p{L}*|שלב \\p{N}+ (?:מתוך )?\\p{N}+|שדה חובה|שדות חובה|לא הצלחנו|לא ניתן|לסיים|לסיום|סיימו|סיים|להשלים|לאשר(?! (?:את )?ה?קבל)|לאמת|אמתו|אמתי|אשרי|אשר|בדקו|לצערנו",
+    trouble: "(?:אירעה|הייתה|נוצרה|התרחשה|יש|קיימת) (?:\\p{L}+ )?בעיה|נתקלנו בבעיה|בעיות טכניות",
+    stillSends:
+      "^(?:שולח|שולחים)$|(?:המועמדות(?: שלך)?|מועמדותך) (?:נשלחת|בתהליך שליחה)(?= כעת| עכשיו|$)",
+    mayCome: "אם|במקרה|במידה|[בל]?כל בעי\\p{L}+|ללא|בלי|אין בעי\\p{L}+",
     alone:
       "(?:ראיון|ראיון עבודה|ראיון ראשון|הצעה|הצעת עבודה|קליטה)|(?:המועמדויות שלי|מועמדויות)(?: \\p{N}+)?|(?:הסרת|ביטול) מועמדות",
   },
@@ -94,7 +115,12 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     not: "نه|هیچ|بدون|هنوز|هرگز|عدم|ن(?:شد\\p{L}*|کرد\\p{L}*|یست\\p{L}*|می)|نمی\\p{L}*",
     got: "ارسال|ثبت|دریافت|فرستاد\\p{L}*|رسید\\p{L}*|کامل|تمام|نهایی",
     denies:
-      "خطا\\p{L}*|اشتباه\\p{L}*|ناموفق|مشکلی|نامعتبر|دوباره|مجددا|مجدد|ناقص|تکمیل|کامل کنید|پیش نویس|پیشنویس|منقضی|بسته شد\\p{L}*|پایان یافت\\p{L}*|دیگر|تایید کنید|تأیید کنید|کد را وارد|قبلا|مرحله \\p{N}+ (?:از )?\\p{N}+|فیلد\\p{L}* (?:اجباری|الزامی)|نتوانست\\p{L}*|امکان پذیر|ممکن نشد|اتمام|تمام کنید|کامل (?:نشده|نیست|نمایید|کردن)|برای کامل|تایید (?:نمایید|فرمایید|کردن)|برای تایید|راستی آزمایی|اعتبارسنجی|متاسفانه|بررسی کنید",
+      "خطا\\p{L}*|اشتباه\\p{L}*|ناموفق|نامعتبر|دوباره|مجددا|مجدد|ناقص|تکمیل|کامل کنید|پیش نویس|پیشنویس|منقضی|بسته شد\\p{L}*|پایان یافت\\p{L}*|دیگر|تایید کنید|تأیید کنید|کد را وارد|قبلا|مرحله \\p{N}+ (?:از )?\\p{N}+|فیلد\\p{L}* (?:اجباری|الزامی)|نتوانست\\p{L}*|امکان پذیر|ممکن نشد|اتمام|تمام کنید|کامل (?:نشده|نیست|نمایید|کردن)|برای کامل|تایید (?:نمایید|فرمایید|کردن)|برای تایید|راستی آزمایی|اعتبارسنجی|متاسفانه|بررسی کنید",
+    trouble: "مشکلی|مشکل (?:پیش آمد\\p{L}*|رخ داد\\p{L}*|به وجود آمد\\p{L}*|وجود دارد)|مشکل فنی",
+    stillSends:
+      "^(?:در حال ارسال|در حال ارسال است)$|در حال ارسال درخواست|درخواست (?:شما )?در حال ارسال",
+    mayCome: "اگر|در صورت|چنانچه|هر گونه|هرگونه|هیچ|بدون",
+    mayEnd: " (?:نیست|نبود|وجود ندارد|پیش نیامد\\p{L}*)(?= |$)",
     alone:
       "(?:مصاحبه|مصاحبه اول|پیشنهاد شغلی|پیشنهاد|استخدام)|(?:درخواست های من|درخواستهای من|رزومه های ارسالی)(?: \\p{N}+)?|(?:لغو|انصراف از) درخواست",
   },
@@ -112,6 +138,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "موصول|جمع|بھیج\\p{L}*|مل|ملی|مکمل|پوری",
     denies:
       "خرابی|غلطی|غلط|ناکام\\p{L}*|دوبارہ|نامکمل|مکمل کریں|مکمل کرنے|مسودہ|ختم ہو|بند|تصدیق کریں|کوڈ درج|پہلے ہی|پہلے سے|تقریبا|مرحلہ \\p{N}+ \\p{N}+|مرحلہ \\p{N}+ از|لازمی|مکمل (?:کیجیے|کیجئے|کرنا|فرمائیں)|پوری کریں|تصدیق (?:کیجیے|کیجئے|کرنا|کرنے|فرمائیں)|چیک کریں|بدقسمتی|باقی (?:ہے|ہیں)",
+    trouble: "مسئلہ (?:پیش آیا|پیش آ گیا|پیش آگیا|درپیش ہے|ہوا|ہو گیا|ہوگیا)",
+    stillSends: "درخواست (?:بھیجی|جمع کی) جا رہی ہے",
+    mayCome: "اگر|بغیر",
     alone:
       "(?:انٹرویو|پہلا انٹرویو|پیشکش|ملازمت کی پیشکش)|(?:میری درخواستیں|درخواستیں)(?: \\p{N}+)?|درخواست واپس لیں",
   },
@@ -129,6 +158,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "प्राप्त|मिल\\p{L}*\\p{M}*|मिला|मिली|जमा|भेज\\p{L}*\\p{M}*|भेजा|सबमिट|दर्ज|पूरा|पूरी|पूर्ण",
     denies:
       "त्रुटि|गलती|गलत|ग़लत|असफल|विफल|अमान्य|फिर से|दोबारा|पुनः|अधूरा|अधूरी|अपूर्ण|पूरा करें|पूरा करने|ड्राफ्ट|ड्राफ़्ट|मसौदा|समाप्त|बंद|पुष्टि करें|सत्यापित करें|कोड दर्ज|पहले ही|पहले से|लगभग|चरण \\p{N}+ \\p{N}+|\\p{N}+ में से|अनिवार्य|पूरा (?:कीजिए|कीजिये|करना)|पूर्ण (?:करें|करने|कीजिए)|सत्यापित (?:कीजिए|कीजिये|करना|करने)|सत्यापन|पुष्टि (?:कीजिए|कीजिये|करना)|जाँचें|दुर्भाग्य",
+    trouble: "समस्या (?:आई|हुई|आ गई|हो गई|है)",
+    stillSends: "आवेदन (?:भेजा|जमा किया) जा रहा है",
+    mayCome: "अगर|यदि|बिना",
     alone:
       "(?:साक्षात्कार|इंटरव्यू|पहला साक्षात्कार|प्रस्ताव|नौकरी का प्रस्ताव|नियुक्ति)|(?:मेरे आवेदन|सभी आवेदन|आपके आवेदन)(?: \\p{N}+)?|आवेदन वापस लें",
   },
@@ -145,7 +177,10 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     not: "না|নি|নেই|নয়|কখনো|ছাড়া|এখনো|এখনও|\\p{L}[\\p{L}\\p{M}]*নি",
     got: "জমা|গৃহীত|পাঠা[\\p{L}\\p{M}]*|পাওয়া|পাই|পাইনি|পেয়েছি|পৌঁছ[\\p{L}\\p{M}]*|সম্পন্ন|সম্পূর্ণ|শেষ",
     denies:
-      "ত্রুটি|ভুল|সমস্যা|ব্যর্থ|অবৈধ|আবার|পুনরায়|অসম্পূর্ণ|সম্পূর্ণ করুন|সম্পূর্ণ করতে|খসড়া|মেয়াদ|বন্ধ|নিশ্চিত করুন|যাচাই করুন|কোড লিখুন|কোড দিন|ইতিমধ্যে|ইতোমধ্যে|আগেই|প্রায়|ধাপ \\p{N}+ \\p{N}+|আবশ্যক|(?:শেষ|সম্পন্ন) (?:করতে|করুন|করার)|সম্পূর্ণ করার|যাচাই করতে|নিশ্চিত করতে|দুঃখিত",
+      "ত্রুটি|ভুল|ব্যর্থ|অবৈধ|আবার|পুনরায়|অসম্পূর্ণ|সম্পূর্ণ করুন|সম্পূর্ণ করতে|খসড়া|মেয়াদ|বন্ধ|নিশ্চিত করুন|যাচাই করুন|কোড লিখুন|কোড দিন|ইতিমধ্যে|ইতোমধ্যে|আগেই|প্রায়|ধাপ \\p{N}+ \\p{N}+|আবশ্যক|(?:শেষ|সম্পন্ন) (?:করতে|করুন|করার)|সম্পূর্ণ করার|যাচাই করতে|নিশ্চিত করতে|দুঃখিত",
+    trouble: "সমস্যা (?:হয়েছে|হয়েছিল|দেখা দিয়েছে|ঘটেছে)",
+    stillSends: "আবেদন(?:টি|পত্র|পত্রটি)? (?:পাঠানো|জমা দেওয়া) হচ্ছে",
+    mayCome: "যদি",
     alone:
       "(?:সাক্ষাৎকার|ইন্টারভিউ|প্রথম সাক্ষাৎকার|প্রস্তাব|নিয়োগ)|(?:আমার আবেদন|আমার আবেদনসমূহ|আপনার আবেদনসমূহ)(?: \\p{N}+)?|আবেদন প্রত্যাহার",
   },
@@ -165,6 +200,11 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "dikirim\\p{L}*|terkirim|diterima|terima(?! kasih)|menerima|mengirim\\p{L}*|selesai|lengkap|tuntas",
     denies:
       "kesalahan|galat|error|gagal|tidak valid|coba lagi|ulangi|belum lengkap|tidak lengkap|lengkapi|selesaikan|untuk menyelesaikan|draf|draft|kedaluwarsa|kadaluarsa|ditutup|tidak lagi|konfirmasi (?:email|alamat)|verifikasi|masukkan kode|sudah pernah|hampir selesai|langkah \\p{N}+ (?:dari )?\\p{N}+|wajib diisi|menyelesaikan|melengkapi|tuntaskan|konfirmasikan|konfirmasi akun|mengonfirmasi (?:email|alamat)|memverifikasi|(?:periksa|cek) (?:email|kotak)|sayangnya|maaf",
+    trouble: "(?:terjadi|ada|mengalami|terdapat) (?:\\p{L}+ )?masalah|masalah teknis",
+    stillSends:
+      "^(?:sedang (?:mengirim|dikirim)|mengirim)$|lamaran (?:anda |kamu )?sedang dikirim|sedang mengirim lamaran",
+    mayCome:
+      "jika|kalau|apabila|bila|bilamana|sekiranya|tidak (?:ada|terjadi|berlaku|terdapat|mengalami)|tiada|tanpa|apakah|setiap|sebarang",
     alone:
       "(?:wawancara|wawancara pertama|interview|penawaran|tawaran kerja)|(?:lamaran saya|semua lamaran|lamaran anda)(?: \\p{N}+)?|(?:tarik|batalkan) lamaran",
   },
@@ -183,6 +223,11 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "dihantar|diterima|menerima|dikemukakan|menghantar|hantar|selesai|lengkap|siap",
     denies:
       "ralat|kesilapan|gagal|tidak sah|cuba lagi|cuba semula|semula|tidak lengkap|belum lengkap|lengkapkan|untuk melengkapkan|draf|tamat tempoh|ditutup|tidak lagi|sahkan|masukkan kod|sudah pernah|hampir siap|langkah \\p{N}+ (?:daripada )?\\p{N}+|wajib diisi|menyelesaikan|melengkapkan|selesaikan|mengesahkan|semak (?:e mel|emel)|malangnya|maaf",
+    trouble: "(?:berlaku|ada|terdapat|mengalami) (?:\\p{L}+ )?masalah|masalah (?:berlaku|teknikal)",
+    stillSends:
+      "^sedang (?:menghantar|dihantar)$|permohonan (?:anda )?sedang dihantar|sedang menghantar permohonan",
+    mayCome:
+      "jika|kalau|apabila|bila|bilamana|sekiranya|tidak (?:ada|terjadi|berlaku|terdapat|mengalami)|tiada|tanpa|apakah|setiap|sebarang",
     alone:
       "(?:temu duga|temuduga|temu duga pertama|tawaran|tawaran kerja)|(?:permohonan saya|semua permohonan)(?: \\p{N}+)?|(?:tarik balik|batalkan) permohonan",
   },
@@ -200,6 +245,10 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     got: "gửi|nộp|nhận|tiếp nhận|hoàn thành|hoàn tất",
     denies:
       "lỗi|thất bại|không thành công|không hợp lệ|thử lại|lại sau|chưa hoàn tất|chưa đầy đủ|(?:để|vui lòng|hãy) hoàn (?:tất|thành)|bản nháp|nháp|hết hạn|đã đóng|không còn|xác nhận email|xác minh|nhập mã|đã từng|trước đó|gần xong|sắp xong|bước \\p{N}+ (?:trên |trong )?\\p{N}+|bắt buộc|không thể|chưa hoàn thành|chưa xong|cần hoàn (?:tất|thành)|xác nhận (?:địa chỉ|tài khoản)|xác thực|kiểm tra (?:email|hộp thư)|rất tiếc",
+    trouble: "(?:xảy ra|có|gặp) (?:một |một số )?(?:sự cố|vấn đề)",
+    stillSends:
+      "^đang (?:gửi|nộp)$|đang (?:gửi|nộp) (?:đơn|hồ sơ)|(?:đơn|hồ sơ)(?: ứng tuyển)?(?: của (?:bạn|anh chị))? đang được (?:gửi|nộp)",
+    mayCome: "nếu|trong trường hợp|bất kỳ|không (?:có|gặp|xảy ra)|liệu",
     alone:
       "(?:phỏng vấn|phỏng vấn vòng 1|đề nghị|thư mời nhận việc|nhận việc)|(?:hồ sơ của tôi|đơn ứng tuyển của tôi|việc đã ứng tuyển)(?: \\p{N}+)?|rút (?:hồ sơ|đơn)",
   },
