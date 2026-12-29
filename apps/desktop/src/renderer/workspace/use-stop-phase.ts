@@ -12,10 +12,8 @@ import {
 
 interface Stopping {
   readonly phase: StopPhase | undefined;
-  /** The person pressed Stop, `clicked` when not by key. */
-  readonly press: (clicked: boolean) => void;
-  /** The stop that press asked for failed. */
-  readonly fail: () => void;
+  /** The person pressed Stop, `clicked` when not by key. It answers what to call when that fails. */
+  readonly press: (clicked: boolean) => () => void;
 }
 
 /**
@@ -36,7 +34,10 @@ export function useStopPhase(run: string | undefined, working: boolean): Stoppin
   }, [phase]);
   return {
     phase,
-    press: (clicked) => setState((held) => pressed(seen(held, run, working), working, clicked)),
-    fail: () => setState((held) => failed(held, run)),
+    press: (clicked) => {
+      const press = Symbol("press");
+      setState((held) => pressed(seen(held, run, working), working, { press, clicked }));
+      return () => setState((held) => failed(held, press));
+    },
   };
 }

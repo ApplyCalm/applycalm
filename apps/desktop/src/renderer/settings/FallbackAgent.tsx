@@ -7,6 +7,7 @@ import { defaultAgent, fallbackAfter } from "../../shared/fallback.ts";
 import type { Agent } from "../../shared/job.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { latestReads } from "../latest.ts";
+import { pickFallback } from "./fallback-pick.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { SettingsAgentPicker } from "../workspace/SettingsAgentPicker.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
@@ -49,14 +50,8 @@ export function FallbackAgent({ state, visible }: FallbackAgentProps) {
   const { settings, saveWith } = state;
   const { fallback } = settings;
   const shown = shownIn(settings);
-  const pick = async (change: Partial<Agent>) => {
-    const kept = await saveWith(async (latest) => {
-      const next = fallbackAfter(latest, shown, change);
-      return next && window.applycalm.changeSettings({ fallback: next });
-    });
-    if (!kept) throw new Error("The fallback agent was not saved.");
-    return true;
-  };
+  const pick = (change: Partial<Agent>) =>
+    pickFallback(saveWith, (latest) => fallbackAfter(latest, shown, change));
   const remove = async () => {
     if (!(await saveWith(() => window.applycalm.changeSettings({ fallback: null })))) return;
     // The button went with the pick, and the focus goes to the picker beside it.

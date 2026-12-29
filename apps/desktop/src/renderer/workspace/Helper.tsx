@@ -60,10 +60,10 @@ export function StateIcon({ state }: Pick<HelperRow, "state">) {
 function StopHelper({ helper }: { readonly helper: HelperRow }) {
   const { t } = useTranslation();
   const stop = useRunActions()?.stopHelper;
-  const { phase, press, fail } = useStopPhase(String(helper.id), true);
+  const { phase, press } = useStopPhase(String(helper.id), true);
   const stopNow = async () => {
     if (stop === undefined) return;
-    press(false);
+    const fail = press(false);
     try {
       await stop(helper.id);
     } catch (error) {

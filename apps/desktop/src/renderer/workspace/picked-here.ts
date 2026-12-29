@@ -9,6 +9,7 @@ import type { SettingsState } from "../use-settings.ts";
 import type { PickPart } from "./AgentTraits.tsx";
 import { keptStore, useKept } from "./kept.ts";
 import { keptPick, whole } from "./kept-pick.ts";
+import { isNewWorkspaceHash } from "./new-start.ts";
 
 interface PickedHere {
   readonly agent: Agent;
@@ -16,12 +17,26 @@ interface PickedHere {
   readonly over: Agent;
 }
 
-const picks = keptStore<PickedHere | undefined>(undefined, (pick) => pick === undefined);
+export const picks = keptStore<PickedHere | undefined>(undefined, (pick) => pick === undefined);
 const keyOf = (search: string | null) => `new:${search ?? ""}`;
 
-/** Lets go of the pick in `search`: its application started, it can start none, or the search went. */
+/** Lets go of the pick in `search`, which went. */
 export const dropPick = (search: string | null): void =>
   picks.change(keyOf(search), () => undefined);
+
+/**
+ * How to let go of the pick in `search` that goes out now, once its application started or it can
+ * start none. One the person made meanwhile is for the next application, and stays.
+ */
+export function pickSent(search: string | null): () => void {
+  const key = keyOf(search);
+  const sent = picks.get(key);
+  return () => picks.change(key, (now) => (now === sent ? undefined : now));
+}
+
+/** As `pickSent`, for a Save on the page `hash`. An application's page names no pick, so none goes. */
+export const pickSavedOn = (hash: string, search: string | null): (() => void) =>
+  isNewWorkspaceHash(hash) ? pickSent(search) : () => undefined;
 
 /** The agent of `last` while it stands over `named`, the page's own by now. */
 export function standing(

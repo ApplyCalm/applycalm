@@ -9,6 +9,8 @@ export interface StopState {
   readonly phase: StopPhase | undefined;
   /** The pointer pressed the stop of this run, so it stands where the foot's other controls come. */
   readonly clicked?: true;
+  /** Tells the press that waits from one before it on the same run, whose failure can come late. */
+  readonly press?: symbol;
 }
 
 export const START: StopState = { run: undefined, phase: undefined };
@@ -38,15 +40,22 @@ export function seen(state: StopState, run: string | undefined, working: boolean
   return { run, phase: undefined, ...(goesOn ? { clicked: true } : {}) };
 }
 
-/** The state after a press on Stop, `clicked` when not by key, which counts only while the run works. */
-export function pressed(state: StopState, working: boolean, clicked = false): StopState {
-  if (!working) return state;
-  return { run: state.run, phase: "pending", ...(clicked ? { clicked } : {}) };
+interface Press {
+  readonly press: symbol;
+  /** Not by key. */
+  readonly clicked: boolean;
 }
 
-/** The stop asked of `run` failed, so its button takes a press again at once. */
-export function failed(state: StopState, run: string | undefined): StopState {
-  return state.run === run && state.phase === "pending" ? { run, phase: undefined } : state;
+/** The state after a press on Stop, which counts only while the run works. */
+export function pressed(state: StopState, working: boolean, { press, clicked }: Press): StopState {
+  if (!working) return state;
+  return { run: state.run, phase: "pending", press, ...(clicked ? { clicked } : {}) };
+}
+
+/** The stop that `press` asked for failed, so its button takes a press again at once. */
+export function failed(state: StopState, press: symbol): StopState {
+  const waits = state.press === press && state.phase === "pending";
+  return waits ? { run: state.run, phase: undefined } : state;
 }
 
 /** The state once a phase has had its time. A wait whose phase has gone changes nothing. */
