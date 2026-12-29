@@ -53,14 +53,15 @@ export const ownOf = (tab: Page, ref: string): Own | undefined => own.get(tab)?.
 
 /**
  * The place in `before` of the control at each place of `now`, or -1. One ticked by its words is
- * another once other elements show them, as those may do something else, or once it has a label.
+ * another once other elements show or hold them, as those may do or say something else, or once it
+ * has a label.
  */
 const placesIn = (now: Pair[], before: Pair[]): number[] =>
   now.map(({ input, by, block }) =>
     before.findIndex(
       (each) =>
         each.input === input &&
-        (each.block === undefined) === (block === undefined) &&
+        each.block === block &&
         (block === undefined || each.by[0] === by[0]),
     ),
   );

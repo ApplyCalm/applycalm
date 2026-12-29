@@ -27,6 +27,8 @@ const besideOf = (tab: Page, ref: string, { role }: Seen): Promise<Lookup<Writte
     block === undefined ? [] : writtenOf(block, role),
   );
 
+const bare = (words: string): string => words.replaceAll(/\s/g, "");
+
 const both = (own: Written, beside: Written): Written =>
   own === "unread" || beside === "unread" ? "unread" : [...own, ...beside];
 
@@ -45,14 +47,13 @@ export async function controlOfRef(
   const drawn = ownOf(tab, ref)?.said.drawn;
   const control = await controlOf(element, { ...seen, groups });
   const found = await besideOf(tab, ref, seen);
-  // Words that went are no reason to call the control the person's: no act takes one without them.
+  // Words that went are no reason to call the control the person's, as no act takes one whose block
+  // is another now (`stillDrawn`).
   const beside = found.gone ? [] : found.value;
   const written = both(control.written ?? [], beside);
-  // A person reads the words of a style sheet around those drawn as one with them.
-  const styled =
-    beside === "unread"
-      ? []
-      : beside.filter((words) => (drawn ?? []).some((each) => words.includes(each)));
+  // The name of a group may say that its form sends, and is no part of what the box says.
+  const named = new Set(groups.map(bare));
+  const styled = beside === "unread" ? [] : beside.filter((words) => !named.has(bare(words)));
   return { ...control, written, styled, hidden: true, ...(drawn === undefined ? {} : { drawn }) };
 }
 

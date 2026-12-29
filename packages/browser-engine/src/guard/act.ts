@@ -54,7 +54,7 @@ export interface Element {
   readonly hidden?: boolean;
   /** The words a person sees on each part the page draws for it, or over a choice it shows. */
   readonly drawn?: readonly string[];
-  /** The words beside a hidden choice with no label, with those a style sheet writes there. */
+  /** All the page wrote beside a hidden choice with no label, also by a style sheet. */
   readonly styled?: readonly string[];
   /** The words of what the page draws in the very place of a file field it shows. */
   readonly drawnAt?: readonly string[];

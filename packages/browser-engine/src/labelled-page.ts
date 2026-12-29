@@ -20,8 +20,11 @@ export const ASKED = {
   // What the words beside a box may belong to in its place.
   other:
     'button, summary, area, iframe, object, embed, [role~="button" i], input:is([type="submit" i], [type="button" i], [type="image" i], [type="reset" i])',
-  // What a script makes a person press, which is a choice of its own when it shows words.
-  pressable: '[tabindex="0"], [role~="tab" i], [role~="menuitem" i]',
+  // What a person moves or picks from a menu by, whatever box stands in it.
+  item: '[role~="tab" i], [role~="menuitem" i]',
+  // What a script makes a person press, which is a choice of its own when it shows words. A link in
+  // the words is a part of them.
+  pressable: '[tabindex]:not([tabindex^="-"], a[href]), [role~="tab" i], [role~="menuitem" i]',
   // What holds more than one question, whatever stands in it now.
   whole: "html, body, main, form",
   // A choice the page draws with a role of its own is in the read already.
@@ -83,9 +86,17 @@ export function besideOnPage({ kit, look, words, asked }: Tools): Beside {
   const deepest = (block: unknown, said: string): unknown => {
     let at = block;
     for (;;) {
+      // Each step reads the words once more.
+      rest -= said.length;
+      if (rest < 0) return at;
       const next = listOf(call("Element", "children", at)).find((each) => words(each) === said);
       // A part that takes no room of its own shows its words in the place of what holds it.
-      if (next === undefined || look.is(next, "label") || !look.drawn(next)) return at;
+      if (
+        next === undefined ||
+        look.is(next, "label") ||
+        look.style(next, "display") === "contents"
+      )
+        return at;
       at = next;
     }
   };
@@ -98,12 +109,13 @@ export function besideOnPage({ kit, look, words, asked }: Tools): Beside {
         words(each) !== "",
     );
   return (input) => {
+    if (look.around(input).some((each) => look.is(each, asked.item))) return undefined;
     for (const block of look.around(input).slice(1)) {
       if (held.get(block) !== 1 || look.is(block, asked.whole)) return undefined;
       if (look.is(block, "label")) continue;
       const { length } = String(call("Node", "textContent", block));
+      if (length > MOST || length > rest) return undefined;
       rest -= length;
-      if (length > MOST || rest < 0) return undefined;
       const said = words(block);
       if (said === "") continue;
       if (said.length > LONGEST || holdsAnother(block, input)) return undefined;

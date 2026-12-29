@@ -19,6 +19,10 @@
       .sends::before {
         content: "Submit application ";
       }
+      .wide-square {
+        block-size: 20px;
+        inline-size: 20px;
+      }
       .bare {
         display: contents;
       }
@@ -310,13 +314,37 @@
       <div class="turns"><input class="none" type="checkbox" /><b id="named">Gets a label</b></div>
       <div class="turns"><input class="none" type="checkbox" /><b>Is taken</b></div>
       <div class="turns"><input class="none" type="checkbox" /><b>Talks</b></div>
+      <div class="turns sends"><input class="none" type="checkbox" /><b>my&#10;application</b></div>
+      <div class="turns">
+        <input class="none" type="checkbox" /><b class="sends" aria-label="Agree">soon</b>
+      </div>
+      <fieldset>
+        <legend>Apply now</legend>
+        <div class="turns"><input class="none" type="checkbox" /><b>In a group</b></div>
+      </fieldset>
+      <div class="turns"><input class="none" type="checkbox" /><b id="moves-on">Moves on</b></div>
+      <div class="turns">
+        <input class="none" type="checkbox" /><b
+          >I read <a href="#terms" tabindex="0">the terms</a></b
+        >
+      </div>
+      <!-- No person sees these words. -->
+      <div class="turns wide-square">
+        <input class="none" type="checkbox" /><span class="away">Off the page</span>
+      </div>
       <!-- The words are of something else that a person presses. -->
+      <div><input class="none" type="checkbox" /><span tabindex="3">Remove my photo</span></div>
+      <div role="menuitem"><input class="none" type="checkbox" /><b>Paste</b></div>
       <div><input class="none" type="checkbox" /><span tabindex="0">Remove my CV</span></div>
       <div><input class="none" type="checkbox" /><span role="tab">First part</span></div>
       <div><input class="none" type="checkbox" /><span role="menuitem">Copy</span></div>
     </template>
 
     <template id="wordy">
+      <label><input class="none" type="checkbox" />I can drive</label>
+    </template>
+
+    <template id="nested">
       <label><input class="none" type="checkbox" />I can drive</label>
     </template>
 
@@ -428,6 +456,19 @@
           // The site answers this later than a tick waits for it.
           if (window.pressed.at(-1) === "Saves slowly") void fetch("/late");
         });
+      }
+      if (name === "nested") {
+        const add = (words, depth) => {
+          const block = document.createElement("div");
+          block.innerHTML = `<input class="none" type="checkbox" />${"<span>".repeat(depth)}`;
+          let at = block.lastChild;
+          while (at.firstChild) at = at.firstChild;
+          at.textContent = words;
+          document.body.append(block);
+        };
+        add("We keep what you send us. ".repeat(1000), 1);
+        add("I can swim", 1);
+        for (let at = 0; at < 20; at += 1) add(`${at} ${"We keep it safe. ".repeat(48)}`, 7);
       }
       if (name === "wordy")
         for (let at = 0; at < 30; at += 1) {

@@ -118,6 +118,10 @@ export async function besideOf(on: Case) {
     bare: await tick("Has no size"),
     key: await tick("By key"),
     sends: await tick("now"),
+    wrapped: await tick("my application"),
+    spoken: await tick("soon"),
+    group: await tick("In a group"),
+    terms: await tick("I read the terms"),
     taken: await takenOf(on, tree),
   };
   // The box has a label now, and the words its read found stay on the page.
@@ -132,6 +136,17 @@ export async function besideOf(on: Case) {
     undefined`,
   );
   const labelled = await tick("Gets a label");
+  // The box and its words stand in another block now, which a style sheet writes on.
+  await inPage(
+    on.page,
+    `const moving = document.getElementById("moves-on");
+    const next = document.createElement("div");
+    next.className = "turns sends";
+    moving.parentElement.after(next);
+    next.append(moving.previousSibling, moving);
+    undefined`,
+  );
+  const moved = await tick("Moves on");
   const pressed = await inPage(on.page, "window.pressed");
   return {
     faded,
@@ -139,7 +154,12 @@ export async function besideOf(on: Case) {
     theirs: theirsIn(tree),
     ticks,
     labelled,
+    moved,
     pressed,
     talks: await talksOf(on),
   };
 }
+
+/** The short names of a page with long texts and words deep inside it. */
+export const nestedOf = async (on: Case) =>
+  (await hiddenOf(on, "nested")).filter((line) => line.length < 40);
