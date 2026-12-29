@@ -9,8 +9,11 @@ interface DraftFieldProps {
   /** The label is read aloud only, where the row's own title says the same. */
   readonly quietLabel?: boolean;
   readonly value: string;
-  /** Keeps the text once the person leaves the field or presses Enter. Answers whether it was kept. */
-  readonly onCommit: (next: string) => Promise<boolean>;
+  /**
+   * Keeps the text once the person leaves the field or presses Enter. Answers whether it was kept,
+   * or what is wrong with it, which the field reads aloud for as long as that text stands in it.
+   */
+  readonly onCommit: (next: string) => Promise<boolean | string>;
   /** What Enter does in place of keeping the text, where a button of its own saves it. */
   readonly onEnter?: () => void;
   /** Hears of the text at each change, before it is kept. */
@@ -68,10 +71,11 @@ function useDraft({
     keeping.current = mine;
     const kept = await onCommit(text);
     if (keeping.current === mine) keeping.current = undefined;
-    setDraft((before) => (kept ? settled(before, text) : refused(before, text)));
+    const refusal = typeof kept === "string" ? kept : undefined;
+    setDraft((before) => (kept === true ? settled(before, text) : refused(before, text, refusal)));
   };
   const change = (next: string) => setDraft((before) => given(before, next));
-  return { text: now.text ?? value, fault: now.fault, change, commit };
+  return { text: now.text ?? value, fault: now.fault, refusal: now.refusal, change, commit };
 }
 
 /**
@@ -80,14 +84,15 @@ function useDraft({
  */
 export function DraftField(props: DraftFieldProps) {
   const { label, description, placeholder, secret = false, ref = null } = props;
-  const { text, fault, change, commit } = useDraft(props);
+  const { text, fault, refusal, change, commit } = useDraft(props);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     event.preventDefault();
     if (props.onEnter === undefined) void commit();
     else props.onEnter();
   };
-  const error = fault ?? props.error;
+  const error = fault ?? refusal ?? props.error;
+  const alerts = props.alerts === true || refusal !== undefined;
   return (
     <Field.Root
       name={props.name}
@@ -123,8 +128,8 @@ export function DraftField(props: DraftFieldProps) {
       {error === undefined ? null : (
         <Field.Error
           match
-          ref={props.alerts === true ? showError : null}
-          role={props.alerts === true ? "alert" : undefined}
+          ref={alerts ? showError : null}
+          role={alerts ? "alert" : undefined}
           className="text-small text-danger"
         >
           {error}

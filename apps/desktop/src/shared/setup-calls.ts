@@ -16,8 +16,8 @@ export const setupAddOn = (platform: NodeJS.Platform) =>
   });
 export type SetupAdd = ReturnType<typeof setupAddOn>["Type"];
 
-/** Why no account was made: what is wrong with its folder, or that nothing encrypts a value. */
-const REFUSED = ["noFolder", "noAccess", "inData", "shared", "noEncryption"] as const;
+/** Why no account was made: what is wrong with a path, or that nothing encrypts a value. */
+const REFUSED = ["noFolder", "noAccess", "inData", "shared", "tooLong", "noEncryption"] as const;
 const SetupAddedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("added"), id: SetupIdSchema, settings: SettingsSchema }),
   Schema.Struct({ kind: Schema.Literals(REFUSED) }),

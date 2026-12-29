@@ -67,3 +67,17 @@ void test("a value from elsewhere leaves the texts on their way as they are", ()
   assert.equal(follow(next, "one").text, "two");
   assert.equal(settled(follow(next, "one"), "two").text, undefined);
 });
+
+void test("what a save said of a text goes with that text", () => {
+  const long = sending(startOf("saved"), "too long");
+  const said = refused(long, "too long", "Use a shorter one.");
+  assert.deepEqual([said.text, said.refusal], ["too long", "Use a shorter one."]);
+  assert.equal(given(said, "short").refusal, undefined);
+  assert.equal(tried(said, undefined).refusal, undefined);
+  assert.equal(follow(said, "").refusal, undefined);
+  // A late answer says nothing of the text that took the place of its own.
+  assert.equal(refused(given(long, "short"), "too long", "Use a shorter one.").refusal, undefined);
+  // An older save that ends well leaves it.
+  const older = refused(sending(sending(startOf(""), "one"), "too long"), "too long", "Shorter.");
+  assert.equal(follow(settled(older, "one"), "one").refusal, "Shorter.");
+});

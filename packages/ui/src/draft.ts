@@ -4,7 +4,10 @@ export interface Draft {
   readonly seen: string;
   /** What the person typed, until it is saved or a value from elsewhere takes its place. */
   readonly text?: string;
+  /** What is wrong with the text, seen before it went to be saved. */
   readonly fault?: string;
+  /** What the save said was wrong with the text. */
+  readonly refusal?: string;
   /** Whether the text changed since the last try to save it. */
   readonly fresh: boolean;
   /** The texts on their way to be saved, the first sent first. */
@@ -23,7 +26,10 @@ export const given = ({ seen, sending }: Draft, text: string): Draft => ({
 });
 
 /** The text goes to be saved, or stays with what is wrong with it. */
-export const tried = ({ fault: _before, ...draft }: Draft, fault: string | undefined): Draft => ({
+export const tried = (
+  { fault: _fault, refusal: _refusal, ...draft }: Draft,
+  fault: string | undefined,
+): Draft => ({
   ...draft,
   ...(fault === undefined
     ? { sending: draft.text === undefined ? draft.sending : [...draft.sending, draft.text] }
@@ -36,9 +42,10 @@ const without = (sending: readonly string[], sent: string) => {
   return sending.filter((_, index) => index !== first);
 };
 
-/** `sent` was not saved. It stays, as does any text typed since then. */
-export const refused = (draft: Draft, sent: string): Draft => ({
+/** `sent` was not saved. It stays, with what the save said of it, as does any text typed since. */
+export const refused = (draft: Draft, sent: string, refusal?: string): Draft => ({
   ...draft,
+  ...(refusal !== undefined && draft.text === sent ? { refusal } : {}),
   sending: without(draft.sending, sent),
 });
 

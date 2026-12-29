@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ChoiceCards, FOCUS, Icon, TextField } from "@applycalm/ui";
 import { HOME_VARIABLES } from "../../../shared/tool-setup.ts";
 import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
+import { useLocale } from "../../i18n.ts";
 import { ColourRow } from "./AccountLookRows.tsx";
 import { ADD_STEPS, type AddProviderStep, isUnnamed, lookOf } from "./add-provider.ts";
 import type { AddProviderForm } from "./use-add-provider.ts";
@@ -190,9 +191,10 @@ export function ToolStep({ form, advanced, onAdvanced }: ToolStepProps) {
 /** What stopped the account from being added, brought into view under a long form. */
 export function Refusal({ problem }: { readonly problem: AddProblem | undefined }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   return problem === undefined ? null : (
     <p role="alert" ref={showWarning} className="text-small text-danger">
-      {problemWords(t, problem)}
+      {problemWords(t, problem, locale)}
     </p>
   );
 }
