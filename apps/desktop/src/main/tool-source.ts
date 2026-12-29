@@ -22,8 +22,8 @@ export interface ToolSource {
   readonly address: string;
   /** The version an answer names, or undefined for an answer that names none. */
   readonly read: (answer: string) => string | undefined;
-  /** What the person can run to get the version `newest`, or their Homebrew's newest. */
-  readonly command: (newest: string) => string;
+  /** What brings the version `newest`, or Homebrew's newest: a program, then its arguments. */
+  readonly command: (newest: string) => readonly [string, ...string[]];
 }
 
 const RELEASE = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -64,16 +64,25 @@ function packageOf({ id, version }: Installed): string | undefined {
 const slashed = (path: string) => path.replaceAll("\\", "/").toLowerCase();
 
 /**
- * `path` as one word of a command, in the shell of the person's system. Undefined for one that
+ * `path` as one word of a line, in the shell of the person's system. Undefined for one that
  * could end its line, or its quotes in PowerShell, which takes curly ones for quotes too.
  */
 function word(path: string, platform: NodeJS.Platform): string | undefined {
   if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(path)) return undefined;
   if (platform === "win32") {
     if (/['"\u2018-\u201F]/.test(path)) return undefined;
-    return /^[\w./:\\-]+$/.test(path) ? path : `& '${path}'`;
+    return /^[\w./:\\@=-]+$/.test(path) ? path : `'${path}'`;
   }
-  return /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`;
+  return /^[\w./@=-]+$/.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`;
+}
+
+/** The line a person can run for `command`, or undefined where no shell could take a word of it. */
+export function lineOf(command: readonly string[], platform: NodeJS.Platform): string | undefined {
+  const words = command.map((part) => word(part, platform));
+  if (words.includes(undefined)) return undefined;
+  const line = words.join(" ");
+  // PowerShell starts a program in quotes only after an ampersand.
+  return line.startsWith("'") && platform === "win32" ? `& ${line}` : line;
 }
 
 const npmAddress = (name: string) =>
@@ -103,23 +112,25 @@ function kegOf(real: string, platform: NodeJS.Platform): Keg | undefined {
 }
 
 /** Homebrew's own version, as it can take days to follow the vendor's. */
-function homebrew(tool: Installed, { brew, name, cask }: Keg): ToolSource | undefined {
-  const own = word(brew, tool.platform);
-  if (own === undefined || BREWED[tool.id]?.includes(name) !== true) return undefined;
+function homebrew(id: ProviderId, { brew, name, cask }: Keg): ToolSource | undefined {
+  if (BREWED[id]?.includes(name) !== true) return undefined;
   const kind = cask ? "cask" : "formula";
   return {
     address: `https://formulae.brew.sh/api/${kind}/${encodeURIComponent(name)}.json`,
     read: cask ? readCask : readFormula,
-    command: () => `${own} upgrade ${cask ? "--cask " : ""}${name}`,
+    command: () => [brew, "upgrade", ...(cask ? ["--cask"] : []), name],
   };
 }
 
 /** The global install of the package manager that owns `real`, or undefined for any other place. */
-function managerOf(real: string, name: string): string | undefined {
+function managerOf(
+  { real, platform }: Installed,
+  name: string,
+): readonly [string, ...string[]] | undefined {
   const path = slashed(real);
   if (/\/pnpm\/global\/|\/(?:library|\.local\/share|appdata\/local)\/pnpm\//.test(path))
-    return "pnpm add -g";
-  if (/\/\.bun\/(?:bin|install\/global)\//.test(path)) return "bun add -g";
+    return ["pnpm", "add", "-g"];
+  if (/\/\.bun\/(?:bin|install\/global)\//.test(path)) return ["bun", "add", "-g"];
   const at = path.lastIndexOf(`/node_modules/${name}/`);
   const before = at < 0 ? "" : path.slice(0, at);
   // A package inside another one or a project's is no global install, and nothing changes Nix's.
@@ -127,20 +138,22 @@ function managerOf(real: string, name: string): string | undefined {
   // mise keeps such a package in a folder of its own, unless its Node installed it.
   const mise = /\/mise\/installs\/([^/]+)\//.exec(before)?.[1];
   if (mise !== undefined && mise !== "node") return undefined;
-  return /\/(?:lib|npm)$/.test(before) ? "npm install -g" : undefined;
+  if (!/\/(?:lib|npm)$/.test(before)) return undefined;
+  // The npm of a terminal can install into another folder. One of npm 12 asks before it runs scripts.
+  const end = real.length - path.length + at;
+  const folder = real.slice(0, platform === "win32" ? end : end - "/lib".length);
+  return ["npm", "install", "-g", "--prefix", folder, `--allow-scripts=${name}`];
 }
 
 /** The tool as its vendor's own script installed it, which updates itself. */
 function vendors(tool: Installed, name: string): ToolSource | undefined {
-  const { id, path, real, platform } = tool;
+  const { id, path, real } = tool;
   const places = [slashed(path), slashed(real)];
-  const own = word(path, platform);
-  if (own === undefined) return undefined;
   if (id === "codex" && places.some((place) => place.includes("/packages/standalone/")))
     return {
       address: "https://releases.openai.com/codex/channels/latest",
       read: readChannel,
-      command: () => `${own} update`,
+      command: () => [path, "update"],
     };
   if (id === "claude" && places.some((place) => CLAUDE_PLACE.test(place))) {
     const channel = tool.claudeChannel();
@@ -148,7 +161,7 @@ function vendors(tool: Installed, name: string): ToolSource | undefined {
     return {
       address: `https://downloads.claude.ai/claude-code-releases/${channel}`,
       read: (answer) => releaseIn(answer.trim()),
-      command: () => `${own} update`,
+      command: () => [path, "update"],
     };
   }
   if (id === "opencode" && places.some((place) => OPENCODE_PLACE.test(place)))
@@ -156,7 +169,7 @@ function vendors(tool: Installed, name: string): ToolSource | undefined {
       address: npmAddress(name),
       read: readVersion,
       // An older one with no version named takes the next generation too.
-      command: (newest) => `${own} upgrade ${newest}`,
+      command: (newest) => [path, "upgrade", newest],
     };
   return undefined;
 }
@@ -175,15 +188,15 @@ export function toolSource(tool: Installed): ToolSource | undefined {
   const real = tool.real.replaceAll("\\", "/");
   const keg = kegOf(real, tool.platform);
   // What Homebrew's Node installed belongs to npm.
-  if (keg !== undefined && !/^node(?:@|$)/.test(keg.name)) return homebrew(tool, keg);
+  if (keg !== undefined && !/^node(?:@|$)/.test(keg.name)) return homebrew(tool.id, keg);
   const own = vendors(tool, name);
   if (own !== undefined) return own;
-  const manager = managerOf(real, name);
+  const manager = managerOf(tool, name);
   if (manager === undefined) return undefined;
   return {
     address: npmAddress(name),
     read: readVersion,
-    command: (newest) => `${manager} ${name}@${newest}`,
+    command: (newest) => [...manager, `${name}@${newest}`],
   };
 }
 

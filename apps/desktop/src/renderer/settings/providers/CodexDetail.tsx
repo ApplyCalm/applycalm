@@ -39,7 +39,7 @@ import { SettingsRow } from "./SettingsRow.tsx";
 import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
-import type { NewerView } from "./use-newer-tools.ts";
+import type { ToolNews } from "./tool-updates.ts";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
@@ -142,7 +142,7 @@ export interface CodexDetailProps extends PickerAccess {
   readonly checking?: boolean | undefined;
   /** Whether that new one takes over a second. */
   readonly slow?: boolean | undefined;
-  readonly newer?: NewerView | undefined;
+  readonly news?: ToolNews | undefined;
   /** What the person set for the tool itself, such as its path. */
   readonly setups: ToolSetups;
   readonly savedModel: string;
@@ -427,7 +427,7 @@ export function CodexDetail(props: CodexDetailProps) {
       <div className="flex flex-col divide-y divide-line">
         {/* Each page has its own sign-in method and key field, which go when it does. */}
         <StatusRow key={account?.id ?? "codex"} props={props} />
-        <UpdateRow id="codex" version={version} newer={props.newer} />
+        <UpdateRow id="codex" version={version} news={props.news} />
         <DetailsRow
           codex={codex}
           look={look}

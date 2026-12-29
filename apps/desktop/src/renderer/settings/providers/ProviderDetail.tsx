@@ -29,7 +29,7 @@ import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
-import type { NewerView } from "./use-newer-tools.ts";
+import type { ToolNews } from "./tool-updates.ts";
 
 /** Which of the provider's setups the page is of, and what the person can change about its look. */
 export interface SetupPlace {
@@ -53,7 +53,7 @@ interface ProviderDetailProps extends PickerAccess {
   /** The model of this setup new applications start with. */
   readonly starts: string | undefined;
   readonly slow?: boolean | undefined;
-  readonly newer?: NewerView | undefined;
+  readonly news?: ToolNews | undefined;
   /** Counts the checks of every tool, each of which asks this one for its models again. */
   readonly generation?: number | undefined;
   readonly refreshing?: boolean;
@@ -223,7 +223,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
           control={installControl(props)}
           part="status"
         />
-        <UpdateRow id={provider.id} version={provider.version} newer={props.newer} />
+        <UpdateRow id={provider.id} version={provider.version} news={props.news} />
         <LookRows place={place} disabled={disabled} />
         <LocationRow provider={provider} follows={setups.of(key).path === undefined}>
           <PathField key={key} {...own} />

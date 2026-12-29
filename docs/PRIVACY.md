@@ -147,6 +147,8 @@ If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor'
 
 When you open Providers in Settings, ApplyCalm asks for the newest version of Codex, Claude Code, OpenCode and Pi, where they are installed. The question goes to the place the tool was installed from: `registry.npmjs.org`, `releases.openai.com`, `downloads.claude.ai` or `formulae.brew.sh`. An answer holds for an hour. When a site does not answer, ApplyCalm asks it again the next time you press Check again or open Providers. The request names the tool, and for Claude Code whether you follow its latest or its stable versions, which ApplyCalm reads from Claude Code's own settings. It carries no cookies and nothing about you. The site sees your internet address, so it can tell that someone there has this tool. To stop it, turn off **Check for new versions of AI tools** under Background activity in Settings.
 
+Nothing is updated until you press **Update**. ApplyCalm then runs the tool's own update command, or npm, pnpm, Bun or Homebrew when one of them installed the tool. That program downloads the new version and sends what it always sends when you run it yourself. ApplyCalm gives it no key and nothing of your profile.
+
 ## Traces for developers
 
 ApplyCalm keeps and sends no traces until you save the address of an OpenTelemetry collector under **Settings**, then **Advanced**. From then on it sends them to that address and to no other. When the collector answers with another address, ApplyCalm does not go there. **Test** sends an empty trace to the address you typed, also before you save it. While an address is saved, ApplyCalm sends such an empty trace each time you open that page, to say whether the collector answers.

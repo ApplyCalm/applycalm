@@ -19,6 +19,7 @@ import { piSetup } from "./pi-catalog.ts";
 import type { SearchRoots } from "./provider-find.ts";
 import { codexChosen } from "./run-settings.ts";
 import { encryptionByFile } from "./test-run.ts";
+import { appToolsAtWork } from "./tools-at-work.ts";
 import { systemEncryption, toolSecrets } from "./tool-secrets.ts";
 import { tracing } from "./traced-turns.ts";
 import { appTraces } from "./traces.ts";
@@ -66,5 +67,6 @@ export async function runHarness(place: Place, { env, piKeys, ...given }: Given)
     cli: (id, now) => cliSetup(id, at(now)),
     codex: (now) => codexChosen(data, settings(), at(now)),
   });
-  return tracing(turnsWithTyped.counting(harness, tools.now), appTraces);
+  const counted = appToolsAtWork.counting(turnsWithTyped.counting(harness, tools.now));
+  return tracing(counted, appTraces);
 }

@@ -32,18 +32,43 @@ export const ShownToolSchema = Schema.Struct({
 export type ShownTool = typeof ShownToolSchema.Type;
 
 /** A newer version of a tool, and the command that updates it. */
-const NewerToolSchema = Schema.Struct({ version: Schema.String, command: Schema.String });
+const NewerToolSchema = Schema.Struct({
+  version: Schema.String,
+  command: Schema.String,
+  /** Whether ApplyCalm can run the command itself. */
+  runs: Schema.Boolean,
+});
 export type NewerTool = typeof NewerToolSchema.Type;
 /** "failed" when the registry was asked and gave no answer. */
 const NewerAnswerSchema = Schema.Union([NewerToolSchema, Schema.Literal("failed")]);
 export type NewerAnswer = typeof NewerAnswerSchema.Type;
 export const parseNewerAnswer = Schema.decodeUnknownSync(Schema.NullOr(NewerAnswerSchema));
 
+/** How an update of a tool ended. */
+const ToolUpdatedSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("updated"), version: Schema.String }),
+  /** The agent works with the tool now, so nothing ran. */
+  Schema.Struct({ kind: Schema.Literal("busy") }),
+  /** The command ended well, and the tool still says its old version. */
+  Schema.Struct({ kind: Schema.Literal("unchanged") }),
+  /** What the installer wrote of it, or nothing when it wrote none. */
+  Schema.Struct({ kind: Schema.Literal("failed"), reason: Schema.String }),
+]);
+export type ToolUpdated = typeof ToolUpdatedSchema.Type;
+export const parseToolUpdated = Schema.decodeUnknownSync(ToolUpdatedSchema);
+
+/** The newest line of the installer that updates `tool`. */
+const ToolUpdatingSchema = Schema.Struct({ tool: ToolKeySchema, line: Schema.String });
+export type ToolUpdating = typeof ToolUpdatingSchema.Type;
+export const parseToolUpdating = Schema.decodeUnknownSync(ToolUpdatingSchema);
+
 /** The IPC channels behind `ToolSetupBridge`. */
 export const TOOL_CHANNELS = {
   change: "settings:tool-change",
   check: "settings:tool-check",
   newer: "settings:tool-newer",
+  update: "settings:tool-update",
+  updating: "settings:tool-updating",
 } as const;
 
 export interface ToolSetupBridge {
@@ -53,4 +78,8 @@ export interface ToolSetupBridge {
   readonly checkTool: (key: ToolKey) => Promise<ToolCheck>;
   /** Whether a newer version is out, asked of the registry the tool came from. Null when none is known. */
   readonly newerTool: (shown: ShownTool) => Promise<NewerAnswer | null>;
+  /** Runs the command that brings the newest version, which the main process works out itself. */
+  readonly updateTool: (tool: ToolKey) => Promise<ToolUpdated>;
+  /** Hears each new line of an update that runs. */
+  readonly onToolUpdating: (listener: (updating: ToolUpdating) => void) => () => void;
 }
