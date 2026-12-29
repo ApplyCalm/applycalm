@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Roofer - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Roofer</h1>
+      <form method="post" action="/applications">
+        <!-- As react-select draws it: the answer before an empty input, and told to a screen reader. -->
+        <div>
+          <label id="born-label" for="born">Year of birth *</label>
+          <div>
+            <span role="log" aria-live="polite">option 1977, selected.</span>
+            <div>
+              <div>
+                <div>1977</div>
+                <div>
+                  <input
+                    id="born"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-autocomplete="list"
+                    aria-labelledby="born-label"
+                  />
+                </div>
+              </div>
+              <div><button type="button" aria-label="Toggle flyout"></button></div>
+            </div>
+          </div>
+          <p>We ask this for your insurance.</p>
+        </div>
+        <!-- The same with nothing chosen. -->
+        <div>
+          <label id="month-label" for="month">Month of birth</label>
+          <div>
+            <div>
+              <div>Select...</div>
+              <div>
+                <input
+                  id="month"
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-autocomplete="list"
+                  aria-labelledby="month-label"
+                />
+              </div>
+            </div>
+            <div><button type="button" aria-label="Toggle flyout"></button></div>
+          </div>
+          <p>This field is required.</p>
+        </div>
+        <!-- As Ant Design draws it: the answer after the input. -->
+        <div>
+          <div><label for="day" title="Day of birth">Day of birth</label></div>
+          <div>
+            <span><input id="day" type="search" role="combobox" aria-expanded="false" /></span>
+            <span title="23rd">23rd</span>
+          </div>
+        </div>
+        <!-- Several answers, each a chip of its own. -->
+        <div>
+          <label for="banks">Bank name</label>
+          <div>
+            <div role="button" tabindex="0">Orchard Savings</div>
+            <div>
+              <span>Mill Trust</span><button type="button" aria-label="Remove Mill Trust">×</button>
+            </div>
+            <input id="banks" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+            <button type="button" aria-label="Open">▾</button>
+          </div>
+        </div>
+        <!-- The question, the answer and the input in one part of the page, with no label. -->
+        <div>
+          <p>Year of birth of the applicant</p>
+          <div>1968</div>
+          <input role="combobox" aria-expanded="false" aria-autocomplete="list" />
+        </div>
+        <!-- An older one, whose input has no role. -->
+        <div>
+          <label for="iban">Your bank</label>
+          <div>
+            <div>Harbour Union</div>
+            <input id="iban" type="text" aria-autocomplete="list" aria-haspopup="listbox" />
+          </div>
+        </div>
+        <!-- A field to type in shows no answer beside it. -->
+        <div>
+          <label for="account">Bank account number</label>
+          <div><input id="account" type="text" /><span>Eight digits, no spaces</span></div>
+        </div>
+        <!-- An answer of an ordinary list stays on show. -->
+        <div>
+          <label for="trade">Trade</label>
+          <div>
+            <div>Oak doors</div>
+            <input id="trade" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+          </div>
+        </div>
+        <button type="submit">Submit</button>
+      </form>
+    </main>
+    <script>
+      window.kept = () => ({});
+    </script>
+  </body>
+</html>

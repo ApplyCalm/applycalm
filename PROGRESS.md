@@ -6,7 +6,7 @@
 
 In work:
 
-- What the person picks in a list drawn by select2, as their year of birth, showed in the agent's read. Branch `fix/own-list-hidden` hides it, and both looks of the council are fixed. Next: the pull request, then the merge. After it comes the same for lists drawn by react-select, which show their answer beside the field (Next 1220).
+- What the person picks in a list drawn by react-select, as Greenhouse draws them, shows in the agent's read, as it stands beside the field. Branch `fix/beside-list-hidden` hides it. Next: the council, then the merge. #589 does the same for lists drawn by select2.
 
 - The findings of the code audit of 29 December, one pull request for each group of bugs. #579, #583, #584, #587, #588 and #591 are merged: files of packs and CVs that no longer matched what the app says of them, answers that went out in an older draft, found jobs that were lost, the dates and words of a CV read from a page or from answers, what a site's answer to a form says, how the app reads the links of jobs and forms, and the words of a CV, an email and a models menu. Branch `fix/audit-cv-dates`: an end before the start, months read as years, and imports of more than 500 entries. Next: the merge. After it come backups, what a site answers to a form, how a turn of the AI starts and ends, and late answers in Settings and beside a form.
 
@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 What the person picks in a list drawn by react-select or Ant Design, as Greenhouse's forms have them, stays out of the agent's read, also where the page repeats it to a screen reader. It stood as plain text beside an empty field. The label, a hint and an error stay on show.
 - 2026-12-29 The review of a CV built with the agent asks when a job ended whose end stands before its start, also where the page writes both dates. The month of a range, as in "2008-11 to date", is no longer read as the year 2011. A page and answers with many entries can be saved, and the CV opens again.
 - 2026-12-29 The read hides an answer in a drawn list also where a group asks the question, where an input in the list is named by its value, and where the answer reads as a question of its own, as a savings account does. What stands in an option keeps its name, so none tells the choice. Found by the council's second look.
 - 2026-12-29 The read asks the page about each part of a drawn list before it hides its name. An empty list no longer reads as filled for its button or its prompt, and an answer shows no more where the list and a part of it have the same name, or where only a picture tells it. Found by the council.
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The agent types its answer where the browser only suggests some, as in a text field with a list of posts. It used to leave such a field to the person. The saved Indonesian form fills 14 of 15 required fields, up from 13, and the world forms 201 of 215.
 - 2026-12-29 The guard also reads the words beside a box when they read the same as the name of the group around it, and the score of the saved forms knows "I do not give consent" as a no. CodeRabbit found both.
 - 2026-12-29 A box that moved with its words into another block is read again before a tick. The guard reads all that a page writes in the block, however its lines break, and words off the page name no box. A very long text or words deep inside a page no longer hide the other boxes. The last round of the council found these.
-- 2026-12-29 The score of the saved forms takes a box that agrees beside one that does not as one question, and knows more Arabic words that agree. The scores stay the same. The council found this.
