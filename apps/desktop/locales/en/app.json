@@ -1296,7 +1296,7 @@
       "title": "This changed after you opened it here",
       "elsewhere": "The form’s own fields are as they were. Something that goes with it changed, such as the CVs that show it.",
       "take": "Use the newer version",
-      "takeHelp": "Use the newer version drops what you typed here. Save mine over it drops the newer changes.",
+      "takeHelp": "Use the newer version drops what you typed here. Save mine over it drops the newer changes to the fields you see here.",
       "goneTitle": "This was removed after you opened it here",
       "goneJob": "The job of this entry was removed after you opened it here",
       "leave": "Go to My profile",

@@ -36,6 +36,10 @@ export const preferencesSeen = (profile: StoredProfile | undefined): string => {
   ]);
 };
 
+/** The mark of all that the set-up's Preferences show. */
+export const setupSeen = (profile: StoredProfile | undefined): string =>
+  markOf(["setup", contactSeen(profile), preferencesSeen(profile)]);
+
 const said = (row: StoredEntry) => [
   row.id,
   row.type,

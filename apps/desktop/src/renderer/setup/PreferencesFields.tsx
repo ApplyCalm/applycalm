@@ -10,10 +10,7 @@ interface PreferencesFieldsProps {
   readonly problems: Partial<Record<keyof ContactInput, Problem>>;
 }
 
-/**
- * What an application asks about the person's work, from the facts the profile keeps today. The
- * profile's own preferences, such as target roles and salary, belong here once it keeps them.
- */
+/** What an application asks about the person's work, from their contact facts. */
 export function PreferencesFields({ contact, problems }: PreferencesFieldsProps) {
   const { t } = useTranslation();
   const problem = useProblemText();

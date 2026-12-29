@@ -81,7 +81,7 @@ Sending more applications does not get more interviews. The published data we fo
 4. **Preferences.** Interface language (Arabic or English, preselected from the system), target roles, locations or remote, work authorization, salary range (optional).
 5. **Workspace.** Ready to add a job.
 
-Everyone with a new data folder sees all five steps, with the signed-in harness chosen. Each step can be skipped, and Settings opens them again. A person who already has a workspace never sees them. Until OpenCode confirms its free models can be used, **Start free** offers Gemini through Antigravity and says why OpenCode's are not there. Step 4 asks for the facts the profile keeps today, and target roles and salary join it once the profile keeps them.
+Everyone with a new data folder sees all five steps, with the signed-in harness chosen. Each step can be skipped, and Settings opens them again. A person who already has a workspace never sees them. Until OpenCode confirms its free models can be used, **Start free** offers Gemini through Antigravity and says why OpenCode's are not there. Step 4 asks for all of them, as the profile keeps target roles, places and salary since My profile has job preferences.
 
 ### Journey B: The core loop
 

@@ -50,6 +50,7 @@ function Currency({ before, error: missing, children }: CurrencyProps) {
           <input type="hidden" name="currency" value={currency} />
           <SearchPicker
             part="currency"
+            invalid={error !== undefined}
             label={`${t("preferences.currency")}: ${shown}`}
             triggerClass={`inline-flex h-9 w-full items-center justify-between gap-2 rounded-control border bg-surface px-3 text-body hover:bg-lit ${error === undefined ? "border-line-strong" : "border-danger"}`}
             trigger={

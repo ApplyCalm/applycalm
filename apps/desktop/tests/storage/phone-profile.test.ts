@@ -292,14 +292,18 @@ void test("the computer's own page names marks too, of its parts, its rows and t
 void test("the set-up's facts are saved over no change the step has not shown", () =>
   withPhoneAndProfile(async ({ workspace, served, now }) => {
     const { marks } = await workspace(readMarked);
-    const facts = { place: "York", notice: "", rightToWork: [], languages: [] };
+    const preferences = { roles: ["Cartographer"], places: [], remote: false };
+    const facts = { place: "York", notice: "", rightToWork: [], languages: [], preferences };
     await workspace(saveContact({ ...CONTACT, place: "Hull" }));
-    const late = { ...facts, mark: marks.contact };
-    assert.equal(await served.setup(late, THE_PAGE), "changedSince");
+    assert.equal(await served.setup({ ...facts, mark: marks.setup }, THE_PAGE), "changedSince");
     assert.equal((await now()).contact?.place, "Hull");
-    const { mark } = { mark: (await workspace(readMarked)).marks.contact };
+    const shown = (await workspace(readMarked)).marks;
+    await served.preferences({ ...WISHES, mark: shown.preferences }, THE_PAGE);
+    assert.equal(await served.setup({ ...facts, mark: shown.setup }, THE_PAGE), "changedSince");
+    const mark = (await workspace(readMarked)).marks.setup;
     assert.deepEqual(await served.setup({ ...facts, mark }, THE_PAGE), SAVED);
     assert.equal((await now()).contact?.place, "York");
+    assert.deepEqual((await now()).preferences, preferences);
   }));
 
 void test("a person with no profile yet starts it on the phone", () =>

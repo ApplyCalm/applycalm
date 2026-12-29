@@ -58,6 +58,8 @@ interface SearchPickerProps {
   /** Called as the list closes. True leaves the focus to what the pick opened, not the trigger. */
   readonly takesFocus?: (() => boolean) | undefined;
   readonly disabled?: boolean | undefined;
+  /** Whether what is chosen, or that nothing is, can't be saved. */
+  readonly invalid?: boolean | undefined;
   /** Keep keyboard focus while the choices are being checked. */
   readonly readOnly?: boolean | undefined;
   readonly groups: readonly PickerGroup[];
@@ -141,6 +143,7 @@ function Trigger({ props, onLetter, onEscape, button }: TriggerProps) {
       aria-label={props.label}
       {...(props.hint === undefined ? {} : { title: props.hint })}
       aria-disabled={props.readOnly || undefined}
+      aria-invalid={props.invalid || undefined}
       className={`${props.triggerClass} ${FOCUS}`}
       // Base UI would pick the first choice the letter starts, unseen, so the letter searches.
       onKeyDown={(event) => {

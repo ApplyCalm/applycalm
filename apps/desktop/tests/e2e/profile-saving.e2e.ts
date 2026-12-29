@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { says } from "./close-steps.ts";
@@ -88,5 +88,56 @@ void test("the set-up can be skipped while its facts are still being saved", LIM
     await app.close();
   }
 });
+
+/** Whether a person sees all of `part` in the window, which the step's buttons cover the foot of. */
+const seen = (part: Locator) =>
+  part.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return box.top >= 0 && box.bottom <= innerHeight && at !== null && element.contains(at);
+  });
+
+void test(
+  "the set-up shows what stops its last step, wherever the person is in it",
+  LIMIT,
+  async () => {
+    const look = { language: "en", appearance: "light" } as const;
+    const app = await startApp(freshFolder("profile-saving-refused"), look, { main: LIMITS });
+    try {
+      const { page } = app;
+      const say = messagesOf("en");
+      await goTo(page, "#setup/preferences");
+      const finish = page.getByRole("button", { name: say("setup.preferences.finish") });
+      const name = page.getByLabel(say("contact.name"));
+      // The name is asked for at the top, and only the job at the foot was filled in.
+      await page.getByRole("checkbox", { name: say("preferences.remote") }).click();
+      await finish.click();
+      await shown(page.getByText(say("form.required")), { timeout: STEP_MS });
+      assert.equal(await focused(page), "name");
+      assert.equal(await seen(name), true);
+
+      // An amount of pay needs its currency, which is a list and no text field.
+      await name.fill("Rana Example");
+      const low = page.getByLabel(say("preferences.low"));
+      await low.fill("50000");
+      await name.press("Enter");
+      const currency = page.locator("[data-part=currency]");
+      await shown(page.getByText(say("preferences.currencyMissing")), { timeout: STEP_MS });
+      assert.equal(await currency.evaluate((one) => one === document.activeElement), true);
+      assert.equal(await seen(currency), true);
+      assert.equal(await seen(page.getByText(say("preferences.currencyMissing"))), true);
+
+      await low.fill("");
+      await says(page, FAILS + CHANNELS.saveSetupFacts);
+      await name.press("Enter");
+      const failed = page.getByText(say("profile.saveFailed"));
+      await shown(failed, { timeout: STEP_MS });
+      assert.equal(await seen(failed), true);
+      assert.equal(await seen(name), true);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", () => neverInFront());

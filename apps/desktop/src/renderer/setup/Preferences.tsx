@@ -1,9 +1,9 @@
-import type { ContactInput } from "@applycalm/core/profile-inputs";
 import { AppWindow } from "lucide-react";
-import type { FormEvent } from "react";
+import { type FormEvent, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { MarkedProfile, SetupFacts } from "../../shared/profile.ts";
 import { Button, TextField } from "@applycalm/ui";
+import { PreferenceFields } from "../profile/PreferenceFields.tsx";
 import { fieldsOf } from "../profile/form-values.ts";
 import { useNewer } from "../profile/use-newer.ts";
 import { type Opened, useRowForm } from "../profile/use-row-form.tsx";
@@ -13,7 +13,7 @@ import { ReadFailed } from "../ReadFailed.tsx";
 import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { PreferencesFields } from "./PreferencesFields.tsx";
-import { readSetupFacts } from "./preferences.ts";
+import { readSetupFacts, type SetupField } from "./preferences.ts";
 import { StepActions, StepHeading } from "./Step.tsx";
 
 type Loaded = { readonly profile: MarkedProfile } | "failed";
@@ -34,7 +34,7 @@ interface PreferencesProps {
   readonly onDone: () => void;
 }
 
-/** The interface language, and what applications ask about the person's work (Journey A step 5). */
+/** The interface language, what applications ask about, and the job looked for (Journey A step 4). */
 export function Preferences({ state, onDone }: PreferencesProps) {
   const { t } = useTranslation();
   const { loaded, setLoaded, again } = useRead(readProfile);
@@ -63,7 +63,7 @@ export function Preferences({ state, onDone }: PreferencesProps) {
           // The fields start anew on a newer version.
           key={taken}
           opened={{
-            of: { kind: "contact" },
+            of: { kind: "setup" },
             profile: loaded.profile,
             there,
             onTake,
@@ -83,11 +83,23 @@ interface WorkFormProps extends Pick<PreferencesProps, "onDone"> {
   readonly refused: () => Promise<void>;
 }
 
+/** The form, longer than the window, whose first field that Save can't take comes into view. */
+function useWrongFieldRef(problems: Readonly<Record<string, unknown>>) {
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (Object.keys(problems).length === 0) return;
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }, [problems]);
+  return formRef;
+}
+
 function WorkForm({ opened, refused, onDone }: WorkFormProps) {
   const { t } = useTranslation();
   const problem = useProblemText();
-  const { contact } = opened.profile;
-  const { problems, failed, onSubmit, clash } = useRowForm<SetupFacts, keyof ContactInput>(
+  const { contact, preferences } = opened.profile;
+  const { problems, failed, onSubmit, clash } = useRowForm<SetupFacts, SetupField>(
     (get) => {
       const read = readSetupFacts(get, contact);
       return "nothing" in read ? { problems: {} } : read;
@@ -102,6 +114,7 @@ function WorkForm({ opened, refused, onDone }: WorkFormProps) {
     },
     opened,
   );
+  const formRef = useWrongFieldRef(problems);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     if ("nothing" in readSetupFacts(fieldsOf(event.currentTarget), contact)) {
       event.preventDefault();
@@ -109,7 +122,7 @@ function WorkForm({ opened, refused, onDone }: WorkFormProps) {
     } else onSubmit(event);
   };
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
       <div data-held className="flex flex-col gap-5">
         <h3 className="text-heading font-medium">{t("setup.preferences.work")}</h3>
         {contact === undefined ? (
@@ -121,14 +134,16 @@ function WorkForm({ opened, refused, onDone }: WorkFormProps) {
           />
         ) : null}
         <PreferencesFields contact={contact} problems={problems} />
+        <h3 className="text-heading font-medium">{t("preferences.title")}</h3>
+        <PreferenceFields preferences={preferences} problems={problems} />
         {clash}
       </div>
-      {failed ? (
-        <p role="alert" className="text-small text-danger">
-          {t("profile.saveFailed")}
-        </p>
-      ) : null}
       <StepActions onSkip={onDone}>
+        {failed ? (
+          <p role="alert" className="basis-full text-small text-danger">
+            {t("profile.saveFailed")}
+          </p>
+        ) : null}
         <Button type="submit" kind="main" icon={AppWindow}>
           {t("setup.preferences.finish")}
         </Button>

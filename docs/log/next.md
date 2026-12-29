@@ -1126,3 +1126,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1277. Say what is wrong with a folder of a Codex account that is typed with `~`, which is refused as no folder, or is a short link to one whose own path is too long, which ends as a general failure (`codex-accounts.ts`).
 1278. Read the errors of Add account aloud as they appear (`AddAccountDialog.tsx`).
 1279. Look at a setup of a tool that is taken away while its sign-in runs (`known-stamps.ts`), and at `forget` of `cli-catalog.ts`, which keeps a listed entry until the next read.
+1280. Give the scrolling part of `FormPage.tsx` the `relative` that the set-up's got, as a hidden label of My profile's forms can reach past a short window and draw a second scrollbar.
+1281. Say something when a person empties every field of the set-up's last step after another device made a profile and presses "Save mine over it": it saves nothing and nothing shows.

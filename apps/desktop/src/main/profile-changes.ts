@@ -22,6 +22,7 @@ import {
   preferencesSeen,
   removalSeen,
   rowSeen,
+  setupSeen,
 } from "@applycalm/core/profile-seen";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -86,6 +87,7 @@ export const readMarked = Effect.gen(function* () {
   const marks: ProfileMarks = {
     contact: contactSeen(saved),
     preferences: preferencesSeen(saved),
+    setup: setupSeen(saved),
     rows: Object.fromEntries(
       rows.map((row) => [
         String(row.id),
@@ -157,9 +159,9 @@ export function profileChanges(workspace: Workspace, removed: () => Promise<void
       const now = Effect.map(loadProfile, contactSeen);
       return changes(asker, { now, shown: input.mark }, saveContact(input));
     },
-    /** The set-up shows some of the contact facts, and names the mark of them all. */
+    /** The set-up shows some contact facts and the job preferences, and names one mark of them all. */
     setup: (input: Input<"setup">, asker: Asker) => {
-      const now = Effect.map(loadProfile, contactSeen);
+      const now = Effect.map(loadProfile, setupSeen);
       return changes(asker, { now, shown: input.mark }, saveSetupFacts(input));
     },
     preferences: ({ mark: shown, ...given }: Input<"preferences">, asker: Asker) => {
