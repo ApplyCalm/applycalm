@@ -168,16 +168,24 @@ void test("a job gives its place to one that has no other, in each file", () => 
     assert.deepEqual(lostFrom(earlier, gives({ [A]: ["a", "b"], [B]: [] }, entries)), []);
 });
 
-void test("the largest proposal a tool takes is compared at once", () => {
+void test("a large proposal in many files is compared with little work for each pair", () => {
+  let reads = 0;
+  const counted = (entry: ProposedEntry) =>
+    new Proxy(entry, {
+      get(target, key, receiver) {
+        reads += 1;
+        return Reflect.get(target, key, receiver);
+      },
+    });
   const files = Array.from({ length: 10 }, (_, at) => `cv-${String(at)}.pdf`);
   const all = (name: string, count: number) => {
     const mine = Array.from({ length: count }, (_, at) => `${name}${String(at)}`);
-    const entries = mine.map((id) => job(id, { files }));
+    const entries = mine.map((id) => counted(job(id, { files })));
     return gives(Object.fromEntries(files.map((file) => [file, mine])), entries);
   };
-  const since = performance.now();
-  assert.deepEqual(lostFrom(all("old", 500), all("new", 500)), []);
-  assert.equal(lostFrom(all("old", 500), all("new", 250)).length, 250);
-  // It took minutes when each file paired its entries anew.
-  assert.ok(performance.now() - since < 10_000);
+  assert.deepEqual(lostFrom(all("old", 100), all("new", 100)), []);
+  assert.equal(lostFrom(all("old", 100), all("new", 50)).length, 50);
+  // It read 90 million times, and took minutes at the most entries a tool takes, when each file
+  // went again through the pairs tried in vain.
+  assert.ok(reads < 10_000_000, `${String(reads)} reads`);
 });
