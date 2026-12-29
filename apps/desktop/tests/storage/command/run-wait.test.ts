@@ -102,6 +102,47 @@ void test("start --wait ends when the app does not take up a turn it closed on",
   assert.match(desk.printed, /The agent does no more until you go on with it in ApplyCalm/);
 });
 
+void test(
+  "start --wait measures the time that went by, however long each look takes",
+  soon,
+  async () => {
+    const over = [startRun(1, "codex"), endRun(1, "ended")];
+    const shut = [startRun(1, "codex"), endRun(1, "failed", cutOff)];
+    for (const [name, steps, most] of [
+      ["slow-idle", over, 10],
+      ["slow-shut", shut, 60],
+    ] as const) {
+      const desk = waitingDesk(name, steps);
+      desk.late = () => 1000;
+      assert.equal(await desk.run("start", LINK, "--wait"), 2, desk.said);
+      // Each look comes after two seconds, so half as many as seconds are enough.
+      assert.equal(desk.pauses, steps.length + 1 + most / 2, name);
+    }
+  },
+);
+
+void test("start --wait takes no change of the computer's clock for time", soon, async () => {
+  const steps = [startRun(1, "codex"), endRun(1, "ended"), ...quiet(8), startRun(1, "codex")];
+  const desk = waitingDesk("clock-set", [...steps, ready(2)]);
+  desk.clock = (pauses) => (pauses === 5 ? 3000 : 0);
+  assert.equal(await desk.run("start", LINK, "--wait"), 0, desk.said);
+  assert.equal(desk.meanwhile.length, 0);
+});
+
+void test("start --wait gives the app its time after the computer slept", soon, async () => {
+  const desk = waitingDesk("slept", [
+    startRun(1, "codex"),
+    endRun(1, "ended"),
+    ...quiet(8),
+    startRun(1, "codex"),
+    ready(2),
+  ]);
+  // It sleeps for an hour while nothing is at work, and the app starts the next turn after that.
+  desk.late = (pauses) => (pauses === 5 ? 3_600_000 : 0);
+  assert.equal(await desk.run("start", LINK, "--wait"), 0, desk.said);
+  assert.equal(desk.meanwhile.length, 0);
+});
+
 void test("start --wait goes on in the line, between two turns and past a quit", soon, async () => {
   const goesOn = {
     line: [joinLine(1, {}), ...quiet(30), startRun(1, "codex"), ready(1)],

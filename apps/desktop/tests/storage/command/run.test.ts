@@ -1,10 +1,12 @@
 // The command line tool on a real workspace, with a stand-in for its terminal, its clock and the
 // app it hands things to. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { deleteApplication } from "@applycalm/core/delete";
 import { keepMessage } from "@applycalm/core/messages";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
@@ -192,17 +194,49 @@ void test("send hands the open app a message and waits until it is kept", soon, 
   assert.equal(await desk.run("send", "1", "Use the short CV"), 4);
   assert.match(desk.said, /is not open, so the message was not sent/);
   desk.app = (message) => {
-    desk.meanwhile = [() => desk.store(keepMessage(Number(message.application), message.text))];
+    desk.meanwhile = [() => desk.store(keepMessage(Number(message.application), message))];
   };
   desk.given = "First line\r\nSecond line\n";
   assert.equal(await desk.run("send", "1", "-"), 0);
   assert.equal(desk.said, "Your message is in application 1.\n");
   const text = "First line\nSecond line";
   const [message] = desk.handed.slice(-1);
-  assert.deepEqual(message, { command: "send", application: "1", text, at: message?.at });
+  const { at, handed } = message ?? {};
+  assert.deepEqual(message, { command: "send", application: "1", text, at, handed });
   desk.app = () => {};
   assert.equal(await desk.run("send", "1", "Another one"), 4);
   assert.match(desk.said, /^Your message did not arrive/);
+});
+
+void test(
+  "of two sends of the same words, the one the app dropped did not arrive",
+  soon,
+  async () => {
+    const desk = new Desk("send-twice");
+    await desk.store(adding("Baker"));
+    const text = "Use the short CV";
+    assert.equal(await desk.run("send", "1", text), 4);
+    const [other] = desk.handed;
+    assert.ok(other);
+    // The app keeps the other command's message while this one waits.
+    desk.app = () => {
+      desk.meanwhile = [() => desk.store(keepMessage(1, other))];
+    };
+    assert.equal(await desk.run("send", "1", text), 4);
+    assert.match(desk.said, /^Your message did not arrive/);
+  },
+);
+
+void test("send ends at once when its application is deleted meanwhile", soon, async () => {
+  const desk = new Desk("send-deleted");
+  await desk.store(adding("Baker"));
+  desk.app = () => {
+    const [workspace, aside] = [join(desk.data, "workspace"), join(desk.data, "aside")];
+    desk.meanwhile = [() => desk.store(deleteApplication(workspace, 1, aside))];
+  };
+  assert.equal(await desk.run("send", "1", "Use the short CV"), 4);
+  assert.match(desk.said, /^No application has the number 1/);
+  assert.equal(desk.pauses, 1);
 });
 
 void test(
@@ -245,15 +279,15 @@ void test("send refuses what is no message, before the app hears of it", soon, a
   assert.equal(await desk.run("send", "4", "Hello"), 4);
   assert.match(desk.said, /No application has the number 4/);
   assert.deepEqual(desk.handed, []);
-  assert.ok("kept" in readMessage("1", "a".repeat(MESSAGE_MAX), 0));
+  assert.ok("kept" in readMessage("1", "a".repeat(MESSAGE_MAX), { at: 0, handed: randomUUID() }));
 });
 
 void test("on Windows a link or a text is taken from standard input alone", soon, async () => {
   const desk = new Desk("windows");
   desk.rereads = true;
   await desk.store(adding("Cartographer"));
-  desk.app = ({ application, text }) => {
-    desk.meanwhile = [() => desk.store(keepMessage(Number(application), text))];
+  desk.app = (message) => {
+    desk.meanwhile = [() => desk.store(keepMessage(Number(message.application), message))];
   };
   // The command prompt and PowerShell both run an example of this shape.
   for (const [words, example] of [
@@ -280,22 +314,30 @@ const sentAs = async (name: string, given: string, rereads = true) => {
   desk.rereads = rereads;
   desk.given = given;
   await desk.store(adding("Cartographer"));
-  desk.app = ({ application, text }) => {
-    desk.meanwhile = [() => desk.store(keepMessage(Number(application), text))];
+  desk.app = (message) => {
+    desk.meanwhile = [() => desk.store(keepMessage(Number(message.application), message))];
   };
   return { code: await desk.run("send", "1", "-"), said: desk.said, handed: desk.handed.length };
 };
 
 void test("on Windows send refuses letters that arrived as question marks", soon, async () => {
   // What Windows PowerShell 5.1 passes on of words in Arabic, alone and beside English ones.
-  const lost = ["??? ??? ???????\r\n", "Lead with (???????)", "????"];
+  // Letters outside English before English ones look the same as marks somebody typed there.
+  const lost = ["??? ??? ???????\r\n", "Lead with (???????)", "????", "??Next", "✈️??Next"];
   for (const [at, words] of lost.entries()) {
     const { code, said, handed } = await sentAs(`lost-${at}`, words);
     assert.deepEqual([code, handed], [4, 0], words);
-    assert.match(said, /arrived as question marks/);
+    assert.match(said, /question marks where letters may have been/);
+    assert.match(said, /If you typed them yourself, put them right after a word/);
     assert.ok(said.includes('cmd /c "applycalm-cli send 1 - < message.txt"'), said);
   }
-  const whole = ["Why the map work??", "ركز على الخرائط؟", "Is 5 enough?"];
+  const whole = [
+    "Next??",
+    "Why the map work??",
+    "هل هذا كافٍ??",
+    "ركز على الخرائط؟",
+    "Is 5 enough?",
+  ];
   for (const [at, words] of whole.entries()) {
     const { code, said, handed } = await sentAs(`whole-${at}`, words);
     assert.deepEqual([code, handed], [0, 1], said);

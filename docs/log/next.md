@@ -591,7 +591,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 662. Say in the notice of a waiting link that it can come from the command line tool too. It names the browser alone.
 663. End `applycalm-cli start --wait` when the app was closed while the application stood in the waiting line. After the next start the line waits for the person's Go on, and the workspace does not say that the app started again, so the wait goes on until they press it.
 664. End `applycalm-cli start --wait` after a crash of the app that nobody opens again. The workspace still says that the agent works until the next start, so the wait goes on.
-665. Tell two `applycalm-cli` commands apart that give the same link or the same text at the same moment. Both then report the first application or message as theirs, and nothing is lost.
+665. Tell two `applycalm-cli start` commands apart that give the same link at the same moment. Both then report the first application as theirs, and nothing is lost.
 666. Run `applycalm-cli` once on Windows and on Linux from an installed package. The script and the messages are tested, the program there is not.
 
 ## Browser profiles

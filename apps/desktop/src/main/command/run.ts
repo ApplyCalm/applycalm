@@ -1,9 +1,10 @@
 // Runs one command of the command line tool (ARCHITECTURE §9). `list` and `show` read the workspace
 // and change nothing. `start` and `send` hand the app what a job link and a typed message hand it,
 // so the app asks there whatever it asks a person.
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { ApplicationNotFound, statusOf } from "@applycalm/core/applications";
-import { messagesOf } from "@applycalm/core/messages";
+import { isHandedKept } from "@applycalm/core/messages";
 import { readWorkspace, WorkspaceUnread } from "@applycalm/core/read-only";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -25,6 +26,7 @@ import {
   stageLines,
 } from "./lines.ts";
 import { asJson, inLine } from "./plain.ts";
+import { POLL_MS, type Seen, seen } from "./quiet.ts";
 import { isEnd, type Stage, startedFrom } from "./stage.ts";
 import { type Command, type Handover, readMessage, readWords, type WrongText } from "./words.ts";
 
@@ -46,6 +48,8 @@ export interface Outside {
   /** Hands a message to the open app, and answers whether one is open. */
   readonly handOver: (message: Handover) => boolean;
   readonly now: () => number;
+  /** The time that went by, which no change of the computer's clock moves. */
+  readonly elapsed: () => number;
   readonly pause: (ms: number) => Promise<void>;
 }
 
@@ -57,12 +61,11 @@ interface Run extends Outside {
 }
 
 /**
- * A word of question marks alone. Windows PowerShell 5.1 passes each letter outside English on as
- * one, and what the letters were is gone by then.
+ * Question marks where a word starts. Windows PowerShell 5.1 passes each letter outside English on
+ * as one, and what the letters were is gone by then, also before the English ones of a word.
  */
-const LOST_LETTERS = /(?<![\p{L}\p{N}?])\?{2,}/u;
+const LOST_LETTERS = /(?<!\?|[\p{L}\p{N}]\p{M}*)\?{2,}/u;
 
-const POLL_MS = 1000;
 /**
  * How long an application stays the same with no turn at work before the wait ends. The workspace
  * does not say whether a turn that ended leads to another, which the app starts in a few seconds,
@@ -122,30 +125,25 @@ async function started(run: Run, link: string, since: string): Promise<number> {
   return started(run, link, since);
 }
 
-/** What a wait saw last: an application as it was then, and for how long it stayed that way. */
-interface Seen {
-  readonly as: string;
-  readonly ms: number;
-}
-
 /** Waits until application `id` needs the person or its work ended, and gives the exit code. */
 async function ended(run: Run, id: number, before?: Seen): Promise<number> {
   // One read gives the code and the words, so they tell of the same moment.
   const reading = showEntry(id).pipe(
     Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),
   );
+  const from = run.elapsed();
   const entry = await read(run, reading);
+  const to = run.elapsed();
   // The person deleted it meanwhile.
   if (entry === undefined || entry.stage === "stopped") {
     await print(run, [run.speech.t("commandLine.stopped")]);
     return CODES.stopped;
   }
-  const as = JSON.stringify(entry);
-  const ms = before?.as === as ? before.ms + POLL_MS : 0;
-  const stage = ms >= (LIMITS_MS[entry.stage] ?? Infinity) ? "needsYou" : entry.stage;
+  const now = seen({ as: JSON.stringify(entry), from, to }, before);
+  const stage = now.ms >= (LIMITS_MS[entry.stage] ?? Infinity) ? "needsYou" : entry.stage;
   if (!isEnd(stage)) {
     await run.pause(POLL_MS);
-    return ended(run, id, { as, ms });
+    return ended(run, id, now);
   }
   await print(run, stageLines(run.speech, { ...entry, stage }));
   return CODES[stage];
@@ -187,21 +185,25 @@ function wrongText({ t }: Speech, wrong: WrongText): NotDone {
   return new NotDone(t("commandLine.notPlain"));
 }
 
-/** The messages of `application`, or none while the app puts a restored workspace in place. */
-async function messagesNow(run: Run, application: string) {
+/** Whether `message` is kept now. It is not while the app puts a restored workspace in place. */
+async function isKeptNow(run: Run, message: Handover): Promise<boolean> {
   try {
-    return await read(run, messagesOf(Number(application)));
+    const kept = Effect.gen(function* () {
+      if (yield* isHandedKept(message.handed)) return true;
+      // Nothing keeps it once the person deleted the application.
+      yield* statusOf(Number(message.application));
+      return false;
+    });
+    return await read(run, kept);
   } catch (error) {
-    if (error instanceof WorkspaceUnread) return [];
+    if (error instanceof WorkspaceUnread) return false;
     throw error;
   }
 }
 
 /** Whether the app kept `message`, asked until it did or its time is over. */
 async function isKept(run: Run, message: Handover): Promise<boolean> {
-  const from = new Date(message.at).toISOString();
-  const all = await messagesNow(run, message.application);
-  if (all.some(({ text, sentAt }) => text === message.text && sentAt >= from)) return true;
+  if (await isKeptNow(run, message)) return true;
   if (run.now() - message.at > KEEP_MS) return false;
   await run.pause(POLL_MS / 5);
   return isKept(run, message);
@@ -211,7 +213,8 @@ async function send(run: Run, application: string, words: string): Promise<numbe
   const { t } = run.speech;
   const command = BY_FILE.send(application);
   const given = await givenBy(run, words, command);
-  const message = "wrong" in given ? given : readMessage(application, given.text, run.now());
+  const over = { at: run.now(), handed: randomUUID() };
+  const message = "wrong" in given ? given : readMessage(application, given.text, over);
   if ("wrong" in message) throw wrongText(run.speech, message.wrong);
   if (run.rereads && LOST_LETTERS.test(message.kept.text))
     throw new NotDone(t("commandLine.lostLetters", { command }));

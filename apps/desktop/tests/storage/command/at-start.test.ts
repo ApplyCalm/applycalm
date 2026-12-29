@@ -1,5 +1,6 @@
 // When a start of the app takes the messages of the command line tool. Made-up data only.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -17,7 +18,13 @@ async function startOn(name: string, ...folders: readonly string[]) {
   const messages = handoverKeeper();
   messages.serve(({ text }) => void did.push(text));
   const came = (text: string) =>
-    messages.came({ command: "send", application: "1", text, at: Date.now() });
+    messages.came({
+      command: "send",
+      application: "1",
+      text,
+      at: Date.now(),
+      handed: randomUUID(),
+    });
   came("before the workspace");
   await folderAtStart(data, () => undefined, messages);
   came("while it loads");

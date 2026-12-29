@@ -86,7 +86,7 @@ cmd /c "applycalm-cli start - < link.txt"
 cmd /c "applycalm-cli send 1 - < message.txt"
 ```
 
-Use a file or PowerShell 7 for a message in another language. Windows PowerShell 5.1 passes letters outside English on as `?`, and `send` refuses a message with a word of question marks alone.
+Use a file or PowerShell 7 for a message in another language. Windows PowerShell 5.1 passes letters outside English on as `?`, and `send` refuses a message in which two or more question marks stand where a word starts, such as `??` or `??Next`. That holds for a file too, as lost letters look the same there. Put question marks of your own right after a word, such as `Next??`.
 
 `start` tells you that it gave the link to the app. If another link already waits there, that one keeps its place and the app does not use yours. When a newer version of ApplyCalm saved your applications, `start` refuses and opens nothing, as this version could not open them.
 

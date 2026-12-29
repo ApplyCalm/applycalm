@@ -3861,7 +3861,7 @@
     "wrongWords": "{{product}} does not know this command. These are the ones it knows.",
     "notLink": "This is not a link to a job's page. It has to start with https or http, and have no user name or password in it.",
     "byInput": "On Windows the terminal can run a part of a link or a message as a command, so nothing was done here. Save it in a file as UTF-8 text and run: {{command}}",
-    "lostLetters": "Some letters of this message arrived as question marks, so it was not sent. Windows PowerShell 5.1 does this to letters outside English. Save the message in a file as UTF-8 text and run: {{command}}",
+    "lostLetters": "This message has question marks where letters may have been, so it was not sent. Windows PowerShell 5.1 turns letters outside English into question marks. If you typed them yourself, put them right after a word. Otherwise, save the message in a file as UTF-8 text and run: {{command}}",
     "noText": "There are no words to send.",
     "tooLong": "This message is too long. A message can have {{max}} characters.",
     "notPlain": "This message holds characters that are not text, so it was not sent.",
