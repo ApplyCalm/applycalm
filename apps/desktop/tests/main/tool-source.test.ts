@@ -1,0 +1,160 @@
+// Who installed a tool, by its path: where its newest version is asked for, and what updates it.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type Installed, isBehind, toolSource } from "../../src/main/tool-source.ts";
+
+const tool = (id: Installed["id"], path: string, more: Partial<Installed> = {}): Installed => ({
+  id,
+  path,
+  real: path,
+  version: "1.0.0",
+  platform: "darwin",
+  claudeChannel: () => "latest",
+  ...more,
+});
+
+/** Where the newest version is asked for, and the command. */
+const said = (installed: Installed) => {
+  const source = toolSource(installed);
+  return source && [source.address, source.command];
+};
+
+const NPM = "https://registry.npmjs.org";
+
+void test("a tool its vendor's script installed updates itself, at its own path", () => {
+  const codex = "/Users/maya/.codex/packages/standalone/releases/1.0.0/codex";
+  assert.deepEqual(said(tool("codex", "/Users/maya/.local/bin/codex", { real: codex })), [
+    "https://releases.openai.com/codex/channels/latest",
+    "/Users/maya/.local/bin/codex update",
+  ]);
+  const claude = {
+    real: "/Users/maya/.local/share/claude/versions/2.1.0",
+    claudeChannel: () => "stable" as const,
+  };
+  assert.deepEqual(said(tool("claude", "/Users/maya/.local/bin/claude", claude)), [
+    "https://downloads.claude.ai/claude-code-releases/stable",
+    "/Users/maya/.local/bin/claude update",
+  ]);
+  const opencode = "/Users/maya/.opencode/bin/opencode";
+  assert.deepEqual(said(tool("opencode", opencode, { version: "2.4.0" })), [
+    `${NPM}/@opencode%2Fcli/latest`,
+    `${opencode} upgrade`,
+  ]);
+  assert.deepEqual(said(tool("opencode", opencode, { version: "1.4.0" })), [
+    `${NPM}/opencode-ai/latest`,
+    `${opencode} upgrade`,
+  ]);
+});
+
+void test("a path with a space or a quote is one word of the command", () => {
+  const real = "/x/packages/standalone/codex";
+  assert.equal(
+    toolSource(tool("codex", "/Users/maya o'neil/codex", { real }))?.command,
+    String.raw`'/Users/maya o'\''neil/codex' update`,
+  );
+  const path = String.raw`C:\Users\Maya Lane\.local\bin\claude.exe`;
+  assert.equal(
+    toolSource(tool("claude", path, { platform: "win32" }))?.command,
+    `& '${path}' update`,
+  );
+});
+
+void test("a package manager's tool updates through that package manager", () => {
+  const pi = "@earendil-works/pi-coding-agent";
+  for (const [real, command] of [
+    [`/usr/local/lib/node_modules/${pi}/dist/cli.js`, `npm install -g ${pi}@latest`],
+    [
+      `/Users/maya/.local/share/mise/installs/node/24.1.0/lib/node_modules/${pi}/dist/cli.js`,
+      `npm install -g ${pi}@latest`,
+    ],
+    [`/Users/maya/.bun/install/global/node_modules/${pi}/dist/cli.js`, `bun add -g ${pi}@latest`],
+    ["/Users/maya/Library/pnpm/pi", `pnpm add -g ${pi}@latest`],
+  ] as const)
+    assert.deepEqual(said(tool("pi", "/x/bin/pi", { real })), [
+      `${NPM}/@earendil-works%2Fpi-coding-agent/latest`,
+      command,
+    ]);
+  const windows = String.raw`C:\Users\maya\AppData\Roaming\npm\node_modules\@openai\codex\codex.exe`;
+  assert.equal(
+    toolSource(tool("codex", windows, { platform: "win32" }))?.command,
+    "npm install -g @openai/codex@latest",
+  );
+});
+
+void test("Homebrew's tool is asked for at Homebrew, whose version can be older than npm's", () => {
+  assert.deepEqual(
+    said(
+      tool("codex", "/opt/homebrew/bin/codex", { real: "/opt/homebrew/Caskroom/codex/1.0/codex" }),
+    ),
+    ["https://formulae.brew.sh/api/cask/codex.json", "brew upgrade --cask codex"],
+  );
+  const keg =
+    "/opt/homebrew/Cellar/opencode/2.1.0/libexec/lib/node_modules/@opencode/cli/bin/opencode";
+  assert.deepEqual(said(tool("opencode", "/opt/homebrew/bin/opencode", { real: keg })), [
+    "https://formulae.brew.sh/api/formula/opencode.json",
+    "brew upgrade opencode",
+  ]);
+  // A package that Homebrew's own Node installed is npm's.
+  const node = "/opt/homebrew/Cellar/node@24/24.1.0/lib/node_modules/@openai/codex/bin/codex.js";
+  assert.equal(
+    toolSource(tool("codex", "/opt/homebrew/bin/codex", { real: node }))?.command,
+    "npm install -g @openai/codex@latest",
+  );
+  // The name goes into a command the person runs.
+  assert.equal(said(tool("codex", "/x/Cellar/codex;ls/1.0/codex")), undefined);
+});
+
+void test("nothing is asked for a tool whose installer ApplyCalm can't tell", () => {
+  for (const [id, path] of [
+    ["codex", "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"],
+    ["codex", "/Users/maya/bin/codex"],
+    ["codex", "/Users/maya/garden/node_modules/@openai/codex/bin/codex.js"],
+    ["codex", "/nix/store/abc-codex/lib/node_modules/@openai/codex/bin/codex.js"],
+    [
+      "codex",
+      "/x/mise/installs/npm-openai-codex/1.0.0/lib/node_modules/@openai/codex/bin/codex.js",
+    ],
+    ["claude", "/Users/maya/.local/bin/claude"],
+    ["antigravity", "/Users/maya/.local/bin/agy"],
+    ["grok", "/Users/maya/.grok/bin/grok"],
+    ["kiro", "/Users/maya/.local/bin/kiro-cli"],
+  ] as const)
+    assert.equal(said(tool(id, path)), undefined, path);
+  // A file that names no release says nothing of the newest one.
+  const real = "/Users/maya/.local/share/claude/versions/2.1.0";
+  assert.equal(
+    said(tool("claude", "/x/claude", { real, claudeChannel: () => undefined })),
+    undefined,
+  );
+});
+
+const read = (id: Installed["id"], real: string, answer: string) =>
+  toolSource(tool(id, "/x/tool", { real }))?.read(answer);
+
+void test("each answer names its version, and an odd one names none", () => {
+  const standalone = "/x/packages/standalone/codex";
+  assert.equal(read("codex", standalone, '{"tag_name":"rust-v0.180.0"}'), "0.180.0");
+  assert.equal(read("codex", standalone, '{"tag_name":"rust-v0.181.0-alpha.1"}'), undefined);
+  const claude = "/x/claude/versions/2.1.0";
+  assert.equal(read("claude", claude, "2.1.358\n"), "2.1.358");
+  assert.equal(read("claude", claude, "<html>Sign in to this network</html>"), undefined);
+  const npm = "/x/lib/node_modules/@openai/codex/bin/codex.js";
+  assert.equal(read("codex", npm, '{"version":"0.180.0"}'), "0.180.0");
+  assert.equal(read("codex", npm, '{"version":"0.180.0; ls"}'), undefined);
+  assert.equal(read("codex", npm, "{"), undefined);
+  assert.equal(
+    read("codex", "/x/Cellar/codex/1.0/codex", '{"versions":{"stable":"0.9.0"}}'),
+    "0.9.0",
+  );
+  assert.equal(read("codex", "/x/Caskroom/codex/1.0/codex", '{"version":"0.9.0,abc"}'), "0.9.0");
+});
+
+void test("a version is behind by its numbers, and one that can't be read is not", () => {
+  assert.equal(isBehind("0.9.0", "0.10.0"), true);
+  assert.equal(isBehind("2.1.0", "2.1.0"), false);
+  assert.equal(isBehind("2.2.0", "2.1.9"), false);
+  assert.equal(isBehind("2.1.0-beta.3", "2.1.0"), true);
+  assert.equal(isBehind("2.2.0-alpha.1", "2.1.0"), false);
+  assert.equal(isBehind("2.1", "2.2.0"), false);
+  assert.equal(isBehind("", "2.2.0"), false);
+});

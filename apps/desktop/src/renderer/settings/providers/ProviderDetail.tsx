@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { ProviderOverview } from "../../../shared/providers.ts";
+import type { NewerTool } from "../../../shared/tool-calls.ts";
 import type { NamedSetup } from "../../../shared/setups.ts";
 import { ColourRow } from "./AccountLookRows.tsx";
 import { NameRow, RemoveSetupRow } from "./AccountRows.tsx";
@@ -26,6 +27,7 @@ import { OpenCodeRows } from "./OpenCodeRows.tsx";
 import { RunsRow, type RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
+import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
 
@@ -51,6 +53,7 @@ interface ProviderDetailProps extends PickerAccess {
   /** The model of this setup new applications start with. */
   readonly starts: string | undefined;
   readonly slow?: boolean | undefined;
+  readonly newer?: NewerTool | undefined;
   /** Counts the checks of every tool, each of which asks this one for its models again. */
   readonly generation?: number | undefined;
   readonly refreshing?: boolean;
@@ -220,6 +223,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
           control={installControl(props)}
           part="status"
         />
+        <UpdateRow id={provider.id} version={provider.version} newer={props.newer} />
         <LookRows place={place} disabled={disabled} />
         <LocationRow provider={provider} follows={setups.of(key).path === undefined}>
           <PathField key={key} {...own} />
