@@ -2,12 +2,11 @@
 
 ## Now
 
-`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560), Find jobs on the phone (#561), a window of `desktop:dev` that draws the app again (#562), an agent picker with a Done button (#563) and read-only boxes that are filled or named (#565).
+`main` holds Find jobs (#545 and #546), the X on every browser tab (#548), long lists of jobs read past their first page (#549), the plus that opens a tab of the person's own (#550), Your turn, one page for everything that waits for the person (#551), small repairs (#552 and #553), My profile on the phone (#554), a CV built with the agent (#555), Look again for a saved search (#556), a save that no longer blocks another one (#557), a CV file from the phone (#558), one answer for the same question in several forms (#559), the new jobs of followed employers in Find jobs (#560), Find jobs on the phone (#561), a window of `desktop:dev` that draws the app again (#562), an agent picker with a Done button (#563), read-only boxes that are filled or named (#565), the release check that runs on this Mac (#567) and an agent that hears when a box changed what it typed (#573).
 
 In work:
 
-- What a form makes of a typed answer. The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does, and types it once more in the box's own way. Branch `fix/typed-shows`.
-- The release check on this Mac, `bun run release:check`. The owner ordered on 2026-12-28 to stop waiting for GitHub's machines, which had no free Mac for hours. It packs the three systems' installers, starts the Mac ones here and the Linux ones in Docker, runs the guard release suite and publishes nothing. Next: get it through to its end on `main` and repair what fails, one pull request at a time.
+- A page whose upload button holds no file field the agent can see, as one saved German form has. The agent's upload is refused there with `not_a_file_field`, so the CV waits for the person. Branch `fix/file-buttons`. Next: find out how the page opens its file chooser, and attach the CV through that button.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -35,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The whole release check passed in one run on this Mac: the Mac and Linux apps started, the Windows one was packed and not opened, and all 259 end-to-end files passed
 - 2026-12-29 The council's second look at the box that changed its text: tags and a named format count, an optional box holds nothing up, and a box has five seconds to answer
 - 2026-12-29 Once the person takes the tab, an act tells nothing more of the box it typed in. A box still wrong after a second try stops the agent before Next, and it hands over on that page (the council's first look).
 - 2026-12-29 The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does. It reads the page, types the answer once more in the box's own way, and otherwise leaves the field to the person by name.
@@ -64,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 Find jobs on the phone after its second review: a phone that was removed starts nothing at the reset of a usage limit, not from the line, not straight away and not after a restart of the app. A page that led to a site with no yes, or that asked for a password, says so by the right name. The phone names only buttons that are there. It hears when a search gets another AI.
 - 2026-12-28 A phone with a search open hears that it got another name or was removed at the computer.
 - 2026-12-28 The phone says why a search ended in words of its own for each cause, and names Look again only where that button does the work over (Next 1184 is new).
-- 2026-12-28 The phone tells rightly whether a lost press on a search came, and tells the computer again of a list the person saw.

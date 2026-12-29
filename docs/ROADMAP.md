@@ -101,7 +101,7 @@ Built in three steps, each usable on its own.
 - [ ] Lever and Ashby playbooks, tested, with network hold. The network hold works on both. Both playbooks are still drafts, checked on local copies of ten public forms each and on no live form.
 - [x] **Save this job** in the toolbar.
 - [x] Prepared pack for job-board-only applications, and email drafts.
-- [ ] Packaged builds for macOS, Windows and Linux (unsigned, with instructions). The app has been built and started on all three systems, and the README has the instructions. `bun run release:check` packs all three on a Mac. Still missing: a run of it that passes to its end, and a published release.
+- [ ] Packaged builds for macOS, Windows and Linux (unsigned, with instructions). The app has been built and started on all three systems, and the README has the instructions. `bun run release:check` packs all three on a Mac, and passed to its end there on 2026-12-29. It does not open the Windows app. Still missing: a published release.
 - [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video. Still missing: the demo video.
 - [x] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents, in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md). The owner chose on 2026-12-25 to wait for the first pull request from outside. Until then the author's machine reviews one. It needs the owner's API keys.
