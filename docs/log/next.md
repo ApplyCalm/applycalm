@@ -1080,3 +1080,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1231. Keep a download that came whole when the app cannot keep it, as on a full disk: `keep` in `downloads.ts` deletes it at the end, and it is the only copy. A `downloading` folder that is a link, or a plain file of that name, also stops `putBackKept` in core's `delete.ts`.
 1232. Two small points of how turns end. `job-going.ts` keeps an application marked as going on when the first `changed` throws, and requests through `provider-answer.ts` and `job-resume.ts` do not say which requests are still waiting.
 1233. Read the runs of an application once for Your turn. `asked-questions.ts` goes through them twice, which counts from some thousand applications on.
+1234. Write the answers of an application to `answers.json` again after a write that failed. The file lacks the last answer until the next one goes in, though the database has it.
+1235. Say an approval is kept only once the site was checked and the action was written. `job-approvals.ts` answers yes before both. On the Workspace, an approval that comes too late is dropped without a word, where Your turn says so.
+1236. Part two phone numbers of an imported file as well. `cv-plain.ts` does it for pages and answers alone, and a short number after a slash still joins the one before it.

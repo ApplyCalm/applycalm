@@ -32,6 +32,8 @@ export interface Answered {
   /** Those whose CV the person approved, and whose question or card they answered. */
   readonly approved: readonly WaitingJob[];
   readonly answered: readonly WaitingJob[];
+  /** Those whose agent waited for the answer no more. */
+  readonly late: readonly WaitingJob[];
   /** What came of one answer for each form it went to. */
   readonly forms: readonly FormCame[];
 }
@@ -45,6 +47,7 @@ const NOTHING: Answered = {
   unread: [],
   approved: [],
   answered: [],
+  late: [],
   forms: [],
 };
 
@@ -137,8 +140,8 @@ export interface SiteAnswers {
   readonly answer: (rows: readonly WaitingJob[], confirmed: boolean) => void;
   /** The answer on the own card of `row`, about the site the card shows. */
   readonly onCard: (row: WaitingJob, answer: Omit<SiteAnswer, "application">) => void;
-  /** Says that the person's approval or answer for `row` was kept. */
-  readonly note: (row: WaitingJob, what: "approved" | "answered") => void;
+  /** Says that the person's approval or answer for `row` was kept, or came too late. */
+  readonly note: (row: WaitingJob, what: "approved" | "answered" | "late") => void;
   /** Says what came of one answer for several forms. */
   readonly tell: (forms: readonly FormCame[]) => void;
   readonly dismiss: () => void;

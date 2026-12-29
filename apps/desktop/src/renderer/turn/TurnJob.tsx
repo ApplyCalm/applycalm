@@ -69,7 +69,13 @@ function answersOn(
       return refused;
     },
     answerChoice: (...given) => answerChoice(...given).then(said),
-    ...(answerApproval && { answerApproval: (given) => answerApproval(given).then(said) }),
+    ...(answerApproval && {
+      answerApproval: async (given) => {
+        const taken = await answerApproval(given);
+        answers.note(row, taken ? "answered" : "late");
+        return taken;
+      },
+    }),
   } satisfies Partial<RunActions>;
 }
 

@@ -1,7 +1,7 @@
 // The person's answer on a question card with the files attached to it: kept whole or not at all,
 // and read by the fill turn after it.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { shownAnswerFiles } from "@applycalm/core/answer-files";
@@ -37,12 +37,19 @@ async function asked(folder: string, workspace: Workspace) {
   await workspace(askQuestion(fill, { question: START }));
   await workspace(endRun(fill, "ended"));
   const changed: number[] = [];
-  const services = { workspace, files: { folder }, changed: (id: number) => changed.push(id) };
+  const failures: unknown[] = [];
+  const services = {
+    workspace,
+    files: { folder },
+    changed: (id: number) => changed.push(id),
+    actionFailed: (error: unknown) => void failures.push(error),
+  };
   const reply = { application: String(application), number: 1, text: ANSWER, save: false };
   const answering = oneAtATime();
   return {
     application,
     changed,
+    failures,
     keep: (pictures: Parameters<typeof keepAnswer>[2]) => keepAnswer(services, answering, pictures),
     reply,
   };
@@ -123,6 +130,26 @@ void test("a question answered while a document is read keeps that answer and no
     { question: WHY, answer: "In a word: gardens." },
   ]);
   assert.deepEqual(await workspace(shownAnswerFiles(application)), []);
+});
+
+void test("an answer that was kept says so though its copy on the disk could not be written", async () => {
+  const folder = testFolder("applycalm-job-answer-");
+  const workspace = openWorkspace(folder);
+  const { application, failures, keep, reply } = await asked(folder, workspace);
+  const own = await workspace(applicationFolder(application));
+  assert.ok(own !== null);
+  const file = join(folder, own, "answers.json");
+  mkdirSync(file);
+  assert.deepEqual(await keep(reply), { kept: true });
+  assert.equal(failures.length, 1);
+  assert.match(String(failures[0]), /EISDIR|EPERM|EEXIST|ENOTEMPTY/);
+  assert.deepEqual(await workspace(givenAnswers(application)), [{ question: WHY, answer: ANSWER }]);
+  rmdirSync(file);
+  assert.deepEqual(await keep({ ...reply, number: 2, text: "Soon" }), { kept: true });
+  assert.deepEqual(await answersFile(folder, workspace, application), [
+    { question: WHY, answer: ANSWER },
+    { question: START, answer: "Soon" },
+  ]);
 });
 
 void test("a file that cannot be read keeps no part of the answer, and says why", async () => {

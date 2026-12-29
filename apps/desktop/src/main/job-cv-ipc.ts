@@ -79,7 +79,11 @@ export function serveTailored(
   // It asks for no turn, so it is no request on the application, which would take Continue away. A
   // turn at work read the switches as it started, so one moved since is for the next try.
   handle(window, CHANNELS.keepCvSwitches, CvSwitchesSchema, (switches, asker) =>
-    keepCvSwitches(services, switches).catch(asker.failed(services.actionFailed)),
+    keepCvSwitches(services, switches).catch((error: unknown) => {
+      asker.failed(services.actionFailed)(error);
+      // The page hears of it too, and puts the switch back.
+      throw error;
+    }),
   );
 }
 

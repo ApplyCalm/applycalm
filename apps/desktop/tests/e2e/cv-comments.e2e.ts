@@ -2,10 +2,12 @@
 // sends it, the thread keeps their words, and the agent's next changes take the place of the ones
 // they read. A turn they stop loses none of those, and neither does the app when it quits.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -189,6 +191,32 @@ const tryAgain = (page: Page, say: Say) =>
 const dropped = (page: Page, say: Say, language: "en" | "ar") =>
   changeOf(cardOf(page, say), WORDS[language].line).getByRole("switch");
 
+/** Turns the change on again while the app cannot keep it, so its switch goes back to off. */
+async function refusedSwitch(
+  { page, userData }: RunningApp & { readonly userData: string },
+  say: Say,
+  language: "en" | "ar",
+) {
+  const off = dropped(page, say, language);
+  const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+  try {
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec(`CREATE TRIGGER refuse_switch BEFORE UPDATE ON agent_runs
+      BEGIN SELECT RAISE(ABORT, 'Switch refused'); END`);
+    await off.click();
+    await shown(page.locator('[data-part="error-notice"]'), { timeout: STEP_MS });
+    await shown(
+      changeOf(cardOf(page, say), WORDS[language].line).getByRole("switch", { checked: false }),
+    );
+    db.exec("DROP TRIGGER refuse_switch");
+  } finally {
+    db.close();
+  }
+  const log = join(shots, `refused-${language}.log`);
+  renameSync(join(userData, "logs", "errors.log"), log);
+  assert.match(readFileSync(log, "utf8"), / jobAction\n.*Switch refused/s);
+}
+
 /** Quits the app and opens the same application in a new one, whose agent answers the comments. */
 async function reopened(app: RunningApp & { readonly userData: string }, language: "en" | "ar") {
   const id = shownId(app.page);
@@ -248,7 +276,10 @@ for (const language of ["en", "ar"] as const) {
         await stopIt(page, say, language);
 
         // In English the app quits in between, and in Arabic the person turns the change on again.
-        if (language === "en") app = await reopened(app, language);
+        if (language === "en") {
+          await refusedSwitch(app, say, language);
+          app = await reopened(app, language);
+        }
         const off = dropped(app.page, say, language);
         await shown(off, { timeout: STEP_MS });
         assert.equal(await off.isChecked(), false);

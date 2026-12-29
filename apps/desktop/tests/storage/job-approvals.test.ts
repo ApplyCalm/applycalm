@@ -156,12 +156,17 @@ void test("an answer for another request, run or application leaves the request 
   inWorkspace(async (workspace, folder) => {
     const { application, run, live, ask, kept } = await asking(workspace, folder);
     const { heard } = await ask(COMMAND);
-    live.answerApproval(application, { run, number: 2, allowed: true });
-    live.answerApproval(application, { run: run + 1, number: 1, allowed: true });
-    live.answerApproval(application + 1, { run, number: 1, allowed: true });
+    assert.deepEqual(
+      [
+        live.answerApproval(application, { run, number: 2, allowed: true }),
+        live.answerApproval(application, { run: run + 1, number: 1, allowed: true }),
+        live.answerApproval(application + 1, { run, number: 1, allowed: true }),
+      ],
+      [false, false, false],
+    );
     assert.equal(live.waitingApprovals(application).length, 1);
     assert.deepEqual(await kept(), []);
-    live.answerApproval(application, { run, number: 1, allowed: false });
+    assert.equal(live.answerApproval(application, { run, number: 1, allowed: false }), true);
     await heard;
   }));
 
@@ -187,7 +192,7 @@ void test("a turn that ends refuses what waits, and its end keeps it as unanswer
     assert.deepEqual(live.waitingApprovals(application), []);
     await workspace(endTurn(run, "failed"));
     assert.deepEqual(await kept(), ["unanswered"]);
-    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.equal(live.answerApproval(application, { run, number: 1, allowed: true }), false);
     assert.deepEqual(await kept(), ["unanswered"]);
     const late = await ask(COMMAND);
     assert.deepEqual(await late.heard, { allowed: false });
