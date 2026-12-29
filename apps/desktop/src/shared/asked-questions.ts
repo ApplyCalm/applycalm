@@ -2,8 +2,8 @@
 import { Schema } from "effect";
 import { ApplicationIdSchema } from "./job.ts";
 
-/** More applications than wait for a person at once. */
-const APPLICATIONS_MAX = 1000;
+/** More applications than wait for a person at once. All are read together, as any can name a job. */
+const APPLICATIONS_MAX = 10_000;
 
 export const AskedApplicationsSchema = Schema.Array(ApplicationIdSchema).check(
   Schema.isMaxLength(APPLICATIONS_MAX),

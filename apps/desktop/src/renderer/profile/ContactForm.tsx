@@ -78,7 +78,7 @@ export function ContactForm({ route, contact, state, opened, save }: ContactForm
           parent={{ name: t("frame.profile"), href: `${base}profile` }}
         />
         <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
-          <div className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">
+          <div data-held className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">
             <TextField
               name="name"
               label={t("contact.name")}

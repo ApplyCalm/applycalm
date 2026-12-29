@@ -4,11 +4,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { DATABASE_FILE } from "@applycalm/core/storage";
 import { isolated } from "../../src/renderer/format.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { takeLog } from "./crash-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { usualAgent } from "./usual-agent.ts";
@@ -110,6 +113,32 @@ async function askToKeepOut(page: Page, say: Say) {
   return dialog;
 }
 
+/** Runs `statement` in the workspace's own file, beside the app. */
+function inFile(userData: string, statement: string): void {
+  const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
+  try {
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec(statement);
+  } finally {
+    db.close();
+  }
+}
+
+/** A save the disk refuses after the question leaves the person at the form's Save. */
+async function refusedOnce(page: Page, say: Say, userData: string): Promise<void> {
+  inFile(
+    userData,
+    "CREATE TRIGGER refuse BEFORE UPDATE ON experience_items BEGIN SELECT RAISE(ABORT, 'full'); END",
+  );
+  const save = page.getByRole("button", { name: say("entry.save") });
+  await save.click();
+  await page.getByRole("button", { name: say("keepOut.confirm") }).click();
+  await shown(page.getByText(say("profile.saveFailed")), { timeout: STEP_MS });
+  assert.equal(await save.evaluate((button) => button === document.activeElement), true);
+  inFile(userData, "DROP TRIGGER refuse");
+  takeLog(userData, "keep-out-refused");
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(
     `in ${language}, keeping an entry out of CVs names the CV that loses it and asks first`,
@@ -133,6 +162,7 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(await usedInCvs(page), [true]);
         const use = page.getByRole("checkbox", { name: say("entry.useInCvs") });
         assert.equal(await use.getAttribute("aria-checked"), "false");
+        await refusedOnce(page, say, app.userData);
         await page.getByRole("button", { name: say("entry.save") }).click();
         await dialog.getByRole("button", { name: say("keepOut.confirm") }).click();
         await shown(page.locator(`[data-entry="Lumen Atlas · ${ENTRY}"]`), { timeout: STEP_MS });

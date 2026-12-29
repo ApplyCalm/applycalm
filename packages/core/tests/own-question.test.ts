@@ -6,10 +6,10 @@ import { test } from "node:test";
 import { OWN_SECRETS } from "../src/own-question-secrets.ts";
 import { OWN_SUBJECTS } from "../src/own-question-subjects.ts";
 import { OWN_WORDS } from "../src/own-question-words.ts";
-import { isOwnQuestion } from "../src/own-question.ts";
+import { isOwnQuestion, namesOfJobs } from "../src/own-question.ts";
 
-const own = (question: string, ...jobs: Parameters<typeof isOwnQuestion>[1]) =>
-  isOwnQuestion(question, jobs);
+const own = (question: string, ...jobs: Parameters<typeof namesOfJobs>[0]) =>
+  isOwnQuestion(question, namesOfJobs(jobs));
 const alone = (question: string, language: string) =>
   assert.ok(own(question), `${language}: ${question}`);
 

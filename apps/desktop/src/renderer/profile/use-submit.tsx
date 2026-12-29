@@ -1,7 +1,7 @@
 // What the three profile forms share: reading on Submit, naming problems, and a save that failed.
 import { LINE_MAX, LINES_MAX } from "@applycalm/core/preferences";
 import { Check } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count, year } from "../format.ts";
 import { ENTRY_TEXT_MAX } from "@applycalm/core/profile-inputs";
@@ -24,6 +24,28 @@ export interface Submit<I, K extends string> {
   readonly send: (input: I) => void;
 }
 
+/** The form a person saved, and where in it they were. */
+interface Pressed {
+  readonly form: HTMLFormElement;
+  readonly at: Element | null;
+}
+
+/**
+ * Holds the fields of the form still while its save runs, as words typed by then would go with the
+ * form once it is kept. Its header and Skip stay. Gives what lets it go on, where the person was.
+ */
+function heldStill({ form, at }: Pressed): () => void {
+  const fields = [...form.querySelectorAll<HTMLElement>("[data-held]")];
+  for (const held of fields) held.inert = true;
+  return () => {
+    for (const held of fields) held.inert = false;
+    // What the save answered may have taken the focus, or the control they pressed away.
+    if (document.activeElement !== document.body) return;
+    const back = at?.isConnected === true ? at : form.querySelector("[type=submit]");
+    if (back instanceof HTMLElement) back.focus();
+  };
+}
+
 /** `holds` answers true for a save the form asks the person about first, and then sends itself. */
 export function useSubmit<I, K extends string>(
   read: (get: Fields) => Read<I, K>,
@@ -33,15 +55,20 @@ export function useSubmit<I, K extends string>(
   const [problems, setProblems] = useState<Partial<Record<K, Problem>>>({});
   const [failed, setFailed] = useState(false);
   const [gate] = useState(saveGate);
+  const pressed = useRef<Pressed>(null);
   function send(input: I): void {
     setFailed(false);
-    if (save === undefined) return;
+    if (save === undefined || !gate.open()) return;
+    const goesOn = pressed.current === null ? undefined : heldStill(pressed.current);
     gate
       .run(() => save(input))
       .catch((error: unknown) => {
         // The person sees that nothing was saved. The cause goes to the developer console.
         console.error(error);
         setFailed(true);
+      })
+      .finally(() => {
+        if (gate.open()) goesOn?.();
       });
   }
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -50,6 +77,7 @@ export function useSubmit<I, K extends string>(
   }
   function saveAs(form: HTMLFormElement, reads: typeof read): void {
     if (!gate.open()) return;
+    pressed.current = { form, at: document.activeElement };
     const result = reads(fieldsOf(form));
     if ("problems" in result) {
       setProblems(result.problems);

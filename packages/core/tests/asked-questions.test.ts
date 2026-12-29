@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { askedQuestions } from "../src/asked-questions.ts";
 import { answerQuestion, askQuestion, type QuestionAsk } from "../src/questions.ts";
 import { startRun } from "../src/runs.ts";
@@ -66,6 +67,39 @@ void test("two questions of one application are one form's, so the first alone j
       left.map(({ same }) => same),
       [first, first],
     );
+  }));
+
+/** `count` applications whose forms ask nothing, the last one at `company`. */
+const manyMore = (count: number, company: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    for (let one = 1; one <= count; one += 1)
+      yield* sql`INSERT INTO applications ${sql.insert({
+        company: one === count ? company : null,
+        status: "in_progress",
+        created_at: iso(NOW),
+        updated_at: iso(NOW),
+      })}`;
+  });
+
+void test("a job of the last of a thousand applications is named in the question of the first", () =>
+  inFolder(async (folder) => {
+    const first = await asks(folder, NOW, [{ question: "Have you worked for westwood?" }]);
+    const second = await asks(folder, NOW, [{ question: "Have you worked for westwood?" }]);
+    const notice = await asks(folder, NOW, [{ question: NOTICE }]);
+    const other = await asks(folder, NOW, [{ question: NOTICE }]);
+    // The last one alone tells that the first question names an employer.
+    await inStore(folder, manyMore(997, "Westwood"));
+    const all = new Set(Array.from({ length: 1001 }, (_none, at) => at + 1));
+    const asked = await inStore(folder, askedQuestions(all));
+    const same = (application: number) => {
+      const question = asked.find((one) => one.application === application);
+      assert.ok(question !== undefined, "the question was read");
+      return question.same;
+    };
+    assert.deepEqual([same(first), same(second)], [undefined, undefined]);
+    assert.ok(same(notice) !== undefined);
+    assert.equal(same(other), same(notice));
   }));
 
 void test("a question with an answer, and an application that is gone, wait no more", () =>

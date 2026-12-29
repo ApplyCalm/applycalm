@@ -8,7 +8,14 @@ import { ANSWER_MAX } from "../../shared/job.ts";
 import { answers } from "../workspace/answer-draft.ts";
 import { boxes } from "../workspace/box-draft.ts";
 import { keptStore, useKept } from "../workspace/kept.ts";
-import { askKey, draftsFor, type FormWords, goesAlong, type PersonSet } from "./question-steps.ts";
+import {
+  askKey,
+  comparedIn,
+  draftsFor,
+  type FormWords,
+  goesAlong,
+  type PersonSet,
+} from "./question-steps.ts";
 import type { SharedAnswer } from "./use-shared-answers.ts";
 
 /** One answer for several forms that the person began. */
@@ -174,7 +181,8 @@ export const sharedDrafts = {
     const { text } = onOwn(from);
     const by = ownWords(from) === undefined ? askKey(from) : undefined;
     const { save } = answers.get(askKey(from)) ?? {};
-    const [brings, stood] = [text.trim(), before.text.trim()];
+    const compared = comparedIn(asks);
+    const [brings, stood] = [compared(text), compared(before.text)];
     draftBy(from.same, new Set(keys), (draft) => ({
       // An empty card takes no words away, and its Save is not of the words that stood there.
       ...(brings === "" ? {} : { ...inPlace(draft, text), from: by }),
