@@ -16,12 +16,13 @@ export const noteClosedPages = Effect.gen(function* () {
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
   const noting = Effect.gen(function* () {
     // Only a run that handed a form over as ready can count, and each is noted once. Reading every
-    // run of every application would hold up the start.
+    // run of every application would hold up the start. JSON escapes the quotes of what the agent
+    // wrote, so no words of its own read as the note.
     const rows = yield* sql<{ id: number }>`
       SELECT id FROM applications a WHERE ${sql.in("status", AT_WORK)} AND EXISTS (
         SELECT 1 FROM agent_runs r WHERE r.application_id = a.id
           AND instr(r.events_json, 'ready_to_submit') > 0
-          AND instr(r.events_json, 'pageClosed') = 0
+          AND instr(r.events_json, '"kind":"pageClosed"') = 0
       )
     `;
     for (const { id } of rows) {

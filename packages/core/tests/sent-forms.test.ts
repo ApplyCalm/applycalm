@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { fillAgain, handOff } from "../src/fill.ts";
 import { sentOf } from "../src/fork-hold.ts";
 import { noteHeld, noteLetGo } from "../src/held-forms.ts";
+import { keepPostingAnswer } from "../src/postings.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { appliedByItself, lastMoveOf, noteMaybeSent, noteNotArrived } from "../src/sent-forms.ts";
 import { keptRecord, moveApplication } from "../src/tracking.ts";
@@ -113,5 +114,18 @@ void test("the way back leaves both moves in the record, and only the first name
       { status: "applied", at: iso(NOW + MINUTE), site: SITE },
       { status: "in_progress", at: iso(NOW + 2 * MINUTE) },
       { status: "applied", at: iso(NOW + 3 * MINUTE) },
+    ]);
+  }));
+
+void test("an application whose posting closed while its form was on its way stays, and its line asks", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const since = await inStore(folder, lastMoveOf(application));
+    await atTime(folder, NOW + MINUTE, keepPostingAnswer(application, "closed"));
+    const settling = appliedByItself(application, SITE, since, "2027-01-15");
+    assert.equal(await atTime(folder, NOW + 2 * MINUTE, settling), "maybeSent");
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.deepEqual(await noted(folder, application), [
+      { kind: "maybeSent", site: SITE, at: iso(NOW + 2 * MINUTE) },
     ]);
   }));

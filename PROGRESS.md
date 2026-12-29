@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-29 A CV that goes with the last application that used it leaves no copy in an export that holds its file and not its row: the delete's rows and files are one step for an export, as the removal of a CV is (council on #579, second round).
 - 2026-12-29 An export holds a change of a CV's file back only while it copies the database and the CV files, not for its whole length, and a CV removed as it begins leaves no file without its row in the copy (council on #579).
+- 2026-12-29 A form that a site takes after its posting closed asks the person instead of moving the application to Applied, and a page closed under a ready form is noted whatever the agent wrote (code audit P04 and P06).
 - 2026-12-29 An answer to a question that several forms share also goes to a form that joined later. Trying again used to send that form the older answer (code audit P03).
 - 2026-12-29 An export no longer lacks the file of a CV that is removed or gets another file while it runs. Those steps wait until the copy is made (code audit P01, Next 548).
 - 2026-12-29 A pack or an email draft whose file cannot take its place is not kept as ready any more, and the agent can try again (code audit P02).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
 - 2026-12-29 The Windows workflow checks a tag before a job that holds a signing secret starts.
 - 2026-12-29 The release check on a Mac stops when a secret for signing Windows is set, as its Windows installer would come out unsigned.
-- 2026-12-29 node-forge is 1.5.0, taken before it was three days old as the owner chose, since it closes seven known flaws. Only the phone app's build tool uses it.

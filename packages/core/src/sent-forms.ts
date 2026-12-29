@@ -6,6 +6,7 @@ import { keepMove, statusOf } from "./applications.ts";
 import { followMove } from "./follow-ups.ts";
 import { familyOf } from "./fork-hold.ts";
 import { noteNotApplication } from "./held-forms.ts";
+import { closedBeforeApplying } from "./postings.ts";
 import { type NewRunEvent, WorkStatus } from "./run-events.ts";
 import { append, changeApplication, rewriteEvents, runsOf, type StoredRun } from "./runs.ts";
 
@@ -44,7 +45,8 @@ export const lastMoveOf = (application: number) =>
 /**
  * Moves `application` to Applied, as `site` said it arrived, and keeps the day and the status it
  * had, for the way back. `since` was its last move as the form left. A status the person chose
- * after it stays, and while that is one at work, the line asks. Gives what was noted, if anything.
+ * after it stays, and while that is one at work, the line asks. It asks too once the posting
+ * closed, which settled the application and is no move. Gives what was noted, if anything.
  * Its follow-up reminder starts on `followUpOn` when there is one.
  */
 export const appliedByItself = (
@@ -59,7 +61,8 @@ export const appliedByItself = (
     const moving = Effect.gen(function* () {
       const from = yield* statusOf(application);
       if (!isWork(from)) return undefined;
-      if ((yield* lastMoveOf(application)) !== since) {
+      const closed = yield* closedBeforeApplying(application);
+      if (closed || (yield* lastMoveOf(application)) !== since) {
         yield* note(application, { kind: "maybeSent", site, at });
         return "maybeSent" as const;
       }
