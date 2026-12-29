@@ -3,7 +3,7 @@
 // The AI is the scripted stand-in and every employer is made up.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts your-turn-breaks
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -17,8 +17,10 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { closeForms } from "./approval-steps.ts";
-import { importCvs, importTurn } from "./fit-steps.ts";
+import { QUESTIONS as ASKS } from "./approval-asks.ts";
+import { askedApp, cardOf, closeForms } from "./approval-steps.ts";
+import { attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
+import { shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
 import {
@@ -41,6 +43,9 @@ after(closeForms);
 
 // Made-up data only (AGENTS.md, rule 8).
 const TYPED = "Two months, or less";
+const main = join(import.meta.dirname, "limit-main.ts");
+const shots = join(import.meta.dirname, "../../dist/e2e/your-turn-breaks");
+mkdirSync(shots, { recursive: true });
 const say = messagesOf("en");
 const says = (page: Page, words: string) => page.evaluate((told) => console.info(told), words);
 const unread = (page: Page) =>
@@ -63,7 +68,6 @@ async function answered(page: Page, id: number, numbers: readonly number[]) {
 async function typedForThree(name: string) {
   const userData = freshFolder(name);
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [importTurn("en")] })}\n`);
-  const main = join(import.meta.dirname, "limit-main.ts");
   const app = await startApp(userData, { language: "en", appearance: "light" }, { main });
   const { page } = app;
   await importCvs(page);
@@ -226,5 +230,35 @@ void test(
     }
   },
 );
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language}, an answer the agent waited for no more is not called kept`,
+    LIMIT,
+    async () => {
+      const name = `your-turn-late-${language}`;
+      const app = await askedApp(name, [ASKS], { language, appearance, main });
+      const { page } = app;
+      try {
+        await shown(cardOf(page), { timeout: STEP_MS });
+        await goTo(page, `#applications/turn/questions/${shownId(page)}`);
+        const card = jobShown(page).locator("[data-part=approval]");
+        await shown(card, { timeout: STEP_MS });
+        await card.getByRole("button", { name: /Warm/ }).click();
+        await card.getByRole("textbox").last().fill("made-up");
+        const answer = { channel: CHANNELS.answerApproval, answer: false };
+        await says(page, `${ANSWERS}${JSON.stringify(answer)}`);
+        await card.getByRole("button", { name: app.say("question.send"), exact: true }).click();
+        const [head = "", tail = ""] = app.say("turn.said.late", { name: "|" }).split("|");
+        await shown(said(page).filter({ hasText: head }).filter({ hasText: tail }));
+        await attachmentShot(page, join(shots, `late-${language}.png`));
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

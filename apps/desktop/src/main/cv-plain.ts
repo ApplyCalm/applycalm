@@ -59,15 +59,46 @@ export const saysEmail = (words: string, email: string): boolean =>
 const digitsOf = (number: string): string => number.replaceAll(/\D/g, "");
 /** The fewest digits of a number that stands alone. A shorter part is the code of an area. */
 const WHOLE_NUMBER = 7;
+/** The same for one with its country's code, which can be as long as 7 with an area's alone. */
+const WHOLE_ABROAD = 9;
 
-/** The phone numbers of `run`, where a / can stand in one number or between two. */
+/** Whether `text` has the digits of a whole number. */
+function isLong(text: string): boolean {
+  const abroad = /^(?:\+|00)(?=\d)/.exec(text.trim());
+  if (abroad === null) return digitsOf(text).length >= WHOLE_NUMBER;
+  return digitsOf(text.slice(abroad[0].length)).length >= WHOLE_ABROAD;
+}
+
+/**
+ * `parts` put together into whole numbers. A part too short to be one goes with the next, as the code
+ * of an area does, and after the last number with that, as an extension does.
+ */
+function wholeOnes(parts: readonly string[], isWhole: (text: string) => boolean): string[] {
+  const whole: string[] = [];
+  let short = "";
+  for (const part of parts) {
+    short += short === "" ? part : `/${part}`;
+    if (!isWhole(short) && !isWhole(part)) continue;
+    whole.push(short);
+    short = "";
+  }
+  if (short === "") return whole;
+  return [...whole.slice(0, -1), [...whole.slice(-1), short].join("/")];
+}
+
+/**
+ * The phone numbers of `run`, where a / can stand in one number or between two. One with a space on
+ * each side of it parts them first, wherever what stands before it is as long as a number.
+ */
 function numbersIn(run: string): string[] {
-  const parts = run.split("/").map(digitsOf);
-  return parts.every(({ length }) => length >= WHOLE_NUMBER) ? parts : [digitsOf(run)];
+  const alone = (text: string) => !text.includes("/") && isLong(text);
+  return wholeOnes(run.split(/ +\/ +/), isLong)
+    .flatMap((side) => wholeOnes(side.split("/"), alone))
+    .map(digitsOf);
 }
 
 /** Whether `words` write that phone number, however either parts its digits. */
 export const saysPhone = (words: string, phone: string): boolean =>
-  [...words.matchAll(/\d[\d ()./-]*\d/g)].some(([run]) =>
+  [...words.matchAll(/\+?\d[\d ()./-]*\d/g)].some(([run]) =>
     numbersIn(run).includes(digitsOf(plain(phone))),
   );

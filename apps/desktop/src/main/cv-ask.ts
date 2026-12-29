@@ -6,7 +6,7 @@ import { askForChanges, keepSwitches, NoTailoringNow } from "@applycalm/core/tai
 import { Effect } from "effect";
 import type { CvAsk, CvSwitches } from "../shared/cv-ask.ts";
 import type { TailoredCv } from "../shared/tailored-cv.ts";
-import { CvChanged, toApprove } from "./cv-approval.ts";
+import { toApprove } from "./cv-approval.ts";
 import { refusalOf, type TailoredFiles } from "./cv-approve.ts";
 import type { JobServices } from "./job-ipc.ts";
 
@@ -35,8 +35,10 @@ export async function askCvChanges(files: TailoredFiles, ask: CvAsk): Promise<bo
     await files.workspace(asking);
     return true;
   } catch (error) {
-    if (error instanceof CvChanged || error instanceof NoTailoringNow) return false;
-    throw error;
+    if (error instanceof NoTailoringNow) return false;
+    // One approved meanwhile, or whose entry is kept out now, is no longer what they read either.
+    refusalOf(error);
+    return false;
   }
 }
 

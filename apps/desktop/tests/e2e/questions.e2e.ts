@@ -10,6 +10,7 @@ import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront, shownWhen } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
+import { notice, takeLog } from "./crash-steps.ts";
 import { counted, countOf, drawn, fieldOf, openFind } from "./find-steps.ts";
 import { browserBar, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { endings, follows, shownId, untilKind } from "./job-steps.ts";
@@ -398,12 +399,12 @@ void test(
       const file = join(applications, dir, "answers.json");
       mkdirSync(file);
       const yes = card.getByRole("button", { name: say("question.yes"), exact: true });
-      // The press rises as the page's error, since nothing on the page can do more with it.
-      const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
       await yes.click();
-      assert.match((await failed).message, /EISDIR/u);
       await shown(yes, { state: "detached", timeout: STEP_MS });
       await shown(card.getByText("Yes", { exact: true }));
+      // The answer is kept, so the press did not fail. The app's notice tells of the file.
+      await shown(notice(page), { timeout: STEP_MS });
+      assert.match(takeLog(app.userData, "questions-held-unwritten"), /EISDIR/u);
       // The write failed: the folder still stands where the file goes.
       assert.ok(statSync(file).isDirectory());
     } finally {

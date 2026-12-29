@@ -47,6 +47,7 @@ function Lines({ said, shared }: Shared & { readonly said: Answered }) {
     ["answered", DONE, (name: string) => t("turn.said.answered", { name })],
     ["no", { icon: X, tone: "text-ink-muted" }, (name: string) => t("turn.said.no", { name })],
     ["changed", TROUBLE, (name: string) => t("turn.said.changed", { name })],
+    ["late", TROUBLE, (name: string) => t("turn.said.late", { name })],
     ["already", TROUBLE, (name: string) => t("turn.said.already", { name })],
     ["unread", TROUBLE, (name: string) => t("turn.said.unread", { name })],
     [

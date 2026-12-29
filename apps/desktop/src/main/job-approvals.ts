@@ -68,7 +68,7 @@ export interface Approvals {
   /** The requests of `application` that wait on the person now, the first first. */
   readonly waitingApprovals: (application: number) => readonly WaitingApproval[];
   /** The person's answer to one request of one live run. An answer to any other does nothing. */
-  readonly answerApproval: (application: number, given: ApprovalGiven) => void;
+  readonly answerApproval: (application: number, given: ApprovalGiven) => boolean;
   /** Refuses what the runs still ask whose site the person took back, or whose job they skipped. */
   readonly siteTakenBack: () => Promise<void>;
   /** Refuses all that waits, as the page that shows it is gone. */
@@ -269,8 +269,9 @@ export function approvals(options: JobRunOptions): Approvals {
         .map(({ run, number, ask: wanted }) => ({ run, number, ask: wanted })),
     answerApproval: (application, given) => {
       const found = requestOf(held, application, given);
-      if (found === undefined) return;
+      if (found === undefined) return false;
       found.settle(given.allowed ? yesTo(found.ask, given) : NO);
+      return true;
     },
     siteTakenBack: async () => {
       for (const each of held) if (!(await each.turn.onSite())) each.settle(undefined);

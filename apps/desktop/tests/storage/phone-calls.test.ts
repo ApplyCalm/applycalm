@@ -224,7 +224,12 @@ void test("a phone's Stop names the turn at work, and one that names none is ref
 function servesAnswers({ access, calls, data, workspace }: Desk) {
   const answering = oneAtATime();
   const [came, over] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
-  const services = { workspace, files: { folder: data }, changed: access.jobChanged.bind(access) };
+  const services = {
+    workspace,
+    files: { folder: data },
+    changed: access.jobChanged.bind(access),
+    actionFailed: assert.ifError,
+  };
   serve(calls, CHANNELS.answerQuestion, WrittenAnswerSchema, (given, asker) => {
     came.resolve();
     return keepAnswer(services, queueOf(answering, asker), given).finally(over.resolve);

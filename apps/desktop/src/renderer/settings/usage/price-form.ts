@@ -17,9 +17,14 @@ export const typedOf = (price: Rates | undefined): Typed => ({
   cacheWrite: price?.cacheWrite.toString() ?? "",
 });
 
+/** A comma before three digits, which parts thousands for some and decimals for others. */
+const EITHER = /^[1-9]\d{0,2},\d{3}$/;
+
 /** A price as a number, "empty" for none, or "wrong" for what is no price. */
 function rateOf(text: string): number | "empty" | "wrong" {
-  const clean = latinDigits(text).trim().replace(/[,٫]/, ".");
+  const typed = latinDigits(text).trim();
+  if (EITHER.test(typed)) return "wrong";
+  const clean = typed.replace(/[,٫]/, ".");
   if (clean === "") return "empty";
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(clean)) return "wrong";
   const value = Number(clean);

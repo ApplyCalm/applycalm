@@ -54,8 +54,11 @@ export interface RunActions {
   readonly openPreview?: (file: Preview) => void;
   /** The person's Yes or No on held question card `number` (Question 79). */
   readonly answerChoice: (number: number, choice: "yes" | "no", save: boolean) => Promise<void>;
-  /** The person's answer to what the agent asks before it acts. It fails when it was not taken. */
-  readonly answerApproval?: (given: ApprovalGiven) => Promise<void>;
+  /**
+   * The person's answer to what the agent asks before it acts. It fails when it was not taken, and
+   * answers no for a request that waited no more, as its agent ended before the answer came.
+   */
+  readonly answerApproval?: (given: ApprovalGiven) => Promise<boolean>;
   /** The person's Mark as applied or "Move to". */
   readonly move: (status: Status) => void;
   /**

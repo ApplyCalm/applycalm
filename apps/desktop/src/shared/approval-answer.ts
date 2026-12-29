@@ -27,7 +27,7 @@ export type StepModePick = typeof StepModePickSchema.Type;
 
 export interface ApprovalCalls {
   /** The person's yes or no to one request of the run at work. A late one does nothing. */
-  readonly answerApproval: (application: string, given: ApprovalGiven) => Promise<void>;
+  readonly answerApproval: (application: string, given: ApprovalGiven) => Promise<boolean>;
   /** Keeps the mode the person picked for an application, from its agent's next step on. */
   readonly pickStepMode: (pick: StepModePick) => Promise<void>;
   /** The questions `applications` wait with, each with what the same one of another form has. */

@@ -28,17 +28,19 @@ interface Start {
   readonly ownSetup?: boolean;
   /** The launch arguments the person typed for Codex. */
   readonly args?: string;
+  /** The main process the app starts with, in place of its own. */
+  readonly main?: string;
 }
 
 /** The app with `asks` made on the turn after the site, and the site confirmed. */
 export async function askedApp(name: string, asks: readonly FakeAsk[], start: Start = {}) {
-  const { language = "en", appearance = "light", ownSetup = true, args } = start;
+  const { language = "en", appearance = "light", ownSetup = true, args, main } = start;
   const userData = freshFolder(name);
   const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, { ...FIT_TURN, asks }];
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
   const typed = args === undefined ? {} : { tools: { codex: { args } } };
   const options = { language, appearance, ownSetup, ...typed };
-  const app = await startApp(userData, options);
+  const app = await startApp(userData, options, main === undefined ? {} : { main });
   const say = messagesOf(language);
   try {
     await importCvs(app.page);

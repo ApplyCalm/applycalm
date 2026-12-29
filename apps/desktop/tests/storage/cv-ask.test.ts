@@ -76,6 +76,18 @@ void test("comments sent as the application left work are not kept, so the card 
   assert.equal(await workspace(askedTailoring(application)), undefined);
 });
 
+void test("comments on a CV approved meanwhile, or whose entry was kept out, are not sent", async () => {
+  const approved = await waiting();
+  await approved.workspace(approveTailoring(approved.application, [0], "resume.pdf"));
+  assert.equal(await askCvChanges(approved.files, approved.ask), false);
+  const { workspace, application, entry, files, ask } = await waiting();
+  const held = (await workspace(listEntries)).find(({ id }) => id === entry);
+  assert.ok(held);
+  await workspace(updateEntry(entry, { ...held, useInCvs: false }));
+  assert.equal(await askCvChanges(files, ask), false);
+  assert.equal(await workspace(askedTailoring(application)), undefined);
+});
+
 void test("the turn after the comments reads the changes with what the person made of each", async () => {
   const held = await waiting();
   const { patches, files, ask } = held;
