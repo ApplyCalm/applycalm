@@ -1,6 +1,7 @@
 // Whether a page says that an application arrived in a language of the tables in arrived-in/, for
 // outcome.ts. arrived.ts reads English and Arabic. A false "applied" is worse than a missed one, so
 // here a whole sentence must be one the table holds, and one that denies it anywhere ends it.
+import { isAsked, quotedOf } from "./arrived.ts";
 import { GERMANIC } from "./arrived-in/germanic.ts";
 import { ENGLISH_ARABIC, goesOnBy, type Leads } from "./arrived-in/goes-on.ts";
 import { JOINED } from "./arrived-in/joined.ts";
@@ -153,15 +154,18 @@ interface Sentence {
 const GREEK = /\p{Script=Greek}/u;
 
 /** The sentences of `text`, ended by the marks of any writing. A line ends one too. */
-const sentencesOf = (text: string): readonly Sentence[] =>
-  [
+function sentencesOf(text: string): readonly Sentence[] {
+  const parts = [
     ...text.matchAll(
-      /((?:[^\n.!?؟:;؛。！？｡．：；।॥…\u037E]|(?<=\p{N})[.．](?=\p{N}))+)([\n.!?؟:;؛。！？｡．：；।॥…\u037E]*)/gu,
+      /((?:[^\n.!?؟:;؛۔。！？｡．：；।॥…﹖\u037E]|(?<=\p{N})[.．](?=\p{N}))+)([\n.!?؟:;؛۔。！？｡．：；।॥…﹖\u037E]*)/gu,
     ),
   ].map(([, raw = "", mark = ""]) => ({
     raw: raw.trim(),
-    asks: /[?؟？\u037E]/.test(mark) || (mark.startsWith(";") && GREEK.test(raw)),
+    asks: isAsked(mark) || mark.includes("\u037E") || (mark.startsWith(";") && GREEK.test(raw)),
   }));
+  const quoted = quotedOf(parts);
+  return parts.map(({ raw, asks }, at) => ({ raw, asks: asks || quoted[at] === true }));
+}
 
 // A name has a capital in each word, in a writing that has them, or is a small word of a family's.
 const UNNAMED = /^(?!(?:van|von|der|den|de|del|di|da|dos|du|la|el|al|bin|ben|zu)$)\p{Ll}/u;
@@ -215,15 +219,24 @@ function deniesIt(table: Read, raw: string): boolean {
 
 // "Schritt 2/3", "Etape 2 sur 3" or "2 از 3" alone on a line, in any language.
 const OF_ALL =
-  "/|of|von|van|av|af|sur|de|di|din|z|ze|zo|от|из|із|з|od|απο|από|מתוך|از|में से|এর|dari|daripada|trên|trong";
+  "von|van|av|af|sur|de|di|din|z|ze|zo|от|из|із|з|od|απο|από|מתוך|از|में से|এর|dari|daripada|trên|trong";
 const STEP = new RegExp(
-  `^(?:[\\p{L}\\p{M}]+[\\s:]+){0,2}(\\p{N}{1,2})\\s*(?:${OF_ALL})\\s*(\\p{N}{1,2})(?:\\s+[\\p{L}\\p{M}]+)?$`,
+  `^(?:[\\p{L}\\p{M}]+[\\s:]+){0,2}(\\p{N}{1,2})(?:\\s*/\\s*|\\s*(of|${OF_ALL})\\s*)(\\p{N}{1,2})(?:\\s+[\\p{L}\\p{M}]+)?$`,
   "u",
 );
 
-/** Whether `raw` counts a step of a form. "24/7" and "2–3 Tage" do not. */
-function isStep(raw: string): boolean {
-  const [, at = "", last = ""] = STEP.exec(raw.normalize("NFKC").toLowerCase().trim()) ?? [];
+const GLUED = /\p{N}[\p{L}\p{M}]+\p{N}/u;
+
+/**
+ * Whether `raw` counts a step of a form. "24/7" and "2–3 Tage" do not. When arrived.ts read the page
+ * (`plain`), it read "2 of 3" too, and tells it from "1 of 12 jobs".
+ */
+function isStep(raw: string, plain: boolean): boolean {
+  const [, at = "", of = "", last = ""] =
+    STEP.exec(raw.normalize("NFKC").toLowerCase().trim()) ?? [];
+  if (plain && of === "of") return false;
+  // "2von3" counts a step, "12af34" may be a reference.
+  if (GLUED.test(raw) && (of.length < 2 || (of.length < 3 && last.length > 1))) return false;
   return at !== "" && (at.length < last.length || (at.length === last.length && at <= last));
 }
 
@@ -254,11 +267,11 @@ const SHARED: ReadonlySet<ArrivedWords> = new Set([OTHERS.fa, OTHERS.ur]);
 
 /**
  * Whether what `after` shows anew denies, in any language of the tables, that a form arrived. When
- * arrived.ts read the yes (`plain`), it also read the steps and what the page says in Arabic.
+ * arrived.ts read the yes (`plain`), it also read what the page says in English and Arabic.
  */
 export function deniedElsewhere(before: string, after: string, plain: boolean): boolean {
   return freshOf(before, after).some(({ raw }) => {
-    if (!plain && isStep(raw)) return true;
+    if (isStep(raw, plain)) return true;
     const arabic = plain && ARABIC.test(raw) && !NOT_ARABIC.test(raw);
     const said = plain ? lessEnglish(raw) : raw;
     return TABLES.some((table) => !(arabic && SHARED.has(table.of)) && deniesIt(table, said));
