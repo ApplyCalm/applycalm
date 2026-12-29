@@ -1,7 +1,7 @@
 // The newer versions that are out of the tools the page shows, each asked for on its own.
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { ToolKey } from "../../../shared/providers.ts";
-import type { NewerAnswer, ShownTool } from "../../../shared/tool-calls.ts";
+import type { NewerAnswer, NewerTool, ShownTool } from "../../../shared/tool-calls.ts";
 
 interface PagedTool extends ShownTool {
   /** Its program, as another one of the same version can have another installer. */
@@ -12,7 +12,7 @@ interface PagedTool extends ShownTool {
 export type NewerView = NewerAnswer | "asking";
 
 /** Whether `view` says that a newer version is out. */
-export const isOut = (view: NewerView | undefined) => typeof view === "object";
+export const isOut = (view: NewerView | undefined): view is NewerTool => typeof view === "object";
 
 interface Turn {
   readonly round: number | undefined;

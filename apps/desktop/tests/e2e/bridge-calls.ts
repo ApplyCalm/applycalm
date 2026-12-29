@@ -14,6 +14,8 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   answerOutsideJob: true,
   onOutsideJobChanged: true,
   onOpenOutsideJob: true,
+  updateTool: true,
+  onToolUpdating: true,
   getUsage: true,
   keepUsageFor: true,
   clearUsage: true,

@@ -1,7 +1,7 @@
 // Who installed a tool, by its path: where its newest version is asked for, and what updates it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Installed, isBehind, toolSource } from "../../src/main/tool-source.ts";
+import { type Installed, isBehind, lineOf, toolSource } from "../../src/main/tool-source.ts";
 
 const tool = (id: Installed["id"], path: string, more: Partial<Installed> = {}): Installed => ({
   id,
@@ -13,13 +13,21 @@ const tool = (id: Installed["id"], path: string, more: Partial<Installed> = {}):
   ...more,
 });
 
-/** Where the newest version is asked for, and the command. */
+/** The line that updates it, as a person can run it. */
+const line = (installed: Installed) => {
+  const command = toolSource(installed)?.command("9.8.7");
+  return command && lineOf(command, installed.platform);
+};
+
+/** Where the newest version is asked for, and that line. */
 const said = (installed: Installed) => {
   const source = toolSource(installed);
-  return source && [source.address, source.command("9.8.7")];
+  return source && [source.address, line(installed)];
 };
 
 const NPM = "https://registry.npmjs.org";
+const npm = (folder: string, name: string) =>
+  `npm install -g --prefix ${folder} --allow-scripts=${name} ${name}@9.8.7`;
 
 void test("a tool its vendor's script installed updates itself, at its own path", () => {
   const codex = "/Users/maya/.codex/packages/standalone/releases/1.0.0/codex";
@@ -49,23 +57,20 @@ void test("a tool its vendor's script installed updates itself, at its own path"
 void test("a path with a space or a quote is one word of the command", () => {
   const real = "/x/packages/standalone/codex";
   assert.equal(
-    toolSource(tool("codex", "/Users/maya o'neil/codex", { real }))?.command("9.8.7"),
+    line(tool("codex", "/Users/maya o'neil/codex", { real })),
     String.raw`'/Users/maya o'\''neil/codex' update`,
   );
   const path = String.raw`C:\Users\Maya Lane\.local\bin\claude.exe`;
-  assert.equal(
-    toolSource(tool("claude", path, { platform: "win32" }))?.command("9.8.7"),
-    `& '${path}' update`,
-  );
+  assert.equal(line(tool("claude", path, { platform: "win32" })), `& '${path}' update`);
 });
 
 void test("a package manager's tool updates through that package manager", () => {
   const pi = "@earendil-works/pi-coding-agent";
   for (const [real, command] of [
-    [`/usr/local/lib/node_modules/${pi}/dist/cli.js`, `npm install -g ${pi}@9.8.7`],
+    [`/usr/local/lib/node_modules/${pi}/dist/cli.js`, npm("/usr/local", pi)],
     [
       `/Users/maya/.local/share/mise/installs/node/24.1.0/lib/node_modules/${pi}/dist/cli.js`,
-      `npm install -g ${pi}@9.8.7`,
+      npm("/Users/maya/.local/share/mise/installs/node/24.1.0", pi),
     ],
     [`/Users/maya/.bun/install/global/node_modules/${pi}/dist/cli.js`, `bun add -g ${pi}@9.8.7`],
     ["/Users/maya/Library/pnpm/pi", `pnpm add -g ${pi}@9.8.7`],
@@ -76,8 +81,8 @@ void test("a package manager's tool updates through that package manager", () =>
     ]);
   const windows = String.raw`C:\Users\maya\AppData\Roaming\npm\node_modules\@openai\codex\codex.exe`;
   assert.equal(
-    toolSource(tool("codex", windows, { platform: "win32" }))?.command("9.8.7"),
-    "npm install -g @openai/codex@9.8.7",
+    line(tool("codex", windows, { platform: "win32" })),
+    npm(String.raw`C:\Users\maya\AppData\Roaming\npm`, "@openai/codex"),
   );
 });
 
@@ -97,8 +102,8 @@ void test("Homebrew's tool is asked for at Homebrew, whose version can be older 
   // A package that Homebrew's own Node installed is npm's.
   const node = "/opt/homebrew/Cellar/node@24/24.1.0/lib/node_modules/@openai/codex/bin/codex.js";
   assert.equal(
-    toolSource(tool("codex", "/opt/homebrew/bin/codex", { real: node }))?.command("9.8.7"),
-    "npm install -g @openai/codex@9.8.7",
+    line(tool("codex", "/opt/homebrew/bin/codex", { real: node })),
+    npm("/opt/homebrew/Cellar/node@24/24.1.0", "@openai/codex"),
   );
 });
 
@@ -118,10 +123,10 @@ void test("another program that Homebrew installed is not taken for the tool", (
 void test("a path that could end its quotes or its line gets no command", () => {
   for (const name of ["Maya\u2019s", "Maya's", "Maya\u201B"]) {
     const path = `C:\\Users\\${name}\\.local\\bin\\claude.exe`;
-    assert.equal(said(tool("claude", path, { platform: "win32" })), undefined, name);
+    assert.equal(line(tool("claude", path, { platform: "win32" })), undefined, name);
   }
   const real = "/x/claude/versions/2.1.0";
-  assert.equal(said(tool("claude", "/Users/maya/a\nls/claude", { real })), undefined);
+  assert.equal(line(tool("claude", "/Users/maya/a\nls/claude", { real })), undefined);
 });
 
 void test("nothing is asked for a tool whose installer ApplyCalm can't tell", () => {
@@ -158,10 +163,10 @@ void test("each answer names its version, and an odd one names none", () => {
   const claude = "/x/claude/versions/2.1.0";
   assert.equal(read("claude", claude, "2.1.358\n"), "2.1.358");
   assert.equal(read("claude", claude, "<html>Sign in to this network</html>"), undefined);
-  const npm = "/x/lib/node_modules/@openai/codex/bin/codex.js";
-  assert.equal(read("codex", npm, '{"version":"0.180.0"}'), "0.180.0");
-  assert.equal(read("codex", npm, '{"version":"0.180.0; ls"}'), undefined);
-  assert.equal(read("codex", npm, "{"), undefined);
+  const byNpm = "/x/lib/node_modules/@openai/codex/bin/codex.js";
+  assert.equal(read("codex", byNpm, '{"version":"0.180.0"}'), "0.180.0");
+  assert.equal(read("codex", byNpm, '{"version":"0.180.0; ls"}'), undefined);
+  assert.equal(read("codex", byNpm, "{"), undefined);
   assert.equal(
     read("codex", "/x/Cellar/codex/1.0/codex", '{"versions":{"stable":"0.9.0"}}'),
     "0.9.0",

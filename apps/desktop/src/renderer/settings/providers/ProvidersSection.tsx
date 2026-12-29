@@ -34,7 +34,7 @@ import { ProvidersPanel } from "./ProvidersPanel.tsx";
 import { useSlowChecks } from "./slow-checks.ts";
 import { ToolPage } from "./ToolPage.tsx";
 import type { ToolSetups } from "./use-tool-setup.ts";
-import type { NewerView } from "./use-newer-tools.ts";
+import type { ToolNews } from "./tool-updates.ts";
 
 /** The Codex accounts the person added, the one runs use, and each one's check. */
 export interface AccountsView {
@@ -124,8 +124,8 @@ export interface ProvidersSectionProps extends PickerAccess {
   readonly savedModel: string;
   readonly savedEffort: string;
   readonly savedSpeed: string;
-  /** The newer versions that are out, by the row's key. */
-  readonly newer?: ReadonlyMap<ToolKey, NewerView> | undefined;
+  /** What is new of each tool's version, by the row's key. */
+  readonly news?: ReadonlyMap<ToolKey, ToolNews> | undefined;
   /** The row whose sign-in runs: "codex" for the person's own, or an account's id. */
   readonly signingIn: string | undefined;
   readonly signingOut: string | undefined;
@@ -229,7 +229,7 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         rows={rows}
         selected={pageKey(props)}
         slow={slow}
-        newer={props.newer}
+        news={props.news}
         checked={checkedWords(t, rows, props, locale)}
         full={props.full ?? checking}
         onRefresh={actions.onRefresh}

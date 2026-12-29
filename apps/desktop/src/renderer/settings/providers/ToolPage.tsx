@@ -56,7 +56,7 @@ export function ToolPage({ section, slow, headingRef }: ToolPageProps) {
       phase={phase}
       status={status}
       slow={slow.has(key)}
-      newer={section.newer?.get(key)}
+      news={section.news?.get(key)}
       generation={section.generation}
       refreshing={!!installation?.refreshing}
       scanning={!!installation?.scanning}

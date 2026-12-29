@@ -6,16 +6,23 @@ import { Option, Schema } from "effect";
 import { choicesOf } from "../shared/choices.ts";
 import { accountOfKey, type ProviderId, providerOfKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
-import type { NewerAnswer, ShownTool } from "../shared/tool-calls.ts";
+import type { NewerAnswer, NewerTool, ShownTool } from "../shared/tool-calls.ts";
 import { isMissing } from "./file-errors.ts";
 import { pageAt } from "./posting-request.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
-import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
+import {
+  findTool,
+  isAbsoluteOn,
+  isRunnable,
+  piInstallation,
+  type SearchRoots,
+} from "./provider-find.ts";
 import { standsAt } from "./system-stand-in.ts";
 import { windowsVariable } from "./windows-tools.ts";
 import {
   type ClaudeChannel,
   isBehind,
+  lineOf,
   sameGeneration,
   type ToolSource,
   toolSource,
@@ -80,11 +87,11 @@ function realPath(path: string): string | undefined {
 }
 
 /** The newest release, null where the registry names none, or that it gave no answer. */
-type Newest = string | null | typeof NO_ANSWER;
+type Release = string | null | typeof NO_ANSWER;
 const NO_ANSWER = Symbol("no answer");
 
 interface Answer {
-  readonly newest: Promise<Newest>;
+  readonly newest: Promise<Release>;
   until: number;
 }
 
@@ -92,7 +99,7 @@ interface Answer {
 function registries({ standIn, now = Date.now }: Options) {
   const { to } = standsAt(standIn);
   const answers = new Map<string, Answer>();
-  return ({ address, read }: ToolSource): Promise<Newest> => {
+  return ({ address, read }: ToolSource): Promise<Release> => {
     const had = answers.get(address);
     if (had !== undefined && now() < had.until) return had.newest;
     const ask = async () => {
@@ -113,13 +120,31 @@ function registries({ standIn, now = Date.now }: Options) {
   };
 }
 
+export interface Newest extends Pick<NewerTool, "version" | "command"> {
+  /** The program that brings it, or undefined where ApplyCalm can't start it itself. */
+  readonly start: { readonly program: string; readonly args: readonly string[] } | undefined;
+}
+
+/** The program a command names, on this computer. Windows starts npm's command files only in a shell. */
+function programOf(name: string, { pathDirs, platform }: SearchRoots): string | undefined {
+  const file = platform === "win32" ? `${name}.exe` : name;
+  const places = isAbsoluteOn(platform, name) ? [name] : pathDirs.map((dir) => join(dir, file));
+  return places.find((place) => isRunnable(place, platform));
+}
+
+/** What the page hears of `newest`: whether ApplyCalm can run its command, and never the program. */
+export const toldNewer = (newest: Newest | "failed" | null): NewerAnswer | null =>
+  newest === null || newest === "failed"
+    ? newest
+    : { version: newest.version, command: newest.command, runs: newest.start !== undefined };
+
 /**
  * Tells whether a newer version of a tool than the page shows is out, or that its registry gave no
  * answer. Null also stands for nothing asked: the choice is off, or nothing tells who installed it.
  */
-export function newerTools(services: NewerServices, options: Options = {}) {
+export function newestTools(services: NewerServices, options: Options = {}) {
   const newestAt = registries(options);
-  return async ({ tool: key, version }: ShownTool): Promise<NewerAnswer | null> => {
+  return async ({ tool: key, version }: ShownTool): Promise<Newest | "failed" | null> => {
     const id = providerOfKey(key);
     if (id === undefined || !choicesOf(services.settings()).toolVersions) return null;
     const { searchRoots } = services;
@@ -140,6 +165,12 @@ export function newerTools(services: NewerServices, options: Options = {}) {
     if (newest === null || !isBehind(version, newest)) return null;
     // OpenCode's next generation changes its database for good, so ApplyCalm proposes it to no one.
     if (id === "opencode" && !sameGeneration(version, newest)) return null;
-    return { version: newest, command: source.command(newest) };
+    const [name, ...args] = source.command(newest);
+    const command = lineOf([name, ...args], searchRoots.platform);
+    if (command === undefined) return null;
+    const program = programOf(name, searchRoots);
+    return { version: newest, command, start: program === undefined ? program : { program, args } };
   };
 }
+
+export type NewestTools = ReturnType<typeof newestTools>;
