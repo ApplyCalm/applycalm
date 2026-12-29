@@ -202,6 +202,28 @@ void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missi
   }
 });
 
+void test("an email whose subject is too long for the mail app's address is copied with it", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
+  const workspace = openWorkspace(folder);
+  try {
+    const application = await setupApp(folder, workspace, BY_EMAIL);
+    const run = await workspace(startRun(application, "codex"));
+    const draft = { to: "jobs@imaginary.example", subject: "応".repeat(250), body: "Hello team" };
+    await workspace(keepEmailDraft(folder, run, draft));
+    const copied: string[] = [];
+    const result = await openEmailDraft(
+      workspace,
+      application,
+      async (url) => assert.equal(url, `mailto:${draft.to}`),
+      (text) => void copied.push(text),
+    );
+    assert.deepEqual(result, { bodyCopied: true, subjectCopied: true });
+    assert.deepEqual(copied, [`${draft.subject}\n\n${draft.body}`]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 /** Saves `answer` to `question`, as the person does on a card of `application`. */
 async function saved(workspace: Workspace, application: number, question: string, answer: string) {
   const run = await workspace(startRun(application, "codex"));

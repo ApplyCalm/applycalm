@@ -26,7 +26,6 @@ import type {
   JobActivity,
   JobStops,
   JobView,
-  OpenEmailResult,
   QuestionAnswer,
   Agent,
   AgentMessage,
@@ -37,6 +36,7 @@ import type {
 } from "./job.ts";
 import type { AskedSite } from "./asked-site.ts";
 import { JOB_STOP_CHANNELS } from "./job-channels.ts";
+import type { OpenEmailResult } from "./open-email.ts";
 import type { MessageCalls } from "./job-queued.ts";
 import type { AgentPicks } from "./new-agent.ts";
 import type { StartJob, ToNamed } from "./shown-agent.ts";

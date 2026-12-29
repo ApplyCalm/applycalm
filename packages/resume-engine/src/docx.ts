@@ -61,20 +61,27 @@ function byScript(text: string): string[] {
   return parts;
 }
 
+const RIGHT_TO_LEFT_LETTER = new RegExp(`(?=\\p{L})${RIGHT_TO_LEFT.source}`, "u");
+
+/** The direction of `part` of `line`: its first letter's, or for Arabic digits alone the line's. */
+const isRightToLeft = (part: string, line: string): boolean =>
+  directionOf(part) === "rtl" ||
+  (!/\p{L}/u.test(part) && RIGHT_TO_LEFT.test(part) && RIGHT_TO_LEFT_LETTER.test(line));
+
 /** The runs of one piece of text, each right to left when its first letter is written so. */
 function runXml(run: Run): string {
   // Three spaces make the PDF's 8 pt gap. The tab after them, to a stop 1 mm on, ends the segment.
   if (run.text === GAP) return '<w:r><w:t xml:space="preserve">   </w:t><w:tab/></w:r>';
   return byScript(run.text)
-    .map((text) => oneRun({ ...run, text }))
+    .map((text) => oneRun({ ...run, text }, isRightToLeft(text, run.text)))
     .join("");
 }
 
-function oneRun({ text, bold = false, grey = false }: Run): string {
+function oneRun({ text, bold = false, grey = false }: Run, rightToLeft: boolean): string {
   const properties = [
     bold ? "<w:b/><w:bCs/>" : "",
     grey ? `<w:color w:val="${GREY}"/>` : "",
-    directionOf(text) === "rtl" ? "<w:rtl/>" : "",
+    rightToLeft ? "<w:rtl/>" : "",
   ].join("");
   const rPr = properties === "" ? "" : `<w:rPr>${properties}</w:rPr>`;
   return `<w:r>${rPr}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;

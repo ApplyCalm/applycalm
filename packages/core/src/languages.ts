@@ -20,14 +20,13 @@ export function codeOfTag(tag: string): string | undefined {
 }
 
 const ARABIC = /\p{Script=Arabic}/u;
+const ARABIC_LETTER = /(?=\p{L})\p{Script=Arabic}/u;
 
 /** The standard code for a text whose language nobody knows. */
 export const UNKNOWN_LANGUAGE = "und";
 
 /** The language of `text` by its letters alone: Arabic when it has an Arabic letter, else English. */
-export const languageOf = (text: string): "ar" | "en" => (ARABIC.test(text) ? "ar" : "en");
-
-const ARABIC_LETTER = /(?=\p{L})\p{Script=Arabic}/u;
+export const languageOf = (text: string): "ar" | "en" => (ARABIC_LETTER.test(text) ? "ar" : "en");
 
 /** The kind of letters `text` is in. */
 const lettersOf = (text: string) => {

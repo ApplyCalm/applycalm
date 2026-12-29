@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cvHtml, type PrintableCv } from "../src/print.ts";
+import { cvHtml, directionOf, type PrintableCv } from "../src/print.ts";
 import { CV_TEMPLATES } from "../src/templates.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -105,6 +105,12 @@ void test("a range of characters that is not a list of code points is refused", 
 void test("a CV with no summary, contact or skills leaves those parts out", () => {
   const html = cvHtml({ ...CV, summary: "", contact: [], skills: [] }, FONTS);
   assert.doesNotMatch(html, /class="summary"|class="contact"|class="skills"/);
+});
+
+void test("digits of another script give a line no direction", () => {
+  for (const line of ["+١٢٣ ٤٥٦", "+۱۲۳", "+44 7700", "٣ weeks"])
+    assert.equal(directionOf(line), "ltr", line);
+  assert.equal(directionOf("٣ أسابيع"), "rtl");
 });
 
 void test("a contact line keeps its own direction, and a phone number reads left to right", () => {
