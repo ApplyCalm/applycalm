@@ -23,6 +23,7 @@ const ANSWERS = {
   drawn: GOES,
   pick: GOES,
   press: GOES,
+  slide: GOES,
   all: LEFT,
   turns: HELD,
 };
@@ -97,6 +98,8 @@ const KEPT_FOR_OTHERS = [
   ["keepsPick", "Dusk shift"],
   ["keepsPress", NAME],
   ["keepsPress", "Yes"],
+  ["keepsSlide", NAME],
+  ["keepsSlide", "8"],
   ["turns", NAME],
   ["climbs", NAME],
   ["climbs", "on"],

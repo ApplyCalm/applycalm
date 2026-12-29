@@ -147,6 +147,10 @@ async function picksIn(tab: Tab) {
     tabs: await tabs(tab),
     plots: await seenOf(tab, pick(tab, "Plot", "South plot")),
     slides: await seenOf(tab, press(tab, "Hours", "ArrowRight")),
+    slidesTo: await seenOf(
+      tab,
+      takeOn(tab, "Hours", (ref) => ({ kind: "type", ref, text: "8", means })),
+    ),
     dates: await seenOf(tab, press(tab, "Start", "ArrowUp")),
     counts: await seenOf(tab, press(tab, "Bee stings", "ArrowUp")),
     chooses: await seenOf(tab, press(tab, "Full time", "ArrowDown")),

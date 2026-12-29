@@ -245,8 +245,17 @@ void test("a pick that opened a second list names its options, and when to leave
 void test("the act tool says that what a page sends after a click or a pick waits for the person", () => {
   assert.match(
     BrowserToolkit.tools.ac_browser_act.description ?? "",
-    /What the page tries to send after a click, a choice in a list, any key on a select list, a slider or a number field, an arrow key on a radio button or a date or time field, or Tab in a combobox is stopped until the person lets it go\./,
+    /What the page tries to send after a click, a choice in a list, a number typed onto a slider, any key on a select list, a slider or a number field, an arrow key on a radio button or a date or time field, or Tab in a combobox is stopped until the person lets it go\./,
   );
+});
+
+// A number the slider cannot show would be moved to another one, which is no answer of the person's.
+void test("a number a slider cannot show is refused with the numbers it takes", async () => {
+  const on = { refused: "not_on_slider", least: 2, most: 10 } as const;
+  const stepped = await heard(NEXT, { act: async () => ({ ...on, step: 4 }) });
+  assert.match(JSON.stringify(stepped), /takes a number from 2 to 10, in steps of 4 from 2\./);
+  const any = await heard(NEXT, { act: async () => on });
+  assert.match(JSON.stringify(any), /takes a number from 2 to 10\./);
 });
 
 const Told = Schema.decodeUnknownSync(

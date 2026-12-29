@@ -146,6 +146,9 @@ const refuse = (reason: ActRefusal): ActDecision => ({ verdict: "refuse", reason
 const NEEDS_HUMAN: ActDecision = { verdict: "handoff", reason: "button_needs_human" };
 
 const FIELD_ROLES = new Set(["textbox", "searchbox", "spinbutton", "combobox"]);
+/** Whether `element` is the browser's own slider, which takes a number as a field takes text. */
+export const slides = (element: Element): boolean =>
+  tagOf(element) === "input" && typeOf(element) === "range";
 const CHOICE_ROLES = new Set([
   "combobox",
   "listbox",
@@ -354,7 +357,8 @@ function fieldRefusal(
   element: Element,
 ): ActDecision | undefined {
   if (act.kind === "type") {
-    if (!FIELD_ROLES.has(element.role) || pressable(element)) return refuse("not_a_field");
+    const takes = FIELD_ROLES.has(element.role) || (element.role === "slider" && slides(element));
+    if (!takes || pressable(element)) return refuse("not_a_field");
     return tagOf(element) !== "textarea" && LINE_BREAK.test(act.text)
       ? refuse("line_break_in_field")
       : undefined;

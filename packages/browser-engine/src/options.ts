@@ -1,5 +1,5 @@
-// Which option of a page's own <select> an act names, found before the person is asked about it, so
-// their card and the choice are of the same one (act.ts). A change here is the owner's to read line
+// Which option of a page's own <select> an act names, or which number of a slider, found before the
+// person is asked about it, so their card and the choice are of the same one (act.ts). A change here is the owner's to read line
 // by line (AGENTS.md, rule 28).
 import type { ElementHandle } from "playwright-core";
 import {
@@ -8,7 +8,9 @@ import {
   type Element as Control,
   listButton,
   optionRefused,
+  slides,
 } from "./guard/act.ts";
+import { numberOn, type SliderNumbers } from "./slider.ts";
 
 /** An option as a person sees it, with its value and its place, which tell two alike apart. */
 export interface OptionAt {
@@ -73,8 +75,9 @@ async function onlySuggests(element: ElementHandle, control: Control): Promise<b
 }
 
 /**
- * The option of a <select> that `act` chooses, if it chooses there, or why it can choose none. Any
- * list the page draws but a guarded one is refused, so the tab stays the agent's.
+ * The option of a <select> that `act` chooses, if it chooses there, or the number it types onto a
+ * slider, or why it can do neither. Any list the page draws but a guarded one is refused, so the tab
+ * stays the agent's.
  */
 export async function chosenIn(
   element: ElementHandle,
@@ -82,8 +85,16 @@ export async function chosenIn(
   act: Act,
 ): Promise<
   | { readonly refused: ActRefusal | "no_such_option" | "only_suggests" }
-  | { readonly option: OptionAt | undefined }
+  | ({ readonly refused: "not_on_slider" } & SliderNumbers)
+  | { readonly option: OptionAt | undefined; readonly number?: string }
 > {
+  if (act.kind === "type" && slides(control)) {
+    const typed = await numberOn(element, act.text);
+    if ("refused" in typed) return typed;
+    // The slider's own way of writing it is judged too.
+    const refused = optionRefused([typed.number]);
+    return refused === undefined ? { option: undefined, ...typed } : { refused };
+  }
   if (act.kind !== "select") return { option: undefined };
   if (opensDrawnList(control))
     return (await onlySuggests(element, control))
