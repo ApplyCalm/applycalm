@@ -62,10 +62,25 @@ async function reaches(tab: Tab) {
   const first = await valueOf(tab, "first_name");
   const theirs = await types(tab, "Nickname", "Rana");
   const nickname = await valueOf(tab, "nickname");
+  const party = await types(tab, "Party day", "2027-03-09");
+  const partyDay = await valueOf(tab, "party_day");
   await types(tab, "Moving name", "Mira Haddad");
   const moves = await types(tab, "Oven day", "Monday");
   const early = { kinds, cleared, opened, jam, leaves, shared, asks };
-  return { ...early, itself, reached, gone, beside, opens, first, theirs, nickname, moves };
+  return {
+    ...early,
+    itself,
+    reached,
+    gone,
+    beside,
+    opens,
+    first,
+    theirs,
+    nickname,
+    party,
+    partyDay,
+    moves,
+  };
 }
 
 export const readOnlyOfTab = (run: Run): Promise<void> => pressesOf(run, reaches);

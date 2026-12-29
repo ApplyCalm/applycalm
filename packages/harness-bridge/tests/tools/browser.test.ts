@@ -258,6 +258,17 @@ void test("a number a slider cannot show is refused with the numbers it takes", 
   assert.match(JSON.stringify(any), /takes a number from 2 to 10\./);
 });
 
+// A Persian calendar takes no day of 2027, so the agent has to know how the page counts its years.
+void test("a box that only a calendar fills is refused with the year its calendar shows", async () => {
+  const on = { refused: "read_only", shownYear: 1405 } as const;
+  const told = JSON.stringify(await heard(NEXT, { act: async () => on }));
+  assert.match(told, /a calendar, which opened at the year 1405\./);
+  assert.match(told, /year-month-day in that same calendar, .* as 1405-02-28\./);
+  assert.match(told, /its calendar did not take it: leave the box to the person/);
+  const plain = await heard(NEXT, { act: async () => ({ refused: "read_only" }) as const });
+  assert.match(JSON.stringify(plain), /type it once more as year-month-day/);
+});
+
 const Told = Schema.decodeUnknownSync(
   Schema.Struct({
     isError: Schema.Boolean,

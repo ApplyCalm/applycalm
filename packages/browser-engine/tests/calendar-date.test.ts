@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  askedDay,
+  holdsNumber,
+  monthIn,
+  monthValue,
+  numberOf,
+  showsDay,
+  yearAndMonth,
+} from "../src/calendar-date.ts";
+
+const run = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, at) => String(from + at));
+const list = (value: string, options: readonly (readonly [string, string])[]) => ({
+  value,
+  options: options.map(([one, words]) => ({ value: one, words })),
+});
+const listed = (words: string) => words.split(" ").map((one, at) => [String(at), one] as const);
+const MONTHS = run(0, 11).map((value) => [value, `Month ${value}`] as const);
+
+void test("a day is asked for as year-month-day, in digits of any script", () => {
+  assert.deepEqual(askedDay(" 2027-03-09 "), { year: 2027, month: 3, day: 9 });
+  assert.deepEqual(askedDay("۱۴۰۵-۰۶-۰۱"), { year: 1405, month: 6, day: 1 });
+  for (const other of ["09/03/2027", "2027-03", "2027-14-01", "2027-03-33", "2027-00-01", "soon"])
+    assert.equal(askedDay(other), undefined, other);
+});
+
+void test("a month is the one run of days from 1 to its end, with other months around it", () => {
+  assert.deepEqual(monthIn([...run(27, 31), ...run(1, 30), ...run(1, 7)]), { at: 5, days: 30 });
+  assert.deepEqual(monthIn(["۱", "۲", ...run(3, 31)]), { at: 0, days: 31 });
+  assert.equal(monthIn([...run(1, 30), ...run(1, 31)]), undefined);
+  assert.equal(monthIn(run(1, 27)), undefined);
+  assert.equal(monthIn(run(1, 33)), undefined);
+});
+
+void test("a calendar has one year and one month, and nothing else that could be either", () => {
+  const month = list("2", MONTHS);
+  const years = list("2027", [
+    ["2026", "2026"],
+    ["2027", "2027"],
+  ]);
+  assert.deepEqual(yearAndMonth([month, { value: "2027" }]), { year: 1, month: 0 });
+  assert.deepEqual(yearAndMonth([years, month]), { year: 0, month: 1 });
+  assert.equal(yearAndMonth([years, { value: "2027" }, month]), undefined);
+  assert.equal(yearAndMonth([years]), undefined);
+  assert.equal(yearAndMonth([month, month, years]), undefined);
+  assert.equal(yearAndMonth([month, { value: "", options: [] }]), undefined);
+  // Its words count the years another way than its values, so either may be the one asked for.
+  assert.equal(yearAndMonth([month, list("2026", [["2026", "۱۴۰۵"]])]), undefined);
+});
+
+void test("a month is counted from 0 or from 1, as its list does, or known by its English name", () => {
+  assert.equal(monthValue(list("0", MONTHS), 3), "2");
+  const fromOne = run(1, 12).map((value) => [value, value] as const);
+  assert.equal(monthValue(list("1", fromOne), 3), "3");
+  assert.equal(
+    monthValue(
+      list("5", [
+        ["5", "June"],
+        ["6", "July"],
+      ]),
+      7,
+    ),
+    "6",
+  );
+  assert.equal(
+    monthValue(
+      list("5", [
+        ["5", "Juni"],
+        ["6", "Juli"],
+      ]),
+      7,
+    ),
+    undefined,
+  );
+  assert.equal(monthValue(list("0", MONTHS), 13), undefined);
+  // A first option that is no month does not shift the others.
+  const named = [
+    ["0", "Month"],
+    ["1", "January"],
+    ["2", "February"],
+    ["3", "March"],
+  ] as const;
+  assert.equal(monthValue(list("0", named), 3), "3");
+  assert.equal(monthValue(list("0", [["0", "Mah"], ...fromOne]), 3), undefined);
+  // English writes them short too, and other languages share some of the names.
+  const short = listed("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec");
+  assert.equal(monthValue(list("0", short), 3), "2");
+  assert.equal(monthValue(list("5", short.slice(5)), 7), "6");
+  const german =
+    "Januar Februar März April Mai Juni Juli August September Oktober November Dezember";
+  assert.equal(monthValue(list("0", listed(german)), 3), "2");
+  // Two names that tell of another first month prove nothing.
+  assert.equal(
+    monthValue(
+      list("1", [
+        ["1", "April"],
+        ["2", "January"],
+      ]),
+      1,
+    ),
+    undefined,
+  );
+  // One year has thirteen months in the Ethiopian calendar.
+  const thirteen = run(1, 13).map((value) => [value, value] as const);
+  assert.equal(monthValue(list("1", thirteen), 13), "13");
+  assert.deepEqual(yearAndMonth([list("1", thirteen), { value: "2019" }]), { year: 1, month: 0 });
+  const june = { ...list("6", [["6", "June"]]) };
+  assert.equal(
+    monthValue({ ...june, options: [{ value: "5", words: "May", off: true }] }, 5),
+    undefined,
+  );
+});
+
+void test("numbers are the same in any script and with zeros before them", () => {
+  assert.equal(numberOf("٠٩"), 9);
+  assert.ok(Number.isNaN(numberOf("9th")));
+  assert.equal(holdsNumber({ value: "۰۶" }, "6"), true);
+  assert.equal(holdsNumber({ value: "7" }, "6"), false);
+});
+
+void test("a box shows the day in any order, with the month in words or a short year", () => {
+  const day = { year: 2027, month: 3, day: 9 };
+  const same = ["2027-03-09", "9 March 2027", "Mar 9, 2027", "2027年3月9日", "2027-03-09T00:00"];
+  for (const shown of same) assert.equal(showsDay(shown, day), "yes", shown);
+  // The third of September reads so too.
+  for (const shown of ["09/03/2027", "3/9/27", "09.03.2027", "09.03.27 08:30"])
+    assert.equal(showsDay(shown, day), "swapped", shown);
+  assert.equal(showsDay("2027.03.09", day), "yes");
+  assert.equal(showsDay("19/03/2027", { ...day, day: 19 }), "yes");
+  // Tuesday the ninth of March and of April, in Spanish, whose word for it reads as "March".
+  for (const shown of ["9 مارس 2027", "9 de marzo de 2027", "mar, 9 abr 2027"])
+    assert.equal(showsDay(shown, day), "unnamed", shown);
+  assert.equal(showsDay("Tue, March 9th, 2027 12:00 PM", day), "yes");
+  const others = ["", "2027-03-10", "2027-04-09", "10 March 2027", "2026-03-09"];
+  const hours = ["March 10, 2027 09:00", "Mar 09/04/2027"];
+  const months = ["9 April 2027", "2027年4月9日", "2027-04-09T00:00", "2027-09-03"];
+  for (const shown of [...others, ...hours, ...months])
+    assert.equal(showsDay(shown, day), "no", shown);
+  assert.equal(showsDay("۱۴۰۵/۰۶/۰۱", { year: 1405, month: 6, day: 1 }), "yes");
+  assert.equal(showsDay("15/05/2027 (Sat)", { year: 2015, month: 3, day: 5 }), "no");
+  // The 27th of a year that ends in 27 needs both numbers.
+  assert.equal(showsDay("03/27", { year: 2027, month: 3, day: 27 }), "no");
+});

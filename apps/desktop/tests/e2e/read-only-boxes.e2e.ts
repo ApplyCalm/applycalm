@@ -80,6 +80,9 @@ void test("what a page sends as a read-only box is reached or left waits", LIMIT
     // Its page makes it a password as it opens.
     theirs: { answer: { refused: "sensitive_field" }, held: 0, ended: 0 },
     nickname: "",
+    // The day stands in the box as the person gets the tab, so its answer is kept.
+    party: { ...WAITS, answer: { handoff: "button_needs_human", pagePosted: true } },
+    partyDay: "2027-3-9",
     moves: WAITS,
   });
   assert.deepEqual(

@@ -8,6 +8,7 @@ import { listOpens, triedIn } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import type { WaitState } from "./combobox-probe.ts";
 import { giveFocus } from "./focus.ts";
+import { type Dated, type DayPicked, holdsDay, withCalendar } from "./calendar.ts";
 import { blur, focusChange, untilLeft } from "./held-step.ts";
 import { postsRefused } from "./posts.ts";
 import { agentActsOn } from "./presses.ts";
@@ -21,9 +22,18 @@ const POLL_MS = 10;
 
 /**
  * `ready`: the box may be typed in, or can take no focus, which typing itself then tells of.
- * `answer_not_kept`: the page sent something as the box was reached or left, which waits.
+ * `picked`: the day asked for was picked in the calendar that opened with the box (calendar.ts).
+ * `answer_not_kept`: the page sent something as the box was reached or left, which waits, or its
+ * calendar gave the box another answer. A box that stays read-only gives the year its calendar shows,
+ * and one the guard stops once it is open gives what stopped it.
  */
-export type Opened = "ready" | "read_only" | "focus_taken" | "answer_not_kept";
+export type Opened<R> =
+  | "ready"
+  | "picked"
+  | "focus_taken"
+  | "answer_not_kept"
+  | { readonly refused: "read_only"; readonly shownYear?: number }
+  | { readonly stopped: R };
 
 /** Whether `box` is read-only now. One that is switched off is not, as no focus opens it. */
 export const readOnly = async (box: ElementHandle): Promise<boolean> =>
@@ -38,8 +48,7 @@ async function staysShut(box: ElementHandle, ended: AbortSignal): Promise<boolea
 }
 
 /** What the agent types in the box, and whether the page draws a list for it. */
-interface Typing {
-  readonly text: string;
+interface Typing<R> extends Pick<Dated<R>, "text" | "judge"> {
   readonly list: boolean;
 }
 
@@ -48,14 +57,17 @@ interface Typing {
  * read-only is left again. The wait for it is no part of a held step, as one that lasts drops what
  * it held (step.ts).
  */
-export async function openBox(
+export async function openBox<R>(
   box: ElementHandle,
-  { text, list }: Typing,
+  { text, list, judge }: Typing<R>,
   working: Working,
-): Promise<Opened> {
+): Promise<Opened<R>> {
   const { page, ended } = working;
   const [tried, refused] = [triedIn(page), postsRefused(page)];
-  const opens = async (stillAtWork: () => void): Promise<Opened> => {
+  const opens = async (
+    stillAtWork: () => void,
+    pick: (at: typeof working) => Promise<DayPicked<R>>,
+  ): Promise<Opened<R>> => {
     const at = { page, ended, stillAtWork };
     // An older send may still wait, so a new one is told by the count too.
     const sent = () => (!tried && triedIn(page)) || postsRefused(page) !== refused;
@@ -77,11 +89,23 @@ export async function openBox(
     if (sent()) return "answer_not_kept";
     if (!shut) return "ready";
     if (focus === "taken") return "focus_taken";
+    const day = await pick(at);
+    // Once the page sent something for the day, its form waits and nothing more moves.
+    if (day === "picked" && sent()) return day;
     const blurred = await moves(() => blur(box));
-    return sent() || blurred === "gone" ? "answer_not_kept" : "read_only";
+    // A page may judge the day as its box is left, and take it out again.
+    if (day === "picked" && blurred !== "gone")
+      return (await holdsDay(box, text)) ? day : "answer_not_kept";
+    if (typeof day === "object" && "stopped" in day) return day;
+    if (typeof day === "string" || sent() || blurred === "gone") return "answer_not_kept";
+    return { refused: "read_only", ...day };
   };
   // A page that goes away with its form answers nothing more until the person says what becomes of it.
-  const came = await untilLeft<Opened, Opened>(working, opens, "answer_not_kept");
+  const came = await untilLeft<Opened<R>, Opened<R>>(
+    working,
+    (asked) => withCalendar(box, { text, page, judge }, (pick) => opens(asked, pick)),
+    "answer_not_kept",
+  );
   // The move that made it go hears of that a moment later, and counts as the agent's until then.
   // No stop cuts this wait short, as the form that waits stops the act by itself.
   while (agentActsOn(page)) await setTimeout(POLL_MS);
