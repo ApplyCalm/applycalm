@@ -53,11 +53,16 @@ export const ownOf = (tab: Page, ref: string): Own | undefined => own.get(tab)?.
 
 /**
  * The place in `before` of the control at each place of `now`, or -1. One ticked by its words is
- * another once other elements show them, as those may do something else.
+ * another once other elements show them, as those may do something else, or once it has a label.
  */
 const placesIn = (now: Pair[], before: Pair[]): number[] =>
-  now.map(({ input, by, pressed }) =>
-    before.findIndex((each) => each.input === input && (!pressed || each.by[0] === by[0])),
+  now.map(({ input, by, block }) =>
+    before.findIndex(
+      (each) =>
+        each.input === input &&
+        (each.block === undefined) === (block === undefined) &&
+        (block === undefined || each.by[0] === by[0]),
+    ),
   );
 
 /** Whether `found` still holds the control `own`, with the same role, name and drawn labels. */
@@ -130,16 +135,13 @@ export function keepJudged(tab: Page, judged: ReadonlyMap<string, boolean>): voi
   );
 }
 
-interface Part {
-  readonly at: number;
-  /** Whether it is the words a tick presses, and not the control. */
-  readonly words: boolean;
-}
+/** The control, the words a tick of it presses, or what holds both. */
+type Part = "input" | "words" | "block";
 
-/** The control at `at`, or its words, while the page still holds it. */
-function partAt(pairs: Pair[], { at, words }: Part): unknown {
+/** The `part` of the control at `at`, while the page still holds it. */
+function partAt(pairs: Pair[], { at, part: which }: { at: number; part: Part }): unknown {
   const pair = pairs[at];
-  const part = words ? pair?.by[0] : pair?.input;
+  const part = which === "words" ? pair?.by[0] : pair?.[which];
   const shape: unknown = Reflect.get(globalThis, "Node");
   const node: unknown = typeof shape === "function" ? Reflect.get(shape, "prototype") : undefined;
   const connected =
@@ -151,9 +153,9 @@ function partAt(pairs: Pair[], { at, words }: Part): unknown {
 
 type Use<A> = (element: ElementHandle) => Promise<A>;
 
-async function withPart<A>({ pairs, at }: Own, words: boolean, use: Use<A>): Promise<Lookup<A>> {
+async function withPart<A>({ pairs, at }: Own, part: Part, use: Use<A>): Promise<Lookup<A>> {
   // A frame that moved on took its controls with it.
-  const handle = await pairs.evaluateHandle(partAt, { at, words }).catch(() => undefined);
+  const handle = await pairs.evaluateHandle(partAt, { at, part }).catch(() => undefined);
   if (handle === undefined) return { gone: true };
   try {
     const element = handle.asElement();
@@ -166,16 +168,19 @@ async function withPart<A>({ pairs, at }: Own, words: boolean, use: Use<A>): Pro
 /** Uses the hidden control `ref` names, and lets it go after, as `withElement` does another. */
 export async function withOwn<A>(tab: Page, ref: string, use: Use<A>): Promise<Lookup<A>> {
   const named = ownOf(tab, ref);
-  return named === undefined ? { gone: true } : withPart(named, false, use);
+  return named === undefined ? { gone: true } : withPart(named, "input", use);
 }
 
-/** Uses the words a tick of `ref` presses, or nothing for a control that takes the press itself. */
+/**
+ * Uses the words a tick of `ref` presses, or the block that holds them and the control, or nothing
+ * for a control that takes the press itself.
+ */
 export async function withWords<A>(
   tab: Page,
-  ref: string,
+  { ref, part }: { readonly ref: string; readonly part: "words" | "block" },
   use: (words: ElementHandle | undefined) => Promise<A>,
 ): Promise<Lookup<A>> {
   const named = ownOf(tab, ref);
   if (named?.said.pressed !== true) return { gone: false, value: await use(undefined) };
-  return withPart(named, true, use);
+  return withPart(named, part, use);
 }

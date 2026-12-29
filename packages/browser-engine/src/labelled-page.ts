@@ -20,6 +20,8 @@ export const ASKED = {
   // What the words beside a box may belong to in its place.
   other:
     'button, summary, area, iframe, object, embed, [role~="button" i], input:is([type="submit" i], [type="button" i], [type="image" i], [type="reset" i])',
+  // What a script makes a person press, which is a choice of its own when it shows words.
+  pressable: '[tabindex="0"], [role~="tab" i], [role~="menuitem" i]',
   // What holds more than one question, whatever stands in it now.
   whole: "html, body, main, form",
   // A choice the page draws with a role of its own is in the read already.
@@ -37,12 +39,20 @@ export interface Pair {
   readonly by: readonly unknown[];
   /** Whether only where the two stand tells that the opener is the field's, and no label does. */
   readonly guessed: boolean;
-  /** Whether the words take the press, as no label passes one to a choice that has none. */
-  readonly pressed: boolean;
+  /**
+   * What holds the words and the choice, where the words take the press, as no label passes one to
+   * a choice that has none.
+   */
+  readonly block?: unknown;
 }
 
-/** The element that shows the words beside a hidden choice with no label, or nothing. */
-export type Beside = (input: unknown) => unknown;
+/** What shows the words beside a hidden choice with no label, and what holds both. */
+interface Near {
+  readonly words: unknown;
+  readonly block: unknown;
+}
+
+export type Beside = (input: unknown) => Near | undefined;
 
 /**
  * Finds the words beside a choice with no label: those of the nearest block that shows any and holds
@@ -55,6 +65,8 @@ export function besideOnPage({ kit, look, words, asked }: Tools): Beside {
   const LONGEST = 900;
   // The text of a block with its blanks and scripts. Reading the words of more takes too long.
   const MOST = 5000;
+  // As much for all of them, so that the labels of the others are still read.
+  let rest = 4 * MOST;
   // A label that names a field passes a press to it.
   const names = (element: unknown): boolean =>
     look.is(element, "label") &&
@@ -72,16 +84,30 @@ export function besideOnPage({ kit, look, words, asked }: Tools): Beside {
     let at = block;
     for (;;) {
       const next = listOf(call("Element", "children", at)).find((each) => words(each) === said);
-      if (next === undefined || look.is(next, "label")) return at;
+      // A part that takes no room of its own shows its words in the place of what holds it.
+      if (next === undefined || look.is(next, "label") || !look.drawn(next)) return at;
       at = next;
     }
   };
+  const pressable = look.all.filter((each) => look.is(each, asked.pressable));
+  const holdsAnother = (block: unknown, input: unknown): boolean =>
+    pressable.some(
+      (each) =>
+        look.around(each).includes(block) &&
+        !look.around(input).includes(each) &&
+        words(each) !== "",
+    );
   return (input) => {
     for (const block of look.around(input).slice(1)) {
       if (held.get(block) !== 1 || look.is(block, asked.whole)) return undefined;
-      if (String(call("Node", "textContent", block)).length > MOST) return undefined;
+      if (look.is(block, "label")) continue;
+      const { length } = String(call("Node", "textContent", block));
+      rest -= length;
+      if (length > MOST || rest < 0) return undefined;
       const said = words(block);
-      if (said !== "") return said.length > LONGEST ? undefined : deepest(block, said);
+      if (said === "") continue;
+      if (said.length > LONGEST || holdsAnother(block, input)) return undefined;
+      return { words: deepest(block, said), block };
     }
     return undefined;
   };
@@ -93,7 +119,7 @@ export interface Candidates {
     readonly input: unknown;
     readonly labels: readonly unknown[];
     /** What shows the words of a choice that has no label at all. */
-    readonly beside: unknown;
+    readonly beside: Near | undefined;
   }[];
   readonly openers: readonly unknown[];
   readonly says: readonly string[];
@@ -131,7 +157,8 @@ export function candidatesOnPage({ tools, beside: besideOf }: Finding): Candidat
       const labels = listOf(call("HTMLInputElement", "labels", input));
       const beside =
         labels.length === 0 && !look.is(input, asked.file) ? besideOf(input) : undefined;
-      const takes = beside !== undefined && stands(beside) && !look.is(beside, asked.leads);
+      const takes =
+        beside !== undefined && stands(beside.words) && !look.is(beside.words, asked.leads);
       return { input, labels: labels.filter(stands), beside: takes ? beside : undefined };
     });
   const files = inputs.some(
@@ -217,11 +244,12 @@ interface Asking {
 /** Each hidden control of `found` with what the page draws for it. One with nothing is left out. */
 export function pairsOnPage({ tools, found, search }: Asking): Pair[] {
   const pairs = found.inputs.flatMap(({ input, labels, beside }): Pair[] => {
-    if (labels.length > 0) return [{ input, by: labels, guessed: false, pressed: false }];
-    if (beside !== undefined) return [{ input, by: [beside], guessed: false, pressed: true }];
+    if (labels.length > 0) return [{ input, by: labels, guessed: false }];
+    if (beside !== undefined)
+      return [{ input, by: [beside.words], guessed: false, block: beside.block }];
     if (!tools.look.is(input, tools.asked.file)) return [];
     const opener = search.openerOf(input);
-    return opener === undefined ? [] : [{ input, by: [opener], guessed: true, pressed: false }];
+    return opener === undefined ? [] : [{ input, by: [opener], guessed: true }];
   });
   // One opener that may open two fields stands for neither.
   const uses = (by: unknown) => pairs.filter((pair) => pair.by.includes(by)).length;
@@ -279,7 +307,7 @@ export function ownOnPage(pairs: readonly Pair[], { kit, groupsOf }: Tools) {
     const value = kit.call("Element", "getAttribute", element, name);
     return typeof value === "string" ? value : null;
   };
-  const own = pairs.map(({ input, by, guessed, pressed }) => ({
+  const own = pairs.map(({ input, by, guessed, block }) => ({
     groups: [...new Set([input, ...by].flatMap(groupsOf))],
     type: said(input, "type"),
     autocomplete: said(input, "autocomplete"),
@@ -288,7 +316,7 @@ export function ownOnPage(pairs: readonly Pair[], { kit, groupsOf }: Tools) {
     words: ["id", "name", "aria-label"].map((name) => said(input, name) ?? "").join(" "),
     accept: said(input, "accept"),
     guessed,
-    pressed,
+    pressed: block !== undefined,
   }));
   return kit.state.unread ? null : own;
 }

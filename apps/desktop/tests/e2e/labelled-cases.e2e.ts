@@ -102,6 +102,36 @@ const EXPECTED = {
     moved: GONE,
     ticked: ["data", "notice", "night", "news"],
   },
+  // The guard reads what a style sheet writes around the words too, and a press on them waits for
+  // no answer of the site, for the person and for a page nothing can hold.
+  beside: {
+    faded: false,
+    hidden: [
+      'checkbox "Saves slowly"',
+      'checkbox "Fades" [checked]',
+      'checkbox "now"',
+      'checkbox "Names no field"',
+      'checkbox "Has no size"',
+      'checkbox "By key"',
+      'checkbox "Gets a label"',
+      'checkbox "Is taken"',
+      'checkbox "Talks"',
+    ],
+    theirs: ['checkbox "Around"', 'checkbox "Next to it"'],
+    ticks: {
+      slow: ACTED,
+      label: ACTED,
+      bare: ACTED,
+      key: ACTED,
+      sends: { refused: "not_a_choice" },
+      taken: { refused: "persons_tab" },
+    },
+    labelled: GONE,
+    talks: { tick: { refused: "not_a_choice" }, pressed: [] },
+    pressed: ["Saves slowly", "Names no field", "Has no size", "By key"],
+  },
+  // Boxes beside long texts take none of the time the others are read in.
+  wordy: [DRIVE],
   moved: [true, false, false],
   renamed: { tick: { refused: "sensitive_field" }, after: [] },
   regrouped: { tick: { refused: "sensitive_field" }, after: [] },

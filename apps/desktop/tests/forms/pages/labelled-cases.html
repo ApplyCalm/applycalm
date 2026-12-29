@@ -16,6 +16,12 @@
       .asks::before {
         content: "Date of birth: ";
       }
+      .sends::before {
+        content: "Submit application ";
+      }
+      .bare {
+        display: contents;
+      }
       .flat {
         block-size: 0;
         margin-block-end: 60px;
@@ -286,6 +292,34 @@
       <p>Thank you</p>
     </template>
 
+    <template id="beside">
+      <div class="turns"><input class="none" type="checkbox" /><b>Saves slowly</b></div>
+      <div class="turns asks"><input class="none" type="checkbox" checked /><em>Around</em></div>
+      <div class="turns">
+        <input class="none" type="checkbox" checked /><i class="asks"></i><em>Next to it</em>
+      </div>
+      <div class="turns"><input class="none" type="checkbox" checked /><b id="fades">Fades</b></div>
+      <div class="turns"><input class="none" type="checkbox" /><b class="sends">now</b></div>
+      <div class="turns">
+        <label for="missing"><input class="none" type="checkbox" />Names no field</label>
+      </div>
+      <div class="turns">
+        <input class="none" type="checkbox" /><span class="bare">Has no size</span>
+      </div>
+      <div class="turns" tabindex="0"><input class="none" type="checkbox" /><b>By key</b></div>
+      <div class="turns"><input class="none" type="checkbox" /><b id="named">Gets a label</b></div>
+      <div class="turns"><input class="none" type="checkbox" /><b>Is taken</b></div>
+      <div class="turns"><input class="none" type="checkbox" /><b>Talks</b></div>
+      <!-- The words are of something else that a person presses. -->
+      <div><input class="none" type="checkbox" /><span tabindex="0">Remove my CV</span></div>
+      <div><input class="none" type="checkbox" /><span role="tab">First part</span></div>
+      <div><input class="none" type="checkbox" /><span role="menuitem">Copy</span></div>
+    </template>
+
+    <template id="wordy">
+      <label><input class="none" type="checkbox" />I can drive</label>
+    </template>
+
     <template id="moves">
       <iframe src="/labelled-cases?case=kept-back" title="More"></iframe>
     </template>
@@ -384,6 +418,24 @@
         });
         document.getElementById("still").closest(".turns").classList.add("on");
       }
+      if (asked.has("socket")) new WebSocket(`ws://${location.host}/${asked.get("socket")}`);
+      if (name === "beside") {
+        window.pressed = [];
+        document.addEventListener("click", ({ target }) => {
+          window.pressed.push(target.textContent.trim());
+          const box = target.closest(".turns")?.querySelector("input");
+          if (box) box.checked = !box.checked;
+          // The site answers this later than a tick waits for it.
+          if (window.pressed.at(-1) === "Saves slowly") void fetch("/late");
+        });
+      }
+      if (name === "wordy")
+        for (let at = 0; at < 30; at += 1) {
+          const block = document.createElement("div");
+          block.innerHTML = '<input class="none" type="checkbox" /><p></p>';
+          block.lastChild.textContent = "We keep what you send us. ".repeat(180);
+          document.body.append(block);
+        }
       const by = document.documentElement.dir === "rtl" ? -1 : 1;
       if (name === "sides") {
         document.querySelector(".scrolls").scrollLeft = by * 1200;

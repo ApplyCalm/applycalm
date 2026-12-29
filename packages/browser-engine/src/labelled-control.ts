@@ -19,17 +19,16 @@ const groupsOf = (tab: Page, ref: string, { groups = [] }: Seen): string[] => [
 type Written = NonNullable<Control["written"]>;
 
 /**
- * `own`, the words the page wrote for the hidden control of `ref`, with those it wrote beside one
- * with no label, which nothing the page says of the control itself holds.
+ * The words the page wrote beside the hidden control of `ref` where it has no label, which nothing
+ * the page says of the control itself holds. A style sheet may write them on what holds both.
  */
-async function withBeside(tab: Page, ref: string, own: Written, { role }: Seen): Promise<Written> {
-  const beside = await withWords(tab, ref, async (words) =>
-    words === undefined ? [] : writtenOf(words, role),
+const besideOf = (tab: Page, ref: string, { role }: Seen): Promise<Lookup<Written>> =>
+  withWords(tab, { ref, part: "block" }, async (block) =>
+    block === undefined ? [] : writtenOf(block, role),
   );
-  // Words that went are no reason to call the control the person's: no act takes one without them.
-  const said = beside.gone ? [] : beside.value;
-  return own === "unread" || said === "unread" ? "unread" : [...own, ...said];
-}
+
+const both = (own: Written, beside: Written): Written =>
+  own === "unread" || beside === "unread" ? "unread" : [...own, ...beside];
 
 /**
  * What the guard reads of `element`, which the read showed as `seen` by `ref`. One its page hides
@@ -45,17 +44,27 @@ export async function controlOfRef(
   const groups = groupsOf(tab, ref, seen);
   const drawn = ownOf(tab, ref)?.said.drawn;
   const control = await controlOf(element, { ...seen, groups });
-  const written = await withBeside(tab, ref, control.written ?? [], seen);
-  return { ...control, written, hidden: true, ...(drawn === undefined ? {} : { drawn }) };
+  const found = await besideOf(tab, ref, seen);
+  // Words that went are no reason to call the control the person's: no act takes one without them.
+  const beside = found.gone ? [] : found.value;
+  const written = both(control.written ?? [], beside);
+  // A person reads the words of a style sheet around those drawn as one with them.
+  const styled =
+    beside === "unread"
+      ? []
+      : beside.filter((words) => (drawn ?? []).some((each) => words.includes(each)));
+  return { ...control, written, styled, hidden: true, ...(drawn === undefined ? {} : { drawn }) };
 }
 
 /**
  * What tells whose the hidden control `element` is, which the read showed as `seen` by `ref`. A page
  * may hide hundreds, so it is asked for no more than its words, unless the control says itself that
- * it is on or off, which the guard reads as an answer the page draws.
+ * it is on or off, which the guard reads as an answer the page draws. Nothing when its words went.
  */
 async function wordsOf(tab: Page, ref: string, element: ElementHandle, seen: Seen) {
   const said = ownOf(tab, ref)?.said;
+  const beside = await besideOf(tab, ref, seen);
+  if (beside.gone) return undefined;
   if (said === undefined || said.saysState) return controlOfRef(tab, ref, element, seen);
   const { type, autocomplete, placeholder } = said;
   return {
@@ -68,7 +77,7 @@ async function wordsOf(tab: Page, ref: string, element: ElementHandle, seen: See
     ...(type === null ? {} : { type }),
     ...(autocomplete === null ? {} : { autocomplete }),
     ...(placeholder === null ? {} : { placeholder }),
-    written: await withBeside(tab, ref, await writtenOf(element, seen.role), seen),
+    written: both(await writtenOf(element, seen.role), beside.value),
   };
 }
 
@@ -76,10 +85,12 @@ async function wordsOf(tab: Page, ref: string, element: ElementHandle, seen: See
 async function isTheirs(tab: Page, ref: string, seen: Seen): Promise<Lookup<boolean>> {
   const frame = ownOf(tab, ref)?.frame;
   if (frame === undefined) return { gone: true };
-  const asked = withElement(tab, ref, async (element) =>
-    onlyTheirs(await wordsOf(tab, ref, element, seen)),
-  );
-  return ofPage(frame, asked, { gone: false, value: true });
+  const asked = withElement(tab, ref, async (element) => {
+    const words = await wordsOf(tab, ref, element, seen);
+    return words && onlyTheirs(words);
+  });
+  const said = await ofPage(frame, asked, { gone: false, value: true });
+  return said.gone || said.value === undefined ? { gone: true } : { ...said, value: said.value };
 }
 
 /** Whether only the person fills each control of `batch`, or nothing when one went. */

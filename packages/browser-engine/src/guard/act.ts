@@ -54,6 +54,8 @@ export interface Element {
   readonly hidden?: boolean;
   /** The words a person sees on each part the page draws for it, or over a choice it shows. */
   readonly drawn?: readonly string[];
+  /** The words beside a hidden choice with no label, with those a style sheet writes there. */
+  readonly styled?: readonly string[];
   /** The words of what the page draws in the very place of a file field it shows. */
   readonly drawnAt?: readonly string[];
 }
@@ -337,9 +339,9 @@ function insideFolder(path: string, folder: string): boolean {
  * button to them does, or may say it in odd characters. One the page shows as it is has a box
  * beside such words.
  */
-const looksSending = ({ role, name, hidden, drawn }: Element): boolean =>
+const looksSending = ({ role, name, hidden, drawn, styled }: Element): boolean =>
   (hidden === true || drawn !== undefined) &&
-  ([name, ...(drawn ?? [])].some((words) => namesSending(words, role)) ||
+  ([name, ...(drawn ?? []), ...(styled ?? [])].some((words) => namesSending(words, role)) ||
     (drawn ?? []).some(holdsOdd));
 
 const NOT_CONFIRMED: ActDecision = { verdict: "handoff", reason: "site_not_confirmed" };

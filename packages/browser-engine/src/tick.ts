@@ -3,8 +3,9 @@
 // label is pressed. One with no label takes a click on the words beside it, since only the page's
 // script can turn it then. A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { setTimeout } from "node:timers/promises";
+import type { WebContents } from "electron";
 import type { ElementHandle, Page } from "playwright-core";
-import { agentPressed, pressSettled } from "./agent-press.ts";
+import { agentPressed, pressSettled, talksBySocket } from "./agent-press.ts";
 import { dispatchClick } from "./click.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { answeredBeside } from "./held-step.ts";
@@ -21,6 +22,7 @@ const HEARD_MS = 250;
 
 const ACTED = { acted: true } as const;
 const NOT_KEPT = { refused: "answer_not_kept" } as const;
+const NO_CHOICE = { refused: "not_a_choice" } as const;
 
 /** A radio button or a box, and the words beside it when it has no label and they take its press. */
 interface Choice {
@@ -65,10 +67,20 @@ function clickChoice(node: unknown, words: unknown): boolean {
   return true;
 }
 
-async function press({ input, words }: Choice): Promise<boolean> {
+async function press({ input, words }: Choice, state: WaitState): Promise<boolean> {
   if (!(await input.evaluate(clickChoice, words ?? null))) return false;
-  return words === undefined || words.evaluate(dispatchClick, null);
+  if (words === undefined) return true;
+  // The person may have taken the tab as the words came into view.
+  state.stillAtWork();
+  return words.evaluate(dispatchClick, null);
 }
+
+/**
+ * Whether the page, or one it `reached`, can say anything over a socket, which nothing holds. The
+ * words beside a box may do more than turn it, so they are not pressed there.
+ */
+const unheld = ({ words }: Choice, page: WebContents, reached: readonly WebContents[]): boolean =>
+  words !== undefined && [page, ...reached].some(talksBySocket);
 
 /** Whether `input` shows `checked` once its page is quiet after the click, or the person took it. */
 async function kept(input: ElementHandle, checked: boolean, state: WaitState): Promise<boolean> {
@@ -77,7 +89,8 @@ async function kept(input: ElementHandle, checked: boolean, state: WaitState): P
   const deadline = Date.now() + KEEP_MS;
   for (;;) {
     // A page whose form waits for the person may answer nothing until they decide.
-    const late = setTimeout(Math.max(0, deadline - Date.now()), undefined, { ref: false });
+    const left = Math.max(HEARD_MS, deadline - Date.now());
+    const late = setTimeout(left, undefined, { ref: false });
     const now = await Promise.race([shows(), late]);
     const over = Date.now() >= deadline || personsNow(state);
     if (now === undefined || over) return now === checked;
@@ -86,20 +99,26 @@ async function kept(input: ElementHandle, checked: boolean, state: WaitState): P
   }
 }
 
-async function turn(choice: Choice, checked: boolean, state: WaitState) {
+type Turned = typeof ACTED | typeof NOT_KEPT | typeof NO_CHOICE;
+
+async function turn(choice: Choice, checked: boolean, state: WaitState): Promise<Turned> {
   const { page } = state;
   const { input } = choice;
   if ((await input.isChecked()) === checked) return ACTED;
   if (!checked && (await input.getAttribute("type"))?.toLowerCase() === "radio") return NOT_KEPT;
   return withNoDialog(input, async () => {
     state.stillAtWork();
+    const reached = reachedFrom(page);
+    if (unheld(choice, page, reached)) return NO_CHOICE;
     // Reading the form runs in the page, which can send as it is read, so the hold starts before.
-    agentPressed(page, Date.now(), { answers: true, form: null }, reachedFrom(page));
+    agentPressed(page, Date.now(), { answers: true, form: null }, reached);
     const answered = await answeredBeside(page, input);
     const form = await formOf(input, false);
     state.stillAtWork();
-    agentPressed(page, Date.now(), { answers: true, form, answered }, reachedFrom(page));
-    if (!(await pressEnded(page, press(choice)))) return NOT_KEPT;
+    const now = reachedFrom(page);
+    if (unheld(choice, page, now)) return NO_CHOICE;
+    agentPressed(page, Date.now(), { answers: true, form, answered }, now);
+    if (!(await pressEnded(page, press(choice, state)))) return NOT_KEPT;
     return (await kept(input, checked, state)) ? ACTED : NOT_KEPT;
   });
 }
@@ -114,7 +133,9 @@ export async function tick(
   tab: Page,
   { ref, checked }: { readonly ref: string; readonly checked: boolean },
   state: WaitState,
-): Promise<typeof ACTED | typeof NOT_KEPT | { readonly refused: "unknown_element" }> {
-  const turned = await withWords(tab, ref, (words) => turn({ input, words }, checked, state));
+): Promise<Turned | { readonly refused: "unknown_element" }> {
+  const turned = await withWords(tab, { ref, part: "words" }, (words) =>
+    turn({ input, words }, checked, state),
+  );
   return turned.gone ? { refused: "unknown_element" } : turned.value;
 }
