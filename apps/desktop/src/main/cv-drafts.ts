@@ -29,6 +29,8 @@ export function draftsOf<T>({ workspace, part, schema, failed }: DraftOptions<T>
   let written = true;
   /** Writes the newest draft until there is none newer, so typing fast writes no line twice. */
   const writes = async () => {
+    // A draft that cannot be written fails at once, and `writing` has to hold this by then.
+    await Promise.resolve();
     while (next !== undefined) {
       const { draft } = next;
       next = undefined;

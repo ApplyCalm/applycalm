@@ -25,7 +25,7 @@ import { attachmentShot } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { endWords, inHours, limitedCodex, reachLimit, whenOf } from "./limit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { ANSWERS } from "./wake-words.ts";
+import { ANSWERS, FAILS } from "./wake-words.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -215,5 +215,36 @@ for (const [language, appearance, name] of LOOKS) {
     },
   );
 }
+
+void test("a search that could not be removed keeps the agent picked in it", LIMIT, async () => {
+  const say = messagesOf("en");
+  const userData = freshFolder("new-agent-kept");
+  plantTools(userData);
+  const main = join(import.meta.dirname, "limit-main.ts");
+  const app = await startApp(userData, { language: "en", appearance: "light" }, { main });
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    const search = await addSearch(page, "Maps, remote");
+    await page.reload();
+    await open(page, `#workspace/new/${search}`);
+    await pickAgent(page, "grok-two", { account: say("settings.providers.names.grok") });
+    await shown(agentPicker(page).filter({ hasText: "grok-two" }));
+    await page.evaluate((words) => console.info(words), `${FAILS}${CHANNELS.removeSearch}`);
+    const folder = page.locator("button[aria-expanded]").filter({ hasText: "Maps, remote" });
+    await folder.click({ button: "right" });
+    await page
+      .getByRole("dialog")
+      .getByRole("option", { name: say("searches.remove"), exact: true })
+      .click();
+    const ask = page.getByRole("alertdialog");
+    await ask.getByRole("button", { name: say("searches.removeYes"), exact: true }).click();
+    await shown(ask, { state: "hidden" });
+    await shown(page.getByRole("alert").filter({ hasText: "Maps, remote" }), { timeout: STEP_MS });
+    assert.match(await agentPicker(page).innerText(), /grok-two/);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

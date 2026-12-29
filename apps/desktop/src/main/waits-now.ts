@@ -26,15 +26,20 @@ export function waitsNow(options: WaitsOptions): WaitsNow {
   const { workspace, busy, page, later, changed } = options;
   // The next step each application stood at for a moment, by its key, and those watched for it.
   const stood = new Map<number, string>();
-  const watched = new Map<number, string>();
+  const watched = new Map<number, { key: string }>();
   const watch = (application: number, key: string) => {
-    const already = watched.has(application);
-    watched.set(application, key);
-    if (already) return;
+    const already = watched.get(application);
+    if (already !== undefined) {
+      already.key = key;
+      return;
+    }
+    const moment = { key };
+    watched.set(application, moment);
     later(() => {
-      const same = watched.get(application) === key;
-      if (!watched.delete(application)) return;
-      if (same && !busy(application)) stood.set(application, key);
+      // One that rested meanwhile and came back has a moment of its own.
+      if (watched.get(application) !== moment) return;
+      watched.delete(application);
+      if (moment.key === key && !busy(application)) stood.set(application, key);
       changed(application);
     });
   };

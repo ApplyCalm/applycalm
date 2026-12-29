@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { listApplications } from "@applycalm/core/applications";
 import { waitsOrNext } from "@applycalm/core/next-step";
-import type { ProposedJob } from "@applycalm/core/other-applications";
+import { addProposed, type ProposedJob } from "@applycalm/core/other-applications";
 import type { OutsideCame } from "@applycalm/harness-bridge/tools/outside";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { type BookOptions, HourOfCards, OutsideBook } from "../../src/main/outside-book.ts";
 import {
   keepIn,
@@ -114,6 +116,27 @@ void test(
       assert.equal(later.book.job, undefined);
       assert.equal((await workspace(listApplications)).length, 1);
     }),
+);
+
+void test("a job whose adding fails half way is in no list, so it can come again", LIMIT, () =>
+  inWorkspace(async (workspace) => {
+    // A row that this version cannot read ends the read after the job is written.
+    const newer = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const id = yield* addProposed({ company: "Quarry", role: "Mason" }, "outside");
+      yield* sql`UPDATE applications SET language = x'00' WHERE id = ${id}`;
+    });
+    await workspace(newer);
+    const { propose, answer, failed } = bookOn(workspace, newKept());
+    waits(await propose(GRID));
+    assert.deepEqual(await answer(true), { ended: "failed" });
+    assert.equal(failed.length, 1);
+    const count = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return yield* sql`SELECT id FROM applications`;
+    });
+    assert.equal((await workspace(count)).length, 1);
+  }),
 );
 
 void test("the person and the agent hear an answer once it is kept", LIMIT, () =>

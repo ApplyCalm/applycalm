@@ -139,6 +139,30 @@ void test("a phone hears that a next step has yet to stand still, and nothing of
     assert.deepEqual(await seen(), ["form", undefined]);
   }));
 
+void test("a next step that comes back stands still for a moment of its own", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+    const moments: (() => void)[] = [];
+    const waits = waitsNow({
+      workspace,
+      busy: () => false,
+      page: () => undefined,
+      later: (then) => moments.push(then),
+      changed: () => undefined,
+    });
+    assert.equal(await waits(application), undefined);
+    await workspace(setSettled(application, true));
+    assert.equal(await waits(application), undefined);
+    await workspace(setSettled(application, false));
+    assert.equal(await waits(application), undefined);
+    assert.equal(moments.length, 2);
+    moments[0]?.();
+    assert.deepEqual([await waits(application), waits.settling(application)], [undefined, true]);
+    moments[1]?.();
+    assert.equal((await waits(application))?.kind, "next");
+  }));
+
 void test("a next step that nothing started waits on the person beside its Continue, as in the list", () =>
   inWorkspace(async (workspace, folder) => {
     const application = await approvedFill(workspace, folder, [ORCHARD]);
