@@ -123,6 +123,7 @@ interface Shown {
 async function oneLineEach({ page, say, name }: Shown): Promise<void> {
   const line = lineOf(page, say);
   await shown(line);
+  await shown(line.getByText(MET.tool));
   await shown(lineOf(page, say, "feed.problemCannot"));
   assert.equal(await linesOf(page).count(), 2);
   await hears(page, say("feed.problemWrong"));

@@ -41,19 +41,21 @@ void test("ac_problem_report keeps the two choices in the feed and nothing else,
   }));
 
 // Made-up data only (AGENTS.md, rule 8).
-void test("ac_problem_report takes no word that is not on its lists, and drops one given beside them", () =>
+void test("ac_problem_report takes no word that is not on its lists, nor one given beside them", () =>
   withFill(async (fill) => {
     for (const wrong of [
       { ...FAILED, tool: "Mona Haddad at Kestrel Maps" },
       { ...FAILED, problem: "The form of Kestrel Maps would not take mona@example.com" },
       { tool: "ac_browser_act" },
       {},
+      { ...FAILED, message: "Mona Haddad", at: "Kestrel Maps" },
     ]) {
       const refused = await call(fill.server, NAME, wrong);
       assert.notEqual(refused?.isError, false, JSON.stringify(wrong));
     }
     assert.deepEqual(await told(fill), []);
-    await call(fill.server, NAME, { ...FAILED, message: "Mona Haddad", at: "Kestrel Maps" });
+    // A refused call takes none of the turn's three, and the same problem can still be told.
+    assert.equal((await call(fill.server, NAME, FAILED))?.isError, false);
     const saved = JSON.stringify(await store(fill.folder, runsOf(fill.application)));
     assert.doesNotMatch(saved, /Mona|Kestrel/);
   }));
