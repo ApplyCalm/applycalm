@@ -35,6 +35,9 @@ const KEPT = {
   branch: [],
   season: "Summer",
   level: "Diploma",
+  course: "Grafting",
+  pledge: "Choose",
+  agreed: false,
   motto: "",
   shift: "",
   team: "",
@@ -72,6 +75,9 @@ const STEPS = [
   select("Season", "Summer"),
   select("Level", "Doctor"),
   select("Level", "Diploma"),
+  select("Course", "Budding"),
+  select("Course", "Grafting"),
+  select("Pledge", "Weed daily"),
   select("Motto", "Grow"),
   select("Post you want", "Support engineer"),
   type("Post you want", "Support engineer"),
@@ -126,6 +132,11 @@ void test(
       // The arrow key picks there with Alt too, so the space opens it, and a miss changes nothing.
       { refused: "no_such_option", options: ["Choose", "School", "Diploma"], more: false },
       ACTED,
+      // A press in the label of a native list only gives that list the focus.
+      { refused: "no_such_option", options: ["Choose", "Pruning", "Grafting"], more: false },
+      ACTED,
+      // A press in the label of a box would tick it.
+      { refused: "drawn_list" },
       { refused: "drawn_list" },
       // The browser only suggests there.
       { refused: "only_suggests" },

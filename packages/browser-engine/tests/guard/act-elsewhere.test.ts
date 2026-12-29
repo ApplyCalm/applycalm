@@ -118,3 +118,24 @@ void test("an upload's own refusals and a choice in a list the page draws come b
   const toggle: Element = { role: "switch", name: "Share my details", tag: "SPAN", inForm: true };
   assert.equal(verdictOf(choice, { ...toggle, actsElsewhere: true }), "refuse:drawn_list");
 });
+
+// A page that draws a list anew leaves the native one in the label with it. Only a choice there puts
+// nothing into the native one, so a fill, a tick or a click is refused as before.
+void test("a choice in a drawn list on the label of a native one is allowed, and no other act there", () => {
+  const drawn: Element = {
+    role: "combobox",
+    name: "Course",
+    tag: "SPAN",
+    inForm: true,
+    actsElsewhere: true,
+    onListsLabel: true,
+  };
+  const choice: Act = { kind: "select", ref: "e6", option: "Grafting" };
+  assert.equal(verdictOf(choice, drawn), "allow");
+  assert.equal(verdictOf(choice, { ...drawn, onListsLabel: false }), "refuse:drawn_list");
+  assert.equal(verdictOf(choice, { ...drawn, name: "Month of birth" }), "refuse:sensitive_field");
+  assert.equal(verdictOf(choice, { ...drawn, role: "switch" }), "refuse:drawn_list");
+  const type: Act = { kind: "type", ref: "e6", text: "Grafting" };
+  assert.equal(verdictOf(type, drawn), "refuse:acts_elsewhere");
+  assert.equal(verdictOf({ kind: "click", ref: "e6" }, drawn), "refuse:drawn_list");
+});

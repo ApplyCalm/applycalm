@@ -95,6 +95,41 @@
             <li role="option">Diploma</li>
           </ul>
         </div>
+        <!-- Drawn anew in the label of a native list, and in the label of a box to tick. -->
+        <label class="field">
+          <span id="course-name">Course</span>
+          <span
+            id="course"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="course-name"
+            aria-owns="course-list"
+            >Choose</span
+          >
+          <span id="course-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">Pruning</span>
+            <span role="option">Grafting</span>
+          </span>
+          <select id="course-native" hidden></select>
+        </label>
+        <label class="field">
+          <span id="pledge-name">Pledge</span>
+          <span
+            id="pledge"
+            role="combobox"
+            tabindex="0"
+            aria-labelledby="pledge-name"
+            aria-owns="pledge-list"
+            >Choose</span
+          >
+          <span id="pledge-list" role="listbox" hidden>
+            <span role="option">Choose</span>
+            <span role="option">Water daily</span>
+            <span role="option">Weed daily</span>
+          </span>
+          <input id="agree" type="checkbox" aria-label="I agree" />
+        </label>
         <!-- Its text can be written in, and a space would stay in it. -->
         <div class="field">
           <span id="motto-name">Motto</span>
@@ -366,31 +401,36 @@
         byId("season").textContent = target.textContent;
         byId("season-list").hidden = true;
       });
-      // It fades for a moment as it closes, and still shows meanwhile.
-      let fading;
-      const openLevel = (on) => {
-        clearTimeout(fading);
-        if (on) byId("level-list").hidden = false;
-        else fading = setTimeout(() => (byId("level-list").hidden = true), 300);
-        byId("level-list").setAttribute("aria-expanded", String(on));
-      };
-      byId("level").addEventListener("keydown", (event) => {
-        const { key } = event;
-        if (key === "ArrowDown") {
-          const all = [...byId("level-list").children].map((one) => one.textContent);
-          const at = all.indexOf(byId("level").textContent.trim());
-          byId("level").textContent = all[Math.min(at + 1, all.length - 1)];
-        }
-        if (key === " ") {
-          event.preventDefault();
-          openLevel(true);
-        }
-        if (key === "Escape") openLevel(false);
-      });
-      byId("level-list").addEventListener("click", ({ target }) => {
-        byId("level").textContent = target.textContent;
-        openLevel(false);
-      });
+      // Any arrow key picks the next option, and only the space opens the list.
+      for (const id of ["level", "course", "pledge"]) {
+        const field = byId(id);
+        const list = byId(`${id}-list`);
+        // It fades for a moment as it closes, and still shows meanwhile.
+        let fading;
+        const open = (on) => {
+          clearTimeout(fading);
+          if (on) list.hidden = false;
+          else fading = setTimeout(() => (list.hidden = true), 300);
+          list.setAttribute("aria-expanded", String(on));
+        };
+        field.addEventListener("keydown", (event) => {
+          const { key } = event;
+          if (key === "ArrowDown") {
+            const all = [...list.children].map((one) => one.textContent);
+            const at = all.indexOf(field.textContent.trim());
+            field.textContent = all[Math.min(at + 1, all.length - 1)];
+          }
+          if (key === " ") {
+            event.preventDefault();
+            open(true);
+          }
+          if (key === "Escape") open(false);
+        });
+        list.addEventListener("click", ({ target }) => {
+          field.textContent = target.textContent;
+          open(false);
+        });
+      }
       byId("bed").addEventListener("keydown", ({ key }) => {
         if (key === "ArrowDown") byId("bed").textContent = "Rose bed";
       });
@@ -457,6 +497,9 @@
         area: byId("area").value,
         season: byId("season").textContent,
         level: byId("level").textContent.trim(),
+        course: byId("course").textContent.trim(),
+        pledge: byId("pledge").textContent.trim(),
+        agreed: byId("agree").checked,
         motto: byId("motto").textContent,
         shift: byId("shift").value,
         team: byId("team").value,

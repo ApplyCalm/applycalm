@@ -38,6 +38,8 @@ export interface Element {
    * fill on a label goes to its control, or cannot be followed on the page.
    */
   readonly actsElsewhere?: boolean;
+  /** Whether it stands in the label of a native list, and in no other (lists-label.ts). */
+  readonly onListsLabel?: boolean;
   /** The words the page wrote for it and its groups, or `unread` when the page kept them back. */
   readonly written?: readonly string[] | "unread";
   /**
@@ -427,6 +429,14 @@ function wordsPut(act: Act, { name }: Element): string {
 export const optionRefused = (words: readonly string[]): "bank_number" | undefined =>
   words.some(holdsBankNumber) ? "bank_number" : undefined;
 
+/**
+ * Whether `act` chooses in a drawn list that stands in the label of a native one, as a page leaves it
+ * that draws its lists anew. Such a choice only gives it the focus, keys and a press on an option,
+ * none of which Playwright passes to the label's control.
+ */
+const choosesOnLabel = (act: Act, element: Element): boolean =>
+  act.kind === "select" && element.role === "combobox" && element.onListsLabel === true;
+
 function decideOnElement(
   act: Exclude<Act, { kind: "scroll" }>,
   element: Element,
@@ -457,7 +467,7 @@ function decideOnElement(
   // The guard read this element, so an act Playwright would put into another is no act on it. A key
   // goes to the element itself, and only while it holds the focus. A choice in a list the page
   // draws, and not a <select>, is refused as `choose` refuses it, so the agent hears that.
-  if (act.kind !== "press" && element.actsElsewhere === true)
+  if (act.kind !== "press" && element.actsElsewhere === true && !choosesOnLabel(act, element))
     return refuse(
       act.kind === "select" && tagOf(element) !== "select" ? "drawn_list" : "acts_elsewhere",
     );

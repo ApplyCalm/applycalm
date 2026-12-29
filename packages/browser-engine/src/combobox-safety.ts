@@ -8,6 +8,7 @@ import { type Element as Control, optionRefused } from "./guard/act.ts";
 import { holdsOdd } from "./guard/odd.ts";
 import { namesSending } from "./guard/sends.ts";
 import { isSensitive } from "./guard/sensitive.ts";
+import { onListsLabel } from "./lists-label.ts";
 import { writtenOf } from "./written.ts";
 
 /**
@@ -126,7 +127,7 @@ export async function optionRefusal(
   boxes: JSHandle<unknown>,
 ): Promise<OptionRefusal | undefined> {
   const safeTree =
-    (await target.evaluate(isSafeOptionAncestors)) &&
+    (await target.evaluate(isSafeOptionAncestors, await onListsLabel(target))) &&
     (await target.evaluate(isSafeOptionDescendants));
   if (!safeTree || (await namesCommand(target, before))) return "drawn_list";
   return wordsRefusal(target, control, boxes);
@@ -172,9 +173,10 @@ export async function handlesAreSensitive(
 
 /**
  * Verifies an option is enabled, does not itself match an interactive control, and has no
- * interactive ancestor across open shadow roots (fail closed above 1000 steps).
+ * interactive ancestor across open shadow roots (fail closed above 1000 steps). The label of a
+ * native list counts as none (lists-label.ts).
  */
-function isSafeOptionAncestors(node: unknown): boolean {
+function isSafeOptionAncestors(node: unknown, ofList: boolean): boolean {
   const specs =
     "Element.getAttribute Element.matches Element.assignedSlot Node.parentElement Node.getRootNode ShadowRoot.host";
   const [getAttr, matches, slot, parent, rootOf, host] = specs.split(" ").map((spec): unknown => {
@@ -196,7 +198,8 @@ function isSafeOptionAncestors(node: unknown): boolean {
   const disabled: unknown = Reflect.apply(getAttr, node, ["aria-disabled"]);
   if (typeof disabled === "string" && disabled.trim().toLowerCase() === "true") return false;
   const dangerous =
-    'button, a, area, label, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
+    (ofList ? "" : "label, ") +
+    'button, a, area, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i], input[type=submit i], input[type=image i], input[type=button i], input[type=reset i], input[type=file i], input[type=checkbox i], input[type=radio i]';
   let at: unknown = node;
   for (let steps = 0; at !== null && at !== undefined; steps += 1) {
     if (steps > 1000) return false;

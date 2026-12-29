@@ -4,6 +4,7 @@ import type { ElementHandle } from "playwright-core";
 import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { answerOf } from "./answer.ts";
+import { onListsLabel } from "./lists-label.ts";
 import { opensList } from "./opens-list.ts";
 import { tickReaches } from "./tick-tree.ts";
 import { writtenOf } from "./written.ts";
@@ -311,6 +312,7 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     tag,
     inForm,
     actsElsewhere: baseElsewhere || clickInterferes,
+    ...(baseElsewhere && (await onListsLabel(element)) ? { onListsLabel: true } : {}),
     written,
     ...(await answerOf(element, seen)),
     ...((await opensList(element, seen.role)) ? { opensList: true } : {}),
