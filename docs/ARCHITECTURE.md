@@ -911,6 +911,8 @@ This is the rest of what ApplyCalm does by itself, which no profile slows:
 
 Providers' tools are checked as a page that shows them opens, when the user comes back to the window, or at a press. No timer asks them.
 
+While Settings' Providers is open, the main process also asks which version of each installed tool is the newest. It tells from the tool's path who installed it, as T3 Code does, and asks that installer's public address: npm's registry, OpenAI's or Anthropic's release channel, or Homebrew. An answer holds for an hour, and a failed question for a minute. A tool whose installer the path does not tell is not asked about. The page gets the version and the command that updates the tool. ApplyCalm does not run the command. The first set-up asks nothing, and the switch in General stops the question.
+
 ---
 
 ### 6.6 Finding jobs on a page

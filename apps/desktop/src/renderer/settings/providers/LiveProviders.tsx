@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
 import type { AccountLook } from "../../../shared/account-look.ts";
+import { choicesOf } from "../../../shared/choices.ts";
 import type { CodexAccount, Settings } from "../../../shared/settings.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { setupsOf } from "../../../shared/setups.ts";
@@ -11,9 +12,11 @@ import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { ProviderNotice } from "./DetailParts.tsx";
 import { useCheckTimes } from "./check-times.ts";
 import { ProvidersSection, type ProvidersSectionProps } from "./ProvidersSection.tsx";
+import { rowKey, rowsOf } from "./provider-rows.ts";
 import { ResetFocus } from "./reset-focus.ts";
 import { type Notify, useProviderNotices } from "./use-provider-notices.ts";
 import { useSignOut } from "./use-sign-out.ts";
+import { useNewerTools } from "./use-newer-tools.ts";
 import { useOwnTools } from "./use-own-tools.ts";
 import { useSetupActions } from "./use-setup-actions.ts";
 import { signInProgress } from "./sign-in-progress.ts";
@@ -396,9 +399,13 @@ export function useLiveProviders({
   };
 }
 
-const CheckedProviders = (props: LiveProvidersProps) => (
-  <ProvidersSection {...useLiveProviders(props)} />
-);
+/** Settings' Providers, which alone asks whether newer versions of the tools are out. */
+function CheckedProviders(props: LiveProvidersProps) {
+  const live = useLiveProviders(props);
+  const tools = rowsOf(live).map((row) => ({ tool: rowKey(row), version: row.version }));
+  const on = props.visible && choicesOf(props.state.settings).toolVersions;
+  return <ProvidersSection {...live} newer={useNewerTools(tools, on, live.generation)} />;
+}
 
 /** A saved Codex model starts the checks again from nothing, since it changes what Codex answers. */
 export function LiveProviders(props: LiveProvidersProps) {

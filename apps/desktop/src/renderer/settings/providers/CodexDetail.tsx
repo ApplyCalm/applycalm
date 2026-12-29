@@ -7,6 +7,7 @@ import type { ProviderOverview } from "../../../shared/providers.ts";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
+import type { NewerTool } from "../../../shared/tool-calls.ts";
 import { HomeRow, NameRow, RemoveRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
@@ -37,6 +38,7 @@ import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
+import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
@@ -140,6 +142,7 @@ export interface CodexDetailProps extends PickerAccess {
   readonly checking?: boolean | undefined;
   /** Whether that new one takes over a second. */
   readonly slow?: boolean | undefined;
+  readonly newer?: NewerTool | undefined;
   /** What the person set for the tool itself, such as its path. */
   readonly setups: ToolSetups;
   readonly savedModel: string;
@@ -399,6 +402,7 @@ export function CodexDetail(props: CodexDetailProps) {
   const { account, look, coloured } = props.place;
   const busy = props.busy !== "none";
   const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
+  const version = loaded?.version ?? provider.version;
   // The saved settings are the person's own Codex's, which every account runs with.
   const chosen = [props.savedModel, props.savedEffort, props.savedSpeed];
   const changed =
@@ -414,7 +418,7 @@ export function CodexDetail(props: CodexDetailProps) {
         id="codex"
         account={account?.name}
         colour={colourOf(look)}
-        version={loaded?.version ?? provider.version}
+        version={version}
         status={codexStatus(codex)}
         slow={props.slow}
         action={reset}
@@ -423,6 +427,7 @@ export function CodexDetail(props: CodexDetailProps) {
       <div className="flex flex-col divide-y divide-line">
         {/* Each page has its own sign-in method and key field, which go when it does. */}
         <StatusRow key={account?.id ?? "codex"} props={props} />
+        <UpdateRow id="codex" version={version} newer={props.newer} />
         <DetailsRow
           codex={codex}
           look={look}
