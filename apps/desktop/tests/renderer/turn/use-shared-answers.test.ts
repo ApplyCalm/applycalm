@@ -2,6 +2,7 @@
 // and it is saved for later once. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { begunWith, handOf, stepsOf } from "../../../src/renderer/turn/question-steps.ts";
 import { draftOf, sharedDrafts } from "../../../src/renderer/turn/shared-drafts.ts";
 import {
   answeredAll,
@@ -241,5 +242,32 @@ void test("words wait for a form that was put aside as the others were sent", ()
   sharedDrafts.write(NOTICE, seenOf("51", "52"), "Six weeks", FIELD);
   keepsLeft(NOTICE, cameOf([], ["51"], false));
   assert.equal(givenAgain(ask("52")).text, "Six weeks");
+  forget();
+});
+
+const withTicks = (ticks: ReadonlyMap<string, boolean>) => ({
+  ticks,
+  begunFor: new Map(),
+  begun: () => false,
+});
+
+void test("words written after a form that asked later got its tick are what Try again sends it", () => {
+  const [one, other, later] = [ask("71"), ask("72"), ask("73", { draft: "One month" })];
+  const before = handOf(
+    stepsOf([], [one, other], withTicks(new Map()), undefined),
+    withTicks(new Map()),
+    undefined,
+  );
+  sharedDrafts.tick(later, true);
+  const withTick = withTicks(new Map([["73/1", true]]));
+  const now = handOf(
+    stepsOf([], [one, other, later], withTick, before?.hand),
+    withTick,
+    before?.hand,
+  );
+  assert.ok(now?.step.kind === "together" && now.hand.showed);
+  sharedDrafts.write(NOTICE, begunWith(now.step, now.hand.showed), "Six weeks", FIELD);
+  keepsLeft(NOTICE, cameOf(["73"], ["71", "72"], false));
+  assert.equal(givenAgain(later).text, "Six weeks");
   forget();
 });

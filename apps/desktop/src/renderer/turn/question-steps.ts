@@ -131,6 +131,12 @@ function showedOf(step: QuestionStep, hand: Hand | undefined, set: PersonSet): R
   return before ?? set.begunFor.get(step.same) ?? new Set(step.asks.map(askKey));
 }
 
+/** The forms an answer begun now is for: those the step showed, and one that came later with a tick. */
+export const begunWith = (
+  { to }: Pick<TogetherStep, "to">,
+  showed: ReadonlySet<string>,
+): ReadonlySet<string> => new Set([...showed, ...to.map(askKey)]);
+
 /** The shared step that took a question from the own card in hand, as another form asks it too. */
 const tookFrom = (steps: readonly QuestionStep[], hand: Hand | undefined) =>
   steps.some(({ id }) => id === hand?.id)

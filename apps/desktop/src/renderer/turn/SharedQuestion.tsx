@@ -15,6 +15,7 @@ import { QuestionOptions } from "../workspace/QuestionOptions.tsx";
 import { useNames } from "./form-names.ts";
 import {
   askKey,
+  begunWith,
   comparedIn,
   type DraftFor,
   draftsFor,
@@ -116,6 +117,7 @@ function Drafts({ drafts, rows, mine, inUse, onPick }: DraftsProps) {
 /** What the field holds: the person's words, or the draft that every ticked form shares. */
 function useAnswer({ step, seen }: Pick<SharedQuestionProps, "step" | "seen">) {
   const { same, asks, to } = step;
+  const forms = begunWith(step, seen);
   const draft = draftOf(same);
   const { agreed, differ } = draftsFor(step, wordsOf);
   const compared = comparedIn(asks);
@@ -137,10 +139,10 @@ function useAnswer({ step, seen }: Pick<SharedQuestionProps, "step" | "seen">) {
     inUse: (words: string) => compared(words) === compared(text),
     pick: (words: string, of?: DraftFor) => {
       const [first] = of?.own === false ? of.asks : [];
-      sharedDrafts.put(same, seen, words, first && askKey(first));
+      sharedDrafts.put(same, forms, words, first && askKey(first));
     },
-    write: (words: string) => sharedDrafts.write(same, seen, words, field),
-    onSave: (on: boolean) => sharedDrafts.save(same, seen, on),
+    write: (words: string) => sharedDrafts.write(same, forms, words, field),
+    onSave: (on: boolean) => sharedDrafts.save(same, forms, on),
     // Words the person wrote on a form's own card came from no saved answer.
     original:
       from === undefined || text.trim() === "" || ownWords(from) !== undefined
