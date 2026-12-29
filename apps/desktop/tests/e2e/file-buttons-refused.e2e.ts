@@ -33,8 +33,13 @@ void test("a button that opens no file field of its own gets no file", LIMIT, as
       "Select a file": none("no picker"),
       // A button with no type sends its form, so it is the person's.
       "Upload transcript": unpressed({ refused: "not_a_file_field" }),
+      // Each opens a field for a photo, which gets no CV.
+      "Lebenslauf hochladen": none(),
+      "Upload your CV": none(),
+      "Upload CV and Easy Apply": unpressed({ refused: "not_a_file_field" }),
     },
     persons: { answer: { refused: "persons_tab" }, got: [], pressed: 1, held: 0 },
+    later: { answer: { refused: "persons_tab" }, got: [], pressed: 1, held: 0 },
     away: unpressed({ handoff: "site_not_confirmed" }),
     bySocket: unpressed({ refused: "no_file_field" }),
   });

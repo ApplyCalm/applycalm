@@ -2,7 +2,7 @@
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
 import { holdsBankNumber } from "./bank-number.ts";
-import { alsoSends, takesFile } from "./files.ts";
+import { alsoSends, onlyTakesFile } from "./files.ts";
 import { needsMeaning } from "./meaning.ts";
 import { holdsOdd, isPersonsField, oddOnAButton, oddOnAnAnswer } from "./odd.ts";
 import { namesSending } from "./sends.ts";
@@ -274,7 +274,7 @@ export function fileButton(element: Element): boolean {
   if (element.actsElsewhere === true || BLOCKED_CLICK_TAGS.has(tag)) return false;
   if (submitsForm(element) || type === "reset" || (tag === "input" && type !== "button"))
     return false;
-  return takesFile(element.name) && !oddOnAButton(element.name);
+  return onlyTakesFile(element.name) && !oddOnAButton(element.name);
 }
 
 /** Whether the agent takes `act` by pressing `element`, once the guard allows it. */

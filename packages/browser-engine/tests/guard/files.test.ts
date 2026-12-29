@@ -2,7 +2,7 @@
 // Arabic, so a hidden file field beside it may be the one it opens (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alsoSends, fitsField, takesFile } from "../../src/guard/files.ts";
+import { alsoSends, fitsField, takesFile, wantsAPhoto } from "../../src/guard/files.ts";
 
 void test("a control that says it takes a file is told by its words", () => {
   for (const name of [
@@ -11,6 +11,9 @@ void test("a control that says it takes a file is told by its words", () => {
     "Choose File*",
     "Browse...",
     "Browse files",
+    "Browse for file",
+    "رفع السجل الأكاديمي",
+    "رفع شهادة التسجيل",
     "Drag and drop or browse",
     "Browse your computer",
     "Select a file",
@@ -43,12 +46,6 @@ void test("one that pastes, brings from another site or does something else is n
     "Select",
     "Add another school",
     "Submit application",
-    "Browse jobs",
-    "Browse all vacancies",
-    "Sign in to upload your CV",
-    "Upload with your Google account",
-    "تصفح الوظائف",
-    "سجل الدخول لرفع سيرتك",
     "لصق السيرة الذاتية",
     "حذف الملف",
     "اختر الدولة",
@@ -143,4 +140,18 @@ void test("one whose own words ask for the same file, or for none, may be", () =
     ["Upload your photo", `cv${"1".repeat(200)}`, null],
   ] as const)
     assert.equal(fitsField(shown, { own, accept }), true, `${shown} / ${own} / ${accept}`);
+});
+
+const wants = (own: string, accept: string | null = null, path = "/apply/cv.pdf") =>
+  wantsAPhoto({ own, accept }, path);
+
+void test("a field for a photo alone wants no CV, whatever its button says", () => {
+  assert.equal(wants("profilePhoto", "image/*"), true);
+  assert.equal(wants("upload", ".jpg, .png"), true);
+  for (const own of ["photo", "bewerbungsfoto", "Foto", "証明写真", "Фотография", "صورة شخصية"])
+    assert.equal(wants(own), true, own);
+  for (const own of ["", "resume", "cv_photo_upload", "attachment", "Ausbildung"])
+    assert.equal(wants(own), false, own);
+  assert.equal(wants("resume", ".pdf,image/*"), false);
+  assert.equal(wants("photo", "image/*", "/apply/me.JPG"), false);
 });

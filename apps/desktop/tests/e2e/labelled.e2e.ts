@@ -116,8 +116,7 @@ const EXPECTED = {
   },
   refused: {
     passport: { refused: "unknown_element" },
-    // It says it takes a file, so it is pressed, and its page opens no field for it.
-    twoFiles: { refused: "no_file_field" },
+    twoFiles: { refused: "not_a_file_field" },
     leadsAway: { refused: "not_a_file_field" },
     pastes: { refused: "not_a_file_field" },
     birth: { refused: "unknown_element" },

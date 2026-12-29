@@ -9,7 +9,7 @@ import { agentUses } from "./box-owner.ts";
 import type { WaitState } from "./combobox-probe.ts";
 import { controlOf } from "./control.ts";
 import { type ActRefusal, type Element as Control, pressedByBrowser } from "./guard/act.ts";
-import { fitsField } from "./guard/files.ts";
+import { fitsField, wantsAPhoto } from "./guard/files.ts";
 import { heldChange, holdOnFile } from "./held-step.ts";
 import { pressOver, pressStep } from "./step.ts";
 
@@ -54,12 +54,16 @@ async function giveTo(opened: readonly FileChooser[], giving: Giving, on: Workin
   if (chooser === undefined || others.length > 0 || stands(on.page)) return NONE;
   const field = chooser.element();
   if ((await field.ownerFrame()) !== (await button.ownerFrame())) return NONE;
-  const kept = await judge(await fieldOf(field, control));
+  const read = await fieldOf(field, control);
+  on.stillAtWork();
+  const kept = await judge(read);
   if (kept !== undefined)
     return "refused" in kept && kept.refused === "sensitive_field"
       ? { refused: "sensitive_field" }
       : NONE;
-  if (!fitsField(control.name, await ownOf(field))) return NONE;
+  const own = await ownOf(field);
+  if (!fitsField(control.name, own) || wantsAPhoto(own, path)) return NONE;
+  on.stillAtWork();
   // The field may stand in no document, so the page is read where the button stands.
   await heldChange(
     button,
@@ -88,6 +92,8 @@ export async function fileByButton(giving: Giving, on: Working): Promise<Given> 
   try {
     if (!(await pressStep(button, pressedByBrowser(control), on.page, on))) return NONE;
     await pressOver(on.page, on);
+    // The wait ends without a look at who has the tab, and what follows reads the page.
+    on.stillAtWork();
     return await giveTo(opened, giving, on);
   } finally {
     tab?.off("filechooser", hear);

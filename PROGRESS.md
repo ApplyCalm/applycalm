@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 An upload presses a button only when each word of its name is one the lists know for giving a file, so "Upload CV and finish" stays the person's. A field for a photo alone gets no CV, and an upload stops at once when the person takes the tab after the press. The council found all three (Next 1199 is new).
 - 2026-12-29 The agent attaches a CV by a button that only takes a file, on any confirmed site and in 40 languages, as the owner chose. Many pages make their file field only once such a button is pressed. ApplyCalm presses it as it presses Next, takes the field the page opens, has the guard judge it, and puts the file in. A button that also sends stays the person's. The saved German form fills 14 of 14 required fields, up from 13.
 - 2026-12-29 The whole release check passed in one run on this Mac: the Mac and Linux apps started, the Windows one was packed and not opened, and all 259 end-to-end files passed
 - 2026-12-29 The council's second look at the box that changed its text: tags and a named format count, an optional box holds nothing up, and a box has five seconds to answer
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A job chosen in a list keeps the AI its yes was for, also when the search gets another one as it starts. Removing a phone stops no look of the computer and ends no wait asked for there, whichever came first (CodeRabbit's review of Find jobs on the phone).
 - 2026-12-28 The phone shows the list of followed employers' jobs too, says when it was looked at, and hears when one of them is dismissed or an employer is followed at the computer.
 - 2026-12-28 Find jobs on the phone after its second review: a phone that was removed starts nothing at the reset of a usage limit, not from the line, not straight away and not after a restart of the app. A page that led to a site with no yes, or that asked for a password, says so by the right name. The phone names only buttons that are there. It hears when a search gets another AI.
-- 2026-12-28 A phone with a search open hears that it got another name or was removed at the computer.
