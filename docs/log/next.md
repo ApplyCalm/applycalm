@@ -1097,3 +1097,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1248. Wait for the inner harness of a helper to exit before its end is told (`forced-end.ts`), and let go of what `limit-watch.ts` has seen and of a person's helpers that are all gone.
 1249. Look at the files of a Codex approval once more after the yes was kept, as `packages/harness-bridge/src/codex/approvals.ts` does before it alone, and the same before `takeAgreed` in `step-asks.ts`. A no kept while the agent's wait ends is taken as unanswered by `step-asks.ts`.
 1250. Keep a slow answer's line from taking the place of a newer one on Your turn, and handle a call that fails in `use-approval-answer.ts`.
+1251. Look at `problemOf` in the import tool: it still puts the names of files and employers in quotes as they came, so a name with a quote in it reads as two.
+1252. Say the same in the prompts of `cv-build-task.ts` as in the tool: they tell the AI to call it once, though a refused proposal is sent again.

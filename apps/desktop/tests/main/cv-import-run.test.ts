@@ -66,6 +66,29 @@ void test("a line the agent copied over two lines of the file is one line, and a
   });
 });
 
+const proposes = (proposal: ImportProposal) => ({
+  name: "ac_profile_import_propose",
+  arguments: proposal,
+});
+
+void test("a file the agent left out is asked for once more, and what it gave stands if none comes", async () => {
+  const [first] = FILES;
+  assert.ok(first);
+  const [cv] = PROPOSAL.cvs;
+  assert.ok(cv);
+  const files = [first, { name: "rana-writer.pdf", text: "Rana Example\nWriter, Orchard Lane" }];
+  const whole = { ...PROPOSAL, cvs: [cv, { ...cv, file: "rana-writer.pdf", name: "Writer" }] };
+  const both = fakeHarness([proposes(PROPOSAL), proposes(whole)]);
+  assert.deepEqual(await findEntries(files, both, runs(), going()), {
+    kind: "found",
+    proposal: whole,
+  });
+  assert.deepEqual(await findEntries(files, fakeHarness([proposes(PROPOSAL)]), runs(), going()), {
+    kind: "found",
+    proposal: PROPOSAL,
+  });
+});
+
 void test("a turn that hands nothing back says so", async () => {
   const outcome = await findEntries(FILES, fakeHarness([]), runs(), going());
   assert.deepEqual(outcome, { kind: "nothing" });

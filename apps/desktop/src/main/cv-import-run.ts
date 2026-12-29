@@ -264,6 +264,7 @@ export async function findEntries<E>(
     tools: (keep) =>
       startImportTools({
         files: files.map((file) => file.name),
+        cvEach: true,
         propose: (proposal) => keep(onOneLine(proposal)),
       }),
   };
