@@ -8,8 +8,7 @@ In work:
 
 - A list that a page draws anew over its own native one, as WordPress themes do with DropKick and the saved Arabic form `ofoq` does. ApplyCalm's key picked an answer there and opened nothing, and the guard refused any list in a label. Branch `fix/list-opens`, pull request #578. Both looks of the council and CodeRabbit's three points are fixed. Next: GitHub's checks, then the merge.
 
-- The findings of the code audit of 29 December, one pull request for each group of bugs. Branch `fix/audit-saves`: a pack or an email draft whose file cannot be saved, and a backup that lacks a CV's own file, pull request #579. Both looks of the council are fixed. Next: GitHub's checks, then the merge. After it, answers and applications that change behind the person (a retry with an older answer, a closed posting that becomes Applied).
-- The findings of the code audit of 29 December, one pull request for each group of bugs. Branch `fix/audit-saves`, pull request #579: a pack or an email draft whose file cannot be saved, and a backup that lacks a CV's own file. Next: the council, then the merge. After it `fix/audit-jobs`: a retry with an older answer, a closed posting that becomes Applied, and found jobs that are lost. Then the dates and words of a CV read from a page.
+- The findings of the code audit of 29 December, one pull request for each group of bugs. #579 is merged: files of packs and CVs that no longer matched what the app says of them. Branch `fix/audit-jobs`: a retry with an older answer, a closed posting that becomes Applied, and found jobs that are lost. Next: the council's second look, then the pull request. After it come the dates and words of a CV read from a page.
 
 After it come picking a day in the calendar a page draws (Next 1193) and the open boxes of the roadmap that need nothing from the owner.
 
@@ -67,5 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The whole release check passed in one run on this Mac: the Mac and Linux apps started, the Windows one was packed and not opened, and all 259 end-to-end files passed
 - 2026-12-29 The council's second look at the box that changed its text: tags and a named format count, an optional box holds nothing up, and a box has five seconds to answer
 - 2026-12-29 Once the person takes the tab, an act tells nothing more of the box it typed in. A box still wrong after a second try stops the agent before Next, and it hands over on that page (the council's first look).
-- 2026-12-29 The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does. It reads the page, types the answer once more in the box's own way, and otherwise leaves the field to the person by name.
-- 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
