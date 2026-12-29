@@ -19,6 +19,8 @@ export interface Hidden {
   readonly placeholder: string | null;
   /** Whether an attribute of its own says that it is on or off, as a drawn control's does. */
   readonly saysState: boolean;
+  /** Whether a tick presses the words drawn for it, as it has no label. */
+  readonly pressed: boolean;
 }
 
 /** The hidden controls of one frame, as a read found them. */
@@ -49,9 +51,14 @@ export const isOwnRef = (ref: string): boolean => OWN_REF.test(ref);
 /** The control `ref` names in the last read of `tab`. */
 export const ownOf = (tab: Page, ref: string): Own | undefined => own.get(tab)?.get(ref);
 
-/** The place in `before` of the control at each place of `now`, or -1. */
+/**
+ * The place in `before` of the control at each place of `now`, or -1. One ticked by its words is
+ * another once other elements show them, as those may do something else.
+ */
 const placesIn = (now: Pair[], before: Pair[]): number[] =>
-  now.map(({ input }) => before.findIndex((each) => each.input === input));
+  now.map(({ input, by, pressed }) =>
+    before.findIndex((each) => each.input === input && (!pressed || each.by[0] === by[0])),
+  );
 
 /** Whether `found` still holds the control `own`, with the same role, name and drawn labels. */
 export async function sameIn({ pairs, at, said }: Own, found: InFrame): Promise<boolean> {
@@ -123,28 +130,30 @@ export function keepJudged(tab: Page, judged: ReadonlyMap<string, boolean>): voi
   );
 }
 
-/** The control at `at`, while the page still holds it. */
-function inputAt(pairs: Pair[], at: number): unknown {
-  const input = pairs[at]?.input;
+interface Part {
+  readonly at: number;
+  /** Whether it is the words a tick presses, and not the control. */
+  readonly words: boolean;
+}
+
+/** The control at `at`, or its words, while the page still holds it. */
+function partAt(pairs: Pair[], { at, words }: Part): unknown {
+  const pair = pairs[at];
+  const part = words ? pair?.by[0] : pair?.input;
   const shape: unknown = Reflect.get(globalThis, "Node");
   const node: unknown = typeof shape === "function" ? Reflect.get(shape, "prototype") : undefined;
   const connected =
     typeof node === "object" && node !== null
       ? Reflect.getOwnPropertyDescriptor(node, "isConnected")?.get
       : undefined;
-  return connected !== undefined && Reflect.apply(connected, input, []) === true ? input : null;
+  return connected !== undefined && Reflect.apply(connected, part, []) === true ? part : null;
 }
 
-/** Uses the hidden control `ref` names, and lets it go after, as `withElement` does another. */
-export async function withOwn<A>(
-  tab: Page,
-  ref: string,
-  use: (element: ElementHandle) => Promise<A>,
-): Promise<Lookup<A>> {
-  const named = ownOf(tab, ref);
-  if (named === undefined) return { gone: true };
+type Use<A> = (element: ElementHandle) => Promise<A>;
+
+async function withPart<A>({ pairs, at }: Own, words: boolean, use: Use<A>): Promise<Lookup<A>> {
   // A frame that moved on took its controls with it.
-  const handle = await named.pairs.evaluateHandle(inputAt, named.at).catch(() => undefined);
+  const handle = await pairs.evaluateHandle(partAt, { at, words }).catch(() => undefined);
   if (handle === undefined) return { gone: true };
   try {
     const element = handle.asElement();
@@ -152,4 +161,21 @@ export async function withOwn<A>(
   } finally {
     await handle.dispose();
   }
+}
+
+/** Uses the hidden control `ref` names, and lets it go after, as `withElement` does another. */
+export async function withOwn<A>(tab: Page, ref: string, use: Use<A>): Promise<Lookup<A>> {
+  const named = ownOf(tab, ref);
+  return named === undefined ? { gone: true } : withPart(named, false, use);
+}
+
+/** Uses the words a tick of `ref` presses, or nothing for a control that takes the press itself. */
+export async function withWords<A>(
+  tab: Page,
+  ref: string,
+  use: (words: ElementHandle | undefined) => Promise<A>,
+): Promise<Lookup<A>> {
+  const named = ownOf(tab, ref);
+  if (named?.said.pressed !== true) return { gone: false, value: await use(undefined) };
+  return withPart(named, true, use);
 }

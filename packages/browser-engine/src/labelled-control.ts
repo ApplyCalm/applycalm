@@ -6,7 +6,7 @@ import { controlOf } from "./control.ts";
 import { elementsOf, type Seen } from "./elements.ts";
 import { type Element as Control, onlyTheirs } from "./guard/act.ts";
 import { allOf, ofPage } from "./labelled-found.ts";
-import { isOwnRef, keepJudged, ownOf } from "./labelled-refs.ts";
+import { isOwnRef, keepJudged, ownOf, withWords } from "./labelled-refs.ts";
 import { BATCH, type Lookup, withElement } from "./links.ts";
 import { byOwnQuestion } from "./own-question.ts";
 import { writtenOf } from "./written.ts";
@@ -15,6 +15,21 @@ import { writtenOf } from "./written.ts";
 const groupsOf = (tab: Page, ref: string, { groups = [] }: Seen): string[] => [
   ...new Set([...groups, ...(ownOf(tab, ref)?.said.groups ?? [])]),
 ];
+
+type Written = NonNullable<Control["written"]>;
+
+/**
+ * `own`, the words the page wrote for the hidden control of `ref`, with those it wrote beside one
+ * with no label, which nothing the page says of the control itself holds.
+ */
+async function withBeside(tab: Page, ref: string, own: Written, { role }: Seen): Promise<Written> {
+  const beside = await withWords(tab, ref, async (words) =>
+    words === undefined ? [] : writtenOf(words, role),
+  );
+  // Words that went are no reason to call the control the person's: no act takes one without them.
+  const said = beside.gone ? [] : beside.value;
+  return own === "unread" || said === "unread" ? "unread" : [...own, ...said];
+}
 
 /**
  * What the guard reads of `element`, which the read showed as `seen` by `ref`. One its page hides
@@ -30,7 +45,8 @@ export async function controlOfRef(
   const groups = groupsOf(tab, ref, seen);
   const drawn = ownOf(tab, ref)?.said.drawn;
   const control = await controlOf(element, { ...seen, groups });
-  return { ...control, hidden: true, ...(drawn === undefined ? {} : { drawn }) };
+  const written = await withBeside(tab, ref, control.written ?? [], seen);
+  return { ...control, written, hidden: true, ...(drawn === undefined ? {} : { drawn }) };
 }
 
 /**
@@ -52,7 +68,7 @@ async function wordsOf(tab: Page, ref: string, element: ElementHandle, seen: See
     ...(type === null ? {} : { type }),
     ...(autocomplete === null ? {} : { autocomplete }),
     ...(placeholder === null ? {} : { placeholder }),
-    written: await writtenOf(element, seen.role),
+    written: await withBeside(tab, ref, await writtenOf(element, seen.role), seen),
   };
 }
 

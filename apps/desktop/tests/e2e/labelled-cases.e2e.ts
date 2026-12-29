@@ -73,6 +73,35 @@ const EXPECTED = {
   },
   // A label that is a choice itself is in the read as one, so the box in it is not shown again.
   ownControl: [["I agree", false]],
+  // The words beside a hidden box that has no label name it, and take the press a person gives them.
+  unlabelled: {
+    hidden: [
+      'checkbox "I agree to how my data is used"',
+      'checkbox "I have read the privacy notice"',
+      'radio "صباحا"',
+      'radio "مساء"',
+      'checkbox "Send me news"',
+      'checkbox "Keep my data" [checked]',
+      'checkbox "Leave this one empty"',
+      'checkbox "Not open yet" [disabled]',
+      'checkbox "Submit application"',
+      'checkbox "I can move"',
+      'checkbox "Posts the form"',
+    ],
+    // One asks for a date of birth in the words a style sheet writes.
+    theirs: ['checkbox "Date of birth"', 'checkbox "Mine"'],
+    ticks: { data: ACTED, again: ACTED, link: ACTED, radio: ACTED, label: ACTED, off: ACTED },
+    pressed: ["em", "em", "em", "div", "b"],
+    // A box that the words do not turn, as a trap for programs, stays as it was.
+    refused: {
+      trap: { refused: "answer_not_kept" },
+      shut: { refused: "answer_not_kept" },
+      sends: { refused: "not_a_choice" },
+      unpicked: { refused: "answer_not_kept" },
+    },
+    moved: GONE,
+    ticked: ["data", "notice", "night", "news"],
+  },
   moved: [true, false, false],
   renamed: { tick: { refused: "sensitive_field" }, after: [] },
   regrouped: { tick: { refused: "sensitive_field" }, after: [] },
@@ -80,6 +109,7 @@ const EXPECTED = {
   // The person has the tab from their press on, and the box they saw ticked stays so.
   takes: { tick: ACTED, persons: true, next: { refused: "persons_tab" } },
   chooser: { tick: ACTED, heard: ["Page.fileChooserOpened"], asked: [true, false] },
+  posts: { handoff: "button_needs_human", pagePosted: true, kept: false },
 };
 const MANY = Array.from({ length: 60 }, (_, at) =>
   ["One", "Two", "Three", "Four", "Five"].map((name) => `radio "${name}" < Question ${at + 1}`),
@@ -103,6 +133,10 @@ void test("odd pages that hide their choices are read right and ticked safely", 
   const seen = await labelledCasesInHost(
     freshFolder("labelled-cases"),
     forms.pageUrl("labelled-cases"),
+  );
+  assert.deepEqual(
+    forms.requests.filter(({ submit }) => submit),
+    [],
   );
   const { many, ...rest } = readSeen(seen);
   assert.deepEqual(rest, EXPECTED);

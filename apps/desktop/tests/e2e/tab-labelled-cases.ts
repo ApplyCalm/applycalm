@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementLinesOf } from "@applycalm/browser-engine/elements";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
-import { agentDrives } from "@applycalm/browser-engine/owner";
+import { agentDrives, PersonsTab } from "@applycalm/browser-engine/owner";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
@@ -25,6 +25,8 @@ interface Case {
   readonly reader: PageReader;
   readonly run: Run;
   readonly told: Told;
+  /** How many forms the tab stopped. */
+  readonly forms: { held: number };
 }
 
 /** What the engine told the browser through the tab's debugger. */
@@ -105,13 +107,21 @@ async function ownControlOf(on: Case) {
   return boxes.map(({ ref, seen }) => [seen.name, ref?.at(0) === "h"]);
 }
 
+interface Tick {
+  readonly name: string;
+  readonly checked?: boolean;
+  readonly mayDrive?: () => void;
+  readonly taken?: AbortSignal;
+}
+
 /** Ticks the hidden control `name`, by the ref `tree` gives it. */
-async function tickIn(on: Case, tree: string, name: string, mayDrive?: () => void) {
-  const scope = { ...scopeOf(on), ...(mayDrive === undefined ? {} : { mayDrive }) };
+async function tickIn(on: Case, tree: string, asked: string | Tick) {
+  const { name, checked = true, ...hands } = typeof asked === "string" ? { name: asked } : asked;
+  const scope = { ...scopeOf(on), ...hands };
   const line = elementLinesOf(tree).find(
     ({ ref, seen }) => seen.name === name && ref?.at(0) === "h",
   );
-  return actTab(on.reader, scope, { kind: "check", ref: line?.ref ?? "", checked: true });
+  return actTab(on.reader, scope, { kind: "check", ref: line?.ref ?? "", checked });
 }
 
 async function groupsOf(on: Case) {
@@ -232,7 +242,8 @@ async function manyOf(on: Case) {
 async function takesOf(on: Case) {
   await open(on, "takes");
   const tree = await treeOf(on.reader);
-  const owner = agentDrives(on.page, () => undefined);
+  const taken = new AbortController();
+  const owner = agentDrives(on.page, () => taken.abort());
   try {
     const press = async () => {
       await once(on.page, "page-title-updated");
@@ -241,9 +252,17 @@ async function takesOf(on: Case) {
       on.page.sendInputEvent({ type: "mouseUp", ...spot });
     };
     const pressed = press();
-    const tick = await tickIn(on, tree, "I can drive", owner.agentMay);
+    const tick = await tickIn(on, tree, {
+      name: "I can drive",
+      mayDrive: owner.agentMay,
+      taken: taken.signal,
+    });
     await pressed;
-    const next = await tickIn(on, tree, "I can swim", owner.agentMay);
+    const next = await tickIn(on, tree, {
+      name: "I can swim",
+      mayDrive: owner.agentMay,
+      taken: taken.signal,
+    });
     return { tick, persons: owner.isPersons(), next };
   } finally {
     owner.stop();
@@ -267,6 +286,49 @@ async function chooserOf(on: Case) {
   return { tick, heard, asked: on.told.choosers.slice(said) };
 }
 
+/** Boxes a page hides and draws with words of its own, which no label joins to them. */
+async function unlabelledOf(on: Case) {
+  const hidden = await hiddenOf(on, "unlabelled");
+  const tree = await treeOf(on.reader);
+  const tick = (name: string, checked = true) => tickIn(on, tree, { name, checked });
+  const ticks = {
+    data: await tick("I agree to how my data is used"),
+    again: await tick("I agree to how my data is used"),
+    link: await tick("I have read the privacy notice"),
+    radio: await tick("مساء"),
+    label: await tick("Send me news"),
+    off: await tick("Keep my data", false),
+  };
+  const pressed = await inPage(on.page, "window.pressed.splice(0)");
+  const refused = {
+    trap: await tick("Leave this one empty"),
+    shut: await tick("Not open yet"),
+    sends: await tick("Submit application"),
+    unpicked: await tick("مساء", false),
+  };
+  // The same words, now of another element, which may do another thing.
+  await inPage(
+    on.page,
+    `const old = document.getElementById("moved").nextSibling; old.replaceWith(old.cloneNode(true)); undefined`,
+  );
+  const moved = await tick("I can move");
+  const ticked = await inPage(
+    on.page,
+    '[...document.querySelectorAll("input:checked")].map((one) => one.id)',
+  );
+  return { hidden, theirs: theirsIn(tree), ticks, pressed, refused, moved, ticked };
+}
+
+/** Words beside a box whose press sends the form, which the person then has to send. */
+async function postsOf(on: Case) {
+  await open(on, "unlabelled");
+  const tree = await treeOf(on.reader);
+  const mayDrive = () => {
+    if (on.forms.held > 0) throw new PersonsTab();
+  };
+  return tickIn(on, tree, { name: "Posts the form", mayDrive });
+}
+
 async function casesOf(on: Case) {
   return {
     private: await privateOf(on),
@@ -286,6 +348,7 @@ async function casesOf(on: Case) {
     throws: await bothOf(on, "throws"),
     leftOut: await bothOf(on, "left-out"),
     ownControl: await ownControlOf(on),
+    unlabelled: await unlabelledOf(on),
     moved: await movedOf(on),
     renamed: await toldOf(
       on,
@@ -302,6 +365,7 @@ async function casesOf(on: Case) {
     many: await manyOf(on),
     takes: await takesOf(on),
     chooser: await chooserOf(on),
+    posts: await postsOf(on),
   };
 }
 
@@ -311,18 +375,19 @@ export async function labelledCasesOfTab(run: Run): Promise<void> {
     ...SIZE,
     webPreferences: { backgroundThrottling: false },
   });
+  const forms = { held: 0 };
   const { page, place } = openTab(window, {
     onState: () => undefined,
     downloads: () => undefined,
     personDrives: () => false,
     agentHas: () => true,
     noMoreBoxes: () => "",
-    forms: { takes: () => true, held: () => undefined, ended: () => undefined },
+    forms: { takes: () => true, held: () => (forms.held += 1), ended: () => undefined },
   });
   place({ x: 0, y: 0, ...SIZE });
   const reader = pageReaderFor(page);
   try {
-    const seen = await casesOf({ page, reader, run, told: toldTo(page) });
+    const seen = await casesOf({ page, reader, run, told: toldTo(page), forms });
     writeFileSync(run.result, JSON.stringify(seen));
   } finally {
     await reader.close();

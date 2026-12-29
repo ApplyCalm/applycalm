@@ -7,6 +7,15 @@
       .none {
         display: none;
       }
+      .unseen {
+        visibility: hidden;
+      }
+      .unpressed {
+        pointer-events: none;
+      }
+      .asks::before {
+        content: "Date of birth: ";
+      }
       .flat {
         block-size: 0;
         margin-block-end: 60px;
@@ -205,6 +214,78 @@
       >
     </template>
 
+    <template id="unlabelled">
+      <form id="unlabelled-form" method="post" action="/applications">
+        <div>
+          <span class="turns"
+            ><input id="data" class="unseen" type="checkbox" /><span></span
+            ><em>I agree to how my data is used</em></span
+          >
+          <span class="turns"
+            ><input id="notice" class="none" type="checkbox" /><span></span
+            ><em>I have read the <a href="#away">privacy notice</a></em></span
+          >
+        </div>
+        <div dir="rtl" lang="ar">
+          <span class="turns"
+            ><input id="day" class="unseen" type="radio" name="shift" /><span></span
+            ><em>صباحا</em></span
+          >
+          <span class="turns"
+            ><input id="night" class="unseen" type="radio" name="shift" /><span></span
+            ><em>مساء</em></span
+          >
+        </div>
+        <div class="turns">
+          <input id="news" class="none" type="checkbox" /><label>Send me news</label>
+        </div>
+        <div class="turns">
+          <span><input id="still" class="none" type="checkbox" checked /></span><b>Keep my data</b>
+        </div>
+        <div>
+          <input id="trap" class="none" type="checkbox" />
+          <p>Leave this one empty</p>
+        </div>
+        <div class="turns">
+          <input id="shut" class="none" type="checkbox" disabled /><b>Not open yet</b>
+        </div>
+        <div class="turns">
+          <input id="sends" class="none" type="checkbox" /><b>Submit application</b>
+        </div>
+        <div class="turns">
+          <input id="born" class="none" type="checkbox" /><b>Date of birth</b>
+        </div>
+        <div class="turns">
+          <input id="styled" class="none" type="checkbox" /><b class="asks">Mine</b>
+        </div>
+        <div class="turns"><input id="moved" class="none" type="checkbox" /><b>I can move</b></div>
+        <div class="posts">
+          <input id="posts" class="none" type="checkbox" /><b>Posts the form</b>
+        </div>
+        <!-- None of these is a choice: its words are a button's, a link's, another field's or too far. -->
+        <div><input class="none" type="checkbox" /><button type="button">Menu</button></div>
+        <div><input class="none" type="checkbox" /><a href="#away">All of it a link</a></div>
+        <div><input class="none" type="checkbox" /><label for="city">City</label></div>
+        <div>
+          <input class="none" type="checkbox" /><b>Street</b><input id="city" type="text" />
+        </div>
+        <div><input class="none" type="checkbox" /><b class="none">Not seen</b></div>
+        <div><input class="none" type="checkbox" /><b class="unpressed">Takes no press</b></div>
+        <div>
+          <input id="toggle" class="none" type="checkbox" /><label class="none" for="toggle"
+            >Open</label
+          >
+          <b>Our jobs</b>
+        </div>
+        <div>
+          <input class="none" type="checkbox" />
+          <p id="long"></p>
+        </div>
+      </form>
+      <input class="none" type="checkbox" />
+      <p>Thank you</p>
+    </template>
+
     <template id="moves">
       <iframe src="/labelled-cases?case=kept-back" title="More"></iframe>
     </template>
@@ -286,6 +367,22 @@
         document.documentElement.dir = "rtl";
         for (const each of document.querySelectorAll("[data-ar]"))
           each.textContent = each.dataset.ar;
+      }
+      if (name === "unlabelled") {
+        document.getElementById("long").textContent = "We keep what you send us. ".repeat(40);
+        window.pressed = [];
+        // As the page of a real employer does: it turns the box itself, and takes the click back.
+        document.addEventListener("click", (event) => {
+          window.pressed.push(event.target.localName);
+          const turns = event.target.closest(".turns");
+          if (event.target.closest(".posts")) document.getElementById("unlabelled-form").submit();
+          if (turns === null) return;
+          const box = turns.querySelector("input");
+          box.checked = box.type === "radio" || !turns.classList.contains("on");
+          turns.classList.toggle("on", box.checked);
+          event.preventDefault();
+        });
+        document.getElementById("still").closest(".turns").classList.add("on");
       }
       const by = document.documentElement.dir === "rtl" ? -1 : 1;
       if (name === "sides") {

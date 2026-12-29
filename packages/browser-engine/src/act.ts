@@ -409,7 +409,7 @@ async function actOnElement(
     const judge = (field: Control) => notAllowed(on, field, at);
     return fileByButton({ button: element, control, path: on.act.path, judge }, workingOf(on));
   }
-  if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));
+  if (on.act.kind === "check" && ticks) return tick(element, on.tab, on.act, workingOf(on));
   return perform(element, control, on.act, { ...on, ...chosen });
 }
 

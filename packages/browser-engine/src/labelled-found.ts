@@ -8,6 +8,7 @@ import { GROUP_TAGS, groupsOnPage } from "./labelled-groups.ts";
 import { boxesOnPage, elementsOnPage, lookOnPage, wordsOnPage } from "./labelled-look.ts";
 import {
   ASKED,
+  besideOnPage,
   candidatesOnPage,
   ownOnPage,
   type Pair,
@@ -39,6 +40,8 @@ const Own = Schema.Struct({
   accept: Schema.NullOr(Schema.String),
   /** Whether only where it stands joins it to what may open it. */
   guessed: Schema.Boolean,
+  /** Whether a tick presses its words, as it has no label. */
+  pressed: Schema.Boolean,
 });
 // What the page's own code answers is parsed.
 const readShown = Schema.decodeUnknownSync(Schema.NullOr(Schema.Array(Shows)));
@@ -118,7 +121,8 @@ async function searchIn(frame: Frame, held: Set<Held>): Promise<Found | undefine
     await frame.evaluateHandle(groupsOnPage, { kit, elements, groups: GROUPS }),
   );
   const tools = { kit, look, words, groupsOf, asked: ASKED };
-  const found = keep(await frame.evaluateHandle(candidatesOnPage, tools));
+  const beside = keep(await frame.evaluateHandle(besideOnPage, tools));
+  const found = keep(await frame.evaluateHandle(candidatesOnPage, { tools, beside }));
   const says = readSays(await found.evaluate((page) => page.says));
   const taking = says.flatMap((each, index) => (takesFile(each) ? [index] : []));
   const search = keep(await frame.evaluateHandle(searchOnPage, { tools, found, taking }));
