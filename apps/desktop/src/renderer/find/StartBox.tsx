@@ -2,7 +2,7 @@
 // profile under it (screen 1 of the approved design). Its arrow has the web searched for them.
 import { FOCUS, Icon, IconButton, inputDirection } from "@applycalm/ui";
 import { ArrowUp, Plus } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { WISH_MAX } from "../../shared/find-jobs.ts";
 import { count } from "../format.ts";
@@ -15,10 +15,16 @@ import type { Sought } from "./use-sought.ts";
 const focused = (field: HTMLInputElement | null) => field?.focus();
 
 /** The dashed button, which becomes a field for one more chip. */
-function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
+function AddChip({ sought }: Pick<StartBoxProps, "sought">) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<string>();
+  const { adding: draft, setAdding: setDraft, add } = sought;
   const button = useRef<HTMLButtonElement>(null);
+  const goesBack = useRef(false);
+  // The field a key closed took the focus with it.
+  useEffect(() => {
+    if (draft === undefined && goesBack.current) button.current?.focus();
+    goesBack.current = false;
+  }, [draft]);
   if (draft === undefined)
     return (
       <li className={ADD_ITEM}>
@@ -29,14 +35,17 @@ function AddChip({ onAdd }: { readonly onAdd: (text: string) => boolean }) {
       </li>
     );
   const keep = () => {
-    if (draft.trim() === "" || onAdd(draft)) setDraft(undefined);
+    const closes = draft.trim() === "" || add(draft);
+    if (closes) setDraft(undefined);
+    return closes;
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape") setDraft(undefined);
-    if (event.key !== "Enter") return;
+    if (event.key !== "Escape" && event.key !== "Enter") return;
     event.preventDefault();
-    keep();
+    if (event.key === "Escape") setDraft(undefined);
+    // One that Enter could not add keeps its field, which a press elsewhere can close.
+    goesBack.current = event.key === "Escape" || keep();
   };
   return (
     <li>
@@ -107,9 +116,8 @@ function Trouble({ why }: { readonly why: Sought["trouble"] }) {
 
 export function StartBox({ sought, onSend, sending, agent, cannot }: StartBoxProps) {
   const { t } = useTranslation();
-  const { chips, press, add, text, trouble, all } = sought;
-  const ready =
-    !sending && cannot === undefined && (text.trim() !== "" || chips.some(({ on }) => on));
+  const { chips, press, any, trouble, all } = sought;
+  const ready = !sending && cannot === undefined && any;
   const send = () => {
     const wishes = ready ? all() : undefined;
     if (wishes !== undefined && wishes.length > 0) onSend(wishes);
@@ -154,7 +162,7 @@ export function StartBox({ sought, onSend, sending, agent, cannot }: StartBoxPro
             <ChipOff key={chip.text} name={chip.text} onAdd={() => press(chip)} />
           ),
         )}
-        <AddChip onAdd={add} />
+        <AddChip sought={sought} />
       </Chips>
     </section>
   );

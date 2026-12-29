@@ -113,3 +113,11 @@ void test("a part written twice counts once, and one too many or too long is not
   assert.deepEqual(withWishes(full, ["Wish 1"]), full);
   assert.equal(withWishes([], ["x".repeat(WISH_MAX + 1)]), "tooLong");
 });
+
+void test("a role and a place in the same words are one chip", () => {
+  const given = { roles: ["Remote"], places: ["Remote"], remote: false };
+  const said = { own: [], writes: false, switched: new Map<string, boolean>() };
+  assert.deepEqual(chipsOf(given, tongue("en"), said), [
+    { text: "Remote", kind: "role", on: true },
+  ]);
+});

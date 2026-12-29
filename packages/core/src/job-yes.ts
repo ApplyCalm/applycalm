@@ -5,7 +5,7 @@ import { Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { cvMark } from "./cv-fingerprint.ts";
 import { originalOf } from "./cv-originals.ts";
-import { listCvs } from "./cvs.ts";
+import { CvNotFound, listCvs } from "./cvs.ts";
 import { limitEnd } from "./limit-waits.ts";
 import type { CvAsksAgain } from "./cv-asks-again.ts";
 import { runsOf } from "./runs.ts";
@@ -27,11 +27,16 @@ const markOf = (cv: number) =>
     return JSON.stringify([words, file?.goes === true ? file.digest : null]);
   });
 
-/** Runs `adding`, which makes an application, and keeps `yes` for what it made, or neither. */
+/**
+ * Runs `adding`, which makes an application, and keeps `yes` for what it made, or neither. A removed
+ * CV that another application names is only marked, and takes no new yes.
+ */
 export const addedByYes = <E, R>(yes: JobYes, adding: Effect.Effect<number, E, R>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const added = Effect.gen(function* () {
+      if (!(yield* listCvs).some(({ id }) => id === yes.cv))
+        return yield* new CvNotFound({ id: yes.cv });
       const application = yield* adding;
       const row = {
         application_id: application,

@@ -11,7 +11,7 @@ import {
   newLeftOut,
   stillTicked,
   ticked,
-  untickedBy,
+  ticksIn,
   whysOf,
 } from "../../../src/renderer/find/found-list.ts";
 
@@ -207,10 +207,26 @@ void test("a job an answer leaves out loses its tick, and one ticked there keeps
     stillTicked(ticks, without).map(({ id }) => id),
     ["2", "3"],
   );
-  assert.deepEqual(
-    [foundList(look(jobs)), without].map((list) => untickedBy(ticks, list)),
-    [0, 1],
-  );
+});
+
+void test("a tick that went stays away when its job comes back, and counts until the next tick", () => {
+  const jobs = [job("1", { facts: [german] }), job("2")];
+  const all = foundList(look(jobs));
+  const without = foundList(look(jobs, { filters: [{ label: "German", keep: "out" }] }));
+  const first = { ticks: ["1", "2"].map((id) => ({ id, leftOut: false })), gone: 0 };
+  assert.equal(ticksIn(first, all), first);
+  const cut = ticksIn(first, without);
+  assert.deepEqual([cut.ticks.map(({ id }) => id), cut.gone], [["2"], 1]);
+  assert.equal(ticksIn(cut, all), cut);
+});
+
+void test("a no covers a tick, and its Undo brings the tick back", () => {
+  const first = { ticks: [{ id: "1", leftOut: false }], gone: 0 };
+  assert.equal(ticksIn(first, foundList(look([job("1", { no: true }), job("2")]))), first);
+  // A filter that leaves it out as well takes it once the no is gone.
+  const filters = [{ label: "German", keep: "out" as const }];
+  const without = foundList(look([job("1", { facts: [german] }), job("2")], { filters }));
+  assert.deepEqual(ticksIn(first, without), { ticks: [], gone: 1 });
 });
 
 void test("a job the person said no to is left out first of all, and is neither ticked nor compared", () => {

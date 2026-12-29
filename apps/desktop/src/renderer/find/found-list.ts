@@ -127,15 +127,28 @@ export interface Ticked {
   readonly leftOut: boolean;
 }
 
-/** The ticks that stand. An answer or a filter that leaves a job out takes its tick off. */
+/**
+ * The ticks that stand. An answer or a filter that leaves a job out takes its tick off. A no of the
+ * person's only covers it, as their Undo brings the job back.
+ */
 export function stillTicked(ticks: readonly Ticked[], { out }: FoundList): readonly Ticked[] {
-  const gone = new Set(out.map(({ job }) => job.id));
+  const left = out.filter(({ job }) => !job.no && job.application === null);
+  const gone = new Set(left.map(({ job }) => job.id));
   return ticks.filter(({ id, leftOut }) => leftOut || !gone.has(id));
 }
 
-/** How many ticks of the person's went as their job was left out, by a comparison or a filter. */
-export const untickedBy = (ticks: readonly Ticked[], list: FoundList): number =>
-  ticks.length - stillTicked(ticks, list).length;
+export interface Ticks {
+  readonly ticks: readonly Ticked[];
+  /** How many went as their job was left out, since the person ticked last. */
+  readonly gone: number;
+}
+
+/** The person's ticks once `list` is there. One that went stays away when its job comes back. */
+export function ticksIn(was: Ticks, list: FoundList): Ticks {
+  const ticks = stillTicked(was.ticks, list);
+  const lost = was.ticks.length - ticks.length;
+  return lost === 0 ? was : { ticks, gone: was.gone + lost };
+}
 
 /** The ids chosen once the person pressed the tick of `id`. */
 export function ticked(

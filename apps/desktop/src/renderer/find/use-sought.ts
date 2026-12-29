@@ -14,9 +14,14 @@ export interface Sought {
   readonly add: (more: string) => boolean;
   readonly text: string;
   readonly setText: (text: string) => void;
+  /** The words in the field of one more chip, or undefined while that is a button. */
+  readonly adding: string | undefined;
+  readonly setAdding: (adding: string | undefined) => void;
+  /** Whether there is anything to look for. */
+  readonly any: boolean;
   /** Why the words written last did not fit. */
   readonly trouble: "most" | "tooLong" | undefined;
-  /** What to look for: the chips that are on and the words in the box, or undefined if too much. */
+  /** What to look for: the chips that are on and the words written, or undefined if too much. */
   readonly all: () => readonly string[] | undefined;
   /** Whether the profile holds nothing yet to compare a job with. */
   readonly noWork: boolean;
@@ -49,11 +54,14 @@ export function useSought(): Sought {
   const locale = useLocale();
   const profile = useProfile();
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState<string>();
   const [own, setOwn] = useState<readonly string[]>([]);
   const [switched, setSwitched] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [trouble, setTrouble] = useState<Sought["trouble"]>();
-  const said = { own, writes: text.trim() !== "", switched };
+  const said = { own, writes: partsOf(text).length > 0, switched };
   const chips = chipsOf(profile?.preferences, { t, language, locale }, said);
+  // Words that did not fit a chip stay in its field, and count until the person takes them out.
+  const written = [text, adding ?? ""].join("\n");
   const join = (more: string) => {
     const all = soughtIn(chips, more);
     setTrouble(typeof all === "string" ? all : undefined);
@@ -78,8 +86,11 @@ export function useSought(): Sought {
     },
     text,
     setText,
+    adding,
+    setAdding,
+    any: chips.some(({ on }) => on) || partsOf(written).length > 0,
     trouble,
-    all: () => join(text),
+    all: () => join(written),
     noWork: profile !== undefined && isEmpty(profile),
   };
 }

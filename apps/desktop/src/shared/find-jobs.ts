@@ -334,8 +334,8 @@ const ChosenStartedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), count: Schema.Int }),
   /** They would go to another AI than the yes named, so no more than `count` were started. */
   Schema.Struct({ kind: Schema.Literal("agentChanged"), count: Schema.Int }),
-  /** A CV they chose is gone, so none was started. */
-  Schema.Struct({ kind: Schema.Literal("cvGone") }),
+  /** A CV they chose is gone, so no more than `count` were started. */
+  Schema.Struct({ kind: Schema.Literal("cvGone"), count: Schema.Int }),
 ]);
 export type ChosenStarted = typeof ChosenStartedSchema.Type;
 export const parseChosenStarted = Schema.decodeUnknownSync(ChosenStartedSchema);

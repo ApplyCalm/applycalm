@@ -2,6 +2,7 @@
 // which CV goes with each, whether the agent adjusts it, going on after a limit, and who gets what.
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { PhoneFound, PhoneLook } from "@applycalm/core/phone-link/find-jobs";
+import type { TFunction } from "i18next";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import FileText from "lucide-react-native/icons/file-text";
 import SearchCheck from "lucide-react-native/icons/search-check";
@@ -90,19 +91,41 @@ function Goes({ agent }: Pick<PhoneLook, "agent">) {
   );
 }
 
-/** Without a CV nothing starts, and only the computer adds one. */
-function NoCvs({ failed }: { readonly failed: boolean }) {
+/** Without a CV nothing starts, and only the computer adds one. `made` started before that. */
+function NoCvs({ failed, made }: { readonly failed: boolean; readonly made: number }) {
   const { t } = useTranslation();
   return (
-    <Notice
-      icon={failed ? CircleAlert : FileText}
-      tone={failed ? "danger" : "link"}
-      title={failed ? t("finds.cvsFailed") : t("finds.noCv")}
-      help={failed ? t("finds.failedHelp") : t("finds.noCvHelp")}
-    >
-      <Button label={failed ? t("action.again") : t("cvs.lookAgain")} onPress={cvList.again} />
-    </Notice>
+    <>
+      {made === 0 ? null : (
+        <Outside>
+          <Words>{t("finds.startedNow", { count: made, n: String(made) })}</Words>
+        </Outside>
+      )}
+      <Notice
+        icon={failed ? CircleAlert : FileText}
+        tone={failed ? "danger" : "link"}
+        title={failed ? t("finds.cvsFailed") : t("finds.noCv")}
+        help={failed ? t("finds.failedHelp") : t("finds.noCvHelp")}
+      >
+        <Button label={failed ? t("action.again") : t("cvs.lookAgain")} onPress={cvList.again} />
+      </Notice>
+    </>
   );
+}
+
+/** Why a press started only some of the jobs, or none, with how many it had started. */
+function startedWords(
+  t: TFunction,
+  { kind, count = 0 }: { readonly kind: "agentChanged" | "cvGone"; readonly count?: number },
+): string {
+  const n = String(count);
+  if (kind === "cvGone")
+    return count === 0
+      ? t("findJobs.start.cvGone")
+      : t("findJobs.start.cvGoneMidway", { count, n });
+  return count === 0
+    ? t("findJobs.start.agentChanged")
+    : t("findJobs.start.agentChangedMidway", { count, n });
 }
 
 /** Why the last Start did not start all, over the button that tries again. */
@@ -112,15 +135,8 @@ function Trouble({ told }: Pick<LookNow, "told">) {
   if (told.kind === "lost") return <Said tone="attention">{t("finds.lost")}</Said>;
   if (told.kind === "notArrived") return <Said tone="attention">{t("finds.notArrived")}</Said>;
   if (told.kind === "notTaken") return <Said tone="danger">{t("finds.notTaken")}</Said>;
-  if (told.kind === "cvGone") return <Said tone="danger">{t("findJobs.start.cvGone")}</Said>;
-  if (told.kind !== "agentChanged") return null;
-  return (
-    <Said tone="danger">
-      {told.count === 0
-        ? t("findJobs.start.agentChanged")
-        : t("findJobs.start.agentChangedMidway", { count: told.count, n: String(told.count) })}
-    </Said>
-  );
+  if (told.kind !== "agentChanged" && told.kind !== "cvGone") return null;
+  return <Said tone="danger">{startedWords(t, told)}</Said>;
 }
 
 /** What stays over the yes: that the list may be old, and a tick its job lost meanwhile. */
@@ -261,7 +277,7 @@ export function PrepareJobs({ route, navigation }: NativeStackScreenProps<Screen
   if (rows === undefined || rows.length === 0)
     return (
       <Page>
-        <NoCvs failed={rows === undefined} />
+        <NoCvs failed={rows === undefined} made={(isCvGone && told.count) || 0} />
       </Page>
     );
   return <Form {...{ now, connection, look, jobs }} cvs={rows} off={!canPress(now)} />;

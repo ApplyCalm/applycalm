@@ -1,6 +1,6 @@
 // The jobs the person chose, each started as an application of its search by one yes
 // (ARCHITECTURE §6.6), and those that go on by themselves once a usage limit resets.
-import { listCvs } from "@applycalm/core/cvs";
+import { CvNotFound, listCvs } from "@applycalm/core/cvs";
 import { lookOf, toStart } from "@applycalm/core/job-looks";
 import { goingOn, takeGoOn } from "@applycalm/core/job-yes";
 import type { ChosenStarted, StartChosen } from "../shared/find-jobs.ts";
@@ -36,8 +36,21 @@ export interface Chosen {
   readonly resume: () => Promise<void>;
 }
 
+/** Starts one, or says that its CV went since the yes, and then nothing of it is kept. */
+const startsOne =
+  (start: ChosenOptions["start"]) =>
+  async (...[address, as]: Parameters<typeof start>) => {
+    try {
+      return await start(address, as);
+    } catch (error) {
+      if (error instanceof CvNotFound) return { kind: "cvGone" } as const;
+      throw error;
+    }
+  };
+
 export function startsChosen(options: ChosenOptions): Chosen {
-  const { workspace, start, goOnAt, changed } = options;
+  const { workspace, goOnAt, changed } = options;
+  const startOne = startsOne(options.start);
   // A second press finds the applications of the first.
   const starts = oneAtATime();
   const looks = oneAtATime();
@@ -47,7 +60,7 @@ export function startsChosen(options: ChosenOptions): Chosen {
     const { search, jobs, adjust, goOn, to } = chosen;
     const cvOf = new Map(jobs.map(({ job, cv }) => [Number(job), Number(cv)]));
     const cvs = (await workspace(listCvs)).map(({ id }) => id);
-    if ([...cvOf.values()].some((cv) => !cvs.includes(cv))) return { kind: "cvGone" };
+    if ([...cvOf.values()].some((cv) => !cvs.includes(cv))) return { kind: "cvGone", count: 0 };
     const { profile } = await workspace(lookOf(Number(search)));
     const { phone, still } = asker;
     const by = phone === undefined ? {} : { by: { phone, allowed: still } };
@@ -62,7 +75,7 @@ export function startsChosen(options: ChosenOptions): Chosen {
       const agent = await agentIn(options, search);
       if (!stillShown(agent, to)) return { kind: "agentChanged", count };
       checkStill(asker);
-      const started = await start(address, {
+      const started = await startOne(address, {
         ...by,
         // The search can get another one before the application is there.
         chosen: choiceOf(agent),
@@ -71,6 +84,7 @@ export function startsChosen(options: ChosenOptions): Chosen {
         profile: profile ?? undefined,
         yes: { cv, adjust, gap: gap?.text ?? null, goOn },
       });
+      if (started.kind === "cvGone") return { kind: "cvGone", count };
       if (started.kind !== "started") continue;
       if (phone !== undefined) phones.set(started.application, still);
       changed(started.application);

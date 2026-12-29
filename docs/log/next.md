@@ -1087,3 +1087,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1238. Bring an email or a link of an imported CV down to what its form takes. An import can keep one that is too long, which the person then has to shorten before any other change of the form is saved.
 1239. Keep the model of a side chat's draft when the person types `/side` with a model of its own. The words of the draft stay, but its model goes.
 1240. Say in the side chat and the model menus why a pick was not taken when only a speed was dropped. The words speak of the whole model today.
+1241. On Find jobs: take the words "too long" away with Escape in the field of a chip, keep a tick that a no covered when the person ticks another job, and drop the ticks of a list whose application was deleted in the same session.
+1242. Say on the phone how many jobs started over all presses, as the computer does, and close the tab of a later page of a list whose read could not be kept.

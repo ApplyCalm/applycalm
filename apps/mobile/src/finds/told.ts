@@ -31,10 +31,10 @@ export type LookPress =
  * - The rest is what the one yes came to.
  */
 export type LookTold =
-  | { readonly kind: "lost" | "notArrived" | "notTaken" | "cvGone" }
+  | { readonly kind: "lost" | "notArrived" | "notTaken" }
   | { readonly kind: "busy"; readonly search: string }
   | { readonly kind: "saidNo"; readonly job: string; readonly title: string }
-  | Exclude<ChosenStarted, { readonly kind: "cvGone" }>;
+  | ChosenStarted;
 
 const WORKS: readonly LookNow[] = ["searching", "reading", "comparing"];
 
