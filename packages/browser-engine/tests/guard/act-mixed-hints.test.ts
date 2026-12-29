@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { onlyHow } from "../../src/answer-words.ts";
-import { asksNothing, elementsOf, tellsHow } from "../../src/elements.ts";
+import { elementsOf } from "../../src/elements.ts";
+import { asksNothing, tellsHow } from "../../src/said-before.ts";
 import { decideAct, type Element, onlyTheirs } from "../../src/guard/act.ts";
 
 const PAGE = "https://jobs.example/olive-press/1/apply";

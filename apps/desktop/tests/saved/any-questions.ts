@@ -1,13 +1,9 @@
 // The questions of a form of any site, found in the tree the agent reads. Nothing here knows a site
 // or an application system: a question is a field, or choices that stand together, and the words
 // before it, and a page says which it requires by a mark, by a word or for all of them at once.
-import {
-  asksNothing,
-  type ElementLine,
-  elementLinesOf,
-  partsOf,
-  textOf,
-} from "@applycalm/browser-engine/elements";
+import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
+import { asksNothing } from "@applycalm/browser-engine/said-before";
+import { partsOf, textOf } from "@applycalm/browser-engine/read-line";
 import {
   ALL_ABROAD,
   NEXT_ABROAD,

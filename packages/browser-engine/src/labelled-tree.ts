@@ -1,6 +1,7 @@
 // How a control the page hides reads in the agent's read, and where it stands there: at the label,
 // the button or the link the page draws for it (labelled.ts).
-import { elementLinesOf, elementsOf, partsOf, readFrom, type Seen } from "./elements.ts";
+import { elementLinesOf, elementsOf, readFrom, type Seen } from "./elements.ts";
+import { partsOf } from "./read-line.ts";
 import { GROUP_ROLES } from "./read-roles.ts";
 
 /** A control the page hides, as a read shows it. */

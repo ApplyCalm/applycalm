@@ -17,6 +17,10 @@ const SIZE = { width: 1000, height: 800 };
 const nameOf = ({ name, inside, beside = "" }: Seen) =>
   name === "" && inside !== undefined ? (inside[0] ?? beside) : name;
 
+/** Whether a step means `seen` by `name`, which may be the words beside a list with no name. */
+const meant = (seen: Seen, name: string) =>
+  nameOf(seen) === name || (seen.name === "" && name !== "" && seen.beside === name);
+
 export async function actsOfTab(run: { page: string; result: string }): Promise<void> {
   const folder = dirname(run.result);
   const steps = stepsIn(readFileSync(join(folder, "steps.json"), "utf8"));
@@ -42,7 +46,7 @@ export async function actsOfTab(run: { page: string; result: string }): Promise<
     for (const { role, name, ...act } of steps) {
       const read = await reader.snapshot();
       const found = [...elementsOf("read" in read ? read.read.tree : "")];
-      const ref = found.find(([, seen]) => seen.role === role && nameOf(seen) === name)?.[0] ?? "";
+      const ref = found.find(([, seen]) => seen.role === role && meant(seen, name))?.[0] ?? "";
       answers.push(await actTab(reader, scope, { ...act, ref }));
     }
     const kept: unknown = await page.executeJavaScript("window.kept()");

@@ -1,6 +1,7 @@
 // Which controls of a page may show more of its list, by the page's own read (ARCHITECTURE §6.6). It
 // only finds them. The guard decides on each as it is pressed (show-more.ts).
-import { elementLinesOf, keyPartsOf, partsOf } from "./elements.ts";
+import { elementLinesOf } from "./elements.ts";
+import { keyPartsOf, partsOf } from "./read-line.ts";
 import { showsMore } from "./guard/more-names.ts";
 
 export interface MoreControlFound {

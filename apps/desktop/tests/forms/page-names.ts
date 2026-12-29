@@ -75,6 +75,7 @@ export const PAGES = {
   "covered-inside": {},
   "any-lists": { action: "/applications" },
   "option-words": { action: "/applications" },
+  "nameless-lists": { action: "/applications" },
   "field-guard": { action: "/applications" },
   "field-words": { action: "/applications" },
   "id-parts": { action: "/applications" },

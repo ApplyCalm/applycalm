@@ -1,13 +1,8 @@
 // A field the person points at, as they and the agent name it: by its question and its kind, never
 // by what it holds, since the agent reads the form itself (ARCHITECTURE §4.2).
-import {
-  asksNothing,
-  type ElementLine,
-  elementLinesOf,
-  keyPartsOf,
-  type ListButtons,
-  partsOf,
-} from "./elements.ts";
+import { type ElementLine, elementLinesOf } from "./elements.ts";
+import { asksNothing, type ListButtons } from "./said-before.ts";
+import { keyPartsOf, partsOf } from "./read-line.ts";
 import type { Look } from "./point-looks.ts";
 import {
   beforeAnswer,

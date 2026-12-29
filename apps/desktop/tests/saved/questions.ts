@@ -1,9 +1,10 @@
 // What the fills of Lever's and Ashby's forms share. Neither page gives its questions by GET, so
 // each question is read from the tree the agent reads, as its label and the fields under it.
 import type { ActResult } from "@applycalm/browser-engine/act";
-import { type ElementLine, partsOf } from "@applycalm/browser-engine/elements";
+import type { ElementLine } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { withElement } from "@applycalm/browser-engine/links";
+import { partsOf } from "@applycalm/browser-engine/read-line";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor } from "./answers.ts";
 import { actOf, type FieldScore, type FillScope, showsCv, treeOf } from "./fill.ts";

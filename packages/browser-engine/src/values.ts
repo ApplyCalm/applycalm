@@ -2,16 +2,8 @@
 // §4.4): a read shows each field's value, a password's too. A change here is the owner's to read
 // line by line (AGENTS.md, rule 28).
 import { answersInside } from "./answers-inside.ts";
-import {
-  type ElementLine,
-  elementLinesOf,
-  type KeyParts,
-  keyPartsOf,
-  type LineParts,
-  partsOf,
-  type Seen,
-  textOf,
-} from "./elements.ts";
+import { type ElementLine, elementLinesOf, type Seen } from "./elements.ts";
+import { type KeyParts, keyPartsOf, type LineParts, partsOf, textOf } from "./read-line.ts";
 import { isPersonsField } from "./guard/odd.ts";
 import { isAnswerIn } from "./unpicked.ts";
 

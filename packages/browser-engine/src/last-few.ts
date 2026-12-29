@@ -3,7 +3,8 @@
 // or one act (aside.ts), keeps the last few. A text may hold what the person typed, so none outlives
 // its turn.
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { ElementLine, ListButtons } from "./elements.ts";
+import type { ElementLine } from "./elements.ts";
+import type { ListButtons } from "./said-before.ts";
 
 const MOST_KEPT = 4;
 

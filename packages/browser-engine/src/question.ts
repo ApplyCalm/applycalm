@@ -4,7 +4,9 @@
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
 import { asksToChoose } from "./answer-words.ts";
-import { asksNothing, type Seen, spaced, tellsHow } from "./elements.ts";
+import type { Seen } from "./elements.ts";
+import { asksNothing, tellsHow } from "./said-before.ts";
+import { spaced } from "./read-line.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
 /**

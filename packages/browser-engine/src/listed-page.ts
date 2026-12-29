@@ -1,7 +1,8 @@
 // A page with a list of jobs, as an agent is given it (ARCHITECTURE §6.6): the words of its main
 // part, with a number for each link in place of its address. ApplyCalm keeps the addresses, so no
 // job opens one the agent made up, and each job's own words, so every quote can be checked.
-import { type ElementLine, elementLinesOf, partsOf, textOf } from "./elements.ts";
+import { type ElementLine, elementLinesOf } from "./elements.ts";
+import { partsOf, textOf } from "./read-line.ts";
 import { linesOf, type TreeLine } from "./labelled-tree.ts";
 
 /** About as much as forty jobs of a wordy list take. */

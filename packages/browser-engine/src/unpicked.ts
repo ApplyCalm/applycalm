@@ -2,7 +2,8 @@
 // answer only the person gives (list-captions.ts, values.ts). A change here is the owner's to read
 // line by line (AGENTS.md, rule 28).
 import { asksToChoose, isAnyPart } from "./answer-words.ts";
-import { type Seen, tellsHow } from "./elements.ts";
+import type { Seen } from "./elements.ts";
+import { tellsHow } from "./said-before.ts";
 import { isBirthDate } from "./guard/birth-date.ts";
 import { asksForOne, isPartOfId } from "./guard/id-parts.ts";
 import { isPersonsField } from "./guard/odd.ts";

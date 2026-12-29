@@ -234,3 +234,49 @@ void test("an answer that may be the question too is marked, and an open list is
   );
   assert.equal(year?.list?.ref, "e7");
 });
+
+const part = (at: string, answer: string, name = "") => [
+  `    - generic [ref=f${at}]:`,
+  `      - generic [ref=g${at}]: "${answer}"`,
+  `      - combobox${name} [ref=h${at}]`,
+];
+
+void test("each answer of one birth date is the person's, whose lists have no name of their own", () => {
+  const found = answersBeside(
+    [
+      "- generic [ref=e1]:",
+      "  - generic [ref=e2]: Date of birth",
+      "  - generic [ref=e3]:",
+      ...part("0", "14"),
+      ...part("1", "May"),
+      ...part("2", "1990", ' "Select..."'),
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    found.map((beside) => [beside.field.ref, wordsOf(beside)]),
+    [
+      ["h0", ["14"]],
+      ["h1", ["May"]],
+      ["h2", ["1990"]],
+    ],
+  );
+  // The page is asked about each, so it stays guarded when its words change.
+  assert.deepEqual(
+    found.map(({ theirs }) => theirs),
+    [undefined, undefined, undefined],
+  );
+});
+
+void test("an answer drawn over a list with a name of its own is sure, whatever stands over both", () => {
+  const [beside] = answersBeside(
+    [
+      "- generic [ref=e1]:",
+      "  - generic [ref=e2]: Date of birth",
+      "  - generic [ref=e3]:",
+      "    - generic [ref=e4]: May",
+      '    - combobox "Month" [ref=e5]',
+    ].join("\n"),
+  );
+  assert.deepEqual(wordsOf(beside), ["May"]);
+  assert.equal(beside?.answers[0]?.unsure, undefined);
+});

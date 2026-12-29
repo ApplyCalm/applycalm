@@ -1,6 +1,6 @@
 // What is left of a page's words once the words a field holds are out of them, so the question the
 // person points at never says what they, or the agent, answered (ARCHITECTURE §4.2).
-import { partsOf, textOf } from "./elements.ts";
+import { partsOf, textOf } from "./read-line.ts";
 
 const spaced = (words: string) => words.replaceAll(/\s+/g, " ").trim();
 const squashed = (words: string) => words.replaceAll(/\s/g, "").toLowerCase();
