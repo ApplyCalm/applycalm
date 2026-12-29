@@ -235,6 +235,9 @@
         "missingDesktop": "Its desktop app is here, but ApplyCalm needs one more part. Press Install or Open guide to add it.",
         "error": "It is on this computer, but it did not answer. Press Check again. If it still doesn’t answer, install it again with the guide, or choose another provider in the list."
       },
+      "updateRow": "Update available",
+      "updateOut": "{{name}} {{version}} is out, and you have {{had}}. Copy this command, run it in a terminal, then press Check again.",
+      "copyCommand": "Copy command",
       "locationRow": "Location",
       "foundAtSet": "At the path set for {{name}}:",
       "foundIn": {
@@ -792,6 +795,8 @@
       "batteryAbout": "When on, a laptop that is rarely plugged in may show a closed job as open until you open its application.",
       "on": "On",
       "off": "Off",
+      "versions": "Check for new versions of AI tools",
+      "versionsAbout": "When you open Providers, ApplyCalm asks each tool’s public download site which version is the newest. It sends nothing about you.",
       "reset": "Back to Balanced",
       "done": "Done"
     },

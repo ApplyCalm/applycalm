@@ -62,6 +62,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   removeSetup: true,
   changeTool: true,
   checkTool: true,
+  newerTool: true,
   checkPosting: true,
   chooseCodexAccount: true,
   chooseCodexBinary: true,

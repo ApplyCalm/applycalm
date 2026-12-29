@@ -1,8 +1,9 @@
-import { Plus, RefreshCw } from "lucide-react";
+import { CircleArrowUp, Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
+import type { ToolKey } from "../../../shared/providers.ts";
 import { ColourDot } from "../../account-colour.tsx";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { placeOf, type ProviderRow, rowKey } from "./provider-rows.ts";
@@ -50,9 +51,11 @@ const nameOf = (t: TFunction, { id, account }: ProviderRow) =>
 interface RowProps extends Pick<StatusProps, "slow"> {
   readonly row: ProviderRow;
   readonly selected: boolean;
+  /** Whether a newer version is out. */
+  readonly behind: boolean;
 }
 
-function Row({ row, selected, slow }: RowProps) {
+function Row({ row, selected, slow, behind }: RowProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
@@ -69,7 +72,18 @@ function Row({ row, selected, slow }: RowProps) {
           </span>
           <Version version={row.version} />
         </span>
-        <StatusLine status={row.status} slow={slow} />
+        <span className="flex items-center gap-3">
+          <StatusLine status={row.status} slow={slow} />
+          {behind ? (
+            <span
+              data-part="behind"
+              className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted"
+            >
+              <Icon icon={CircleArrowUp} className="text-link" />
+              <span className="truncate">{t("settings.providers.updateRow")}</span>
+            </span>
+          ) : null}
+        </span>
       </span>
     </a>
   );
@@ -105,6 +119,8 @@ interface ProvidersPanelProps {
   readonly rows: readonly ProviderRow[];
   /** The keys of the rows that show an old answer and have waited over a second for a new one. */
   readonly slow: ReadonlySet<string>;
+  /** The newer versions that are out, by the row's key. */
+  readonly newer?: ReadonlyMap<ToolKey, unknown> | undefined;
   /** The key of the row whose settings show. */
   readonly selected: string;
   /** That a check runs, or how long ago the last one was, or undefined when none answered. */
@@ -196,6 +212,7 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
                 row={row}
                 selected={rowKey(row) === props.selected}
                 slow={props.slow.has(rowKey(row))}
+                behind={props.newer?.has(rowKey(row)) === true}
               />
             </li>
           ))}

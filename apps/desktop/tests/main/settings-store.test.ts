@@ -396,6 +396,7 @@ const INTERFACE = {
   whileWorking: "queue",
   askBeforeArchive: false,
   askBeforeForget: false,
+  toolVersions: false,
 } as const;
 
 void test("each interface choice is kept beside the ones before it, and read back", async () => {

@@ -247,6 +247,14 @@ export function BackgroundActivity({ state }: { readonly state: SettingsState })
           {t("settings.background.change")}
         </Button>
       </SettingsRow>
+      <OnOffRow
+        title={t("settings.background.versions")}
+        description={t("settings.background.versionsAbout")}
+        on={t("settings.background.on")}
+        off={t("settings.background.off")}
+        value={choicesOf(state.settings).toolVersions}
+        onChange={(toolVersions) => state.choose({ toolVersions })}
+      />
       <RulesDialog state={state} open={open} onClose={() => setOpen(false)} focusAfter={change} />
     </SettingsSection>
   );

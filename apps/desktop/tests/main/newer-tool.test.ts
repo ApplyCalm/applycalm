@@ -1,0 +1,137 @@
+// Whether a newer version of a tool is out, on real files and a real local server.
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, beforeEach, test } from "node:test";
+import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
+import { type NewerServices, newerTools } from "../../src/main/newer-tool.ts";
+
+const root = mkdtempSync(join(tmpdir(), "applycalm-newer-tool-"));
+const asked: string[] = [];
+const answers = new Map<string, string>();
+const server = createServer((request, response) => {
+  asked.push(request.url ?? "");
+  const answer = answers.get(request.url ?? "");
+  response.writeHead(answer === undefined ? 404 : 200).end(answer);
+});
+let standIn = "";
+
+before(async () => {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object");
+  standIn = `http://127.0.0.1:${String(address.port)}`;
+  allowLocalSites([standIn]);
+});
+beforeEach(() => {
+  asked.length = 0;
+  answers.clear();
+});
+after(() => {
+  server.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const CODEX = "/registry.npmjs.org/@openai%2Fcodex/latest";
+const HOUR = 60 * 60_000;
+
+function plant(path: string) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, "#!/bin/sh\n");
+  chmodSync(path, 0o755);
+  return path;
+}
+
+/** A computer whose npm installed Codex, and what the app reads of it. */
+function computer(name: string, chosen: { toolVersions?: boolean; codex?: string } = {}) {
+  const base = join(root, name);
+  const bin = join(base, "bin");
+  mkdirSync(bin, { recursive: true });
+  const real = plant(join(base, "lib", "node_modules", "@openai", "codex", "bin", "codex.js"));
+  symlinkSync(real, join(bin, "codex"));
+  const services: NewerServices = {
+    searchRoots: { pathDirs: [bin], home: join(base, "home"), appDirs: [], platform: "darwin" },
+    installEnv: {},
+    settings: () => ({
+      language: "en",
+      appearance: "system",
+      ...(chosen.toolVersions === undefined ? {} : { toolVersions: chosen.toolVersions }),
+    }),
+    pathOf: () => chosen.codex ?? null,
+  };
+  return { base, bin, services };
+}
+
+const codex = (version: string) => ({ tool: "codex", version });
+
+void test("a tool behind its newest version gets that version and the command", async () => {
+  const { services } = computer("behind");
+  answers.set(CODEX, '{"version":"0.180.0"}');
+  const newer = newerTools(services, { standIn });
+  assert.deepEqual(await newer(codex("0.175.0")), {
+    version: "0.180.0",
+    command: "npm install -g @openai/codex@latest",
+  });
+  assert.equal(await newer(codex("0.180.0")), null);
+});
+
+void test("the registry is asked once an hour, and again a minute after it gave no answer", async () => {
+  const { services } = computer("hourly");
+  let now = 0;
+  const newer = newerTools(services, { standIn, now: () => now });
+  assert.equal(await newer(codex("0.1.0")), null);
+  answers.set(CODEX, '{"version":"0.2.0"}');
+  now += 59_000;
+  assert.equal(await newer(codex("0.1.0")), null);
+  assert.equal(asked.length, 1);
+  now += 2_000;
+  const both = await Promise.all([newer(codex("0.1.0")), newer(codex("0.1.0"))]);
+  assert.deepEqual(
+    both.map((one) => one?.version),
+    ["0.2.0", "0.2.0"],
+  );
+  assert.equal(asked.length, 2);
+  now += HOUR - 1;
+  await newer(codex("0.1.0"));
+  assert.equal(asked.length, 2);
+  now += 2;
+  await newer(codex("0.1.0"));
+  assert.deepEqual(asked, [CODEX, CODEX, CODEX]);
+});
+
+void test("nothing is asked with the choice off, or for a tool that is not there", async () => {
+  const off = computer("off", { toolVersions: false });
+  assert.equal(await newerTools(off.services, { standIn })(codex("0.1.0")), null);
+  const { services } = computer("elsewhere", { codex: join(root, "nothing") });
+  assert.equal(await newerTools(services, { standIn })(codex("0.1.0")), null);
+  assert.equal(await newerTools(services, { standIn })({ tool: "grok", version: "1.0.0" }), null);
+  assert.deepEqual(asked, []);
+});
+
+void test("Claude Code is asked for on the channel its own settings name", async () => {
+  const { base, bin, services } = computer("channel");
+  symlinkSync(plant(join(base, ".local/share/claude/versions/2.1.0")), join(bin, "claude"));
+  answers.set("/downloads.claude.ai/claude-code-releases/latest", "2.3.0");
+  answers.set("/downloads.claude.ai/claude-code-releases/stable", "2.2.0");
+  const newest = async () =>
+    (await newerTools(services, { standIn })({ tool: "claude", version: "2.1.0" }))?.version;
+  assert.equal(await newest(), "2.3.0");
+  const file = join(base, "home", ".claude", "settings.json");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, '{"autoUpdatesChannel":"stable"}');
+  assert.equal(await newest(), "2.2.0");
+  // What Claude Code itself can't read names no channel to ask.
+  writeFileSync(file, "{");
+  assert.equal(await newest(), undefined);
+});
+
+void test("OpenCode's next generation is no update, as it changes the database for good", async () => {
+  const { base, services } = computer("generations");
+  plant(join(base, "home", ".opencode", "bin", "opencode"));
+  answers.set("/registry.npmjs.org/opencode-ai/latest", '{"version":"2.0.0"}');
+  const newer = newerTools(services, { standIn });
+  assert.equal(await newer({ tool: "opencode", version: "1.4.0" }), null);
+  assert.equal(asked.length, 1);
+});

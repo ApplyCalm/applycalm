@@ -30,7 +30,7 @@ interface CopyProps {
 }
 
 /** Copies `text`, and says so on the button for a moment, or what to do when that failed. */
-function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyProps) {
+export function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyProps) {
   const { t } = useTranslation();
   const [came, setCame] = useState<{ readonly text: string; readonly how: "copied" | "failed" }>();
   // What the button said holds for the text it copied, which Revoke and another port change.
@@ -85,7 +85,7 @@ function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyProps) {
 }
 
 /** What an agent takes, which starts at the left in both languages. Arabic lines read from the right. */
-const Code = ({ children, part }: { readonly children: string; readonly part: string }) => (
+export const Code = ({ children, part }: { readonly children: string; readonly part: string }) => (
   <p
     dir="ltr"
     data-part={part}
