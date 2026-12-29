@@ -26,6 +26,8 @@ void test("a slider that says nothing, or no number, goes from 0 to 100 by 1", (
   assert.deepEqual(on({ min: "low", max: "", step: "0x10" }, "101"), off(0, 100, 1));
   assert.deepEqual(on({ step: "-5" }, "7"), { number: "7" });
   assert.deepEqual(on({ max: "1e002", step: "1e001" }, "15"), off(0, 100, 10));
+  assert.deepEqual(on({ max: "1e-100" }, "20"), off(0, 0, 1));
+  assert.deepEqual(on({ max: "1e400" }, "101"), off(0, 100, 1));
   // Its steps are counted from its first number, when it names no least one.
   assert.deepEqual(on({ max: "10", step: "4", value: "3" }, "7"), { number: "7" });
   assert.deepEqual(on({ max: "10", step: "4", value: "3" }, "4"), off(3, 7, 4));

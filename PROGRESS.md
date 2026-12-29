@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The guard judges a slider's number as the browser rounds it too, so no card number passes it on a slider of sixteen digits (CodeRabbit on #581).
 - 2026-12-29 The agent chooses in a list drawn by select2 or Chosen: one named by its own answer alone is found again by the words inside it, which the guard judges, and an option that shows nothing of a click for half a second gets the mouse's button. The saved French form `ernest-turc` fills 5 of 5 required fields (`mouse-lists`).
 - 2026-12-29 A CV that goes with the last application that used it leaves no copy in an export that holds its file and not its row: the delete's rows and files are one step for an export, as the removal of a CV is (council on #579, second round).
 - 2026-12-29 An export holds a change of a CV's file back only while it copies the database and the CV files, not for its whole length, and a CV removed as it begins leaves no file without its row in the copy (council on #579).
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 An upload no longer presses a button that reads "Apply now" and is named "Upload CV" for screen readers only, and gives no CV where the button or the label of the field asks for a photo. Names such as "上传CV" work. The second round of the council found these (Next 1200 and 1201 are new).
 - 2026-12-29 An upload presses a button only when each word of its name is one the lists know for giving a file, so "Upload CV and finish" stays the person's. A field for a photo alone gets no CV, and an upload stops at once when the person takes the tab after the press. The council found all three (Next 1199 is new).
 - 2026-12-29 The agent attaches a CV by a button that only takes a file, on any confirmed site and in 40 languages, as the owner chose. Many pages make their file field only once such a button is pressed. ApplyCalm presses it as it presses Next, takes the field the page opens, has the guard judge it, and puts the file in. A button that also sends stays the person's. The saved German form fills 14 of 14 required fields, up from 13.
-- 2026-12-29 The whole release check passed in one run on this Mac: the Mac and Linux apps started, the Windows one was packed and not opened, and all 259 end-to-end files passed
