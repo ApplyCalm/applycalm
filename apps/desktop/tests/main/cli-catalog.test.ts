@@ -1,5 +1,6 @@
 // Which providers' tools are on this computer and the models each lists, on stand-ins for the tools.
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,6 +109,16 @@ void test("a new check starts after one already under way, whose answer may be o
   assert.equal(calls(), 2, "both new checks share one read, after the first");
   assert.equal(anew[0], anew[1]);
   assert.notEqual(old, anew[0]);
+});
+
+void test("a check that waited for another leaves nothing behind on the window", async () => {
+  const { bin, services } = computer("listeners");
+  plantCli(bin, "grok");
+  const { signal } = new AbortController();
+  const catalogs = cliCatalog();
+  const first = catalogs.read(services, signal, { provider: "grok" });
+  await Promise.all([first, catalogs.read(services, signal, { provider: "grok", fresh: true })]);
+  assert.deepEqual(getEventListeners(signal, "abort"), []);
 });
 
 /** One start of the app on the computer whose tools are in `bin`. */

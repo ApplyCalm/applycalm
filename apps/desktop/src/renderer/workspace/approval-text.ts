@@ -81,10 +81,32 @@ function scan(text: string, oneLine: boolean, runs = Number.POSITIVE_INFINITY) {
   return { parts, stop: text.length };
 }
 
-/** `index`, or the place before it when it falls between the two halves of one character. */
+/** How many code points `text` has, counted in place, as a diff can be megabytes long. */
+function pointsIn(text: string): number {
+  let count = 0;
+  for (let at = 0; at < text.length; at += (text.codePointAt(at) ?? 0) > 0xffff ? 2 : 1) count += 1;
+  return count;
+}
+
+/** How many characters `text` has: an emoji is one, and each that draws as nothing counts too. */
+function lengthOf(text: string): number {
+  let count = pointsIn(text);
+  for (const [emoji] of text.matchAll(EMOJI)) count -= pointsIn(emoji) - 1;
+  return count;
+}
+
+const LETTERS = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** The most of a text read on each side of a cut, which few letters with their marks pass. */
+const AROUND = 64;
+
+/** `index`, or the place before it where the letter, emoji or flag it falls in begins. */
 function wholeAt(text: string, index: number): number {
-  const before = text.codePointAt(index - 1) ?? 0;
-  return index > 0 && index < text.length && before > 0xffff ? index - 1 : index;
+  if (index <= 0 || index >= text.length) return index;
+  const from = Math.max(0, index - AROUND);
+  const near = LETTERS.segment(text.slice(from, index + AROUND)).containing(index - from);
+  if (near !== undefined && (near.index > 0 || from === 0)) return from + near.index;
+  // One letter with more marks than that is cut, between two whole characters.
+  return (text.codePointAt(index - 1) ?? 0) > 0xffff ? index - 1 : index;
 }
 
 /**
@@ -102,7 +124,7 @@ export function shownText(
   const from = Math.max(start.stop, wholeAt(text, text.length - tail));
   const end = scan(text.slice(from), oneLine).parts;
   if (from === start.stop) return { parts: [...start.parts, ...end], tail: [], hidden: 0 };
-  return { parts: start.parts, tail: end, hidden: from - start.stop };
+  return { parts: start.parts, tail: end, hidden: lengthOf(text.slice(start.stop, from)) };
 }
 
 /** A path in one plain line, whole, its undrawn characters named. */

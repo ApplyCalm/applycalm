@@ -118,6 +118,16 @@ export function onSameTool(place: Place, provider: ProviderId, account: string |
   return [account, ...others.filter((id) => id !== account && signedInAs(id) === mine)];
 }
 
+/** `account` of a `provider`, and each other setup of it that keeps its sign-in in the same home. */
+export function onSameHome(place: Place, provider: ProviderId, account: string | null) {
+  const home = homeOf(place, provider, account);
+  const others = [null, ...setupsOf(place.settings(), provider).map(({ id }) => id)];
+  return [
+    account,
+    ...others.filter((id) => id !== account && homeOf(place, provider, id) === home),
+  ];
+}
+
 // The stamps go to a file, and a folder can be a value the person locked, so only a digest goes.
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 

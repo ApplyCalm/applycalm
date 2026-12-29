@@ -19,6 +19,7 @@ import {
   type Proposing,
   proposals,
   turnProposals,
+  within,
 } from "../../src/main/proposed-jobs.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -94,6 +95,14 @@ void test(
     assert.deepEqual(await propose(GRID), { status: "added", threadId: 4 });
   },
 );
+
+void test("a call that left before its card came up waits for nobody", async () => {
+  const never = Promise.withResolvers<string>().promise;
+  const wait = { holdMs: 500, signal: AbortSignal.abort() };
+  const first = new Promise((resolve) => setImmediate(resolve, "still waits"));
+  assert.equal(await Promise.race([within(never, "left", wait), first]), "left");
+  assert.equal(await within(Promise.resolve("answered"), "left", wait), "answered");
+});
 
 void test("a no holds until the person writes again, and nothing is added", LIMIT, async () => {
   const { propose, shown, said } = turn([NO, { ended: "unanswered" }]);

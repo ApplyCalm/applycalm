@@ -74,11 +74,18 @@ export async function askedOnce(
   }
 }
 
-const aborted = (signal: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    if (signal.aborted) resolve();
-    signal.addEventListener("abort", () => resolve(), { once: true });
-  });
+/** Waits until `answer` came or failed, or `signal` aborts, which lives as long as the window. */
+async function overOr(signal: AbortSignal, answer: Promise<unknown>): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const stop = () => resolve();
+  signal.addEventListener("abort", stop, { once: true });
+  if (signal.aborted) stop();
+  try {
+    await Promise.race([Promise.allSettled([answer]), promise]);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
 
 /** Whose list is asked for: a provider's own, or that of a setup the person added. */
 interface Asked {
@@ -160,7 +167,8 @@ export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
 
   /** Asks the tool now, after any answer still on its way, which may be from before a sign-in. */
   const recheck = async (services: CliServices, signal: AbortSignal, asked: Asked) => {
-    await Promise.race([Promise.allSettled([pending.get(keyIn(asked))]), aborted(signal)]);
+    const running = pending.get(keyIn(asked));
+    if (running) await overOr(signal, running);
     signal.throwIfAborted();
     return joined(services, signal, asked);
   };

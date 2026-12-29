@@ -226,6 +226,14 @@ void test("Pi's command file, which starts through Node, stays ahead of another 
   assert.deepEqual(piInstallation(PROVIDERS.pi, roots), { program: node, cli, path });
 });
 
+void test("a program of Pi's the person saved on Windows starts by itself, however its name is written", () => {
+  const roots = { ...rootsIn("windows-saved-pi"), platform: "win32" } as const;
+  const program = plantTool(join(root, "saved-pi", "Pi.EXE"), "1.10.0");
+  const found = findTool(PROVIDERS.pi, roots, program);
+  const path = roots.pathDirs.join(";");
+  assert.deepEqual(piInstallation(PROVIDERS.pi, roots, found), { program, path });
+});
+
 void test("a path the person saved counts on Windows only when it names an .exe", () => {
   const roots = { ...rootsIn("windows-saved"), platform: "win32" } as const;
   const saved = plantTool(join(root, "saved", "codex.cmd"), "codex 1.0.0");

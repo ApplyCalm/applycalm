@@ -294,8 +294,15 @@ export async function makeAccount(data: string, request: CodexAccountAdd): Promi
   if (named !== undefined && "problem" in named) return { kind: named.problem };
   const id = `codex-${randomUUID()}`;
   const root = await accountRoot(data);
-  await makePrivate(accountFolder(root, id));
-  if (named === undefined) await makePrivate(madeHome(root, id));
+  const folder = accountFolder(root, id);
+  try {
+    await makePrivate(folder);
+    if (named === undefined) await makePrivate(madeHome(root, id));
+  } catch (error) {
+    // Nobody hears of the id, so no list would name the folder. A named home stands elsewhere.
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  }
   const account: CodexAccount = {
     id,
     name: request.name.trim(),
