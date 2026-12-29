@@ -30,6 +30,7 @@ import { type ImportRun, importHandlers, ImportToolkit } from "./import.ts";
 import { jobHandlers, JobToolkit } from "./job.ts";
 import { packHandlers, PackToolkit } from "./pack.ts";
 import { playbookHandlers, PlaybookToolkit } from "./playbook.ts";
+import { problemRegistration } from "./problem.ts";
 import { profileHandlers, ProfileToolkit } from "./profile.ts";
 import { questionHandlers, QuestionToolkit } from "./questions.ts";
 import { resumeHandlers, ResumeToolkit } from "./resume.ts";
@@ -263,6 +264,7 @@ export const workspaceTools = (
     McpServer.toolkit(JobToolkit).pipe(Layer.provide(jobHandlers(folder, application, run))),
     McpServer.toolkit(RouteToolkit).pipe(Layer.provide(routeHandlers(run))),
     noteRegistration(run, notified),
+    problemRegistration(run),
     McpServer.toolkit(FirstHandoffToolkit).pipe(Layer.provide(firstHandoffHandlers(run, handoff))),
   ).pipe(
     // A workspace file that will not open is a defect, not an answer a tool gives.
@@ -283,6 +285,7 @@ export const fitTools = (scope: TurnScope, helpers?: HelperRunner) => {
   const core = Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(run))),
+    problemRegistration(run),
   );
   const merged =
     helpers === undefined ? core : Layer.mergeAll(core, delegateRegistration(run, helpers));
@@ -339,6 +342,7 @@ export const fillTools = (
     McpServer.toolkit(HandoffToolkit).pipe(Layer.provide(handoffHandlers(run, calls.handedOver))),
     McpServer.toolkit(QuestionToolkit).pipe(Layer.provide(questionHandlers(run, calls.asked))),
     McpServer.toolkit(PlaybookToolkit).pipe(Layer.provide(playbookHandlers(playbooks))),
+    problemRegistration(run),
   );
   return withThreads(core, scope).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
 };

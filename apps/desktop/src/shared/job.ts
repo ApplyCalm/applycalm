@@ -3,6 +3,7 @@
 import { LanguageCode } from "@applycalm/core/languages";
 import { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { RunEndReason } from "@applycalm/core/run-events";
+import { ToolProblemEvent } from "@applycalm/core/tool-problem";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { CvChoiceEvent, FitEvent } from "./cv-events.ts";
@@ -370,6 +371,7 @@ export const FeedEventSchema = Schema.Union([
   }),
   ApprovalEventSchema,
   LookedAtSchema,
+  ToolProblemEvent,
   RunEndSchema,
   /** An end a newer build saved, for a reason this build doesn't know, as core reads it. */
   Schema.Struct({

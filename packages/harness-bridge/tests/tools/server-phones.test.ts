@@ -83,6 +83,7 @@ void test("no turn's tools reach the phones the person allowed", async () => {
       "ac_jobs_listed",
       "ac_pack_prepare",
       "ac_playbook_get",
+      "ac_problem_report",
       "ac_profile_get",
       "ac_profile_import_propose",
       "ac_qa_lookup",

@@ -110,6 +110,8 @@ ApplyCalm sends nothing. **Open on GitHub** opens a new issue in your usual brow
 
 Before you press, ApplyCalm looks in the text for your name, an email address, your phone number, a key, a link, the path of a folder and the companies you applied to. It does this on your computer, and names the kinds it found. It changes nothing in your text and still lets you send it. When it cannot read your profile and applications, it says that it did not look for your name, phone number or companies. The report stays in memory until ApplyCalm closes, and no file keeps it.
 
+The AI agent can tell you of a problem it had with ApplyCalm's own tools. It picks the tool and the kind of problem from two fixed lists and can write nothing itself, so none of your data and nothing of a page can get in that way. ApplyCalm keeps the two choices with the application, shows them in its feed and writes a report from them. The agent can't open or send that report. It goes out only as described above, when you press **Open on GitHub**.
+
 ## What the command line tool shows
 
 ApplyCalm comes with a small command line tool for developers. It does nothing until you run it. `list` and `show` print what your computer already holds: each application's number, company, role, location, link, status and dates, and its last steps with the agent's questions. They print none of your answers, no line of your CV, no key and no path of a file. What you print can stay in your terminal's window, and in any file or program you send it to.

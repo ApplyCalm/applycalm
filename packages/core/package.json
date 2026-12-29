@@ -18,6 +18,8 @@
     "./form-pictures": "./src/form-pictures.ts",
     "./recordings": "./src/recordings.ts",
     "./next-step": "./src/next-step.ts",
+    "./note-problem": "./src/note-problem.ts",
+    "./tool-problem": "./src/tool-problem.ts",
     "./storage": "./src/storage.ts",
     "./read-only": "./src/read-only.ts",
     "./other-applications": "./src/other-applications.ts",

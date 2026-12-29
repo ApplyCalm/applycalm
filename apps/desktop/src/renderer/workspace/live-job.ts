@@ -164,6 +164,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "missingFiles")
     return event.files.map((file) => ({ kind: "missingFile", at, file }));
   if (isSent(event)) return [sentLine(event, view)];
+  if (event.kind === "toolProblem") return [{ ...event, at }];
   if (event.kind === "download") {
     const { file, kept, why } = event;
     return [

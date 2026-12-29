@@ -242,3 +242,11 @@ void test("a site card keeps whether the job's page or a link the agent read led
     assert.deepEqual(seen, [undefined, linked], "kept before the page hears of the card");
   }
 });
+
+// noteProblem keeps the problem itself, so the detailed view has no second row for it.
+void test("the open page shows a problem the agent tells of at once, and the run keeps no call for it", async () => {
+  const { application, run, kept, changed, calls } = await setup();
+  await toolCalls(kept, { application, run, cwd: "" })("ac_problem_report", true);
+  assert.deepEqual(changed, [application]);
+  assert.deepEqual(await calls(), []);
+});

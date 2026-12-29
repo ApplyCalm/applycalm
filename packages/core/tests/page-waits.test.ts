@@ -39,6 +39,9 @@ void test("a turn that ended with words alone asked for nothing, and one that le
   const said: RunEvent = { kind: "agent", text: "I opened the posting.", at };
   assert.equal(askedNothing([ended([said])]), true);
   assert.equal(askedNothing([ended([])]), true);
+  // A problem the agent tells of waits on no one.
+  const met: RunEvent = { kind: "toolProblem", tool: "ac_browser_act", problem: "failed", at };
+  assert.equal(askedNothing([ended([said, met])]), true);
   assert.equal(askedNothing([]), false);
   for (const state of ["working", "failed"])
     assert.equal(askedNothing([{ state, events: [said] }]), false);
