@@ -82,10 +82,10 @@ const KEPT = "(who) => globalThis.fieldFollowers?.[who]?.() ?? null";
 // How long a page's frames have to answer. One that hangs or moves on may never.
 const LIMIT_MS = 1000;
 
-/** What `work` gives, or nothing when it takes longer than a page's frames have to answer. */
-export async function inTime<T>(work: Promise<T>): Promise<T | undefined> {
+/** What `work` gives, or nothing after `limit`, the time a page's frames have to answer. */
+export async function inTime<T>(work: Promise<T>, limit = LIMIT_MS): Promise<T | undefined> {
   const { promise: late, resolve } = Promise.withResolvers<undefined>();
-  const timer = setTimeout(() => resolve(undefined), LIMIT_MS);
+  const timer = setTimeout(() => resolve(undefined), limit);
   try {
     return await Promise.race([work, late]);
   } finally {

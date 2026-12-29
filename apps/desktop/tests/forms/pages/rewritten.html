@@ -27,13 +27,40 @@
           <label>Town <input name="town" /></label>
         </p>
         <p>
+          <label>Nickname <input name="nickname" /></label>
+        </p>
+        <p>
+          <label>Job title <input name="title" /></label>
+        </p>
+        <p>
           <label>Staff code <input name="code" /></label>
         </p>
         <div role="textbox" aria-label="Comments" contenteditable="true"></div>
       </form>
     </main>
     <script>
+      const connected = Object.getOwnPropertyDescriptor(Node.prototype, "isConnected");
+      // Has `read` say whether an element is on the page, which the act asks as it reads the box.
+      const says = (read) =>
+        Object.defineProperty(Node.prototype, "isConnected", { configurable: true, get: read });
       const field = (name) => document.querySelector(`[name="${name}"]`);
+      field("name").addEventListener("input", ({ target }) => {
+        target.value = target.value.trim();
+      });
+      // The page fails as this box is read, and answers for the next later than the act waits.
+      field("nickname").addEventListener("input", () =>
+        says(() => {
+          throw new Error("no answer");
+        }),
+      );
+      field("title").addEventListener("input", () =>
+        says(function () {
+          const until = performance.now() + 6000;
+          while (performance.now() < until);
+          Object.defineProperty(Node.prototype, "isConnected", connected);
+          return connected.get.call(this);
+        }),
+      );
       // Reads every digit typed as cents, as many forms in Brazil do.
       const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
       field("salary").addEventListener("input", ({ target }) => {

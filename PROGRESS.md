@@ -35,6 +35,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 The council's second look at the box that changed its text: tags and a named format count, an optional box holds nothing up, and a box has five seconds to answer
+- 2026-12-29 Once the person takes the tab, an act tells nothing more of the box it typed in. A box still wrong after a second try stops the agent before Next, and it hands over on that page (the council's first look).
 - 2026-12-29 The agent hears when a box shows another text than the one it typed, as a mask that makes R$ 40,00 of 4000 does. It reads the page, types the answer once more in the box's own way, and otherwise leaves the field to the person by name.
 - 2026-12-29 The release check clears an earlier release before it starts and names the apps it packed and did not open. The guide opens a signed Mac app in another macOS account (the council's second look).
 - 2026-12-29 The Windows workflow checks a tag before a job that holds a signing secret starts.
@@ -63,5 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-28 A phone with a search open hears that it got another name or was removed at the computer.
 - 2026-12-28 The phone says why a search ended in words of its own for each cause, and names Look again only where that button does the work over (Next 1184 is new).
 - 2026-12-28 The phone tells rightly whether a lost press on a search came, and tells the computer again of a list the person saw.
-- 2026-12-28 A phone gets the new jobs of a long search before its old ones, and a page that waits for a yes names the site it opens at.
-- 2026-12-28 Look again on the phone no longer gets stuck after a failure, its Stop counts from the first moment, and it leaves the computer's own look alone.

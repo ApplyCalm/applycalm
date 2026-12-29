@@ -22,9 +22,27 @@
       <p>
         <label><input type="checkbox" name="hat" disabled /> I have a hat</label>
       </p>
+      <p>
+        <label>Pay <input name="pay" /></label>
+      </p>
     </form>
     <script>
-      const { town, team, hat } = document.forms[0].elements;
+      const { town, team, hat, pay } = document.forms[0].elements;
+      const connected = Object.getOwnPropertyDescriptor(Node.prototype, "isConnected");
+      // Says when the act reads this box, and answers later than it waits, so the person takes the
+      // tab during that read.
+      pay.addEventListener("input", () =>
+        Object.defineProperty(Node.prototype, "isConnected", {
+          configurable: true,
+          get() {
+            console.log("read");
+            const until = performance.now() + 6000;
+            while (performance.now() < until);
+            Object.defineProperty(Node.prototype, "isConnected", connected);
+            return connected.get.call(this);
+          },
+        }),
+      );
       // A field a page checks for a moment takes no answer meanwhile.
       window.wakes = () => {
         for (const field of [town, team, hat]) field.disabled = false;

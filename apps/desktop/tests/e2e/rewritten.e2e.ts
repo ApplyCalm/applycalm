@@ -30,6 +30,8 @@ void test("an act tells when its box shows another text than the one typed", LIM
     type("Staff code", "A12"),
     type("Town", "Dublin"),
     type("Comments", "Thank you."),
+    type("Nickname", "Rana"),
+    type("Job title", "Driver"),
   ]);
   assert.deepEqual(answers, [
     ACTED,
@@ -44,9 +46,13 @@ void test("an act tells when its box shows another text than the one typed", LIM
     ACTED,
     // A box that is no field of a form is not read back.
     ACTED,
+    // The page fails as the first is read and answers too late for the second, so neither is known.
+    REWRITTEN,
+    REWRITTEN,
   ]);
   assert.deepEqual(kept, {
-    name: " Rana Haddad ",
+    // The page took the outer spaces away, which makes no other text.
+    name: "Rana Haddad",
     salary: "R$\u00A04.000,00",
     short: "I can",
     letter: "Dear team,\nI drive.",
@@ -54,5 +60,7 @@ void test("an act tells when its box shows another text than the one typed", LIM
     code: "",
     town: "DUBLIN",
     remarks: "Thank you.",
+    nickname: "Rana",
+    title: "Driver",
   });
 });
