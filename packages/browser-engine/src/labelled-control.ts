@@ -51,9 +51,12 @@ export async function controlOfRef(
   // is another now (`stillDrawn`).
   const beside = found.gone ? [] : found.value;
   const written = both(control.written ?? [], beside);
-  // The name of a group may say that its form sends, and is no part of what the box says.
+  // The name of a group may say that its form sends, and is no part of what the box says, unless it
+  // holds the words of the box too.
   const named = new Set(groups.map(bare));
-  const styled = beside === "unread" ? [] : beside.filter((words) => !named.has(bare(words)));
+  const says = (words: string) => (drawn ?? []).some((each) => bare(words).includes(bare(each)));
+  const styled =
+    beside === "unread" ? [] : beside.filter((words) => !named.has(bare(words)) || says(words));
   return { ...control, written, styled, hidden: true, ...(drawn === undefined ? {} : { drawn }) };
 }
 

@@ -322,6 +322,10 @@
         <legend>Apply now</legend>
         <div class="turns"><input class="none" type="checkbox" /><b>In a group</b></div>
       </fieldset>
+      <fieldset>
+        <legend>Submit application form</legend>
+        <div class="turns"><input class="none" type="checkbox" /><b class="sends">form</b></div>
+      </fieldset>
       <div class="turns"><input class="none" type="checkbox" /><b id="moves-on">Moves on</b></div>
       <div class="turns">
         <input class="none" type="checkbox" /><b
@@ -446,7 +450,7 @@
         });
         document.getElementById("still").closest(".turns").classList.add("on");
       }
-      if (asked.has("socket")) new WebSocket(`ws://${location.host}/${asked.get("socket")}`);
+      if (asked.has("live")) new WebSocket(`ws://${location.host}/live`);
       if (name === "beside") {
         window.pressed = [];
         document.addEventListener("click", ({ target }) => {
