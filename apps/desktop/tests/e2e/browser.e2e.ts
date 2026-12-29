@@ -28,11 +28,11 @@ void test("the app opens on a new application, with an address to type into", LI
     await setPageSize(app.page, { width: 1280, height: 800 });
     assert.equal(await app.page.locator("h1").textContent(), "New application");
     assert.equal(await app.page.getByText("Nothing in progress").count(), 1);
-    // What does nothing yet is off: the message box's Send, and closing or adding a tab.
+    // The message box's Send is off with nothing to send. The empty tab has nothing to close.
     assert.equal(await app.page.getByRole("button", { name: "Send" }).isDisabled(), true);
     const browser = app.page.locator("[data-part=browser]");
-    assert.equal(await browser.locator('button[aria-label="Close tab"]').isDisabled(), true);
-    assert.equal(await browser.locator('button[aria-label="New tab"]').isDisabled(), true);
+    assert.equal(await browser.locator('button[aria-label="Close tab"]').count(), 0);
+    assert.equal(await browser.locator('button[aria-label="New tab"]').isEnabled(), true);
     await app.page.getByRole("link", { name: "Settings" }).click();
     // Settings opens over the page, on its first section, as T3 Code's does.
     const settings = app.page.getByRole("dialog", { name: "Settings" });

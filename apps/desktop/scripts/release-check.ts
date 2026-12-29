@@ -10,14 +10,24 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formSuites } from "./guard-suite.ts";
+import { SIGNING_SECRETS, signingOf } from "./signing.ts";
+import { packagesFor } from "./start-installer.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repository = join(desktop, "..", "..");
 const packed = (system: string): string => join(desktop, "dist", `pack-${system}`);
 
-function run(command: string, args: readonly string[], input?: string): void {
+/** `env` without the signing secrets, which only the build that signs with them may read. */
+export const withoutSecrets = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
+  Object.fromEntries(Object.entries(env).filter(([name]) => !SIGNING_SECRETS.includes(name)));
+
+type Extra = Readonly<{ input?: string; env?: NodeJS.ProcessEnv }>;
+
+function run(command: string, args: readonly string[], extra: Extra = {}): void {
+  const { input, env = withoutSecrets(process.env) } = extra;
   const { status, signal, error } = spawnSync(command, args, {
     cwd: repository,
+    env,
     stdio: [input === undefined ? "ignore" : "pipe", "inherit", "inherit"],
     ...(input === undefined ? {} : { input }),
   });
@@ -41,7 +51,7 @@ USER person
 
 function startOnLinux(): void {
   const platform = ["--platform", "linux/amd64"];
-  run("docker", ["build", "--quiet", ...platform, "--tag", IMAGE, "-"], UBUNTU);
+  run("docker", ["build", "--quiet", ...platform, "--tag", IMAGE, "-"], { input: UBUNTU });
   run("docker", [
     "run",
     "--rm",
@@ -63,6 +73,21 @@ function startOnLinux(): void {
   ]);
 }
 
+function packForMac(): void {
+  const build = join("apps", "desktop", "scripts", "build.ts");
+  run(process.execPath, [build, "--mac"], { env: process.env });
+  // A signed app asks for a key in the person's own keychain and comes to the front.
+  if (signingOf("mac", process.env).signed)
+    console.log("The Mac apps are signed. Open each disk image yourself (docs/RELEASING.md).");
+  else script("start-installer.ts", packed("mac"));
+}
+
+const COMPUTERS = [
+  { system: "mac", platform: "darwin", arch: "arm64" },
+  { system: "linux", platform: "linux", arch: "x64" },
+  { system: "win", platform: "win32", arch: "x64" },
+] as const;
+
 /** One line for each file of `folder`, as `shasum -a 256 -c` reads them. */
 export function checksums(folder: string): string {
   const line = (name: string) => {
@@ -76,9 +101,10 @@ function collect(): void {
   const release = join(desktop, "dist", "release");
   rmSync(release, { recursive: true, force: true });
   mkdirSync(release, { recursive: true });
-  for (const folder of ["mac", "linux", "win"].map(packed)) {
-    const files = readdirSync(folder).filter((name) => /\.(dmg|zip|deb|AppImage|exe)$/.test(name));
-    for (const name of files) copyFileSync(join(folder, name), join(release, name));
+  for (const computer of COMPUTERS) {
+    const folder = packed(computer.system);
+    for (const name of packagesFor(computer, readdirSync(folder)))
+      copyFileSync(join(folder, name), join(release, name));
   }
   // The photo decoder's licence asks for its source beside every copy of the app.
   script("decoder-sources.ts", release);
@@ -86,10 +112,7 @@ function collect(): void {
 }
 
 const STEPS = {
-  mac: () => {
-    script("build.ts", "--mac");
-    script("start-installer.ts", packed("mac"));
-  },
+  mac: packForMac,
   linux: () => {
     script("build.ts", "--linux");
     startOnLinux();
@@ -98,6 +121,8 @@ const STEPS = {
   windows: () => script("build.ts", "--win"),
   guard: () => {
     script("build.ts", "--test");
+    // Two files at a time, as an app that quits under load can pass the time a test gives it.
+    process.env["APPLYCALM_E2E_JOBS"] ??= "2";
     // Each test then leaves a picture of its app as it ended, for whoever reads a failure.
     process.env["APPLYCALM_E2E_PICTURES"] = "1";
     script("e2e.ts", ...formSuites(join(desktop, "tests", "e2e")));

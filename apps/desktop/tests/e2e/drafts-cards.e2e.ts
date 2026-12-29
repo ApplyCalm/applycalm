@@ -113,17 +113,17 @@ void test(
       await untilEnded(page, "ended");
       const answer = card.getByRole("textbox", { name: say("question.answer") });
       await answer.fill(ANSWER);
-      // Another connection holds the store's write lock, so the app's write of the answer fails
-      // once its wait for the lock runs out, as in drafts.e2e.ts.
+      // The store refuses the app's write of the answer, as a full disk would (drafts.e2e.ts).
       const store = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
       store.exec("PRAGMA busy_timeout = 5000");
-      store.exec("BEGIN IMMEDIATE");
+      store.exec(`CREATE TRIGGER refuse_answer BEFORE UPDATE OF events_json ON agent_runs
+                  BEGIN SELECT RAISE(ABORT, 'Cannot save the answer'); END`);
       try {
         const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
         await card.getByRole("button", { name: say("question.send") }).click();
         await failed;
       } finally {
-        store.exec("ROLLBACK");
+        store.exec("DROP TRIGGER refuse_answer");
         store.close();
       }
       assert.equal(await answer.inputValue(), ANSWER);

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checksums, planOf } from "../../scripts/release-check.ts";
+import { checksums, planOf, withoutSecrets } from "../../scripts/release-check.ts";
 
 const ALL = ["mac", "linux", "windows", "guard"];
 
@@ -36,4 +36,14 @@ void test("each file of a release gets its checksum, in the form shasum reads", 
     "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb  a.dmg\n" +
       "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d  b.zip\n",
   );
+});
+
+void test("no step but the signed build gets a signing secret", () => {
+  const secrets = {
+    CSC_LINK: "a",
+    CSC_KEY_PASSWORD: "b",
+    APPLE_API_KEY: "c",
+    AZURE_CLIENT_SECRET: "d",
+  };
+  assert.deepEqual(withoutSecrets({ ...secrets, PATH: "/usr/bin" }), { PATH: "/usr/bin" });
 });

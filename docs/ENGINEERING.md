@@ -275,7 +275,7 @@ A pull request merges only when all of these hold:
 1. Type checks and lint pass.
 2. Unit and property tests pass, with coverage at or above each package's floor (`coverage`).
 3. `tests-changed` and `red-check` pass, or a maintainer has labelled an exemption.
-4. Integration and end-to-end tests pass, in both languages. They run on this Mac, and only those of what changed and what is linked to it (AGENTS.md). GitHub runs none, as the owner chose on 2026-12-28.
+4. Integration and end-to-end tests pass, in both languages. They run on this Mac, and only those of what changed and what is linked to it (AGENTS.md). GitHub runs no end-to-end test, as the owner chose on 2026-12-28.
 5. The guard release suite passes, if the change touches the guard: `bun run release:check guard`, on this Mac.
 6. `bun audit`, secret scanning, CodeQL, the workflow check and the dependency review pass.
 7. Every council finding is confirmed and fixed, or dismissed in writing.

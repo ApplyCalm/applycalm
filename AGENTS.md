@@ -45,7 +45,7 @@ Ask every decision with your question tool (`AskUserQuestion` in Claude Code). N
 | `bun run desktop:e2e:visual` | Builds a test copy of the desktop app and runs the `apps/desktop/tests/e2e/measured.e2e.ts` visual regression pass                       |
 | `bun run release:check`      | Packs the installers of all three systems on this Mac, starts the Mac and Linux ones and runs the guard release suite. Publishes nothing |
 
-**Run it here, not on GitHub's machines.** The Mac tests run on this Mac, and what needs Linux runs in a Docker container on it. Before a release, `bun run release:check` packs and starts the installers and runs the guard release suite, all here. The only GitHub jobs a merge needs are the seven quick ones the branch rules name. Go on with other work while they run, and never wait for any other. The owner ordered this on 2026-12-28, after GitHub gave no Mac for hours.
+**Run it here, not on GitHub's machines.** The Mac tests run on this Mac, and what needs Linux runs in a Docker container on it. Before a release, `bun run release:check` packs and starts the installers and runs the guard release suite, all here. GitHub still runs the quick jobs of the [merge gates](./docs/ENGINEERING.md#6-merge-gates) on Linux. Go on with other work while they run, and never wait for a Mac there. The owner ordered this on 2026-12-28, after GitHub gave no Mac for hours.
 
 Work on a branch and open a pull request. The branch rules on `main` refuse a direct push, a force push and a pull request with a failing check. Merge by rebase so every commit keeps its message.
 
