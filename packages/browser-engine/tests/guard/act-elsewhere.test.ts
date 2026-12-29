@@ -128,11 +128,17 @@ void test("a choice in a drawn list on the label of a native one is allowed, and
     tag: "SPAN",
     inForm: true,
     actsElsewhere: true,
-    onListsLabel: true,
+    over: { role: "combobox", name: "Course", tag: "SELECT", inForm: true },
   };
   const choice: Act = { kind: "select", ref: "e6", option: "Grafting" };
   assert.equal(verdictOf(choice, drawn), "allow");
-  assert.equal(verdictOf(choice, { ...drawn, onListsLabel: false }), "refuse:drawn_list");
+  const { over, ...alone } = drawn;
+  assert.equal(verdictOf(choice, alone), "refuse:drawn_list");
+  // The page copies the pick into the native list, whose own marks may say that it is private.
+  assert.equal(
+    verdictOf(choice, { ...drawn, over: { ...alone, ...over, autocomplete: "bday-year" } }),
+    "refuse:sensitive_field",
+  );
   assert.equal(verdictOf(choice, { ...drawn, name: "Month of birth" }), "refuse:sensitive_field");
   assert.equal(verdictOf(choice, { ...drawn, role: "switch" }), "refuse:drawn_list");
   const type: Act = { kind: "type", ref: "e6", text: "Grafting" };

@@ -79,6 +79,7 @@ export const PAGES = {
   "asked-steps": { action: "/applications" },
   "asked-frames": { action: "/applications" },
   "button-lists": { action: "/applications" },
+  "redrawn-lists": { action: "/applications" },
   "kept-focus": { action: "/applications" },
   "read-only-boxes": { action: "/applications" },
   rewritten: { action: "/applications" },

@@ -65,8 +65,10 @@ async function closeList(element: ElementHandle, state: CleanupState): Promise<v
     await stepOf(state, () => asAgent(state.page, press));
     // The next choice would take a list that still fades for an open one.
     const deadline = Date.now() + FADES_MS;
-    while (Date.now() < deadline && !state.ended.aborted && (await listIsOpen(element, state)))
+    while (Date.now() < deadline && (await listIsOpen(element, state))) {
       await waitNodeSlice(POLL_MS, state.ended);
+      state.stillAtWork();
+    }
   } finally {
     await focused.dispose();
   }

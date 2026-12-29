@@ -3,8 +3,8 @@
 import type { ElementHandle } from "playwright-core";
 import { type Kit, kitOnPage } from "./written.ts";
 
-/** Whether each label around `node` is one of a <select>, and nothing around it takes a press. */
-function listsLabelOnPage(node: unknown, { call, state }: Kit): boolean {
+/** The <select> each label around `node` is of, or null when one is not, or a press reaches more. */
+function listOnLabelOf(node: unknown, { call, state }: Kit): unknown {
   const pressed =
     'button, a, area, summary, iframe, object, embed, [role~="button" i], [role~="link" i], [role~="checkbox" i], [role~="radio" i], [role~="switch" i]';
   const isHtml = (one: unknown, name: string) =>
@@ -14,29 +14,38 @@ function listsLabelOnPage(node: unknown, { call, state }: Kit): boolean {
     const root = call("Node", "getRootNode", one);
     return call("Node", "nodeType", root) === 11 ? call("ShadowRoot", "host", root) : null;
   };
-  let found = false;
+  let list: unknown = null;
   let at = node;
   for (let steps = 0; at !== null && at !== undefined; steps += 1) {
-    if (steps > 1000 || call("Element", "matches", at, pressed) !== false) return false;
+    if (steps > 1000 || call("Element", "matches", at, pressed) !== false) return null;
     if (isHtml(at, "label")) {
-      if (!isHtml(call("HTMLLabelElement", "control", at), "select")) return false;
-      found = true;
+      list = call("HTMLLabelElement", "control", at);
+      if (!isHtml(list, "select")) return null;
     }
     at = call("Element", "assignedSlot", at) ?? call("Node", "parentElement", at) ?? hostOf(at);
   }
-  return found && !state.unread;
+  return state.unread ? null : list;
 }
 
 /**
- * Whether `element` stands in the label of a native list and in no other. A press in a label
- * presses its control too, which only gives such a list the focus. A page that draws a list anew
- * leaves the native one in the label with it.
+ * The native list in whose label `element` stands, when it stands in no other label. A page that
+ * draws a list anew leaves the native one in the label with it. The caller disposes of it.
  */
-export async function onListsLabel(element: ElementHandle): Promise<boolean> {
+export async function listOnLabel(element: ElementHandle): Promise<ElementHandle | null> {
   const kit = await element.evaluateHandle(kitOnPage);
   try {
-    return await element.evaluate(listsLabelOnPage, kit);
+    const found = await element.evaluateHandle(listOnLabelOf, kit);
+    const list = found.asElement();
+    if (list === null) await found.dispose();
+    return list;
   } finally {
     await kit.dispose();
   }
+}
+
+/** Whether `element` stands in the label of a native list and in no other. */
+export async function onListsLabel(element: ElementHandle): Promise<boolean> {
+  const list = await listOnLabel(element);
+  await list?.dispose();
+  return list !== null;
 }
