@@ -2,84 +2,27 @@
 // labelled-cases.html, which hides a choice or a file field in one odd way.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementLinesOf } from "@applycalm/browser-engine/elements";
-import { navigateTab } from "@applycalm/browser-engine/navigate";
-import { agentDrives, PersonsTab } from "@applycalm/browser-engine/owner";
-import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import { agentDrives } from "@applycalm/browser-engine/owner";
+import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
-import { BrowserWindow, type WebContents } from "electron";
+import { BrowserWindow } from "electron";
 import { stillDrawn } from "../../../../packages/browser-engine/src/labelled.ts";
+import {
+  type Case,
+  hiddenOf,
+  open,
+  type Run,
+  scopeOf,
+  tickIn,
+  toldTo,
+} from "./tab-labelled-open.ts";
 import { hiddenIn, inPage, theirsIn, treeOf } from "./tab-labelled.ts";
+import { besideOf, postsOf, unlabelledOf } from "./tab-unlabelled.ts";
 
 const SIZE = { width: 1000, height: 800 };
-
-interface Run {
-  readonly page: string;
-  readonly result: string;
-}
-
-interface Case {
-  readonly page: WebContents;
-  readonly reader: PageReader;
-  readonly run: Run;
-  readonly told: Told;
-  /** How many forms the tab stopped. */
-  readonly forms: { held: number };
-}
-
-/** What the engine told the browser through the tab's debugger. */
-interface Told {
-  /** The objects of the page it holds, by their ids. */
-  readonly holds: ReadonlySet<string>;
-  /** Each time it asked to hear of a file dialog, or no longer to. */
-  readonly choosers: readonly unknown[];
-  readonly count: () => number;
-}
-
-const at = (value: unknown, ...path: readonly string[]): unknown =>
-  path.reduce(
-    (from: unknown, key) =>
-      typeof from === "object" && from !== null ? Reflect.get(from, key) : undefined,
-    value,
-  );
-
-/** Notes what goes to the debugger of `page`, and passes each command on as it came. */
-function toldTo(page: WebContents): Told {
-  const holds = new Set<string>();
-  const choosers: unknown[] = [];
-  let count = 0;
-  const debuggee = page.debugger;
-  const send = debuggee.sendCommand.bind(debuggee);
-  debuggee.sendCommand = async (method, params, session) => {
-    count += 1;
-    if (method === "Page.setInterceptFileChooserDialog") choosers.push(at(params, "enabled"));
-    const given: unknown = await send(method, params, session);
-    // Playwright keeps the error of a page's own code until the page goes.
-    const failed = at(given, "exceptionDetails") !== undefined;
-    const id = failed ? undefined : at(given, "result", "objectId");
-    if (typeof id === "string") holds.add(id);
-    if (method === "Runtime.releaseObject") holds.delete(String(at(params, "objectId")));
-    return given;
-  };
-  return { holds, choosers, count: () => count };
-}
-
-const open = ({ page, reader, run }: Case, name: string, more = "") =>
-  navigateTab(page, reader, `${run.page}?case=${name}${more}`, { kind: "job-link" });
-
-/** The hidden controls the page `name` shows, each with its groups. */
-async function hiddenOf(on: Case, name: string, more?: string) {
-  await open(on, name, more);
-  return hiddenIn(await treeOf(on.reader));
-}
-
-const scopeOf = ({ run }: Case) => ({
-  folder: dirname(run.result),
-  confirmedSites: [run.page],
-  ended: new AbortController().signal,
-});
 
 /** Each file field of the page that says the types it takes, with the line that says them. */
 async function typesOf(on: Case) {
@@ -105,23 +48,6 @@ async function ownControlOf(on: Case) {
     ({ seen }) => seen.role === "checkbox",
   );
   return boxes.map(({ ref, seen }) => [seen.name, ref?.at(0) === "h"]);
-}
-
-interface Tick {
-  readonly name: string;
-  readonly checked?: boolean;
-  readonly mayDrive?: () => void;
-  readonly taken?: AbortSignal;
-}
-
-/** Ticks the hidden control `name`, by the ref `tree` gives it. */
-async function tickIn(on: Case, tree: string, asked: string | Tick) {
-  const { name, checked = true, ...hands } = typeof asked === "string" ? { name: asked } : asked;
-  const scope = { ...scopeOf(on), ...hands };
-  const line = elementLinesOf(tree).find(
-    ({ ref, seen }) => seen.name === name && ref?.at(0) === "h",
-  );
-  return actTab(on.reader, scope, { kind: "check", ref: line?.ref ?? "", checked });
 }
 
 async function groupsOf(on: Case) {
@@ -286,49 +212,6 @@ async function chooserOf(on: Case) {
   return { tick, heard, asked: on.told.choosers.slice(said) };
 }
 
-/** Boxes a page hides and draws with words of its own, which no label joins to them. */
-async function unlabelledOf(on: Case) {
-  const hidden = await hiddenOf(on, "unlabelled");
-  const tree = await treeOf(on.reader);
-  const tick = (name: string, checked = true) => tickIn(on, tree, { name, checked });
-  const ticks = {
-    data: await tick("I agree to how my data is used"),
-    again: await tick("I agree to how my data is used"),
-    link: await tick("I have read the privacy notice"),
-    radio: await tick("مساء"),
-    label: await tick("Send me news"),
-    off: await tick("Keep my data", false),
-  };
-  const pressed = await inPage(on.page, "window.pressed.splice(0)");
-  const refused = {
-    trap: await tick("Leave this one empty"),
-    shut: await tick("Not open yet"),
-    sends: await tick("Submit application"),
-    unpicked: await tick("مساء", false),
-  };
-  // The same words, now of another element, which may do another thing.
-  await inPage(
-    on.page,
-    `const old = document.getElementById("moved").nextSibling; old.replaceWith(old.cloneNode(true)); undefined`,
-  );
-  const moved = await tick("I can move");
-  const ticked = await inPage(
-    on.page,
-    '[...document.querySelectorAll("input:checked")].map((one) => one.id)',
-  );
-  return { hidden, theirs: theirsIn(tree), ticks, pressed, refused, moved, ticked };
-}
-
-/** Words beside a box whose press sends the form, which the person then has to send. */
-async function postsOf(on: Case) {
-  await open(on, "unlabelled");
-  const tree = await treeOf(on.reader);
-  const mayDrive = () => {
-    if (on.forms.held > 0) throw new PersonsTab();
-  };
-  return tickIn(on, tree, { name: "Posts the form", mayDrive });
-}
-
 async function casesOf(on: Case) {
   return {
     private: await privateOf(on),
@@ -349,6 +232,8 @@ async function casesOf(on: Case) {
     leftOut: await bothOf(on, "left-out"),
     ownControl: await ownControlOf(on),
     unlabelled: await unlabelledOf(on),
+    beside: await besideOf(on),
+    wordy: await hiddenOf(on, "wordy"),
     moved: await movedOf(on),
     renamed: await toldOf(
       on,
