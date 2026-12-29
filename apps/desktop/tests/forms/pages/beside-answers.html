@@ -85,6 +85,103 @@
             <input id="iban" type="text" aria-autocomplete="list" aria-haspopup="listbox" />
           </div>
         </div>
+        <!-- A label around the list names its field by the answer too. -->
+        <label>
+          Year of first passport number
+          <span>
+            <span>Q1983417</span>
+            <input role="combobox" aria-expanded="false" aria-autocomplete="list" />
+          </span>
+        </label>
+        <!-- The page names the field by its question and its answer. -->
+        <div>
+          <span id="sort-label">Bank sort code</span>
+          <div>
+            <div id="sort-value">60-14-22</div>
+            <input
+              role="combobox"
+              aria-expanded="false"
+              aria-autocomplete="list"
+              aria-labelledby="sort-label sort-value"
+            />
+          </div>
+        </div>
+        <!-- An answer that reads as a question of its own. -->
+        <div>
+          <label for="kind">Bank account type</label>
+          <div>
+            <div>Savings account</div>
+            <input id="kind" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+          </div>
+        </div>
+        <!-- A group asks, and the field has no name. -->
+        <fieldset>
+          <legend>Date of birth</legend>
+          <div>
+            <div>1959</div>
+            <input role="combobox" aria-expanded="false" aria-autocomplete="list" />
+          </div>
+        </fieldset>
+        <!-- One chip alone, with parts of its own, and its field beside others. -->
+        <div>
+          <div>
+            <div role="button" tabindex="0"><span>Cedar Trust</span><b>, main</b></div>
+            <input
+              role="combobox"
+              aria-label="Name of your bank"
+              aria-expanded="false"
+              aria-autocomplete="list"
+            />
+          </div>
+          <input type="text" aria-label="Street" />
+        </div>
+        <!-- An open list, as its options stand beside the answer. -->
+        <div>
+          <label for="open-year">Birth year</label>
+          <div>
+            <div>1944</div>
+            <input id="open-year" role="combobox" aria-expanded="true" aria-controls="years" />
+            <div id="years" role="listbox" aria-label="Years">
+              <div role="option">Older than a century</div>
+              <div role="option">Younger than a century</div>
+            </div>
+          </div>
+        </div>
+        <!-- Ant Design tells the answer in a part with no role, and react-select in parts of one. -->
+        <div>
+          <label for="month-two">Month of your birth</label>
+          <div>
+            <span aria-live="polite">Brumaire</span>
+            <div>
+              <span
+                ><input id="month-two" type="search" role="combobox" aria-expanded="false"
+              /></span>
+              <span title="Brumaire">Brumaire</span>
+            </div>
+          </div>
+        </div>
+        <div role="log">
+          <p>Option Brumaire, chosen.</p>
+          <p>Use the arrows to choose.</p>
+        </div>
+        <!-- Nothing chosen, and a hint or an error under the field. -->
+        <div>
+          <label for="other-bank">Year of birth</label>
+          <div><input id="other-bank" role="combobox" aria-expanded="false" /></div>
+          <p>You must be at least 18 years old</p>
+        </div>
+        <div>
+          <label for="third-bank">Bank name</label>
+          <div>
+            <input
+              id="third-bank"
+              role="combobox"
+              aria-expanded="false"
+              aria-describedby="third-hint"
+            />
+          </div>
+          <p id="third-hint">Needed</p>
+        </div>
         <!-- A field to type in shows no answer beside it. -->
         <div>
           <label for="account">Bank account number</label>

@@ -10,7 +10,21 @@ import { actsReadInHost } from "./tab-host-run.ts";
 const forms = await startFormServer();
 after(() => forms.close());
 
-const PICKED = ["1977", "23rd", "Orchard Savings", "Mill Trust", "1968", "Harbour Union"];
+const PICKED = [
+  "1977",
+  "23rd",
+  "Orchard Savings",
+  "Mill Trust",
+  "1968",
+  "Harbour Union",
+  "Q1983417",
+  "60-14-22",
+  "Savings account",
+  "1959",
+  "Cedar Trust",
+  "1944",
+  "Brumaire",
+];
 const SHOWN = [
   "Year of birth *",
   "We ask this for your insurance.",
@@ -23,6 +37,14 @@ const SHOWN = [
   "Your bank",
   "Eight digits, no spaces",
   "Oak doors",
+  "Bank sort code",
+  "Bank account type",
+  "Name of your bank",
+  "Older than a century",
+  "Younger than a century",
+  "Use the arrows to choose.",
+  "You must be at least 18 years old",
+  "Needed",
 ];
 
 void test("the read hides an answer a list shows beside its field", LIMIT, async () => {
