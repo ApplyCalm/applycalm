@@ -16,6 +16,7 @@ import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
 import { markDrafts } from "./job-stash.ts";
+import { cvFileSteps } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface DeleteServices {
@@ -80,9 +81,9 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
       if (!window.isDestroyed()) window.webContents.send(USAGE_CHANNELS.changed);
       await rm(aside, { recursive: true, force: true }).catch(failed);
       await workspace(wipeDeleted).catch(failed);
-      // A CV the person removed before goes with the last application that used it, and so its file.
-      await workspace(sweepOriginals(folder)).catch(failed);
       await closePages(pagesOf(services), id, own).catch(failed);
+      // A CV the person removed before goes with the last application that used it, and so its file.
+      await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
     } finally {
       over?.();
     }

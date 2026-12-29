@@ -14,6 +14,7 @@ import type { OwnFileAdded } from "../shared/cvs.ts";
 import { type Chosen, readChosen } from "./cv-chosen.ts";
 import { kindOf, readDocument } from "./cv-files.ts";
 import { isFileError } from "./file-errors.ts";
+import { cvFileSteps } from "./one-at-a-time.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** The workspace's database and its folder, which holds each CV's own file. */
@@ -45,7 +46,7 @@ export async function attachOwnFile(
   const { state } = await readDocument(kind, bytes);
   if (state === "unopened") return "unopened";
   const given = { name: basename(path), kind, bytes, hasText: state === "read" };
-  await workspace(withOriginals(folder, keepOriginal(folder, cv, given)));
+  await cvFileSteps.inTurn(() => workspace(withOriginals(folder, keepOriginal(folder, cv, given))));
   return "added";
 }
 
@@ -68,5 +69,5 @@ export async function removeCvAndFile(
   failed: (error: unknown) => void,
 ): Promise<void> {
   await workspace(removeCv(cv));
-  await workspace(sweepOriginals(folder)).catch(failed);
+  await cvFileSteps.inTurn(() => workspace(sweepOriginals(folder))).catch(failed);
 }

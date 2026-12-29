@@ -31,6 +31,7 @@ import {
 } from "./cv-import-run.ts";
 import { ChoiceRefused, NoName, saveImport } from "./cv-import-save.ts";
 import type { PickedCodex } from "./import-harness.ts";
+import { cvFileSteps } from "./one-at-a-time.ts";
 import {
   acceptsConfirmation,
   type Agreed,
@@ -267,7 +268,8 @@ async function saveFound(
   const given = givenOf(found);
   const own = files.filter(isFile).map((file) => ({ ...file, hasText: true }));
   const originals = { folder, files: own, given };
-  const saved = await workspace(Effect.result(saveImport(proposal, input, originals)));
+  const saving = Effect.result(saveImport(proposal, input, originals));
+  const saved = await cvFileSteps.inTurn(() => workspace(saving));
   if (Result.isSuccess(saved)) return { kind: "saved", cvs: saved.success };
   if (saved.failure instanceof ChoiceRefused) return { kind: "refused" };
   if (saved.failure instanceof NoName) return { kind: "noName" };

@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 An export no longer lacks the file of a CV that is removed or gets another file while it runs. Those steps wait until the copy is made (code audit P01, Next 548).
 - 2026-12-29 A pack or an email draft whose file cannot take its place is not kept as ready any more, and the agent can try again (code audit P02).
 - 2026-12-29 A drawn list stays the person's also where its label holds two native ones, where its options stand in the label of another list, and where the native one was found private before (`redrawn-lists`).
 - 2026-12-29 A list that a page draws over its native one is left to the person also where only the native one's own name says that it is private. A native list in a part of the page that can be written in no longer keeps ApplyCalm from reading the page. The key that opens a list goes to no field inside a button (`redrawn-lists`).
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The release check on a Mac stops when a secret for signing Windows is set, as its Windows installer would come out unsigned.
 - 2026-12-29 node-forge is 1.5.0, taken before it was three days old as the owner chose, since it closes seven known flaws. Only the phone app's build tool uses it.
 - 2026-12-29 The release check keeps the signing secrets to the Mac build alone, starts a Mac app without the person's own variables, leaves a signed one for a person to open, and never puts files together with an installer missing, all from the council's first look. The first whole guard suite on this Mac found two more old tests: an empty tab has no X since tabs can be opened with the plus, and a failed save is now a write the store refuses, as waits for a locked database add up.
-- 2026-12-28 The release check builds a tagged release only from the tag's own commit, with no file changed or added, and looks again before it puts the files together. GitHub's fresh copy of the code saw to that before (automatic security review).

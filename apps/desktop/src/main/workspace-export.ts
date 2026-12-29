@@ -4,6 +4,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
 import { createFileWriters } from "./file-writers.ts";
 import { markDrafts } from "./job-stash.ts";
+import { cvFileSteps } from "./one-at-a-time.ts";
 import { withRecordingsStill } from "./recording-files.ts";
 import { dropOld } from "./usage-forget.ts";
 import type { Workspace } from "./workspace.ts";
@@ -100,11 +101,11 @@ export async function exportMarked(
 ): Promise<string> {
   // They may have run out since anything last looked, and the copy keeps what it takes along.
   await dropOld({ workspace, failed });
-  const copy = await withRecordingsStill(() =>
+  const copying = () =>
     exportWorkspace(folder, destination, {
       backupDb: (targetFile) => workspace(backupDatabase(targetFile)),
-    }),
-  );
+    });
+  const copy = await cvFileSteps.inTurn(() => withRecordingsStill(copying));
   // The copy may hold a file as it was before a delete reached it.
   await markDrafts({ workspace, folder: copy, writers: createFileWriters() }).catch(failed);
   return copy;
