@@ -33,6 +33,7 @@ void test("a field that names its types refuses a file of another, and says whic
     typesRefusing("application/pdf, application/msword", "resume.docx"),
     "application/pdf, application/msword",
   );
+  assert.equal(typesRefusing("application/pdf,image/bmp", "a.docx"), "application/pdf, image/bmp");
   assert.equal(typesRefusing(".pdf,.doc", "resume"), ".pdf, .doc", "a file with no ending");
   for (const [accept, path] of [
     [".pdf,.docx", "resume.DOCX"],

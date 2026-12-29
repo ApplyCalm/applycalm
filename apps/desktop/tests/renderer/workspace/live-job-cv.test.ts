@@ -78,6 +78,24 @@ void test("the approved CV card names the file that goes, and the one the form t
   assert.deepEqual(cardAfter("letter.pdf"), { name: "Rana Example CV.pdf", whose: "own" });
 });
 
+void test("the approved card of an Arabic CV names the Word copy before the form has it, and a pack the PDF", () => {
+  const approval = { kind: "tailorApproved", kept: [], file: "resume.pdf", at: at(30) } as const;
+  const fileOf = (language: string, ...later: Parameters<typeof run>[0]) => {
+    const approved = run([{ kind: "tailor", cv: 3, patches: [], at: at(28) }, approval, ...later]);
+    const tailored = { ...TAILORED, language };
+    const { feed } = applicationOf({ ...view([approved]), tailored }, WORDS, NOW);
+    const card = feed.find((item) => item.kind === "cv");
+    return card?.kind === "cv" ? card.file : undefined;
+  };
+  const pdf = { name: "resume.pdf", whose: "madePdf" };
+  assert.deepEqual(fileOf("ar"), { name: "resume.docx", whose: "madeWord" });
+  assert.deepEqual(fileOf("en"), pdf);
+  const attached = { kind: "attached", field: "CV", file: "resume.pdf", at: at(31) } as const;
+  assert.deepEqual(fileOf("ar", attached), pdf);
+  const pack = { kind: "pack", file: "resume.pdf", answers: [], note: "", at: at(31) } as const;
+  assert.deepEqual(fileOf("ar", pack), pdf);
+});
+
 void test("a new tailoring attempt retires the earlier instruction to correct the CV", () => {
   const failure = run([{ kind: "ended", reason: "excludedCv", at: at(27) }], "failed");
   const job = view([failure, proposal], { fillDue: false, status: "needsYou" });

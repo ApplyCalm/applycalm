@@ -5,6 +5,7 @@ import {
   heldCvFile,
   isApprovedFile,
   isOwnCv,
+  needsWordCopy,
   ownCvPath,
   toAttach,
 } from "../src/approved-files.ts";
@@ -19,13 +20,26 @@ void test("a person's file named as ApplyCalm names its own is told apart, and s
 });
 
 void test("a form gets the person's own file first, and ApplyCalm's where it takes another type", () => {
-  assert.deepEqual(toAttach(OWN, false), { cv: OWN, otherCvs: ["resume.pdf", "resume.docx"] });
-  assert.deepEqual(toAttach(OWN, true), { cv: OWN, otherCvs: ["resume.docx", "resume.pdf"] });
+  assert.deepEqual(toAttach(OWN, "last"), { cv: OWN, otherCvs: ["resume.pdf", "resume.docx"] });
+  assert.deepEqual(toAttach(OWN, "first"), { cv: OWN, otherCvs: ["resume.docx", "resume.pdf"] });
+  // A Word file that is no copy of the CV goes to no form, not even as a second choice.
+  assert.deepEqual(toAttach(OWN, "none"), { cv: OWN, otherCvs: ["resume.pdf"] });
 });
 
-void test("a Word copy beside ApplyCalm's PDF goes first, as it keeps the letters a PDF loses", () => {
-  assert.deepEqual(toAttach("resume.pdf", true), { cv: "resume.docx", otherCvs: ["resume.pdf"] });
-  assert.deepEqual(toAttach("resume.pdf", false), { cv: "resume.pdf" });
+void test("a Word copy beside ApplyCalm's PDF goes first where a PDF loses letters", () => {
+  assert.deepEqual(toAttach("resume.pdf", "first"), {
+    cv: "resume.docx",
+    otherCvs: ["resume.pdf"],
+  });
+  for (const word of ["last", "none"] as const)
+    assert.deepEqual(toAttach("resume.pdf", word), { cv: "resume.pdf" });
+});
+
+void test("a CV needs a Word copy where its script loses letters in a PDF", () => {
+  for (const language of ["ar", "ar_EG", "he", "fa", "hi", "ja", "zh-CN"])
+    assert.equal(needsWordCopy(language), true, language);
+  for (const language of ["en", "pt-BR", "ru", "ko", "zh-TW", "any words"])
+    assert.equal(needsWordCopy(language), false, language);
 });
 
 void test("an approval names ApplyCalm's files or the person's own in its folder, and nothing elsewhere", () => {

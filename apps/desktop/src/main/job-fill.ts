@@ -35,7 +35,7 @@ import { readyAfterSite } from "./job-told.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { afterLook } from "./turn-looks.ts";
-import { wordGoesFirst } from "./word-copy.ts";
+import { wordCopyIn } from "./word-copy.ts";
 
 /**
  * What the fill turn of `application` reads before it starts: the job, the form's address, the
@@ -58,7 +58,7 @@ const fillData = (folder: string, application: number) =>
     const board = onBoard ? { board: true as const } : {};
     const none = saidNone(events, new URL(form).hostname) ? { notPortal: true as const } : {};
     const at = yield* folderOf(folder, application);
-    const files = toAttach(approved.file, yield* Effect.promise(() => wordGoesFirst(at)));
+    const files = toAttach(approved.file, yield* Effect.promise(() => wordCopyIn(at)));
     return { job, form, ...board, ...none, ...files, answers };
   });
 

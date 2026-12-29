@@ -104,7 +104,7 @@ void test("a fill turn is told of ApplyCalm's own files beside the person's CV, 
     const own = `"cv":"${file}","otherCvs":`;
     assert.ok((await task()).includes(`${own}["resume.docx","resume.pdf"]`));
     writeFileSync(join(at, "resume.docx"), "Word");
-    assert.ok((await task()).includes(`${own}["resume.pdf","resume.docx"]`));
+    assert.ok((await task()).includes(`${own}["resume.pdf"]`));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

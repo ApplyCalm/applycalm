@@ -32,6 +32,8 @@ void test("the fill task names ApplyCalm's own files beside the person's CV, for
     prompt,
     /\/accept line under that field or the page's words leave out that file's type/,
   );
+  // The page may refuse it for another reason, as its size.
+  assert.match(prompt, /or the page refuses that file, or ApplyCalm refuses it for its type/);
   assert.match(prompt, /attach the first file under otherCvs whose type it takes instead/);
 });
 

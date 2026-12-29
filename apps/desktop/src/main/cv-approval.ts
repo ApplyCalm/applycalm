@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { MADE_DOCX, OWN_CV_FOLDER, ownCvPath } from "@applycalm/core/approved-files";
+import { MADE_DOCX, OWN_CV_FOLDER, ownCvPath, needsWordCopy } from "@applycalm/core/approved-files";
 import { type CvOriginal, originalBytes, originalOf } from "@applycalm/core/cv-originals";
 import { PRIVATE_FILE_MODE, removeFilesSync, syncFolder } from "@applycalm/core/private-file";
 import { loadProfile } from "@applycalm/core/profile";
@@ -31,7 +31,6 @@ import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import type { i18n } from "i18next";
 import type { TailoredCv } from "../shared/tailored-cv.ts";
-import { needsWordCopy } from "./word-copy.ts";
 import { cvWords, printableCv } from "./cv-printable.ts";
 import { folderOf, SAVED, SAVED_PDF } from "./cv-saved.ts";
 import { type CvSource, tailoredCard, tailoredPrint } from "./cv-tailored.ts";

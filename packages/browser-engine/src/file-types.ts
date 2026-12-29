@@ -11,7 +11,7 @@ const LIMITED = 'input[type="file" i][accept]';
 // when they are joined into the shape of a kind.
 const ENDING = /^\.[a-z0-9]{1,10}$/;
 const ANY = /^(?:application|audio|image|text|video)\/\*$/;
-const PICTURE = /^image\/(?:gif|heic|heif|jpe?g|png|svg\+xml|tiff|webp)$/;
+const PICTURE = /^image\/(?:avif|bmp|gif|heic|heif|jpe?g|png|svg\+xml|tiff|webp)$/;
 const DOCUMENTS = new Set([
   "application/msword",
   "application/pdf",
@@ -56,6 +56,8 @@ const KINDS = new Map([
   [".htm", HTML],
   [".html", HTML],
   [".zip", ["application/zip"]],
+  [".avif", ["image/avif"]],
+  [".bmp", ["image/bmp"]],
   [".gif", ["image/gif"]],
   [".heic", ["image/heic"]],
   [".heif", ["image/heif"]],

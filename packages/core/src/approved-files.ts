@@ -1,6 +1,8 @@
 // The names of an approved CV's files in its application's folder (ARCHITECTURE §6.1, §7). The
 // person's own file stands in a folder of its own, as it may be named resume.pdf too.
 
+import { codeOfTag } from "./languages.ts";
+
 export const OWN_CV_FOLDER = "original";
 export const MADE_PDF = "resume.pdf";
 export const MADE_DOCX = "resume.docx";
@@ -31,15 +33,35 @@ export interface ToAttach {
   readonly otherCvs?: readonly string[];
 }
 
+// The scripts whose letters pdf.js reads back whole and in order from a PDF that Chromium prints.
+// It loses or moves letters of every other one tried, such as Arabic, Hebrew and Hindi, and gives
+// a lookalike's code for common Japanese and simplified Chinese letters, such as 長 and 门.
+const READ_BACK = "Latn Cyrl Grek Armn Geor Ethi Thai Hant Kore".split(" ");
+
+/** Whether a CV in `language` needs a Word file, as an application system misreads its PDF. */
+export function needsWordCopy(language: string): boolean {
+  const code = codeOfTag(language);
+  if (code === undefined) return false;
+  const { script } = new Intl.Locale(code).maximize();
+  return script === undefined || !READ_BACK.includes(script);
+}
+
+/** When a form gets the Word copy: before the PDF, after it, or never, as it is no copy of the CV. */
+export type WordCopy = "first" | "last" | "none";
+
+const MADE = {
+  first: [MADE_DOCX, MADE_PDF],
+  last: [MADE_PDF, MADE_DOCX],
+  none: [MADE_PDF],
+} as const;
+
 /**
- * What a form gets of the approved `file`. The person's own goes as they made it. Of ApplyCalm's
- * two, the Word copy goes before the PDF when `wordFirst` says many sites misread the letters in
- * that (word-copy.ts).
+ * What a form gets of the approved `file`. The person's own goes as they made it, with ApplyCalm's
+ * for a form that doesn't take its type. Of those two, the Word copy goes when `word` says.
  */
-export function toAttach(file: string, wordFirst: boolean): ToAttach {
-  if (isOwnCv(file))
-    return { cv: file, otherCvs: wordFirst ? [MADE_DOCX, MADE_PDF] : [MADE_PDF, MADE_DOCX] };
-  return wordFirst ? { cv: MADE_DOCX, otherCvs: [MADE_PDF] } : { cv: file };
+export function toAttach(file: string, word: WordCopy): ToAttach {
+  if (isOwnCv(file)) return { cv: file, otherCvs: MADE[word] };
+  return word === "first" ? { cv: MADE_DOCX, otherCvs: [MADE_PDF] } : { cv: file };
 }
 
 type Event =
