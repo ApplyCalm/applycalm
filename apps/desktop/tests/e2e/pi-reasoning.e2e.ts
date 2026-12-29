@@ -67,6 +67,8 @@ for (const [language, appearance] of [
       assert.equal(await popup.getByRole("radio", minimal).count(), 0);
       await attachmentShot(page, join(shots, `${language}-new.png`));
       await page.keyboard.press("Escape");
+      // The menu still shows while it closes, and a press on it then finds nothing.
+      await shown(popup, { state: "hidden" });
       await pickAgent(page, piModel, { level: high });
       await setPageSize(page, { width: 960, height: 640 });
       await shown(agentPicker(page).filter({ hasText: high }));

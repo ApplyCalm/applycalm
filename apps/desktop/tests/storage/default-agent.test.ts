@@ -281,6 +281,27 @@ void test("the model in use picked again keeps its level, and starts new applica
     assert.deepEqual(defaultAgent(now()), pi);
   }));
 
+void test("the model in use picked again keeps its tool's own level, whatever Settings remember", () =>
+  desk({ ...CODEX, piInPicker: true }, async ({ workspace, application, now, pick }) => {
+    const pi = { pi: true, model: "openai/sample" } as const;
+    const direct = { openCode: true, model: "mistral/sample" } as const;
+    // The application follows Settings no more, and has each model at its tool's own level.
+    const own = { account: null, model: null, effort: null, serviceTier: null } as const;
+    const uses = [
+      { choice: { ...own, cliModel: OPUS.model }, again: OPUS, level: "high" },
+      { choice: { ...own, piModel: pi.model }, again: pi, level: "low" },
+      { choice: { ...own, openCodeModel: direct.model }, again: direct, level: "low" },
+    ];
+    for (const { choice, again, level } of uses) {
+      await pick(again);
+      await pick({ ...again, effort: level });
+      await workspace(chooseAgent(application, choice));
+      await pick(again);
+      assert.equal((await workspace(agentChoiceOf(application)))?.effort, null, again.model);
+      assert.deepEqual(defaultAgent(now()), { ...OWN, ...again });
+    }
+  }));
+
 void test("a provider taken out of the menu while it was the usual agent stays out", async () => {
   const look = { language: "en", appearance: "light" } as const;
   const pi = { ...look, piModel: "openai/sample", piInPicker: false };
