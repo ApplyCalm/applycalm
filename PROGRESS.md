@@ -36,7 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-29 An answer beside a list stays hidden also under a label its page did not tie to the field, in an open list's chosen option and in the button that takes a chip out. A hint above an empty field and an error in a word or two stay on show (Next 1222 is new).
+- 2026-12-29 An answer beside a list stays hidden also under a label its page did not tie to the field, in an open list's chosen option and in the button that takes a chip out. A hint above an empty field and an error in a word or two stay on show (Next 1223 is new).
 - 2026-12-29 An answer beside a list's field stays hidden also in the field's own name, in a message in parts, beside an open list and in a chip that stands alone. A hint under an empty field stays on show.
 - 2026-12-29 What the person picks in a list drawn by react-select or Ant Design, as Greenhouse's forms have them, stays out of the agent's read, also where the page repeats it to a screen reader. It stood as plain text beside an empty field. The label, a hint and an error stay on show.
 - 2026-12-29 The review of a CV built with the agent asks when a job ended whose end stands before its start, also where the page writes both dates. The month of a range, as in "2008-11 to date", is no longer read as the year 2011. A page and answers with many entries can be saved, and the CV opens again.
