@@ -49,6 +49,14 @@ void test("a job board's mark asks about filling the form there, and says the an
   ]);
 });
 
+void test("a site's mark asks no more once the posting closed, whatever site it was", async () => {
+  const site = { kind: "site", at, address: "https://board.example/view/4", closed: true } as const;
+  assert.deepEqual(
+    await titlesOf([site, { ...site, board: true, portal: true }, { ...site, answer: "yes" }]),
+    [en.site.closed, en.site.closed, en.site.confirmed],
+  );
+});
+
 void test("a government portal's mark says the person fills it, or that the site is none", async () => {
   const address = "https://work.gov.qz/view/4";
   const site = { kind: "site", at, address, board: true, portal: true } as const;

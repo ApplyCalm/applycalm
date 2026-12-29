@@ -3,21 +3,35 @@
 // or right after all.
 import { byHand } from "@applycalm/core/page-waits";
 import type { JobView } from "../../shared/job.ts";
+import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, FeedItem } from "../preview/model.ts";
+
+/** When the posting closed, if it closed before the person applied (ARCHITECTURE §6.3). */
+export function closingOf({ application }: JobView): string | undefined {
+  const { status, postingClosedAt } = application;
+  if (postingClosedAt === null) return undefined;
+  return closedBeforeApplying({ status, postingClosed: new Date(postingClosedAt) })
+    ? postingClosedAt
+    : undefined;
+}
+
+/** Whether a turn can still work on the application: it is at work, and its posting open. */
+export const workOnIn = (view: JobView): boolean =>
+  closingOf(view) === undefined && atWork(view.application.status);
 
 /**
  * The site of the form, which the latest card but a frame's asked about, and whether the person
  * confirmed it, if they did. A portal is no site to confirm, and is the route until they say that
- * it is none. A frame's card waits on them too. Out of work nothing waits, and a site that nobody
- * confirmed is no fact of the application.
+ * it is none. A frame's card waits on them too. Out of work, or once the posting closed, nothing
+ * waits, and a site that nobody confirmed is no fact of the application.
  */
 export function siteOf(
   view: JobView,
 ): Pick<Application, "site" | "siteConfirmed" | "waiting" | "route"> {
   const events = view.runs.flatMap((run) => run.events);
   const last = events.findLast((event) => event.kind === "site" || event.kind === "siteAnswer");
-  const working = atWork(view.application.status);
+  const working = workOnIn(view);
   const framed = working && last?.kind === "site" && last.framed;
   const waits = framed ? { waiting: "frameSite" as const } : {};
   const at = events.findLastIndex((event) => event.kind === "site" && !event.framed);
@@ -54,6 +68,12 @@ export const withClosed = (view: JobView, feed: readonly FeedItem[]): readonly F
         item.kind === "question" && item.sentAt === undefined ? { ...item, closed: true } : item,
       )
     : feed;
+
+/** The feed of a closed posting, whose cards about a site ask nothing any more. */
+export const closedSites = (items: readonly FeedItem[]): FeedItem[] =>
+  items.map((item) =>
+    item.kind === "site" && item.answer === undefined ? { ...item, closed: true } : item,
+  );
 
 /** Out of work nobody is asked about a site any more, and back at work its card is there again. */
 export const settledSite = (items: readonly FeedItem[]): FeedItem[] =>

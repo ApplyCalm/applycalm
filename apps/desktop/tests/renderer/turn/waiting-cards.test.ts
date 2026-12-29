@@ -66,6 +66,7 @@ void test("the form to submit is the last ready card, or what the person applies
 void test("the address card is the last one the person has not answered", () => {
   assert.deepEqual(minutes(waitingCards([site(1, { answer: "yes" }), site(5)], "addresses")), [5]);
   assert.deepEqual(waitingCards([site(1, { answer: "no" })], "addresses"), []);
+  assert.deepEqual(waitingCards([site(1, { closed: true })], "addresses"), []);
 });
 
 void test("one that waits no more for this has nothing to show, and is not called unread", () => {

@@ -212,6 +212,8 @@ export type FeedItem =
       readonly ashby?: true;
       /** The person's answer: yes confirms the site, and no sends the agent to look again, or a board's job to a pack. */
       readonly answer?: "yes" | "no";
+      /** The posting closed before the person applied, so an unanswered card no longer asks. */
+      readonly closed?: true;
     }
   | {
       readonly kind: "fit";

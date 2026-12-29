@@ -19,6 +19,7 @@ import {
   toldMessages,
 } from "../src/messages.ts";
 import { PICTURES_MAX } from "../src/picture-kind.ts";
+import { keepPostingAnswer } from "../src/postings.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import {
   addRunEvent,
@@ -292,25 +293,29 @@ void test("a queued message goes with what it stands under, and makes no turn du
     });
   }));
 
-void test("it is refused while a turn works, a site waits for a yes or a question for its answer", () =>
-  inFolder(async (folder) => {
-    const { application, short } = await threeTurns(folder);
-    const at = NOW + 60 * MINUTE;
-    const refused = async () => {
-      assert.equal(await atTime(folder, at, rewindTo(application, short)), false);
-      assert.deepEqual(await told(folder, application), [LEAD, SHORT, LISBON]);
-      assert.deepEqual(await inStore(folder, clearsOf(application)), []);
-    };
-    const run = await atTime(folder, at, startRun(application, "codex"));
-    await refused();
-    await atTime(folder, at, proposeRoute(run, ON_SITE));
-    await atTime(folder, at, askSite(run, FORM_HOST));
-    await atTime(folder, at, endRun(run, "ended"));
-    await refused();
-    // Out of work nobody is asked about the site, and no card is there to answer first.
-    await atTime(folder, at, moveApplication(application, "applied"));
-    assert.equal(await atTime(folder, at, rewindTo(application, short)), true);
-  }));
+// Then nobody is asked about the site, and no card is there to answer first.
+for (const [once, over] of [
+  ["the application is out of work", (id: number) => moveApplication(id, "applied")],
+  ["the posting closed", (id: number) => keepPostingAnswer(id, "closed")],
+] as const)
+  void test(`it is refused while a turn works or a site waits for a yes, until ${once}`, () =>
+    inFolder(async (folder) => {
+      const { application, short } = await threeTurns(folder);
+      const at = NOW + 60 * MINUTE;
+      const refused = async () => {
+        assert.equal(await atTime(folder, at, rewindTo(application, short)), false);
+        assert.deepEqual(await told(folder, application), [LEAD, SHORT, LISBON]);
+        assert.deepEqual(await inStore(folder, clearsOf(application)), []);
+      };
+      const run = await atTime(folder, at, startRun(application, "codex"));
+      await refused();
+      await atTime(folder, at, proposeRoute(run, ON_SITE));
+      await atTime(folder, at, askSite(run, FORM_HOST));
+      await atTime(folder, at, endRun(run, "ended"));
+      await refused();
+      await atTime(folder, at, over(application));
+      assert.equal(await atTime(folder, at, rewindTo(application, short)), true);
+    }));
 
 void test("an open question refuses it, and once answered the answer and the site stay", () =>
   inFolder(async (folder) => {

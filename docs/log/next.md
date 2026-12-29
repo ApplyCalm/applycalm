@@ -848,7 +848,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 920. Send the address of the page inside each picture of a tab, so that the phone never labels a first picture that is already old with the next address (`phone-seat.ts`, `live-tab.ts`).
 921. Show a form that the opened page tries to send with no press of the person's. It is cancelled with no line now, as no application holds it (`heldFor` in `held-tabs.ts`).
 922. Done. `ats-fill.e2e.ts` runs in four parts, each on a form of its own, with every act and every expected answer it had. A read of its page took about 50% longer than on 2026-12-24, mostly as it looked for the heading over an ID's fields up to twelve times. It now looks once for each text.
-923. Close the unanswered site card of an application whose posting closed. Its buttons still show, though Open page can do nothing (`feedOf` in `live-job.ts`, `canWait` in `attention.ts`).
+923. Done. The card becomes one line with no buttons once the posting closed.
 924. Keep the mark of the site card's page on the agent's own tab through Archive and Undo, or a move back to work. A form sent there then asks with Mark as applied where the move could happen by itself (`returns` in `job-readers.ts`).
 925. Have Open page pass over a tab of another application that shows the same address, such as its popup or a page a phone holds (`serveAskedSite` in `asked-site-ipc.ts`).
 926. Let a "Not this site" pressed between the site's receipt and the kept move stop the move to Applied (`moves` in `sent-forms.ts`).

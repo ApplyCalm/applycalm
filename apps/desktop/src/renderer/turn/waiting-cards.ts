@@ -19,7 +19,7 @@ function isOf(item: FeedItem, kind: Exclude<TurnKind, "rest">): boolean {
 
 /** Whether nobody has answered `item` yet, and it is no record of something past. */
 function waits(item: FeedItem): boolean {
-  if (item.kind === "site") return item.answer === undefined;
+  if (item.kind === "site") return item.answer === undefined && item.closed !== true;
   if (item.kind === "cv") return item.approvedAt === undefined;
   if (item.kind === "question") return item.sentAt === undefined && item.closed !== true;
   if (item.kind === "approval") return item.waiting !== undefined;

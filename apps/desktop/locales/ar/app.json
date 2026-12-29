@@ -1613,7 +1613,8 @@
     "framedConfirm": "املأه نيابةً عني",
     "framedReject": "سأملؤه بنفسي",
     "framedConfirmed": "يملؤه الوكيل",
-    "framedRefused": "متروك لك"
+    "framedRefused": "متروك لك",
+    "closed": "لم تعد بحاجة إلى التحقق من هذا الموقع"
   },
   "fit": {
     "title": "مدى ملاءمتك",

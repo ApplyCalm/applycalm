@@ -6,6 +6,7 @@
 
 In work:
 
+- A closed posting's site card. Branch `fix/closed-site-card`: the card no longer asks once the posting closed. Next: the council, its pull request and its merge.
 - What a message does while the agent works. Branch `feat/follow-up-choice`: Settings lets it wait for the next turn by default, as T3 Code does. Next: the council, its pull request and its merge.
 - Clear data for each browser profile (Next 610). Branch `feat/clear-profile`: Settings signs the person out of every site of one profile and closes its pages. Next: the council, its pull request and its merge.
 
@@ -37,6 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-29 A site card nobody had answered no longer asks once the job's posting closed. It becomes one line with the address and no buttons, on which Open page could do nothing.
 - 2026-12-29 Small faults of the tabs and the providers' lists, from the code audit: a tab that could not be emptied keeps no other page of a deleted application open, a page that loads again counts as another one, and a list of models from before a sign-in or a sign-out comes back for no setup on that home. A call to propose a job that had left waits for nobody, a program saved as Pi.EXE starts on Windows, an account whose home was not made leaves no folder, and an approval that is cut keeps each emoji whole and counts one it leaves out as one character (audit R007-08, R007-10, R010-01, R011-01, R012-18, R012-19, R014-07, R024-08).
 - 2026-12-29 The notice after a start in Find jobs, on the computer and the phone, says that no application is sent until you press Submit. It still said that nothing is sent.
 - 2026-12-29 Texts that said something untrue, from the code audit: a list of found jobs says that no application is sent until you press Submit, as some forms save answers while they are filled, and promises a notification only when they are on. My profile and Saved answers say what the agent writes answers from and when you approve a translation, an import names every file an entry is from, Pi's help says that a key can go in Settings, and the numbers of Usage follow the language. The phone says what it knows of jobs whose answer was lost (audit R002-01 to R002-05, R003-01 to R003-04, R004-02, R004-09, R004-10, R005-01 to R005-03, R005-05 to R005-09).
@@ -66,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 Backups, from the code audit: an export has a backup's name only once it is whole, an application deleted meanwhile is in it with its files or not at all, and a text that was refused stays out. A restore finds the folders of a Windows backup, says which jobs have no text and refuses two applications in one folder. A second damaged settings file no longer takes the place of the first. The council read it in four looks. A delete waits for a running export (Next 1223), and four rarer cases are Next 1224.
 - 2026-12-29 The review of a CV built with the agent asks when a job ended whose end stands before its start, also where the page writes both dates. The month of a range, as in "2008-11 to date", is no longer read as the year 2011. A page and answers with many entries can be saved, and the CV opens again.
 - 2026-12-29 The agent picks a day in the calendar a page opens for a date box that takes no typing: the year, the month, then the day. When it cannot, it hears which year the calendar shows, as a Persian one counts its own. The saved Persian form fills 44 of 46 required fields, up from 41, and the other two are only the person's to fill.
-- 2026-12-29 The read hides an answer in a drawn list also where a group asks the question, where an input in the list is named by its value, and where the answer reads as a question of its own, as a savings account does. What stands in an option keeps its name, so none tells the choice. Found by the council's second look.
