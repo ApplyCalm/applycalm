@@ -39,6 +39,12 @@ export type EngineRefusal =
   | "read_only"
   | "only_suggests";
 
+/** The field a button opened takes files of these types alone, and the upload's is of another. */
+export interface TypesRefusal {
+  readonly refused: "other_file_type";
+  readonly takes: string;
+}
+
 /** A refusal that tells the agent which numbers the page takes. */
 export type NumbersRefusal =
   /** The numbers of a slider that cannot show the one the agent typed. */

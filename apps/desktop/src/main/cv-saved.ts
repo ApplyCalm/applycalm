@@ -40,19 +40,24 @@ export async function savedPrint(
   return parseSaved(await readFile(join(at, SAVED), "utf8")).printed;
 }
 
+/** What an approval saved in the application's folder `at`, or null when its file is gone. */
+export async function savedIn(at: string) {
+  try {
+    return parseSaved(await readFile(join(at, SAVED), "utf8"));
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
 /** Application `id`'s CV card as the person approved it, or null when its file is gone. */
 export async function savedCard(
   workspace: Workspace,
   folder: string,
   id: number,
 ): Promise<TailoredCv | null> {
-  const at = await workspace(folderOf(folder, id));
-  try {
-    return parseSaved(await readFile(join(at, SAVED), "utf8")).card;
-  } catch (error) {
-    if (isMissing(error)) return null;
-    throw error;
-  }
+  const saved = await savedIn(await workspace(folderOf(folder, id)));
+  return saved?.card ?? null;
 }
 
 /** Shows the CV file application `id` sends in the system's file manager, once it is there. */

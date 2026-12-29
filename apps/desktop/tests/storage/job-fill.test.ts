@@ -2,7 +2,7 @@
 // that form's host back during the turn, its moves are refused as taken back, even while a host
 // they confirmed before is still held (council of fill-goes-on).
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -17,11 +17,27 @@ import {
   runsOf,
   startRun,
 } from "@applycalm/core/runs";
+import { cvDocx } from "@applycalm/resume-engine/docx";
+import { parsePrintableCv } from "../../src/shared/cv-sheet.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const PRINTED = {
+  language: "ar",
+  direction: "rtl",
+  name: "رنا صالح",
+  title: "مهندسة دعم",
+  contact: ["rana@example.com"],
+  summary: "",
+  skillsHeading: "المهارات",
+  skills: ["SQL"],
+  sections: [],
+};
+const CARD = { language: "ar", name: "رنا صالح", headline: "", sections: [] };
 
 /** What the turns of an application read, with no turn at work. */
 const nextOf = (folder: string, workspace: NextTurns["workspace"]): NextTurns => ({
@@ -61,7 +77,7 @@ void test("a fill turn whose form's host the person took back refuses its moves 
   }
 });
 
-void test("a fill turn is told of ApplyCalm's own files beside the person's CV, and of none beside its PDF", async () => {
+void test("a fill turn is told of ApplyCalm's own files beside the person's CV, and beside its PDF only of the Word copy an approval made", async () => {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
   try {
     const workspace = openWorkspace(folder);
@@ -73,12 +89,22 @@ void test("a fill turn is told of ApplyCalm's own files beside the person's CV, 
     const first = await task();
     assert.ok(first.includes('"cv":"resume.pdf"'));
     assert.ok(!first.includes("otherCvs"));
+    const [dir = ""] = readdirSync(join(folder, "applications"));
+    const at = join(folder, "applications", dir);
+    const printed = parsePrintableCv(PRINTED);
+    writeFileSync(join(at, "resume.json"), JSON.stringify({ printed, card: CARD }));
+    writeFileSync(join(at, "resume.docx"), "Word");
+    assert.ok((await task()).includes('"cv":"resume.pdf"'), "no copy of the approved CV");
+    writeFileSync(join(at, "resume.docx"), cvDocx(printed));
+    assert.ok((await task()).includes('"cv":"resume.docx","otherCvs":["resume.pdf"]'));
     const run = await workspace(startRun(application, "codex"));
     const file = "original/Rana Example CV.docx";
-    const at = "2026-12-23T09:00:00.000Z";
-    await workspace(append(run, [{ kind: "tailorApproved", kept: [], file, at }]));
-    const files = `"cv":"${file}","otherCvs":["resume.pdf","resume.docx"]`;
-    assert.ok((await task()).includes(files));
+    const on = "2026-12-23T09:00:00.000Z";
+    await workspace(append(run, [{ kind: "tailorApproved", kept: [], file, at: on }]));
+    const own = `"cv":"${file}","otherCvs":`;
+    assert.ok((await task()).includes(`${own}["resume.docx","resume.pdf"]`));
+    writeFileSync(join(at, "resume.docx"), "Word");
+    assert.ok((await task()).includes(`${own}["resume.pdf","resume.docx"]`));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

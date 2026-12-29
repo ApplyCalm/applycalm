@@ -20,6 +20,7 @@ import { saveCvTemplate } from "../../src/main/cv-edit.ts";
 import { folderOf, savedPrint } from "../../src/main/cv-saved.ts";
 import { tailoredCard } from "../../src/main/cv-tailored.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { wordGoesFirst } from "../../src/main/word-copy.ts";
 import { before, hidden, shared, waiting } from "./approval-setup.ts";
 import { testFolder } from "./folder.ts";
 
@@ -135,6 +136,7 @@ void test("Approve CV replaces files left by an interrupted Arabic approval", as
   const bytes = new Uint8Array(await readFile(join(at, "resume.docx")));
   const text = await textOf({ kind: "docx", bytes });
   assert.ok(text.includes(shared) && text.includes(ar.cvSheet.experience));
+  assert.equal(await wordGoesFirst(at), true);
   assert.deepEqual((await readdir(at)).toSorted(), [
     "job.md",
     "resume.docx",

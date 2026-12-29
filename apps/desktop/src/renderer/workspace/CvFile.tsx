@@ -32,7 +32,7 @@ export function ApprovedFile({ name, whose }: NamedCvFile) {
   );
 }
 
-/** Which file this employer gets: the person's own, or ApplyCalm's PDF of the CV on the card. */
+/** Which file this employer gets: the person's own, or the one ApplyCalm makes of the CV on the card. */
 export function CvFile({ original, unchanged, live }: CvFileProps) {
   const { t } = useTranslation();
   const id = useId();

@@ -25,9 +25,22 @@ const NAME = /^(?!\.{1,2}$)[^\\/:]+$/u;
 export const isApprovedFile = (file: string) =>
   file === MADE_PDF || file === MADE_DOCX || (isOwnCv(file) && NAME.test(cvFileShown(file)));
 
-/** ApplyCalm's files of the same CV, for a form that doesn't take the type of the approved `file`. */
-export const otherCvFiles = (file: string): readonly string[] =>
-  isOwnCv(file) ? [MADE_PDF, MADE_DOCX] : [];
+/** The file a form gets first, and those of the same CV for one that doesn't take its type. */
+export interface ToAttach {
+  readonly cv: string;
+  readonly otherCvs?: readonly string[];
+}
+
+/**
+ * What a form gets of the approved `file`. The person's own goes as they made it. Of ApplyCalm's
+ * two, the Word copy goes before the PDF when `wordFirst` says many sites misread the letters in
+ * that (word-copy.ts).
+ */
+export function toAttach(file: string, wordFirst: boolean): ToAttach {
+  if (isOwnCv(file))
+    return { cv: file, otherCvs: wordFirst ? [MADE_DOCX, MADE_PDF] : [MADE_PDF, MADE_DOCX] };
+  return wordFirst ? { cv: MADE_DOCX, otherCvs: [MADE_PDF] } : { cv: file };
+}
 
 type Event =
   | { readonly kind: "attached"; readonly field: string; readonly file: string }
@@ -46,4 +59,4 @@ export function filesHeld(events: readonly Event[]): string[] {
 
 /** The last of the files a form `held` that is the approved CV, in any of its files. */
 export const heldCvFile = (held: readonly string[], approved: string) =>
-  held.findLast((file) => file === approved || otherCvFiles(approved).includes(file));
+  held.findLast((file) => file === approved || file === MADE_PDF || file === MADE_DOCX);

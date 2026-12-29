@@ -258,6 +258,14 @@ void test("a number a slider cannot show is refused with the numbers it takes", 
   assert.match(JSON.stringify(any), /takes a number from 2 to 10\./);
 });
 
+// No read shows a field that opens only as its button is pressed, nor the types it takes.
+void test("a file of a type the button's field does not take is refused with the types it does", async () => {
+  const on = { refused: "other_file_type", takes: ".pdf, .rtf" } as const;
+  const told = JSON.stringify(await heard(NEXT, { act: async () => on }));
+  assert.match(told, /takes files of these types alone: \.pdf, \.rtf\./);
+  assert.match(told, /upload that file to the same button/);
+});
+
 // A Persian calendar takes no day of 2027, so the agent has to know how the page counts its years.
 void test("a box that only a calendar fills is refused with the year its calendar shows", async () => {
   const on = { refused: "read_only", shownYear: 1405 } as const;

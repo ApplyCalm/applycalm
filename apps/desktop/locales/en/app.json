@@ -1629,8 +1629,8 @@
     "file": "File this employer gets",
     "fileMade": "The CV above, with the changes you keep",
     "fileMadeUnchanged": "The CV as shown above",
-    "fileHint": "Your file has none of the changes above. Choosing it turns them off, and turning one on sends ApplyCalm’s PDF. If the form doesn’t take your file’s type, the agent attaches ApplyCalm’s PDF or Word file.",
-    "fileHintUnchanged": "If the form doesn’t take your file’s type, the agent attaches ApplyCalm’s PDF or Word file."
+    "fileHint": "Your file has none of the changes above. Choosing it turns them off, and turning one on sends ApplyCalm’s file. If the form doesn’t take your file’s type, the agent attaches one ApplyCalm made. ApplyCalm’s file is a PDF, or a Word file when the CV is in Arabic or another script that many sites misread in a PDF.",
+    "fileHintUnchanged": "If the form doesn’t take your file’s type, the agent attaches one ApplyCalm made. ApplyCalm’s file is a PDF, or a Word file when the CV is in Arabic or another script that many sites misread in a PDF."
   },
   "fork": {
     "make": "Try another CV",
@@ -2980,9 +2980,9 @@
     "removeKeeps": "Applications that already use this CV keep it and its file, and its entries stay in My profile. If an application is still waiting for you to review this CV’s fit, you will choose another CV there.",
     "sent": "File employers get",
     "madeNote": "Printed in the template you choose below",
-    "sentHint": "When you edit this CV or anything it shows, or keep a change for a job, employers get ApplyCalm’s PDF, because your file has none of those changes. A form that doesn’t take your file’s type gets ApplyCalm’s PDF or Word file.",
-    "templateSwaps": "Employers get your file now. Choosing another template sends ApplyCalm’s PDF instead.",
-    "noOwn": "Employers get ApplyCalm’s PDF, printed in the template you choose below. To send the file you made yourself, add it here.",
+    "sentHint": "When you edit this CV or anything it shows, or keep a change for a job, employers get ApplyCalm’s file, because yours has none of those changes. A form that doesn’t take your file’s type gets it too. ApplyCalm’s file is a PDF, or a Word file when the CV is in Arabic or another script that many sites misread in a PDF.",
+    "templateSwaps": "Employers get your file now. Choosing another template sends ApplyCalm’s file instead.",
+    "noOwn": "Employers get the file ApplyCalm makes in the template you choose below: a PDF, or a Word file when the CV is in Arabic or another script that many sites misread in a PDF. To send the file you made yourself, add it here.",
     "addOwn": "Add your file",
     "addOwnFailed": "Your file was not added. Try again.",
     "previewMade": "This is ApplyCalm’s PDF of the CV. Employers get your file.",
@@ -3112,7 +3112,7 @@
     "late": "Not added, as the import had already moved on: {{files}}. Add again what you still want in it.",
     "noCvFrom": "No CV was made from {{files}}.",
     "cvs": "CVs to keep",
-    "cvsKeepFile": "Each CV keeps the file it came from, and employers get that file. If you change its title or entries here, or choose a contact detail it doesn’t have, they get ApplyCalm’s PDF instead. You can choose the file on the CV’s page.",
+    "cvsKeepFile": "Each CV keeps the file it came from, and employers get that file. If you change its title or entries here, or choose a contact detail it doesn’t have, they get ApplyCalm’s file instead. You can choose the file on the CV’s page.",
     "cvName": "Name",
     "cvTitle": "Title",
     "cvFieldOf": "for the CV from {{file}}",
@@ -3810,6 +3810,7 @@
   "sentFile": {
     "own": "Your file",
     "made": "ApplyCalm’s PDF",
+    "either": "ApplyCalm’s file",
     "madeWord": "ApplyCalm’s Word file",
     "named": "{{whose}}, {{file}}",
     "noText": "ApplyCalm found no text in your file. It may be a scan, and employers’ systems may not be able to read it.",

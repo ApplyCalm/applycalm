@@ -1,5 +1,6 @@
 // The types of file a form's file fields take, which Playwright's tree leaves out. A field that
 // limits them says so on a line under it, as a link says its address (ARCHITECTURE §4.2).
+import { extname } from "node:path";
 import type { ElementHandle, Page } from "playwright-core";
 import { elementLinesOf } from "./elements.ts";
 import { opened } from "./labelled-tree.ts";
@@ -37,6 +38,53 @@ export function typesIn(accept: string | null): string {
   const words = (accept ?? "").toLowerCase().split(",");
   const types = [...new Set(words.map((type) => type.trim()).filter((type) => type !== ""))];
   return types.length <= TYPES_MAX && types.every(isType) ? types.join(", ") : "";
+}
+
+const PDF = ["application/pdf", "application/x-pdf"];
+const JPEG = ["image/jpeg", "image/jpg"];
+const TIFF = ["image/tiff"];
+const HTML = ["text/html"];
+// The kinds of file that end in each of these, as a field may name a file by either.
+const KINDS = new Map([
+  [".pdf", PDF],
+  [".doc", ["application/msword"]],
+  [".docx", ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]],
+  [".odt", ["application/vnd.oasis.opendocument.text"]],
+  [".rtf", ["application/rtf", "text/rtf"]],
+  [".txt", ["text/plain"]],
+  [".md", ["text/markdown"]],
+  [".htm", HTML],
+  [".html", HTML],
+  [".zip", ["application/zip"]],
+  [".gif", ["image/gif"]],
+  [".heic", ["image/heic"]],
+  [".heif", ["image/heif"]],
+  [".jpg", JPEG],
+  [".jpeg", JPEG],
+  [".png", ["image/png"]],
+  [".svg", ["image/svg+xml"]],
+  [".tif", TIFF],
+  [".tiff", TIFF],
+  [".webp", ["image/webp"]],
+]);
+
+/**
+ * The types a field with `accept` takes when the file at `path` is of none of them, or "" when it is
+ * of one or nothing tells. The dialog a person picks in would not offer that file.
+ */
+export function typesRefusing(accept: string | null, path: string): string {
+  const types = typesIn(accept);
+  const ending = extname(path).toLowerCase();
+  const kinds = KINDS.get(ending);
+  const takes = (type: string): boolean => {
+    if (type === ending) return true;
+    // Two endings may name one kind, as .jpg and .jpeg do.
+    if (type.startsWith(".")) return kinds !== undefined && KINDS.get(type) === kinds;
+    // The page decides on a file whose kind ApplyCalm does not know.
+    if (kinds === undefined) return ending !== "";
+    return kinds.some((kind) => kind === type || `${kind.split("/")[0]}/*` === type);
+  };
+  return types.split(", ").some(takes) ? "" : types;
 }
 
 /** `tree` with the types of each file field of `types`, by its ref, on a line under it. */
