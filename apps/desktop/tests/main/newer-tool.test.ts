@@ -188,7 +188,7 @@ void test("Pi of npm on Windows is told by the file that Node runs, not by its c
   const newer = newerTools({ ...services, searchRoots }, { standIn });
   assert.deepEqual(await newer({ tool: "pi", version: "1.1.0" }), {
     version: "1.2.0",
-    command: npm(bin, pi, "1.2.0"),
+    command: `npm install -g --prefix ${bin} --allow-scripts=${pi} '${pi}@1.2.0'`,
     runs: false,
   });
 });

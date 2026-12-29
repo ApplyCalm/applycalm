@@ -1,6 +1,11 @@
 import type { BrowserWindow } from "electron";
 import { accountOfKey, providerOfKey, type ToolKey, ToolKeySchema } from "../shared/providers.ts";
-import { ShownToolSchema, TOOL_CHANNELS, type ToolUpdating } from "../shared/tool-calls.ts";
+import {
+  ShownToolSchema,
+  TOOL_CHANNELS,
+  ToolUpdateSchema,
+  type ToolUpdating,
+} from "../shared/tool-calls.ts";
 import { toolChangeOn } from "../shared/tool-setup.ts";
 import { handle } from "./ipc.ts";
 import { type NewerServices, newestTools, toldNewer } from "./newer-tool.ts";
@@ -45,5 +50,5 @@ export function serveToolSetups(
       if (!window.isDestroyed()) window.webContents.send(TOOL_CHANNELS.updating, updating);
     },
   );
-  handle(window, TOOL_CHANNELS.update, ToolKeySchema, update);
+  handle(window, TOOL_CHANNELS.update, ToolUpdateSchema, update);
 }

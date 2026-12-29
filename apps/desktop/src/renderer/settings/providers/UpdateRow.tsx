@@ -1,7 +1,8 @@
 // The row of a tool's page that says a newer version is out, as T3 Code's popover does: Update, how
 // far its installer is, and the command to run by hand where ApplyCalm can't or its try failed.
+import { LoaderCircle, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
 import type { NewerTool, ToolUpdated } from "../../../shared/tool-calls.ts";
 import { isolated } from "../../format.ts";
@@ -15,12 +16,12 @@ import { isOut } from "./use-newer-tools.ts";
 
 interface UpdateRowProps {
   readonly id: ProviderId;
-  /** The version its last check read. */
-  readonly version: string;
   readonly news: ToolNews | undefined;
 }
 
-export function UpdateRow({ id, version, news }: UpdateRowProps) {
+type Shown = Pick<UpdateRowProps, "id"> & { readonly news: ToolNews };
+
+export function UpdateRow({ id, news }: UpdateRowProps) {
   const { t } = useTranslation();
   // The button goes while its update runs, and the keys stay at the row's words.
   const { words, part } = useKeptFocus();
@@ -32,16 +33,16 @@ export function UpdateRow({ id, version, news }: UpdateRowProps) {
         {kind === "asking" ? (
           <SettingsRow title={t("settings.providers.updateAsking")} part="update" />
         ) : (
-          <Answered id={id} version={version} news={news} />
+          <Answered id={id} news={news} />
         )}
       </div>
     </div>
   );
 }
 
-function Answered({ id, version, news }: UpdateRowProps & { readonly news: ToolNews }) {
+function Answered({ id, news }: Shown) {
   const { t } = useTranslation();
-  const { newer, update, onUpdate } = news;
+  const { newer, update } = news;
   if (newsKind(news) === "updated" && update?.kind === "updated")
     return (
       <SettingsRow
@@ -53,23 +54,45 @@ function Answered({ id, version, news }: UpdateRowProps & { readonly news: ToolN
         part="update"
       />
     );
-  if (update?.kind === "updating") return <Updating id={id} line={update.line} />;
-  if (isOut(newer)) return <Newer {...{ id, version, newer, update, onUpdate }} />;
+  if (update?.kind === "updating") return <Updating {...{ id, news }} line={update.line} />;
+  if (isOut(newer)) return <Newer {...{ id, news, newer, update }} />;
   return (
     <SettingsRow
       title={t("settings.providers.updateFailed")}
       description={t("settings.providers.updateFailedAbout")}
+      control={<CheckAgain news={news} />}
       part="update"
     />
   );
 }
 
-function Updating({ id, line }: { readonly id: ProviderId; readonly line: string }) {
+function CheckAgain({ news }: Pick<Shown, "news">) {
   const { t } = useTranslation();
+  return (
+    <Button size="small" icon={RefreshCw} onClick={news.onCheck}>
+      {t("settings.providers.refresh")}
+    </Button>
+  );
+}
+
+function Updating({ id, news, line }: Shown & { readonly line: string }) {
+  const { t } = useTranslation();
+  const name = providerName(t, id);
+  if (news.waits)
+    return (
+      <SettingsRow
+        title={t("settings.providers.updateWaits")}
+        description={t("settings.providers.updateWaitsAbout", { name })}
+        part="update"
+      />
+    );
   return (
     <SettingsRow
       title={t("settings.providers.updating")}
-      description={t("settings.providers.updatingAbout", { name: providerName(t, id) })}
+      description={t("settings.providers.updatingAbout", { name })}
+      control={
+        <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
+      }
       part="update"
     >
       {line === "" ? null : (
@@ -85,25 +108,24 @@ function Updating({ id, line }: { readonly id: ProviderId; readonly line: string
   );
 }
 
-interface NewerProps extends Pick<UpdateRowProps, "id" | "version"> {
+interface NewerProps extends Shown {
   readonly newer: NewerTool;
   /** How the person's last try ended, unless it worked. */
   readonly update: ToolUpdated | undefined;
-  readonly onUpdate: () => void;
 }
 
-function Newer({ id, version, newer, update, onUpdate }: NewerProps) {
+function Newer({ id, news, newer, update }: NewerProps) {
   const { t } = useTranslation();
   const name = providerName(t, id);
   const failed = update?.kind === "failed" || update?.kind === "unchanged";
-  const words = { name, version: isolated(newer.version), had: isolated(version) };
+  const words = { name, version: isolated(newer.version), had: isolated(news.had) };
   return (
     <SettingsRow
       title={t("settings.providers.updateRow")}
       description={t("settings.providers.updateOut", words)}
       control={
         newer.runs ? (
-          <Button size="small" onClick={onUpdate}>
+          <Button size="small" onClick={news.onUpdate}>
             {failed ? t("settings.providers.updateAgain") : t("settings.providers.update")}
           </Button>
         ) : undefined
@@ -111,7 +133,7 @@ function Newer({ id, version, newer, update, onUpdate }: NewerProps) {
       part="update"
     >
       {update?.kind === "busy" ? (
-        <p role="alert" className="text-small text-danger">
+        <p role="alert" className="text-small text-ink">
           {t("settings.providers.updateBusy", { name })}
         </p>
       ) : null}
@@ -121,7 +143,10 @@ function Newer({ id, version, newer, update, onUpdate }: NewerProps) {
         </p>
       ) : null}
       {update?.kind === "failed" ? <Failed reason={update.reason} /> : null}
-      {failed || !newer.runs ? <ByHand command={newer.command} /> : null}
+      {newer.runs ? null : (
+        <p className="text-small text-ink-muted">{t("settings.providers.updateCantRun", words)}</p>
+      )}
+      {failed || !newer.runs ? <ByHand command={newer.command} news={news} /> : null}
     </SettingsRow>
   );
 }
@@ -140,7 +165,7 @@ function Failed({ reason }: { readonly reason: string }) {
   );
 }
 
-function ByHand({ command }: Pick<NewerTool, "command">) {
+function ByHand({ command, news }: Pick<NewerTool, "command"> & Pick<Shown, "news">) {
   const { t } = useTranslation();
   const { button, failed } = useCopy({
     text: command,
@@ -158,7 +183,10 @@ function ByHand({ command }: Pick<NewerTool, "command">) {
       <Code part="update-command" command>
         {command}
       </Code>
-      <div>{button}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        {button}
+        <CheckAgain news={news} />
+      </div>
       {failed}
     </>
   );

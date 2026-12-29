@@ -62,6 +62,8 @@ void test("installers keep proxy routing and shell settings without other vendor
     CURL_HOME: "/sample/curl",
     NIX_SSL_CERT_FILE: "/sample/cert.pem",
     NODE_EXTRA_CA_CERTS: "bundle.pem",
+    PNPM_HOME: "/sample/pnpm",
+    BUN_INSTALL: "/sample/bun",
   };
   const env = { ...folders, ...shared, PRIVATE_VALUE: "fixture" };
   assert.equal(scriptEnv("codex", roots, { CODEX_HOME: "account" })?.["CODEX_HOME"], undefined);

@@ -80,9 +80,16 @@ void test("a package manager's tool updates through that package manager", () =>
       command,
     ]);
   const windows = String.raw`C:\Users\maya\AppData\Roaming\npm\node_modules\@openai\codex\codex.exe`;
+  // PowerShell takes a bare word that starts with an at sign for one of its variables.
   assert.equal(
     line(tool("codex", windows, { platform: "win32" })),
-    npm(String.raw`C:\Users\maya\AppData\Roaming\npm`, "@openai/codex"),
+    String.raw`npm install -g --prefix C:\Users\maya\AppData\Roaming\npm --allow-scripts=@openai/codex '@openai/codex@9.8.7'`,
+  );
+  // Only Windows keeps the packages of the whole computer beside the programs.
+  assert.equal(said(tool("codex", "/x/npm/node_modules/@openai/codex/bin/codex.js")), undefined);
+  assert.equal(
+    line(tool("codex", "/lib/node_modules/@openai/codex/bin/codex.js")),
+    npm("/", "@openai/codex"),
   );
 });
 
