@@ -41,7 +41,10 @@ export function startsPointing(
   });
   calls.pointAtPage(ask).then(
     (began) => (over ? undefined : hears.answered(began)),
-    () => hears.trouble(),
+    (error: unknown) => {
+      if (over) console.error(error);
+      else hears.trouble();
+    },
   );
   return () => {
     over = true;

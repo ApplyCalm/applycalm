@@ -66,10 +66,11 @@ interface Answer {
   readonly moved: boolean;
 }
 
-/** The field once the app answered what was sent. */
+/** The field once the app answered what was sent, which tells nothing of what is typed since. */
 export function answered(field: Field, { address, opens, moved }: Answer): Field {
   const draft = opens ? opened(field.draft, address, moved) : field.draft;
-  return { ...field, draft, refused: !opens };
+  const { typed: now = address } = field.draft;
+  return { ...field, draft, refused: now === address ? !opens : field.refused };
 }
 
 interface Hears<A> {

@@ -57,6 +57,14 @@ void test("a list goes on at an address that differs in small numbers alone", ()
     assert.ok(!goesOnFrom(list, other), other);
 });
 
+void test("a filter given twice is no filter that joins both", () => {
+  const list = "https://jobs.example.com/search?tag=a&tag=b";
+  assert.ok(goesOnFrom(list, list));
+  assert.ok(goesOnFrom(list, `${list}&page=2`));
+  assert.ok(!goesOnFrom(list, "https://jobs.example.com/search?tag=a+b"));
+  assert.ok(!goesOnFrom(list, "https://jobs.example.com/search?tag=b&tag=a"));
+});
+
 void test("a search kept after the # is another list when it differs", () => {
   const list = "https://jobs.example.com/#/search?q=maps";
   assert.ok(goesOnFrom(list, list));
