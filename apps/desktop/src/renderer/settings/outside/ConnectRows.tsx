@@ -36,10 +36,10 @@ export function useCopy({ text, words, name, kind = "quiet", onFailed }: CopyPro
   // What the button said holds for the text it copied, which Revoke and another port change.
   const state = came?.text === text ? came.how : "idle";
   useEffect(() => {
-    if (state !== "copied") return undefined;
+    if (came?.how !== "copied") return undefined;
     const timer = setTimeout(() => setCame(undefined), COPIED_MS);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [came]);
   // A copy that fails after the person left would show the key as they come back.
   const latest = useRef(0);
   useLeft(() => {

@@ -3,7 +3,7 @@
 import { Icon } from "@applycalm/ui";
 import { CircleAlert } from "lucide-react";
 import type { AccountLimits } from "../../../shared/limits.ts";
-import { useNowUntil } from "../../use-now-until.ts";
+import { useNowToday } from "../../use-now-until.ts";
 import { whenWords } from "../../when-words.ts";
 import { limitWords, windowsAt } from "../providers/limit-words.ts";
 import { elapsedOf, paceOf } from "./figures.ts";
@@ -60,7 +60,7 @@ function Limit({ speak, window, now }: LimitProps) {
 
 export function UsageLimits({ speak, limits, accounts }: UsageLimitsProps) {
   const { t } = speak;
-  const now = useNowUntil(
+  const now = useNowToday(
     ...limits.flatMap(({ windows }) =>
       windows.map(({ resetsAt }) => (resetsAt === undefined ? undefined : new Date(resetsAt))),
     ),

@@ -29,6 +29,9 @@ export function StepHeading({
   );
 }
 
+/** What the step says on a line over its buttons, such as that a choice was not saved. */
+export const StepNoteContext = createContext<ReactNode>(null);
+
 interface StepActionsProps {
   /** The step's main action, once there is one to take. */
   readonly children?: ReactNode;
@@ -46,6 +49,7 @@ export function StepActions({ children, onSkip }: StepActionsProps) {
       data-part="setup-actions"
       className="sticky bottom-0 -mb-6 flex flex-wrap items-center gap-2 border-t border-line bg-surface py-4"
     >
+      {use(StepNoteContext)}
       {children}
       {onSkip === undefined ? null : (
         <Button kind={children ? "plain" : "quiet"} onClick={onSkip}>

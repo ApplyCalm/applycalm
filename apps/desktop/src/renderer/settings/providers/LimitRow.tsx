@@ -8,7 +8,7 @@ import type { ProviderId } from "../../../shared/providers.ts";
 import { Icon } from "@applycalm/ui";
 import { useLocale } from "../../i18n.ts";
 import { latestReads } from "../../latest.ts";
-import { useNowUntil } from "../../use-now-until.ts";
+import { useNowToday } from "../../use-now-until.ts";
 import { heardWords, limitWords, windowsAt } from "./limit-words.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -52,7 +52,7 @@ const TELL: readonly ProviderId[] = ["codex", "claude"];
 function Heard({ own, none }: { readonly own: AccountLimits; readonly none: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const now = useNowUntil(
+  const now = useNowToday(
     ...own.windows.map(({ resetsAt }) => (resetsAt === undefined ? undefined : new Date(resetsAt))),
   );
   const windows = windowsAt(own.windows, now);

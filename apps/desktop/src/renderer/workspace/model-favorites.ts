@@ -36,6 +36,12 @@ function stored(): Saved {
   return { entries: [], error: true, unreadable: true };
 }
 
+const isOther = (one: FavoriteModel) => (entry: FavoriteModel) =>
+  entry.source !== one.source || entry.model !== one.model;
+
+export const withoutFavorite = (entries: readonly FavoriteModel[], model: FavoriteModel) =>
+  entries.filter(isOther(model));
+
 // Settings opens over a page with a picker, and each shows what the other saves.
 const hearers = new Set<(saved: Saved) => void>();
 
@@ -45,10 +51,13 @@ export function useFavorites() {
     hearers.add(set);
     return () => void hearers.delete(set);
   }, []);
-  const has = (model: FavoriteModel) =>
-    entries.some((entry) => entry.source === model.source && entry.model === model.model);
-  const save = (next: readonly FavoriteModel[]) => {
+  const has = (model: FavoriteModel) => !entries.every(isOther(model));
+  /** Changes the list as it is saved by then, so that two changes at once both count. */
+  const change = (made: (now: readonly FavoriteModel[]) => readonly FavoriteModel[]) => {
     if (unreadable) return;
+    const now = stored();
+    if (now.unreadable) return set(now);
+    const next = made(now.entries);
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
       for (const hear of hearers) hear({ entries: next, error: false });
@@ -56,12 +65,10 @@ export function useFavorites() {
       set({ entries, error: true });
     }
   };
-  const toggle = (model: FavoriteModel) =>
-    save(
-      has(model)
-        ? entries.filter((entry) => entry.source !== model.source || entry.model !== model.model)
-        : [...entries, model],
-    );
+  const toggle = (model: FavoriteModel) => {
+    const starred = has(model);
+    change((now) => [...withoutFavorite(now, model), ...(starred ? [] : [model])]);
+  };
   const retry = useCallback(() => set(stored()), []);
-  return { entries, error, unreadable, has, toggle, save, retry };
+  return { entries, error, unreadable, has, toggle, change, retry };
 }

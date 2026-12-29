@@ -313,6 +313,7 @@
       "pathHelp": "Leave empty to let ApplyCalm find {{name}}.",
       "pathHelpAdded": "Leave empty to use the same {{name}} as your main account.",
       "browsePath": "Browse",
+      "browseFailed": "The window to choose from could not open. Type the location, or try again.",
       "resetCodex": "Reset Codex to its defaults",
       "resetCodexTitle": "Reset Codex to its defaults?",
       "resetCodexBody": "What you saved for Codex will be removed: the model, reasoning, speed, path, folder, arguments, variables and custom models. Your sign-in and your other accounts stay.",

@@ -19,7 +19,7 @@ import { calledIn, withoutModel } from "../../custom-models.ts";
 import { editsInTurn } from "./edits-in-turn.ts";
 import { knownModels, useKnownProviders } from "../../known-providers.ts";
 import { MenuModelsContext } from "../../menu-models.ts";
-import { useFavorites } from "../../workspace/model-favorites.ts";
+import { useFavorites, withoutFavorite } from "../../workspace/model-favorites.ts";
 import { entrySource } from "../../workspace/sources.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -57,6 +57,7 @@ interface AddFormProps {
 function AddForm({ id, disabled, faultOf, onAdd }: AddFormProps) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
+  const typedRef = useRef(text);
   const [fault, setFault] = useState<ModelFault>();
   const [added, count] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -69,7 +70,9 @@ function AddForm({ id, disabled, faultOf, onAdd }: AddFormProps) {
     setBusy(true);
     const kept = await onAdd(text);
     setBusy(false);
-    if (!kept) return;
+    // What the person typed while the model was saved stays, as it may be the next one.
+    if (!kept || typedRef.current !== text) return;
+    typedRef.current = "";
     setText("");
     count((many) => many + 1);
   };
@@ -83,6 +86,7 @@ function AddForm({ id, disabled, faultOf, onAdd }: AddFormProps) {
         {...(isDirect(id) ? { description: t("settings.customModels.direct") } : {})}
         error={faultWords(t, id, fault)}
         onChange={(next) => {
+          typedRef.current = next;
           setText(next);
           setFault(undefined);
         }}
@@ -239,9 +243,8 @@ function useForget({ id, account }: ToolSetupProps) {
   const favorites = useFavorites();
   const source = account ?? entrySource(id);
   return (model: string) => {
-    const { entries } = favorites;
-    const others = entries.filter((entry) => entry.source !== source || entry.model !== model);
-    if (others.length < entries.length) favorites.save(others);
+    if (favorites.has({ source, model }))
+      favorites.change((now) => withoutFavorite(now, { source, model }));
     void change(entrySource(id), (entry) => withoutModel(entry, model));
   };
 }

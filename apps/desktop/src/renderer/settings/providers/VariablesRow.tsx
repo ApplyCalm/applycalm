@@ -20,9 +20,13 @@ import {
   kept,
   leftRow,
   newRow,
+  putBack,
+  type Removed,
+  removed,
   type RowIssue,
   rowsOf,
   sameVariables,
+  stillSaved,
   toSave,
   type VariableRow,
   waitsForValue,
@@ -44,31 +48,49 @@ function useRows(props: ToolSetupProps, encrypts: boolean) {
   const [saving, count] = useState(0);
   const [answer, setAnswer] = useState<ToolKept>("saved");
   const insideRef = useRef<string>(undefined);
+  const goneRef = useRef<readonly Removed[]>([]);
+  const wayRef = useRef(0);
   if (saving === 0 && !sameVariables(seen, saved)) {
     setSeen(saved);
     setRows((before) => following(before, saved));
   }
-  const edit = (next: Rows) => {
+  /** Saves what of `next` can be saved, with `goes` the rows it no longer holds. */
+  const edit = async (next: Rows, goes: readonly Removed[] = []) => {
     setRows(next);
     if (saving === 0 && answer === "saved" && holds(next, saved, { encrypts })) return;
     const sent = toSave(next, { encrypts });
-    const save = async () => {
-      count((many) => many + 1);
-      const became = await setups.change({
-        ...namedSetup(props),
-        variables: sent.map(({ variable }) => variable),
-      });
-      setAnswer(became);
-      if (became === "saved") setRows((now) => kept(now, sent, insideRef.current));
-      count((many) => many - 1);
-    };
-    void save();
+    goneRef.current = [...goneRef.current, ...goes];
+    wayRef.current += 1;
+    count((many) => many + 1);
+    const became = await setups.change({
+      ...namedSetup(props),
+      variables: sent.map(({ variable }) => variable),
+    });
+    setAnswer(became);
+    if (became === "saved") {
+      goneRef.current = stillSaved(goneRef.current, sent);
+      setRows((now) => kept(now, sent, insideRef.current));
+    }
+    wayRef.current -= 1;
+    // A variable that is still saved comes back, as it would act on with no row to say so. It waits
+    // for the last save, which can still take it out.
+    if (wayRef.current === 0) {
+      const back = goneRef.current;
+      goneRef.current = [];
+      setRows((now) => putBack(now, back));
+    }
+    count((many) => many - 1);
   };
+  const remove = (id: string) =>
+    edit(
+      rows.filter((row) => row.id !== id),
+      removed(rows, id),
+    );
   const moved = (row: string, inside: boolean) => {
     insideRef.current = inside ? row : undefined;
     if (!inside) setRows((now) => leftRow(now, row));
   };
-  return { rows, issues: issuesOf(rows, { encrypts }), answer, edit, moved };
+  return { rows, issues: issuesOf(rows, { encrypts }), answer, edit, remove, moved };
 }
 
 interface VariableItemProps {
@@ -306,15 +328,14 @@ export function VariablesRow(props: ToolSetupProps & { readonly check: ToolCheck
   const { disabled, check } = props;
   const { t } = useTranslation();
   const encrypts = check?.encrypts !== false;
-  const { rows, issues, answer, edit, moved } = useRows(props, encrypts);
+  const { rows, issues, answer, edit, remove, moved } = useRows(props, encrypts);
   const [added, setAdded] = useState<string>();
   const addRef = useRef<HTMLButtonElement>(null);
-  const remove = (row: VariableRow) => edit(rows.filter((each) => each.id !== row.id));
-  const removal = useRemoval(remove, addRef);
+  const removal = useRemoval((row) => void remove(row.id), addRef);
   const add = () => {
     const row = newRow();
     setAdded(row.id);
-    edit([...rows, row]);
+    void edit([...rows, row]);
   };
   return (
     <SettingsRow
@@ -349,7 +370,7 @@ export function VariablesRow(props: ToolSetupProps & { readonly check: ToolCheck
                 }
                 added={row.id === added}
                 disabled={disabled}
-                onEdit={(next) => edit(rows.map((each) => (each.id === row.id ? next : each)))}
+                onEdit={(next) => void edit(rows.map((each) => (each.id === row.id ? next : each)))}
                 onMoved={(inside) => moved(row.id, inside)}
                 onRemove={() => removal.ask(row)}
               />

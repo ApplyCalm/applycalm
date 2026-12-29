@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { isolated } from "../../format.ts";
+import { latestMoves } from "../../latest.ts";
 import { type ProviderSignInView, type SignInEnd, useProviderSignIn } from "./provider-sign-in.ts";
 import { providerName } from "./provider-words.ts";
 import { useKeptFocus } from "./use-kept-focus.ts";
@@ -58,12 +59,17 @@ function LinkLine({ link }: { readonly link: "copied" | "notCopied" | "notOpened
 /** The code the person types on the vendor's page. */
 function PageCode({ code }: { readonly code: string }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const copy = () =>
+  const [came, setCame] = useState<"copied" | "failed">();
+  const copied = came === "copied";
+  const [moves] = useState(latestMoves);
+  const copy = () => {
+    const leads = moves.begin();
+    const tell = (end: "copied" | "failed") => (leads() ? setCame(end) : undefined);
     void window.applycalm.copyText(code).then(
-      () => setCopied(true),
-      () => setCopied(false),
+      () => tell("copied"),
+      () => tell("failed"),
     );
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span>{t("settings.providers.tool.code")}</span>
@@ -75,6 +81,11 @@ function PageCode({ code }: { readonly code: string }) {
         name={copied ? t("pack.copied") : t("settings.providers.tool.copyCode")}
         onClick={copy}
       />
+      {came === "failed" ? (
+        <p role="alert" className="basis-full text-danger">
+          {t("settings.outside.copyFailed")}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -109,7 +120,7 @@ export function SignInWords({ provider, view: { state }, told = false }: WordsPr
           ? t("settings.providers.tool.starting", { name })
           : t("settings.providers.tool.waiting", { site: isolated(site) })}
       </p>
-      {code === null ? null : <PageCode code={code} />}
+      {code === null ? null : <PageCode key={code} code={code} />}
       {state.link ? <LinkLine link={state.link} /> : null}
     </>
   );

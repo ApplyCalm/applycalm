@@ -1,7 +1,7 @@
 // When a page reads the time again for a moment it waits for. Made-up times only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readUntil } from "../../src/renderer/use-now-until.ts";
+import { dayAfter, readUntil } from "../../src/renderer/use-now-until.ts";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -35,4 +35,10 @@ void test("the time is read each minute until the moment, or until the page stop
   stop();
   t.mock.timers.tick(5 * MINUTE);
   assert.equal(read.length, 2);
+});
+
+void test("the day after a moment begins at midnight, also over a month and a year", () => {
+  assert.deepEqual(dayAfter(new Date(2026, 5, 3, 23, 59)), new Date(2026, 5, 4));
+  assert.deepEqual(dayAfter(new Date(2026, 5, 4)), new Date(2026, 5, 5));
+  assert.deepEqual(dayAfter(new Date(2026, 11, 31, 8)), new Date(2027, 0, 1));
 });
