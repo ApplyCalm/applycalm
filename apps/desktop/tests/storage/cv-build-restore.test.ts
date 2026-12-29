@@ -1,9 +1,11 @@
 // What a CV built with the agent has again after a restart, and what comes late of one before it
 // (ARCHITECTURE §7, step 1). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
 import { listCvs } from "@applycalm/core/cvs";
-import { addEntry } from "@applycalm/core/profile";
+import { addEntry, listEntries } from "@applycalm/core/profile";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -25,7 +27,7 @@ import {
   stepOf,
   turnOver,
 } from "./cv-build-setup.ts";
-import { LIMIT } from "./kept-import.ts";
+import { BYTES, LIMIT, working } from "./kept-import.ts";
 
 /** Writes `skills` as the skills of every entry, whatever they are. */
 const spoils = (skills: string) =>
@@ -88,6 +90,88 @@ void test("a page that was sent once is known as sent, after a restart too", LIM
   assert.deepEqual(await sentIn(app), [true], "read again, it is the same page");
   await app.closes();
   assert.deepEqual(await sentIn(await appIn(folder)), [true]);
+});
+
+void test("a page that went to no AI, as Settings name another, stays unsent", LIMIT, async () => {
+  const folder = newFolder();
+  const app = await appIn(folder, { turns: [[]] });
+  await readsPart(app);
+  const other = { provider: "claude", model: "claude/opus" } as const;
+  assert.equal(app.build.send({ ...app.agent(), ...other }), "sent");
+  await ranOut(app);
+  const { phase } = await app.kept.open(null);
+  assert.ok(phase.kind === "answered" && phase.result.kind === "agentChanged");
+  assert.deepEqual(app.told, []);
+  app.kept.startOver("files");
+  assert.deepEqual(await sentIn(app), [false]);
+  app.build.send(app.agent());
+  await ranOut(app);
+  app.build.send({ ...app.agent(), ...other });
+  await ranOut(app);
+  app.kept.startOver("files");
+  assert.deepEqual(await sentIn(app), [true], "it went out once");
+  await app.closes();
+  assert.deepEqual(await sentIn(await appIn(folder)), [true]);
+});
+
+void test("a page is known as sent once the import's own page sends it", LIMIT, async () => {
+  const folder = newFolder();
+  const app = await appIn(folder, { turns: [[]] });
+  await readsPart(app);
+  const other = { provider: "claude", model: "claude/opus" } as const;
+  app.build.send({ ...app.agent(), ...other });
+  await ranOut(app);
+  // The import's page now names the AI of Settings, and its button starts the run.
+  await app.kept.find(app.agent());
+  assert.equal(app.told.length, 1);
+  app.kept.startOver("files");
+  assert.deepEqual(await sentIn(app), [true]);
+  await app.closes();
+  assert.deepEqual(await sentIn(await appIn(folder)), [true]);
+});
+
+void test("a page whose run is stopped before it starts stays unsent", LIMIT, async () => {
+  const { harness, atWork } = working();
+  const app = await appIn(newFolder(), { harness });
+  await readsPart(app);
+  // The program that read their files is still at work, so the page's run waits for its end.
+  await app.kept.change((files) => files.add([{ name: "cv.pdf", bytes: BYTES }]));
+  void app.kept.find(app.agent());
+  await atWork;
+  app.kept.startOver("files");
+  app.build.send(app.agent());
+  app.kept.stop();
+  await ranOut(app);
+  app.kept.startOver("files");
+  assert.deepEqual(await sentIn(app), [false]);
+});
+
+void test("a page whose run ends before the AI gets its task stays unsent", LIMIT, async () => {
+  const folder = newFolder();
+  const step: { atSort?: () => void } = {};
+  const through =
+    (workspace: Workspace): Workspace =>
+    (effect) => {
+      if (Object.is(effect, listEntries)) step.atSort?.();
+      return workspace(effect);
+    };
+  const app = await appIn(folder, { turns: [[]], through });
+  await readsPart(app);
+  const goesOut = async () => {
+    app.build.send(app.agent());
+    await ranOut(app);
+    app.kept.startOver("files");
+    return [app.told.length, await sentIn(app)];
+  };
+  step.atSort = () => app.kept.stop();
+  assert.deepEqual(await goesOut(), [0, [false]], "stopped while the run was set up");
+  delete step.atSort;
+  // The provider the person said yes to can't be read.
+  const choice = join(folder, "codex-provider.json");
+  await writeFile(choice, "damaged");
+  assert.deepEqual(await goesOut(), [0, [false]]);
+  await rm(choice);
+  assert.deepEqual(await goesOut(), [1, [true]]);
 });
 
 void test("a CV with all the pages it takes says so before it asks or reads", LIMIT, async () => {

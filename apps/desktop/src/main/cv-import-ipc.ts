@@ -68,7 +68,7 @@ export async function serveCvImport(
     if (!window.isDestroyed()) window.webContents.send(IMPORT_CHANNELS.changed);
   };
   const kept = keptImport({
-    flow: importFlow(options),
+    flow: importFlow({ ...options, givenSent: () => build?.sent() }),
     atWork: (id) => options.workspace(atWork(id)),
     changed: tell,
     draft: drafts,

@@ -14,7 +14,7 @@ import { FormPage } from "../profile/FormPage.tsx";
 import { AskedRemoval } from "../profile/Removal.tsx";
 import { type Save, SaveRow, useProblemText, useSubmit } from "../profile/use-submit.tsx";
 import type { SettingsState } from "../use-settings.ts";
-import { readCv } from "./cv-values.ts";
+import { entriesToAdd, readCv } from "./cv-values.ts";
 import { CvElsewhere, type Found } from "./CvClash.tsx";
 import { OrderList } from "./OrderList.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
@@ -75,7 +75,7 @@ interface EntriesProps {
 function CvEntries({ shown, choices, change }: EntriesProps) {
   const { t } = useTranslation();
   const ids = shown.map((entry) => entry.id);
-  const others = choices.filter((entry) => !ids.includes(entry.id));
+  const others = entriesToAdd(choices, ids);
   return (
     <Group name={t("cvs.entries")} hint={t("cvs.entriesHint")}>
       {shown.length === 0 ? (

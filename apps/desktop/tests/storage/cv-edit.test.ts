@@ -10,7 +10,7 @@ import { removeCv } from "@applycalm/core/remove-cv";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
 import { keepTailoring } from "@applycalm/core/tailor";
 import { bound } from "@applycalm/resume-engine/patches";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { createInstance } from "i18next";
 import en from "../../locales/en/app.json" with { type: "json" };
 import { toApprove } from "../../src/main/cv-approval.ts";
@@ -18,7 +18,12 @@ import { listCvRows } from "../../src/main/cvs-view.ts";
 import { cvToEdit, saveCvEdit, saveCvForm, saveCvTemplate } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { CV_ENTRIES_MAX, IMPORT_ENTRIES_MAX } from "../../src/shared/cv-sheet.ts";
-import { type CvEditInput, parseCvToEdit } from "../../src/shared/cvs.ts";
+import {
+  type CvEditInput,
+  CvEditInputSchema,
+  parseCvRows,
+  parseCvToEdit,
+} from "../../src/shared/cvs.ts";
 import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -42,6 +47,9 @@ const CV = {
   summary: "Draws maps.",
   template: "clean-classic",
 };
+
+/** What the form sends, as the main process takes it. */
+const parseEdit = Schema.decodeUnknownSync(CvEditInputSchema);
 
 const messages = createInstance();
 await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
@@ -236,6 +244,29 @@ void test("a CV opens again with all that a page and then answers gave it", asyn
   const form = parseCvToEdit(await workspace(cvToEdit(String(cv), messages)));
   assert.equal(form?.entries.length, entryIds.length);
   assert.equal((await workspace(listCvRows(messages, folder))).length, 1);
+});
+
+// An entry holds up to 50 skills, and a CV prints those of all its entries.
+void test("a CV with every skill its entries may name keeps an order of them, and opens again", async () => {
+  const folder = testFolder("cv-edit-skills");
+  const workspace = openWorkspace(folder);
+  const entries = Array.from({ length: 201 }, (_, at) => ({
+    ...ROLE,
+    type: "project" as const,
+    title: `Map ${String(at)}`,
+    skills: Array.from({ length: 50 }, (_skill, nth) => `Tool ${String(at * 50 + nth)}`),
+  }));
+  const entryIds = await workspace(Effect.forEach(entries, addEntry));
+  const cv = await workspace(addCv({ ...CV, entryIds }));
+  const opened = parseCvToEdit(await workspace(cvToEdit(String(cv), messages)));
+  assert.ok(opened, "the CV opens");
+  const { choices: _choices, printable, ...form } = opened;
+  assert.equal(printable.skills.length, 201 * 50);
+  const skillOrder = printable.skills.toReversed();
+  await workspace(saveCvEdit(parseEdit({ ...form, skillOrder })));
+  const again = parseCvToEdit(await workspace(cvToEdit(String(cv), messages)));
+  assert.deepEqual(again?.printable.skills, skillOrder);
+  assert.equal(parseCvRows(await workspace(listCvRows(messages, folder)))?.length, 1);
 });
 
 void test("a summary and an order of skills the person saves stand over the changes that wait on them", async () => {

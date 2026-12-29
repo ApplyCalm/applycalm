@@ -180,6 +180,8 @@ export interface ToolTurn<T> {
   readonly words: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task">;
   /** Starts its tools, which give `keep` what the agent hands over. */
   readonly tools: (keep: (found: T) => void) => Promise<ToolServer>;
+  /** Hears that the agent gets its task now, which nothing before could still refuse or stop. */
+  readonly starts?: () => void;
 }
 
 /**
@@ -224,7 +226,7 @@ export async function turnEnd<T, E>(
  * `stop` ends the turn.
  */
 export async function toolTurn<T, E>(
-  { folder, words, tools: startTools }: ToolTurn<T>,
+  { folder, words, tools: startTools, starts }: ToolTurn<T>,
   harness: Harness<E>,
   runs: string,
   stop: AbortSignal,
@@ -239,6 +241,7 @@ export async function toolTurn<T, E>(
     // A Stop while the folder and the tools started ends the run before Codex starts.
     if (stop.aborted) return { kind: "cancelled" };
     const server = { ...tools, toolTimeoutSec: TOOL_TIMEOUT_SEC };
+    starts?.();
     return await turnEnd(harness.runTurn({ ...words, cwd, server }), stop, () =>
       found === undefined ? undefined : { found },
     );
