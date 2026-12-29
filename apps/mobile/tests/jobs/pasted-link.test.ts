@@ -28,6 +28,16 @@ void test("a text without a link gives none", () => {
     assert.equal(linkIn(text), undefined);
 });
 
+void test("a bracket that the link opened itself stays", () => {
+  for (const link of [
+    "https://jobs.example.com/roles?filter[open]",
+    "https://jobs.example.com/roles/{all}",
+    "https://jobs.example.com/roles_(open)",
+  ])
+    for (const text of [`See ${link}`, `See ${link}.`, `See (${link})`, `See [${link}]`])
+      assert.equal(linkIn(text), link, text);
+});
+
 void test("a link copied by itself keeps the sign it ends with", () => {
   for (const end of ["Engineer!", "Who?", "Inc.", "a,b,", "(remote))", "o'"]) {
     const link = `https://jobs.example.com/${end}`;

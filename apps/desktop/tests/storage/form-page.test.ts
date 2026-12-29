@@ -234,6 +234,13 @@ void test("another posting of the same employer is not the form's page", () => {
   assert.equal(sameForm(`https://${HOST}/careers`, `https://${HOST}/careers#!/job/8`), false);
 });
 
+void test("a form whose address names one part twice is the same form", () => {
+  const form = `https://${HOST}/garden-planner/apply?tag=a&tag=b`;
+  for (const same of [form, `${form}&step=2`]) assert.equal(sameForm(form, same), true, same);
+  for (const other of ["tag=a", "tag=a&tag=c", "tag=b&tag=a", "tag=a%20b"])
+    assert.equal(sameForm(form, `https://${HOST}/garden-planner/apply?${other}`), false, other);
+});
+
 void test("a form once noted as gone stays gone in a tab the agent fills, until a new one is handed over", () => {
   const ready: FeedEvent = { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at };
   const noted: FeedEvent = { kind: "formGone", at };

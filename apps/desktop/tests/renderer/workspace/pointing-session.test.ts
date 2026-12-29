@@ -104,6 +104,16 @@ void test("a pointing that ends here before the main process answered is ended t
   assert.deepEqual(heard, [], "nothing shows as begun");
 });
 
+void test("a start that fails once the pointing ended here is no trouble", async () => {
+  const main = mainSide();
+  const { heard, hears } = hearing();
+  startsPointing(main.calls, newAsk("7", "#c84200"), hears)();
+  main.answer.reject(new Error("the tab closed"));
+  await main.answer.promise.catch(() => undefined);
+  await Promise.resolve();
+  assert.deepEqual(heard, []);
+});
+
 void test("the page hears that it began, that it did not, or that it failed", async () => {
   for (const [began, told] of [
     [true, true],

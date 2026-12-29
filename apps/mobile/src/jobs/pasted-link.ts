@@ -13,13 +13,19 @@ const END = new RegExp(
 const AROUND = new RegExp(`^${UNSEEN}+|${UNSEEN}+$`, "gu");
 
 /** What closes a sentence or a quotation after a link. */
-const AFTER = /[.,;:!?'’\]}]$/;
+const AFTER = /[.,;:!?'’]$/;
+
+/** What opens each bracket. One that the link opened itself is a part of it. */
+const OPENS: Readonly<Record<string, string>> = { ")": "(", "]": "[", "}": "{" };
 
 const count = (text: string, sign: string) => text.split(sign).length - 1;
 
 /** The link without the signs at its end that belong to the text around it. */
 function trimmed(link: string): string {
-  const isAfter = AFTER.test(link) || (link.endsWith(")") && count(link, ")") > count(link, "("));
+  const last = link.slice(-1);
+  const opens = OPENS[last];
+  const isAfter =
+    AFTER.test(link) || (opens !== undefined && count(link, last) > count(link, opens));
   return isAfter ? trimmed(link.slice(0, -1)) : link;
 }
 

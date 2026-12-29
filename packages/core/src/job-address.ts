@@ -34,6 +34,12 @@ export const jobAddress = (address: string): string =>
 const PAGE_NAME =
   /^(?:p|pg|page|start|offset|from|skip)$|(?:^|[_-])page$|^page[_-]?(?:no|num|number|index)$/i;
 
+const sameValues = (one: readonly string[], other: readonly string[]) =>
+  one.length === other.length && one.every((value, at) => value === other[at]);
+
+const isNumber = ([value = "", ...more]: readonly string[]) =>
+  more.length === 0 && /^\d*$/.test(value);
+
 /**
  * Whether `address` is the list at `from` on another page: the same but for a number that sites give
  * a page by. Any other number may name a place, a company or a kind of job.
@@ -46,9 +52,8 @@ export function goesOnFrom(from: string, address: string): boolean {
   if (one.hash !== other.hash) return false;
   const names = new Set([...one.searchParams.keys(), ...other.searchParams.keys()]);
   return [...names].every((name) => {
-    const [was, now] = [one, other].map((url) => url.searchParams.getAll(name).join(" "));
-    const isPage = PAGE_NAME.test(name) && [was, now].every((value) => /^\d*$/.test(value ?? ""));
-    return was === now || isPage;
+    const [was, now] = [one.searchParams.getAll(name), other.searchParams.getAll(name)];
+    return sameValues(was, now) || (PAGE_NAME.test(name) && isNumber(was) && isNumber(now));
   });
 }
 

@@ -57,6 +57,14 @@ void test("the answer to an address sent says whether it was one, and opens it",
   assert.deepEqual(opens, { ...field, draft: { typed: "orchard", sent: "orchard" } });
 });
 
+void test("an answer to an address sent before says nothing of what is typed since", () => {
+  const field = typing(NEW_FIELD, "orchard.example");
+  const sent = { address: "orchard", moved: false };
+  assert.equal(answered(field, { ...sent, opens: false }).refused, false);
+  // The text of now was sent too, and refused before the answer to the first one came.
+  assert.equal(answered({ ...field, refused: true }, { ...sent, opens: true }).refused, true);
+});
+
 /** The tabs `ids` with the one at `shown` on show. */
 const tabsOf = (ids: readonly number[], shown = 0) => ({
   tabs: ids.map((id) => ({ id, title: "", address: "", visit: 0 })),
