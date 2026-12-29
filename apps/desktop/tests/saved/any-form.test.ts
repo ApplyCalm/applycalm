@@ -227,6 +227,7 @@ void test("boxes that each agree to something are questions of their own", () =>
 void test("a box that agrees beside one that does not is one question", () => {
   assert.deepEqual(boxes("I agree", "I do not agree").length, 1);
   assert.deepEqual(boxes("I don't consent", "I consent").length, 1);
+  assert.deepEqual(boxes("I consent", "I do not give consent").length, 1);
   assert.deepEqual(boxes("أوافق", "لا أوافق").length, 1);
   assert.deepEqual(boxes("موافق", "غير موافق").length, 1);
   assert.deepEqual(boxes("동의합니다", "동의하지 않습니다").length, 1);

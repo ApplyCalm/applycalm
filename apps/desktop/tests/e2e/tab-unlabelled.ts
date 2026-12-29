@@ -101,7 +101,7 @@ async function takenOf(on: Case, tree: string) {
 
 /** A tick on a page that asked for a socket, over which it could send with no request to hold. */
 async function talksOf(on: Case) {
-  await open(on, "beside", "&socket=live");
+  await open(on, "beside", "&live");
   const tick = await tickIn(on, await treeOf(on.reader), "Talks");
   return { tick, pressed: await inPage(on.page, "window.pressed") };
 }
@@ -121,6 +121,7 @@ export async function besideOf(on: Case) {
     wrapped: await tick("my application"),
     spoken: await tick("soon"),
     group: await tick("In a group"),
+    alike: await tick("form"),
     terms: await tick("I read the terms"),
     taken: await takenOf(on, tree),
   };

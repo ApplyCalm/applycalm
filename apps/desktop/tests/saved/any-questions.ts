@@ -46,7 +46,8 @@ const PART = /^(day|month|year)$/i;
 // One that agrees to something is no choice among others.
 const AGREES = /\b(agree|consent)\b|[أا]وافق|موافق|동의/i;
 // One that says no answers the same question as the one beside it that agrees.
-const DECLINES = /\b(not|don['’]?t)\s+(agree|consent)\b|(^|\s)(لا|غير)\s+([أا]وافق|موافق)|동의하지/i;
+const DECLINES =
+  /\b(not|don['’]?t)\s+(\w+\s+)?(agree|consent)\b|(^|\s)(لا|غير)\s+([أا]وافق|موافق)|동의하지/i;
 // A note that says what a star stands for marks no field.
 const STAR_NOTE =
   /^\s*[*✱].*(\bfields?\b|felder|campos|champs|campi|поля)|\bfields\b[^.]*[*✱][^.]*\p{L}/iu;
