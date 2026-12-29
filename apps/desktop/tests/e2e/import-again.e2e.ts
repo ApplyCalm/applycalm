@@ -45,8 +45,14 @@ async function between(
   const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE), { timeout: STEP_MS });
   try {
     db.exec(change);
-    await work();
-    db.exec(undo);
+    const errors: unknown[] = [];
+    await work().catch((error: unknown) => errors.push(error));
+    try {
+      db.exec(undo);
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length > 0) throw new AggregateError(errors, errors.map(String).join("\n"));
   } finally {
     db.close();
   }

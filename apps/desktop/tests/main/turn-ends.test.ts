@@ -109,7 +109,18 @@ function stubborn(
 }
 
 beforeEach(() => void jest.useFakeTimers());
-afterEach(() => void jest.useRealTimers());
+const servers: ToolServer[] = [];
+afterEach(async () => {
+  jest.useRealTimers();
+  await Promise.all(servers.splice(0).map((server) => server.stop()));
+});
+
+/** Tools whose stop never ends for a turn. Their real server stops once the test is over. */
+async function neverStop(): Promise<ToolServer> {
+  const server = await serveTools(Layer.empty);
+  servers.push(server);
+  return { ...server, stop: () => new Promise<void>(() => {}) };
+}
 
 test("a turn that does not answer its stop is told of after a while, and ends once the person forces it", async () => {
   const { ends, fiber, heard } = stubborn();
@@ -225,10 +236,7 @@ test("a turn that does not answer its stop ends for the person though a program 
 });
 
 test("a turn whose harness lets go only after its time ends though its tools never close", async () => {
-  const { ends, fiber, heard, letGo } = stubborn(undefined, {
-    ...(await serveTools(Layer.empty)),
-    stop: () => new Promise<void>(() => {}),
-  });
+  const { ends, fiber, heard, letGo } = stubborn(undefined, await neverStop());
   const stopped = ends.stop(fiber);
   jest.advanceTimersByTime(PATIENCE_MS);
   letGo.resolve();
@@ -246,7 +254,7 @@ test("a turn that does not answer its stop ends though its tools never close", a
     endLeft: async () => undefined,
     kill: async () => undefined,
   });
-  const tools = { ...(await serveTools(Layer.empty)), stop: () => new Promise<void>(() => {}) };
+  const tools = await neverStop();
   ends.keep(fiber, { over: new AbortController(), work, tools });
   letGo.resolve();
   const stopped = ends.stop(fiber);

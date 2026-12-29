@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { existsSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { promisify } from "node:util";
 import { createServer as createPageServer } from "vite";
 import {
   assertNoShaderData,
@@ -30,7 +32,8 @@ before(async () => {
     answer.writeHead(found ? 200 : 404, { "content-type": "text/html" });
     answer.end(found ? PAGE : "");
   });
-  await new Promise<void>((resolve) => serving.listen(0, "127.0.0.1", resolve));
+  serving.listen(0, "127.0.0.1");
+  await once(serving, "listening");
   const address = serving.address();
   if (address === null || typeof address === "string") throw new Error("The server has no port");
   server = serving;
@@ -51,7 +54,7 @@ after(async () => {
     }
   } finally {
     const serving = server;
-    if (serving !== undefined) await new Promise((resolve) => serving.close(resolve));
+    if (serving !== undefined) await promisify(serving.close.bind(serving))();
   }
 }, LIMIT);
 

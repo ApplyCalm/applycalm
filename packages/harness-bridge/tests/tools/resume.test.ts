@@ -1,10 +1,7 @@
 // ac_resume_list and ac_resume_propose over MCP, as Codex calls them, on a real workspace folder
 // (ARCHITECTURE §3.6 and §7, step 2). The server is one run's, so a proposal is that run's.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, listApplications, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { skipFit } from "@applycalm/core/fit";
@@ -16,8 +13,7 @@ import type { SqlClient } from "effect/sql";
 import { answerCard } from "../../../core/tests/site-card.ts";
 import { connect } from "../../src/mcp-client.ts";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { testFolder } from "./test-folder.ts";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -72,8 +68,7 @@ interface Run {
 
 /** A workspace with two applications, a CV, and the tool server of a run of the second one. */
 async function withRun(body: (run: Run) => Promise<void>) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "resume-"));
+  const folder = testFolder("resume");
   const other = await store(folder, addApplication(UNREAD));
   const application = await store(folder, addApplication(UNREAD));
   const role = await store(folder, addEntry(ROLE));
@@ -98,7 +93,6 @@ async function withRun(body: (run: Run) => Promise<void>) {
     await body({ server, folder, application, other, cv, role, run });
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 

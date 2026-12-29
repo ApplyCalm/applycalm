@@ -190,16 +190,16 @@ void test("the page a form led to is not asked for again in the other profile", 
   try {
     await addsProfile(page, say, WORK);
     await newWorkspace(page);
-    for (const [form, profile] of [
-      [`${SENDS}?plain#finds`, WORK],
-      [`${SENDS}?shadow#finds=shadow`, MAIN],
+    for (const [form, profile, picture] of [
+      [`${SENDS}?plain#finds`, WORK, "answer-plain-en-light.png"],
+      [`${SENDS}?shadow#finds=shadow`, MAIN, "answer-en-light.png"],
     ] as const) {
       const before = found();
       await finds(app, say, form);
       await untilTabs(page, [RESULTS]);
       await picks(page, say, profile);
       await shown(page.getByRole("alertdialog"));
-      await attachmentShot(page, join(shots, "answer-en-light.png"));
+      await attachmentShot(page, join(shots, picture));
       await changes(page, say, ["profileAnswer", "profileBefore"]);
       await untilTabs(page, [form]);
       await shown(mark(page, profile));

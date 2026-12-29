@@ -3,9 +3,7 @@
 // again asks the person, and never loops.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts window-crash
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,13 +12,13 @@ import { appearIn } from "./appear.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { pressInBox } from "./box-file.ts";
 import { crashWindow, notice, takeLog, windowAgain } from "./crash-steps.ts";
+import { runsInElectron } from "./electron-host.ts";
 import { appWith, FIT_TURN, fitCard, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 const here = dirname(fileURLToPath(import.meta.url));
-const electron: unknown = createRequire(join(here, "..", "..", "package.json"))("electron");
 const shots = join(here, "..", "..", "dist", "e2e", "window-crash");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
@@ -80,16 +78,7 @@ for (const language of ["en", "ar"] as const)
 // Chromium calls no page stuck while DevTools is on it, so this one runs outside the app, in a
 // window with no test connected to it.
 void test("a window that stops answering is ended and comes back", LIMIT, async () => {
-  if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
-  const { ELECTRON_RUN_AS_NODE: _asNode, ...env } = process.env;
-  const child = spawn(electron, [join(here, "window-hang-host.ts"), freshFolder("window-hang")], {
-    stdio: ["ignore", "ignore", "pipe"],
-    env,
-  });
-  let errors = "";
-  child.stderr.on("data", (chunk: Buffer) => (errors += chunk.toString()));
-  const code = await new Promise<number | null>((done) => child.once("exit", done));
-  assert.equal(code, 0, errors);
+  await runsInElectron("window-hang-host.ts", freshFolder("window-hang"));
 });
 
 void test(`in ar, a window that keeps crashing asks, and Quit ends the app`, LIMIT, async () => {

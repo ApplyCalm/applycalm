@@ -35,6 +35,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { atTestEnd } from "./at-test-end.ts";
 import { boxReads } from "./draft-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { JOB, linkTo, noticeOf } from "./open-link-steps.ts";
@@ -166,6 +167,8 @@ async function madeUp(language: "en" | "ar") {
     backupDb: (target) => inWorkspace(folder, backupDatabase(target)),
   });
   await inWorkspace(folder, addApplication(kept("Alder Works")));
+  // The app a restore starts goes with the test too, though the first one's close failed.
+  atTestEnd(() => endAgain(userData));
   return { userData, folder, copy };
 }
 

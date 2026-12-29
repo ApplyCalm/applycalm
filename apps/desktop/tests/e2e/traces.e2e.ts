@@ -389,7 +389,7 @@ void test("a quit sends nothing, however long a turn takes to stop", LIMIT, asyn
   try {
     const { page } = app;
     await send(page, say, forms.pageUrl("employer"));
-    await pidsOnce(folder, t.signal);
+    await pidsOnce(folder);
     const heard = received.length;
     await page.evaluate(() => window.applycalm.getProfile());
     // The next request is five seconds after this one: past the start of the quit, before its end.

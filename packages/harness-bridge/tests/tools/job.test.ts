@@ -1,10 +1,9 @@
 // ac_job_record over MCP, as Codex calls it, on a real workspace folder (ARCHITECTURE §3.6). The
 // server is one application's, so the record goes to that application and no other.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
@@ -13,8 +12,7 @@ import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import { jobHandlers, JobToolkit } from "../../src/tools/job.ts";
 import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { testFolder } from "./test-folder.ts";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -38,8 +36,7 @@ const JOB = {
 async function withServer(
   body: (server: ToolServer, folder: string, id: number, run: number) => Promise<void>,
 ) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "job-"));
+  const folder = testFolder("job");
   await store(folder, addApplication(UNREAD));
   const id = await store(folder, addApplication(UNREAD));
   const run = await store(folder, startRun(id, "codex"));
@@ -48,7 +45,6 @@ async function withServer(
     await body(server, folder, id, run);
   } finally {
     await server.stop();
-    rmSync(folder, { recursive: true, force: true });
   }
 }
 

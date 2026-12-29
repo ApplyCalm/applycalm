@@ -309,7 +309,7 @@ void test(
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
     } finally {
-      // Closing fails the test when the app is still running 10 seconds after it was told to quit.
+      // Closing fails the test when the app does not quit.
       await app.close();
     }
   },

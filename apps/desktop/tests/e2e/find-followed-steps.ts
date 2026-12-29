@@ -10,6 +10,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { startedSites } from "../forms/server.ts";
+import { atTestEnd } from "./at-test-end.ts";
 import { type Language, SITE } from "./find-jobs-steps.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -106,6 +107,11 @@ export async function standIn(language: Language) {
         .writeHead(200, { "content-type": "text/html" })
         .end(path === "/board" ? boardOf(language, origin) : "<h1>A job</h1>");
   });
+  const close = () => {
+    server.closeAllConnections();
+    server.close();
+  };
+  atTestEnd(close);
   const origin = await new Promise<string>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
@@ -122,10 +128,7 @@ export async function standIn(language: Language) {
     board: `${board}/board`,
     /** Every public list asked for so far. */
     lists,
-    close: () => {
-      server.closeAllConnections();
-      server.close();
-    },
+    close,
   };
 }
 

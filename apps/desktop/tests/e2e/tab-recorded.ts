@@ -12,6 +12,7 @@ import {
   colourOf,
   inFrames,
   opens,
+  plainTurn,
   readerWith,
   settles,
   turnIn,
@@ -185,7 +186,7 @@ async function sent(tab: Tab) {
   const { page, reader, run } = tab;
   const over = new AbortController();
   const seen = watchedColours();
-  const { plain } = turnIn(tab);
+  const plain = plainTurn(tab, over.signal);
   const [folder, application] = [dirname(run.result), 71];
   let unsent = true;
   const files = join(folder, "attachments", String(application));

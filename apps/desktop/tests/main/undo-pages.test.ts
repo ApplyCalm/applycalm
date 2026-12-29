@@ -367,7 +367,8 @@ void test("the page of a site card opened after the archive has a minute from it
   assert.deepEqual(closed, [OPENED]);
 });
 
-void test("the page of a site card that stayed as the tabs went to another application closes once nothing holds it", () => {
+void test("the page of a site card that stayed as the tabs went to another application closes once nothing holds it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const { phone, closed, goes, passes, ...now } = browser();
   phone.holds = OPENED;
   tabOwners.leaveOwner(1);

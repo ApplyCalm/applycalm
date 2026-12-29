@@ -99,21 +99,30 @@ export async function settles({ page, reader }: Tab): Promise<void> {
   await new Promise<void>((done) => setImmediate(done));
 }
 
+/** A turn of the agent's in the tab, of which nothing is recorded. */
+export function plainTurn(
+  { page, reader, run }: Tab,
+  ended: AbortSignal,
+  snapshot: TabRun["snapshot"] = () => reader.snapshot(),
+): TabRun {
+  const scope = { folder: dirname(run.result), confirmedSites: [run.page], ended };
+  return {
+    handsOver: false,
+    snapshot,
+    act: (action) => actTab(reader, scope, action),
+    navigate: (target) => navigateTab(page, reader, run.page, target),
+  };
+}
+
 /** A turn of the agent's in the tab, and what its recording kept. */
 export function turnIn(tab: Tab, own: Own = {}) {
-  const { page, reader, run } = tab;
+  const { page, reader } = tab;
   const over = new AbortController();
   const kept: string[] = [];
   const failures: string[] = [];
   const state: { on: number | undefined } = { on: 0 };
   const seen = watchedColours(own.pictures);
-  const scope = { folder: dirname(run.result), confirmedSites: [run.page], ended: over.signal };
-  const plain: TabRun = {
-    handsOver: false,
-    snapshot: own.snapshot ?? (() => reader.snapshot()),
-    act: (action) => actTab(reader, scope, action),
-    navigate: (target) => navigateTab(page, reader, run.page, target),
-  };
+  const plain = plainTurn(tab, over.signal, own.snapshot);
   const browser = recorded(plain, {
     page,
     reader: own.reader ?? reader,
@@ -139,7 +148,6 @@ export function turnIn(tab: Tab, own: Own = {}) {
     if (!kept.includes(colour)) await readUntil(colour);
   };
   return {
-    plain,
     state,
     over,
     readUntil,
