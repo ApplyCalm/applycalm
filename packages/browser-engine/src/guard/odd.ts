@@ -196,27 +196,30 @@ function inOneScript(field: OddWords): OddWords {
   };
 }
 
-/**
- * Whether `placeholder` is the one name `field` has: it says what the name says, but for the plain
- * spaces the read runs together, and no words beside the box ask for anything but a name.
- */
-const isItsName = ({ name, beside }: OddWords, placeholder: string): boolean =>
-  placeholder.replaceAll(/\s+/g, " ").trim() === name &&
-  (beside === undefined || asksAName(withCyrillicI(beside)));
+/** Whether `placeholder` says what `name` does, but for the plain spaces the read runs together. */
+const saysTheSame = (placeholder: string | undefined, name: string): boolean =>
+  placeholder !== undefined &&
+  withCyrillicI(placeholder).replaceAll(/\s+/g, " ").trim() === withCyrillicI(name);
+
+/** Whether the words around a box may ask for a name: those beside it do, and no group asks for a number or a date. */
+const mayAskAName = ({ beside, groups = [] }: OddWords): boolean =>
+  (beside === undefined || asksAName(withCyrillicI(beside))) &&
+  groups.every((group) => !isShortName(group) || asksAName(group));
 
 /**
  * `field` as the guard reads its words: a text box for a name as it is on an ID asks for the name
- * alone, unless a group around it or the words beside it name a document. So does its placeholder
- * when that is its one name.
+ * alone, unless a group around it or the words beside it name a document. One that its placeholder
+ * names does so only where the words around it may ask for a name.
  */
 export function lessTheId<Field extends OddWords>(field: Field): Field {
   const { name, role, tag = "input", type = "text", groups = [], placeholder, beside = "" } = field;
   const isTextBox = role === "textbox" && /^(?:input|textarea)$/i.test(tag) && /^text$/i.test(type);
   if (!isTextBox || [...groups, beside].some(namesADocument)) return field;
+  const inside = saysTheSame(placeholder, name);
+  if (inside && !mayAskAName(field)) return field;
   const asked = nameAsOn(withCyrillicI(name));
   if (asked === undefined) return field;
-  const isOnlyName = placeholder !== undefined && isItsName(field, placeholder);
-  return { ...field, name: asked, ...(isOnlyName ? { placeholder: asked } : {}) };
+  return { ...field, name: asked, ...(inside ? { placeholder: asked } : {}) };
 }
 
 /**
