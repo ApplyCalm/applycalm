@@ -3,7 +3,10 @@ import { Button } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { AppWindow, Bookmark, Check, CircleAlert, type LucideIcon, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { ANSWER_MAX } from "../../shared/job.ts";
+import { count as counted } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { useLocale } from "../i18n.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { useAside } from "./aside.ts";
 import { useName, useNames } from "./form-names.ts";
@@ -55,11 +58,13 @@ export interface FormsSaidProps {
 /** Sends the answer on show to the one form that has none, or says what it needs first. */
 function TryAgain({ form, forms, shared }: FormsSaidProps & { readonly form: FormCame }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const not = useNotAgain(form.ask);
   const trying = shared.retrying === askKey(form.ask);
   const why = {
     empty: t("turn.said.form.writeFirst"),
     files: t("turn.said.form.withFiles"),
+    long: t("turn.together.tooLong", { max: counted(ANSWER_MAX, locale) }),
   };
   return (
     <Button

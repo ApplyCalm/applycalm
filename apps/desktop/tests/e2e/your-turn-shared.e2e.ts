@@ -265,6 +265,8 @@ async function answersTogether(way: Way, maps: number) {
 /** What is about one job is asked by its own form alone, and was never part of the answer. */
 async function keepsOwn({ page, ids }: Way) {
   await until("the question of its own job", async () => {
+    // Between two questions neither stands there, and a press then walks past the next one.
+    await rested(page);
     const own = turnPage(page).getByText(QUESTIONS[QUARRY.company] ?? "", { exact: true });
     if ((await own.count()) === 1) return true;
     await turnPage(page).locator("[data-part=place] button").last().click();

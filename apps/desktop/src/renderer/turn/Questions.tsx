@@ -1,6 +1,6 @@
 // The questions of Your turn: each that several forms ask once, for all of them, and then the own
 // questions of each application. The one in hand stays until it waits no more.
-import { Button } from "@applycalm/ui";
+import { Button, FieldSet } from "@applycalm/ui";
 import { MessagesSquare } from "lucide-react";
 import {
   type ReactNode,
@@ -25,9 +25,11 @@ import {
   type PersonSet,
   type QuestionStep,
   sameHand,
+  staleOf,
   stepFor,
   stepsOf,
   togetherId,
+  withoutStale,
 } from "./question-steps.ts";
 import { bringUp } from "./next-card.ts";
 import { sharedDrafts, usePersonSet, useWithFiles } from "./shared-drafts.ts";
@@ -199,50 +201,73 @@ function useOpen(
   return { questions, applications, isOver };
 }
 
+const NONE: ReturnType<typeof staleOf> = new Set();
+
+/** What had ended when the page opened, found once the questions are known, as a read can fail. */
+function useStale(read: () => typeof NONE, known: boolean): typeof NONE {
+  const [stale, setStale] = useState<typeof NONE>();
+  if (stale !== undefined || !known) return stale ?? NONE;
+  const now = read();
+  setStale(now);
+  return now;
+}
+
 function Steps({ rows, all, again, asked, ask, shared, waiting, ...rest }: StepsProps) {
   const { t } = useTranslation();
-  const set = usePersonSet();
+  const begun = usePersonSet();
   const part = useRef<HTMLDivElement>(null);
-  const { questions, applications, isOver } = useOpen({ rows, all, shared }, set);
+  const { questions, applications, isOver } = useOpen({ rows, all, shared }, begun);
   const { round, sending } = shared;
+  const retrying = shared.retrying !== undefined;
+  // What ended while the page was closed is no card in hand, so its words go to no new form.
+  const stale = useStale(() => staleOf(begun, isOver), !all.failed && sending === undefined);
+  const set = withoutStale(begun, stale);
   const hand = useHand({ applications, questions, set, asked, ask, round });
   const { steps, now, move } = hand;
   useLayoutEffect(() => {
     if (all.failed || sending !== undefined) return;
     const along = steps.flatMap((step) => (step.kind === "together" ? step.to.map(askKey) : []));
-    const held = now?.step.kind === "together" ? now.step.same : "";
+    const same = now?.step.kind === "together" ? now.step.same : "";
+    const held = begun.begunFor.has(same) && !set.begunFor.has(same) ? "" : same;
     sharedDrafts.settle(isOver, new Set(along), held);
   });
   useNextCard(part, { id: now?.step.id, round, steps });
-  if (now === undefined) return null;
+  const failed = all.failed ? <ReadFailed words={t("turn.together.unread")} again={again} /> : null;
+  if (now === undefined) return failed;
   const { step } = now;
+  // A stale draft stands in the field until the effect above drops it, and the card is new then. It
+  // is new after an answer too, as the field would show the words that went out.
+  const drops = (same: string) => begun.begunFor.has(same) !== set.begunFor.has(same);
   const row = rows.find(({ id }) => id === step.id);
   return (
     <div ref={part} className="flex flex-col gap-4">
-      {all.failed ? <ReadFailed words={t("turn.together.unread")} again={again} /> : null}
+      {failed}
       {steps.length === 1 ? null : (
         <Place
           cards
           at={now.hand.at}
           total={steps.length}
-          off={sending !== undefined}
+          off={sending !== undefined || retrying}
           onMove={move}
         />
       )}
       {step.kind === "together" ? (
         <SharedQuestion
-          key={step.id}
+          key={`${step.id} ${String(round)} ${String(drops(step.same))}`}
           step={step}
           rows={rows}
           seen={now.hand.showed ?? new Set()}
           done={sending?.done}
-          retrying={shared.retrying !== undefined}
+          retrying={retrying}
           send={(text, save) =>
             shared.send(step.same, step.to, { text, save }, { waiting, asked: questions })
           }
         />
       ) : row === undefined ? null : (
-        <Own key={step.id} {...{ row, step, questions }} onTogether={hand.together} {...rest} />
+        // What the person changes while an answer goes again would go with that one, unsent.
+        <FieldSet key={step.id} off={retrying}>
+          <Own {...{ row, step, questions }} onTogether={hand.together} {...rest} />
+        </FieldSet>
       )}
     </div>
   );

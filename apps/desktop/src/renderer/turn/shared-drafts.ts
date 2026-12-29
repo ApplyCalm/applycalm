@@ -4,10 +4,11 @@
 // a form. What gives way to others on the shared card stays in its list, so nothing typed is lost.
 import { useSyncExternalStore } from "react";
 import type { AskedQuestion } from "../../shared/asked-questions.ts";
+import { ANSWER_MAX } from "../../shared/job.ts";
 import { answers } from "../workspace/answer-draft.ts";
 import { boxes } from "../workspace/box-draft.ts";
 import { keptStore, useKept } from "../workspace/kept.ts";
-import { askKey, type FormWords, goesAlong, type PersonSet } from "./question-steps.ts";
+import { askKey, draftsFor, type FormWords, goesAlong, type PersonSet } from "./question-steps.ts";
 import type { SharedAnswer } from "./use-shared-answers.ts";
 
 /** One answer for several forms that the person began. */
@@ -42,7 +43,9 @@ export function ownWords(ask: AskedQuestion): string | undefined {
   return text === undefined || text.trim() === ask.draft.trim() ? undefined : text;
 }
 
-const hasOwn = (ask: AskedQuestion): boolean => ownWords(ask) !== undefined;
+/** Whether they changed its words there, or chose to save them, which no other card may undo. */
+const hasOwn = (ask: AskedQuestion): boolean =>
+  ownWords(ask) !== undefined || answers.get(askKey(ask))?.save === true;
 
 /** Whether files go with the answer on its own card, which takes no other form's answer. */
 export const hasFiles = ({ application, number }: AskedQuestion): boolean =>
@@ -112,14 +115,15 @@ export const onShared = (same: string, agreed: string): SharedAnswer => ({
   save: draftOf(same)?.save ?? false,
 });
 
-/** What is on show for the form of `ask` now: the shared answer it goes along with, or its own card. */
-export function shownFor(ask: AskedQuestion): SharedAnswer {
+/** Whether the form of `ask` goes along with a shared answer that was begun. */
+export function goesShared(ask: AskedQuestion): boolean {
   const { ticks, drafts } = shared.get(ALL);
-  const { same = "" } = ask;
-  return drafts.has(same) && goesAlong(ask, setOf(ticks, drafts))
-    ? onShared(same, ask.draft)
-    : onOwn(ask);
+  return drafts.has(ask.same ?? "") && goesAlong(ask, setOf(ticks, drafts));
 }
+
+/** What is on show for the form of `ask` now: the shared answer it goes along with, or its own card. */
+export const shownFor = (ask: AskedQuestion): SharedAnswer =>
+  goesShared(ask) ? onShared(ask.same ?? "", ask.draft) : onOwn(ask);
 
 export const sharedDrafts = {
   tick: (ask: AskedQuestion, on: boolean) => {
@@ -163,13 +167,18 @@ export const sharedDrafts = {
   /** Asks all of `asks` once again, from what stands on the own card of `from`. */
   together: (from: AskedQuestion, asks: readonly AskedQuestion[]) => {
     const keys = asks.map(askKey);
+    const { agreed } = draftsFor({ asks, to: asks.filter(goesShared) }, wordsOf);
+    const before = onShared(from.same ?? "", agreed);
     change((now) => ticked(now, keys, true));
     if (from.same === undefined) return;
     const { text } = onOwn(from);
     const by = ownWords(from) === undefined ? askKey(from) : undefined;
+    const { save } = answers.get(askKey(from)) ?? {};
+    const [brings, stood] = [text.trim(), before.text.trim()];
     draftBy(from.same, new Set(keys), (draft) => ({
-      ...(text.trim() === "" ? {} : { ...inPlace(draft, text), from: by }),
-      save: answers.get(askKey(from))?.save ?? draft.save,
+      // An empty card takes no words away, and its Save is not of the words that stood there.
+      ...(brings === "" ? {} : { ...inPlace(draft, text), from: by }),
+      ...(brings === "" && stood !== "" ? {} : { save: save ?? (before.save && brings === stood) }),
       seen: new Set([...draft.seen, ...keys]),
     }));
   },
@@ -189,10 +198,13 @@ export const sharedDrafts = {
   },
 };
 
-/** Why the answer on show for the form of `ask` can't go again: no words, or files beside them. */
-export type NotAgain = "empty" | "files" | undefined;
-export const notAgain = (ask: AskedQuestion): NotAgain =>
-  hasFiles(ask) ? "files" : shownFor(ask).text.trim() === "" ? "empty" : undefined;
+/** Why the answer on show for the form of `ask` can't go again: files beside it, no words or too many. */
+export type NotAgain = "empty" | "files" | "long" | undefined;
+export function notAgain(ask: AskedQuestion): NotAgain {
+  if (hasFiles(ask)) return "files";
+  const { length } = shownFor(ask).text.trim();
+  return length === 0 ? "empty" : length > ANSWER_MAX ? "long" : undefined;
+}
 
 const hears = (heard: () => void) => {
   const stops = [shared, answers, boxes].map((store) => store.subscribe(heard));

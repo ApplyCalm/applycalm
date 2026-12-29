@@ -24,6 +24,22 @@ export interface PersonSet {
   readonly begun: (ask: AskedQuestion) => boolean;
 }
 
+/** The forms of each shared answer that waits for none of them, as they had theirs elsewhere. */
+export const staleOf = (
+  { begunFor }: Pick<PersonSet, "begunFor">,
+  isOver: (key: string) => boolean,
+): ReadonlySet<ReadonlySet<string>> =>
+  new Set([...begunFor.values()].filter((seen) => [...seen].every(isOver)));
+
+/** `set` without those answers. One begun since for the same question has forms of its own. */
+export const withoutStale = (
+  set: PersonSet,
+  stale: ReadonlySet<ReadonlySet<string>>,
+): PersonSet => ({
+  ...set,
+  begunFor: new Map([...set.begunFor].filter(([, seen]) => !stale.has(seen))),
+});
+
 /** One answer for several forms. `asks` are all that ask it, and `to` those it goes to. */
 export interface TogetherStep {
   readonly kind: "together";

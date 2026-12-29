@@ -187,7 +187,8 @@ function AnswerForm(props: SharedQuestionProps & { readonly prompt: string }) {
   const form = useRef<HTMLFormElement>(null);
   const { text, save, mine, options, chosen, differ, field, inUse, pick, write, onSave, original } =
     useAnswer(props);
-  const sending = done !== undefined;
+  // Also while a form's answer goes again, as words typed meanwhile would go with it unsent.
+  const sending = done !== undefined || retrying;
   const free = options.length === 0;
   // A pick changes this part, so it stands under all that is picked, and nothing moves under a press.
   const start = (

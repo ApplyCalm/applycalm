@@ -48,7 +48,7 @@ export function SharedFoot({ many, text, save, done, retrying, onSave }: SharedF
       <CheckboxField
         label={t("question.save")}
         checked={save}
-        disabled={sending}
+        disabled={sending || retrying}
         onCheckedChange={onSave}
       />
       <Button

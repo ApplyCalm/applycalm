@@ -13,6 +13,7 @@ import {
 import { answers } from "../../../src/renderer/workspace/answer-draft.ts";
 import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
 import type { AskedQuestion } from "../../../src/shared/asked-questions.ts";
+import { ANSWER_MAX } from "../../../src/shared/job.ts";
 
 const ask = (application: string, draft = ""): AskedQuestion => ({
   application,
@@ -123,6 +124,47 @@ void test("one brought from a card with the agent's draft, or with Save alone, h
   forget();
 });
 
+void test("other words brought to the shared card are saved only as their own card says", () => {
+  sharedDrafts.write(NOTICE, SEEN, "Six weeks", "field");
+  sharedDrafts.save(NOTICE, SEEN, true);
+  sharedDrafts.together(ask("9"), [ask("9"), ask("8")]);
+  assert.equal(draftOf(NOTICE)?.save, true, "an empty card changes nothing");
+  sharedDrafts.together(ask("9", "Six weeks"), [ask("9", "Six weeks"), ask("8")]);
+  assert.equal(draftOf(NOTICE)?.save, true, "nor do the same words");
+  sharedDrafts.together(ask("9", "One month"), [ask("9", "One month"), ask("8")]);
+  assert.deepEqual([draftOf(NOTICE)?.text, draftOf(NOTICE)?.save], ["One month", false]);
+  forget();
+});
+
+void test("an empty card with Save on asks to save no words of the shared one", () => {
+  answers.change("9/1", () => ({ text: "", save: true }));
+  sharedDrafts.write(NOTICE, SEEN, "Six weeks", "field");
+  sharedDrafts.together(ask("9"), [ask("9"), ask("8")]);
+  assert.deepEqual([draftOf(NOTICE)?.text, draftOf(NOTICE)?.save], ["Six weeks", false]);
+  forget();
+});
+
+void test("Save stays on for the draft its forms agree on, and for a card that waits for words", () => {
+  const all = ["7", "8", "9"].map((id) => ask(id, "Six weeks"));
+  sharedDrafts.save(NOTICE, new Set(["7/1", "8/1", "9/1"]), true);
+  const last = ask("9", "Six weeks");
+  sharedDrafts.tick(last, false);
+  sharedDrafts.together(last, all);
+  assert.deepEqual([draftOf(NOTICE)?.text, draftOf(NOTICE)?.save], ["Six weeks", true]);
+  forget();
+  answers.change("9/1", () => ({ text: "", save: true }));
+  sharedDrafts.together(ask("9"), [ask("9"), ask("8")]);
+  assert.equal(draftOf(NOTICE)?.save, true, "no words stand there yet");
+  forget();
+});
+
+void test("a form whose own card says to save its answer goes with no others by itself", () => {
+  answers.change("7/1", () => ({ text: "One month", save: true }));
+  sharedDrafts.save(NOTICE, SEEN, false);
+  assert.deepEqual(shownFor(ask("7", "One month")), { text: "One month", save: true });
+  forget();
+});
+
 void test("what is on show for a form is the shared answer, or that of its own card", () => {
   const one = ask("7", "One month");
   assert.deepEqual(shownFor(one), { text: "One month", save: false });
@@ -190,5 +232,9 @@ void test("an empty card has nothing to send again, and one with files sends the
   writes("7", "  ");
   assert.equal(notAgain(ask("7")), "empty");
   assert.equal(notAgain(ask("6")), "files");
+  writes("7", `${"a".repeat(ANSWER_MAX)} `);
+  assert.equal(notAgain(ask("7")), undefined);
+  writes("7", "a".repeat(ANSWER_MAX + 1));
+  assert.equal(notAgain(ask("7")), "long");
   forget();
 });
