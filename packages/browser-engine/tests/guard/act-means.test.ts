@@ -77,9 +77,16 @@ void test("a name as on an ID is filled once the agent says what it asks, and no
     field(name),
     field(name, { placeholder: name }),
     field(name, { placeholder: name, beside: "Nama Lengkap" }),
+    // A Latin "I" in a Cyrillic word.
+    field("ПIБ (as on ID card)", { placeholder: "ПIБ (as on ID card)" }),
   ];
   for (const box of boxes) {
-    for (const means of ["full name", "full name as on ID card"])
+    for (const means of [
+      "full name",
+      "full name as on ID card",
+      "full name as on photo ID",
+      "full name as on passport",
+    ])
       assert.equal(verdictOf(typed(means), box), "allow", means);
     for (const means of ["ID card number", "address as on ID card", "date of birth"])
       assert.equal(verdictOf(typed(means), box), "refuse:sensitive_field", means);
@@ -89,10 +96,20 @@ void test("a name as on an ID is filled once the agent says what it asks, and no
     field(name, { placeholder: name, groups: ["Paspor"] }),
     field("Alamat Sesuai KTP", { placeholder: "Alamat Sesuai KTP" }),
     field(name, { role: "combobox", tag: "select" }),
+    field(name, { placeholder: name, beside: "Nomor" }),
   ];
   for (const box of theirs)
     for (const means of ["full name", "full name as on ID card"])
       assert.equal(verdictOf(typed(means), box), "refuse:sensitive_field", means);
+});
+
+void test("a name as on an ID that the agent sees in a number's box leaves it the person's", () => {
+  for (const name of ["Number", "Nomor", "Document number"])
+    assert.equal(
+      verdictOf(typed("full name as on ID card"), field(name)),
+      "refuse:sensitive_field",
+      name,
+    );
 });
 
 void test("a choice, a tick and a moving key wait for the field's meaning as typing does", () => {

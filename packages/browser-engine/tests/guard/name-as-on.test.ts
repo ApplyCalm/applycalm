@@ -180,12 +180,19 @@ void test("the rule is for a text box alone, with no other private words around 
   // Some forms name such a box by its placeholder alone, which is then its name too.
   assert.equal(isPersonsField(box(name, { placeholder: name })), false);
   assert.equal(isPersonsField(box(name, { placeholder: `${name} *` })), true);
+  assert.equal(isPersonsField(box(name, { placeholder: " Nama  Sesuai KTP " })), false);
+  const inside = "Full name (as on ID card)";
+  for (const beside of ["Number", "Document number", "Date", "Issue date"])
+    assert.equal(isPersonsField(box(inside, { placeholder: inside, beside })), true, beside);
   // A label beside it that the page doesn't tie to the box names it too.
   for (const [beside, isTheirs] of [
     ["Nama Lengkap", false],
     ["Tanggal Lahir", true],
     ["Nomor KTP", true],
     ["Paspor", true],
+    ["Nomor", true],
+    ["Nomor Dokumen", true],
+    ["Reference", true],
     [name, true],
   ] as const) {
     assert.equal(isPersonsField(box(name, { placeholder: name, beside })), isTheirs, beside);

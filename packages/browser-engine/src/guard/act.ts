@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { holdsBankNumber } from "./bank-number.ts";
 import { alsoSends, onlyTakesFile } from "./files.ts";
 import { needsMeaning } from "./meaning.ts";
-import { nameAsOn } from "./name-as-on.ts";
+import { nameOnId } from "./name-as-on.ts";
 import { holdsOdd, isPersonsField, lessTheId, oddOnAButton, oddOnAnAnswer } from "./odd.ts";
 import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
@@ -397,13 +397,18 @@ export function onlyTheirs(element: Element): boolean {
 
 /**
  * Whether `means`, what the agent says `field` asks, names a field only the person fills. It is read
- * as the field's own name and as its question, so it can only add a refusal. One that asks for a
- * name as on an ID asks for the name alone, as the field's own words do.
+ * as the field's own name and as its question, so it can only add a refusal. Where the field's own
+ * words ask for a name as on an ID, `means` may say so too, and asks for the name alone as well.
  */
-const meansTheirs = (field: Element, means: string | undefined): boolean =>
-  means !== undefined &&
-  (onlyTheirs({ ...lessTheId(field), name: means }) ||
-    onlyTheirs({ ...field, groups: [...(field.groups ?? []), nameAsOn(means) ?? means] }));
+function meansTheirs(field: Element, means: string | undefined): boolean {
+  if (means === undefined) return false;
+  const read = lessTheId(field);
+  const question = (read === field ? undefined : nameOnId(means)) ?? means;
+  return (
+    onlyTheirs({ ...read, name: means }) ||
+    onlyTheirs({ ...field, groups: [...(field.groups ?? []), question] })
+  );
+}
 
 /** The words `act` puts in a field, or nothing when it puts in none. A tick gives its choice's name. */
 function wordsPut(act: Act, { name }: Element): string {

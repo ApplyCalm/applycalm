@@ -7,7 +7,7 @@
 
 import { withCyrillicI } from "./cyrillic-i.ts";
 import { holdsOnly, mixesPlainly } from "./mixed-words.ts";
-import { nameAsOn } from "./name-as-on.ts";
+import { asksAName, nameAsOn } from "./name-as-on.ts";
 import { mayName } from "./private-words.ts";
 import { JOINED, MOST_JOINERS } from "./readings.ts";
 import { type FieldWords, isSensitive, isShortName, namesADocument } from "./sensitive.ts";
@@ -197,16 +197,26 @@ function inOneScript(field: OddWords): OddWords {
 }
 
 /**
+ * Whether `placeholder` is the one name `field` has: it says what the name says, but for the plain
+ * spaces the read runs together, and no words beside the box ask for anything but a name.
+ */
+const isItsName = ({ name, beside }: OddWords, placeholder: string): boolean =>
+  placeholder.replaceAll(/\s+/g, " ").trim() === name &&
+  (beside === undefined || asksAName(withCyrillicI(beside)));
+
+/**
  * `field` as the guard reads its words: a text box for a name as it is on an ID asks for the name
  * alone, unless a group around it or the words beside it name a document. So does its placeholder
- * when it says the same.
+ * when that is its one name.
  */
 export function lessTheId<Field extends OddWords>(field: Field): Field {
   const { name, role, tag = "input", type = "text", groups = [], placeholder, beside = "" } = field;
   const isTextBox = role === "textbox" && /^(?:input|textarea)$/i.test(tag) && /^text$/i.test(type);
-  const asked = isTextBox && ![...groups, beside].some(namesADocument) ? nameAsOn(name) : undefined;
+  if (!isTextBox || [...groups, beside].some(namesADocument)) return field;
+  const asked = nameAsOn(withCyrillicI(name));
   if (asked === undefined) return field;
-  return { ...field, name: asked, ...(placeholder === name ? { placeholder: asked } : {}) };
+  const isOnlyName = placeholder !== undefined && isItsName(field, placeholder);
+  return { ...field, name: asked, ...(isOnlyName ? { placeholder: asked } : {}) };
 }
 
 /**
