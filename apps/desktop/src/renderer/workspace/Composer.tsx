@@ -33,6 +33,7 @@ import {
 import { useDraftKey, useKept } from "./kept.ts";
 import { CommandMenu } from "./CommandMenu.tsx";
 import { DraftMentions } from "./MentionChips.tsx";
+import { type MenuInFoot, OpenedByBoxContext, useMenuInFoot } from "./menu-ask.ts";
 import { AskedModelNote, ModelMenu } from "./ModelMenu.tsx";
 import { type AttachmentBlock, pastRoom } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
@@ -94,7 +95,7 @@ interface ComposerProps {
   readonly mentioning?: string | undefined;
   /** The messages the person sent here, which Up in the empty box brings back (use-recall.ts). */
   readonly sent?: RecallOf["sent"];
-  /** Controls of the box's foot before its button, such as the agent picker. */
+  /** Controls of the box's foot before its button: the agent menu, which /model opens, and others. */
   readonly tools?: ReactNode;
 }
 
@@ -313,12 +314,24 @@ function useBoxWords(props: ComposerProps, { draftKey, asks, box, takes }: BoxSt
 }
 
 /** The controls beside the paperclip, which go by the room this gives them. */
-function Tools({ children }: { readonly children: ReactNode }) {
+function Tools({ menu, children }: { readonly menu: MenuInFoot; readonly children: ReactNode }) {
   return (
-    <div className="@container/tools flex min-w-0 flex-1 justify-end rtl:justify-start">
-      {children}
-    </div>
+    <OpenedByBoxContext value={menu.take}>
+      <div className="@container/tools flex min-w-0 flex-1 justify-end rtl:justify-start">
+        {children}
+      </div>
+    </OpenedByBoxContext>
   );
+}
+
+type MenusOf = Omit<Parameters<typeof useBoxMenus>[0], "commands">;
+
+/** The menus the box's words open, and the agent menu in its foot, which /model opens. */
+function useMenus({ tools, editing, clearing, aside }: ComposerProps, box: MenusOf) {
+  const agentMenu = useMenuInFoot();
+  // No command opens over a change of a queued message's words.
+  const openModels = tools && !editing ? () => agentMenu.open(box.field.current) : undefined;
+  return { agentMenu, menus: useBoxMenus({ ...box, commands: { openModels, clearing, aside } }) };
 }
 
 interface BoxState {
@@ -342,7 +355,7 @@ export function Composer(props: ComposerProps) {
   const steers = props.takesWords === true && !attached && namesOf(box) === 0;
   const way = useWay({ steers, working, text, asks, goOn: props.goOn }, files.onKeyDown);
   const { ready, ...shows } = { ...sendingOf(props, { box, draft }), ...way.button };
-  const menus = useBoxMenus({ ...props, box, change, field, draftKey: key });
+  const { agentMenu, menus } = useMenus(props, { ...props, box, change, field, draftKey: key });
   const sendNow = () => {
     // A command is no message, so what holds a message back does not hold it.
     if (menus.commands.takesSend()) field.current?.focus();
@@ -379,7 +392,7 @@ export function Composer(props: ComposerProps) {
           />
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing, asks }}>
             {takes ? <AttachButton {...files.chooser} /> : null}
-            <Tools>{tools}</Tools>
+            <Tools menu={agentMenu}>{tools}</Tools>
           </ComposerButtons>
         </form>
       </div>

@@ -1,7 +1,7 @@
 // The state of the message box's "@" menu, one list with one search, as T3 Code's: the other
 // applications, the profile's entries and the agent menu's models, and the pick of one.
 import { type Mention, MENTIONS_MOST } from "@applycalm/core/mentions";
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect } from "react";
 import type { Agent } from "../../shared/job.ts";
 import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import type { Ask } from "./ask-send.ts";
@@ -10,7 +10,7 @@ import { mentionKey, mentionName, mentionsLeft, withMention } from "./mention-dr
 import { type AskedModel, askable, modelName, named, withoutMention } from "./model-mention.ts";
 import { type ModelProps, useModelBrowser } from "./picker-models.ts";
 import { starredGroups } from "./starred-models.ts";
-import { type MenuField, useComposerMenu } from "./use-composer-menu.ts";
+import { type MenuField, useCaretBack, useComposerMenu } from "./use-composer-menu.ts";
 import { useOfferedMentions } from "./use-offered-mentions.ts";
 
 /** What a box needs for the person to ask a helper on a model they name. */
@@ -75,13 +75,7 @@ export function useModelMenu({ box, change, asking, mentioning, field }: Box, pl
   const asks = asking !== undefined && box.mentions.length === 0;
   const models = asks ? askable(searchGroups, starredGroups(searchGroups, favorites)) : [];
   const reading = asks && (cliReading || searchStatus === "loading");
-  // A field whose words the page changes gets the caret at its end, so it is put back.
-  const caret = useRef<number>(undefined);
-  useLayoutEffect(() => {
-    if (caret.current === undefined) return;
-    field.current?.setSelectionRange(caret.current, caret.current);
-    caret.current = undefined;
-  });
+  const caretBack = useCaretBack(field);
   const menu = useComposerMenu({
     list: "composer-models",
     at,
@@ -94,7 +88,7 @@ export function useModelMenu({ box, change, asking, mentioning, field }: Box, pl
     holds: true,
     onPick: (option, word) => {
       const left = withoutMention(text, word);
-      caret.current = left.caret;
+      caretBack(left.caret);
       place.setCaret(left.caret);
       change((now) => {
         const next = { ...now, text: left.text, unsent: false };

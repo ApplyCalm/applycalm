@@ -38,6 +38,15 @@ void test(`in ar, a job is not sent to an AI the page does not name`, LIMIT, asy
       await appearIn(page, appearance);
       await page.screenshot({ path: join(shots, `ar-${appearance}.png`) });
     }
+    // A look at the agent menu sends nothing, so the box still says why.
+    await box.press("End");
+    await box.pressSequentially(" /model");
+    await box.press("Enter");
+    const menu = page.locator("[data-part=agent-popup]");
+    await shown(menu);
+    await page.keyboard.press("Escape");
+    await shown(menu, { state: "detached" });
+    await shown(page.getByText(say("composer.agentChanged")));
   } finally {
     await app.close();
   }

@@ -78,6 +78,8 @@ async function beforeSite(page: Page, say: Say, at: string): Promise<void> {
   await shown(command(page, say, "/clear"));
   await shown(command(page, say, "/side"));
   await picture(page, `${at}-menu`);
+  // It stands after /model and /clear.
+  await box(page).press("ArrowDown");
   await box(page).press("ArrowDown");
   await box(page).press("Enter");
   await shown(side(page).getByText(say("side.about")));
