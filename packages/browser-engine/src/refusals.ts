@@ -24,6 +24,7 @@ export type YesRefusal = "waits_for_yes" | "not_allowed" | "no_yes_came" | "chan
  * `answer_not_kept`: a button or an option was pressed, and the page does not show it as the answer.
  * `focus_taken`: the page moved the focus on from the element, as a notice does until it is answered.
  * `read_only`: the box takes no typing, also once it has the focus, as one that a calendar fills.
+ * `only_suggests`: the field takes any text, and the browser only suggests some, so nothing is chosen.
  */
 export type EngineRefusal =
   | "no_page"
@@ -34,4 +35,5 @@ export type EngineRefusal =
   | "field_changed"
   | "answer_not_kept"
   | "focus_taken"
-  | "read_only";
+  | "read_only"
+  | "only_suggests";

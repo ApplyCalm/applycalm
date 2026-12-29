@@ -83,7 +83,7 @@ type ActAnswer =
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
   | { readonly refused: ActRefusal | EngineRefusal | YesRefusal | "persons_tab" }
   /** What the page's own list offers, as no read shows a closed one's, or a second list it opened. */
-  | ({ readonly refused: "no_such_option" | "answer_not_kept" | "only_suggests" } & Offered)
+  | ({ readonly refused: "no_such_option" | "answer_not_kept" } & Offered)
   /**
    * The act is the person's, for the reason of ARCHITECTURE §4.3. A fill turn gives them the tab
    * at once for a button, and at the agent's ac_handoff for a field off the site.

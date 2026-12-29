@@ -111,6 +111,22 @@
           <input id="area" list="areas" />
           <datalist id="areas"></datalist>
         </div>
+        <!-- The browser suggests here too, but none of these simply takes any text. -->
+        <div class="field">
+          <label for="office">Office</label>
+          <input id="office" list="posts" readonly />
+        </div>
+        <div class="field">
+          <label for="paper">Paper</label>
+          <input id="paper" list="areas" aria-controls="papers" />
+          <ul id="papers" role="listbox" aria-label="Passport number" hidden>
+            <li role="option">Blue</li>
+          </ul>
+        </div>
+        <div class="field">
+          <label for="crew">Crew</label>
+          <input id="crew" list="areas" aria-expanded="false" />
+        </div>
         <button type="submit">Submit</button>
       </form>
       <ul id="branches">

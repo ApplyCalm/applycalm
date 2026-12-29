@@ -52,6 +52,12 @@ const ACTS = [
     { refused: "no_such_option" },
     ["choose", "noOption"],
   ],
+  // The list may well hold the choice, so the feed does not say that it has none.
+  [
+    { kind: "select", ref: "e2", option: TYPED },
+    { refused: "only_suggests" },
+    ["choose", "notThere"],
+  ],
   [{ kind: "check", ref: "e3", checked: true }, { acted: true }, ["tick", "done"]],
   [
     { kind: "check", ref: "e3", checked: false },
