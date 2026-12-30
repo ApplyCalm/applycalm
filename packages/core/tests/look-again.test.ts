@@ -225,7 +225,12 @@ void test("a look says which pages it came to, how each ended and which it could
     assert.deepEqual((await stands())[1], [true, "end", null, true]);
     await atTime(folder, NOW + 5 * MINUTE, noteTrouble(search, 2, "needsYes"));
     assert.deepEqual((await stands())[1], [true, "end", "needsYes", false]);
-    assert.equal((await inStore(folder, listLooks))[0]?.missed, 1);
+    const missed = async () => (await inStore(folder, listLooks))[0]?.missed;
+    assert.equal(await missed(), 1);
+    // The person can do nothing about a site their organisation keeps the agent off.
+    await atTime(folder, NOW + 5 * MINUTE, noteTrouble(search, 2, "keptOff"));
+    assert.equal(await missed(), 0);
+    await atTime(folder, NOW + 5 * MINUTE, noteTrouble(search, 2, "needsYes"));
     // Reading that page alone goes on with the same look, so its new jobs stay marked.
     const alone = { ...both, at: 2, begins: false };
     await sees(folder, search, 6);

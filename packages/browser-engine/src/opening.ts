@@ -56,6 +56,12 @@ export function personOpens(page: object, url: string): void {
 /** What opens in `page` now, so a load can tell once something else opens in its place. */
 export const openingIn = (page: object): object | undefined => opening.get(page);
 
+/** Whether the person opens an address in `page` now by the tab's own controls. */
+export function personOpensNow(page: object): boolean {
+  const one = opening.get(page);
+  return one !== undefined && unwaited.has(one);
+}
+
 /** What the person opened in `page` showed no page, as one its page before asked to stay on. */
 export function openedNothing(page: object): void {
   const one = opening.get(page);

@@ -3,6 +3,7 @@
 // §6.6). Real SQLite and the scripted harness. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { listLooks, setWish } from "@applycalm/core/job-looks";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -193,4 +194,12 @@ void test("the words go to the AI that was checked, though another is picked rig
   });
   await look(started(await flow.search(ASK)));
   assert.deepEqual(picked, [null]);
+});
+
+void test("a listed page on a site an organisation keeps the agent off is not opened to be read", async (t) => {
+  t.after(() => keepOffSites([]));
+  const { flow, seen, ask } = await searchedFor();
+  keepOffSites([SITE]);
+  assert.deepEqual(await flow.here(ask), refused("keptOff"));
+  assert.deepEqual([seen.opened, seen.reads, seen.turns], [[], 0, 1]);
 });
