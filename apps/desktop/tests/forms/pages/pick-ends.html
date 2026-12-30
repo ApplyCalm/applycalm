@@ -24,7 +24,12 @@
         for (const [name, value] of Object.entries(attributes)) one.setAttribute(name, value);
         return one;
       };
-      const chips = { crops: [], skills: ["Pruning", "Sorting"] };
+      const chips = {
+        crops: [],
+        skills: ["Pruning", "Sorting"],
+        tools: ["React", "React Native"],
+        towns: ["Cambridge (UK)", "Cambridge (US)"],
+      };
       const log = [];
 
       // A field with its list right after it. `pick` says what a press on an option does.
@@ -193,6 +198,37 @@
         keepsAll: true,
         pick: (_, { input, close }) => {
           input.value = "Another lane";
+          close();
+        },
+      });
+      // Several picks, two of them made, which the field shows by their number, or by the word of one.
+      // One of the two stands past the fifty options that are told of.
+      const kits = Array.from({ length: 55 }, (_, at) => `Kit ${at}`);
+      const counted = (name, options, short) =>
+        field(name, options, {
+          several: true,
+          chosen: (words) => chips[name.toLowerCase()].includes(words),
+          starts: ({ shown }) => (shown.textContent = "2 chosen"),
+          pick: (words, { shown }, option) => {
+            const at = name.toLowerCase();
+            const has = chips[at].includes(words);
+            chips[at] = has ? chips[at].filter((one) => one !== words) : [...chips[at], words];
+            option.setAttribute("aria-selected", String(!has));
+            shown.textContent = chips[at].length === 1 ? short(chips[at][0]) : "2 chosen";
+          },
+        });
+      counted("Tools", ["React Native", ...kits, "React"], (words) => words);
+      // The word it shows is short for both.
+      counted(
+        "Towns",
+        ["Cambridge (US)", ...kits, "Cambridge (UK)"],
+        (words) => words.split(" ")[0],
+      );
+      // The field shows the option after the one pressed, whose words begin with it.
+      field("Pier", ["Harbour", "Harbour, West"], {
+        pick: (_, { shown, close }) => {
+          shown.textContent = "Harbour, West";
+          shown.after(made("small", "Required"));
           close();
         },
       });

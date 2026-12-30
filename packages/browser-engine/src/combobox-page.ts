@@ -252,15 +252,15 @@ export function pickOptionElement(
 }
 
 /**
- * The first 50 options `boxes` show, each with its text, or else its `aria-label`, and whether
- * there are more. Longer words than 300 characters are left out, since a cut option would match
- * nothing.
+ * The first 50 options `boxes` show, each with its text, or else its `aria-label`, whether there are
+ * more, and the words of `every` one. Longer words than 300 characters are left out, since a cut
+ * option would match nothing.
  */
 export function readShownOptions(
   boxes: unknown,
   { lists }: Before,
-): { options: { element: unknown; words: string }[]; more: boolean } {
-  if (!Array.isArray(boxes)) return { options: [], more: false };
+): { options: { element: unknown; words: string }[]; more: boolean; every: string[] } {
+  if (!Array.isArray(boxes)) return { options: [], more: false, every: [] };
   lists.again();
   const shown = boxes.flatMap((box) => lists.options(box)).filter(lists.visible);
   const names = lists.names(shown);
@@ -268,8 +268,9 @@ export function readShownOptions(
     const words = names[at]?.name || lists.label(element);
     return words === "" ? [] : [{ element, words }];
   });
-  if (lists.kit.state.unread) return { options: [], more: false };
+  if (lists.kit.state.unread) return { options: [], more: false, every: [] };
   const each = all.filter((one, at) => all.findIndex(({ words }) => words === one.words) === at);
-  const options = each.filter(({ words }) => words.length <= 300).slice(0, 50);
-  return { options, more: options.length < each.length };
+  const whole = each.filter(({ words }) => words.length <= 300);
+  const options = whole.slice(0, 50);
+  return { options, more: options.length < each.length, every: whole.map(({ words }) => words) };
 }

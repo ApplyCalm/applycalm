@@ -39,6 +39,7 @@ import {
   bothOffered,
   focusHeld,
   NOTHING_OFFERED,
+  type Listed,
   type Offered,
   offeredIn,
   openedSince,
@@ -116,7 +117,7 @@ interface Revealed {
   readonly probe: ProbeResult;
   readonly filled: boolean;
   /** What the open list held before the words typed filtered it. */
-  readonly offered: Offered;
+  readonly offered: Listed;
 }
 
 // How long a list that just opened may take to draw its options.
@@ -127,7 +128,7 @@ const POLL_MS = 40;
 const ASKS_MS = 400;
 
 /** What the list holds as it opens, read again for a moment while it shows nothing. */
-async function offeredAtFirst(element: ElementHandle, state: RevealState): Promise<Offered> {
+async function offeredAtFirst(element: ElementHandle, state: RevealState): Promise<Listed> {
   const deadline = Date.now() + DRAWN_MS;
   for (;;) {
     const offered = await offeredIn(element, state.before, state);
@@ -206,7 +207,7 @@ const MOST_DRAWN = 5;
 interface FinishState extends CleanupState {
   readonly control: Control;
   readonly option: string;
-  readonly offered: Offered;
+  readonly offered: Listed;
   /** What the field showed before it opened. */
   readonly start: Answer;
 }
@@ -310,12 +311,14 @@ async function clickOption(
     const asked = { before: state.before, boxes, target, ...(await saidOf(target, state.before)) };
     const was = await answerNow(element, asked);
     const offered = [...listed.options, ...state.offered.options];
-    if (holdsPick(asked.words, was, heldSince(state, was)))
-      return await skipPick(element, state, asked.words);
+    const every = [...listed.every, ...state.offered.every];
+    if (holdsPick(asked.words, was, heldSince(state, was), every))
+      return await skipPick(element, state, { words: asked.words, every });
     state.stillAtWork();
     const press = (by: Press) => heldStep(state.held, () => target.evaluate(by, { picked, boxes }));
     if (!(await press(dispatchClick))) return "redrawn";
-    const { picked: kept, now } = await keptPick(element, asked, { ...state, was, offered, press });
+    const pressed = { ...state, was, offered, every, press };
+    const { picked: kept, now } = await keptPick(element, asked, pressed);
     // Before a key that closes the list, as the tab is the person's once the page sent something.
     await stepHeard(state.page, state);
     if (kept !== undefined) return await endPick(element, state, kept);
@@ -341,12 +344,12 @@ const heldSince = ({ start, filled }: PickState, was: Answer): Answer =>
 async function skipPick(
   element: ElementHandle,
   state: PickState,
-  words: string,
+  { words, every }: { readonly words: string; readonly every: readonly string[] },
 ): Promise<ComboboxOutcome> {
   if (personsNow(state)) return { acted: true };
   if (!(await cleanupCombobox(element, state))) return { refused: "field_changed" };
   const end = await showsNow(element, state.before);
-  return holdsPick(words, { ...end, chosen: true }, end)
+  return holdsPick(words, { ...end, chosen: true }, end, every)
     ? { acted: true }
     : { refused: "field_changed" };
 }
@@ -367,7 +370,7 @@ async function endPick(
   await waitNodeSlice(POLL_MS, state.ended);
   const end = await answerNow(element, asked);
   const shown = filled ? { ...now, value: end.value } : now;
-  return lostPick(proof.words, { was, now: shown, end }, proof.others)
+  return lostPick(proof.words, { was, now: shown, end }, proof.others, proof.every)
     ? takeBack(element, state, end)
     : { acted: true };
 }

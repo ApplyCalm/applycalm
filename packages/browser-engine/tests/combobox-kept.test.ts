@@ -79,6 +79,78 @@ void test("a short form of the option counts, and another option's words never d
   assert.equal(shows("Testland +99", { ...help, open: false }, help), false);
 });
 
+void test("an option with a comma of its own is one answer, and not the options before and after it", () => {
+  const offered = ["Harbour", "Harbour, West", "North"];
+  const kept = (words: string, texts: readonly string[]) =>
+    showsPick(words, { was: EMPTY, now: { ...SHUT, texts } }, offered);
+  assert.equal(kept("Harbour", ["Harbour, West"]), false);
+  assert.equal(kept("Harbour", ["harbour , west"]), false);
+  assert.equal(kept("Harbour", ["North, Harbour, West"]), false);
+  assert.equal(kept("Harbour, West", ["Harbour, West"]), true);
+  // The field shows both, or picks of a list that has no such option.
+  assert.equal(kept("Harbour", ["Harbour, West, Harbour"]), true);
+  assert.equal(kept("Harbour", ["North, Harbour"]), true);
+  assert.equal(kept("North", ["Harbour, West, North"]), true);
+  // What stands beside the field runs on from its words, as the page puts nothing between them.
+  assert.equal(kept("Harbour", ["Harbour, WestRequired"]), false);
+  assert.equal(kept("Harbour", ["Harbour, West×"]), false);
+  assert.equal(kept("Harbour", ["NorthHarbour, West"]), false);
+  const wide = { was: EMPTY, now: { ...SHUT, texts: ["Harbour, Western"] } };
+  assert.equal(showsPick("Harbour", wide, [...offered, "Western"]), true);
+  // Two picks joined by another mark than the option has.
+  assert.equal(kept("Harbour", ["Harbour; West"]), true);
+  assert.equal(kept("Harbour", ["Harbour，West"]), false);
+  // An option that ends in a comma does not stand where the text ends without one.
+  const open = { was: EMPTY, now: { ...SHUT, texts: ["North, Harbour"] } };
+  assert.equal(showsPick("Harbour", open, ["North", "Harbour", "Harbour,"]), true);
+  // The list opens with its keys on the option before, and calls it chosen.
+  const start = { ...SHUT, texts: ["Harbour, West"] };
+  const chosen = { ...EMPTY, chosen: true };
+  assert.equal(holdsPick("Harbour", chosen, start, offered), false);
+  assert.equal(holdsPick("Harbour, West", chosen, start, offered), true);
+});
+
+void test("another option's exact words are no short form, wherever in the list it stands", () => {
+  // Two were chosen, and the press left the one the option's words begin with.
+  const was = { ...EMPTY, several: true, chosen: true, texts: ["2 chosen"] };
+  const now = { ...was, chosen: false, texts: ["React"] };
+  // The other one can stand past the first options of a long list, which alone are told of.
+  const [first, every] = [["React Native"], ["React Native", "Kit", "React"]];
+  assert.equal(showsPick("React Native", { was, now }, first, every), false);
+  assert.equal(tookOut(was, now), true);
+  const kept = { ...was, texts: ["React"] };
+  assert.equal(showsPick("React Native", { was, now: kept }, ["React Native"]), true);
+  // A list can call the option its keys stand on chosen, and clears that as it closes.
+  const end = { ...kept, chosen: false, open: false };
+  assert.equal(lostPick("React Native", { was, now: kept, end }, ["React Native"]), false);
+  // In whatever letters the field shows it, or shortened itself, as both are here.
+  const small = { ...was, chosen: false, texts: ["react"] };
+  assert.equal(showsPick("React Native", { was, now: small }, first, every), false);
+  const [states, all] = [["Cambridge (US)"], ["Cambridge (US)", "Kit", "Cambridge (UK)"]];
+  const left = { ...was, chosen: false, texts: ["Cambridge"] };
+  assert.equal(showsPick("Cambridge (US)", { was, now: left }, states, all), false);
+  // One pick replaces the last, so there the options told of decide, as for a country's code.
+  assert.equal(
+    showsPick("Cambridge (US)", { was, now: { ...left, several: false } }, states, all),
+    true,
+  );
+  // Its own words are the answer, whatever the list says of it.
+  const shown = { ...now, texts: ["React Native"] };
+  assert.equal(showsPick("React Native", { was, now: shown }, ["React Native"]), true);
+});
+
+void test("a pick its option tells of is kept or lost by what the closed field shows", () => {
+  const [first, every] = [["React Native"], ["React Native", "Kit", "React"]];
+  const now = { ...EMPTY, chosen: true, texts: ["React", "1 chosen"] };
+  const lost = (end: Partial<typeof EMPTY>) =>
+    lostPick("React Native", { was: EMPTY, now, end: { ...SHUT, ...end } }, first, every);
+  // The short words of the open list make place for the whole ones.
+  assert.equal(lost({ value: "React Native" }), false);
+  assert.equal(lost({ texts: ["React"], chosen: true }), false);
+  // Another option took its place, and the count beside it stays.
+  assert.equal(lost({ texts: ["Angular", "1 chosen"], there: false }), true);
+});
+
 void test("two options that differ only in their marks are told apart", () => {
   const now = { ...SHUT, texts: ["C#"] };
   assert.equal(showsPick("C++", { was: EMPTY, now }, ["C#", "C++"]), false);
