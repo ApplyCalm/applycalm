@@ -10,7 +10,7 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Layer } from "effect";
-import type { WebContents } from "electron";
+import { BrowserWindow, type WebContents } from "electron";
 import { type HeldLines, heldLines } from "../../src/main/held-lines.ts";
 import { forgetTab } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
@@ -41,6 +41,7 @@ export async function lentTab(page: WebContents, folder: string) {
   await pressedAsOtherOpens(page, join(folder, "pressed"));
   await lentAsNoteWritten(page, join(folder, "noting"));
   await personsAgain(page, join(folder, "persons"));
+  await staysWithOther(page, join(folder, "stays"));
   await sentBeforeOtherFails(page, join(folder, "sent"));
   await sentDuringOther(page, join(folder, "during"));
   await sentAsLinkFails(page, join(folder, "link"));
@@ -252,6 +253,34 @@ async function personsAgain(page: WebContents, folder: string) {
       assert.deepEqual(now(), [first, before]);
     }
   await leave(page, readers, first);
+}
+
+/**
+ * A lent tab stays with the application that has it once the first one works in another tab, or
+ * once the other's agent had its task there. So no application ever has two.
+ */
+async function staysWithOther(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const [first, other] = [await workspace(newJob()), await workspace(newJob())];
+  const { readers } = turnsOnTab(page, workspace, folder, { harness: failing, line: () => first });
+  const window = new BrowserWindow({ show: false });
+  const second = window.webContents;
+  const lends = async () => {
+    await readers.readerFor(first, page, AT_WORK);
+    await readers.readerFor(other, page, AT_WORK);
+  };
+  await lends();
+  await readers.readerFor(first, second, AT_WORK);
+  readers.giveBack(other);
+  const now = () => [page, second].map(({ id }) => tabOwners.ownerOf(id));
+  assert.deepEqual(now(), [other, first]);
+  await leave(second, readers, first);
+  window.destroy();
+  await lends();
+  readers.startEnded(other, true);
+  readers.giveBack(other);
+  assert.equal(tabOwners.ownerOf(page.id), other);
+  await leave(page, readers, other);
 }
 
 /**

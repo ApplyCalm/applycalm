@@ -7,6 +7,7 @@ import { holdsPage } from "./fill-control.ts";
 import { type Activity, browserActivityOf } from "./browser-activity.ts";
 import { givePersonTab, refresh, type Runs, sentByPerson } from "./job-tools.ts";
 import type { KeptPages } from "./kept-tabs.ts";
+import { worksOn } from "./tab-driver.ts";
 
 /**
  * The application whose line shows a form held now on `tabId`. The `lastUser` of the one tab all
@@ -101,17 +102,6 @@ function activityIn(
 export function personDrives(runs: OnTabs, tabId: number): boolean {
   const activity = activityIn(runs, tabId);
   return activity === "person" || activity === "idle";
-}
-
-function worksOn(
-  { driven, working, latestRun }: Pick<Runs, "driven" | "working" | "latestRun">,
-  application: number,
-): boolean {
-  if (driven.has(application)) return true;
-  const fiber = working.get(application);
-  // A run begins before the fiber of its turn, while its tools go up.
-  if (fiber === undefined) return latestRun.get(application)?.over.aborted === false;
-  return fiber.pollUnsafe() === undefined;
 }
 
 export const pagesKept = (runs: Runs): PagesKept => ({

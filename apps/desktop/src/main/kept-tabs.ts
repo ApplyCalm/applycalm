@@ -24,12 +24,14 @@ export interface KeptPages {
    */
   readonly given: (application: number) => WebContents | undefined;
   /**
-   * The tabs beside each other that the last turn of `application` took, its first one first. None
-   * before it took any, or once another application's turn has them.
+   * The tabs beside each other that the turn of `application` took, its first one first. None before
+   * it took any, or once it is over.
    */
   readonly turnsTabs: (application: number) => readonly number[];
-  /** The application whose turn took the tabs that `tabId` stands in last, if any did. */
+  /** The application whose turn has the tabs that `tabId` stands in, if one does. */
   readonly turnIn: (tabId: number) => number | undefined;
+  /** The turn of `application` is over, so it has its tabs no more, whoever's they are by then. */
+  readonly turnOver: (application: number) => void;
   /** The first of the tabs the pane shows, or none while it shows no page. */
   readonly shown: () => number | undefined;
 }
@@ -147,13 +149,19 @@ const idsIn = <T extends Tabs>(tabs: T | undefined, opened: Opened<T>) =>
     page.isDestroyed() ? [] : [page.id],
   );
 
-/** Which set the last turn of each application took, the latest at the end. */
+/** Which set the last turn of each application took, the latest at the end, and who has one now. */
 function takenSets<T extends Tabs>(works: Needs["works"], opened: Opened<T>) {
   const taken = new Map<number, T>();
-  const takerOf = (one: T) => [...taken].find(([, tabs]) => tabs === one)?.[0];
+  // Those of the turns that are not over.
+  const has = new Map<number, T>();
+  const holderIn = (sets: ReadonlyMap<number, T>, one: T) =>
+    [...sets].find(([, tabs]) => tabs === one)?.[0];
+  const takerOf = (one: T) => holderIn(has, one);
   const leaves = (one: T) => {
-    const taker = takerOf(one);
-    if (taker !== undefined) taken.delete(taker);
+    for (const sets of [taken, has]) {
+      const holder = holderIn(sets, one);
+      if (holder !== undefined) sets.delete(holder);
+    }
   };
   return {
     by: (application: number) => taken.get(application),
@@ -162,17 +170,25 @@ function takenSets<T extends Tabs>(works: Needs["works"], opened: Opened<T>) {
       leaves(one);
       taken.delete(application);
       taken.set(application, one);
+      has.set(application, one);
     },
     leaves,
+    over: (application: number) => void has.delete(application),
+    /** The set the turn of `application` has, bound to it or not yet. */
+    now: (application: number) => has.get(application),
+    /** The other application than `application` whose turn at work took `one`, if one did. */
+    takenFrom: (application: number, one: T) => {
+      const taker = takerOf(one);
+      return taker !== undefined && taker !== application && works(taker) ? taker : undefined;
+    },
     /**
      * Whether a turn of another application than `but` works in `one`. A turn takes tabs before it
      * binds them, so both the one that took them and the one they are bound to count.
      */
     inUse: (one: T, but?: number) =>
       [takerOf(one), ownerOf(one)].some((id) => id !== undefined && id !== but && works(id)),
-    turnsTabs: (application: number) => idsIn(taken.get(application), opened),
-    turnIn: (tabId: number) =>
-      [...taken].find(([, one]) => idsIn(one, opened).includes(tabId))?.[0],
+    turnsTabs: (application: number) => idsIn(has.get(application), opened),
+    turnIn: (tabId: number) => [...has].find(([, one]) => idsIn(one, opened).includes(tabId))?.[0],
   };
 }
 
@@ -233,15 +249,34 @@ function choice<T extends Tabs>(
   const mayHave = (one: T, application: number) => free(one) && !taken.inUse(one, application);
   const fitting = (from: readonly T[], application: number) =>
     spares(from.filter((one) => mayHave(one, application) && fits(one, application)));
+  /**
+   * The set of `application`: its own, or the one its turn has and did not bind yet. One another
+   * turn at work took is that turn's from now on, so an application never has two.
+   */
+  const ownOf = (application: number) => {
+    const bound = of(application);
+    const taker = bound === undefined ? undefined : taken.takenFrom(application, bound);
+    if (bound !== undefined && taker === undefined) return bound;
+    if (bound !== undefined && taker !== undefined) tabOwners.bindPrimary(bound.page.id, taker);
+    return taken.now(application);
+  };
   const next = (application: number) => {
-    const own = of(application);
+    const own = ownOf(application);
     if (own !== undefined) return own;
     const before = [taken.by(application), taken.latest()].flatMap((one) => one ?? []);
     const one = fitting([...before, ...tabs], application);
     // There is room for one more set, so what Undo can bring back stays.
     return one !== undefined && sets.undoing(one) && tabs.length <= MOST_KEPT ? undefined : one;
   };
-  return { fitting, next };
+  /** The set `application` has already, which the page the person opens is bound to now. */
+  const personsOwn = (application: number) => {
+    const own = ownOf(application);
+    if (own === undefined || ownerOf(own) === application) return own;
+    tabOwners.bindPersons(own.page.id, application);
+    sets.given(own, application);
+    return own;
+  };
+  return { fitting, next, personsOwn };
 }
 
 /**
@@ -259,11 +294,11 @@ export function keptTabs<T extends Tabs>(
   const { tabs, taken, free, spent, add, leave } = shelved;
   const found = tabsOf(tabs, whose, sets.profileOf);
   const { fits, of, onShow, given } = found;
-  const { fitting, next } = choice(sets, shelved, found);
+  const { fitting, next, personsOwn } = choice(sets, shelved, found);
   const heldBeside = (running: number | undefined) =>
     tabs.filter((one) => !free(one) && ownerOf(one) !== running);
   const persons = (application: number | undefined, shows?: T) => {
-    const own = of(application);
+    const own = application === undefined ? undefined : personsOwn(application);
     if (own !== undefined) return own;
     const left = onShow(application, shows);
     if (left !== undefined) {
@@ -291,6 +326,7 @@ export function keptTabs<T extends Tabs>(
     all: () => tabs,
     turnsTabs: taken.turnsTabs,
     turnIn: taken.turnIn,
+    turnOver: taken.over,
     // A turn at work gives way to one the person starts, so tabs it alone needs count as room.
     room: (application) =>
       tabs.length <= MOST_KEPT ||

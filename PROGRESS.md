@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 An application's turn has its tabs only while it works. Once it is over, a move, a press or a form there is no longer put down to it. An application never gets a second set of tabs when another one's start fails.
 - 2026-12-30 Each application's turn now keeps the tabs it took and the reader of its page to its end, and no other turn gets them before its agent is gone. A held form, the browser bar, a crash and the live view on the phone ask which turn works in that tab. Still one application is at work at a time, so nothing looks different. This is what several at once need.
 - 2026-12-30 The mutation check reads nested folders, skips quoted text and multiline types, and reports broken runs separately. Coverage counts executable lines missing from empty records, keeps existing floors and rejects incomplete guard reports. Failed runs clean up their temporary copies or report the folder they could not remove (audit P22, R064-01 to -04, -17 to -19, -30, -31 and -59).
 - 2026-12-30 The migration check still reads a live `DROP` or `RENAME` after a string that looks like a comment. It skips a single plain SQL example only when the lexer and the line agree that it is in a comment (#682).
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 Settings says "Updating the last results..." while it reads the AI providers again, in place of "Updating", which means a newer version is being installed. The message files held that key twice. When a notice of a failed change goes, the focus goes to a row that shows, also with Settled folded (Next 1283). A usage limit that resets on a day no calendar has gives no date in any AI, and neither does a backup renamed to one in Restore (audit R048-69), and a favourite model that could not be saved puts no older list back (Next 1274).
 - 2026-12-30 A repeated `expo prebuild --no-clean` names each of the app's own Android entries once (audit R001-08).
 - 2026-12-30 A goal for the week: Settings, General asks how many applications to send each week, Off at first, and Find jobs and Your turn show how many went out since the week began.
-- 2026-12-30 The phone app tells of an application that begins to wait while the person is on another screen of it. A press opens it, and the way back leads to that screen.

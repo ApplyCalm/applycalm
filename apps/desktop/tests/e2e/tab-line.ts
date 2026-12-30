@@ -45,6 +45,7 @@ async function lined(
     given: () => (taken ? page : undefined),
     turnsTabs: () => (taken ? [page.id] : []),
     turnIn: () => (taken ? application : undefined),
+    turnOver: () => undefined,
     shown: () => page.id,
   };
   const jobs = jobRuns({

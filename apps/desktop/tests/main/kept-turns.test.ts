@@ -5,12 +5,13 @@ import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { MOST_KEPT } from "../../src/main/kept-tabs.ts";
 import { browser } from "./kept-tabs-browser.ts";
 
-void test("a turn's tabs are the first one it took and those opened from it, until another takes them", () => {
-  const { tabs, waiting, popups, turn, end } = browser(9300);
+void test("a turn's tabs are the first one it took and those opened from it, until it is over", () => {
+  const { tabs, waiting, working, popups, turn, end } = browser(9300);
   const turnsIn = (...ids: number[]) => ids.map((id) => tabs.turnIn(id));
   try {
     assert.deepEqual(tabs.turnsTabs(1), []);
     waiting.add(1);
+    working.add(1).add(2);
     turn(1);
     turn(2);
     popups.set(9301, [9350]);
@@ -19,7 +20,11 @@ void test("a turn's tabs are the first one it took and those opened from it, unt
     // The tabs of nobody's page that the person opened are no turn's.
     const { id } = tabs.persons(undefined).page;
     assert.equal(tabs.turnIn(id), undefined);
+    working.delete(2);
+    tabs.turnOver(2);
+    assert.deepEqual([tabs.turnsTabs(2), turnsIn(9301, 9350)], [[], [undefined, undefined]]);
     // Before the next turn binds the tab, it is that turn's already.
+    working.add(3);
     assert.equal(tabs.take(3).page.id, 9301);
     assert.equal(tabOwners.ownerOf(9301), 2);
     assert.deepEqual([tabs.turnsTabs(2), tabs.turnsTabs(3)], [[], [9301, 9350]]);
@@ -67,6 +72,39 @@ void test("the tabs a turn took are no other's before it has bound them", () => 
     working.add(3);
     assert.equal(tabs.take(3).page.id, 11_101);
     assert.equal(tabs.take(2).page.id, 11_100, "and the second still has its own");
+  } finally {
+    end();
+  }
+});
+
+void test("a turn keeps the tabs it took of an application that then starts one too", () => {
+  const { tabs, working, turn, end } = browser(11_200);
+  try {
+    turn(1);
+    working.add(2);
+    assert.equal(tabs.take(2).page.id, 11_200);
+    // The one that had them starts before the other's tools open the page.
+    working.add(1);
+    assert.equal(turn(1), 11_201);
+    assert.deepEqual([tabs.turnIn(11_200), tabs.turnIn(11_201)], [2, 1]);
+    assert.equal(tabs.of(1)?.page.id, 11_201, "it has one set of tabs alone");
+    assert.equal(tabOwners.ownerOf(11_200), 2);
+  } finally {
+    end();
+  }
+});
+
+void test("a page the person opens gets none of the tabs another application's turn took", () => {
+  const { tabs, working, turn, end } = browser(11_300);
+  try {
+    turn(1);
+    working.add(2);
+    tabs.take(2);
+    assert.equal(tabs.persons(1).page.id, 11_301);
+    assert.deepEqual([tabs.turnIn(11_300), tabs.of(1)?.page.id], [2, 11_301]);
+    // One in the application whose turn took them opens there, as the turn has them already.
+    assert.equal(tabs.persons(2).page.id, 11_300);
+    assert.equal(tabs.of(2)?.page.id, 11_300);
   } finally {
     end();
   }

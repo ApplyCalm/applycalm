@@ -18,6 +18,7 @@ import {
 } from "./job-tools.ts";
 import { type ClosedOn, stopNote, stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
+import { leavesTabs, type OnTabs } from "./tab-driver.ts";
 import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
 import { allOver } from "./under-way.ts";
 import { leavesUntold } from "./untold-turns.ts";
@@ -171,7 +172,7 @@ export async function endHelpers(
 
 // The pending fill refreshes the page when it releases the tab.
 export function lastSteps(
-  runs: Pick<Runs, "options" | "ownSetups" | "quitting" | "untold">,
+  runs: OnTabs & Pick<Runs, "options" | "ownSetups" | "quitting" | "untold">,
   scope: AnyScope,
   run: number,
   made: Pick<Made, "cwd" | "heard" | "untold">,
@@ -180,6 +181,7 @@ export function lastSteps(
   return [
     // A start can fail before its launch, which leaves this otherwise.
     () => leavesUntold(runs, scope.application, made),
+    () => leavesTabs(runs, scope.application),
     // An agent that never heard its task read nothing, so what its run took is queued again. The
     // steps are listed before the turn ends, so this looks once it is over.
     () =>

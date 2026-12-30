@@ -30,7 +30,7 @@ import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, knownStop } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
 import { type Asides, asides } from "./side-chats.ts";
-import { agentTakes } from "./tab-driver.ts";
+import { agentTakes, leavesTabs, type OnTabs } from "./tab-driver.ts";
 import { recordedTurn } from "./tab-recorder.ts";
 import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
 import { forcedEnd } from "./forced-end.ts";
@@ -145,16 +145,13 @@ export function activityOf(
 }
 
 /** Stops watching the tab for a turn that drove it, once the turn has ended. */
-export function stopDriving(
-  runs: Pick<Runs, "working" | "driven">,
-  application: number,
-  driven: Driven | undefined,
-): void {
+export function stopDriving(runs: OnTabs, application: number, driven: Driven | undefined): void {
   driven?.owner.stop();
   if (!driven || runs.driven.get(application) !== driven) return;
   const fiber = runs.working.get(application);
   if (fiber) released.set(fiber, driven.turnId);
   runs.driven.delete(application);
+  leavesTabs(runs, application);
 }
 
 // A failed refresh of the old job must not block the next turn or a status change.

@@ -277,6 +277,7 @@ async function givenBackAgainInLine(page: WebContents, folder: string) {
     given: () => page,
     turnsTabs: () => [],
     turnIn: () => undefined,
+    turnOver: () => undefined,
     shown: () => undefined,
   };
   const inLine: Runs = { ...runs, options: { ...runs.options, kept } };

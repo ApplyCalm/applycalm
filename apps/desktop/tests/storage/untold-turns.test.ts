@@ -12,6 +12,7 @@ import {
 } from "@applycalm/core/runs";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { lastSteps } from "../../src/main/job-cleanup.ts";
+import type { KeptPages } from "../../src/main/kept-tabs.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import type { Made } from "../../src/main/job-tools.ts";
 import { startsByYes } from "../../src/main/untold-turns.ts";
@@ -190,6 +191,48 @@ void test("tailoring asked for after the site was taken back still runs, as it r
     assert.equal(told.length, 1);
   }));
 
+void test("a turn's last steps let its tabs go, unless a newer turn of its application works", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { options, application, link } = await setup(workspace, folder, () => fakeHarness([]));
+    const over: number[] = [];
+    const kept: KeptPages = {
+      room: () => true,
+      waiting: () => 0,
+      holders: () => [],
+      given: () => undefined,
+      turnsTabs: () => [],
+      turnIn: () => undefined,
+      turnOver: (id) => over.push(id),
+      shown: () => undefined,
+    };
+    const newer = new AbortController();
+    const runs = {
+      options: { ...options, kept },
+      quitting: {
+        now: false,
+        turns: new Set<Promise<unknown>>(),
+        ofJob: new Map(),
+        deleted: new Set<number>(),
+      },
+      ownSetups: new Set<number>(),
+      untold: new Map(),
+      driven: new Map(),
+      working: new Map(),
+      latestRun: new Map(),
+    };
+    const run = await workspace(startRun(application, "codex"));
+    const scope = { application, link, turn: words(link) };
+    const ends = async () => {
+      for (const step of lastSteps(runs, scope, run, {})) await step();
+    };
+    runs.latestRun.set(application, { run: run + 1, over: newer.signal });
+    await ends();
+    assert.deepEqual(over, []);
+    newer.abort();
+    await ends();
+    assert.deepEqual(over, [application]);
+  }));
+
 void test("a turn by a yes that fails before its launch leaves nothing for a sign-in to end", () =>
   inWorkspace(async (workspace, folder) => {
     const { options, application, link } = await setup(workspace, folder, () => fakeHarness([]));
@@ -199,7 +242,15 @@ void test("a turn by a yes that fails before its launch leaves nothing for a sig
       ofJob: new Map(),
       deleted: new Set<number>(),
     };
-    const runs = { options, quitting, ownSetups: new Set<number>(), untold: new Map() };
+    const runs = {
+      options,
+      quitting,
+      ownSetups: new Set<number>(),
+      untold: new Map(),
+      driven: new Map(),
+      working: new Map(),
+      latestRun: new Map(),
+    };
     const made: Made = {};
     startsByYes(runs, application, made, options.agentOf(undefined));
     assert.equal(runs.untold.size, 1);

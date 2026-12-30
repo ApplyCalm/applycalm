@@ -20,7 +20,7 @@ import { heldFor, personDrives } from "../../src/main/held-tabs.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { moved } from "../../src/main/job-request-order.ts";
-import { jobRuns } from "../../src/main/job-run.ts";
+import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
 import type { FillControl } from "../../src/main/fill-control.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
@@ -255,18 +255,23 @@ async function failedLookup(page: WebContents, folder: string) {
   }
 }
 
+// Only production keeps the tabs of several applications.
+const noTabsKept: Pick<JobRunOptions, "kept"> = {};
+
 function turnsOnPage(folder: string, changes: number[]) {
   return {
     options: {
       workspace: openWorkspace(join(folder, "workspace")),
       changed: (application: number) => changes.push(application),
       takeFailed: (error: unknown) => assert.ifError(error),
+      ...noTabsKept,
     },
     quitting: { now: false, deleted: new Set<number>(), ...none() },
     working: new Map<number, Turn>(),
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
     driven: new Map<number, Driven>(),
+    latestRun: new Map<number, { run: number; over: AbortSignal }>(),
     control: new Map<number, FillControl>(),
   };
 }
