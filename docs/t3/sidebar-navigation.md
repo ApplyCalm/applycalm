@@ -415,7 +415,7 @@ The Phase 1 palette searches actions, applications in progress and Settings sect
 | A global shortcut captures another app's window and attaches the picture to a new draft                                                           | W/desktop/SnapShotCoordinator.tsx, D/snapShot/DesktopSnapShot.ts          | missing                                                                                                                                                                                 | none found (S2)                                                                         | Ask: a picture of another app's window would go to the AI provider                    |
 | A failed start shows a recovery window with "Update" and "Copy details"                                                                           | docs/user/updating.md, D/app/DesktopStartupRecovery.ts                    | partly: a failed start shows the system's error box naming the log file; no button                                                                                                      | M/main.ts                                                                               | Build                                                                                 |
 
-T3 Code has no tray icon and no second main window. Neither has ApplyCalm.
+T3 Code has no tray icon and no second main window. ApplyCalm shows an icon only while it runs with its window closed, and has no second window.
 
 ## 16. Layout: panels, the right panel as a frame, focus
 

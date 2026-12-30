@@ -46,6 +46,8 @@ export const choiceFields = {
   background: Schema.optionalKey(BackgroundChoice),
   /** Whether ApplyCalm asks which version of each AI tool is the newest. */
   toolVersions: Schema.optionalKey(Schema.Boolean),
+  /** Whether the app goes on after the person closed its window (ARCHITECTURE §8). */
+  runsWithoutWindow: Schema.optionalKey(Schema.Boolean),
   /** Where a developer's own collector takes traces (ARCHITECTURE §9). */
   traceAddress: Schema.optionalKey(TraceSetting),
 };
@@ -74,6 +76,7 @@ export const DEFAULT_CHOICES: Choices = {
   floatTab: true,
   background: "balanced",
   toolVersions: true,
+  runsWithoutWindow: false,
   traceAddress: "",
 };
 

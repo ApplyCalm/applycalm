@@ -100,7 +100,7 @@ void test(
       await hand.waitsFor("form");
       const at = leftAlone(app, FORM);
       await app.page.evaluate((said) => console.info(said), CLOSE);
-      await pressInBox(folder, say("closing.title", { product: "ApplyCalm" }), 0);
+      await pressInBox(folder, say("closing.titlePhones", { product: "ApplyCalm" }), 0);
       await until("the icon of the closed app", () => heldIn(folder, "app-icon"));
       await hand.takes(await hand.watches(application));
       await untilWide(at, SCREEN.width);

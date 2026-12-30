@@ -51,7 +51,7 @@ import { serveNewTab } from "./new-tab-ipc.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
-import { ownOnShow, type States, tabTells, type Tells } from "./tabs-told.ts";
+import { formsBegun, ownOnShow, type States, tabTells, type Tells } from "./tabs-told.ts";
 import { undoPages } from "./undo-pages.ts";
 
 function serveNavigation(
@@ -205,6 +205,8 @@ export interface ServedBrowser extends FormPages {
   /** The first page of each set of tabs. */
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
+  /** How many open pages hold a form someone began. */
+  readonly formsBegun: () => number;
   readonly liveTabs: LiveTabs;
   /** The page on show for a look for jobs, and the tabs beside a list. */
   readonly find: ListTabs;
@@ -470,6 +472,7 @@ export function serveBrowser(
     tab: turnsTab({ ...onShow, states }, options.turned),
     pages: () => tabs.all().map((one) => one.page),
     kept: keptPages({ ...onShow, states }),
+    formsBegun: () => formsBegun(states),
     ...forms,
     liveTabs,
     find: listTabsOf({ ...options, ...onShow, states, pageOf: (id) => webContents.fromId(id) }),

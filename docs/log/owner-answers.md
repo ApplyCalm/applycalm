@@ -1095,3 +1095,5 @@ On 2026-12-26 the owner had the texts for agents checked for stale and contradic
 - `electron-updater`, on 2026-12-30 through the question tool: yes. It asks this repository's GitHub releases for a newer version and installs it only when the person presses.
 - Running with the window closed to look for new jobs and show reminders, on 2026-12-30 through the question tool: yes, by a switch in Settings that is off by default, with no start at login. This widens the answer of 2026-12-24 on closing the window.
 - How many filled forms stay open, on 2026-12-30 through the question tool: as many as the computer's memory allows, a quarter of it at 150 MB a form, at least 5 and at most 100. Past that no new form is filled until the person finishes one. The owner did not choose to close the oldest and fill it again, or to keep five.
+- Quitting with filled forms open (Next 1317), on 2026-12-30 through the question tool: ask first. The box says how many would close and keeps the app open unless the person presses Quit, and a shutdown waits for no answer.
+- Docker's full disk on the Mac, the same day: clear Docker's unused build cache, and nothing else of it.

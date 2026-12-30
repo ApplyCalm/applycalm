@@ -1163,17 +1163,16 @@ The numbers from 1164 to 1169 are left for other branches.
 1314. Give `freshFolder` in `apps/desktop/tests/e2e/run-folders.ts` one nonempty folder name. Reject `.` and names with path separators. An empty name or `.` can leave an extra directory after cleanup. Cover the visual review folder and repeated Dev names in an isolated test, and keep the repeated-name unit case out of the shared test output.
 1315. Prevent `desktop:dev` from starting Electron after a stop arrives during a rebuild (`apps/desktop/scripts/dev.ts`). Watch `apps/desktop/locales/` too. The main process imports the CV sheet and both languages’ messages from there.
 1316. Keep the original `hdiutil detach` error in `apps/desktop/scripts/start-installer.ts` if removing the temporary folder fails as well. Both operations can fail while the image is still mounted.
-1317. Quitting ApplyCalm with filled forms open asks nothing first, and up to a hundred can now close with it. Ask the owner whether to ask the person before quitting. Recommended: yes, as the app cannot put back what stood in a page (council on the open forms).
-1318. A phone hears the whole list of tabs at each change of a title on any kept page (`phone-guests.ts`). Send only what changed.
-1319. A page handed back whose application then waits in the line may close to make room, as `holdsPage` is false for it (`givesLater` in `hand-back.ts`). Keep it open until its turn.
-1320. Clearing a browser profile closes its pages one by one, with up to 5 seconds for each (`clearedPages` in `job-page-close.ts`). Close them side by side.
-1321. After the person sends an application, the line of a planned follow-up still names its day when reminders were turned off in between.
-1322. The offer to follow an employer reads the followed ones again only as they change or as the line comes on show, and `followFrom` says nothing when the application has no employer.
-1323. A tip to follow that shows nothing leaves an empty row in the feed, with a double gap (`FollowTip`).
-1324. Report a child that a single end-to-end test leaves running in its own process group (`runFile` in `apps/desktop/scripts/e2e.ts`). The single-file run inherits the terminal streams, so it can return 0 with the child still running.
-1325. One button that updates ApplyCalm and all the AI tools at once, as T3 Code's update pill does. Each has a button of its own today.
-1326. Settings' About lacks T3 Code's “Copy version” and its Legal part, a privacy policy and the licences of the packages (`docs/t3/settings-providers.md` §18).
-1327. An AppImage update that fails after electron-updater deleted the old file leaves no app to start again. The person then downloads it from the release's page. T3 Code has the same gap.
+1317. A phone hears the whole list of tabs at each change of a title on any kept page (`phone-guests.ts`). Send only what changed.
+1318. A page handed back whose application then waits in the line may close to make room, as `holdsPage` is false for it (`givesLater` in `hand-back.ts`). Keep it open until its turn.
+1319. Clearing a browser profile closes its pages one by one, with up to 5 seconds for each (`clearedPages` in `job-page-close.ts`). Close them side by side.
+1320. After the person sends an application, the line of a planned follow-up still names its day when reminders were turned off in between.
+1321. The offer to follow an employer reads the followed ones again only as they change or as the line comes on show, and `followFrom` says nothing when the application has no employer.
+1322. A tip to follow that shows nothing leaves an empty row in the feed, with a double gap (`FollowTip`).
+1323. Report a child that a single end-to-end test leaves running in its own process group (`runFile` in `apps/desktop/scripts/e2e.ts`). The single-file run inherits the terminal streams, so it can return 0 with the child still running.
+1324. One button that updates ApplyCalm and all the AI tools at once, as T3 Code's update pill does. Each has a button of its own today.
+1325. Settings' About lacks T3 Code's “Copy version” and its Legal part, a privacy policy and the licences of the packages (`docs/t3/settings-providers.md` §18).
+1326. An AppImage update that fails after electron-updater deleted the old file leaves no app to start again. The person then downloads it from the release's page. T3 Code has the same gap.
 
 Numbers 1328 and 1329 are reserved for the change that keeps ApplyCalm running when its window closes.
 

@@ -23,8 +23,18 @@ import {
   watchFront,
 } from "./app.ts";
 import { asking, closeForms, on as offers, press } from "./approval-steps.ts";
-import { boxSays, heldIn } from "./box-file.ts";
-import { AWAY, closeWindow, firstClose, iconOf, iconShown, NAMES, says } from "./close-steps.ts";
+import { boxSays, heldIn, pressInBox } from "./box-file.ts";
+import {
+  AWAY,
+  closeWindow,
+  firstClose,
+  iconGone,
+  iconOf,
+  iconShown,
+  NAMES,
+  pressIcon,
+  says,
+} from "./close-steps.ts";
 import { DOCK, FULL, HAPPENED, LEFT, TAILSCALE } from "./close-words.ts";
 import { tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { JOB, shownId } from "./job-steps.ts";
@@ -42,11 +52,6 @@ after(async () => {
   await closeForms();
 });
 const FORM = forms.pageUrl("greenhouse");
-
-const iconGone = (folder: string) =>
-  until("end of the icon", () => iconOf(folder) === undefined || undefined);
-const pressIcon = (folder: string, item: "open" | "quit") =>
-  writeFileSync(join(folder, "icon-press"), item);
 
 /** Hears the phone out until something waits on the person for `kind`, and gives it. */
 async function waitsFor(phone: ScriptedPhone, kind: NeedsYou["waiting"][number]["kind"]) {
@@ -116,6 +121,7 @@ void test(
       await iconShown(folder);
       assert.equal(boxSays(folder), undefined);
       pressIcon(folder, "quit");
+      await pressInBox(folder, say("quitting.titleForms", NAMES), 1);
       await app.quits();
       assert.deepEqual(
         forms.requests.filter((request) => request.submit),
