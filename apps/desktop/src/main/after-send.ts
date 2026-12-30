@@ -1,5 +1,8 @@
 // Hand back can wait for a document, a place in the line or the person's answer. A yes covers
 // only the form they saw, even if the site answers while they wait.
+import { frameWatchOf } from "@applycalm/browser-engine/frames";
+import { visitOf } from "@applycalm/browser-engine/page-started";
+import { openPages } from "@applycalm/browser-engine/reach";
 import { pendingSends } from "@applycalm/browser-engine/send-watch";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
@@ -36,7 +39,7 @@ function sentIn(runs: readonly StoredRun[], pending: readonly number[]): string 
 export const atHandBack = (application: number, filling = false) =>
   Effect.gen(function* () {
     if (!AT_WORK.includes(yield* statusOf(application))) return "changed";
-    const pending = yield* Effect.promise(() => pendingSends(tabOwners.tabsOfOwner(application)));
+    const pending = yield* Effect.promise(() => pendingSends(application));
     const sent = sentIn(yield* runsOf(application), pending);
     if (sent === undefined || (!filling && (yield* dueTurn(application)) !== "fill"))
       return undefined;
@@ -58,6 +61,18 @@ interface Asked extends AfterSend {
 // A phone and the desktop can ask at once. The first decision settles both questions.
 const questions = new WeakMap<JobServices["runs"], Map<number, WeakMap<object, Asked>>>();
 
+// A popup or the tab opened from the site card can send the form while the first tab stays put.
+function otherForms(application: number, tabs: ReadonlySet<number>) {
+  return openPages().flatMap((page) => {
+    if (page.isDestroyed()) return [];
+    const { id } = page;
+    const related = tabs.has(id)
+      ? tabOwners.isChild(id) && !tabOwners.isOwn(id)
+      : tabOwners.askedOn(id)?.application === application;
+    return related ? [[id, page.getURL(), visitOf(page), frameWatchOf(page).commits()]] : [];
+  });
+}
+
 export function pageAtPress(
   { formTab, runs }: Pick<JobServices, "formTab" | "runs">,
   application: number,
@@ -66,13 +81,18 @@ export function pageAtPress(
   const page = () => {
     const tab = formTab(application);
     const tabs = tabOwners.tabsOfOwner(application);
-    if (tab === undefined && tabs.size === 0) return undefined;
-    return JSON.stringify([tab?.address, tab?.visit, ...tabs]);
+    const others = otherForms(application, tabs);
+    if (tab === undefined && tabs.size === 0 && others.length === 0) return undefined;
+    return JSON.stringify([tab?.address, tab?.visit, ...tabs, others]);
   };
-  const before = page();
-  // After a restart the agent first takes a new tab. It replaces no page the person saw.
-  return (opening = false) =>
-    unused?.() !== false && ((opening && before === undefined) || page() === before);
+  let before = page();
+  return (opening = false) => {
+    if (unused?.() === false) return false;
+    const now = page();
+    // A restart can leave no tab. Once the agent takes one, a replacement needs a fresh answer.
+    if (opening && before === undefined) before = now;
+    return now === before;
+  };
 }
 
 /** The answer consumes the question, including when the person cancels. */

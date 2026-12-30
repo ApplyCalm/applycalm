@@ -100,7 +100,7 @@ async function after(
     failed: (error) => failures.push(error),
   });
   assert.equal(watch.begins(4), undefined, "a tab no application has tells no one");
-  const tell = watch.begins(3);
+  const tell = watch.begins(3)?.tell;
   assert.ok(tell);
   assert.ok(firstRead);
   await firstRead;

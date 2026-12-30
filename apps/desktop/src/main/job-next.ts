@@ -483,11 +483,9 @@ async function dueFrom(
   handedBack: boolean,
 ): Promise<void> {
   const due = await next.workspace(dueTurn(application));
-  if (
-    handedBack &&
-    due === "fill" &&
-    !(await sameSend(next.workspace, application, next.asks?.afterSend, true))
-  ) {
+  const after = next.asks?.afterSend;
+  const stands = () => sameSend(next.workspace, application, after, true);
+  if (handedBack && due === "fill" && !(await stands())) {
     if (next.asks?.stands?.() !== false) {
       await next.workspace(changeStatus(application, "needs_you", ["in_progress"]));
       next.changed(application);
@@ -500,6 +498,11 @@ async function dueFrom(
     const parsed = addressToOpen(link.trim());
     if (parsed === undefined) return;
     const turn = jobTurnOf(next, application, parsed.href, handedBack);
-    await turnThenFit(next, { application, link: parsed.href, turn, handedBack });
-  } else await fitAfter(next, application, link, next.runTurn);
+    return turnThenFit(next, { application, link: parsed.href, turn, handedBack });
+  }
+  // A fill can still wait for another turn to start or stop. Only its first run uses this answer.
+  const tabFree = () => after?.samePage(true) !== false;
+  const run = (scope: AnyScope) =>
+    next.runTurn(handedBack && "fillSite" in scope ? { ...scope, stands, tabFree } : scope);
+  await fitAfter(next, application, link, run);
 }

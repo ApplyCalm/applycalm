@@ -143,7 +143,7 @@ export const sentForms = (options: SentOptions): SendWatch => ({
     });
     // The tab may be another application's by now.
     const own = page?.application === application ? page : undefined;
-    return (end) => {
+    const tell = (end: SendEnd) => {
       const settling = since.then((last) =>
         settle(options, end, { application, latest, since: last, asked: own }),
       );
@@ -152,5 +152,6 @@ export const sentForms = (options: SentOptions): SendWatch => ({
         if (!(error instanceof ApplicationNotFound)) options.failed(error);
       });
     };
+    return { application, tell };
   },
 });

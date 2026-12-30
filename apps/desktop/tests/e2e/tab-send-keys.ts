@@ -96,6 +96,6 @@ async function sendsIn(tab: Tab) {
 
 export const sendKeysOfTab = (run: Run): Promise<void> =>
   pressesOf(run, sendsIn, {
-    sends: { begins: () => (end) => ends.shift()?.(end) },
+    sends: { begins: () => ({ application: 1, tell: (end) => ends.shift()?.(end) }) },
     takesKey: (input) => findKey(input) || takenByApp(input, MAC) !== undefined,
   });
