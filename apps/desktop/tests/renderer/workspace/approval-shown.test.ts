@@ -47,6 +47,7 @@ void test("a cut in any part of a request leaves something out, until there is r
     { kind: "permissions", cwd: "/run", access: Array.from({ length: 201 }, () => access[0]) },
     { kind: "permissions", cwd: "/run", access, reason: LONG },
     { ...server, server: PATH },
+    { ...server, tool: PATH },
     { ...proposed, company: PATH },
     { ...proposed, role: PATH },
     { ...proposed, link: LONG },

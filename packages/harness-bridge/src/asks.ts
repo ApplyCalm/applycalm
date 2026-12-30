@@ -42,6 +42,8 @@ export const AskQuestion = Schema.Struct({
   options: Schema.Array(Schema.Struct({ label: Schema.String, description: Schema.String })),
   /** The person can write an answer beside the options. */
   other: Schema.Boolean,
+  /** The person can pick more than one option, which the answer names with ", " between them. */
+  several: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AskQuestion = typeof AskQuestion.Type;
 
@@ -84,8 +86,14 @@ export const HarnessAsk = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("server"),
+    /** The person's own server, or the harness where the tool is `builtIn`. */
     server: Schema.String,
+    builtIn: Schema.optionalKey(Schema.Literal(true)),
+    /** The name of the tool it wants to run, where the request gives it apart from its words. */
+    tool: Schema.optionalKey(Schema.String),
     message: Schema.String,
+    /** A yes lets what the tool brings with it run without asking until the turn is over. */
+    lasts: Schema.optionalKey(Schema.Literal(true)),
     /** What a yes sends the server, a line for each field, when it is more than the yes. */
     sends: Schema.optionalKey(Schema.String),
     /** What the tool it wants to run gets, as JSON, by the request's own word. */

@@ -36,7 +36,7 @@ async function answersTo(
   const heard = async ({ tool, reply }: { tool: string; reply: unknown }) => {
     answers.push([tool, reply]);
   };
-  await makeAsks(asks, watched, never, { heard, cued });
+  await makeAsks(asks, watched, never, { cwd: "/run", heard, cued });
   return { answers, shown };
 }
 
@@ -106,6 +106,17 @@ void test("a stopped turn's scripted request ends with it", async () => {
     stop.abort();
     return new Promise(() => undefined);
   };
-  await assert.rejects(makeAsks([COMMAND], waits, stop.signal));
+  await assert.rejects(makeAsks([COMMAND], waits, stop.signal, { cwd: "/run" }));
   assert.equal(gone?.aborted, true);
+});
+
+void test("a scripted request in Claude Code's shape is answered as Claude Code hears it", async () => {
+  const input = { command: "pwd" };
+  const params = { subtype: "can_use_tool", tool_name: "Bash", tool_use_id: "use", input };
+  const { answers, shown } = await answersTo([{ method: "can_use_tool", params }], async () => ({
+    allowed: true,
+  }));
+  assert.deepEqual(shown, [{ kind: "command", command: "pwd", cwd: "/run", access: [] }]);
+  const allowed = { behavior: "allow", updatedInput: input, toolUseID: "use" };
+  assert.deepEqual(answers, [["can_use_tool", { result: allowed }]]);
 });

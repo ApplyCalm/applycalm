@@ -7,7 +7,7 @@ import { Send } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WaitingApproval } from "../../shared/approvals.ts";
-import { useApprovalDraft } from "./approval-draft.ts";
+import { pickedIn, useApprovalDraft } from "./approval-draft.ts";
 import { QuestionOptions } from "./QuestionOptions.tsx";
 import { useApprovalAnswer } from "./use-approval-answer.ts";
 
@@ -17,8 +17,29 @@ interface AskedProps {
   readonly onAnswer: (answer: string) => void;
 }
 
+/** The options of a question that `answer` names, and how a press changes them. */
+function usePicked({ question: { options, several }, answer, onAnswer }: AskedProps) {
+  const labels = options.map(({ label }) => label);
+  const [kept, keep] = useState(() => pickedIn(answer, labels));
+  return {
+    chosen: several ? kept : answer,
+    pick: (label: string) => {
+      const rest = kept.includes(label)
+        ? kept.filter((one) => one !== label)
+        : labels.filter((one) => one === label || kept.includes(one));
+      keep(rest);
+      onAnswer(several ? rest.join(", ") : label);
+    },
+    write: (text: string) => {
+      keep([]);
+      onAnswer(text);
+    },
+  };
+}
+
 /** One question. A press picks an option, and words in the field take its place. */
-function Asked({ question, answer, onAnswer }: AskedProps) {
+function Asked(props: AskedProps) {
+  const { question, answer } = props;
   const { t } = useTranslation();
   const prompt = useId();
   // Picking an option empties the field, which holds its own text.
@@ -26,8 +47,11 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
   const { header, options, other } = question;
   const details = new Map(options.map(({ label, description }) => [label, description]));
   const labels = [...details.keys()];
+  const { chosen, pick, write } = usePicked(props);
   // What the person wrote before they left the card and came back.
-  const [wrote] = useState(() => (labels.includes(answer) ? "" : answer));
+  const [wrote] = useState(() =>
+    (chosen === answer ? labels.includes(answer) : chosen.length > 0) ? "" : answer,
+  );
   return (
     <div className="mt-3 flex flex-col gap-2">
       {header.trim() === "" ? null : (
@@ -41,16 +65,19 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
       <ContentText id={prompt} className="text-body wrap-anywhere">
         {question.question}
       </ContentText>
+      {question.several ? (
+        <p className="text-small text-ink-muted">{t("question.several")}</p>
+      ) : null}
       {labels.length === 0 ? null : (
         <QuestionOptions
           labelledBy={prompt}
           options={labels}
           details={details}
-          chosen={answer}
+          chosen={chosen}
           disabled={false}
           onPick={(label) => {
             setPicks(picks + 1);
-            onAnswer(label);
+            pick(label);
           }}
         />
       )}
@@ -61,7 +88,7 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
           detail={question.question}
           defaultValue={picks === 0 ? wrote : ""}
           maxLength={ASK_ANSWER_MAX}
-          onChange={onAnswer}
+          onChange={write}
         />
       )}
     </div>

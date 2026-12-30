@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { Effect, Result, Schema } from "effect";
 import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
 import type { CliProvider, CliSetup } from "../../src/cli/provider.ts";
+import type { AskPerson } from "../../src/asks.ts";
 import type { Steer } from "../../src/steer.ts";
 import type { ModelUse } from "../../src/token-usage.ts";
 import type { Typed } from "../../src/typed.ts";
@@ -49,15 +50,22 @@ export function plantCli(folder: string, tool: CliProvider, command: string = to
   return program;
 }
 
+/** What the person set for the tool: what they typed, their own setup, and how they answer it. */
+interface Own {
+  readonly typed?: Typed;
+  readonly ownSetup?: boolean;
+  readonly asks?: AskPerson;
+}
+
 export async function withTool<A>(
   provider: CliProvider,
   work: (tool: Awaited<ReturnType<typeof toolIn>>) => Promise<A>,
-  { signedOut = false, typed }: { signedOut?: boolean; typed?: Typed } = {},
+  { signedOut = false, ...own }: { signedOut?: boolean } & Own = {},
 ): Promise<A> {
   const folder = await mkdtemp(join(tmpdir(), "cli-tool-"));
   try {
     if (signedOut) writeFileSync(join(folder, "signed-out"), "");
-    return await work(toolIn(folder, provider, typed));
+    return await work(toolIn(folder, provider, own));
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -130,13 +138,26 @@ const harnessOf = (provider: CliProvider, setup: CliSetup) => (model: string, ef
   return made;
 };
 
-function setupIn(folder: string, provider: CliProvider, typed?: Typed) {
+function setupIn(folder: string, provider: CliProvider, { typed, ownSetup }: Own) {
   const env = { PATH: process.env["PATH"] ?? "", HOME: folder, OPENAI_API_KEY: "sample" };
-  return { program: plantCli(folder, provider), env, ...(typed ? { typed } : {}) };
+  return {
+    program: plantCli(folder, provider),
+    env,
+    ...(typed ? { typed } : {}),
+    ...(ownSetup ? { ownSetup } : {}),
+  };
 }
 
-function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
-  const setup = setupIn(folder, provider, typed);
+/** What a turn has beside a search: its server, how it asks, and what hears of its limits and use. */
+const hearing = (limits: (readonly LimitWindow[])[], used: (readonly ModelUse[])[], own: Own) => ({
+  server: SERVER,
+  limits: keepIn(limits),
+  usage: keepIn(used),
+  ...(own.asks ? { asks: own.asks } : {}),
+});
+
+function toolIn(folder: string, provider: CliProvider, own: Own) {
+  const setup = setupIn(folder, provider, own);
   const cwd = join(folder, "run");
   mkdirSync(cwd);
   const said: string[] = [];
@@ -158,7 +179,7 @@ function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
       await save?.();
     },
   };
-  const turn = { ...base, server: SERVER, limits: keepIn(limits), usage: keepIn(used) };
+  const turn = { ...base, ...hearing(limits, used, own) };
   const search = {
     ...base,
     found: async (addresses: readonly string[]) => {

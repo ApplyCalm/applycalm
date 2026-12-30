@@ -160,6 +160,16 @@ function inPicker(current: Settings, change: SettingsChange, usual: Settings | S
   };
 }
 
+/** The tools that run with the person's own setup, each as its own yes left it. */
+function ownSetups(current: Settings, change: SettingsChange) {
+  const ownSetup = change.ownSetup ?? current.ownSetup;
+  const ownSetupTools = change.ownSetupTools ?? current.ownSetupTools ?? [];
+  return {
+    ...(ownSetup === undefined ? {} : { ownSetup }),
+    ...(ownSetupTools.length === 0 ? {} : { ownSetupTools }),
+  };
+}
+
 export function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexPath = trimmedOptional(change.codexPath, current.codexPath);
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
@@ -170,7 +180,6 @@ export function mergeSettings(current: Settings, change: SettingsChange): Settin
   const { openCode, piModel, cliModel, agentSetup } = agent;
   const piEffort = change.piModel ? change.piEffort : current.piEffort;
   const cliEffort = change.cliModel ? change.cliEffort : current.cliEffort;
-  const ownSetup = change.ownSetup ?? current.ownSetup;
   const digits = change.digits ?? current.digits;
   const activity = change.activity ?? current.activity;
   const browserLook = change.browserLook ?? current.browserLook;
@@ -214,7 +223,7 @@ export function mergeSettings(current: Settings, change: SettingsChange): Settin
     ...(cliModel === undefined ? {} : { cliModel }),
     ...(cliModel && cliEffort ? { cliEffort } : {}),
     ...(fallback ? { fallback } : {}),
-    ...(ownSetup === undefined ? {} : { ownSetup }),
+    ...ownSetups(current, change),
     ...(codexPath === undefined ? {} : { codexPath }),
     ...(codexModel === undefined ? {} : { codexModel }),
     ...(codexEffort === undefined ? {} : { codexEffort }),

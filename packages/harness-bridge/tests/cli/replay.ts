@@ -3,6 +3,7 @@
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { askingClaude } from "./replay-asks.ts";
 import { steeredAgent, steeredClaude } from "./replay-steer.ts";
 import { signIn, signOut } from "./replay-sign-in.ts";
 
@@ -31,6 +32,7 @@ async function claude() {
   // The app keeps a turn's input open for more words, so this one is written before it is read.
   if (args.includes("--model")) writeFileSync(join(folder, "run-env"), JSON.stringify(process.env));
   if (model.startsWith("steer")) return steeredClaude(folder, model);
+  if (model.startsWith("asks")) return askingClaude(folder, model);
   const input = readFileSync(0, "utf8");
   if (input.includes("control_request"))
     return print({

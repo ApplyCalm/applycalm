@@ -140,6 +140,6 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
   "settings/advanced": {
     file: "own-setup.e2e.ts",
     title:
-      "in ${language}, enabling own setup requires confirmation and badges runs started that way after the first turn",
+      "in ${language}, enabling own setup of ${tool} requires confirmation and badges runs started that way after the first turn",
   },
 };

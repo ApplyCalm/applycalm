@@ -7,6 +7,13 @@ import type { WaitingApproval } from "../../shared/approvals.ts";
 const NONE: readonly string[] = [];
 const drafts = keptStore(NONE, (answers) => answers.every((text) => text === ""));
 
+/** The options that `answer` is made of, or none when the person wrote words of their own. */
+export function pickedIn(answer: string, options: readonly string[]): readonly string[] {
+  // An option can have a comma of its own, so its whole name has to stand between two.
+  const named = options.filter((option) => `, ${answer}, `.includes(`, ${option}, `));
+  return named.join(", ") === answer ? named : [];
+}
+
 /**
  * The answers to the `many` questions of a request, by place, as the person left them. They go once
  * the card does with its answer `sent`. One that could not be sent turns the card on again.

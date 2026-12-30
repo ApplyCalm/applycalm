@@ -6,6 +6,7 @@ import type { CodexChoice } from "./import-harness.ts";
 import type { OwnSetupChoices } from "./own-setup.ts";
 import type { ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
+import type { HarnessId } from "./run-agent.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 
 /**
@@ -38,10 +39,18 @@ export interface RunChoices extends OwnSetupChoices {
   readonly recordsTab?: () => number | undefined;
 }
 
+/** Whether the person chose to run `tool` with their own setup, which each has a yes of its own for. */
+const runsOwnSetup = ({ ownSetup, ownSetupTools = [] }: Settings, tool: HarnessId) =>
+  tool === "codex" ? ownSetup === true : ownSetupTools.some((one) => one === tool);
+
+/** Whether any tool runs with the person's own setup. */
+export const anyOwnSetup = ({ ownSetup, ownSetupTools = [] }: Settings) =>
+  ownSetup === true || ownSetupTools.length > 0;
+
 /** What a run reads in the settings, each time as they are then. */
 export const runSettings = (settings: () => Settings) => ({
   stepMode: () => choicesOf(settings()).stepMode,
   looksAtOthers: () => choicesOf(settings()).looksAtOthers,
-  ownSetup: () => settings().ownSetup === true,
+  ownSetup: (tool: HarnessId) => runsOwnSetup(settings(), tool),
   appLanguage: () => settings().language,
 });
