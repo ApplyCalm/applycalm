@@ -21,6 +21,7 @@ const NAMES = /^(?:checks|.*\/(?:scripts|tests))\//;
 const SOURCES = /^(apps|packages)\/[^/]+\/src\//;
 /** The tests, and what tests use, that read any file of a folder, with the files they read. */
 export const READERS: ReadonlyMap<string, RegExp> = new Map([
+  ["apps/desktop/tests/e2e/shots-folder.test.ts", /^apps\/desktop\/tests\/e2e\//],
   ["apps/desktop/tests/forms/server.test.ts", /^apps\/desktop\/tests\/forms\/pages\//],
   ["apps/desktop/tests/main/electron-security.test.ts", SOURCES],
   ["apps/desktop/tests/renderer/third-language.test.ts", /^apps\/desktop\/locales\//],
