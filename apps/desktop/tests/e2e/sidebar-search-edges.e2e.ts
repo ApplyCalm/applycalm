@@ -25,9 +25,7 @@ void test(`in ar, the field grows with a wide sidebar`, LIMIT, async () => {
     await wide(page, "sidebar-dock", 488);
     assert.equal(await widthOf(field), before + 240);
     await page.screenshot({
-      path: fileURLToPath(
-        new URL(`../../dist/e2e/shots/sidebar-search-ar-wide.png`, import.meta.url),
-      ),
+      path: fileURLToPath(new URL(`../../dist/e2e/sidebar-search/ar-wide.png`, import.meta.url)),
     });
   } finally {
     await app.close();
