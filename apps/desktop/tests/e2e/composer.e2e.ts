@@ -317,4 +317,34 @@ for (const [language, appearance] of [
   );
 }
 
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a drawn run at work has Stop, and one that ended Send`,
+    LIMIT,
+    async () => {
+      const app = await startApp(freshFolder(`drawn-runs-${language}`), {
+        language,
+        appearance: "light",
+      });
+      const say = messagesOf(language);
+      try {
+        const { page } = app;
+        const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+        const send = page.getByRole("button", { name: say("composer.send") });
+        for (const state of ["reading", "messages", "agent", "reasoning", "longModel"]) {
+          await openScreen(page, `workspace/kestrel/${state}`);
+          await shown(stop);
+          assert.equal(await send.count(), 0, state);
+        }
+        for (const state of ["agentWaits", "stopped"]) {
+          await openScreen(page, `workspace/kestrel/${state}`);
+          await shown(send);
+          assert.equal(await stop.count(), 0, state);
+        }
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
 void test("the app never came to the front while the tests ran", neverInFront);

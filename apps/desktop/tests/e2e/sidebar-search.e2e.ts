@@ -2,9 +2,8 @@
 // (Question 117). The Applications page's own search is tested in applications-live.e2e.ts.
 import assert from "node:assert/strict";
 import { mkdirSync, renameSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, type NewApplication } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { storageLayer } from "@applycalm/core/storage";
@@ -26,8 +25,7 @@ import { messagesOf, type Say } from "./messages.ts";
 const neverInFront = watchFront();
 const USUAL = { width: 1280, height: 800 } as const;
 const SMALLEST = { width: 960, height: 640 } as const;
-const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "shots");
-mkdirSync(shots, { recursive: true });
+const shots = join(import.meta.dirname, "../../dist/e2e/sidebar-search");
 
 // Made-up data only (AGENTS.md, rule 8).
 const orchard = (roleTitle: string, status: NewApplication["status"]): NewApplication => ({
