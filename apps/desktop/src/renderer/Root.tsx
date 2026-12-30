@@ -59,7 +59,7 @@ import { isSetup } from "./setup/steps.ts";
 import { useSetupLeft } from "./setup/use-setup-left.ts";
 import { OpenedAgain } from "./turn/opened-again.ts";
 import { TurnScreen } from "./turn/TurnScreen.tsx";
-import { placeOf, turnInRoute } from "./turn/turn-route.ts";
+import { placeOf, turnInRoute, turnRoute } from "./turn/turn-route.ts";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
@@ -187,7 +187,8 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
 
 /**
  * Opens the application whose notification the person pressed, over whatever page shows, or its
- * place on Your turn while others wait too. Gives how often that was the page's own address already.
+ * place on Your turn while others wait too. One about several opens Your turn. Gives how often that
+ * was the page's own address already.
  */
 function useOpenedFromOutside(waiting: readonly WaitingJob[] | undefined, page: string): number {
   const now = useRef({ waiting, page });
@@ -198,8 +199,9 @@ function useOpenedFromOutside(waiting: readonly WaitingJob[] | undefined, page: 
   useEffect(
     () =>
       window.applycalm.onOpenApplication((application) => {
-        const to = placeOf(now.current.waiting ?? [], application);
-        if (to === now.current.page) setAgain((times) => times + 1);
+        const { waiting: waits = [], page: shows } = now.current;
+        const to = application === null ? turnRoute() : placeOf(waits, application);
+        if (to === shows) setAgain((times) => times + 1);
         location.hash = `#${to}`;
       }),
     [],

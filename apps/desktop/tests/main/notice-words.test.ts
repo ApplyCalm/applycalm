@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
-import { followUpWords, noticeWords } from "../../src/main/notice-words.ts";
+import { followUpWords, noticeWords, severalWords } from "../../src/main/notice-words.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const said = async (many: number, choices: Pick<Settings, "language" | "digits">) => {
@@ -23,6 +23,18 @@ void test("one reminder and several say so, and neither has a name or a role to 
 void test("the number is in the digits the person chose", async () => {
   assert.match((await said(12, { language: "ar" })).body, /12$/);
   assert.match((await said(12, { language: "ar", digits: "arab" })).body, /١٢$/);
+});
+
+void test("several that wait say their number in the digits the person chose, and name none", async () => {
+  for (const [choices, many, words] of [
+    [{ language: "en" }, 3, "3 applications need you. Your turn shows what each one needs."],
+    [{ language: "ar" }, 2, "طلبان بانتظارك. تجد في «دورك» ما يحتاجه كل طلب."],
+    [{ language: "ar", digits: "arab" }, 12, "١٢ طلبًا بانتظارك. تجد في «دورك» ما يحتاجه كل طلب."],
+  ] as const) {
+    const { t } = await startMainI18n(choices.language);
+    const { title, body } = severalWords(t, many, { appearance: "system", ...choices });
+    assert.equal(`${title}. ${body}`, words);
+  }
 });
 
 void test("a helper that waits for a yes is told of in words of its own", async () => {

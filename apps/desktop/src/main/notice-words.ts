@@ -49,13 +49,21 @@ export function noticeWords(
   return { title: titles[kind], body: aboutWords(t, named) };
 }
 
+const inDigits = (many: number, { language, digits }: Settings) =>
+  new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format(many);
+
+/** The title and the words of one notification about `many` applications that wait. */
+export const severalWords = (t: TFunction, many: number, settings: Settings) => ({
+  title: t("frame.signs.needYou", { count: many, applications: inDigits(many, settings) }),
+  body: t("notice.several"),
+});
+
 /**
  * The title and the words of a notification about the follow-up reminders of `many` applications.
  * It names none of them, as it may wait on a locked screen for hours.
  */
-export function followUpWords(t: TFunction, many: number, { language, digits }: Settings) {
+export function followUpWords(t: TFunction, many: number, settings: Settings) {
   const title = t("notice.followUp");
   if (many === 1) return { title, body: t("notice.followUpOne") };
-  const number = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format(many);
-  return { title, body: t("notice.followUpsMany", { number }) };
+  return { title, body: t("notice.followUpsMany", { number: inDigits(many, settings) }) };
 }

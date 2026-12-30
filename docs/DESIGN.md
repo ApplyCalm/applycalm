@@ -210,6 +210,8 @@ A card or a row that came up or moved takes no press of the pointer for half a s
 
 A notification leads to the application it tells of, also when the person went on to another one on the page since. One about an address leads to its row, with the `lit` fill, and opens nothing of the site. One about another step opens the application, which has the button for it.
 
+Applications that begin to wait within 20 seconds of a notification share the next one, as a list of jobs can stop at several at once. The first is told of at once. When the 20 seconds are over, one notification with the number of all that still wait takes its place, such as "3 applications need you", makes at most one sound, names none of them and opens Your turn, or the one that is left once the others are answered. What the person answered or put aside by then is not in it.
+
 These lead here: the sidebar's count, "See all that waits" beside the first group of the Applications list that needs the person, or beside "Pinned" when all of those are pinned, a line on a search's page in Find jobs, a notification while more than one application waits, and "Go to the next step" after a form was sent. When a single application waits, the count, the line, the notification and "Go to the next step" open that application, and the list has no link.
 
 ### A goal for the week

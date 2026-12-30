@@ -3899,6 +3899,7 @@
     "failed": "The agent stopped before it finished",
     "next": "The next step has not started",
     "about": "{{role}}, {{company}}",
+    "several": "Your turn shows what each one needs.",
     "followUp": "Time to follow up",
     "followUpOne": "One application you sent is due for a follow-up.",
     "followUpsMany": "Applications due for a follow-up: {{number}}",

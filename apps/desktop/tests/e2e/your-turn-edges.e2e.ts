@@ -301,20 +301,20 @@ void test(
         .click();
     try {
       const { harbour, quarry, tallbird } = await seedQuestions(userData);
+      let count = 0;
       // The app hears of what another connection wrote once something of the application changes.
-      for (const [index, [id, name]] of [
-        [harbour, HARBOUR.role],
-        [quarry, QUARRY.role],
-        [tallbird, TALLBIRD.role],
-      ].entries()) {
+      // Each is told of once the person pressed the one before, so no two share a notification.
+      const isTold = async (id: number, { role }: Job) => {
         await page.evaluate((input) => window.applycalm.renameApplication(input), {
           application: String(id),
-          name: String(name),
+          name: role,
         });
-        await untilTold(userData, index + 1);
-      }
+        count += 1;
+        await untilTold(userData, count);
+      };
       await goTo(page, `#applications/turn/questions/${harbour}`);
       await asks(HARBOUR);
+      await isTold(quarry, QUARRY);
       presses(quarry);
       await asks(QUARRY);
       await goTo(page, `#applications/turn/questions/${harbour}`);
@@ -322,10 +322,12 @@ void test(
       await steps("turn.next");
       await asks(QUARRY);
       // The bar has this address already, so nothing moves there.
+      await isTold(harbour, HARBOUR);
       presses(harbour);
       await asks(HARBOUR);
       await steps("turn.next");
       await asks(QUARRY);
+      await isTold(tallbird, TALLBIRD);
       // An address leads to its row, and opens nothing of the site.
       presses(tallbird);
       await shownWhen(

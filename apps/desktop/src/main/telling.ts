@@ -14,7 +14,7 @@ import { keepAwake } from "./keep-awake.ts";
 import { lookNotice, type LookTold } from "./look-notice.ts";
 import { type Again, type Banner, type NoticeOptions, type Notices, notices } from "./notices.ts";
 import type { JobRuns } from "./job-run.ts";
-import { followUpWords, noticeWords } from "./notice-words.ts";
+import { followUpWords, noticeWords, severalWords } from "./notice-words.ts";
 import { outsideNotice } from "./outside-notice.ts";
 import { type WaitsNow, waitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
@@ -23,6 +23,8 @@ import type { Workspace } from "./workspace.ts";
 const AGAIN_MS = 5000;
 // How long a next step may stand before it counts as one that nothing starts.
 const STANDS_MS = 3000;
+// How long after a notification those that begin to wait too are told of together.
+const TOGETHER_MS = 20_000;
 
 /** What a notification says. One about several applications names none of them. */
 export interface Notice {
@@ -151,11 +153,15 @@ const waitsIn = (
     changed,
   });
 
-/** The notification of what an application waits for, in the person's words. */
-const bannerOf =
-  ({ text }: TellingOptions, draw: DrawBanner): NoticeOptions["banner"] =>
-  ({ application, sound, role, company, ...waits }, press) =>
-    draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press);
+type Draws = Pick<NoticeOptions, "banner" | "several">;
+
+/** The notifications of what one application or several wait for, in the person's words. */
+const drawsIn = ({ text, settings }: TellingOptions, draw: DrawBanner): Draws => ({
+  banner: ({ application, sound, role, company, ...waits }, press) =>
+    draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press),
+  several: (many, sound, press) =>
+    draw({ application: undefined, ...severalWords(text.t, many, settings()) }, sound, press),
+});
 
 /** Runs a look that failed once more, unless the app closed by then, with the workspace. */
 const againIn = (gone: Page["gone"], failed: Again["failed"]): Again => ({
@@ -222,10 +228,11 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     ...again,
     workspace,
     waits,
-    banner: bannerOf(options, draw),
+    ...drawsIn(options, draw),
+    together: (then) => void later(() => gone() || then(), TOGETHER_MS),
     open: (application) => {
       options.toFront();
-      send(CHANNELS.openApplication, String(application));
+      send(CHANNELS.openApplication, application === undefined ? null : String(application));
     },
     woke: (application) => send(CHANNELS.jobChanged, String(application)),
   });
