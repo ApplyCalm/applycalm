@@ -13,7 +13,7 @@ export type LiveTabs = Pick<LiveApp, "tabs" | "pageOf" | "show" | "move" | "size
 
 interface Browser extends LeftBrowser<BrowserTab> {
   readonly window: Pick<BrowserWindow, "isDestroyed" | "once">;
-  readonly tabs: Pick<KeptTabs<BrowserTab>, "onShow" | "all">;
+  readonly tabs: Pick<KeptTabs<BrowserTab>, "onShow" | "all" | "tidy">;
   /** What each set of tabs told last. */
   readonly states: ReadonlyMap<BrowserTab, TabState>;
   /** Whether the person points at a field on the computer. */

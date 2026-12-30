@@ -8,7 +8,12 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { startRun } from "@applycalm/core/runs";
 import { Effect, Fiber } from "effect";
 import { heldTabs, pagesKept } from "../../src/main/held-tabs.ts";
-import { type ReaderManager, readerManager, tabUsers } from "../../src/main/job-readers.ts";
+import {
+  type ReaderManager,
+  readerManager,
+  startsIn,
+  tabUsers,
+} from "../../src/main/job-readers.ts";
 import { type Driven, type Runs, sharedRuns } from "../../src/main/job-tools.ts";
 import { takeControl } from "../../src/main/take-control.ts";
 import { type KeptPages, keptTabs } from "../../src/main/kept-tabs.ts";
@@ -108,6 +113,7 @@ async function tabsOf(first: number, { options }: Awaited<ReturnType<typeof setu
       alone: () => true,
       looked: () => false,
       undoing: () => false,
+      held: () => false,
       given: () => undefined,
     },
     {
@@ -261,6 +267,37 @@ void test("a start drops the forms of its own tabs alone, whichever tabs were ta
       await later.ends();
     }
   }));
+
+void test("only those with a page in the tabs a turn takes hear that its start began or ended", () => {
+  const [turns, popup, others, elsewhere] = [9950, 9951, 9952, 9953];
+  const kept = {
+    turnsTabs: (application: number) => (application === LATER ? [turns, popup] : []),
+    turnIn: () => undefined,
+  };
+  const heard: number[] = [];
+  const hears = (application: number) => void heard.push(application);
+  try {
+    // A window that the application before opened is still in the tabs the turn takes.
+    tabOwners.bindPrimary(turns, FILLED);
+    tabOwners.inheritChild(turns, popup);
+    tabOwners.bindPrimary(others, 3);
+    tabOwners.inheritChild(others, elsewhere);
+    const starts = startsIn(kept);
+    starts.begins(LATER)(hears);
+    starts.begins(LATER)(hears);
+    assert.deepEqual(heard, [FILLED], "once for each start, and nothing of the third's changed");
+    assert.deepEqual(starts.ends(LATER), [FILLED]);
+    assert.deepEqual(starts.ends(LATER), [], "its start is over");
+    // With one tab for all, each of them waits.
+    startsIn(undefined).begins(LATER)(hears);
+    assert.deepEqual(
+      heard.slice(1).toSorted((one, other) => one - other),
+      [FILLED, 3],
+    );
+  } finally {
+    for (const tab of [turns, popup, others, elsewhere]) tabOwners.forget(tab);
+  }
+});
 
 void test("a move from the browser bar or a crash ends the turn of that tab alone", () =>
   inTabs(10_000, async ({ runs, fills }) => {

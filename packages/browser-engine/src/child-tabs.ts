@@ -128,6 +128,21 @@ export function leaveOver(
   leave(tabs, (pages) => closeOver(pages, application, stays), moved);
 }
 
+/** What a set of tabs does as an application leaves it, and whether one of its pages has to stay. */
+export const leaveCalls = (tabs: TabViews & { shown: number }, moved: () => void) => ({
+  closeOtherSources: (application: number | undefined, stays?: Stays) =>
+    leaveSources(tabs, application, moved, stays),
+  closeOtherOwn: (application: number | undefined) => leaveOwn(tabs, application, moved),
+  closeOver: (open: number | undefined, runs: Stays) => leaveOver(tabs, open, runs, moved),
+  held: () => {
+    const held = heldIn(tabs);
+    return tabs.views.some((view) => {
+      const page = pageOf(view);
+      return page !== undefined && held(page.id);
+    });
+  },
+});
+
 /** Has `closes` close some of the pages, and shows the first tab where the one on show goes. */
 function leave(
   tabs: TabViews & { shown: number },

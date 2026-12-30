@@ -182,10 +182,14 @@ function tabReaders(hosts: TabMemory) {
   };
 }
 
-// Each application with a tab a page opened hears a turn's start began or ended, as its forms there
-// wait meanwhile (Next 342).
-function tellChildOwners(changed: (application: number) => void) {
-  for (const owner of tabOwners.childOwners()) changed(owner);
+/**
+ * Each application with a tab a page opened, among the tabs the turn of `application` took. It hears
+ * that the turn's start began or ended, as its forms there wait meanwhile (Next 342).
+ */
+function childOwnersOn(kept: TurnForms["kept"], application: number): ReadonlySet<number> {
+  if (kept === undefined) return tabOwners.childOwners();
+  const children = kept.turnsTabs(application).filter((tabId) => tabOwners.isChild(tabId));
+  return new Set(children.flatMap((tabId) => tabOwners.ownerOf(tabId) ?? []));
 }
 
 /** A tab a turn took from `from`, another application or its own while the person alone used it. */
@@ -272,13 +276,32 @@ const formsThere = (
 };
 
 /** The applications whose turn starts on a tab, until its harness hands its agent the task. */
-function startsIn(kept: TurnForms["kept"]) {
-  const starting = new Set<number>();
+export function startsIn(kept: TurnForms["kept"]) {
+  // Each with the applications that heard of its start, which hear of its end.
+  const starting = new Map<number, ReadonlySet<number>>();
   return {
-    starting,
+    /** Notes the start, and gives what tells those with forms there, once for each start. */
+    begins: (application: number) => {
+      const again = starting.has(application);
+      if (!again) starting.set(application, new Set());
+      return (changed: (owner: number) => void) => {
+        if (again) return;
+        const told = childOwnersOn(kept, application);
+        starting.set(application, told);
+        for (const owner of told) changed(owner);
+      };
+    },
+    /** Gives those who hear of the end, also of a page opened there since. */
+    ends: (application: number) => {
+      const told = starting.get(application);
+      if (told === undefined) return [];
+      const owners = [...new Set([...told, ...childOwnersOn(kept, application)])];
+      starting.delete(application);
+      return owners;
+    },
     /** The one whose turn starts in the tabs `tabId` stands in, if one does. */
     on: (tabId: number) => {
-      if (kept === undefined) return [...starting].at(-1);
+      if (kept === undefined) return [...starting.keys()].at(-1);
       const application = kept.turnIn(tabId);
       return application !== undefined && starting.has(application) ? application : undefined;
     },
@@ -302,7 +325,7 @@ export function readerManager(
   const { bind } = user;
   // The tab each application's turn took from another, by the application of that turn.
   const lent = new Map<number, Lent>();
-  const { starting, on: startsOn } = startsIn(kept);
+  const starts = startsIn(kept);
   // Lent by the application that has the tab, not one that left work since it last used it.
   const lend = (application: number, tab: number) => {
     const from = tabOwners.ownerOf(tab);
@@ -311,17 +334,16 @@ export function readerManager(
     if (from !== undefined && (from !== application || persons))
       lent.set(application, { tab, from, persons });
     // Told once the start is noted, so an application that reads its forms then finds them waiting.
-    const begins = !starting.has(application);
-    starting.add(application);
+    const tells = starts.begins(application);
     bind(application, tab);
-    if (begins) tellChildOwners(changed);
+    tells(changed);
   };
   const userOf = usersOf(kept, user.now);
   return {
     currentApplication: user.now,
     userOf,
     // A turn drops no form of the tabs apart from its own, so their Send it waits for none.
-    sendsOn: (tabId) => startsOn(tabId) ?? userOf(tabId),
+    sendsOn: (tabId) => starts.on(tabId) ?? userOf(tabId),
     readerFor: async (application, page, ended) => {
       // Lent before the reader it had closes, so a Send it pressed meanwhile finds the tab lent.
       lend(application, page.id);
@@ -352,7 +374,8 @@ export function readerManager(
     startEnded: (application, takes) => {
       if (takes) lent.delete(application);
       if (takes) dropForms(formsThere(beside, application, memory.had()));
-      if (starting.delete(application) && !takes) tellChildOwners(changed);
+      const told = starts.ends(application);
+      if (!takes) for (const owner of told) changed(owner);
     },
   };
 }

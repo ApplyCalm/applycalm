@@ -30,7 +30,8 @@ export interface LineRow extends Pick<LineEntry, "why" | "room" | "rests"> {
 
 /** What the frame knows of the applications: those it lists, and the names of the ones not read. */
 export interface LineJobs {
-  readonly jobs: readonly Pick<Listed, "id" | "role" | "company">[];
+  readonly jobs: readonly (Pick<Listed, "id" | "role" | "company"> &
+    Partial<Pick<Listed, "status">>)[];
   readonly unread: ReadonlyMap<string, string | undefined>;
 }
 
@@ -82,18 +83,24 @@ export const byLink = <A extends Pick<Listed, "id" | "role">>(
 ): A[] => jobs.map((one) => ({ ...one, role: unread.get(one.id) ?? one.role }));
 
 /**
- * The applications whose open pages leave no room for one more, by the name of each: its company,
- * or its role or link where two of them share one or it has none.
+ * The applications whose open pages leave no room for one more, those ready to submit first, as one
+ * press is all they need. Each goes by its company, with its role beside it where two of them share
+ * one, or by its role or link where it has none.
  */
 export function holdersOf(
   { holders = [] }: Pick<WaitingLine, "holders">,
   { jobs, unread }: LineJobs,
-): { readonly id: string; readonly name: string }[] {
+): { readonly id: string; readonly name: string; readonly role?: string }[] {
   const held = holders.flatMap((id) => jobs.find((job) => job.id === id) ?? []);
-  return held.map(({ id, role, company }) => {
-    const alone = held.every((other) => other.id === id || other.company !== company);
-    return { id, name: company !== "" && alone ? company : (unread.get(id) ?? role) };
-  });
+  const later = (job: LineJobs["jobs"][number]) => (job.status === "ready" ? 0 : 1);
+  return held
+    .toSorted((one, other) => later(one) - later(other))
+    .map(({ id, role, company }) => {
+      const link = unread.get(id);
+      if (link !== undefined || company === "") return { id, name: link ?? role };
+      const alone = held.every((other) => other.id === id || other.company !== company);
+      return alone ? { id, name: company } : { id, name: company, role };
+    });
 }
 
 /**

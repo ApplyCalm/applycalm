@@ -219,6 +219,7 @@ function hostOn(window: BrowserWindow): Host {
       alone: () => true,
       looked: () => false,
       undoing: () => false,
+      held: () => false,
       given: () => undefined,
     },
     {

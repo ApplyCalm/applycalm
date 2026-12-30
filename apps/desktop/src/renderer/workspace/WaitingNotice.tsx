@@ -32,7 +32,7 @@ function Reason({ row }: { readonly row: LineRow }) {
         <p role="status" className="text-ink">
           {row.room ? waits : words.noRoom}
         </p>
-        {row.room ? null : <RoomHolders className="mt-1" />}
+        {row.room ? null : <RoomHolders className="mt-2" scrolls />}
         {place === undefined ? null : <p>{place}</p>}
       </div>
     </div>

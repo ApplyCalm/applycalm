@@ -81,12 +81,14 @@ function browserOf(ids: readonly number[]) {
     void closeOwn(pages, application, held());
   };
   let open: number | undefined = 1;
+  const tidied = { times: 0 };
   const names = pages.map(({ id }) => ({ id, address: PAGE, title: "", visit: 1 }));
   const browserNow = {
     window: { isDestroyed: () => false, once: (_: string, end: () => void) => ends.push(end) },
-    tabs: { all: () => [tab] },
+    tabs: { all: () => [tab], tidy: () => void (tidied.times += 1) },
     states: new Map([[tab, { tabs: names }]]),
     open: () => open,
+    now: () => tab,
   };
   const went = undoPages(browserNow);
   /** The person goes to the page of `application`, or to one of none. */
@@ -94,7 +96,7 @@ function browserOf(ids: readonly number[]) {
     open = application;
     went();
   };
-  return { ...browserNow, tab, phone, closed, goes, passes };
+  return { ...browserNow, tab, phone, closed, tidied, goes, passes };
 }
 
 void test("a page used in an archived application stays for a minute as the person goes elsewhere", (t) => {
@@ -170,6 +172,15 @@ void test("another application that takes the tabs and leaves them has a minute 
   assert.deepEqual(closed, []);
   t.mock.timers.tick(1);
   assert.deepEqual(closed, [OPENED]);
+});
+
+void test("tabs that wait for nobody are looked at as an application leaves and as its minute ends", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { tidied } = browser();
+  tabOwners.leaveOwner(1);
+  assert.equal(tidied.times, 1);
+  t.mock.timers.tick(UNDO_MS);
+  assert.equal(tidied.times, 2);
 });
 
 void test("the minute starts with the archive, also one from the sidebar or a phone", (t) => {

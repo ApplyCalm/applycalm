@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  holdersOf,
   lineRows,
   byLink,
   restingAccounts,
@@ -248,4 +249,20 @@ void test("jobs the agent has not read go by their links in the list too", () =>
     ],
   );
   assert.deepEqual(byLink(jobs, undefined), jobs);
+});
+
+void test("those with an open page go by their company, with the role where two share it, the ready ones first", () => {
+  const held = [
+    ...jobs.slice(0, 4).map((job) => ({ ...job, status: "needsYou" as const })),
+    { id: "8", role: "Botanist", company: "Fern & Co", status: "ready" as const },
+    { id: "5", role: "New application", company: "" },
+  ];
+  const others = { jobs: held, unread: new Map([["5", "kelp.example/jobs?id=7"]]) };
+  assert.deepEqual(holdersOf({ holders: ["2", "3", "4", "8", "5", "99"] }, others), [
+    { id: "8", name: "Fern & Co", role: "Botanist" },
+    { id: "2", name: "شركة النورس" },
+    { id: "3", name: "Mapmaker" },
+    { id: "4", name: "Fern & Co", role: "Gardener" },
+    { id: "5", name: "kelp.example/jobs?id=7" },
+  ]);
 });

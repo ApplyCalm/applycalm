@@ -4,6 +4,7 @@ import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { CODE_LASTS_MS, PairingCodes, sixDigits } from "@applycalm/core/phone-link/codes";
 import { ComputerEnd } from "@applycalm/core/phone-link/link";
 import type {
+  BrowserState,
   Computer,
   FromPhone,
   PairAsk,
@@ -24,6 +25,17 @@ import { welcomeOf } from "./phone-welcome.ts";
 
 /** More calls at once than a person makes. One over it is refused, and none waits in a line. */
 const CALLS_AT_ONCE = 8;
+
+/** More of a title and an address than a phone shows. A page can make either of any length. */
+const TITLE_LONGEST = 500;
+const ADDRESS_LONGEST = 8000;
+
+/** A tab as a phone hears of it, so all of them fit one message, however many are open. */
+const shortened = (tab: BrowserState["tabs"][number]): typeof tab => ({
+  ...tab,
+  title: tab.title.slice(0, TITLE_LONGEST),
+  address: tab.address.slice(0, ADDRESS_LONGEST),
+});
 
 interface Asking {
   readonly state: "asking";
@@ -268,7 +280,8 @@ export class PhoneGuests {
   }
 
   #tellTabs(guest: Guest): void {
-    const tabs = this.#options.live.browserState();
+    const { tabs: all, ...rest } = this.#options.live.browserState();
+    const tabs = { ...rest, tabs: all.map(shortened) };
     const text = JSON.stringify(tabs);
     // A phone that heard nothing yet knows of no tab.
     if (text === guest.tabs || (guest.tabs === undefined && tabs.tabs.length === 0)) return;
