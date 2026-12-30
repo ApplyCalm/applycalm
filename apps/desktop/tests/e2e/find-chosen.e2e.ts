@@ -7,7 +7,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { FIND_CHANNELS, WISH_MAX } from "../../src/shared/find-jobs.ts";
+import { CHANNELS } from "../../src/shared/bridge.ts";
+import { type ChosenStarted, FIND_CHANNELS, WISH_MAX } from "../../src/shared/find-jobs.ts";
 import { startedSites, startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import {
@@ -23,6 +24,7 @@ import {
   SITE,
 } from "./find-jobs-steps.ts";
 import { attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
+import { givesAnswer, holdsAnswer } from "./hold-steps.ts";
 import { toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
@@ -100,31 +102,78 @@ async function losesTheTick(page: Page, say: Say, titles: readonly string[]) {
   await shown(lost, { state: "detached" });
 }
 
-/** A CV that goes midway says how many had started, and those count with the next press. */
-async function losesTheCv(page: Page, say: Say, language: Language, name: string) {
+/** The dialog's one yes, with what the app then answers in place of starting. */
+function yesOf(page: Page, say: Say) {
   const says = (words: string) => page.evaluate((said) => console.info(said), words);
-  const answers = (answer: object) =>
-    says(ANSWERS + JSON.stringify({ channel: FIND_CHANNELS.start, answer }));
+  const start = page
+    .getByRole("dialog")
+    .getByRole("button", { name: say("findJobs.start.yes"), exact: true });
+  return {
+    start,
+    says,
+    pressFor: async (answer: ChosenStarted) => {
+      await says(ANSWERS + JSON.stringify({ channel: FIND_CHANNELS.start, answer }));
+      await start.click();
+    },
+  };
+}
+
+/** While the CVs are read again, nobody picks from the old list or starts with it. */
+async function readsTheCvsAgain(page: Page, data: string, say: Say, shot: string) {
+  const dialog = page.getByRole("dialog");
+  const { start, says, pressFor } = yesOf(page, say);
+  const reading = dialog.getByText(say("findJobs.start.cvsLoading"));
+  await holdsAnswer(page, data, CHANNELS.listCvs);
+  await pressFor({ kind: "cvGone", count: 1 });
+  await shown(dialog.getByText(say("findJobs.start.cvGoneMidway_one", { n: "1" })));
+  await shown(reading);
+  assert.ok(await start.isDisabled());
+  const picks = dialog.locator("[data-part=start-cv]");
+  assert.ok((await picks.count()) > 0);
+  assert.equal(await picks.and(page.locator(":enabled")).count(), 0);
+  await attachmentShot(page, join(shots, `${shot}-cv-gone.png`));
+  await givesAnswer(page, CHANNELS.listCvs);
+  await shown(reading, { state: "detached" });
+  assert.ok(await start.isEnabled());
+  await says(FAILS + CHANNELS.listCvs);
+  await pressFor({ kind: "cvGone", count: 0 });
+  await shown(dialog.getByText(say("findJobs.start.cvsFailed")));
+  assert.ok(await start.isDisabled());
+  await attachmentShot(page, join(shots, `${shot}-cvs-failed.png`));
+  await holdsAnswer(page, data, CHANNELS.listCvs);
+  await dialog.getByRole("button", { name: say("run.tryAgain") }).click();
+  await shown(reading);
+  assert.ok(await start.isDisabled());
+  await givesAnswer(page, CHANNELS.listCvs);
+  await shown(start.and(page.locator(":enabled")));
+}
+
+/** A press that ends midway says how many had started, and those count with the next press. */
+async function endsMidway(page: Page, data: string, language: Language, name: string) {
+  const say = messagesOf(language);
+  const formOf = (many: number) => new Intl.PluralRules(language).select(many);
   await main(page).locator("footer").getByRole("button").click();
   const dialog = page.getByRole("dialog");
-  const start = dialog.getByRole("button", { name: say("findJobs.start.yes"), exact: true });
-  await answers({ kind: "cvGone", count: 1 });
-  await start.click();
-  const midway = dialog.getByText(say("findJobs.start.cvGoneMidway_one", { n: "1" }));
-  await shown(midway, { timeout: STEP_MS });
-  await attachmentShot(page, join(shots, `${name}-cv-gone.png`));
-  await answers({ kind: "cvGone", count: 0 });
-  await start.click();
-  await shown(midway);
+  const { start, says, pressFor } = yesOf(page, say);
+  await shown(start.and(page.locator(":enabled")));
   await says(`${FAILS}${FIND_CHANNELS.start}`);
   await start.click();
   await shown(dialog.getByText(say("findJobs.start.failed")));
-  await answers({ kind: "started", count: 1 });
+  await readsTheCvsAgain(page, data, say, name);
+  // One that fails before it starts any more still says how many had.
+  await says(`${FAILS}${FIND_CHANNELS.start}`);
   await start.click();
+  const midway = (many: number) =>
+    dialog.getByText(say(`findJobs.start.failedMidway_${formOf(many)}`, { n: `${many}` }));
+  await shown(midway(1));
+  await pressFor({ kind: "failed", count: 1 });
+  await shown(midway(2));
+  await attachmentShot(page, join(shots, `${name}-failed-midway.png`));
+  // One that fails once the last job has started leaves nothing to start.
+  await pressFor({ kind: language === "en" ? "started" : "failed", count: 1 });
   const begun = page.locator("[data-part=begun]");
   await shown(begun, { timeout: STEP_MS });
-  const form = new Intl.PluralRules(language).select(2);
-  await shown(begun.getByText(say(`findJobs.look.inLine_${form}`, { n: "2" })));
+  await shown(begun.getByText(say(`findJobs.look.inLine_${formOf(3)}`, { n: "3" })));
 }
 
 for (const { language, appearance } of [
@@ -163,7 +212,10 @@ for (const { language, appearance } of [
         const titles = jobs.map(({ title }) => title);
         await shown(jobRow(page, titles[1] ?? "").getByText("Asks for Rust"), { timeout: STEP_MS });
         await losesTheTick(page, say, titles);
-        await losesTheCv(page, say, language, `${language}-${appearance}`);
+        await jobRow(page, titles[2] ?? "")
+          .getByRole("checkbox")
+          .click();
+        await endsMidway(page, userData, language, `${language}-${appearance}`);
         assert.equal(toldTasks(userData).length, 3);
       } finally {
         await app.close();

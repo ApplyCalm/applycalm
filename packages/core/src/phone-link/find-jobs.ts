@@ -196,7 +196,7 @@ export const LookAsked = Schema.Union([
 ]);
 export type LookAsked = typeof LookAsked.Type;
 
-/** What the one yes came to, as the desktop's own page hears it. */
+/** What the one yes came to. A failure midway, which the desktop's own page counts, is an error here. */
 export const ChosenStarted = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), count: Schema.Int }),
   /** They would go to another AI than the yes named, so no more than `count` started. */
