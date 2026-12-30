@@ -24,8 +24,9 @@ function begin(model: string) {
 
 /** Leaves a program that holds the output of this one until the turn is over, or the test. */
 function leave(folder: string) {
-  const waits = 'while [ -d "$1" ] && [ ! -e "$1/turn-over" ]; do sleep 0.05; done';
-  const program = spawn("/bin/sh", ["-c", waits, "waits", folder], {
+  const waits = 'while [ -d "$PWD" ] && [ ! -e turn-over ]; do sleep 0.05; done';
+  const program = spawn("/bin/sh", ["-c", waits], {
+    cwd: folder,
     stdio: ["ignore", "inherit", "ignore"],
   });
   program.unref();
