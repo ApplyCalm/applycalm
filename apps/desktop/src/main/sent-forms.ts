@@ -8,9 +8,8 @@ import { ApplicationNotFound, AT_WORK, statusOf } from "@applycalm/core/applicat
 import { noteNotApplication } from "@applycalm/core/held-forms";
 import { confirmedSite, runsOf } from "@applycalm/core/runs";
 import { appliedByItself, lastMoveOf, noteMaybeSent, wordOnPage } from "@applycalm/core/sent-forms";
-import { Effect } from "effect";
 import type { Settings } from "../shared/settings.ts";
-import { firstReminder } from "./follow-up-watch.ts";
+import { movesReminded } from "./follow-up-watch.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
@@ -69,7 +68,7 @@ async function moves(options: SentOptions, { application, site, since, latest }:
   const { workspace } = options;
   const move = async () => {
     const noted = await workspace(
-      Effect.flatMap(firstReminder(options.settings(), application), (day) =>
+      movesReminded(options.settings(), application, (day) =>
         appliedByItself(application, site, since, day),
       ),
     );

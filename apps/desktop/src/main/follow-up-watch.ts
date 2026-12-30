@@ -3,6 +3,7 @@
 import { plannedFollowUp } from "@applycalm/core/agent-plans";
 import { type FollowUp, listFollowUps, takeDue, tellAgain } from "@applycalm/core/follow-ups";
 import { Clock, Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { dayAfter, dueAt, isDue } from "../shared/follow-ups.ts";
 import { followUpDaysOf, noticesOf, type Settings } from "../shared/settings.ts";
 import type { Banner } from "./notices.ts";
@@ -17,13 +18,26 @@ const AGAIN_MS = 5000;
  * The day the reminder of `application`, sent now, falls on, or undefined when they are off. The
  * days an agent planned for it take the place of those in Settings.
  */
-export const firstReminder = (settings: Settings, application: number) =>
+const firstReminder = (settings: Settings, application: number) =>
   Effect.gen(function* () {
     const usual = followUpDaysOf(settings);
     if (usual === 0) return undefined;
     const days = (yield* plannedFollowUp(application)) ?? usual;
     return dayAfter(new Date(yield* Clock.currentTimeMillis), days);
   });
+
+/**
+ * Moves `application` out of work by `move`, which gets the day of its reminder. Both are one step,
+ * so the person's change of the planned days comes before both or is refused.
+ */
+export const movesReminded = <A, E, R>(
+  settings: Settings,
+  application: number,
+  move: (day: string | undefined) => Effect.Effect<A, E, R>,
+) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    sql.withTransaction(Effect.flatMap(firstReminder(settings, application), move)),
+  );
 
 export interface FollowUpWatchOptions {
   readonly workspace: Workspace;

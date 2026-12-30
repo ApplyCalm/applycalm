@@ -59,6 +59,10 @@ void test("a screen reader hears the line again as its days change", () => {
   const { heard, news } = newsOf(first.heard, taken);
   assert.deepEqual(news?.entries, taken);
   assert.deepEqual(newsOf(heard, taken).news?.entries ?? [], []);
+  const planned = shown(PLAN, "inProgress");
+  const back = newsOf(heard, planned);
+  assert.deepEqual(back.news?.entries, planned);
+  assert.deepEqual(newsOf(back.heard, taken).news?.entries, taken);
 });
 
 void test("the word on following an employer names the application it is for", () => {

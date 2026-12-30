@@ -87,20 +87,29 @@ export function newsOf(
   heard: Heard | undefined,
   feed: readonly FeedItem[],
 ): { readonly heard: Heard; readonly news: News | undefined } {
-  const keys = keysOf(feed).map((key, index) => {
+  const named = keysOf(feed);
+  const keys = named.map((key, index) => {
     const item = feed[index];
     // Each look says its line again, as the line of the look before it takes it in.
     if (item?.kind === "lookedAt") return `${key}-${item.looks}`;
     // So does a planned follow-up as the person changes its days.
     return item?.kind === "followUpPlan" && item.usual ? `${key}-usual` : key;
   });
+  // Under its other days a plan was not heard, so a change back is said as well.
+  const unheard = new Set(
+    feed.flatMap((item, index) =>
+      item.kind === "followUpPlan"
+        ? [item.usual ? (named[index] ?? "") : `${named[index]}-usual`]
+        : [],
+    ),
+  );
   const at = feed.findLastIndex(works);
   const run = at < 0 ? undefined : keys[at];
   const steps = stepsOf(feed[at]);
   const helping = new Set(feed.flatMap((item, index) => (helps(item) ? (keys[index] ?? []) : [])));
   const same = run === heard?.run;
   const now = {
-    keys: new Set([...(heard?.keys ?? []), ...keys]),
+    keys: new Set([...[...(heard?.keys ?? [])].filter((key) => !unheard.has(key)), ...keys]),
     run,
     // A failed refresh says nothing of a stop, and the run it hides still stops.
     stopping: stopsIn(feed[at]) || (same && heard?.stopping === true),
