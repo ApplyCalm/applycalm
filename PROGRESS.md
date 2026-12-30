@@ -38,6 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 An agent that waits for another application hears that the person is needed where that one says so before any turn or after they stopped its agent, and a card that suggests an application no longer ends the wait.
 - 2026-12-30 The agent of one application can wait until the agent of another one stops working, for 45 seconds at most. The switch that lets it look at other applications covers this too.
 - 2026-12-30 The desktop checks now compare repeated parts in both languages, account for translucent fills and changed stylesheets, and distinguish covered text from a clipped line. Two tests for hidden elements use separate folders (audit R030-11, R030-13, R030-14, R030-51, R033-14, R033-15, R034-27 to R034-31, R034-33 and R038-49 to R038-51).
 - 2026-12-30 The question before a quit leaves out the key that asks for the quit, counts a form begun in the tab of an application that was sent, and always opens the window first.
@@ -67,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The person's press on Submit also ends when the agent acts in a frame of an application system that this page holds too, as two employers' pages can. The two frames share cookies, so one could tell the other to send. A frame the agent never acts in, as a CAPTCHA's, still ties no pages together.
 - 2026-12-30 When a desktop end-to-end file changes, the commit hook now runs the test that keeps functional screenshots out of the visual review folder.
 - 2026-12-30 Workspace previews now show Stop while a run is active, even when the person controls the browser. The Codex account and sidebar search tests keep their pictures in separate folders so the visual review keeps its own.
-- 2026-12-30 The desktop app and the phone can show more than one application at work: the line names each of them, and the phone hears the others in a field of their own, which an older phone app passes over. Still one runs, so nothing looks different yet. A page of no application, such as a form begun before it or an open list of jobs, now counts among the open pages also while nobody works.
