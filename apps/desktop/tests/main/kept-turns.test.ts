@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { MOST_KEPT } from "../../src/main/kept-tabs.ts";
-import { browser } from "./kept-tabs-browser.ts";
+import { browser, MOST_KEPT } from "./kept-tabs-browser.ts";
 
 void test("a turn's tabs are the first one it took and those opened from it, until it is over", () => {
   const { tabs, waiting, working, popups, turn, end } = browser(9300);

@@ -19,9 +19,19 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { browserBar, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { endings, firstTurnCalls, JOB, send, shownId, siteCard, toldTasks } from "./job-steps.ts";
+import {
+  emptyPane,
+  lineOf,
+  notice,
+  openFrom,
+  plain,
+  reasons,
+  sendNew,
+  untilLine,
+} from "./line-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { until } from "./until.ts";
 
@@ -53,49 +63,6 @@ const firstTurn = (company: string, role: string) => ({
 });
 /** A first turn that has read its job and works until it is stopped. */
 const AT_WORK = { calls: firstTurnCalls(OTHER_FORM).slice(0, 3), waits: true };
-
-const lineOf = (page: Page) => page.locator("[data-part=waiting-line]");
-const notice = (page: Page) => page.locator("[data-part=waits-in-line]");
-/** Text as a person reads it, without the marks that keep a name's own direction. */
-const plain = (text: string) => text.replaceAll(/\p{Cf}/gu, "");
-
-/** Sends `link` as a new application and gives its id. */
-async function sendNew(page: Page, say: Say, link: string): Promise<string> {
-  await page
-    .getByRole("navigation", { name: say("frame.workingOn") })
-    .getByRole("button", { name: say("start.newApplication"), exact: true })
-    .click();
-  await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
-  await send(page, say, link);
-  return until("new application", () => shownId(page) || undefined);
-}
-
-/** Opens the application `id` from its one row in the sidebar, of Working on or of the line. */
-const openFrom = (page: Page, say: Say, id: string) =>
-  page
-    .getByRole("navigation", { name: say("frame.workingOn") })
-    .or(lineOf(page))
-    .locator(`a[href$="workspace/${id}"]`)
-    .click();
-
-/** The pane of an application that waits: no page, no driving mark and no Take control. */
-async function emptyPane(page: Page, say: Say) {
-  const bar = browserBar(page);
-  await shown(bar.getByText(say("browser.opensOnTurn")), { timeout: STEP_MS });
-  await shown(bar.getByText(say("browser.noPage")));
-  assert.equal(await bar.getByRole("status").count(), 0);
-  assert.equal(await bar.getByRole("button", { name: say("browser.takeControl") }).count(), 0);
-}
-
-/** Waits until the line's rows are `roles`, in their order. */
-const untilLine = (page: Page, roles: readonly string[]) =>
-  until(`line of ${roles.join(", ")}`, async () => {
-    const rows = await lineOf(page).locator("li a [data-role]").allInnerTexts();
-    return rows.join("\n") === roles.join("\n") ? true : undefined;
-  });
-
-const reasons = async (page: Page) =>
-  (await lineOf(page).locator("li a [data-reason]").allInnerTexts()).map(plain);
 
 /** The application `id` waits, says for which, and has its row in the line and none in Working on. */
 async function waitsBehind(page: Page, say: Say, id: string) {
@@ -323,102 +290,6 @@ for (const [language, appearance] of looks)
         );
       } finally {
         await again.close();
-      }
-    },
-  );
-
-// A page the agent handed over waits for the person as a filled form does, and is quicker to get to.
-const TABS = ["alder", "birch", "cedar", "dune", "elm", "fir"];
-
-/** Why there is no room while `pages` pages wait. */
-const noRoom = (language: "en" | "ar", say: Say, pages: number) =>
-  say(language === "en" ? "line.noRoom_other" : "line.noRoom_few", { pages: String(pages) });
-
-/** Waits until `count` turns began and the agent works on `running`, or on none. */
-const untilAt = (
-  { page, userData }: Awaited<ReturnType<typeof appWith>>,
-  count: number,
-  running?: string,
-) =>
-  until(`${count} turns`, async () => {
-    const line = await page.evaluate(() => window.applycalm.getLine());
-    return line.running[0] === running && toldTasks(userData).length === count ? true : undefined;
-  });
-
-/** Why the open application has no room, over its message box, or in the sidebar beside `other`. */
-async function roomSaid(page: Page, say: Say, other: string, name: string) {
-  const six = noRoom(name.startsWith("ar") ? "ar" : "en", say, 6);
-  await shown(notice(page).getByText(six));
-  assert.equal(await lineOf(page).getByText(six).count(), 0);
-  // Each application that holds a page is named there, with a link to it.
-  const holders = notice(page).locator("[data-part=room-holders]").getByRole("link");
-  assert.deepEqual((await holders.allTextContents()).toSorted(), TABS.map(shortOf));
-  const start = notice(page).getByRole("button", { name: say("line.start") });
-  assert.equal(await start.isDisabled(), true);
-  await attachmentShot(page, join(shots, `room-${name}.png`));
-  const open = shownId(page);
-  await openFrom(page, say, other);
-  await shown(lineOf(page).getByText(six));
-  const others = lineOf(page).locator("[data-part=room-holders]").getByRole("link");
-  assert.deepEqual((await others.allTextContents()).toSorted(), TABS.map(shortOf));
-  await attachmentShot(page, join(shots, `room-other-${name}.png`));
-  await openFrom(page, say, open);
-}
-
-for (const [language, appearance] of looks)
-  void test(
-    `in ${language}, the line says what makes room once six pages wait, and goes on once one is done with`,
-    LIMIT,
-    async () => {
-      const name = `${language}-${appearance}`;
-      const waits = {
-        calls: [...firstTurnCalls(OTHER_FORM).slice(0, 2), handoff("login_required", "Sign in.")],
-      };
-      // One of them works again in its own tab.
-      const again = { calls: [], waits: true };
-      const turns = [...TABS.map(() => waits), again, firstTurn("Gorse Tea", "Buyer")];
-      const app = await appWith(`line-room-${language}`, language, turns, appearance);
-      const { page } = app;
-      const say = messagesOf(language);
-      try {
-        await setPageSize(page, { width: 1280, height: 800 });
-        await send(page, say, linkOf("alder"));
-        await untilAt(app, 1);
-        const first = shownId(page);
-        for (const [at, tab] of TABS.entries()) {
-          if (at === 0) continue;
-          await sendNew(page, say, linkOf(tab));
-          await untilAt(app, at + 1);
-        }
-        await sendNew(page, say, linkOf("gorse"));
-        await untilLine(page, [shortOf("gorse")]);
-        assert.deepEqual(await reasons(page), [say("line.waitsForRoom")]);
-        await roomSaid(page, say, first, name);
-        assert.equal(toldTasks(app.userData).length, TABS.length);
-        await page.evaluate((id) => window.applycalm.handBack(id), first);
-        await untilAt(app, TABS.length + 1, first);
-        // The pages beside the one at work leave room, so it waits only for that one's website.
-        const site = say("line.waitsForSite", { name: shortOf("alder") });
-        await until("the reason", async () =>
-          (await reasons(page)).join() === site ? true : undefined,
-        );
-        assert.equal(await page.locator("[data-part=room-holders]").count(), 0);
-        await emptyPane(page, say);
-        await attachmentShot(page, join(shots, `room-beside-${name}.png`));
-        // A deleted one's page is emptied before the next takes its tab.
-        await page.evaluate(
-          async ({ application, deletes }) => {
-            if (deletes) await window.applycalm.deleteApplication(application);
-            else await window.applycalm.moveApplication({ application, status: "applied" });
-          },
-          { application: first, deletes: language === "ar" },
-        );
-        await siteCard(page, say, OTHER_FORM);
-        assert.ok(tabPage(app, linkOf("gorse")));
-        assert.equal(await lineOf(page).count(), 0);
-        assert.equal(toldTasks(app.userData).length, TABS.length + 2);
-      } finally {
-        await app.close();
       }
     },
   );

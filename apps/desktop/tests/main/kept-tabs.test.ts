@@ -4,8 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { MOST_KEPT } from "../../src/main/kept-tabs.ts";
-import { browser } from "./kept-tabs-browser.ts";
+import { browser, MOST_KEPT } from "./kept-tabs-browser.ts";
 
 void test("the next application works in the same tab until a page waits for the person there", () => {
   const { tabs, waiting, turn, end } = browser(9100);

@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { totalmem } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type {
@@ -254,6 +255,12 @@ export const systemsStandIn = (
   if (!testBuild) return undefined;
   return folderOf(env["APPLYCALM_JOB_SYSTEMS"]) ?? NO_SYSTEMS;
 };
+
+/** The bytes of memory this computer has, or in a test build those the test plays. */
+export const memoryOf = (
+  env: Readonly<Record<string, string | undefined>>,
+  testBuild: boolean,
+): number => (testBuild && Number(env["APPLYCALM_MEMORY"] ?? "")) || totalmem();
 
 /** How long a provider's sign-in may take in a test, which cannot wait the whole ten minutes. */
 export function signInLimit(

@@ -212,6 +212,7 @@ function hostOn(window: BrowserWindow): Host {
   };
   const tabs: KeptTabs<BrowserTab> = keptTabs(
     {
+      most: 5,
       open,
       close: (tab) => tab.discard(),
       profileOf: () => FIRST_PROFILE,

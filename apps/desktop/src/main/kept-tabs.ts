@@ -4,9 +4,6 @@ import { startedIn } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
 
-/** The pages kept besides those that turns work in. Each costs memory. */
-export const MOST_KEPT = 5;
-
 /** What the runs ask of the browser's tabs. */
 export interface KeptPages {
   /**
@@ -50,6 +47,8 @@ interface Tabs {
 
 /** What makes and closes sets of tabs, and the browser profile each is for. */
 export interface TabSets<T extends Tabs> {
+  /** How many are kept besides those that turns work in, as each costs memory (kept-limit.ts). */
+  readonly most: number;
   readonly open: (profile: string) => T;
   readonly close: (tabs: T) => void;
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
@@ -225,7 +224,7 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
   const idle = (application: number | undefined) =>
     tabs.filter((one) => !taken.inUse(one, application));
   /** Whether as many sets as the app keeps wait beside those that turns work in. */
-  const full = (application: number | undefined) => idle(application).length > MOST_KEPT;
+  const full = (application: number | undefined) => idle(application).length > sets.most;
   return {
     tabs,
     taken,
@@ -307,6 +306,7 @@ const roomIn =
   <T extends Tabs>(
     { taken, free, spent, idle }: ReturnType<typeof shelf<T>>,
     { fits, of }: ReturnType<typeof tabsOf<T>>,
+    most: number,
   ): KeptPages["room"] =>
   (application, starting = []) => {
     const others = starting.filter((one) => one !== application);
@@ -319,9 +319,7 @@ const roomIn =
     const waiting = left.length - Math.min(need.length, usable.length);
     const own = of(application);
     return (
-      waiting <= MOST_KEPT ||
-      (own !== undefined && left.includes(own)) ||
-      usable.length > need.length
+      waiting <= most || (own !== undefined && left.includes(own)) || usable.length > need.length
     );
   };
 
@@ -371,7 +369,7 @@ export function keptTabs<T extends Tabs>(
     turnsTabs: taken.turnsTabs,
     turnIn: taken.turnIn,
     turnOver: taken.over,
-    room: roomIn(shelved, found),
+    room: roomIn(shelved, found, sets.most),
     waiting: (running) => heldBeside(running).length,
     holders: (running) => [...new Set(heldBeside(running).flatMap((one) => ownerOf(one) ?? []))],
     // One more than the app keeps is better than a form lost, for the person's page as here.
