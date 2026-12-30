@@ -40,15 +40,17 @@ void test("a form begun on a new application keeps its tabs while it shows, and 
     const { id } = tabs.persons(undefined).page;
     markStarted(document(id));
     assert.notEqual(turn(1), id, "the turn would load over what they typed");
-    assert.equal(tabs.waiting(1), 1);
+    assert.equal(tabs.waiting([1]), 1);
+    // It takes a place also while nobody works, as `room` says.
+    assert.equal(tabs.waiting([]), 1);
     // The page moved on or closed, so the place is free again.
     forgetStarted(document(id));
-    assert.equal(tabs.waiting(1), 0);
+    assert.equal(tabs.waiting([1]), 0);
     // An archived application's form waits for nobody.
     const left = tabs.persons(2).page.id;
     markStarted(document(left));
     tabOwners.leaveOwner(2);
-    assert.equal(tabs.waiting(1), 0);
+    assert.equal(tabs.waiting([1]), 0);
     forgetStarted(document(left));
   } finally {
     end();
@@ -121,7 +123,7 @@ void test("the tabs an application left never come back under a new one, whose f
     markStarted(document(id));
     assert.equal(turn(2), 10_400, "the turn takes the tab that was left");
     assert.notEqual(turn(3), id);
-    assert.equal(tabs.waiting(3), 1, "the form begun there waits for the person");
+    assert.equal(tabs.waiting([3]), 1, "the form begun there waits for the person");
     forgetStarted(document(id));
   } finally {
     end();
@@ -155,14 +157,15 @@ void test("there is room for a turn until every kept tab holds a page that waits
     }
     assert.equal(tabs.room(99), false);
     // While one of them works, one page less waits for the person.
-    assert.deepEqual([tabs.waiting(undefined), tabs.waiting(1)], [MOST_KEPT + 1, MOST_KEPT]);
+    assert.deepEqual([tabs.waiting([]), tabs.waiting([1])], [MOST_KEPT + 1, MOST_KEPT]);
     assert.equal(tabs.room(1), true, "an application with tabs of its own has them");
     // The line names them, so the person knows which one to finish.
-    assert.deepEqual(tabs.holders(undefined), all);
-    assert.deepEqual(tabs.holders(1), all.slice(1));
+    assert.deepEqual(tabs.holders([]), all);
+    assert.deepEqual(tabs.holders([1]), all.slice(1));
+    assert.deepEqual(tabs.holders([1, 2]), all.slice(2));
     waiting.delete(3);
     assert.equal(tabs.room(99), true);
-    assert.equal(tabs.waiting(undefined), MOST_KEPT);
+    assert.equal(tabs.waiting([]), MOST_KEPT);
     waiting.add(3);
     // A turn the person starts all the same loses no form.
     assert.equal(turn(99), 9200 + MOST_KEPT + 1);

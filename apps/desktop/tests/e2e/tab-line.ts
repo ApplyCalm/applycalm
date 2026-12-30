@@ -77,7 +77,8 @@ async function lined(
     line,
     ran: async () => (await workspace(runsOf(application))).length - before,
     /** Waits until its turn came and no turn works or starts. */
-    over: () => until(async () => !line.waits(application) && (await line.view()).running === null),
+    over: () =>
+      until(async () => !line.waits(application) && (await line.view()).running.length === 0),
     current: jobs.stillCurrent(application),
   };
 }

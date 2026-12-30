@@ -24,6 +24,11 @@ const named = (application: number) => ({
   role: "Support Engineer",
 });
 
+const changed = (application: number) => ({
+  type: "jobChanged",
+  application: String(application),
+});
+
 /** An application whose last turn ended with its form still to fill, and that turn. */
 async function stopsShort({ workspace, data }: Desk) {
   const application = await approvedFill(workspace, data, [ORCHARD]);
@@ -173,4 +178,28 @@ void test("a next step that nothing started waits on the person beside its Conti
     // They took its tab at the computer since.
     const taken = await phoneViewOf(workspace, view, undefined, { persons: () => true });
     assert.deepEqual([taken.retry, taken.waits], [null, "form"]);
+  }));
+
+void test("a turn whose next step nothing starts waits on the person, once it stood a moment", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { workspace, data, turns } = desk;
+    const application = await approvedFill(workspace, data, [ORCHARD]);
+    const last = (await workspace(runsOf(application))).at(-1);
+    assert.ok(last);
+    await workspace(endRun(last.id, "ended"));
+    const hears = async (heard: Partial<NeedsYou>) => {
+      assert.deepEqual(await phone.next(), changed(application));
+      assert.deepEqual(await phone.next(), { type: "needsYou", waiting: [], ...heard });
+    };
+    desk.access.jobChanged(application);
+    await hears({ atWork: [named(application)] });
+    desk.moment();
+    await hears({
+      waiting: [{ ...named(application), kind: "next", key: `next:${String(last.id)}` }],
+    });
+    // The person pressed Continue, whose turn has not begun yet.
+    turns.busy.add(application);
+    desk.access.jobChanged(application);
+    await hears({ atWork: [named(application)] });
   }));

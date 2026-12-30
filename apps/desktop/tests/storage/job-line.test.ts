@@ -24,7 +24,7 @@ void test("one application works at a time, and the next starts once it is over"
     await ask(third);
     assert.equal(started.length, 1);
     assert.deepEqual(await line.view(), {
-      running: String(first),
+      running: [String(first)],
       pages: 5,
       entries: [second, third].map((id) => ({ application: String(id), why: "turn", room: true })),
     });
@@ -80,6 +80,7 @@ void test("the person starts an entry ahead of the one at work", LIMIT, (t) =>
     assert.equal(await line.startNow(third), true);
     assert.equal((await nth(2, t.signal)).application, third);
     assert.deepEqual(await order(line), [second]);
+    assert.deepEqual((await line.view()).running, [first, third].map(String));
     // The one it took over from ends, and the next still waits for the one that started.
     started[0]?.end();
     assert.equal(await line.startNow(first), false);
@@ -100,7 +101,7 @@ void test("an entry with no tab free for its form waits until one is", LIMIT, (t
     const waiting = { application: String(first), why: "forms", room: false };
     // Only while one has no room does the line name the applications that hold the pages.
     const holders = ["41", "42"];
-    assert.deepEqual(await line.view(), { running: null, pages: 6, holders, entries: [waiting] });
+    assert.deepEqual(await line.view(), { running: [], pages: 6, holders, entries: [waiting] });
     assert.equal(await line.startNow(first), false);
     // One whose own form is kept already needs no other tab, so it goes on.
     const own = ask(second);

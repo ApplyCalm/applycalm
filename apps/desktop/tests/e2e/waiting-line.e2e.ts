@@ -288,7 +288,7 @@ for (const [language, appearance] of looks)
         }, first);
         await siteCard(page, say, OTHER_FORM);
         await until("end of the first", async () =>
-          (await page.evaluate(() => window.applycalm.getLine())).running === null
+          (await page.evaluate(() => window.applycalm.getLine())).running.length === 0
             ? true
             : undefined,
         );
@@ -324,11 +324,11 @@ const noRoom = (language: "en" | "ar", say: Say, pages: number) =>
 const untilAt = (
   { page, userData }: Awaited<ReturnType<typeof appWith>>,
   count: number,
-  running: string | null = null,
+  running?: string,
 ) =>
   until(`${count} turns`, async () => {
     const line = await page.evaluate(() => window.applycalm.getLine());
-    return line.running === running && toldTasks(userData).length === count ? true : undefined;
+    return line.running[0] === running && toldTasks(userData).length === count ? true : undefined;
   });
 
 for (const [language, appearance] of looks)

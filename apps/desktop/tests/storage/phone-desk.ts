@@ -57,7 +57,7 @@ export const liveWith = (tabs: Tabs) =>
 
 /** The turns of a test, none of which works until it says so, and the moment a next step stands. */
 function quietTurns(workspace: Workspace, changed: (application: number) => void) {
-  const nobody: WaitingLine = { running: null, pages: 0, entries: [] };
+  const nobody: WaitingLine = { running: [], pages: 0, entries: [] };
   const turns: Turns = {
     line: nobody,
     newJobs: undefined,

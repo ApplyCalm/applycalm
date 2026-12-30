@@ -55,7 +55,7 @@ export interface NeedsOptions {
 /** What an application waits on, and since when, where its events say so. */
 type Known = { readonly waits: Attention; readonly since: string | undefined } | undefined;
 type Named = Pick<NeedsYou["waiting"][number], "application" | "company" | "role">;
-const NOBODY: WaitingLine = { running: null, pages: 0, entries: [] };
+const NOBODY: WaitingLine = { running: [], pages: 0, entries: [] };
 
 /** The line with the names of its applications, or nothing while none waits in it. */
 function lineOf(
@@ -70,8 +70,9 @@ function lineOf(
     return [{ ...name, ...entry, ...limit }];
   });
   if (named.length === 0) return {};
-  const works = running === null ? undefined : names.get(running);
-  return { line: { running: works ?? null, entries: named } };
+  const [first, ...others] = running.flatMap((application) => names.get(application) ?? []);
+  const also = others.length === 0 ? {} : { alsoRunning: others };
+  return { line: { running: first ?? null, ...also, entries: named } };
 }
 
 /**
@@ -132,7 +133,9 @@ export class PhoneNeeds {
         };
         waiting.push({ ...named, kind, key, ...onComputer(waits, tabLocked()), ...about });
       } else if (!aside.has(id)) {
-        const working = named.application === line.running ? ({ working: true } as const) : {};
+        const working = line.running.includes(named.application)
+          ? ({ working: true } as const)
+          : {};
         atWork.push({ ...named, ...working });
       }
     }

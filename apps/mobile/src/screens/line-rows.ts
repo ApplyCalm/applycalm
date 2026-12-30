@@ -26,15 +26,24 @@ export interface LineRow extends Entry {
   readonly stops: { readonly name: string | undefined } | undefined;
 }
 
+/** Every application of the line that the agent works on now. */
+export const atWorkIn = ({ running, alsoRunning = [] }: Line) =>
+  running === null ? [] : [running, ...alsoRunning];
+
+/** The one at work, or nothing beside several, as nobody knows which is over first. */
+const aloneAtWork = (line: Line) => (atWorkIn(line).length === 1 ? line.running : null);
+
 /** The one at work by its company, or by its role beside another application at the same one. */
-function runningName({ running }: Line, { company }: Entry): string | undefined {
+function runningName(line: Line, { company }: Entry): string | undefined {
+  const running = aloneAtWork(line);
   if (running === null) return undefined;
   if (running.company !== null && running.company !== company) return running.company;
   return running.role ?? undefined;
 }
 
 export function lineRows(line: Line): LineRow[] {
-  const { entries, running } = line;
+  const { entries } = line;
+  const stopsOne = aloneAtWork(line) !== null;
   // An entry kept from before a restart starts nothing until the person asks.
   const next = entries.findIndex(({ why, rests }) => why !== "restart" && !rests);
   const says = (entry: Entry, at: number): Says => {
@@ -53,7 +62,7 @@ export function lineRows(line: Line): LineRow[] {
       says: says(entry, at),
       up: above && { before: above.application },
       down: last ? undefined : { before: entries[at + 2]?.application ?? null },
-      stops: running === null || !entry.room ? undefined : { name: runningName(line, entry) },
+      stops: stopsOne && entry.room ? { name: runningName(line, entry) } : undefined,
     };
   });
 }
@@ -75,7 +84,9 @@ export function limitsIn({ entries }: Line): Rests[] {
 
 /** The applications at work that the line does not name already. */
 export const atWorkBeside = (atWork: AtWork | undefined, line: Line | undefined): AtWork =>
-  (atWork ?? []).filter(({ application }) => application !== line?.running?.application);
+  (atWork ?? []).filter(
+    ({ application }) => !(line && atWorkIn(line).some((one) => one.application === application)),
+  );
 
 /** The application whose menu is `open`, while it stands in the line. Once it left, its menu stays
  * closed, also when it comes back. */

@@ -82,7 +82,7 @@ async function readWorking(
     working.map(async (row) => {
       const { id } = row;
       const family = linked.get(id);
-      const key = JSON.stringify([row, line?.running === id, waiting.has(id)]);
+      const key = JSON.stringify([row, line?.running.includes(id), waiting.has(id)]);
       const last = previous.summaries.get(id);
       if (
         line !== undefined &&

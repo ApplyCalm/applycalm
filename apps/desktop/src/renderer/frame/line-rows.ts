@@ -44,17 +44,23 @@ export const unreadJobs = (
 
 type Line = Pick<WaitingLine, "running" | "entries">;
 
+/** The one at work, or nothing beside several, as nobody knows which of them is over first. */
+export const aloneAtWork = ({ running }: Pick<Line, "running">): string | undefined =>
+  running.length === 1 ? running[0] : undefined;
+
 /**
  * The application at work by its name, for `application`, which starts after it or stops it: the
- * company, or else the role or the link of an unread job, as where both are at one company.
+ * company, or else the role or the link of an unread job, as where both are at one company. Beside
+ * several it names none.
  */
 export function runningName(
-  { running }: Line,
+  line: Line,
   { jobs, unread }: LineJobs,
   application: string,
 ): string | undefined {
+  const running = aloneAtWork(line);
   const job = jobs.find(({ id }) => id === running);
-  if (running === null || job === undefined) return undefined;
+  if (running === undefined || job === undefined) return undefined;
   const { company } = job;
   const same = jobs.some((one) => one.id === application && one.company === company);
   if (company !== "" && !same) return company;

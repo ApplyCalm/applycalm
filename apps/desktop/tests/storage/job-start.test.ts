@@ -362,9 +362,9 @@ void test("a hundred links sent at once wait in the line in their order, with th
     );
     const { entries, running } = await line.view();
     const kept = await workspace(listApplications);
-    const linkOf = (id: string | null) => kept.find((row) => String(row.id) === id)?.sourceUrl;
-    assert.deepEqual([running, ...entries.map((one) => one.application)].map(linkOf), MANY);
-    assert.deepEqual(started, { kind: "started", application: running });
+    const linkOf = (id: string) => kept.find((row) => String(row.id) === id)?.sourceUrl;
+    assert.deepEqual([...running, ...entries.map((one) => one.application)].map(linkOf), MANY);
+    assert.deepEqual(started, { kind: "started", application: running[0] });
     const states = await workspace(listThreadStates);
     assert.ok(states.every((state) => state.searchId === search));
   }));

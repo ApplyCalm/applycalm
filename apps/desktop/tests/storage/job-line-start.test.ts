@@ -198,7 +198,7 @@ void test(
     await Promise.all(settled);
     held.release();
     await held.going;
-    await held.until(async () => (await line.view()).running === null);
+    await held.until(async () => (await line.view()).running.length === 0);
     assert.equal(await held.runs(), 0);
     const states = await workspace(listThreadStates);
     assert.notEqual(states.find((one) => one.applicationId === answered)?.settledAt, null);

@@ -3,7 +3,7 @@
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import type { Listed } from "../../jobs/application-list.ts";
 import { plain } from "../../language-choices.ts";
-import { type LineRow, lineRows } from "../line-rows.ts";
+import { atWorkIn, type LineRow, lineRows } from "../line-rows.ts";
 import { askedOn, type NeedLine, needLines } from "../need-lines.ts";
 
 export type Status = Listed["status"];
@@ -34,7 +34,7 @@ export function joined(rows: readonly Listed[], { waiting, line, atWork = [] }: 
     (line === undefined ? [] : lineRows(line)).map((row) => [row.application, row]),
   );
   const working = new Set(atWork.flatMap((one) => (one.working === true ? [one.application] : [])));
-  if (line?.running) working.add(line.running.application);
+  for (const { application } of line === undefined ? [] : atWorkIn(line)) working.add(application);
   const saysOf = ({ application, status, closed }: Listed): Says => {
     const [need, entry] = [needs.get(application), inLine.get(application)];
     if (need !== undefined && !askedOn(need.kind, entry && true))

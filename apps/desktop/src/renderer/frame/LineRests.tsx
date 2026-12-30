@@ -33,7 +33,7 @@ export function LineRests({ className = "", except }: LineRestsProps) {
     >
       <p className="text-pretty wrap-anywhere">{limit(rests)}</p>
       {/* While another one works a try would stop it, which only a row's own Start now says. */}
-      {line.running === null ? (
+      {line.running.length === 0 ? (
         <Button size="small" icon={Play} onClick={() => void window.applycalm.startWaiting(id)}>
           {t("line.startFirst")}
         </Button>

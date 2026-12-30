@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { count, isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
-import { type LineJobs, type LineRow, runningName } from "./line-rows.ts";
+import { aloneAtWork, type LineJobs, type LineRow, runningName } from "./line-rows.ts";
 import { agentName } from "../settings/providers/provider-words.ts";
 import { whenWords } from "../when-words.ts";
 import type { LineRest } from "../../shared/waiting-line.ts";
@@ -59,7 +59,7 @@ export function useLineWords() {
     },
     /** What a start now does to the application at work, or nothing while none is. */
     stops: ({ id, room }: Said): string | undefined => {
-      if (!room || !line || line.running === null) return undefined;
+      if (!room || !line || aloneAtWork(line) === undefined) return undefined;
       const name = stopped(id);
       return name === undefined
         ? t("line.stopsOther")

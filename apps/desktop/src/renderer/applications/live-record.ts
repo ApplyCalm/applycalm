@@ -71,7 +71,7 @@ export function agentOn(
   line: Line | undefined,
   { id, helped }: Pick<Listed, "id" | "helped">,
 ): AgentNow | undefined {
-  if (line?.running === id || helped) return "works";
+  if (line?.running.includes(id) || helped) return "works";
   const entry = line?.entries.find(({ application }) => application === id);
   if (entry === undefined) return undefined;
   const { why, room, rests } = entry;
@@ -79,14 +79,14 @@ export function agentOn(
 }
 
 /**
- * The application worked on now, the agent's own first, or undefined. One whose agent asked
+ * An application worked on now, the agent's own first, or undefined. One whose agent asked
  * something stands still until the answer.
  */
 export function atWorkNow(
   line: Pick<Line, "running"> | undefined,
   workingOn: readonly Pick<Listed, "id" | "agentAsks" | "helped">[],
 ): string | undefined {
-  const running = workingOn.find(({ id, agentAsks }) => id === line?.running && !agentAsks);
+  const running = workingOn.find(({ id, agentAsks }) => line?.running.includes(id) && !agentAsks);
   return (running ?? workingOn.find(({ helped }) => helped))?.id;
 }
 

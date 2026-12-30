@@ -54,7 +54,7 @@ void test("each turn at work keeps the tabs it took, and no other turn or page o
     waiting.add(99);
     // Such a page waits for nobody, so the line has room as before.
     assert.equal(tabs.room(97), true);
-    assert.equal(tabs.waiting(undefined), 1);
+    assert.equal(tabs.waiting([]), 1);
     working.delete(1);
     assert.equal(turn(97), 11_000, "once its turn is over, the next one has it");
   } finally {

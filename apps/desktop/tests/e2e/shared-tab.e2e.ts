@@ -348,7 +348,7 @@ void test(
         await window.applycalm.handBack(id);
         return window.applycalm.getLine();
       }, first);
-      assert.equal(line.running, active);
+      assert.deepEqual(line.running, [active]);
       assert.deepEqual(line.entries, [{ application: first, why: "turn", room: true }]);
       const activity = await page.evaluate((id) => window.applycalm.getJobActivity(id), active);
       assert.equal(activity.drives, true);
