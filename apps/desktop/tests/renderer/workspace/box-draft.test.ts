@@ -134,6 +134,26 @@ void test("a preparing photo keeps an otherwise empty draft across a switch", ()
   }
 });
 
+void test("a question reopened during a send remembers which button is busy", () => {
+  const key = "21/question/1";
+  const other = "22/question/1";
+  for (const action of ["answer", "blank"] as const) {
+    const empty = boxes.get(key);
+    boxes.change(key, (box) => ({ ...box, text: "Draft" }));
+    try {
+      setSending(key, action);
+      assert.equal(boxes.get(other).pendingAnswer, undefined);
+      assert.equal(boxes.get(key).pendingAnswer, action);
+      assert.equal(boxes.get(key).sending, true);
+      setSending(key, false);
+      assert.equal(boxes.get(key).pendingAnswer, undefined);
+      assert.equal(boxes.get(key).text, "Draft");
+    } finally {
+      boxes.change(key, () => empty);
+    }
+  }
+});
+
 void test("a read that fails ends all the same", async () => {
   await assert.rejects(
     whileRead("9", () => Promise.reject(new Error("Unread picture"))),

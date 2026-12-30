@@ -39,6 +39,20 @@ void test("leaving a field blank settles its card without showing the draft as a
   assert.notEqual(shown.waiting, "question");
 });
 
+void test("a later answer from an older build replaces a blank decision on the card", () => {
+  const question: FeedEvent = { ...asked(1, "Status?", 20), optionalDemographic: true };
+  const blank: FeedEvent = { kind: "answer", number: 1, blank: true, saved: false, at: at(25) };
+  const words = "I prefer not to answer";
+  const given = answer(1, words, 30, true);
+  const shown = applicationOf(view([run([question, blank, given])]), WORDS, NOW);
+  const card = shown.feed.at(-1);
+  assert.ok(card?.kind === "question");
+  assert.equal(card.blank, undefined);
+  assert.equal(card.draft, words);
+  assert.equal(card.saved, true);
+  assert.deepEqual(card.sentAt, new Date(at(30)));
+});
+
 void test("a question the agent asked shows its card with the draft, and the application waits on its answer", () => {
   const events = [filled("First name", 3), asked(1, WHY, 20)];
   const shown = applicationOf(

@@ -9,7 +9,7 @@ import { appWith, attachmentShot } from "./fit-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { runsShown, toldData } from "./job-steps.ts";
 import { drawnPng } from "./picture-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { messagesOf, type Say } from "./messages.ts";
 import { ANSWER, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
@@ -46,21 +46,49 @@ async function attachDraft(page: Page, card: Locator) {
   await shown(card.getByRole("img", { name }), { timeout: STEP_MS });
 }
 
-// Read the label while the press is in flight, before the answer replaces the form.
-const pendingPress = (leave: Locator) =>
+// The app can finish reading a file or sending a decision before the test reads the card.
+const whileDisabled = (leave: Locator) =>
   leave.evaluateHandle((button) => {
     const card = button.closest("form");
     if (!card) throw new Error("The question has no form");
-    const state = { busy: false, send: "" };
+    const state = { busy: false, send: "", title: "" };
     const observer = new MutationObserver(() => {
       if (!button.matches(":disabled")) return;
       state.busy = button.ariaBusy === "true";
+      state.title = button.getAttribute("title") ?? "";
       state.send = card.querySelector("button[type=submit]")?.textContent ?? "";
       observer.disconnect();
     });
     observer.observe(card, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
     return state;
   });
+
+async function leaveWithDraft(page: Page, gender: Locator, say: Say) {
+  await setPageSize(page, { width: 960, height: 640 });
+  const leave = gender.getByRole("button", { name: say("question.leaveBlank"), exact: true });
+  await leave.scrollIntoViewIfNeeded();
+  await shown(leave);
+  await gender.getByRole("textbox").fill("Unsaved draft");
+  const reading = await whileDisabled(leave);
+  await attachDraft(page, gender);
+  await gender.getByRole("checkbox", { name: say("question.save") }).check();
+  const pending = await whileDisabled(leave);
+  await leave.press("Enter");
+  const settled = page.locator("article").filter({ hasText: say("question.leftBlank") });
+  await shown(settled, { timeout: STEP_MS });
+  const hint = (await reading.jsonValue()).title;
+  const times = await settled.locator("time").count();
+  assert.deepEqual({ hint, times }, { hint: say("composer.off.reading"), times: 1 });
+  assert.deepEqual(await pending.jsonValue(), {
+    busy: true,
+    send: say("question.send"),
+    title: "",
+  });
+  await reading.dispose();
+  await pending.dispose();
+  assert.equal(await settled.getByText("Unsaved draft").count(), 0);
+  assert.equal(await settled.locator("[data-part=answer-files]").count(), 0);
+}
 
 for (const language of ["en", "ar"] as const) {
   void test(
@@ -87,21 +115,7 @@ for (const language of ["en", "ar"] as const) {
         assert.ok(events.some((event) => event.kind === "question" && event.optionalDemographic));
         const blank = { name: say("question.leaveBlank"), exact: true };
         assert.equal(await why.getByRole("button", blank).count(), 0);
-        await setPageSize(page, { width: 960, height: 640 });
-        await gender.getByRole("button", blank).scrollIntoViewIfNeeded();
-        await shown(gender.getByRole("button", blank));
-        await gender.getByRole("textbox").fill("Unsaved draft");
-        await attachDraft(page, gender);
-        await gender.getByRole("checkbox", { name: say("question.save") }).check();
-        const leave = gender.getByRole("button", blank);
-        const pending = await pendingPress(leave);
-        await leave.press("Enter");
-        const settled = page.locator("article").filter({ hasText: say("question.leftBlank") });
-        await shown(settled, { timeout: STEP_MS });
-        assert.deepEqual(await pending.jsonValue(), { busy: true, send: say("question.send") });
-        await pending.dispose();
-        assert.equal(await settled.getByText("Unsaved draft").count(), 0);
-        assert.equal(await settled.locator("[data-part=answer-files]").count(), 0);
+        await leaveWithDraft(page, gender, say);
         assert.deepEqual(exported(app.userData), []);
         await why.getByRole("textbox").fill(ANSWER);
         await why.getByRole("button", { name: say("question.send") }).click();

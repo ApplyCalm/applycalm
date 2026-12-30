@@ -137,21 +137,24 @@ function SendAnswer({ asked, open, job, off, sending, draft, write }: AnswerProp
   return (
     <>
       {asked.saveable ? <Save {...{ draft, write, sending }} /> : null}
-      <Button
-        kind="main"
-        label={t("question.send")}
-        hint={asked.question}
-        disabled={off || text.trim() === ""}
-        onPress={send}
-      />
-      {asked.optionalDemographic ? (
+      <View style={{ gap: SPACE.m }}>
         <Button
-          label={t("question.leaveBlank")}
+          kind="main"
+          label={t("question.send")}
           hint={asked.question}
-          disabled={off}
-          onPress={leaveBlank}
+          disabled={off || text.trim() === ""}
+          onPress={send}
         />
-      ) : null}
+        {asked.optionalDemographic ? (
+          <Button
+            kind="text"
+            label={t("question.leaveBlank")}
+            hint={asked.question}
+            disabled={off}
+            onPress={leaveBlank}
+          />
+        ) : null}
+      </View>
     </>
   );
 }

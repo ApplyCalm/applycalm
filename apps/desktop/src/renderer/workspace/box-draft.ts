@@ -16,6 +16,8 @@ export interface Preparing {
 
 export interface BoxDraft {
   readonly sending?: boolean;
+  /** A question can come back on screen before its press finishes. */
+  readonly pendingAnswer?: "answer" | "blank" | undefined;
   readonly preparing?: Preparing | undefined;
   readonly interrupted: readonly {
     readonly key: string;
@@ -106,8 +108,9 @@ const MAX_ACTIVE = 2;
 const queue = new Set<{ key: string; finish: (start: boolean) => void }>();
 
 // A refused send puts its files back before the next drop counts the available places.
-export function setSending(key: string, sending: boolean) {
-  boxes.change(key, (box) => ({ ...box, sending }));
+export function setSending(key: string, sending: boolean | "answer" | "blank") {
+  const pendingAnswer = typeof sending === "string" ? sending : undefined;
+  boxes.change(key, (box) => ({ ...box, sending: sending !== false, pendingAnswer }));
   if (!sending) admitNext();
 }
 

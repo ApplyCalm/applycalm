@@ -79,6 +79,7 @@ void test("the fill asks about voluntary disclosures after checking saved answer
     assert.match(prompt, /refusal[^\n]*only if the person chose it/i);
     assert.match(prompt, /ac_qa_lookup[^\n]*ac_ask_user[^\n]*optionalDemographic/);
     assert.match(prompt, /blank is true[^\n]*do not[^\n]*select/i);
+    assert.match(prompt, /already filled it[^\n]*do not advance[^\n]*next[^\n]*hand[^\n]*back/i);
     assert.doesNotMatch(prompt, /Leave an optional field empty\./);
     assert.match(task, /"blank":true/);
     const words = await wordsOf(server, "ac_ask_user");

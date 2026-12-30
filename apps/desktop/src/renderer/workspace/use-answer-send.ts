@@ -22,17 +22,18 @@ interface Answered {
  */
 export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered) {
   const actions = useRunActions();
-  const [pending, setPending] = useState<"answer" | "blank">();
+  const [pressedHere, setPressedHere] = useState<"answer" | "blank">();
   const pressed = useRef(false);
-  const [{ sending: inFlight = false }] = useKept(boxes, draftKey);
-  const sending = pending !== undefined || inFlight;
+  const [{ pendingAnswer }] = useKept(boxes, draftKey);
+  const pending = pendingAnswer ?? pressedHere;
+  const sending = pending !== undefined;
   const submit = (text: string | undefined) => {
     if (actions === undefined || number === undefined || boxes.get(draftKey).sending) return;
     if (text === undefined ? reads.get(draftKey) > 0 : draft.blocked()) return;
     const action = text === undefined ? "blank" : "answer";
-    const setOff = (off: boolean) => setPending(off ? action : undefined);
+    const setOff = (off: boolean) => setPressedHere(off ? action : undefined);
     void pressOnce(pressed, setOff, async () => {
-      setSending(draftKey, true);
+      setSending(draftKey, action);
       try {
         if (text === undefined) {
           await actions.leaveBlank(number);
