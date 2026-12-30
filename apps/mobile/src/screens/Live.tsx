@@ -29,6 +29,7 @@ import type { SiteAsk } from "./live/AskSite.tsx";
 import { PageField } from "./live/PageField.tsx";
 import { PagePicture } from "./live/PagePicture.tsx";
 import { NextNeed } from "./NextNeed.tsx";
+import { toApplication } from "./to-application.ts";
 import { Away, isOutdated, OutdatedNotice } from "./Unreached.tsx";
 
 type Props = NativeStackScreenProps<Screens, "live">;
@@ -56,7 +57,9 @@ function NoPage({ gone, job, navigation, route }: NoPageProps) {
       </Notice>
       <NextNeed
         after={job}
-        onOpen={(application) => navigation.popTo("application", { application })}
+        onOpen={(application) =>
+          navigation.dispatch(toApplication(application, route.params.application))
+        }
       />
     </Page>
   );

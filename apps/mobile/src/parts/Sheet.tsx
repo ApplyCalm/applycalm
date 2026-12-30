@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { KeyboardAvoidingView, Modal, Platform, View } from "react-native";
-import { landing } from "../phone.ts";
+import { landing, newNeeds } from "../phone.ts";
 import { useColours, useShade } from "../theme/look.tsx";
 import { CORNER, SPACE, WIDEST } from "../theme/tokens.ts";
 import { Cover } from "./Cover.tsx";
@@ -32,6 +32,7 @@ export function Sheet({ shows, onClose, children }: SheetProps) {
   const { top, bottom } = useWindowInsets();
   // The keyboard moves the sheet, so the second press of a double one could land on a button.
   const { up } = useKeyboard();
+  useEffect(() => newNeeds.hold(), []);
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Lands key={`${shows ?? ""} ${up ? "up" : "down"}`} />

@@ -107,7 +107,9 @@
     "packMade": "Your CV and answers are ready",
     "answerGroup": "Waiting for your answer",
     "readyHelp": "The form is filled in. The application isn’t sent until you press Submit.",
-    "review": "Review and submit"
+    "review": "Review and submit",
+    "more_one": "{{n}} more application needs you",
+    "more_other": "{{n}} more applications need you"
   },
   "question": {
     "original": "Your saved answer in {{language}}",

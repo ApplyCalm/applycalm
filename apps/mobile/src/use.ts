@@ -19,6 +19,7 @@ import type { FormShown, OpenForm } from "./profile/open-form.ts";
 import type { JobTabs } from "./live/tabs.ts";
 import {
   applicationList,
+  beforeLeaving,
   cvCovers,
   cvDesk,
   cvList,
@@ -30,6 +31,7 @@ import {
   lookDesk,
   lookList,
   myProfile,
+  newNeeds,
   profileDesk,
   settings,
 } from "./phone.ts";
@@ -40,6 +42,12 @@ export const useLink = (): LinkView => useSyncExternalStore(link.listen, link.vi
 export const useSettings = (): SettingsView => useSyncExternalStore(settings.listen, settings.view);
 
 export const useLinePresses = () => useSyncExternalStore(linePresses.listen, linePresses.shown);
+
+/** What began to wait for the person and is not on their screen. */
+export const useNewNeeds = () => ({
+  shown: useSyncExternalStore(newNeeds.listen, newNeeds.shown),
+  left: useSyncExternalStore(newNeeds.listen, newNeeds.left),
+});
 
 /** An application as the phone last read it, and what the person can do with it. */
 export type JobNow = JobShown & { readonly open: OpenJob };
@@ -244,7 +252,11 @@ export function useLivePage(application: string) {
   const watched = useBefore(leaves);
   useEffect(() => {
     page.watched(watched);
-    return leaves;
+    if (watched) beforeLeaving.add(page.settles);
+    return () => {
+      beforeLeaving.delete(page.settles);
+      leaves();
+    };
   }, [page, watched, leaves]);
   return { page, shown: useSyncExternalStore(page.listen, page.shown) };
 }

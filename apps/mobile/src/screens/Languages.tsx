@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,10 +38,11 @@ export function Languages({ route, navigation }: NativeStackScreenProps<Screens,
   const { job, open, picked } = useJob(route.params.application);
   const fit = job?.fit ?? undefined;
   const over = fit === undefined;
+  const focused = useIsFocused();
   // The computer asks for no choice any more, which the application then says.
   useEffect(() => {
-    if (over && navigation.isFocused()) navigation.goBack();
-  }, [over, navigation]);
+    if (over && focused) navigation.goBack();
+  }, [over, focused, navigation]);
   if (over) return <View style={{ flex: 1 }} />;
   const pick = (language: string) => {
     open.pick({ language });

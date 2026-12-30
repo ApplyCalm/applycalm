@@ -7,6 +7,7 @@ import { CvDesk } from "./jobs/cv-desk.ts";
 import { CvList } from "./jobs/cv-list.ts";
 import { JobDesk } from "./jobs/desk.ts";
 import { LinePresses } from "./jobs/line-presses.ts";
+import { NewNeeds } from "./jobs/new-needs.ts";
 import type { Clock } from "./link/clock.ts";
 import { PhoneLink } from "./link/phone-link.ts";
 import { phoneCrypto, sha256Of } from "./native/phone-crypto.ts";
@@ -41,6 +42,11 @@ export const profileDesk = new ProfileDesk(link, myProfile.tells);
 export const lookList = new LookList(link);
 export const lookDesk = new LookDesk(link, clock);
 export const linePresses = new LinePresses(link);
+export const newNeeds = new NewNeeds(link, clock);
+/** A card that came up over a screen, which itself goes on taking presses. */
+export const cardLanding = new Landing(clock);
+/** What the screen before the person still sends before another one comes over it. */
+export const beforeLeaving = new Set<() => Promise<void>>();
 export const liveTabs = new LiveTabs(link, clock);
 const cut = new Set<number>();
 // Another computer's tabs can have the same numbers.

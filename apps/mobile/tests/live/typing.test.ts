@@ -315,6 +315,25 @@ void test("a button of the bar waits until what was typed is in the page", LIMIT
   }),
 );
 
+void test("a screen that comes over the page waits for what the person typed on it", LIMIT, () =>
+  onField(async ({ guest, page, shown }) => {
+    page.types(`${START}Noor`);
+    page.types(`${START}Noor H`);
+    let left = false;
+    const leaves = page.settles().then(() => (left = true));
+    assert.equal(page.shown().typing, undefined);
+    await says(guest, await hears(guest, "text"));
+    const last = await hears(guest, "text", 2);
+    assert.equal(left, false);
+    await says(guest, last);
+    await leaves;
+    page.watched(false);
+    page.watched(true);
+    await shown(({ tab }) => tab !== undefined);
+    assert.equal(page.shown().told, undefined);
+  }),
+);
+
 void test("Hand back goes on after a while, and says that not all went in", LIMIT, () =>
   onField(async (now) => {
     const { at, guest, page, shown } = now;

@@ -48,6 +48,7 @@ import {
 } from "./application/waits.ts";
 import { needMark, needWords } from "./need-words.ts";
 import { NextNeed } from "./NextNeed.tsx";
+import { toApplication } from "./to-application.ts";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
 type JobNow = ReturnType<typeof useJob>;
@@ -323,7 +324,8 @@ function Opened({ route, navigation }: Props) {
     return <Page>{missing ? <Missing /> : connection === "away" ? <Away /> : <Opening />}</Page>;
   const opens = () => navigation.navigate("live", route.params);
   // Back leads to the list, and not through every application before it.
-  const onNext = (application: string) => navigation.replace("application", { application });
+  const onNext = (application: string) =>
+    navigation.dispatch(toApplication(application, route.params.application));
   // A card that is about a page has the button itself, and that of a site opens another page.
   const opensSite = job.site !== null && link.carries("openAskedSite");
   const inCard = opensSite || inPage(job, hasPage) !== undefined || looksOnly(job, hasPage);
