@@ -1,9 +1,6 @@
 // What the agent is given of what the person mentioned (docs/T3_FEATURES.md §3): facts its own
 // tools can read, as they are when its turn starts, and nothing only the person may give.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import type { Mention } from "@applycalm/core/mentions";
@@ -22,6 +19,7 @@ import { messagesTo, toldAfterSiteTo } from "../../src/main/job-told.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { confirm, JOB, ORCHARD } from "./approved-fill.ts";
 import { nextOf } from "./told-turns.ts";
+import { inFolder } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROLE: Entry = {
@@ -49,7 +47,7 @@ const applicationTo = (company: string, roleTitle: string) =>
   });
 
 /** An application to write in, and another that has two answers saved for any application. */
-async function inWorkspace(
+function inWorkspace(
   use: (at: {
     workspace: Workspace;
     folder: string;
@@ -57,8 +55,7 @@ async function inWorkspace(
     other: Mention;
   }) => Promise<void>,
 ) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-mentions-"));
-  try {
+  return inFolder("job-mentions", async (folder) => {
     const workspace = openWorkspace(folder);
     const id = await workspace(applicationTo("Kestrel Maps", "Maps Engineer"));
     const run = await workspace(startRun(id, "codex"));
@@ -73,9 +70,7 @@ async function inWorkspace(
       org: "Kestrel Maps",
     };
     await use({ workspace, folder, here, other });
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  });
 }
 
 /** Records the job of `application`, whose form the person then confirms. */

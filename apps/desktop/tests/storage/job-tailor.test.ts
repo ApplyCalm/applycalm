@@ -25,6 +25,7 @@ import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 import { ownCodexOnly } from "./targets.ts";
+import { nextOf } from "./told-turns.ts";
 
 const link = "https://jobs.example.com/maps";
 const shared = "Drew street maps";
@@ -84,21 +85,8 @@ async function choose(folder: string, workspace: Workspace) {
   return application;
 }
 
-function queued(folder: string, workspace: Workspace, application: number) {
-  return tailoringTurn(
-    {
-      folder,
-      workspace,
-      changed: () => undefined,
-      appLanguage: () => "en",
-      playbooks: [],
-      runTurn: async () => false,
-      runIfIdle: async () => false,
-    },
-    application,
-    link,
-  );
-}
+const queued = (folder: string, workspace: Workspace, application: number) =>
+  tailoringTurn(nextOf(folder, workspace), application, link);
 
 async function taskOf(scope: TurnScope) {
   const words =

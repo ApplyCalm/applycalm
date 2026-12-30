@@ -4,74 +4,41 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { addApplication, listApplications } from "@applycalm/core/applications";
+import { listApplications } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
 import { runsOf } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { serveTools } from "@applycalm/harness-bridge/tools/server";
-import { Layer, ManagedRuntime } from "effect";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { endings } from "../../src/main/job-remove.ts";
 import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
-import { testFolder } from "./folder.ts";
-import { ownCodexOnly } from "./targets.ts";
+import { emptyServer, inWorkspace, setup as jobSetup, words } from "./job-run-setup.ts";
 
-const folder = testFolder("job-remove");
 const TAB = 23;
 
 /** Runs on a real workspace whose harness waits until its turn is stopped. */
-async function waitingRuns(body: (made: Awaited<ReturnType<typeof setup>>) => Promise<void>) {
-  const runtime = ManagedRuntime.make(storageLayer(folder));
-  try {
-    await body(await setup((effect) => runtime.runPromise(effect)));
-  } finally {
-    tabOwners.forget(TAB);
-    await runtime.dispose();
-  }
-}
+const waitingRuns = (body: (made: Awaited<ReturnType<typeof setup>>) => Promise<void>) =>
+  inWorkspace(async (workspace, folder) => {
+    try {
+      await body(await setup(workspace, folder));
+    } finally {
+      tabOwners.forget(TAB);
+    }
+  });
 
-// Made-up data only (AGENTS.md, rule 8).
-const link = "https://orchard-lane.example/jobs/1";
-
-const fail = (error: unknown) => {
-  throw error;
-};
-
-async function setup(workspace: Workspace) {
-  const job = { company: null, roleTitle: null, location: null, sourceUrl: link };
-  const application = await workspace(addApplication({ ...job, status: "in_progress" }));
+async function setup(workspace: Workspace, folder: string) {
   const ready = Promise.withResolvers<void>();
-  const options: JobRunOptions = {
-    takeFailed: fail,
-    cleanupFailed: fail,
-    workspace,
-    folder,
-    runs: folder,
-    harness: () => fakeHarness([], { waits: true, released: async () => ready.resolve() }),
-    targets: ownCodexOnly,
-    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
-    tab: () => assert.fail("This turn has no browser tools"),
-    changed: () => undefined,
-    playbooks: [],
-    heldForms: () => new Set(),
-    appLanguage: () => "en",
-  };
+  const harness = () => fakeHarness([], { waits: true, released: async () => ready.resolve() });
+  const made = await jobSetup(workspace, folder, harness);
+  const { application, link } = made;
+  const options: JobRunOptions = { ...made.options, changed: () => undefined };
   const jobs = jobRuns(options);
   const start = () =>
-    jobs.turnThenFit({
-      application,
-      link,
-      turn: jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" }),
-      tools: () => serveTools(Layer.empty),
-    });
+    jobs.turnThenFit({ application, link, turn: words(link), tools: emptyServer });
   const erase = () => workspace(deleteApplication(folder, application, join(folder, "aside")));
-  return { workspace, options, application, jobs, start, erase, ready: ready.promise };
+  return { workspace, folder, options, application, jobs, start, erase, ready: ready.promise };
 }
 
 void test("what is remembered of the tab's applications goes with one only once it is deleted", () =>
@@ -88,7 +55,7 @@ void test("what is remembered of the tab's applications goes with one only once 
   }));
 
 void test("a delete ends the turn at work, then a turn asked for since starts nothing", () =>
-  waitingRuns(async ({ workspace, application, jobs, start, erase, ready }) => {
+  waitingRuns(async ({ workspace, folder, application, jobs, start, erase, ready }) => {
     const turn = start();
     await Promise.race([ready, turn]);
     tabOwners.bindPrimary(TAB, application);

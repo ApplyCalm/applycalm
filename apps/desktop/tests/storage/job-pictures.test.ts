@@ -1,8 +1,7 @@
 // The pictures the person attached go to each turn after the site is confirmed, and to none before
 // it (PROGRESS, Questions 68): they go to the AI provider, and such a turn opens unconfirmed pages.
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { decideAct, type Element } from "@applycalm/browser-engine/guard/act";
@@ -34,7 +33,9 @@ import { emailTurnScope, packTurnScope } from "../../src/main/job-pack.ts";
 import { keptPictures, keptThen, pictureAddress } from "../../src/main/job-pictures.ts";
 import type { TurnScope, TurnWords } from "../../src/main/job-run.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import { nextOf } from "./told-turns.ts";
+import { inWorkspace } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = "https://jobs.example.com/kestrel-maps/frontend";
@@ -134,31 +135,17 @@ async function approve(workspace: Workspace, application: number, cv: number) {
 function noting(folder: string, workspace: Workspace) {
   const ran: TurnScope[] = [];
   const next: NextTurns = {
-    workspace,
-    folder,
-    changed: () => undefined,
-    playbooks: [],
-    appLanguage: () => "en",
+    ...nextOf(folder, workspace),
     runTurn: (scope) => {
       if (!("search" in scope)) ran.push(scope);
       return Promise.resolve(false);
     },
-    runIfIdle: () => Promise.resolve(false),
   };
   return { next, ran };
 }
 
-async function inFolder(body: (folder: string, workspace: Workspace) => Promise<void>) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pictures-"));
-  try {
-    await body(folder, openWorkspace(folder));
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
-
 void test("the fit, tailoring and fill turns on a confirmed site are each sent the person's picture, named in their data", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application, cv } = await ready(folder, workspace, ON_SITE);
     await workspace(keepPictures(folder, application, ASKS, [PICTURE]));
     const { next, ran } = noting(folder, workspace);
@@ -183,7 +170,7 @@ void test("the fit, tailoring and fill turns on a confirmed site are each sent t
   }));
 
 void test("the pack turn and the email turn are each sent the person's picture, named in their data", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const board = await ready(folder, workspace, ON_BOARD);
     await approve(workspace, board.application, board.cv);
     await workspace(keepPictures(folder, board.application, ASKS, [PICTURE]));
@@ -207,7 +194,7 @@ void test("the pack turn and the email turn are each sent the person's picture, 
 // Until then the guard, which lets the agent upload any file of the application's folder to a
 // confirmed site, must find a picture's file outside it.
 void test("the guard refuses to upload a picture's file to a form of the confirmed site", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     await workspace(keepPictures(folder, application, ASKS, [PICTURE]));
     const own = await workspace(applicationFolder(application));
@@ -231,7 +218,7 @@ void test("the guard refuses to upload a picture's file to a form of the confirm
   }));
 
 void test("once the site's yes is taken back, the job turn is sent no picture and no name of one", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     await workspace(keepPictures(folder, application, ASKS, [PICTURE]));
     const [site] = await workspace(listConfirmedSites);
@@ -251,7 +238,7 @@ void test("once the site's yes is taken back, the job turn is sent no picture an
   }));
 
 void test("PDF and Word attachments keep only local text and reach the agent after confirmation", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     const pdf = documentFile("cv.pdf");
     const word = { ...documentFile("cv.docx"), name: "ملف.docx" };
@@ -293,7 +280,7 @@ void test("PDF and Word attachments keep only local text and reach the agent aft
   }));
 
 void test("a long document is refused whole and one at the limit keeps its full text", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     const name = "portfolio.docx";
     const text = "م".repeat(20_000);
@@ -316,7 +303,7 @@ void test("a long document is refused whole and one at the limit keeps its full 
   }));
 
 void test("a blank PDF or damaged DOCX leaves the whole message unsent", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     const sent = {
       application: String(application),
@@ -339,7 +326,7 @@ void test("a blank PDF or damaged DOCX leaves the whole message unsent", () =>
   }));
 
 void test("before the site is confirmed the page's pictures are refused as too early, and its words are not kept", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const application = await workspace(
       addApplication({
         company: null,
@@ -355,7 +342,7 @@ void test("before the site is confirmed the page's pictures are refused as too e
   }));
 
 void test("a kept message is answered as kept even when what follows it fails, and a refused one starts nothing", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     const sent = { application: String(application), text: ASKS, pictures: [PICTURE] };
     const followed: number[] = [];
@@ -388,7 +375,7 @@ void test("a kept message is answered as kept even when what follows it fails, a
   }));
 
 void test("attachments sent to an application that is gone fail, as any message to it does", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     for (const file of [PICTURE, documentFile("cv.docx")]) {
       const sent = { application: "41", text: ASKS, pictures: [file] };
       await assert.rejects(keptPictures(workspace, folder, sent), /ApplicationNotFound/);
@@ -396,7 +383,7 @@ void test("attachments sent to an application that is gone fail, as any message 
   }));
 
 void test("the page is given its application's picture as an address of the kind its bytes had, and no other's", () =>
-  inFolder(async (folder, workspace) => {
+  inWorkspace(async (workspace, folder) => {
     const { application } = await ready(folder, workspace, ON_SITE);
     const other = await ready(folder, workspace, BY_EMAIL);
     await workspace(keepPictures(folder, application, ASKS, [PICTURE]));

@@ -1,9 +1,6 @@
 // The turn an application is due (ARCHITECTURE §5): a job on LinkedIn or Indeed runs its job turn
 // as one on any other site, and one started from words runs its search first.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
@@ -26,11 +23,11 @@ import {
 import { storedJob } from "../../src/main/stored-job.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
+import { inFolder } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
-void test("an application whose job is on LinkedIn runs its job turn as any other", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("an application whose job is on LinkedIn runs its job turn as any other", () =>
+  inFolder("job-next", async (folder) => {
     const workspace = openWorkspace(folder);
     const link = "https://www.linkedin.com/jobs/view/987654";
     const application = await workspace(
@@ -61,10 +58,7 @@ void test("an application whose job is on LinkedIn runs its job turn as any othe
       link,
     );
     assert.deepEqual(ran, [link]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 /** The clock of the app, which tells `dated` each time a date is asked of it. */
 const telling = (clock: Clock.Clock, dated: () => void): Clock.Clock => ({
@@ -106,9 +100,8 @@ const heldDuringNote = (application: number, steps: number) => {
   );
 };
 
-void test("a form held while a turn is noted as not started keeps its own note", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("a form held while a turn is noted as not started keeps its own note", () =>
+  inFolder("job-next", async (folder) => {
     const workspace = openWorkspace(folder);
     const job = { company: null, roleTitle: "Staff Engineer", location: null };
     const sourceUrl = "https://orchard-lane.example/jobs/1";
@@ -120,10 +113,7 @@ void test("a form held while a turn is noted as not started keeps its own note",
       const kinds = (await workspace(runsOf(application))).at(-1)?.events.map(({ kind }) => kind);
       assert.deepEqual(kinds?.toSorted(), ["ended", "held"], `held after ${String(steps)} steps`);
     }
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 // ApplyCalm cannot tell the address, so a run that goes on by itself asks again.
 void test("a yes for one run goes to the first turn alone", async () => {
@@ -162,9 +152,8 @@ const told = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ handedBack: Schema.optionalKey(Schema.Boolean) })),
 );
 
-void test("a first turn that gave the tab to the person starts no other, and their Hand back starts one told of it", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("a first turn that gave the tab to the person starts no other, and their Hand back starts one told of it", () =>
+  inFolder("job-next", async (folder) => {
     const workspace = openWorkspace(folder);
     const link = "https://kestrel-jobs.example/jobs/12";
     const untitled = { company: null, roleTitle: null, location: null, sourceUrl: link };
@@ -204,10 +193,7 @@ void test("a first turn that gave the tab to the person starts no other, and the
     // Try again starts the turn with nothing handed back.
     await goOn(next, application, link);
     assert.deepEqual(handedBack, [undefined, true, undefined]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 const searchData = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -218,9 +204,8 @@ const searchData = Schema.decodeUnknownSync(
   ),
 );
 
-void test("the turn after Not this site and a Hand back still names the site the person turned down", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("the turn after Not this site and a Hand back still names the site the person turned down", () =>
+  inFolder("job-next", async (folder) => {
     const workspace = openWorkspace(folder);
     const link = "https://kestrel-jobs.example/jobs/12";
     const refused = "https://not-kestrel.example/apply/12";
@@ -237,14 +222,10 @@ void test("the turn after Not this site and a Hand back still names the site the
       refused,
       handedBack: true,
     });
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("a fit turn whose last CV the person removed while it worked says no CV is left", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("a fit turn whose last CV the person removed while it worked says no CV is left", () =>
+  inFolder("job-next", async (folder) => {
     const workspace = openWorkspace(folder);
     const link = "https://kestrel-jobs.example/jobs/12";
     const untitled = { company: null, roleTitle: null, location: null, sourceUrl: link };
@@ -283,10 +264,7 @@ void test("a fit turn whose last CV the person removed while it worked says no C
       ["noCv"],
     );
     assert.equal(changes, 1);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 const WORDS = "Orchard Lane, support engineer";
 const POSTING = "https://orchard-lane.example/careers/support-engineer";
@@ -334,9 +312,8 @@ async function named(folder: string, listed: readonly string[]) {
   return { application, next, ran };
 }
 
-void test("a search that found no page starts no other turn, and Try again searches once more", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("a search that found no page starts no other turn, and Try again searches once more", () =>
+  inFolder("job-next", async (folder) => {
     const { application, next, ran } = await named(folder, []);
     await searchThenJob(next, application);
     assert.deepEqual(ran, [SEARCH]);
@@ -344,14 +321,10 @@ void test("a search that found no page starts no other turn, and Try again searc
     await next.workspace(keepMessage(application, LATER));
     await goOn(next, application, null);
     assert.deepEqual(ran, [SEARCH, SEARCH]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("Try again searches for nothing the person cleared, and for what they wrote since", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("Try again searches for nothing the person cleared, and for what they wrote since", () =>
+  inFolder("job-next", async (folder) => {
     const { application, next, ran } = await named(folder, []);
     await searchThenJob(next, application);
     assert.equal(await next.workspace(clearWords(application)), true);
@@ -364,14 +337,10 @@ void test("Try again searches for nothing the person cleared, and for what they 
     assert.equal((await next.workspace(storedJob(application))).due, "search");
     await goOn(next, application, null);
     assert.deepEqual(ran, [SEARCH, `a search for ${JSON.stringify({ words })}`]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("a message sent before the page was found is new to the job's first turn, the words are not", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("a message sent before the page was found is new to the job's first turn, the words are not", () =>
+  inFolder("job-next", async (folder) => {
     const { application, next, ran } = await named(folder, [POSTING]);
     // No turn has read it: the search reads the starting words alone.
     await next.workspace(keepMessage(application, LATER));
@@ -383,14 +352,10 @@ void test("a message sent before the page was found is new to the job's first tu
       appLanguage: "ar",
     });
     assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("a press while the application's search is at work, or once its page is kept, searches nothing", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
-  try {
+void test("a press while the application's search is at work, or once its page is kept, searches nothing", () =>
+  inFolder("job-next", async (folder) => {
     const { application, next, ran } = await named(folder, [POSTING]);
     // Two presses of Try again: both read the application before either search kept a page.
     await Promise.all([searchThenJob(next, application), goOn(next, application, null)]);
@@ -404,7 +369,4 @@ void test("a press while the application's search is at work, or once its page i
     // A press that read the application before the page was kept, and came after.
     await searchThenJob(next, application);
     assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
