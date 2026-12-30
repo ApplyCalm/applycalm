@@ -205,11 +205,14 @@ export function agentWorksOn(page: PageOfTab): void {
 
 /**
  * The person hands `application` the tab. A page they opened there is its own to read from now on,
- * and a page of another application is not.
+ * and a page of another application is not. The call this gives back makes the page the tab shows
+ * then nobody's to read again, for a turn that has to wait after all.
  */
-export function handedTo(page: PageOfTab, application: number): void {
+export function handedTo(page: PageOfTab, application: number): () => void {
   const { whose } = shownIn(page);
-  if (whose.persons || whose.application === undefined) note(page, { ...whose, application });
+  if (!whose.persons && whose.application !== undefined) return () => undefined;
+  note(page, { ...whose, application });
+  return () => note(page, whose);
 }
 
 /** `child`, a tab the page of `opener` opened, starts as that page is. */

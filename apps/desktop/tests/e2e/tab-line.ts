@@ -14,15 +14,36 @@ import type { WebContents } from "electron";
 import { handedBackTurns } from "../../src/main/hand-back.ts";
 import { type Current, jobRuns, nextTurnsOf } from "../../src/main/job-run.ts";
 import type { KeptPages } from "../../src/main/kept-tabs.ts";
+import { domainAt } from "../../src/main/line-places.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
 import { emptyServer } from "../storage/job-run-setup.ts";
 import { startupOptions } from "./tab-startup.ts";
 import { runsOnTab } from "./tab-read-after.ts";
 
 const pageOf = (title: string) => `data:text/html,<title>${title}</title>`;
+
+/** The host's tab as `application`'s, from the start or, with `unseen`, once a turn took it. */
+function tabKept(page: WebContents, application: number, unseen: boolean) {
+  let taken = !unseen;
+  const kept: KeptPages = {
+    room: () => true,
+    waiting: () => 0,
+    holders: () => [],
+    given: () => (taken ? page : undefined),
+    turnsTabs: () => (taken ? [page.id] : []),
+    turnIn: () => (taken ? application : undefined),
+    turnOver: () => undefined,
+    shown: () => page.id,
+  };
+  const tab = () => {
+    taken = true;
+    return page;
+  };
+  return { kept, tab };
+}
 
 /**
  * Runs with a line on the host's tab, where `application` is due its fill. `asked` hears each time
@@ -35,32 +56,26 @@ async function lined(
   asked: () => void = () => undefined,
   unseen = false,
 ) {
-  const workspace = openWorkspace(folder);
-  const application = await approvedFill(workspace, folder, [ORCHARD]);
-  let taken = !unseen;
-  const kept: KeptPages = {
-    room: () => true,
-    waiting: () => 0,
-    holders: () => [],
-    given: () => (taken ? page : undefined),
-    turnsTabs: () => (taken ? [page.id] : []),
-    turnIn: () => (taken ? application : undefined),
-    turnOver: () => undefined,
-    shown: () => page.id,
+  const opened = openWorkspace(folder);
+  // Every application a read of the line found there.
+  const inLine = new Set<number>();
+  const workspace: Workspace = async (effect) => {
+    const read = await opened(effect);
+    if (Object.is(effect, waitingLine))
+      for (const one of await opened(waitingLine)) inLine.add(one.application);
+    return read;
   };
+  const application = await approvedFill(workspace, folder, [ORCHARD]);
   const jobs = jobRuns({
     ...startupOptions(page, folder, workspace),
-    tab: () => {
-      taken = true;
-      return page;
-    },
+    ...tabKept(page, application, unseen),
     harness: () => fakeHarness([]),
     changed: () => undefined,
     agentOf: (pick) => {
       asked();
       return runAgent(folder, { language: "en", appearance: "light" }, pick);
     },
-    kept,
+    places: () => 2,
   });
   const { line } = jobs;
   assert.ok(line);
@@ -70,11 +85,19 @@ async function lined(
     await setImmediate();
     return until(done);
   };
+  /** Another application's turn has the place the tests leave, or both of them. */
+  const holdsAll = () => {
+    const holds = [line.holds(application + 1), line.holds(application + 2)];
+    return () => holds.forEach((over) => over());
+  };
   return {
     workspace,
     application,
     jobs,
     line,
+    inLine,
+    holdsAll,
+    until,
     ran: async () => (await workspace(runsOf(application))).length - before,
     /** Waits until its turn came and no turn works or starts. */
     over: () =>
@@ -83,16 +106,25 @@ async function lined(
   };
 }
 
-/** The agent reads the page the person gave back, and none the site led to since. */
+/**
+ * The agent reads the page the person gave back, and none the site led to since: where every place
+ * is taken, and where the page is on no website anyone works on but the application's form is.
+ */
 async function handedBackThenMoved(page: WebContents, folder: string) {
-  for (const moved of [false, true]) {
-    const at = join(folder, moved ? "moved" : "stays");
+  for (const [name, moved, onSite] of [
+    ["stays", false, false],
+    ["moved", true, false],
+    ["stays-site", false, true],
+    ["moved-site", true, true],
+  ] as const) {
+    const at = join(folder, name);
     const { application, jobs, line, current, ...held } = await lined(page, at);
     pageEmptied(page);
     await page.loadURL(pageOf("Form"));
-    const release = line.holds(application + 1);
+    const release = onSite ? line.holds(application + 1, domainAt(ORCHARD)) : held.holdsAll();
     await jobs.handBack(application, async () => ({ link: LINK, current }));
-    assert.equal(line.waits(application), true);
+    await held.until(async () => line.waits(application));
+    assert.equal(readableFor(page, application), false, "nobody reads it while it waits");
     if (moved) await page.loadURL(pageOf("Elsewhere"));
     release();
     await held.over();
@@ -108,10 +140,10 @@ async function handedBackThenMoved(page: WebContents, folder: string) {
 async function handedBackUnseen(page: WebContents, folder: string) {
   for (const waits of [false, true]) {
     const at = join(folder, waits ? "waits" : "now");
-    const { application, jobs, line, current, ...held } = await lined(page, at, undefined, true);
+    const { application, jobs, current, ...held } = await lined(page, at, undefined, true);
     pageEmptied(page);
     await page.loadURL(pageOf("Another application"));
-    const release = waits ? line.holds(application + 1) : () => undefined;
+    const release = waits ? held.holdsAll() : () => undefined;
     await jobs.handBack(application, async () => ({ link: LINK, current }));
     release();
     await held.over();
@@ -124,8 +156,8 @@ async function handedBackUnseen(page: WebContents, folder: string) {
 async function usedAsItStarts(page: WebContents, folder: string) {
   const uses: (() => void)[] = [];
   const asked = () => uses.pop()?.();
-  const { application, jobs, line, current, ...held } = await lined(page, folder, asked);
-  const release = line.holds(application + 1);
+  const { application, jobs, current, ...held } = await lined(page, folder, asked);
+  const release = held.holdsAll();
   await jobs.handBack(application, async () => ({ link: LINK, current }));
   uses.push(() => jobs.used(application));
   release();
@@ -137,8 +169,8 @@ async function usedAsItStarts(page: WebContents, folder: string) {
 
 /** A turn that ran as soon as the line came free leaves its application as its end left it. */
 async function freeAsItSaves(page: WebContents, folder: string) {
-  const { workspace, application, jobs, line, current, ...held } = await lined(page, folder);
-  const release = line.holds(application + 1);
+  const { workspace, application, jobs, current, ...held } = await lined(page, folder);
+  const release = held.holdsAll();
   await jobs.handBack(application, async () => {
     await workspace(changeStatus(application, "in_progress"));
     release();
@@ -151,7 +183,8 @@ async function freeAsItSaves(page: WebContents, folder: string) {
 
 /** An application asked for while a Hand back saves waits for the turn of the Hand back. */
 async function askedDuringHandBack(page: WebContents, folder: string) {
-  const { workspace, application, jobs, current, ...held } = await lined(page, folder);
+  const { workspace, application, jobs, line, current, ...held } = await lined(page, folder);
+  const beside = line.holds(application + 2);
   const ready = Promise.withResolvers<{ link: string; current: Current }>();
   const handing = jobs.handBack(application, () => ready.promise);
   const link = "https://orchard-lane.example/jobs/2";
@@ -163,6 +196,10 @@ async function askedDuringHandBack(page: WebContents, folder: string) {
   assert.equal((await workspace(runsOf(other))).length, 0);
   ready.resolve({ link: LINK, current });
   await handing;
+  await held.until(async () => (await held.ran()) === 1);
+  // Its place was its own all along, so it never had to wait for one.
+  assert.deepEqual([...held.inLine], [other]);
+  beside();
   await held.over();
   assert.equal(await held.ran(), 1);
   assert.equal((await workspace(runsOf(other))).length > 0, true);

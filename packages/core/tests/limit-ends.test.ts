@@ -147,6 +147,34 @@ void test("a run that ended before another met the limit doesn't hide it, though
     ]);
   }));
 
+const at = (time: string) => TestClock.setTime(Date.parse(`2026-12-03T${time}:00.000Z`));
+
+void test("a run that was at work before the limit says nothing of it by its later end", () =>
+  inFolder(async (folder) => {
+    const ends = await run(
+      Layer.merge(storageLayer(folder), TestClock.layer()),
+      Effect.gen(function* () {
+        const met = Effect.map(lastLimitEnd(isCodex, 24 * 60 * 60_000), (end) => end?.atLimit);
+        const id = yield* addApplication(job);
+        yield* at("10:00");
+        const beside = yield* startRun(id, "codex");
+        yield* addRunEvent(beside, codex);
+        yield* at("11:00");
+        yield* ran(id, codex, limit());
+        yield* at("11:30");
+        yield* endRun(beside, "ended");
+        const stands = yield* met;
+        // Many ends of the same kind come between, so the limit is on a later page of the runs.
+        yield* Effect.replicateEffect(ran(id, claude), 30, { discard: true });
+        const still = yield* met;
+        yield* at("12:00");
+        yield* ran(id, codex);
+        return [stands, still, yield* met];
+      }),
+    );
+    assert.deepEqual(ends, [true, true, false]);
+  }));
+
 void test("an application is added with its agent, or not at all", () =>
   inFolder(async (folder) => {
     const [picked, count] = await run(

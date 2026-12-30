@@ -74,7 +74,7 @@ function lineOf(
   if (named.length === 0) return {};
   const [first, ...others] = running.flatMap((application) => names.get(application) ?? []);
   const also = others.length === 0 ? {} : { alsoRunning: others };
-  return { line: { running: first ?? null, ...also, entries: named } };
+  return { line: { running: first ?? null, ...also, sideBySide: true, entries: named } };
 }
 
 /**

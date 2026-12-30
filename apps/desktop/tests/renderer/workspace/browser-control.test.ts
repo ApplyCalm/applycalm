@@ -1,7 +1,7 @@
 // What the browser's toolbar says and offers of who drives, for the application that is open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { controlOnShow } from "../../../src/renderer/workspace/browser-control.ts";
+import { controlOnShow, onThisPage } from "../../../src/renderer/workspace/browser-control.ts";
 
 const fill = { application: "2", turnId: 22 };
 const seen = { failed: false, placed: true, handBack: undefined };
@@ -50,6 +50,15 @@ void test("the person drives a page while no agent does", () => {
   const { agent, busy } = controlOnShow("idle", { ...seen, application: "1" });
   assert.deepEqual([agent, busy], [false, false]);
   assert.equal(controlOnShow("reading", { ...seen, application: "1" }).reads, true);
+});
+
+void test("agents at work in tabs of their own leave a page the person has free to save", () => {
+  const pane = { ...seen, application: "1" };
+  assert.equal(controlOnShow(onThisPage("person", false), pane).busy, false);
+  // The open application's own turn is still ending.
+  assert.equal(controlOnShow(onThisPage("person", true), pane).busy, true);
+  for (const activity of ["reading", "waiting", fill] as const)
+    assert.equal(onThisPage(activity, false), activity);
 });
 
 void test("the agent asks where its own application is open, and nobody asks once a read failed", () => {

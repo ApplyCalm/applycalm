@@ -24,7 +24,7 @@ export function LineSheet({ row, off, onPress, onClose }: LineSheetProps) {
   const { t } = useTranslation();
   // Huge text leaves no room over the buttons for a fixed title and Done, so all of it scrolls.
   const roomy = useBeside() === "row";
-  const { application, company, role, up, down, starts } = row;
+  const { application, company, role, room, up, down, starts } = row;
   const move = (step: Step | undefined) => () => {
     if (step !== undefined) onPress({ name: "moveInLine", input: { application, ...step } });
   };
@@ -48,11 +48,14 @@ export function LineSheet({ row, off, onPress, onClose }: LineSheetProps) {
       <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
         {roomy ? null : title}
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingVertical: SPACE.l }}>
-          <Button
-            label={startOf(t, starts)}
-            disabled={off || starts === undefined}
-            onPress={last({ name: "startWaiting", input: application })}
-          />
+          {/* The first in the line starts by itself, so nothing is offered for it. */}
+          {room && starts === undefined ? null : (
+            <Button
+              label={startOf(t, starts)}
+              disabled={off || starts === undefined}
+              onPress={last({ name: "startWaiting", input: application })}
+            />
+          )}
           <Button label={t("needs.moveUp")} disabled={off || up === undefined} onPress={move(up)} />
           <Button
             label={t("needs.moveDown")}

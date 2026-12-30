@@ -1,6 +1,6 @@
 // The applications that wait for the agent, in the order they start. The rows, Start now, Move up
 // and down and Remove follow T3 Code's queue (QueuedRunsControl.tsx).
-import { ChevronDown, ChevronUp, Play, X } from "lucide-react";
+import { ArrowUpToLine, ChevronDown, ChevronUp, Play, X } from "lucide-react";
 import { type MouseEvent, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -21,7 +21,7 @@ import { RoomHolders } from "./RoomHolders.tsx";
 import { useLineJobs, useLineWords } from "./line-words.ts";
 import { useFade } from "./use-fade.ts";
 
-type Step = "up" | "down" | "remove";
+type Step = "up" | "down" | "start" | "remove";
 
 /** The button the keyboard goes back to once the line is drawn in its new order. */
 interface Pressed {
@@ -32,7 +32,10 @@ interface Pressed {
 const buttonOf = (list: HTMLElement | null, { id, step }: Pressed) =>
   list?.querySelector<HTMLElement>(`[data-line="${CSS.escape(id)}"] [data-step="${step}"]`);
 
-/** Moves and removes entries, keeps the keyboard at the line and says the new place. */
+/**
+ * Moves, starts and removes entries, keeps the keyboard at the line and one that moves in sight, and
+ * says its new place.
+ */
 function useSteps(rows: readonly LineRow[], list: RefObject<HTMLElement | null>) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -46,8 +49,10 @@ function useSteps(rows: readonly LineRow[], list: RefObject<HTMLElement | null>)
     drawn.current = order;
     const last = pressed.current;
     pressed.current = undefined;
-    if (last !== undefined && document.activeElement === document.body)
-      buttonOf(list.current, last)?.focus();
+    if (last === undefined) return;
+    const button = buttonOf(list.current, last);
+    if (document.activeElement === document.body) button?.focus();
+    if (last.step !== "remove") button?.closest("li")?.scrollIntoView({ block: "nearest" });
   }, [order, list]);
   const move = (row: LineRow, step: "up" | "down") => {
     const to = row[step];
@@ -55,6 +60,13 @@ function useSteps(rows: readonly LineRow[], list: RefObject<HTMLElement | null>)
     pressed.current = { id: row.id, step };
     setMoved(row.id);
     void window.applycalm.moveInLine({ application: row.id, ...to });
+  };
+  const start = ({ id, starts }: LineRow) => {
+    if (starts === undefined) return;
+    // One that only goes first is a move, whose new place a screen reader hears.
+    pressed.current = starts === "now" ? undefined : { id, step: "start" };
+    setMoved(starts === "now" ? undefined : id);
+    void window.applycalm.startWaiting(id);
   };
   const remove = (row: LineRow, { detail }: MouseEvent) => {
     // The next row comes under the pointer, so the second press of a double press is left out.
@@ -74,7 +86,7 @@ function useSteps(rows: readonly LineRow[], list: RefObject<HTMLElement | null>)
           place: count(place + 1, locale),
           total: count(rows.length, locale),
         });
-  return { move, remove, said };
+  return { move, start, remove, said };
 }
 
 // The list cuts what a ring draws past its edges, so the ring is drawn inside the button.
@@ -98,6 +110,7 @@ function RowButtons({ row, steps }: Pick<RowProps, "row" | "steps">) {
   const { t } = useTranslation();
   const words = useLineWords();
   const { role, id, starts } = row;
+  const moves = starts === "next" || starts === "front";
   return (
     <span data-line={id} className={`absolute end-2 bottom-1 flex gap-1 ${SHOWN_ON_HOVER}`}>
       <IconButton
@@ -119,15 +132,14 @@ function RowButtons({ row, steps }: Pick<RowProps, "row" | "steps">) {
         onClick={() => steps.move(row, "down")}
       />
       <IconButton
-        icon={Play}
+        icon={moves ? ArrowUpToLine : Play}
         size="small"
-        name={starts === "next" ? t("line.startRoleNext", { role }) : t("line.startRole", { role })}
+        name={words.startNames(row).ofRow}
         title={words.startHint(row)}
+        data-step="start"
         aria-disabled={starts === undefined}
         className={OFF}
-        onClick={() => {
-          if (starts !== undefined) void window.applycalm.startWaiting(id);
-        }}
+        onClick={() => steps.start(row)}
       />
       <IconButton
         icon={X}

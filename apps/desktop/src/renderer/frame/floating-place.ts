@@ -86,17 +86,18 @@ export interface Floats {
 
 /**
  * The view as the agent works in `driving`. It keeps to one application for as long as the agent
- * works in it. A closed one stays closed until the person opens it in the Workspace, or until the
- * agent works only in others. Between two turns it works in none.
+ * works in it. Once closed it stays closed, also for those that start beside it, until the person
+ * opens a closed one in the Workspace or the agent works only in others. Between two turns it works
+ * in none.
  */
 export function floats(
   driving: readonly string[],
   { shown, closed }: Floats,
   open: string | undefined,
 ): Floats {
-  const kept = closed.filter((id) => id !== open);
-  const others = driving.length > 0 && !driving.some((id) => kept.includes(id));
-  const stay = others ? [] : kept;
-  const may = driving.filter((id) => !stay.includes(id));
-  return { shown: may.find((id) => id === shown) ?? may[0], closed: stay };
+  const opened = open !== undefined && closed.includes(open);
+  const others = driving.length > 0 && !driving.some((id) => closed.includes(id));
+  if (closed.length > 0 && !opened && !others) return { shown: undefined, closed };
+  const again = opened ? driving.find((id) => id === open) : undefined;
+  return { shown: again ?? driving.find((id) => id === shown) ?? driving[0], closed: [] };
 }

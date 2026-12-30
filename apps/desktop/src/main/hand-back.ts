@@ -61,10 +61,13 @@ function gaveEarlier(page: WebContents | undefined, application: number): void {
   givenLater.delete(page);
 }
 
-/** The person's presses in `page` before Hand back count no more, and its turn may read it. */
-function givesNow(page: WebContents, application: number): void {
-  personHandsBack(page);
-  handedTo(page, application);
+/**
+ * The person's presses in `page` before Hand back count no more, and its turn may read it. The call
+ * this gives back leaves it as `givesLater` does, for a turn that has to wait after all.
+ */
+function givesNow(page: WebContents, application: number): () => void {
+  givesLater(page, application);
+  return handedTo(page, application);
 }
 
 /** The page the person gives back now, which with one tab for all is its page. */
@@ -106,8 +109,9 @@ export async function watchHandBack(
   // Known at once, so the press itself decides whether the agent may read that page from now on.
   const site = given && domainOf(given);
   if (line === undefined || start === undefined || !line.full(application, site)) {
-    // Until its turn has its own place, one asked for meanwhile waits for it.
+    // The place is its own until its turns are over, so none asked for meanwhile takes it.
     const over = line?.holds(application, site);
+    let turns: Promise<void> | undefined;
     let stands = false;
     const asked: Ready = async () => {
       const request = await ready();
@@ -115,10 +119,11 @@ export async function watchHandBack(
       return request;
     };
     try {
-      const begun = await handedBackTurns(runs, application, asked, hands);
-      if (begun === undefined && stands) await waitsAgain(runs, application, line);
+      turns = (await handedBackTurns(runs, application, asked, hands))?.turns;
+      if (turns === undefined && stands) await waitsAgain(runs, application, line);
     } finally {
-      over?.();
+      if (turns === undefined) over?.();
+      else void turns.finally(over);
     }
     return;
   }
@@ -155,15 +160,19 @@ export async function handedBackTurns(
   // Asked before the turn takes a tab, whose page the person may never have seen here.
   const given = gaveBack ? undefined : givenNow(runs, application);
   const driven = watchFill(runs, application);
+  let takesBack: (() => void) | undefined;
   const release = () => {
+    // One that waits keeps what the person gave, until the page moves on.
+    if (given !== undefined && !waits) givenLater.delete(given);
     if (runs.driven.get(application) !== driven) return;
     stopDriving(runs, application, driven);
     runs.options.changed(application);
   };
   let queuedFill = false;
+  let waits = false;
   try {
     if (gaveBack) gaveEarlier(driven.page, application);
-    else if (given !== undefined) givesNow(given, application);
+    else if (given !== undefined) takesBack = givesNow(given, application);
     dropsForms(runs, application);
     const request = await ready();
     if (!request || driven.stopped) return undefined;
@@ -171,7 +180,12 @@ export async function handedBackTurns(
     if (!current()) return undefined;
     queuedFill = true;
     const next = unlessAtWork(current, driven);
-    const asks = { ...next.asks, handedBack: true, stands: request.current };
+    // Its form can be on a website another agent works on, though the page given is on none.
+    const joined = () => {
+      waits = true;
+      takesBack?.();
+    };
+    const asks = { ...next.asks, handedBack: true, stands: request.current, joined };
     const turns = goOn({ ...next, asks }, application, request.link, true).finally(release);
     return { turns };
   } finally {

@@ -289,6 +289,8 @@ async function givenBackAgainInLine(page: WebContents, folder: string) {
     waits: () => true,
   };
   const { unlessAtWork } = nextTurnsOf(inLine, oneAtATime());
+  // The Hand back before, whose turn started at once, listens until the page moves on.
+  await page.loadURL("about:blank");
   const before = page.listenerCount("did-navigate");
   const added = () => page.listenerCount("did-navigate") - before;
   const givesBack = () =>

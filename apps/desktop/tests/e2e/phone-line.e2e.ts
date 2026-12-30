@@ -68,7 +68,8 @@ void test(
         });
       const [birch, cedar, dune = ""] = waiting;
       const last = (await rows(waiting)).at(-1);
-      assert.deepEqual([last?.starts, last?.down], ["next", undefined]);
+      // All are on one website, so another could pass it there.
+      assert.deepEqual([last?.starts, last?.down], ["front", undefined]);
       const input = { application: dune, before: last?.up?.before ?? null };
       await presses.press({ name: "moveInLine", input });
       const [, moved] = await rows([birch, dune, cedar]);

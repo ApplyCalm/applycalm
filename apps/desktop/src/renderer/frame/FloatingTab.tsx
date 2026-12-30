@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import type { FloatingPicture } from "../../shared/floating-tab.ts";
 import { ChoicesContext } from "../choices.ts";
-import { isolated } from "../format.ts";
+import { count, isolated } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import {
   type Floats,
   floats,
@@ -122,6 +123,8 @@ function useMoves(room: Room, size: Size) {
 
 interface ViewProps {
   readonly application: { readonly id: string; readonly role: string; readonly company: string };
+  /** In how many applications the agent works in the browser now. */
+  readonly atWork: number;
   readonly onClose: () => void;
 }
 
@@ -131,8 +134,13 @@ const ownPress = (event: PointerEvent) => event.stopPropagation();
 type BarProps = ViewProps & Pick<ReturnType<typeof useMoves>, "step" | "drag">;
 
 /** The view's bar: which application it is of, what moves it, Open and Close. */
-function Bar({ application: { id, role, company }, onClose, step, drag }: BarProps) {
+function Bar({ application: { id, role, company }, atWork, onClose, step, drag }: BarProps) {
   const { t } = useTranslation();
+  const locale = useLocale();
+  const at = { company: isolated(company), total: count(atWork, locale) };
+  const alone = company === "" ? t("floating.working") : t("floating.at", at);
+  // The view shows one of them, so it says that others are at work too.
+  const beside = company === "" ? t("floating.oneOf", at) : t("floating.oneOfAt", at);
   return (
     <div
       className="flex h-12 shrink-0 cursor-grab touch-none items-center gap-1 ps-3 pe-1 select-none active:cursor-grabbing"
@@ -151,14 +159,7 @@ function Bar({ application: { id, role, company }, onClose, step, drag }: BarPro
       </button>
       <p className="flex min-w-0 flex-1 flex-col text-small">
         <CutText text={role} className="font-medium" />
-        <CutText
-          text={
-            company === ""
-              ? t("floating.working")
-              : t("floating.at", { company: isolated(company) })
-          }
-          className="text-ink-muted"
-        />
+        <CutText text={atWork > 1 ? beside : alone} className="text-ink-muted" />
       </p>
       <IconButton
         icon={AppWindow}
@@ -205,6 +206,7 @@ function FloatingView(props: ViewProps) {
 
 function Panel({
   application,
+  atWork,
   onClose,
   picture,
 }: ViewProps & { readonly picture: FloatingPicture }) {
@@ -231,7 +233,7 @@ function Panel({
       className="fixed z-10 flex flex-col overflow-hidden rounded-card border border-line-strong bg-raised shadow-menu"
       style={{ width: frame.width, insetInlineEnd: end, bottom: foot }}
     >
-      <Bar application={application} onClose={closes} step={step} drag={drag} />
+      <Bar application={application} atWork={atWork} onClose={closes} step={step} drag={drag} />
       <div
         className="relative min-h-0 overflow-hidden border-t border-line bg-sunken"
         style={{ height: frame.height }}
@@ -261,7 +263,7 @@ interface FloatingTabProps {
 /**
  * The view of an application whose agent works in the browser now, unless the person closed it.
  * It stays off the Workspace, whose cards and message box take the room it would lie on. Opening
- * that application lets a closed view come again.
+ * an application whose view was closed lets it come again.
  */
 export function FloatingTab({ open, shows }: FloatingTabProps) {
   const { floatTab } = use(ChoicesContext);
@@ -275,5 +277,12 @@ export function FloatingTab({ open, shows }: FloatingTabProps) {
   if (!floatTab || !shows || application === undefined) return null;
   // None of those at work now takes the place of the one the person closed.
   const closes = () => setBefore({ shown: undefined, closed: [...now.closed, ...driving] });
-  return <FloatingView key={application.id} application={application} onClose={closes} />;
+  return (
+    <FloatingView
+      key={application.id}
+      application={application}
+      atWork={working.length}
+      onClose={closes}
+    />
+  );
 }

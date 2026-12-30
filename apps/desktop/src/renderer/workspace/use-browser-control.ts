@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { BrowserActivity } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
-import { controlOnShow } from "./browser-control.ts";
+import { controlOnShow, onThisPage } from "./browser-control.ts";
 import { type Fill, lastFills } from "./last-fills.ts";
 
 const FIRST_RETRY_MS = 250;
@@ -22,7 +22,9 @@ async function currentFill(application: string | undefined): Promise<Fill | unde
 
 async function readActivity(application: string | undefined): Promise<ActivityRead> {
   try {
-    return await window.applycalm.getBrowserActivity();
+    const activity = await window.applycalm.getBrowserActivity();
+    if (activity !== "person" || application === undefined) return onThisPage(activity, false);
+    return onThisPage(activity, (await window.applycalm.getJobActivity(application)).working);
   } catch (error) {
     const fill = last.of(application);
     try {

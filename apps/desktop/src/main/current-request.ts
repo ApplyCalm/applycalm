@@ -13,17 +13,21 @@ export interface TurnRequest {
  * request over only where none waits in a line, as `lined` tells.
  */
 export function latestRequest(runs: Pick<Runs, "control" | "sent" | "driven">, lined: boolean) {
-  let latest: TurnRequest | undefined;
+  // Each application has its own where they wait in a line, and all have one without it.
+  const latest = new Map<number | undefined, TurnRequest>();
+  const keyOf = (application: number) => (lined ? application : undefined);
   const stillCurrent = (application: number): Current => {
-    const before = latest;
+    const before = latest.get(keyOf(application));
     const control = runs.control.get(application);
-    const stands = () =>
-      latest === before || (latest?.application === application ? !latest.continuing : lined);
+    const stands = () => {
+      const now = latest.get(keyOf(application));
+      return now === before || (now?.application === application && !now.continuing);
+    };
     const still = () => runs.control.get(application) === control && stands();
     return Object.assign(still, { unsent: unsentSince(runs, application) });
   };
   const takes = (request: TurnRequest) => {
-    latest = request;
+    latest.set(keyOf(request.application), request);
   };
   return { stillCurrent, takes };
 }

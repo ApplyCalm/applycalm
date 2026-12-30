@@ -23,7 +23,7 @@
     },
     "atOnce": {
       "label": "Applications at once",
-      "description": "How many applications the agent works on at the same time. Two on the same website still take turns, because they share its sign-in. With more at once, your AI’s usage limit comes sooner and your computer needs more memory. Forms that wait for you don’t count."
+      "description": "How many applications the agent works on at the same time. If you choose fewer, those at work finish first. Two on the same website still take turns, because they share its sign-in. With more at once, your AI’s usage limit comes sooner and your computer needs more memory. Forms that wait for you don’t count."
     },
     "notices": {
       "label": "Notifications",
@@ -1072,10 +1072,14 @@
   "line": {
     "title": "Waiting line",
     "waits": "Waits its turn",
+    "next": "Next to start",
+    "nextWhy": "Next to start, once one of those at work is done.",
     "holders": "Applications with an open page",
     "startsAfter": "Starts after {{name}}",
-    "waitsForSite": "Waits for {{name}}, on the same website",
-    "waitsForSiteOther": "Waits for another application on the same website",
+    "waitsForSite": "Same website as {{name}}",
+    "waitsForSiteOther": "Same website as another one at work",
+    "siteWhy": "Waits until {{name}} is done. Both are on the same website, where the agent works on one at a time.",
+    "siteWhyOther": "Waits until another application is done. Both are on the same website, where the agent works on one at a time.",
     "placeOf": "Place {{place}} of {{total}} in the line",
     "waitsForRoom": "Waits for room",
     "waitsForLimit": "Waits for the limit to reset",
@@ -1092,7 +1096,9 @@
     "startRole": "Start {{role}} now",
     "startNext": "Start next",
     "startRoleNext": "Start {{role}} next",
-    "nextHint": "Puts it first in the line",
+    "toFront": "Move to front",
+    "toFrontRole": "Move {{role}} to the front",
+    "nextHint": "Moves it to the front of the line",
     "isFirst": "It’s first in the line already",
     "noRoom_one": "{{pages}} page waits for you, and ApplyCalm keeps no more open. Finish it and mark it as applied, close it if you opened it to check a site, or archive it if you no longer want it.",
     "noRoom_other": "{{pages}} pages wait for you, and ApplyCalm keeps no more open. Finish one and mark it as applied, close one you opened to check a site, or archive one you no longer want.",
@@ -1270,6 +1276,8 @@
     "move": "Move this view with the arrow keys or by dragging",
     "at": "Working · {{company}}",
     "working": "Agent is working",
+    "oneOf": "One of {{total}} at work",
+    "oneOfAt": "{{company}} · One of {{total}} at work",
     "open": "Open in the Workspace",
     "close": "Close this view"
   },
@@ -2194,7 +2202,7 @@
       "list": "The jobs and the CV of each",
       "title_one": "Prepare {{n}} application",
       "title_other": "Prepare {{n}} applications",
-      "inTurn": "ApplyCalm prepares them in turn.",
+      "inTurn": "ApplyCalm starts as many at once as Settings allows. The rest wait in line.",
       "cv": "CV: {{cv}}",
       "bestOne": "{{cv}}, which fits it best",
       "change": "Change",

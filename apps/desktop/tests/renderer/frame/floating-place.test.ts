@@ -82,9 +82,11 @@ void test("with several at work the view keeps to one for as long as the agent w
   const first = floats(["7"], closed(), undefined);
   assert.equal(floats(["6", "7"], first, undefined).shown, "7");
   assert.equal(floats(["6"], first, undefined).shown, "6");
-  // Closing it leaves out all that are at work then, and one that starts later shows.
+  // Closing it leaves out all that are at work then, and those that start beside them.
   assert.deepEqual(floats(["6", "7"], closed("6", "7"), undefined), closed("6", "7"));
   assert.deepEqual(floats(["6"], closed("6", "7"), undefined), closed("6", "7"));
-  assert.equal(floats(["6", "7", "8"], closed("6", "7"), undefined).shown, "8");
-  assert.equal(floats(["6", "7"], closed("6", "7"), "7").shown, "7");
+  assert.deepEqual(floats(["6", "7", "8"], closed("6", "7"), undefined), closed("6", "7"));
+  assert.equal(floats(["8"], closed("6", "7"), undefined).shown, "8", "once none of them works");
+  // The person opened one of them, so they want the view again.
+  assert.deepEqual(floats(["6", "7"], closed("6", "7"), "7"), { shown: "7", closed: [] });
 });

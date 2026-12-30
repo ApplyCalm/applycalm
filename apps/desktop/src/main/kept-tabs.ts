@@ -11,9 +11,10 @@ export const MOST_KEPT = 5;
 export interface KeptPages {
   /**
    * Whether a turn of `application` finds tabs without one more than the app keeps: its own, or
-   * some no page waits for the person in. Those of the other turns at work count for nothing.
+   * some no page waits for the person in. Those of the other turns at work count for nothing, and
+   * each application `starting` beside it that has no tabs yet takes some first.
    */
-  readonly room: (application: number) => boolean;
+  readonly room: (application: number, starting?: readonly number[]) => boolean;
   /** How many tabs hold a page that waits for the person, besides those of the ones `running`. */
   readonly waiting: (running: readonly number[]) => number;
   /** The applications whose page those tabs hold, by their ids. */
@@ -301,6 +302,29 @@ function choice<T extends Tabs>(
   return { fitting, next, personsOwn };
 }
 
+/** Whether a turn finds tabs beside those of the turns at work and of those that start with it. */
+const roomIn =
+  <T extends Tabs>(
+    { taken, free, spent, idle }: ReturnType<typeof shelf<T>>,
+    { fits, of }: ReturnType<typeof tabsOf<T>>,
+  ): KeptPages["room"] =>
+  (application, starting = []) => {
+    const others = starting.filter((one) => one !== application);
+    const left = idle(application).filter((one) => {
+      const owner = ownerOf(one);
+      return owner === undefined || !others.includes(owner);
+    });
+    const usable = left.filter((one) => (free(one) && fits(one, application)) || spent(one));
+    const need = others.filter((one) => of(one) === undefined && taken.now(one) === undefined);
+    const waiting = left.length - Math.min(need.length, usable.length);
+    const own = of(application);
+    return (
+      waiting <= MOST_KEPT ||
+      (own !== undefined && left.includes(own)) ||
+      usable.length > need.length
+    );
+  };
+
 /**
  * Tabs made by `sets`, kept while an application has `needs` of them. `opened` gives the pages opened
  * from the first one, and `whose` the application whose page the first one shows, which can be the
@@ -313,9 +337,9 @@ export function keptTabs<T extends Tabs>(
   whose: Whose<T>,
 ): KeptTabs<T> {
   const shelved = shelf(sets, needs, opened);
-  const { tabs, taken, free, spent, idle, full, heldBeside, add, leave } = shelved;
+  const { tabs, taken, full, heldBeside, add, leave } = shelved;
   const found = tabsOf(tabs, whose, sets.profileOf);
-  const { fits, of, onShow, given } = found;
+  const { of, onShow, given } = found;
   const { fitting, next, personsOwn } = choice(sets, shelved, found);
   const persons = (application: number | undefined, shows?: T) => {
     const own = application === undefined ? undefined : personsOwn(application);
@@ -347,11 +371,7 @@ export function keptTabs<T extends Tabs>(
     turnsTabs: taken.turnsTabs,
     turnIn: taken.turnIn,
     turnOver: taken.over,
-    room: (application) =>
-      !full(application) ||
-      idle(application).some(
-        (one) => one === of(application) || (free(one) && fits(one, application)) || spent(one),
-      ),
+    room: roomIn(shelved, found),
     waiting: (running) => heldBeside(running).length,
     holders: (running) => [...new Set(heldBeside(running).flatMap((one) => ownerOf(one) ?? []))],
     // One more than the app keeps is better than a form lost, for the person's page as here.

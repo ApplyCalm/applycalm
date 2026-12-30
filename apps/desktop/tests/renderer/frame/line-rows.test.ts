@@ -118,6 +118,18 @@ void test("the one at work goes by its role where no company tells the two apart
   assert.deepEqual([at("1", "3"), at()], [undefined, undefined]);
 });
 
+/** Which of two rows says that it is the next, beside those at work. */
+const next = (...running: string[]) =>
+  lineRows({ running, entries: [entry("2"), entry("3")] }, known).map((row) => row.next);
+
+void test("beside several at work, or one with no name, one row says that it is the next", () => {
+  assert.deepEqual(next("1", "4"), [true, undefined]);
+  assert.deepEqual(next("9"), [true, undefined]);
+  // It names the one it starts after, and with none at work it is about to start.
+  assert.deepEqual(next("1"), [undefined, undefined]);
+  assert.deepEqual(next(), [undefined, undefined]);
+});
+
 void test("one that waits for its website names the one at work there, and lets others pass", () => {
   const site = { ...entry("2"), why: "site", first: true } as const;
   const line = {
@@ -148,6 +160,12 @@ void test("a press starts an entry now, or next where it waits still, and the fi
     undefined,
     undefined,
   ]);
+});
+
+void test("one whose website is in use only moves to the front, as others can pass it", () => {
+  const site = { ...entry("3"), why: "site", beside: "1", first: true } as const;
+  assert.deepEqual(starts({ ...entry("2"), first: true }, site), [undefined, "front"]);
+  assert.deepEqual(starts(site), [undefined]);
 });
 
 void test("Working on leaves out those in the line, and names an unread job by its link", () => {

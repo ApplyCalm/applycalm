@@ -4,13 +4,12 @@
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { Effect } from "effect";
 import type { NamedAgent } from "../shared/job.ts";
-import { sameLimit } from "../shared/limits.ts";
 import type { LineRest } from "../shared/waiting-line.ts";
 import { LONGEST_WAIT_MS } from "./follow-up-watch.ts";
 import { AFTER_RESET_MS } from "./limit-watch.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 import { signInKey } from "./signed-in-since.ts";
-import { reachedUntil, reachedUntimed, type StandIns } from "./stand-in.ts";
+import { reachedUntil, reachedUntimed, sharingWith, type StandIns } from "./stand-in.ts";
 
 // How long after a look that failed the line is looked at once more.
 const AGAIN_MS = 60_000;
@@ -37,10 +36,10 @@ export interface Resting {
   /** Those whose agent is at its limit now, each with the account it waits for. */
   readonly rests: ReadonlyMap<number, LineRest>;
   /**
-   * Those that may try an account whose last limit told no reset, each with what it waits for once
-   * another of them tries it.
+   * For each account whose last limit told no reset, those that may try it, each with what it waits
+   * for once another of them does.
    */
-  readonly tries: ReadonlyMap<number, LineRest>;
+  readonly tries: readonly ReadonlyMap<number, LineRest>[];
 }
 
 export interface LineRests {
@@ -59,9 +58,12 @@ async function triedOf(services: StandIns, agent: RunAgent): Promise<LineRest | 
 }
 
 interface Account {
-  readonly agent: NamedAgent;
+  /** Whether an agent is on it, also by another name of the same sign-in. */
+  readonly has: (agent: NamedAgent) => boolean;
   readonly rest: LineRest | undefined;
   readonly tried?: LineRest | undefined;
+  /** Those that may try it. */
+  readonly tries: Map<number, LineRest>;
 }
 
 /** What the turn of `agent` would wait for, or nothing while its account has some of its limit left. */
@@ -131,25 +133,31 @@ export function lineRests(options: LineRestOptions): LineRests {
       return agent.removed ? [] : [{ application, agent, named: namedAgent(agent) }];
     });
   };
+  /** The account of `agent`, which one of those `working` may try already. */
+  const accountOf = async (agent: RunAgent, working: readonly NamedAgent[]): Promise<Account> => {
+    const has = await sharingWith(services, agent);
+    const rest = await restOf(services, agent);
+    const tried = rest === undefined ? await triedOf(services, agent) : undefined;
+    const known = working.some(has) ? { rest: rest ?? tried } : { rest, tried };
+    return { ...known, has, tries: new Map() };
+  };
   return {
     of: async (applications, atWork) => {
-      const [rests, tries] = [new Map<number, LineRest>(), new Map<number, LineRest>()];
-      const working = await agentsOf(atWork);
+      const rests = new Map<number, LineRest>();
+      const working = (await agentsOf(atWork)).map(({ named }) => named);
       // A long line is mostly on one account, whose limit is read once.
       const accounts: Account[] = [];
       for (const { application, agent, named } of await agentsOf(applications)) {
-        let account = accounts.find((one) => sameLimit(one.agent, named));
+        let account = accounts.find((one) => one.has(named));
         if (account === undefined) {
-          const rest = await restOf(services, agent);
-          const tried = rest === undefined ? await triedOf(services, agent) : undefined;
-          const works = working.some((one) => sameLimit(one.named, named));
-          account = works ? { agent: named, rest: rest ?? tried } : { agent: named, rest, tried };
+          account = await accountOf(agent, working);
           accounts.push(account);
         }
-        if (account.rest !== undefined) rests.set(application, account.rest);
-        if (account.tried !== undefined) tries.set(application, account.tried);
+        const { rest, tried, tries } = account;
+        if (rest !== undefined) rests.set(application, { ...rest, agent: named });
+        if (tried !== undefined) tries.set(application, { ...tried, agent: named });
       }
-      return { rests, tries };
+      return { rests, tries: accounts.map(({ tries }) => tries) };
     },
     wake: waker(options),
   };

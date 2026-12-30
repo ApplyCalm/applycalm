@@ -16,8 +16,13 @@ export interface LineRow extends Pick<LineEntry, "why" | "room" | "rests"> {
   readonly after?: string;
   /** Its place in the line, for those behind the next to start. */
   readonly place?: number;
-  /** What a press starts it with: at once, or first in the line. None where neither helps. */
-  readonly starts?: "now" | "next";
+  /** Whether it is the next to start, beside others at work that `after` cannot name. */
+  readonly next?: true;
+  /**
+   * What a press starts it with: at once, or first in the line. One whose website is in use only
+   * goes to the front, as others pass it there. None where neither helps.
+   */
+  readonly starts?: "now" | "next" | "front";
   /** Where one place up or down puts it, or undefined at that end. */
   readonly up: ReturnType<typeof movedBefore>;
   readonly down: ReturnType<typeof movedBefore>;
@@ -113,7 +118,8 @@ function startOf(
 ): Pick<LineRow, "starts"> {
   if (!room) return {};
   if (first === undefined) return { starts: "now" };
-  return at === 0 && why !== "restart" ? {} : { starts: "next" };
+  if (at === 0 && why !== "restart") return {};
+  return { starts: why === "site" ? "front" : "next" };
 }
 
 export function lineRows(line: Line, known: LineJobs): LineRow[] {
@@ -133,6 +139,9 @@ export function lineRows(line: Line, known: LineJobs): LineRow[] {
       why,
       room,
       ...(after === undefined ? {} : { after }),
+      ...(id === next && why === "turn" && after === undefined && line.running.length > 0
+        ? { next: true as const }
+        : {}),
       ...(rests === undefined ? {} : { rests }),
       ...(id !== next && why === "turn" && !rests ? { place: at + 1 } : {}),
       ...startOf(entry, at),

@@ -2,6 +2,7 @@
 // knows of each application (T3_FEATURES §2). job-line.ts starts their turns.
 import { dueTurn } from "@applycalm/core/fit";
 import { leaveLine } from "@applycalm/core/leave-line";
+import { leftToContinue } from "@applycalm/core/resume";
 import { changeStatus } from "@applycalm/core/runs";
 import {
   askedNow,
@@ -70,16 +71,25 @@ const lineKnown = (options: PlaceOptions) => ({
   coming: { count: 0 },
 });
 
+/** Notes whether the turn an entry is due takes a page the person may be using. */
+const notesPage =
+  (workspace: Workspace, { takesPage }: ReturnType<typeof lineKnown>) =>
+  async ({ application, handedBack }: Pick<Waiting, "application" | "handedBack">) => {
+    const due = await workspace(dueTurn(application));
+    takesPage.set(application, handedBack || due === "fill");
+  };
+
 /** Notes what an application asked for, once its entry is kept, beside what it asked `before`. */
 const wakes =
-  (workspace: Workspace, { asked, left, takesPage }: ReturnType<typeof lineKnown>) =>
+  (workspace: Workspace, known: ReturnType<typeof lineKnown>) =>
   async (
-    { application, handedBack }: Pick<Waiting, "application" | "handedBack">,
+    one: Pick<Waiting, "application" | "handedBack">,
     asks: Asks,
     before: "keep" | "drop" = "keep",
   ) => {
-    const due = await workspace(dueTurn(application));
-    takesPage.set(application, handedBack || due === "fill");
+    const { asked, left } = known;
+    const { application } = one;
+    await notesPage(workspace, known)(one);
     asked.set(application, { ...(before === "keep" ? asked.get(application) : {}), ...asks });
     left.delete(application);
   };
@@ -115,6 +125,8 @@ function lineKept(
   const drop = async (application: number, noted = true) => {
     await workspace(leaveLine(application));
     await workspace(changeStatus(application, "needs_you", ["in_progress"]));
+    // The app may have closed on its last run, which the next start goes on with by itself.
+    await workspace(leftToContinue(application));
     asked.delete(application);
     if (noted) left.add(application);
     changed(application);
@@ -163,6 +175,8 @@ interface Joining {
   /** Keeps a request that still stands. */
   readonly joinStanding: (application: number, asks: Asks) => Promise<void>;
   readonly drop: (application: number, noted: boolean) => Promise<void>;
+  /** Whether another one at work tries the AI account of `application`, which was at its limit. */
+  readonly triedBeside: (application: number) => Promise<boolean>;
 }
 
 /**
@@ -173,7 +187,7 @@ const lineJoins =
   (
     workspace: Workspace,
     { chains, asked, coming, besideOn }: ReturnType<typeof lineKnown>,
-    { entry, free, joinStanding, drop }: Joining,
+    { entry, free, joinStanding, drop, triedBeside }: Joining,
   ) =>
   async (
     application: number,
@@ -185,7 +199,7 @@ const lineJoins =
     if (works && besideOn(application, site) === undefined) return false;
     // A place that just came free is for those who waited for it.
     const passes = coming.count > 0 && asked.size > 0;
-    if (!works && !passes && free(application, site)) {
+    if (!works && !passes && !(await triedBeside(application)) && free(application, site)) {
       const one = asks.phone === undefined ? await entry(application) : undefined;
       if (one !== undefined) await keepsPress(workspace, one, false);
       // A Hand back can have taken the line meanwhile, so it is asked again.
@@ -198,10 +212,32 @@ const lineJoins =
     return true;
   };
 
+/** What a start of an application finds of those at work. */
+const startsOf = (
+  { kept, rests }: LineOptions,
+  { chains, placeLeft, besideOn }: ReturnType<typeof lineKnown>,
+) => {
+  // One at work that has no tabs yet takes some that are free now.
+  const roomFor = (application: number) => kept.room(application, [...chains.keys()]);
+  return {
+    roomFor,
+    /** Whether its account is just being tried again, by one at work. */
+    triedBeside: async (application: number) => {
+      if (chains.size === 0) return false;
+      const found = await rests?.of([application], [...chains.keys()]);
+      return found?.rests.get(application)?.trying === true;
+    },
+    /** Whether a turn of `application` may start now, on `site`. */
+    free: (application: number, site: string | undefined) =>
+      placeLeft() && roomFor(application) && besideOn(application, site) === undefined,
+  };
+};
+
 /** Who is at work and who waits: the line as kept, and what is known of it. */
 export function lineEntries(options: LineOptions) {
-  const { workspace, kept, changed } = options;
+  const { workspace, changed } = options;
   const known = lineKnown(options);
+  const { roomFor, triedBeside, free } = startsOf(options, known);
   const { asked, takesPage, uses, sends, unstarted } = known;
   const { drop, line } = lineKept(options, known);
   const wake = wakes(workspace, known);
@@ -233,25 +269,30 @@ export function lineEntries(options: LineOptions) {
     // One the person stopped or moved since joins nothing.
     else if (!refused && asks.stands?.() !== false) await join(application, asks);
   };
-  const free = (application: number, site: string | undefined) =>
-    known.placeLeft() && kept.room(application) && known.besideOn(application, site) === undefined;
   /** Whether the person left alone, since this was asked, what a turn of `application` takes. */
   const aloneSince = (application: number) => {
     const [unused, unsent] = [uses.unusedSince(application), sends.unusedSince(application)];
     // A turn that opens a page of its own stops only for a form the person sent since.
     return () => (takesPage.get(application) === true ? unused() : unsent());
   };
-  const joins = lineJoins(workspace, known, { entry, free, joinStanding, drop });
+  const joins = lineJoins(workspace, known, {
+    entry,
+    free,
+    joinStanding,
+    drop,
+    triedBeside,
+  });
   return {
     ...known,
     line,
     drop,
     wake,
+    roomFor,
+    notesPage: notesPage(workspace, known),
     aloneSince,
     joins,
     entry,
     join,
-    /** Whether a turn of `application` may start now, on `site`. */
     free,
   };
 }

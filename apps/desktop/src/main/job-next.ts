@@ -49,6 +49,10 @@ export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen" | "l
   readonly again?: true;
   /** Whether it is a phone's Try again, whose turn takes no tab from the person. */
   readonly leavesTab?: boolean;
+  /** Whether the person started it though its AI account is at its limit, so no reset holds it. */
+  readonly anyway?: true;
+  /** Hears that it waits in the line, so its turn is not the next thing to happen. */
+  readonly joined?: () => void;
   /** Whether the request still stands as it would join the line. */
   readonly stands?: () => boolean;
 }

@@ -14,7 +14,7 @@ export function useLineJobs(): LineJobs {
   return { jobs: [...workingOn, ...settled], unread };
 }
 
-type Said = Pick<LineRow, "why" | "room" | "rests" | "after" | "place">;
+type Said = Pick<LineRow, "why" | "room" | "rests" | "after" | "place" | "next">;
 
 export function useLineWords() {
   const { t } = useTranslation();
@@ -27,7 +27,7 @@ export function useLineWords() {
   };
   return {
     /** What an application waits for. */
-    reason: ({ why, room, rests, after, place }: Said): string => {
+    reason: ({ why, room, rests, after, place, next }: Said): string => {
       if (why === "restart") return t("line.notStarted");
       if (why === "forms" || !room) return t("line.waitsForRoom");
       if (rests !== undefined) return t("line.waitsForLimit");
@@ -36,8 +36,18 @@ export function useLineWords() {
           ? t("line.waitsForSiteOther")
           : t("line.waitsForSite", { name: isolated(after) });
       if (after !== undefined) return t("line.startsAfter", { name: isolated(after) });
+      if (next === true) return t("line.next");
       if (place === undefined) return t("line.waits");
       return placeOf(place);
+    },
+    /** The same in a whole sentence, where the reason alone leaves something to ask. */
+    longer: ({ why, room, rests, after, next }: Said): string | undefined => {
+      if (!room || rests !== undefined) return undefined;
+      if (why === "site")
+        return after === undefined
+          ? t("line.siteWhyOther")
+          : t("line.siteWhy", { name: isolated(after) });
+      return next === true ? t("line.nextWhy") : undefined;
     },
     /** Where the application `id` stands in the line, or nothing while it waits there alone. */
     place: (id: string): string | undefined => {
@@ -58,6 +68,17 @@ export function useLineWords() {
       if (!room) return t("line.waitsForRoom");
       if (starts === undefined) return t("line.isFirst");
       return starts === "now" ? t("line.start") : t("line.nextHint");
+    },
+    /** The button that starts it, and the same for a row, which names its application. */
+    startNames: ({
+      role,
+      starts,
+    }: Pick<LineRow, "role" | "starts">): { readonly name: string; readonly ofRow: string } => {
+      if (starts === "front")
+        return { name: t("line.toFront"), ofRow: t("line.toFrontRole", { role }) };
+      if (starts === "next")
+        return { name: t("line.startNext"), ofRow: t("line.startRoleNext", { role }) };
+      return { name: t("line.start"), ofRow: t("line.startRole", { role }) };
     },
   };
 }

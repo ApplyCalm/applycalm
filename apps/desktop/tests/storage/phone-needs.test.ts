@@ -234,7 +234,7 @@ void test("a failed application leaves the list of what needs the person while i
         lined,
         {
           waiting: [],
-          line: { running: other, entries: waits },
+          line: { running: other, sideBySide: true, entries: waits },
           atWork: [more, works],
         },
       ],
@@ -243,7 +243,7 @@ void test("a failed application leaves the list of what needs the person while i
         { ...lined, running: [running, third].map(String) },
         {
           waiting: [],
-          line: { running: other, alsoRunning: [more], entries: waits },
+          line: { running: other, alsoRunning: [more], sideBySide: true, entries: waits },
           atWork: both,
         },
       ],
