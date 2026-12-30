@@ -22,6 +22,7 @@ import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type FieldReads, fieldsNow } from "./job-pointed.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
+import type { JobLine } from "./job-line.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { OwnSetup } from "./own-setup.ts";
 import { leaveSteers, type TurnSteers, withSteers } from "./job-steer.ts";
@@ -93,6 +94,8 @@ export interface Runs extends Asides {
   readonly quitting: Quitting;
   /** The requests for a due turn that are not over yet, whoever asked for it. */
   readonly going: ReturnType<typeof goingTurns>;
+  /** The line, which is made from the runs, so it comes after them. None with one tab for all. */
+  line?: Pick<JobLine, "atWork"> | undefined;
 }
 
 export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs {

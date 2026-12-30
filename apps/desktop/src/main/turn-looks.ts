@@ -11,6 +11,7 @@ import type { Language } from "../shared/settings.ts";
 import type { TurnRun } from "./job-browser.ts";
 import type { Runs } from "./job-tools.ts";
 import { turnProposals } from "./proposed-jobs.ts";
+import { threadWaits } from "./thread-waits.ts";
 import { AWAY_MS, holdOf } from "./turn-steps.ts";
 
 /** What a turn reads in the settings, each time as they are then. */
@@ -36,7 +37,7 @@ export interface TurnLooks {
  * with the person's own setup gets none, as its shell and its own web tools ask by no step card.
  */
 export function turnLooks(
-  runs: Pick<Runs, "options" | "approvals" | "ownSetups">,
+  runs: Pick<Runs, "options" | "approvals" | "ownSetups" | "working" | "driven" | "going" | "line">,
   scope: Pick<TurnRun, "application" | "run" | "ended" | "agent">,
   onTab: () => boolean,
 ): TurnLooks {
@@ -56,6 +57,7 @@ export function turnLooks(
       return first && onTab();
     },
     propose: turnProposals(runs, scope, looked, waits),
+    wait: threadWaits(runs, scope, allowed),
   };
   return { threads, looked };
 }

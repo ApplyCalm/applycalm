@@ -7,7 +7,7 @@ import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { Effect, Schema } from "effect";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
-import type { Proposal, ThreadCalls } from "../../src/tools/threads.ts";
+import type { Proposal, ThreadCalls, ThreadWork } from "../../src/tools/threads.ts";
 import { call, store, toolNames } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
 
@@ -35,6 +35,16 @@ export const Answers = Schema.Struct({
   leftOut: Schema.Int,
   more: Schema.Int,
 });
+export const Waited = Schema.Struct({
+  notice: Schema.String,
+  application: Schema.Struct({
+    threadId: Schema.Int,
+    company: Schema.NullOr(Schema.String),
+    state: Schema.String,
+  }),
+  work: Schema.String,
+  timedOut: Schema.Boolean,
+});
 export const Rows = Schema.Struct({
   notice: Schema.String,
   applications: Schema.Array(
@@ -58,6 +68,8 @@ interface Scene {
   /** What the person switched, and what happens as the switch is asked about and an answer is told. */
   readonly settings: { on: boolean; asked: () => Promise<void>; told: () => void };
   readonly proposed: unknown[];
+  /** What a wait finds, and the applications waited for with the time each call gave. */
+  readonly waits: { found: () => Promise<ThreadWork>; readonly asked: (readonly number[])[] };
   readonly read: <S extends Schema.Decoder<unknown>>(
     tool: string,
     args: object,
@@ -67,6 +79,8 @@ interface Scene {
   readonly refused: (tool: string, args: object) => Promise<string>;
 }
 
+const IDLE: ThreadWork = { work: "idle", timedOut: false };
+
 /** An application at work with its thread tools, in a workspace of its own. */
 export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Proposal) {
   const folder = testFolder("threads");
@@ -74,6 +88,7 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
   const run = await store(folder, startRun(own, "codex"));
   const settings = { on: true, asked: async () => {}, told: () => {} };
   const proposed: unknown[] = [];
+  const waits: Scene["waits"] = { found: async () => IDLE, asked: [] };
   let looks = 0;
   const threads: ThreadCalls = {
     application: own,
@@ -89,6 +104,10 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
     propose: async (wanted) => {
       proposed.push(wanted);
       return proposal ?? { status: "waitsForYes" };
+    },
+    wait: async (application, ms) => {
+      waits.asked.push([application, ms]);
+      return waits.found();
     },
   };
   const server = await serveTools(fitTools({ folder, run, threads }));
@@ -106,7 +125,7 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
     // The server opens the file while it starts. A test that writes before it has could hold it up
     // for 5 s, after which it answers no call.
     await toolNames(server);
-    await body({ server, folder, own, run, settings, proposed, read, refused });
+    await body({ server, folder, own, run, settings, proposed, waits, read, refused });
   } finally {
     await server.stop();
   }

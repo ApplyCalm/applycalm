@@ -94,6 +94,7 @@ const THREADS = {
   allowed: async () => false,
   looked: () => false,
   propose: unused,
+  wait: unused,
 };
 
 // A tool a turn gets later must not be one its agent cannot name in a report.

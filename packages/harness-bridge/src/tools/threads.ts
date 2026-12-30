@@ -1,6 +1,6 @@
-// The tools that find and read the person's other applications and propose a new one (ARCHITECTURE
-// §3.6). None changes, stops, archives, deletes or answers for another application. A change here
-// is the owner's to read line by line (AGENTS.md, rule 28).
+// The tools that find, read and wait for the person's other applications and propose a new one
+// (ARCHITECTURE §3.6). None changes, stops, archives, deletes or answers for another application. A
+// change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { ApplicationStatus } from "@applycalm/core/applications";
 import {
   applicationIds,
@@ -21,6 +21,9 @@ import { answersFor, matching, NAME_MOST, Row, rowOf, ToldAnswers } from "./thre
 const ToolFailure = Schema.Struct({ message: Schema.String });
 
 const PAGE = 10;
+/** How long one wait takes, unless the agent says, and at most, as T3 Code's t3_thread_wait. */
+const WAIT_MS = 30_000;
+const WAIT_MOST = 45_000;
 /** The looks one turn may take, so no page has an agent read all a person keeps. */
 export const MAX_LOOKS_PER_TURN = 20;
 
@@ -97,7 +100,43 @@ const ThreadLaunch = Tool.make("ac_thread_launch", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false);
 
-export const ThreadToolkit = Toolkit.make(ThreadList, ThreadSearch, ThreadRead, ThreadLaunch);
+/** How an application stands: a turn at work, one in the line, what waits for the person, or none. */
+const Work = Schema.Literals(["working", "inLine", "needsPerson", "idle"]);
+
+const ThreadWait = Tool.make("ac_thread_wait", {
+  description:
+    "Wait until the agent of one of the person's other applications stops working. It returns at once when none works there. work says how it stands: working, inLine for one that waits for its turn or for a usage limit to reset, needsPerson when the person has to do something there first, or idle. timedOut means it still works: call again to go on waiting. inLine is not worth waiting for, since it can wait for this application to end.",
+  parameters: Schema.Struct({
+    threadId: Id,
+    timeoutMs: Schema.optionalKey(
+      Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(WAIT_MOST)),
+    ).annotate({ description: `Default ${WAIT_MS}, at most ${WAIT_MOST}.` }),
+  }),
+  success: Schema.Struct({
+    notice: Schema.String,
+    application: Row,
+    work: Work,
+    timedOut: Schema.Boolean,
+  }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+export const ThreadToolkit = Toolkit.make(
+  ThreadList,
+  ThreadSearch,
+  ThreadRead,
+  ThreadLaunch,
+  ThreadWait,
+);
+
+/** How an application stood when a wait for it ended, and whether it still worked by then. */
+export interface ThreadWork {
+  readonly work: typeof Work.Type;
+  readonly timedOut: boolean;
+}
 
 /** What came of a proposal: added as `threadId`, still on its card, or why it was not added. */
 export type Proposal =
@@ -117,6 +156,8 @@ export interface ThreadCalls {
   readonly looked: () => boolean;
   /** Shows the person the card of a new application, or goes on waiting for its answer. */
   readonly propose: (job: ProposedJob, signal: AbortSignal) => Promise<Proposal>;
+  /** Waits up to `ms` until no turn of `application` is at work. */
+  readonly wait: (application: number, ms: number, signal: AbortSignal) => Promise<ThreadWork>;
 }
 
 const fail = (message: string) => Effect.fail({ message });
@@ -194,6 +235,24 @@ export function plainJob(company: string, role: string) {
   return { company: names[0].text, role: names[1].text };
 }
 
+/** Waits for the application `threadId`, and tells its row as it is after that. */
+const waiting = (
+  { application, wait }: ThreadCalls,
+  { look, keep }: Pick<ReturnType<typeof looking>, "look" | "keep">,
+  { threadId, timeoutMs = WAIT_MS }: typeof ThreadWait.parametersSchema.Type,
+) =>
+  Effect.gen(function* () {
+    yield* look;
+    if ((yield* otherApplication(application, threadId)) === undefined) return yield* fail(GONE);
+    const stood = yield* Effect.promise((signal) => wait(threadId, timeoutMs, signal));
+    const found = yield* otherApplication(application, threadId);
+    if (found === undefined) return yield* fail(GONE);
+    const answer = { notice: NOTICE, application: rowOf(found.application), ...stood };
+    return yield* keep("found", (still) =>
+      still.has(threadId) ? { answer, applications: [threadId] } : undefined,
+    );
+  });
+
 /** Runs a call on the server's file. It fails with words the agent can act on, or is a defect. */
 const knownOn =
   (sql: SqlClient.SqlClient) =>
@@ -214,7 +273,8 @@ export const threadHandlers = (run: number, calls: ThreadCalls) =>
     Effect.gen(function* () {
       const known = knownOn(yield* SqlClient.SqlClient);
       const { application } = calls;
-      const { allowed, look, keep, page } = looking(run, calls);
+      const looks = looking(run, calls);
+      const { allowed, look, keep, page } = looks;
       return {
         ac_thread_list: ({ state, after }) =>
           known(
@@ -265,6 +325,7 @@ export const threadHandlers = (run: number, calls: ThreadCalls) =>
               return came.status === "no" ? yield* fail(came.message) : came;
             }),
           ),
+        ac_thread_wait: (asked) => known(waiting(calls, looks, asked)),
       };
     }),
   );

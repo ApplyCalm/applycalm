@@ -77,6 +77,7 @@ The agent runs on the AI provider you choose, such as OpenAI or Anthropic. What 
 ApplyCalm can also let the agent look at your other applications. This is off until you turn on “Let the agent look at your other applications” in **Settings**, under General. The agent can then ask for this while it works on one application, and what it reads goes to the provider it runs on:
 
 - the company, the role, the status, whether the posting is closed, and the days you saved, sent and last changed each of the others, up to 10 applications at a time
+- whether the agent works on one of them now, or whether it waits for its turn or for you
 - the questions of one of them with the answers you gave on question cards, up to 30 at a time
 - which of the others hold the words it searches for in their company, their role or a question you answered there
 
@@ -143,7 +144,7 @@ ApplyCalm checks whether a job is still open when you open its application, and 
 
 When you follow an employer, ApplyCalm asks for its public job list right away, and then about once a day while the app runs. When a system does not answer, ApplyCalm tries again after 6 hours, and then waits longer each time. The request goes to the system that holds the list: `boards-api.greenhouse.io`, `api.lever.co`, `api.eu.lever.co` or `api.ashbyhq.com`. It names the employer, and carries no cookies and nothing about you. The system sees your internet address, so it can tell that someone there follows this employer. With nobody followed, ApplyCalm asks none of them.
 
-ApplyCalm does this only while it runs. Closing the window ends it, unless you turned on **Keep running with the window closed** under Background activity in Settings, or Phone access is on. ApplyCalm then goes on until you quit it. It never starts by itself with your computer.
+ApplyCalm does this only while it runs. Closing the window ends it, unless you turned on **Keep running with the window closed** under Background activity in Settings, or Phone access is on. ApplyCalm then goes on until you quit it. On a Linux desktop that shows no icon for running apps, closing the window ends it all the same. It never starts by itself with your computer.
 
 On Windows and Linux, the spell checker downloads its dictionary from Google. Google sees your internet address and the dictionary's language. What you type is not sent.
 
