@@ -13,12 +13,18 @@ interface Act<P> {
   everywhere: boolean;
 }
 
+/** Whether an act of the agent's may have left something on a domain. */
+export type Acted = (domain: string) => boolean;
+
 /** What can be read of the pages now. */
 export interface Pages<P> {
   /** The pages whose scripts reach each other, `page` among them, or undefined when it cannot be read. */
-  readonly groupOf: (page: P) => readonly P[] | undefined;
-  /** The domains `page` shows, whose cookies, storage and workers go on when it leaves. */
-  readonly domainsOf: (page: P) => readonly string[];
+  readonly groupOf: (page: P, acted: Acted) => readonly P[] | undefined;
+  /**
+   * The domains `page` shows, whose cookies, storage and workers go on when it leaves: its own, and
+   * of its frames those that `acted` tells of.
+   */
+  readonly domainsOf: (page: P, acted: Acted) => readonly string[];
 }
 
 export interface ActMarks<P> {
@@ -26,6 +32,8 @@ export interface ActMarks<P> {
   readonly now: () => number;
   /** An act on `page` begins, until what this returns runs. */
   readonly starts: (page: P) => () => void;
+  /** The acts that run on `page` are in its frames of `domains` from now on. */
+  readonly inside: (page: P, domains: readonly string[]) => void;
   /** Whether an act runs now that may reach `page`, or any does when `page` cannot be read. */
   readonly runs: (page: P) => boolean;
   /** Whether an act that may reach `page` came to it, or ended, after `count`. */
@@ -56,10 +64,10 @@ function marksByPlace<P extends object>() {
 }
 
 /** Gives the places that `page` and its group are, and those that any page of `from` reaches now. */
-function placesFrom<P extends object>({ groupOf, domainsOf }: Pages<P>) {
+function placesFrom<P extends object>({ groupOf, domainsOf }: Pages<P>, acted: Acted) {
   const placesOf = (page: P): readonly Place<P>[] | undefined => {
-    const group = groupOf(page);
-    return group?.flatMap((each): Place<P>[] => [each, ...domainsOf(each)]);
+    const group = groupOf(page, acted);
+    return group?.flatMap((each): Place<P>[] => [each, ...domainsOf(each, acted)]);
   };
   /** A page of `from` can have left the one the act is on, and go on to others by itself. */
   const reachable = (from: ReadonlySet<Place<P>>) => {
@@ -77,7 +85,7 @@ function followed<P extends object>(pages: Pages<P>) {
   const counts = { now: 0, everywhere: 0 };
   const marks = marksByPlace<P>();
   const running = new Set<Act<P>>();
-  const { placesOf, reachable } = placesFrom(pages);
+  const { placesOf, reachable } = placesFrom(pages, (domain) => marks.of(domain) > 0);
   /** `act` may reach `places` from now on, which a press made before that does not outlast. */
   const joins = (act: Act<P>, places: Iterable<Place<P>>) => {
     const comes = [...places].filter((place) => !act.reached.has(place));
@@ -139,6 +147,9 @@ export function actMarks<P extends object>(pages: Pages<P>): ActMarks<P> {
       reaches(act);
       running.add(act);
       return () => ends(act);
+    },
+    inside: (page, domains) => {
+      for (const act of running) if (act.reached.has(page)) joins(act, domains);
     },
     runs: (page) => {
       if (spreads(page) === undefined) return running.size > 0;

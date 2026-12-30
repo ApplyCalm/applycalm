@@ -3,8 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <title>Questions for the job</title>
+    <style>
+      /* The words under a clear button are read only once the page is scrolled to it. */
+      .over {
+        position: relative;
+        display: inline-block;
+        width: 600px;
+      }
+      .over > :last-child {
+        position: absolute;
+        inset: 0;
+        background: transparent;
+      }
+    </style>
   </head>
   <body>
     <label>City <input name="city" /></label>
+    <span class="over">
+      <button type="button">Apply</button>
+      <button type="button" aria-label="Load more jobs">+</button>
+    </span>
   </body>
 </html>

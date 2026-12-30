@@ -88,11 +88,8 @@ export const agentActing = (page: WebContents): boolean => acts.runs(page);
 export const reachChanged = (page: WebContents): void => acts.changed(page);
 
 /** The agent acts on `page` in the frames at `addresses` from now on, so what it does stays there too. */
-export function actsInFrames(page: WebContents, addresses: readonly string[]): void {
-  if (addresses.length === 0) return;
-  noteFrames(addresses);
-  reachChanged(page);
-}
+export const actsInFrames = (page: WebContents, addresses: readonly string[]): void =>
+  acts.inside(page, noteFrames(page, addresses));
 
 /** Whether an act of the agent's runs on `page` now. */
 export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;

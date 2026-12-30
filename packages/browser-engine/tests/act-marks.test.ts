@@ -2,7 +2,7 @@
 // person's press. Real tabs, their openers and their sites are tested in apps/desktop/tests/e2e.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actMarks } from "../src/act-marks.ts";
+import { actMarks, type Acted } from "../src/act-marks.ts";
 
 const pair = (...names: readonly string[]) => names.toSorted().join("-");
 
@@ -12,13 +12,18 @@ function pages() {
   const pairs = new Set<string>();
   const unread = new Set<string>();
   const failing = new Set<string>();
-  const domains = new Map<string, readonly string[]>();
+  const domains = new Map<string, string>();
+  const frames = new Map<string, readonly string[]>();
   const named = (name: string) => {
     const page = all.find((one) => one.name === name);
     assert.ok(page);
     return page;
   };
-  const domainsOf = ({ name }: { readonly name: string }) => domains.get(name) ?? [];
+  const domainsOf = ({ name }: { readonly name: string }, acted: Acted) => {
+    const main = domains.get(name);
+    const inside = (frames.get(name) ?? []).filter(acted);
+    return main === undefined ? inside : [main, ...inside];
+  };
   const groupOf = (page: { readonly name: string }) => {
     if (failing.has(page.name)) throw new Error("The frame is gone");
     if (unread.has(page.name)) return undefined;
@@ -37,7 +42,8 @@ function pages() {
     cuts: (one: string, other: string) => void pairs.delete(pair(one, other)),
     goes: (name: string) => void unread.add(name),
     fails: (name: string) => void failing.add(name),
-    shows: (name: string, ...shown: readonly string[]) => void domains.set(name, shown),
+    shows: (name: string, domain: string) => void domains.set(name, domain),
+    holds: (name: string, ...inside: readonly string[]) => void frames.set(name, inside),
   };
 }
 
@@ -240,17 +246,31 @@ void test("a page that comes to a domain the act touched and leaves it is reache
   assert.deepEqual([marks.runs(form), marks.since(form, before)], [false, true]);
 });
 
-void test("an act that comes to a frame leaves its mark for each page that holds one of that domain", () => {
-  const { marks, form, agents, shows } = pages();
+void test("an act in a frame ends the press beside each page that holds one of its domain", () => {
+  const { marks, form, agents, shows, holds } = pages();
   shows("agents", "orchard.example");
-  shows("form", "baker.example", "system.example");
-  const ends = marks.starts(agents);
+  shows("form", "baker.example");
+  for (const name of ["agents", "form"]) holds(name, "system.example");
   const before = marks.now();
-  assert.equal(marks.runs(form), false);
-  shows("agents", "orchard.example", "system.example");
-  marks.changed(agents);
+  marks.starts(agents)();
+  assert.equal(marks.since(form, before), false, "on the page around it alone");
+  const ends = marks.starts(agents);
+  marks.inside(agents, ["system.example"]);
+  // The frame can be gone from its page before anything reads that again.
+  holds("agents");
   assert.equal(marks.runs(form), true);
   ends();
   assert.equal(marks.since(form, before), true);
   assert.equal(marks.since(form, marks.now()), false, "a press after the act");
+});
+
+void test("an act on a page of a domain ends the press beside a page that holds it in a frame", () => {
+  const { marks, form, agents, shows, holds } = pages();
+  shows("form", "baker.example");
+  holds("form", "system.example");
+  shows("agents", "system.example");
+  const before = marks.now();
+  assert.equal(marks.since(form, before), false, "nothing acted there yet");
+  marks.starts(agents)();
+  assert.equal(marks.since(form, before), true);
 });
