@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, before, test } from "node:test";
 import { createServer } from "vite";
 import { startFormServer } from "../forms/server.ts";
@@ -50,7 +50,7 @@ async function open(name: string, language: "en" | "ar") {
   const address = server.resolvedUrls?.local[0];
   assert.ok(address);
   const data = freshFolder(name);
-  const dev = freshFolder(`${name} Dev`);
+  const dev = freshFolder(`${basename(data)} Dev`);
   writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
   writeFileSync(join(dev, "settings.json"), JSON.stringify({ language, appearance: "light" }));
   return startDevApp(data, new URL(address).origin);

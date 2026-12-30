@@ -3,7 +3,7 @@
 // worker from Vite, where the test can hold it.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
 import { createServer } from "vite";
@@ -58,7 +58,7 @@ async function atBox(name: string, say: Say) {
   const address = server.resolvedUrls?.local[0];
   assert.ok(address);
   const data = freshFolder(name);
-  const dev = freshFolder(`${name} Dev`);
+  const dev = freshFolder(`${basename(data)} Dev`);
   const turns = [IMPORT_TURN, { calls: firstTurnCalls(form) }, FIT_TURN];
   writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
   writeFileSync(

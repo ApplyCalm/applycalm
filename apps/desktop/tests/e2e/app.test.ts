@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { assertNoErrorsLogged, assertNoShaderData, bundleIdIn } from "./app.ts";
+import { assertNoErrorsLogged, assertNoShaderData, bundleIdIn, freshFolder } from "./app.ts";
+
+void test("reusing a folder name leaves the first test's error log in place", () => {
+  const first = freshFolder("kept-evidence");
+  writeFileSync(join(first, "errors.log"), "");
+  const second = freshFolder("kept-evidence");
+  assert.deepEqual(readdirSync(second), []);
+  assert.ok(existsSync(join(first, "errors.log")));
+  const third = freshFolder("kept-evidence");
+  assert.equal(new Set([first, second, third]).size, 3);
+});
 
 void test("empty shader files are allowed but a populated Ganesh cache fails the check", () => {
   const root = mkdtempSync(join(tmpdir(), "applycalm-shaders-"));
