@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { type Asker, queueOf, THE_PAGE } from "./asker.ts";
 import type { Move } from "../shared/record.ts";
 import { storedStatus } from "./listed-status.ts";
-import { firstReminder } from "./follow-up-watch.ts";
+import { movesReminded } from "./follow-up-watch.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { StopJobSchema } from "../shared/stop-job.ts";
 import type { Current, JobRuns } from "./job-run.ts";
@@ -73,8 +73,7 @@ export async function moved(
   const latest = () => (moves.get(id) ?? 0) === mine && asker.still();
   const move = async () => {
     if (!pages) counts();
-    // Read with the move, so the person's change of the days comes before both or is refused.
-    const moving = Effect.flatMap(firstReminder(services.settings(), id), (day) =>
+    const moving = movesReminded(services.settings(), id, (day) =>
       Effect.tap(placeOf(id), () => moveApplication(id, to, day)),
     );
     const place = await services.workspace(moving);

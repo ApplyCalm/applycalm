@@ -4,13 +4,15 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { chooseFollowUp, planFollowUp } from "@applycalm/core/agent-plans";
 import { addApplication } from "@applycalm/core/applications";
 import { listFollowUps, setFollowUp } from "@applycalm/core/follow-ups";
+import { startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
-import { Layer, ManagedRuntime } from "effect";
+import { Effect, Layer, ManagedRuntime } from "effect";
 import { TestClock } from "effect/testing";
-import { followUpWatch, LONGEST_WAIT_MS } from "../../src/main/follow-up-watch.ts";
+import { followUpWatch, LONGEST_WAIT_MS, movesReminded } from "../../src/main/follow-up-watch.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { testFolder } from "./folder.ts";
@@ -180,6 +182,27 @@ void test("a new day moves the timer, and a finished reminder leaves none and cl
     await at.watch.look();
     assert.deepEqual(at.state.closed, [[id]]);
     assert.deepEqual(at.waits(), []);
+  }));
+
+void test("the usual days, chosen as the form is sent, come before its reminder or are refused", () =>
+  desk("as-it-moves", async ({ run, state }) => {
+    const added = { company: "Kestrel Maps", roleTitle: "Map designer", location: null };
+    const job = { ...added, sourceUrl: null, status: "in_progress" as const };
+    const id = await run(addApplication(job));
+    await run(planFollowUp(await run(startRun(id, "codex")), 21));
+    // The other call has every chance to run between the two.
+    const moves = movesReminded(state.settings, id, (day) =>
+      Effect.yieldNow.pipe(
+        Effect.repeat({ times: 50 }),
+        Effect.andThen(moveApplication(id, "applied", day)),
+      ),
+    );
+    const [, chosen] = await Promise.allSettled([run(moves), run(chooseFollowUp(id, true))]);
+    assert.equal(chosen.status, "rejected");
+    assert.deepEqual(
+      (await run(listFollowUps)).map(({ dueOn }) => dueOn),
+      ["2027-01-13"],
+    );
   }));
 
 void test("a day beyond the longest wait of a timer is waited for in parts", () =>

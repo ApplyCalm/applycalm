@@ -138,9 +138,11 @@ for (const [language, appearance, undone] of [
           await shown(linesOf(page).getByText(usual.says));
           await hears(page, usual.says);
           // The same button leads back, and the keyboard is still on it.
-          await button(page, planned.name).press("Enter");
+          await shown(button(page, planned.name));
+          await page.keyboard.press("Enter");
           await shown(linesOf(page).getByText(planned.says));
-          await button(page, usual.name).press("Enter");
+          await shown(button(page, usual.name));
+          await page.keyboard.press("Enter");
           await shown(linesOf(page).getByText(usual.says));
         }
         await setPageSize(page, SIZES.wide);
