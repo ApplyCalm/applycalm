@@ -22,21 +22,24 @@ const PLAIN = Object.fromEntries(
 /** The part of Google's code scanner that finds where to send its device and usage reports. */
 const UPLOADS = "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery";
 
-/** Leaves out what expo-camera brings along on Android beside the scan: reports and a page scanner. */
+/**
+ * Leaves out what expo-camera brings along on Android beside the scan: reports and a page scanner.
+ * A prebuild with `--no-clean` starts from the last one's files, so each entry takes its own place.
+ */
 function withScannerAlone(config: ExpoConfig): ExpoConfig {
   const quiet = withAndroidManifest(config, (mod) => {
     const { manifest } = mod.modResults;
     manifest.$["xmlns:tools"] = "http://schemas.android.com/tools";
-    for (const application of manifest.application ?? [])
-      application.service = [
-        ...(application.service ?? []),
-        { $: { "android:name": UPLOADS, "tools:node": "remove" } },
-      ];
+    for (const application of manifest.application ?? []) {
+      const others = (application.service ?? []).filter(({ $ }) => $["android:name"] !== UPLOADS);
+      application.service = [...others, { $: { "android:name": UPLOADS, "tools:node": "remove" } }];
+    }
     return mod;
   });
   return withGradleProperties(quiet, (mod) => {
     const key = "expo.camera.document-scanner-enabled";
-    mod.modResults.push({ type: "property", key, value: "false" });
+    const others = mod.modResults.filter((item) => item.type !== "property" || item.key !== key);
+    mod.modResults = [...others, { type: "property", key, value: "false" }];
     return mod;
   });
 }
