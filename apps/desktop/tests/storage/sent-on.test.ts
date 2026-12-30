@@ -1,0 +1,222 @@
+// A message the agent of one application wrote for the agent of another (ARCHITECTURE §3.6): one card
+// at a time, a no that holds, and nothing kept there before the person's yes.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { deleteApplication } from "@applycalm/core/delete";
+import { keepSteered } from "@applycalm/core/message-steer";
+import { keepMessage, messagesOf } from "@applycalm/core/messages";
+import { runsOf, startRun } from "@applycalm/core/runs";
+import { moveApplication } from "@applycalm/core/tracking";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import type { Queued, QueuedWords } from "@applycalm/harness-bridge/tools/threads";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { approvals } from "../../src/main/job-approvals.ts";
+import type { JobRunOptions } from "../../src/main/job-run.ts";
+import { passes } from "../../src/main/passes-on.ts";
+import { MOST_SENT, turnMessages } from "../../src/main/sent-on.ts";
+import { storedJob } from "../../src/main/stored-job.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import { inWorkspace, setup } from "./job-run-setup.ts";
+
+const LIMIT = { timeout: 20_000 };
+// Made-up data only (AGENTS.md, rule 8).
+const NOTICE = "The notice period is two months now.";
+const job = (company: string) => ({
+  company,
+  roleTitle: "Designer",
+  location: null,
+  sourceUrl: `https://${company.toLowerCase()}.example/jobs/7`,
+  status: "in_progress" as const,
+});
+
+/** A turn on a real workspace beside another application, whose cards the test answers. */
+async function realTurn(workspace: Workspace, folder: string) {
+  const { application, options } = await setup(workspace, folder, () => fakeHarness([]));
+  const to = await workspace(addApplication(job("Harbor")));
+  const run = await workspace(startRun(application, "codex"));
+  const failed: unknown[] = [];
+  const passed: (readonly [number, boolean])[] = [];
+  let shows = Promise.withResolvers<void>();
+  const running: JobRunOptions = {
+    ...options,
+    takeFailed: (error: unknown) => failed.push(error),
+    changed: () => {
+      if (live.waitingApprovals(application).length > 0) shows.resolve();
+    },
+  };
+  const live = approvals(running);
+  passes.serve(async (id, keep) => {
+    passed.push([id, await keep()]);
+  });
+  const ended = new AbortController();
+  const turn = { application, run, ended: ended.signal };
+  const waits = { holdMs: 10_000, awayMs: 10_000 };
+  const queue = turnMessages({ options: running, approvals: live }, turn, waits);
+  const send = (message: QueuedWords) => queue(message, new AbortController().signal);
+  /** Sends `message`, and answers its card once it shows. */
+  const answered = async (message: QueuedWords, allowed: boolean): Promise<Queued> => {
+    shows = Promise.withResolvers();
+    const came = send(message);
+    await shows.promise;
+    const [waiting] = live.waitingApprovals(application);
+    assert.ok(waiting);
+    await live.answerApproval(application, { run, number: waiting.number, allowed });
+    return came;
+  };
+  const card = () => shows.promise;
+  return { application, to, run, live, failed, passed, ended, send, answered, card };
+}
+
+const saidNo = (came: Queued, words: RegExp) => {
+  assert.ok(came.status === "no");
+  assert.match(came.message, words);
+};
+const eventsOf = async (workspace: Workspace, application: number) =>
+  (await workspace(runsOf(application))).flatMap(({ events }) => events);
+
+void test(
+  "a yes keeps the message in the other application, which shows whose words they are",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const at = await realTurn(workspace, folder);
+      const { application, to, run, live, card } = at;
+      const message = { to, text: NOTICE };
+      const came = at.send(message);
+      await card();
+      const [waiting] = live.waitingApprovals(application);
+      assert.deepEqual(waiting?.ask, {
+        kind: "message",
+        to,
+        company: "Harbor",
+        role: "Designer",
+        text: NOTICE,
+      });
+      assert.deepEqual(await workspace(messagesOf(to)), []);
+      const yes = { run, number: waiting.number, allowed: true };
+      assert.equal(await live.answerApproval(application, yes), true);
+      assert.deepEqual(await came, { status: "queued" });
+      assert.deepEqual(at.passed, [[to, true]]);
+      const [kept] = await workspace(messagesOf(to));
+      assert.deepEqual([kept?.text, kept?.by], [NOTICE, application]);
+
+      const [shown] = (await workspace(storedJob(to))).messages;
+      assert.deepEqual(shown?.writer, { id: application, company: null, role: null });
+      const { events = [] } = (await workspace(storedJob(application))).runs[0] ?? {};
+      const [asked] = events;
+      assert.ok(asked?.kind === "approval");
+      assert.deepEqual(asked.named, { id: to, company: "Harbor", role: "Designer" });
+      assert.ok(!JSON.stringify(await eventsOf(workspace, application)).includes(NOTICE));
+      // Sent once, however often the agent sends it.
+      assert.deepEqual(await at.send(message), { status: "queued" });
+      assert.equal((await workspace(messagesOf(to))).length, 1);
+
+      await workspace(deleteApplication(folder, application, join(folder, "aside")));
+      const [left] = (await workspace(storedJob(to))).messages;
+      assert.deepEqual([left?.by, left?.writer], [0, undefined]);
+    }),
+);
+
+void test(
+  "a no holds for that application, however the message reads, until the person writes again",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const at = await realTurn(workspace, folder);
+      const { to, run, application } = at;
+      saidNo(await at.answered({ to, text: NOTICE }, false), /said no/);
+      saidNo(await at.send({ to, text: "Two months' notice from now on." }), /said no/);
+      assert.deepEqual(await workspace(messagesOf(to)), []);
+      // Words another agent wrote are none of the person's.
+      const steers = async (by?: number) => {
+        const text = `Steered by ${String(by)}`;
+        const message = await workspace(keepMessage(application, { text, by }));
+        const sent = (await workspace(messagesOf(application))).at(-1);
+        assert.ok(sent);
+        const of = { message, sentAt: sent.sentAt, text, run, said: 0, at: Date.now() };
+        assert.equal(await workspace(keepSteered(application, of)), true);
+      };
+      await steers(to);
+      saidNo(await at.send({ to, text: NOTICE }), /said no/);
+      await steers();
+      assert.deepEqual(await at.answered({ to, text: NOTICE }, true), { status: "queued" });
+    }),
+);
+
+void test(
+  "another message waits for the first one's answer, and a turn sends a limited number",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const at = await realTurn(workspace, folder);
+      const { to, live, application, run } = at;
+      const first = at.send({ to, text: NOTICE });
+      await at.card();
+      saidNo(await at.send({ to, text: "Another one." }), /still waits/);
+      assert.equal(live.waitingApprovals(application).length, 1);
+      await live.answerApproval(application, { run, number: 1, allowed: true });
+      await first;
+      for (let more = 1; more < MOST_SENT; more += 1)
+        await at.answered({ to, text: `Message ${String(more)}` }, true);
+      saidNo(await at.send({ to, text: "One more." }), /which is the most/);
+      assert.equal((await workspace(messagesOf(to))).length, MOST_SENT);
+    }),
+);
+
+void test(
+  "an application out of work gets no card, and one that leaves it meanwhile no message",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const at = await realTurn(workspace, folder);
+      const { to, live, application, run } = at;
+      const away = await workspace(addApplication(job("Lumen")));
+      await workspace(moveApplication(away, "archived"));
+      saidNo(await at.send({ to: away, text: NOTICE }), /not at work/);
+      assert.deepEqual(await eventsOf(workspace, application), []);
+
+      const came = at.send({ to, text: NOTICE });
+      await at.card();
+      await workspace(moveApplication(to, "archived"));
+      assert.equal(
+        await live.answerApproval(application, { run, number: 1, allowed: true }),
+        false,
+      );
+      saidNo(await came, /could not send/);
+      assert.deepEqual(await workspace(messagesOf(to)), []);
+      assert.deepEqual(at.failed, [], "the person moved it, which is no failure of ApplyCalm");
+    }),
+);
+
+void test(
+  "a message that can't be kept is told to both, and the turn's end takes the card back",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const at = await realTurn(workspace, folder);
+      const { to, live, application, ended } = at;
+      await workspace(
+        Effect.flatMap(
+          SqlClient.SqlClient,
+          (sql) => sql`
+          CREATE TRIGGER full BEFORE INSERT ON messages
+          BEGIN SELECT RAISE(ABORT, 'no room'); END
+        `,
+        ),
+      );
+      saidNo(await at.answered({ to, text: NOTICE }, true), /could not send/);
+      assert.equal(at.failed.length, 1);
+      const answers = (await eventsOf(workspace, application)).flatMap((event) =>
+        event.kind === "approvalAnswer" ? [event.answer] : [],
+      );
+      assert.deepEqual(answers, ["overtaken"]);
+      const other = await workspace(addApplication(job("Lumen")));
+      const came = at.send({ to: other, text: NOTICE });
+      ended.abort();
+      assert.equal((await came).status, "no");
+      assert.deepEqual(live.waitingApprovals(application), []);
+    }),
+);

@@ -7,7 +7,7 @@ import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { Effect, Schema } from "effect";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
-import type { Proposal, ThreadCalls, ThreadWork } from "../../src/tools/threads.ts";
+import type { Proposal, Queued, ThreadCalls, ThreadWork } from "../../src/tools/threads.ts";
 import { call, store, toolNames } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
 
@@ -68,6 +68,9 @@ interface Scene {
   /** What the person switched, and what happens as the switch is asked about and an answer is told. */
   readonly settings: { on: boolean; asked: () => Promise<void>; told: () => void };
   readonly proposed: unknown[];
+  /** What the agent wrote for other applications, and what comes of it. */
+  readonly queued: unknown[];
+  readonly sending: { came: Queued };
   /** What a wait finds, and the applications waited for with the time each call gave. */
   readonly waits: { found: () => Promise<ThreadWork>; readonly asked: (readonly number[])[] };
   readonly read: <S extends Schema.Decoder<unknown>>(
@@ -87,8 +90,12 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
   const own = await store(folder, addApplication(job("Lumen Press", "Designer")));
   const run = await store(folder, startRun(own, "codex"));
   const settings = { on: true, asked: async () => {}, told: () => {} };
-  const proposed: unknown[] = [];
-  const waits: Scene["waits"] = { found: async () => IDLE, asked: [] };
+  const asked: Pick<Scene, "proposed" | "queued" | "sending" | "waits"> = {
+    proposed: [],
+    queued: [],
+    sending: { came: { status: "waitsForYes" } },
+    waits: { found: async () => IDLE, asked: [] },
+  };
   let looks = 0;
   const threads: ThreadCalls = {
     application: own,
@@ -102,12 +109,16 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
       return looks === 1;
     },
     propose: async (wanted) => {
-      proposed.push(wanted);
+      asked.proposed.push(wanted);
       return proposal ?? { status: "waitsForYes" };
     },
+    queue: async (message) => {
+      asked.queued.push(message);
+      return asked.sending.came;
+    },
     wait: async (application, ms) => {
-      waits.asked.push([application, ms]);
-      return waits.found();
+      asked.waits.asked.push([application, ms]);
+      return asked.waits.found();
     },
   };
   const server = await serveTools(fitTools({ folder, run, threads }));
@@ -125,7 +136,7 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
     // The server opens the file while it starts. A test that writes before it has could hold it up
     // for 5 s, after which it answers no call.
     await toolNames(server);
-    await body({ server, folder, own, run, settings, proposed, waits, read, refused });
+    await body({ server, folder, own, run, settings, ...asked, read, refused });
   } finally {
     await server.stop();
   }

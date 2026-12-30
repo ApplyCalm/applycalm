@@ -2,15 +2,24 @@
 // T3 Code's TimelinePendingApprovalRow.tsx shows it, and in the mode that asks before each step
 // (§4.4). A yes holds for this one request.
 import type { AskAccess, AskChange } from "@applycalm/harness-bridge/asks";
-import { Button, FOCUS, Icon } from "@applycalm/ui";
-import { Check, FilePlus, Shield, ShieldQuestionMark, X } from "lucide-react";
+import { Button, Icon } from "@applycalm/ui";
+import {
+  Check,
+  FilePlus,
+  type LucideIcon,
+  MessageSquareShare,
+  Shield,
+  ShieldQuestionMark,
+  X,
+} from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WaitingApproval } from "../../shared/approvals.ts";
 import { changedText } from "./approval-changes.ts";
 import type { ApprovalItem } from "./approval-item.ts";
+import { ApplicationLink } from "./ApplicationLink.tsx";
 import { ApprovalQuestions } from "./ApprovalQuestions.tsx";
-import { Line, type Row, Rows, Text } from "./ApprovalParts.tsx";
+import { Line, Part, type Row, Rows, Text } from "./ApprovalParts.tsx";
 import { ApprovalSteps } from "./ApprovalSteps.tsx";
 import { type Judged, leavesOut, roomAt, ShownRoom } from "./approval-shown.ts";
 import { approvalLine, approvalTitle } from "./approval-words.ts";
@@ -140,6 +149,23 @@ function NewApplication({
   );
 }
 
+/** A message for the agent of another application: which one, and all its words. */
+function Message({ ask }: { readonly ask: Ask<"message"> }) {
+  const { t } = useTranslation();
+  const { to: id, company, role } = ask;
+  return (
+    <>
+      <Part label={t("approval.messageTo")}>
+        <p className="mt-1 text-body">
+          <ApplicationLink to={{ id, company, role }} />
+        </p>
+      </Part>
+      <Text label={t("approval.messageText")} text={ask.text} words />
+      <p className="mt-3 text-body text-pretty">{t("approval.messageDoes")}</p>
+    </>
+  );
+}
+
 /** What a yes to `ask` lets the agent do. */
 function Asked({ ask, outside }: { readonly ask: Judged; readonly outside: boolean }) {
   const { t } = useTranslation();
@@ -154,6 +180,7 @@ function Asked({ ask, outside }: { readonly ask: Judged; readonly outside: boole
       </>
     );
   if (ask.kind === "application") return <NewApplication ask={ask} outside={outside} />;
+  if (ask.kind === "message") return <Message ask={ask} />;
   return (
     <>
       {ask.kind === "command" ? <Command ask={ask} /> : null}
@@ -211,10 +238,12 @@ function YesOrNo({ waiting, ask, outside }: YesOrNoProps) {
     ...(lasts ? { server: t("approval.allowWork") } : {}),
     permissions: t("approval.allowWork"),
     application: t("approval.addApplication"),
+    message: t("approval.sendMessage"),
     steps: many ? t("approval.allowAllSteps") : t("approval.allowSteps"),
   };
   const refuses: Partial<Record<Judged["kind"], string>> = {
     application: t("approval.addNothing"),
+    message: t("approval.sendNothing"),
   };
   return (
     <ShownRoom value={room}>
@@ -239,24 +268,10 @@ function YesOrNo({ waiting, ask, outside }: YesOrNoProps) {
   );
 }
 
-interface JobProps {
-  readonly named: string;
-  /** The application it became, which a press opens. */
-  readonly added: number | undefined;
-}
-
-/** The job of a suggestion that is over. */
-function Job({ named, added }: JobProps) {
-  if (added === undefined) return <span className="min-w-0 wrap-anywhere">{named}</span>;
-  return (
-    <a
-      href={`#workspace/${added}`}
-      className={`min-w-0 rounded-control text-link wrap-anywhere underline underline-offset-2 ${FOCUS}`}
-    >
-      {named}
-    </a>
-  );
-}
+const ICONS: Partial<Record<WaitingApproval["ask"]["kind"], LucideIcon>> = {
+  application: FilePlus,
+  message: MessageSquareShare,
+};
 
 /** The line a request that is over leaves in the feed. */
 function Over({ item }: { readonly item: ApprovalItem }) {
@@ -264,6 +279,8 @@ function Over({ item }: { readonly item: ApprovalItem }) {
   const { asked, named, outcome } = approvalLine(t, item);
   const allowed = item.answer === "allowed";
   const refused = item.answer === undefined ? Shield : X;
+  // The application a suggestion became or a message is for, which a press opens.
+  const opens = item.added ?? item.to;
   return (
     <p className="flex items-baseline gap-2 text-small">
       <When at={item.at} />
@@ -273,7 +290,11 @@ function Over({ item }: { readonly item: ApprovalItem }) {
       />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className="min-w-0 wrap-anywhere">{asked}</span>
-        {named === undefined ? null : <Job named={named} added={item.added?.id} />}
+        {opens === undefined ? (
+          named && <span className="min-w-0 wrap-anywhere">{named}</span>
+        ) : (
+          <ApplicationLink to={opens} />
+        )}
         {outcome === undefined ? null : <span className="text-ink-muted">{outcome}</span>}
       </span>
     </p>
@@ -293,10 +314,7 @@ export function WaitingCard({ waiting, outside }: WaitingCardProps) {
   return (
     <article className={CARD} aria-labelledby={title} data-part="approval">
       <h2 className={`flex items-start gap-2 text-pretty ${HEADING}`}>
-        <Icon
-          icon={ask.kind === "application" ? FilePlus : ShieldQuestionMark}
-          className="mt-1 text-attention"
-        />
+        <Icon icon={ICONS[ask.kind] ?? ShieldQuestionMark} className="mt-1 text-attention" />
         <span id={title}>{outside?.title ?? approvalTitle(t, ask, locale)}</span>
       </h2>
       {ask.kind === "questions" ? (

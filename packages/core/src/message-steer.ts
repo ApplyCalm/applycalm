@@ -31,12 +31,34 @@ export const wordsToSteer = (application: number, of: QueuedMessage) =>
     return queued?.text;
   });
 
-/** How many messages went into run `run` while it worked. One more is a new word of the person's. */
+/** Whether the agent of another application wrote the message, which the person sent on. */
+export const isAgents = (of: QueuedMessage) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`
+      SELECT 1 FROM messages
+      WHERE id = ${of.message} AND sent_at = ${of.sentAt} AND written_by IS NOT NULL
+    `;
+    return rows.length > 0;
+  });
+
+/** How many messages went into run `run` while it worked. */
 export const steeredInto = (run: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [found] = yield* sql<{ words: number }>`
       SELECT COUNT(*) AS words FROM messages WHERE read_run = ${run} AND steered_at IS NOT NULL
+    `;
+    return found?.words ?? 0;
+  });
+
+/** How many of those the person wrote. One more is a new word of theirs. */
+export const personsWordsInto = (run: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [found] = yield* sql<{ words: number }>`
+      SELECT COUNT(*) AS words FROM messages
+      WHERE read_run = ${run} AND steered_at IS NOT NULL AND written_by IS NULL
     `;
     return found?.words ?? 0;
   });

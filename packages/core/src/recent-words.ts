@@ -35,9 +35,9 @@ function beforeAnySite(runs: RunWords): RunWords {
  */
 export const recentWords = (application: number, ready: boolean) =>
   Effect.gen(function* () {
-    const user = (yield* tellable(application)).map(({ sentAt, text }) => ({
+    const user = (yield* tellable(application)).map(({ sentAt, text, by }) => ({
       at: sentAt,
-      who: "user" as const,
+      who: by === undefined ? ("user" as const) : ("otherAgent" as const),
       text: clip(text),
     }));
     const agent = (yield* agentWords(application, ready ? undefined : beforeAnySite)).map(

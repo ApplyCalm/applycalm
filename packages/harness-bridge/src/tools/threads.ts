@@ -1,6 +1,6 @@
-// The tools that find, read and wait for the person's other applications and propose a new one
-// (ARCHITECTURE §3.6). None changes, stops, archives, deletes or answers for another application. A
-// change here is the owner's to read line by line (AGENTS.md, rule 28).
+// The tools that find, read and wait for the person's other applications, propose a new one and
+// write to the agent of one (ARCHITECTURE §3.6). None stops, archives, deletes or answers for another
+// application. A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { ApplicationStatus } from "@applycalm/core/applications";
 import {
   applicationIds,
@@ -100,6 +100,22 @@ const ThreadLaunch = Tool.make("ac_thread_launch", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false);
 
+/** The longest message, so the person reads all of it on its card. */
+const MESSAGE_MOST = 1000;
+
+const ThreadQueue = Tool.make("ac_thread_queue", {
+  description: `Write a message for the agent of another of the person's applications, when the person asks you to tell it something. Nothing is sent before they say yes on a card with the whole message. Write plain words on one line, ${MESSAGE_MOST} characters at most. waitsForYes means the card is still open: call again with the same message to wait. queued means the person sent it. That agent reads it in its next turn there, which can wait for the person, and no answer comes back to you.`,
+  parameters: Schema.Struct({
+    threadId: Id,
+    message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4 * MESSAGE_MOST)),
+  }),
+  success: Schema.Struct({ status: Schema.Literals(["queued", "waitsForYes"]) }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
 /** How an application stands: a turn at work, one in the line, what waits for the person, or none. */
 const Work = Schema.Literals(["working", "inLine", "needsPerson", "idle"]);
 
@@ -129,6 +145,7 @@ export const ThreadToolkit = Toolkit.make(
   ThreadSearch,
   ThreadRead,
   ThreadLaunch,
+  ThreadQueue,
   ThreadWait,
 );
 
@@ -144,6 +161,17 @@ export type Proposal =
   | { readonly status: "waitsForYes" }
   | { readonly status: "no"; readonly message: string };
 
+/** What came of a message: sent, still on its card, or why it was not sent. */
+export type Queued =
+  | { readonly status: "queued" | "waitsForYes" }
+  | { readonly status: "no"; readonly message: string };
+
+/** What the agent wrote for the agent of application `to`. */
+export interface QueuedWords {
+  readonly to: number;
+  readonly text: string;
+}
+
 /** What the app decides for the thread tools of one turn of `application`. */
 export interface ThreadCalls {
   readonly application: number;
@@ -156,6 +184,8 @@ export interface ThreadCalls {
   readonly looked: () => boolean;
   /** Shows the person the card of a new application, or goes on waiting for its answer. */
   readonly propose: (job: ProposedJob, signal: AbortSignal) => Promise<Proposal>;
+  /** Shows the person the card of a message, or goes on waiting for its answer. */
+  readonly queue: (message: QueuedWords, signal: AbortSignal) => Promise<Queued>;
   /** Waits up to `ms` until no turn of `application` is at work. */
   readonly wait: (application: number, ms: number, signal: AbortSignal) => Promise<ThreadWork>;
 }
@@ -166,6 +196,7 @@ const OFF =
 const GONE = "The person has no other application with this threadId.";
 export const PLAIN_NAMES =
   "Write the company and the role as plain names on one line. A web address goes in link.";
+const PLAIN_WORDS = `Write the message in plain words, ${MESSAGE_MOST} characters at most, with no link that holds a ? or a #. The person has to see all of it.`;
 const NO_MORE_LOOKS = `You looked at other applications ${MAX_LOOKS_PER_TURN} times in this turn, which is the most. Go on with what you have.`;
 
 /**
@@ -235,6 +266,35 @@ export function plainJob(company: string, role: string) {
   return { company: names[0].text, role: names[1].text };
 }
 
+/** Asks the person about a job the agent proposes as a new application. */
+const launching = (
+  { propose }: ThreadCalls,
+  { allowed }: Pick<ReturnType<typeof looking>, "allowed">,
+  { company, role, link }: typeof ThreadLaunch.parametersSchema.Type,
+) =>
+  Effect.gen(function* () {
+    yield* allowed;
+    const job = plainJob(company, role);
+    if (job === undefined) return yield* fail(PLAIN_NAMES);
+    const came = yield* Effect.promise((signal) => propose({ ...job, link }, signal));
+    return came.status === "no" ? yield* fail(came.message) : came;
+  });
+
+/** Asks the person about a message for the application `threadId`, whose card shows all of it. */
+const queueing = (
+  { application, queue }: ThreadCalls,
+  { allowed }: Pick<ReturnType<typeof looking>, "allowed">,
+  { threadId, message }: typeof ThreadQueue.parametersSchema.Type,
+) =>
+  Effect.gen(function* () {
+    yield* allowed;
+    if ((yield* otherApplication(application, threadId)) === undefined) return yield* fail(GONE);
+    const { text, cut, unsure } = toldText(message, MESSAGE_MOST);
+    if (text === "" || cut || unsure) return yield* fail(PLAIN_WORDS);
+    const came = yield* Effect.promise((signal) => queue({ to: threadId, text }, signal));
+    return came.status === "no" ? yield* fail(came.message) : { status: came.status };
+  });
+
 /** Waits for the application `threadId`, and tells its row as it is after that. */
 const waiting = (
   { application, wait }: ThreadCalls,
@@ -274,7 +334,7 @@ export const threadHandlers = (run: number, calls: ThreadCalls) =>
       const known = knownOn(yield* SqlClient.SqlClient);
       const { application } = calls;
       const looks = looking(run, calls);
-      const { allowed, look, keep, page } = looks;
+      const { look, keep, page } = looks;
       return {
         ac_thread_list: ({ state, after }) =>
           known(
@@ -313,18 +373,8 @@ export const threadHandlers = (run: number, calls: ThreadCalls) =>
               );
             }),
           ),
-        ac_thread_launch: ({ company, role, link }) =>
-          known(
-            Effect.gen(function* () {
-              yield* allowed;
-              const job = plainJob(company, role);
-              if (job === undefined) return yield* fail(PLAIN_NAMES);
-              const came = yield* Effect.promise((signal) =>
-                calls.propose({ ...job, link }, signal),
-              );
-              return came.status === "no" ? yield* fail(came.message) : came;
-            }),
-          ),
+        ac_thread_launch: (asked) => known(launching(calls, looks, asked)),
+        ac_thread_queue: (asked) => known(queueing(calls, looks, asked)),
         ac_thread_wait: (asked) => known(waiting(calls, looks, asked)),
       };
     }),

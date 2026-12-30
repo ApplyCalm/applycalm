@@ -16,6 +16,7 @@ export function approvalTitle(t: TFunction, ask: HarnessAsk, locale: Locale): st
     return ask.builtIn ? t("approval.builtIn", { name: ask.server }) : t("approval.server");
   if (ask.kind === "questions") return t("approval.questions");
   if (ask.kind === "application") return t("approval.application");
+  if (ask.kind === "message") return t("approval.sendsMessage");
   if (ask.kind === "steps")
     return ask.steps.length > 1
       ? t("approval.stepsMany", { number: count(ask.steps.length, locale) })
@@ -24,9 +25,12 @@ export function approvalTitle(t: TFunction, ask: HarnessAsk, locale: Locale): st
   return ask.into === undefined ? t("approval.command") : t("approval.typing");
 }
 
-/** The application a suggestion was about, by the names the run or the person still has of it. */
-function suggested(t: TFunction, { job, added }: ApprovalItem): string | undefined {
-  const names = added ?? job;
+/**
+ * The application a suggestion or a message was about, by the names the run or the person still has
+ * of it.
+ */
+function namedIn(t: TFunction, { job, added, to }: ApprovalItem): string | undefined {
+  const names = added ?? to ?? job;
   return names && applicationName(t, names);
 }
 
@@ -38,9 +42,11 @@ function askedWords(t: TFunction, item: ApprovalItem): string {
   if (asks === "questions") return t("approval.askedQuestions");
   if (asks === "steps") return t("approval.askedSteps");
   if (asks === "application")
-    return suggested(t, item) === undefined
+    return namedIn(t, item) === undefined
       ? t("approval.askedApplication")
       : t("approval.askedApplicationNamed");
+  if (asks === "message")
+    return item.to === undefined ? t("approval.askedMessage") : t("approval.askedMessageNamed");
   return server === undefined
     ? t("approval.server")
     : t("approval.askedServer", { server: isolated(plainName(server)) });
@@ -53,9 +59,17 @@ const suggestionOutcomes = (t: TFunction): Record<ApprovalAnswer, string> => ({
   overtaken: t("approval.addFailed"),
 });
 
+const messageOutcomes = (t: TFunction): Record<ApprovalAnswer, string> => ({
+  allowed: t("approval.sent"),
+  refused: t("approval.notSent"),
+  unanswered: t("approval.unansweredSend"),
+  overtaken: t("approval.sendFailed"),
+});
+
 function outcomeWords(t: TFunction, { asks, answer }: ApprovalItem): string | undefined {
   if (answer === undefined) return undefined;
   if (asks === "application") return suggestionOutcomes(t)[answer];
+  if (asks === "message") return messageOutcomes(t)[answer];
   if (asks === "questions")
     return answer === "allowed" ? t("approval.answered") : t("approval.notAnswered");
   if (answer === "allowed") return t("approval.allowed");
@@ -68,7 +82,7 @@ function outcomeWords(t: TFunction, { asks, answer }: ApprovalItem): string | un
 /** What a request that is over asked, and what came of it, where the feed keeps that. */
 export const approvalLine = (t: TFunction, item: ApprovalItem) => ({
   asked: askedWords(t, item),
-  named: suggested(t, item),
+  named: namedIn(t, item),
   outcome: outcomeWords(t, item),
 });
 

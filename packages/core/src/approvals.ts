@@ -12,11 +12,15 @@ import { append, atWork, changeStatus, endRun, rewriteEvents, runsOf } from "./r
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** What a request asks for, the MCP server it came from when one asked, and the job it suggests. */
+/**
+ * What a request asks for, the MCP server it came from when one asked, the job it suggests and the
+ * application its message is for.
+ */
 export interface ApprovalAsk {
   readonly asks: ApprovalKind;
   readonly server?: string;
   readonly job?: SuggestedJob;
+  readonly to?: number;
 }
 
 /** The run has no request `number` that waits, as when the person answered it already. */
@@ -97,6 +101,10 @@ export const answerAdding = <E, R>(
   });
   return whole(adding);
 };
+
+/** Keeps the yes to request `number` of run `id` with the message `send` keeps, both or neither. */
+export const answerSending = <A, E, R>(id: number, number: number, send: Effect.Effect<A, E, R>) =>
+  whole(Effect.tap(send, () => answerApproval(id, number, "allowed")));
 
 /** Corrects the yes kept for request `number` of run `id`, when its agent was gone before it came. */
 export const yesNotHeard = (id: number, number: number) =>

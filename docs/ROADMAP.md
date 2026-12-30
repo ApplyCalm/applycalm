@@ -161,7 +161,7 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 
 - [ ] More community playbooks. Six drafts wait for a check on real forms. None has come from outside yet.
 - [x] Scheduled tasks: a job scout for employers the user follows, using the public job feeds of Greenhouse, Lever and Ashby ([ARCHITECTURE §6.4](./ARCHITECTURE.md)), whose new jobs also go through the list of Find jobs, and follow-up reminders. Both run while the app runs, also with its window closed once the person turns that on in Settings.
-- [x] Thread tools for agents (`ac_thread_list`, `ac_thread_search`, `ac_thread_read`, `ac_thread_launch`, `ac_thread_wait`). Off by default, with a switch in Settings.
+- [x] Thread tools for agents (`ac_thread_list`, `ac_thread_search`, `ac_thread_read`, `ac_thread_launch`, `ac_thread_queue`, `ac_thread_wait`). Off by default, with a switch in Settings.
 - [x] An MCP endpoint for outside agents. An agent elsewhere on the computer can suggest a job and read how that suggestion stands. Off by default, with a switch and a key in Settings ([ARCHITECTURE §3.7](./ARCHITECTURE.md)).
 - [ ] An "Open in ApplyCalm" link that carries a job address. Built: a bookmark in Settings sends the address, and it waits in the box of a new application until the user presses Send. Still missing: a try with an installed, signed build on macOS, Windows and Linux.
 - [ ] Optional status tracking from the user's inbox. Not started.

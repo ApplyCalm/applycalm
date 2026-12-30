@@ -7,6 +7,7 @@ import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { CornerUpRight } from "lucide-react";
 import { CopyMessage } from "./CopyMessage.tsx";
 import { KeepPlace } from "./feed-follow.ts";
+import { ApplicationLink } from "./ApplicationLink.tsx";
 import { FieldChips } from "./FieldChips.tsx";
 import { hasFiles, type Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
@@ -145,6 +146,33 @@ function Words({ item }: { readonly item: Person }) {
   );
 }
 
+const APPLICATION = "<application>";
+
+/** That the agent of another application wrote the message, which the person sent on. */
+function WrittenBy({ agentOf }: Required<Pick<Person, "agentOf">>) {
+  const { t } = useTranslation();
+  const named = agentOf !== "deleted";
+  const words = named ? t("feed.byAgent", { application: APPLICATION }) : t("feed.byDeletedAgent");
+  return (
+    <p data-part="writer" className="text-end text-small text-pretty text-ink-muted">
+      {words
+        .split(/(<application>)/u)
+        .map((part, at) =>
+          named && part === APPLICATION ? <ApplicationLink key={at} to={agentOf} /> : part,
+        )}
+    </p>
+  );
+}
+
+/** What a screen reader says before the words. */
+function Whose({ item }: { readonly item: Person }) {
+  const { t } = useTranslation();
+  const aside = useContext(SetAside);
+  if (item.agentOf !== undefined)
+    return aside ? t("feed.agentMessageAside") : t("feed.agentMessage");
+  return aside ? t("feed.yourMessageAside") : t("feed.yourMessage");
+}
+
 interface PersonTextProps {
   readonly item: Person;
   /** The person's messages right before and after this one, which it joins. */
@@ -181,7 +209,7 @@ export function PersonText({ item, join }: PersonTextProps) {
         <div className="group/message relative max-w-full">
           <div data-from="person" className={`rounded-card ${ground} ${before} ${after}`}>
             <span className="sr-only">
-              {aside ? t("feed.yourMessageAside") : t("feed.yourMessage")}
+              <Whose item={item} />
             </span>
             <Words item={item} />
           </div>
@@ -190,6 +218,7 @@ export function PersonText({ item, join }: PersonTextProps) {
             <CopyMessage text={item.text} />
           </div>
         </div>
+        {item.agentOf === undefined ? null : <WrittenBy agentOf={item.agentOf} />}
         {queued === undefined ? null : (
           <QueuedRow
             of={{ message: queued.message, sentAt: queued.sentAt, text: item.text }}

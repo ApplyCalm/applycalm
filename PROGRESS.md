@@ -6,7 +6,7 @@
 
 In work:
 
-- An agent waits until the agent of another application stops working (`ac_thread_wait`), on branch `feat/thread-wait`. Next: the council's second round, then the merge.
+- An agent writes a message for the agent of another application (`ac_thread_queue`), on branch `feat/thread-queue`. Nothing is sent before the person's yes on a card. Next: the tests and the code, then the council. An agent that waits for another application (`ac_thread_wait`, #701) is merged.
 - Many applications at work side by side, which the owner asked for on 2026-12-30 ([owner-answers](./docs/log/owner-answers.md)) in place of one at a time. The app works on two at once, or on one to five as Settings says (#678, #679, #681, #690, #691 and #694, all merged). The number of filled forms the app keeps open follows the memory.
 - The app's own update, which the owner said yes to on 2026-12-30 (#697, merged). A signed Mac app and a Windows app still have to be seen updating.
 - Running with the window closed, by a switch in Settings, and a question before a quit that closes filled forms (#699, merged). The owner said yes to both on 2026-12-30. A real shutdown, Windows and a Linux desktop still have to be tried.
@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-30 The journey check reads the launch language directly, from settings or from the first item in a pair. Choosing a model by language no longer gives a test credit for running in Arabic (Next 1299).
+- 2026-12-30 With "Let the agent look at your other applications" on, the agent can write a message to the agent of another application (`ac_thread_queue`). A card shows that application and the whole message, and nothing is sent before the person's yes. The other agent reads it as another agent's words, and the feed there says who wrote it. A no holds for that application until the person writes again. No agent edits or removes what waits in the queue. Claude chose these limits, and the owner has not seen them.
 - 2026-12-30 An agent that waits for another application hears that the person is needed where that one says so before any turn or after they stopped its agent, and a card that suggests an application no longer ends the wait.
 - 2026-12-30 The agent of one application can wait until the agent of another one stops working, for 45 seconds at most. The switch that lets it look at other applications covers this too.
 - 2026-12-30 The desktop checks now compare repeated parts in both languages, account for translucent fills and changed stylesheets, and distinguish covered text from a clipped line. Two tests for hidden elements use separate folders (audit R030-11, R030-13, R030-14, R030-51, R033-14, R033-15, R034-27 to R034-31, R034-33 and R038-49 to R038-51).

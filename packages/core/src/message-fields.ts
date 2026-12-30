@@ -70,6 +70,11 @@ export interface Written {
   readonly mentions?: readonly Mention[] | undefined;
   /** The name the command line tool gave it, by which its command finds it kept. */
   readonly handed?: string | undefined;
+  /**
+   * The application whose agent wrote the words, which the person sent on, or 0 once that one is
+   * deleted. None for the person's own.
+   */
+  readonly by?: number | undefined;
 }
 
 /** The fields of a message as a part of it, and no part of one that has none. */
@@ -80,7 +85,7 @@ export const withFields = (fields: readonly PointedField[] | null | undefined) =
 export function toColumn({
   fields = [],
   mentions = [],
-}: Omit<Written, "text" | "handed">): string | null {
+}: Pick<Written, "fields" | "mentions">): string | null {
   if (mentions.length > 0)
     return JSON.stringify({ ...withFields(fields.length > 0 ? fields : null), mentions });
   return fields.length > 0 ? JSON.stringify(fields) : null;
@@ -94,3 +99,6 @@ export function fromColumn(column: typeof FieldsColumn.Type): {
   if (column === null) return {};
   return "mentions" in column ? column : { fields: column };
 }
+
+/** Whose words a message holds, and no part of one the person wrote. */
+export const writtenBy = (by: number | null) => (by === null ? {} : { by });

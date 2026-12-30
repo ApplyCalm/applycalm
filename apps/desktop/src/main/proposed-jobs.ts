@@ -2,13 +2,14 @@
 // nothing is made before the person's yes. The yes adds it to their list and starts nothing.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
-import { steeredInto } from "@applycalm/core/message-steer";
+import { personsWordsInto } from "@applycalm/core/message-steer";
 import { messagesOf } from "@applycalm/core/messages";
 import type { ProposedJob } from "@applycalm/core/other-applications";
 import type { Proposal, ThreadCalls } from "@applycalm/harness-bridge/tools/threads";
 import type { TurnRun } from "./job-browser.ts";
 import type { AddEnded } from "./job-approvals.ts";
 import { refresh, type Runs } from "./job-tools.ts";
+import { oneCard } from "./one-card.ts";
 
 /** The new applications one turn may propose, so no page has a card shown again and again. */
 export const MOST_PROPOSED = 5;
@@ -51,26 +52,6 @@ export interface Proposing {
   readonly holdMs: number;
 }
 
-/** `came`, or `still` while the card waits after `holdMs` or once the agent's call left. */
-export async function within<T>(
-  came: Promise<T>,
-  still: T,
-  { holdMs, signal }: { readonly holdMs: number; readonly signal: AbortSignal },
-): Promise<T> {
-  const { promise, resolve } = Promise.withResolvers<T>();
-  const waits = () => resolve(still);
-  const timer = setTimeout(waits, holdMs);
-  signal.addEventListener("abort", waits, { once: true });
-  // The call can leave while its card is still made ready.
-  if (signal.aborted) waits();
-  try {
-    return await Promise.race([came, promise]);
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", waits);
-  }
-}
-
 const WORDS = { refused: REFUSED, unanswered: NO_ANSWER, overtaken: NOT_ADDED };
 
 /**
@@ -90,51 +71,28 @@ export function linked(job: ProposedJob): ProposedJob | string {
   return link === undefined ? NOT_LINK : { ...job, link };
 }
 
-/** A card that is over. A no holds until the person writes again after `words` messages. */
-interface Settled {
-  readonly job: ProposedJob;
-  readonly came: Proposal;
-  readonly words: number;
-}
-
 /** The proposals of one turn, one card at a time. */
 export function proposals(proposing: Proposing): ThreadCalls["propose"] {
-  const settled: Settled[] = [];
-  let open: { readonly job: ProposedJob; readonly came: Promise<Proposal> } | undefined;
-  let shown = 0;
-
-  const answer = async (job: ProposedJob): Promise<Proposal> => {
-    try {
-      const how = await proposing.ask(job);
-      const came: Proposal =
-        "added" in how ? { status: "added", threadId: how.added } : no(WORDS[how.ended]);
-      // Added once, whatever the person writes after it.
-      const words = "added" in how ? Infinity : await proposing.words();
-      settled.push({ job, came, words });
-      return came;
-    } finally {
-      open = undefined;
-    }
-  };
   const theirs = async ({ link }: ProposedJob) =>
     link === undefined || !proposing.looked() || (await proposing.links()).has(link);
+  const propose = oneCard<ProposedJob, Proposal>({
+    ask: async (job) => {
+      const how = await proposing.ask(job);
+      return "added" in how
+        ? { came: { status: "added", threadId: how.added }, yes: true }
+        : { came: no(WORDS[how.ended]), yes: false };
+    },
+    refuses: async (job) => ((await theirs(job)) ? undefined : no(NOT_THEIRS)),
+    same,
+    closes: same,
+    words: proposing.words,
+    most: MOST_PROPOSED,
+    says: { waits: { status: "waitsForYes" }, another: no(ANOTHER_WAITS), noMore: no(NO_MORE) },
+    holdMs: proposing.holdMs,
+  });
   return async (asked, signal) => {
     const job = linked(asked);
-    if (typeof job === "string") return no(job);
-    const [words, isTheirs] = [await proposing.words(), await theirs(job)];
-    // Nothing is waited for from here on, so no other call's card comes between.
-    // An added job stays added, whatever the person said since to another link of it.
-    const known = settled.filter((one) => same(one.job, job));
-    const before = known.find(({ came }) => came.status === "added") ?? known.at(-1);
-    if (before !== undefined && before.words >= words) return before.came;
-    if (open === undefined) {
-      if (!isTheirs) return no(NOT_THEIRS);
-      if (shown === MOST_PROPOSED) return no(NO_MORE);
-      shown += 1;
-      open = { job, came: answer(job) };
-    } else if (!same(open.job, job)) return no(ANOTHER_WAITS);
-    const { holdMs } = proposing;
-    return within(open.came, { status: "waitsForYes" }, { holdMs, signal });
+    return typeof job === "string" ? no(job) : propose(job, signal);
   };
 }
 
@@ -162,8 +120,12 @@ export function turnProposals(
       if ("added" in how) refresh(options, how.added);
       return how;
     },
-    links: async () => linksIn((await workspace(messagesOf(application))).map(({ text }) => text)),
-    words: () => workspace(steeredInto(run)),
+    links: async () => {
+      const sent = await workspace(messagesOf(application));
+      // A message the agent of another application wrote holds no link of the person's.
+      return linksIn(sent.flatMap(({ text, by }) => (by === undefined ? [text] : [])));
+    },
+    words: () => workspace(personsWordsInto(run)),
     looked,
     holdMs,
   });

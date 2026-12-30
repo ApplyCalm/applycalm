@@ -91,9 +91,15 @@ export const hasFiles = (item: FeedItem): boolean =>
     (files) => (files?.length ?? 0) > 0,
   );
 
-/** A message with no mark of its own. One queued, or sent into a run, stands over its mark. */
+/**
+ * A message with no mark of its own. One queued, sent into a run or written by another agent stands
+ * over its mark.
+ */
 const joinable = (item: FeedItem | undefined): boolean =>
-  item?.kind === "person" && item.queued === undefined && item.steered === undefined;
+  item?.kind === "person" &&
+  item.queued === undefined &&
+  item.steered === undefined &&
+  item.agentOf === undefined;
 
 /** The person's messages that stand one after another, by their place in the feed. */
 export function joinsOf(items: readonly FeedItem[]): ReadonlyMap<number, Join> {

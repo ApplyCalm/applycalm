@@ -103,3 +103,38 @@ void test("the line of a suggestion that is over names its job, where that is st
     ],
   );
 });
+
+void test("a message for another application says what a yes sends, and names where it went", () => {
+  const ask = {
+    kind: "message",
+    to: 9,
+    company: "Harbor Grid",
+    role: "Designer",
+    text: "The notice period is two months now.",
+  } as const;
+  const over = { kind: "approval", at: new Date(0), number: 1, asks: "message" } as const;
+  const to = { id: 9, company: "Harbor Grid", role: "Designer" };
+  const said = (language: "en" | "ar") => {
+    const t = wordsOf.getFixedT(language);
+    const lines = (["allowed", "refused", "unanswered", "overtaken"] as const).map((answer) =>
+      approvalWords(t, { ...over, answer, to }, language).replaceAll(/\p{Cf}/gu, ""),
+    );
+    return [approvalTitle(t, ask, language), ...lines, approvalWords(t, over, language)];
+  };
+  assert.deepEqual(said("en"), [
+    "The agent wants to send a message to another application",
+    "The agent wrote a message for: Designer at Harbor Grid. You sent it",
+    "The agent wrote a message for: Designer at Harbor Grid. You did not send it",
+    "The agent wrote a message for: Designer at Harbor Grid. Not answered, so it was not sent",
+    "The agent wrote a message for: Designer at Harbor Grid. You said yes, but ApplyCalm could not send it",
+    "The agent wrote a message for another application",
+  ]);
+  assert.deepEqual(said("ar"), [
+    "يريد الوكيل إرسال رسالة إلى طلب آخر",
+    "كتب الوكيل رسالة إلى: Designer لدى Harbor Grid. أرسلتها",
+    "كتب الوكيل رسالة إلى: Designer لدى Harbor Grid. لم ترسلها",
+    "كتب الوكيل رسالة إلى: Designer لدى Harbor Grid. لم تكن هناك إجابة، فلم تُرسل",
+    "كتب الوكيل رسالة إلى: Designer لدى Harbor Grid. وافقت، لكن تعذّر إرسالها في ApplyCalm",
+    "كتب الوكيل رسالة إلى طلب آخر",
+  ]);
+});

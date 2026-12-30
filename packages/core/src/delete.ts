@@ -11,7 +11,7 @@ import { leaveFamily } from "./fork-hold.ts";
 import { markMessages } from "./mention-marks.ts";
 import { dropRemovedCvs } from "./remove-cv.ts";
 
-/** The applications whose runs tell of application `id`, as one looked at or as one suggested. */
+/** The applications whose runs tell of application `id`: as one looked at, suggested or written to. */
 const tellingOf = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -19,6 +19,7 @@ const tellingOf = (id: number) =>
       SELECT DISTINCT application_id AS application
       FROM agent_runs, json_each(agent_runs.events_json) AS event
       WHERE event.value ->> 'added' = ${id}
+        OR (event.value ->> 'kind' = 'approval' AND event.value ->> 'to' = ${id})
         OR (event.value ->> 'kind' = 'lookedAt'
           AND ${id} IN (SELECT value FROM json_each(event.value, '$.applications')))
     `;
@@ -26,8 +27,22 @@ const tellingOf = (id: number) =>
   });
 
 /**
+ * Keeps that an agent wrote each message application `id` sent on, without naming it, and answers
+ * with the applications of those.
+ */
+const forgetWriter = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ application: number }>`
+      UPDATE messages SET written_by = 0 WHERE written_by = ${id}
+      RETURNING application_id AS application
+    `;
+    return rows.map(({ application }) => application);
+  });
+
+/**
  * Deletes the rows that name application `id`, each before the row it names, and takes its name out
- * of the messages that mention it. Answers with the applications of those and with the ones whose
+ * of the messages that mention it or that its agent wrote. Answers with the applications of those and with the ones whose
  * runs tell of it, as their feeds lose its name.
  */
 const deleteRows = (id: number) =>
@@ -61,7 +76,8 @@ const deleteRows = (id: number) =>
     // A link or a notification that names this one must never open a later one (applications.ts).
     yield* sql`UPDATE deleted_applications SET last_id = MAX(last_id, ${id})`;
     yield* dropRemovedCvs;
-    return [...new Set([...(yield* markMessages), ...(yield* tellingOf(id))])];
+    const written = yield* forgetWriter(id);
+    return [...new Set([...(yield* markMessages), ...(yield* tellingOf(id)), ...written])];
   });
 
 /** The folders of application `id`: its own, once its job is recorded, and its attachments. */

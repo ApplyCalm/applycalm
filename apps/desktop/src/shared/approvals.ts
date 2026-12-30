@@ -53,16 +53,19 @@ const ApprovalEndSchema = Schema.Struct({
 });
 export type ApprovalEnd = typeof ApprovalEndSchema.Type;
 
+const ApprovalAskedSchema = Schema.Struct({
+  kind: Schema.Literal("approval"),
+  number: Schema.Int,
+  asks: ApprovalKind,
+  server: Schema.optionalKey(Schema.String),
+  /** The job it suggested, until the person added it. */
+  job: Schema.optionalKey(SuggestedJob),
+  /** The application its message is for, and its names while the person still has it. */
+  to: Schema.optionalKey(Schema.Int),
+  named: Schema.optionalKey(LookedApplication),
+  ...at,
+});
+export type ApprovalAsked = typeof ApprovalAskedSchema.Type;
+
 /** The run asked the person before it acted, and how that ended (core's approvals.ts). */
-export const ApprovalEventSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("approval"),
-    number: Schema.Int,
-    asks: ApprovalKind,
-    server: Schema.optionalKey(Schema.String),
-    /** The job it suggested, until the person added it. */
-    job: Schema.optionalKey(SuggestedJob),
-    ...at,
-  }),
-  ApprovalEndSchema,
-]);
+export const ApprovalEventSchema = Schema.Union([ApprovalAskedSchema, ApprovalEndSchema]);

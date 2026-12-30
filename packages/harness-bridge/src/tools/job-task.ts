@@ -6,6 +6,7 @@ import type { ToldDocument, ToldPicture } from "@applycalm/core/attachments";
 import type { StoredEntry } from "@applycalm/core/profile";
 import { type ToldMentioned, toldMentioned } from "./job-mentioned.ts";
 import { type ToldPointed, toldPointed } from "./job-pointed.ts";
+import { type ToldSentOn, toldSentOn } from "./job-sent-on.ts";
 import { savedForAgent, stillSaved } from "./person-reader.ts";
 
 // Every turn reads what the person wrote to the agent in the message box (PROGRESS, Questions 19).
@@ -64,6 +65,8 @@ export interface ToldMessages {
   readonly appLanguage: string;
   /** Those of the messages about fields they pointed at on the page, each with its fields. */
   readonly pointed?: readonly ToldPointed[];
+  /** Those of the messages the agent of another application wrote, which the person sent on. */
+  readonly sentOn?: readonly ToldSentOn[];
 }
 
 /**
@@ -79,21 +82,26 @@ export interface ToldAfterSite extends ToldMessages {
   readonly mentioned?: ToldMentioned;
 }
 
-type Data = Pick<ToldAfterSite, "pointed" | "mentioned"> & { readonly [name: string]: unknown };
+type Data = Pick<ToldAfterSite, "pointed" | "mentioned" | "sentOn"> & {
+  readonly [name: string]: unknown;
+};
 
-const asked = ({ pointed, mentioned, ...data }: Data, lines: readonly string[]) => {
+const asked = ({ pointed, mentioned, sentOn, ...data }: Data, lines: readonly string[]) => {
   const fields = toldPointed(pointed);
   const mentions = toldMentioned(mentioned);
-  const all = JSON.stringify({ ...data, ...fields.data, ...mentions.data });
-  return [...lines, ...fields.lines, ...mentions.lines, "The data is one object:", all].join("\n");
+  const others = toldSentOn(sentOn);
+  const all = JSON.stringify({ ...data, ...fields.data, ...mentions.data, ...others.data });
+  const rules = [...lines, ...fields.lines, ...mentions.lines, ...others.lines];
+  return [...rules, "The data is one object:", all].join("\n");
 };
 
 /**
  * What a turn at work is told of a message the person sent into it: the words as data, under the
- * name its prompt's rule for the person's messages gives those that came since the last turn.
+ * name its prompt's rule for the person's messages gives those that came since the last turn. One
+ * the agent of another application wrote says so.
  */
-export const steerTask = (text: string) =>
-  asked({ newMessages: [text] }, [
+export const steerTask = (text: string, isAgents = false) =>
+  asked({ newMessages: [text], ...(isAgents ? { sentOn: [{ words: text }] } : {}) }, [
     "The person sent you this message while you work. Go on with your task, and follow the message as your rules for newMessages say.",
   ]);
 
@@ -113,6 +121,7 @@ const messagesOnly = (told: ToldMessages): ToldMessages => ({
   newMessages: told.newMessages,
   appLanguage: told.appLanguage,
   ...(told.pointed === undefined ? {} : { pointed: told.pointed }),
+  ...(told.sentOn === undefined ? {} : { sentOn: told.sentOn }),
 });
 
 /**

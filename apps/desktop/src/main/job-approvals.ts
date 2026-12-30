@@ -4,10 +4,12 @@
 import {
   answerAdding,
   answerApproval,
+  answerSending,
   type ApprovalAsk,
   askApproval,
   yesNotHeard,
 } from "@applycalm/core/approvals";
+import { NotAtWork, type sendOn } from "@applycalm/core/agent-messages";
 import { addProposed } from "@applycalm/core/other-applications";
 import type { AgentUsed, ApprovalAnswer } from "@applycalm/core/run-events";
 import type { AskAnswer, AskPerson, AskQuestion, HarnessAsk } from "@applycalm/harness-bridge/asks";
@@ -16,6 +18,7 @@ import type { WaitingApproval } from "../shared/approvals.ts";
 import type { HelperActs } from "./helper-runs.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import { refresh } from "./job-tools.ts";
+import { passes } from "./passes-on.ts";
 import type { SideChats } from "./side-chats.ts";
 
 const NO: AskAnswer = { allowed: false };
@@ -50,6 +53,18 @@ export type AddEnded =
 /** Shows the person the application an agent suggests, until `gone`, and adds it on their yes. */
 export type AskToAdd = (ask: NewApplication, gone: AbortSignal) => Promise<AddEnded>;
 
+type Message = Extract<HarnessAsk, { readonly kind: "message" }>;
+
+/** How a message for another application ended: sent, or not. */
+export type SendEnded = "sent" | Exclude<ApprovalAnswer, "allowed">;
+
+/** Shows the person a message for another application, until `gone`, and runs `send` on their yes. */
+export type AskToSend = (
+  ask: Message,
+  gone: AbortSignal,
+  send: ReturnType<typeof sendOn>,
+) => Promise<SendEnded>;
+
 /** The person's answer, or none when the request went before they gave one. */
 type Given = AskAnswer | undefined;
 
@@ -67,6 +82,8 @@ export interface Approvals {
   readonly askingHow: (turn: AskingTurn) => AskHow;
   /** Asks about the application the agent of `turn` suggests. */
   readonly askingToAdd: (turn: AskingTurn) => AskToAdd;
+  /** Asks about a message the agent of `turn` wrote for the agent of another application. */
+  readonly askingToSend: (turn: AskingTurn) => AskToSend;
   /** The requests of `application` that wait on the person now, the first first. */
   readonly waitingApprovals: (application: number) => readonly WaitingApproval[];
   /**
@@ -82,7 +99,7 @@ export interface Approvals {
 
 /** What the person does beside the turns: helpers, requests of the agent and the side chats. */
 export type PersonActs = HelperActs &
-  Omit<Approvals, "asking" | "askingHow" | "askingToAdd"> & {
+  Omit<Approvals, "asking" | "askingHow" | "askingToAdd" | "askingToSend"> & {
     readonly sideChats: SideChats;
     /** Ends each turn by a yes for an account that `ofAccount` picks, while its agent has no task. */
     readonly accountChanged: (ofAccount: (used: AgentUsed) => boolean) => void;
@@ -154,9 +171,13 @@ async function endingOf(
   }
 }
 
-/** What the run keeps of `ask`: its kind, a server's name and the names of a suggested job. */
+/**
+ * What the run keeps of `ask`: its kind, a server's name, the names of a suggested job and the
+ * application a message is for.
+ */
 function keptOf(ask: HarnessAsk): ApprovalAsk {
   if (ask.kind === "server") return { asks: ask.kind, server: ask.server };
+  if (ask.kind === "message") return { asks: ask.kind, to: ask.to };
   if (ask.kind !== "application") return { asks: ask.kind };
   return { asks: ask.kind, job: { company: ask.company, role: ask.role } };
 }
@@ -226,37 +247,64 @@ async function told<A>(
   }
 }
 
+/** How a request whose yes makes something ended: with what `make` made, or without. */
+type Made<A> = { readonly made: A } | { readonly ended: Exclude<ApprovalAnswer, "allowed"> };
+
+/** Shows a request whose yes `make` keeps, together with what it makes, under the request's number. */
+async function making<A>(
+  { workspace, takeFailed }: Pick<JobRunOptions, "workspace" | "takeFailed">,
+  hears: Hears,
+  asking: Asking,
+  make: (number: number) => Promise<A>,
+): Promise<Made<A>> {
+  const { turn, counted } = asking;
+  const heard = await hears(asking);
+  if (heard === undefined) return { ended: "unanswered" };
+  const { number, given } = heard;
+  const keep = (how: ApprovalAnswer) => workspace(answerApproval(turn.run, number, how));
+  if (given?.allowed !== true) {
+    const ended = given === undefined ? "unanswered" : "refused";
+    await keep(ended);
+    counted.resolve(ended === "refused");
+    return { ended };
+  }
+  try {
+    const made = await make(number);
+    counted.resolve(true);
+    return { made };
+  } catch (error) {
+    if (turn.ended.aborted) return { ended: "unanswered" };
+    // The person took the other application out of work meanwhile, which is no failure.
+    if (!(error instanceof NotAtWork)) takeFailed(error);
+    await keep("overtaken");
+    return { ended: "overtaken" };
+  }
+}
+
 /** Asks about the applications the agent suggests. A yes and what it adds are kept together. */
 function addingFor(options: JobRunOptions, hears: Hears): Approvals["askingToAdd"] {
   const { workspace, adds = (adding) => workspace(adding) } = options;
-  const add = async (asking: Asking & { readonly ask: NewApplication }) => {
-    const { turn, ask, counted } = asking;
-    const heard = await hears(asking);
-    if (heard === undefined) return { ended: "unanswered" } as const;
-    const { number, given } = heard;
-    const keep = (how: ApprovalAnswer) => workspace(answerApproval(turn.run, number, how));
-    if (given?.allowed !== true) {
-      const ended = given === undefined ? "unanswered" : "refused";
-      await keep(ended);
-      counted.resolve(ended === "refused");
-      return { ended } as const;
-    }
-    try {
-      const adding = answerAdding(turn.run, number, addProposed(ask));
-      const added = await adds(adding, turn.application);
-      counted.resolve(true);
-      return { added };
-    } catch (error) {
-      if (turn.ended.aborted) return { ended: "unanswered" } as const;
-      options.takeFailed(error);
-      await keep("overtaken");
-      return { ended: "overtaken" } as const;
-    }
-  };
   return (turn) => (ask, gone) =>
-    told<AddEnded>(options, turn, { ended: "unanswered" }, (counted) =>
-      add({ turn, ask, over: AbortSignal.any([turn.ended, gone]), counted }),
-    );
+    told<AddEnded>(options, turn, { ended: "unanswered" }, async (counted) => {
+      const over = AbortSignal.any([turn.ended, gone]);
+      const how = await making(options, hears, { turn, ask, over, counted }, (number) =>
+        adds(answerAdding(turn.run, number, addProposed(ask)), turn.application),
+      );
+      return "made" in how ? { added: how.made } : how;
+    });
+}
+
+/** Asks about the messages the agent wrote for others. A yes and the message are kept together. */
+function sendingFor(options: JobRunOptions, hears: Hears): Approvals["askingToSend"] {
+  const { workspace } = options;
+  return (turn) => (ask, gone, send) =>
+    told<SendEnded>(options, turn, "unanswered", async (counted) => {
+      const over = AbortSignal.any([turn.ended, gone]);
+      const how = await making(options, hears, { turn, ask, over, counted }, (number) =>
+        passes.pass(ask.to, () => workspace(answerSending(turn.run, number, send))),
+      );
+      return "made" in how ? "sent" : how.ended;
+    });
 }
 
 export function approvals(options: JobRunOptions): Approvals {
@@ -286,6 +334,7 @@ export function approvals(options: JobRunOptions): Approvals {
   return {
     askingHow,
     askingToAdd: addingFor(options, hears),
+    askingToSend: sendingFor(options, hears),
     asking: (turn) => {
       const how = askingHow(turn);
       return async (...asked) => (await how(...asked)).answer;

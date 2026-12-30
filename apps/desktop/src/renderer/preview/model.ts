@@ -5,7 +5,7 @@ import type { AgentStep, DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
 import type { CardFile } from "../../shared/job.ts";
-import type { ShownFields, ShownFiles, ShownMentions } from "../../shared/job-message.ts";
+import type { ShownFields, ShownFiles, ShownMentions, Writer } from "../../shared/job-message.ts";
 import type { LineEntry } from "../../shared/waiting-line.ts";
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
@@ -158,7 +158,7 @@ export type FeedItem =
       readonly aside?: number;
     }
   /**
-   * A message the person wrote to the agent, in whichever language they wrote it, with the
+   * A message the person wrote or sent on to the agent, in whichever language they wrote it, with the
    * pictures they attached to it, by number and name.
    */
   | {
@@ -185,6 +185,8 @@ export type FeedItem =
         /** It is on its way into the turn at work, so it is the agent's to read. */
         readonly steering?: true;
       };
+      /** The application whose agent wrote it, which the person sent on, or one deleted since. */
+      readonly agentOf?: Writer;
       /** The run at work read it, as the person sent it into that run. */
       readonly steered?: true;
       /** The person can edit from here, and names the message so. */

@@ -114,6 +114,15 @@ export const HarnessAsk = Schema.Union([
     /** The job's whole address, or none when the agent has only its name. */
     link: Schema.optionalKey(Schema.String),
   }),
+  /** A message the agent wrote for the agent of application `to` (tools/threads.ts). */
+  Schema.Struct({
+    kind: Schema.Literal("message"),
+    to: Schema.Int,
+    /** The names the person knows it by, or null where it has none yet. */
+    company: Schema.NullOr(Schema.String),
+    role: Schema.NullOr(Schema.String),
+    text: Schema.String,
+  }),
 ]);
 export type HarnessAsk = typeof HarnessAsk.Type;
 

@@ -94,6 +94,7 @@ const THREADS = {
   allowed: async () => false,
   looked: () => false,
   propose: unused,
+  queue: unused,
   wait: unused,
 };
 

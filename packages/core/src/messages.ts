@@ -14,6 +14,7 @@ import {
   type PointedField,
   toColumn,
   type Written,
+  writtenBy,
 } from "./message-fields.ts";
 import { clearOf, isPersons, type MessageRead, readsOf, searchMessage } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
@@ -57,6 +58,7 @@ export const keepMessage = (application: number, said: string | Written) =>
       fields,
       mentions = [],
       handed,
+      by,
     }: Written = typeof said === "string" ? { text: said } : said;
     // What it mentions may have been deleted while it stood in the box.
     const names = { fields, mentions: mentions.map(yield* marker) };
@@ -66,6 +68,7 @@ export const keepMessage = (application: number, said: string | Written) =>
       sent_at: at,
       fields: toColumn(names),
       handed: handed ?? null,
+      written_by: by ?? null,
     };
     const [kept] = yield* sql<{ id: number }>`
       INSERT INTO messages ${sql.insert(sent)}
@@ -105,8 +108,12 @@ export const startFromWords = (words: string) =>
     return yield* sql.withTransaction(adding);
   });
 
-/** A message as its row holds it. */
-export const MessageRow = Schema.Struct({ ...Message.fields, fields: FieldsColumn });
+/** A message as its row holds it, with whose words it is as `Written` has it. */
+export const MessageRow = Schema.Struct({
+  ...Message.fields,
+  fields: FieldsColumn,
+  by: Schema.NullOr(Schema.Int),
+});
 
 /** The messages the person sent about `application`, the first first. */
 export const messagesOf = (application: number) =>
@@ -117,12 +124,16 @@ export const messagesOf = (application: number) =>
       Request: Schema.Int,
       Result: MessageRow,
       execute: (key) => sql`
-        SELECT text, sent_at AS sentAt, fields FROM messages
+        SELECT text, sent_at AS sentAt, fields, written_by AS by FROM messages
         WHERE application_id = ${key} AND ${isPersons(sql)} ORDER BY id
       `,
     });
     const stored = yield* findAll(application);
-    return stored.map(({ fields, ...message }) => ({ ...message, ...fromColumn(fields) }));
+    return stored.map(({ fields, by, ...message }) => ({
+      ...message,
+      ...writtenBy(by),
+      ...fromColumn(fields),
+    }));
   });
 
 /**
@@ -169,6 +180,17 @@ function mentionedIn(sent: readonly Written[]): {
   return mentioned.length === 0 ? {} : { mentioned };
 }
 
+/** A message the agent of another application wrote, by its place as `MentioningMessage` has it. */
+export type SentOnMessage = Omit<MentioningMessage, "mentions">;
+
+/** Each such message of `sent`, and no part of what is told when there is none. */
+function sentOnIn(sent: readonly Written[]): { readonly sentOn?: readonly SentOnMessage[] } {
+  const sentOn = sent.flatMap(({ text, by }, at) =>
+    by === undefined ? [] : [{ message: at + 1, words: text }],
+  );
+  return sentOn.length === 0 ? {} : { sentOn };
+}
+
 /**
  * What the next turn of `application` reads: every message since the person's last clear
  * (message-clear.ts), the first first, and the new ones,
@@ -193,6 +215,7 @@ export const toldMessages = (application: number, reader?: number) =>
       newMessages: sent.filter(isNew).map(({ text }) => text),
       ...pointedIn(sent),
       ...mentionedIn(sent),
+      ...sentOnIn(sent),
     };
   });
 
