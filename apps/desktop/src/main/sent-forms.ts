@@ -147,7 +147,7 @@ export const sentForms = (options: SentOptions): SendWatch => ({
       const settling = since.then((last) =>
         settle(options, end, { application, latest, since: last, asked: own }),
       );
-      void untilOver(options.underWay, settling).catch((error: unknown) => {
+      return untilOver(options.underWay, settling).catch((error: unknown) => {
         // The person deleted the application meanwhile, so there is none to move or to ask about.
         if (!(error instanceof ApplicationNotFound)) options.failed(error);
       });

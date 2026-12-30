@@ -21,6 +21,13 @@ import { testFolder } from "./folder.ts";
 const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
 const SITE = "apply.orchard-lane.example";
 const runs = testFolder("sent-forms");
+const ARRIVED: SendEnd = {
+  outcome: "applied",
+  site: SITE,
+  from: [FORM],
+  shownAt: [FORM],
+  held: [],
+};
 
 /** What Settings says, and how many days an agent planned the follow-up for, if one did. */
 type Choices = Partial<Settings> & { readonly planned?: number };
@@ -98,9 +105,11 @@ async function after(
   assert.ok(firstRead);
   await firstRead;
   await chooses(meanwhile);
-  tell({ outcome: "applied", site: SITE, from: [FORM], shownAt: [FORM], held: [], ...end });
+  const saved = tell({ ...ARRIVED, ...end });
   assert.ok(underWay.size > 0);
-  await Promise.all(underWay);
+  assert.ok(saved);
+  await saved;
+  assert.equal(underWay.size, 0);
   assert.deepEqual(failures, []);
   const [change] = await Promise.all(changes);
   assert.equal(changes.length, 1);

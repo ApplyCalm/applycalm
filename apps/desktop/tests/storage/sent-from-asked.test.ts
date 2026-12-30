@@ -88,8 +88,14 @@ async function sends(
       throw error;
     },
   });
-  watch.begins(tab)?.({ outcome, site: SITE, from: [from], shownAt: [from], held: [] });
-  await Promise.all(underWay);
+  const saved = watch.begins(tab)?.({
+    outcome,
+    site: SITE,
+    from: [from],
+    shownAt: [from],
+    held: [],
+  });
+  await Promise.all([saved, ...underWay]);
   const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
   const lines = events.flatMap(({ kind }) =>
     kind === "applied" || kind === "maybeSent" ? [kind] : [],

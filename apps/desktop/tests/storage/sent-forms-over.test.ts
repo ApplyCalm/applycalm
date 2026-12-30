@@ -53,7 +53,6 @@ void test("the thanks for a form of a deleted application are no failure to tell
   const { folder, workspace, application, underWay, failed, tell } = await sent();
   const aside = deletedIn(join(folder, "downloading"), application);
   await workspace(deleteApplication(folder, application, aside));
-  tell(END);
-  await allOver(underWay);
+  await Promise.all([tell(END), allOver(underWay)]);
   assert.deepEqual(failed, []);
 });

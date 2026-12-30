@@ -92,11 +92,7 @@ function Choices({ cancel, answer, waiting, changed }: ChoicesProps) {
           <Button disabled={waiting} onClick={(event) => answer("applied", event.nativeEvent)}>
             {t("browser.itArrived")}
           </Button>
-          <Button
-            kind="main"
-            disabled={waiting}
-            onClick={(event) => answer("fill", event.nativeEvent)}
-          >
+          <Button disabled={waiting} onClick={(event) => answer("fill", event.nativeEvent)}>
             {t("browser.continueFilling")}
           </Button>
         </>

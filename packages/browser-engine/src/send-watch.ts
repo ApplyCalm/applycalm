@@ -49,7 +49,7 @@ export interface SendEnd {
 /** Who hears how a form the person sent ended. */
 export interface SendWatch {
   /** Called as a form leaves tab `tabId`. Gives who to tell of its end, or nothing for no one. */
-  readonly begins: (tabId: number) => ((end: SendEnd) => void) | undefined;
+  readonly begins: (tabId: number) => ((end: SendEnd) => void | Promise<void>) | undefined;
 }
 
 /** Whether a page holds something it sent, which waits for the person's Send it. */
@@ -92,7 +92,8 @@ interface Sending {
   readonly held: Set<string>;
   /** The last request of it that loads a page, which a second click puts in the first one's place. */
   form: number | undefined;
-  readonly tell: (end: SendEnd) => void;
+  readonly first: number;
+  readonly tell: NonNullable<ReturnType<SendWatch["begins"]>>;
   readonly holds: Holds;
   /** The requests no site has answered yet, and whether each left on the press. */
   readonly open: Map<number, boolean>;
@@ -236,6 +237,38 @@ function together(said: Said, ids: readonly number[]): PageSaid | undefined {
  */
 type Ending = "applied" | "unclear" | "goesOn";
 
+// The last request can finish before the page gives thanks, and before the app saves the answer.
+const deciding = new Set<{ sending: Sending }>();
+
+async function during(sending: Sending, work: Promise<void>) {
+  const active = { sending };
+  deciding.add(active);
+  try {
+    await work;
+  } finally {
+    deciding.delete(active);
+  }
+}
+
+/** The presses in these tabs that may have sent a form and have no saved answer yet. */
+export async function pendingSends(tabs: ReadonlySet<number>): Promise<number[]> {
+  const live = new Set([...byRequest.values(), ...[...deciding].map(({ sending }) => sending)]);
+  const pressed: number[] = [];
+  for (const sending of live) {
+    if (!tabs.has(sending.page.id) && !tabs.has(sending.before.page.id)) continue;
+    const seen = await saidAt(sending.before);
+    const before = together(seen, countsIn(sending, seen));
+    if (
+      sending.loads ||
+      sending.letGo ||
+      (before && pressSends(before)) ||
+      (await mayHaveSent(sending.before))
+    )
+      pressed.push(sending.first);
+  }
+  return pressed.toSorted((a, b) => a - b);
+}
+
 /** Ends `sending`, and tells of it unless it is only what a page saved after some other press. */
 async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[] = []) {
   if (sending.over) return;
@@ -244,6 +277,10 @@ async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[
   if (sendings.get(sending.page) === sending) sendings.delete(sending.page);
   // No site ever had it.
   if (!sending.reached && sending.open.size === 0) return;
+  await during(sending, tellOf(sending, ending, shownAt));
+}
+
+async function tellOf(sending: Sending, ending: Ending, shownAt: readonly string[]) {
   const { addresses } = sending.before;
   const seen = await saidAt(sending.before);
   const ids = countsIn(sending, seen);
@@ -260,7 +297,7 @@ async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[
   // A frame the page wrote itself has no host, and is the page's.
   const site = [...from.slice(1), ...from].map(hostOf).find((host) => host !== "") ?? "";
   const outcome = ending === "applied" ? "applied" : step ? "step" : "unclear";
-  sending.tell({ outcome, from, site, shownAt, held });
+  await sending.tell({ outcome, from, site, shownAt, held });
 }
 
 /** The addresses of the page of `sending` once it says that the form arrived, or nothing. */
@@ -363,6 +400,7 @@ export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void 
   const tell = watch?.begins(page.id);
   if (watch === undefined || tell === undefined) return;
   const sending: Sending = {
+    first: left.id,
     page,
     before,
     began: Date.now(),
@@ -423,7 +461,7 @@ export function sendAnswered(id: number, status: number): void {
   const until = Date.now() + SAYS_WITHIN_MS;
   const most = pressed ? until : Math.min(until, sending.began + LATER_WITHIN_MS);
   sending.until = Math.max(sending.until ?? 0, most);
-  if (first) void follow(sending);
+  if (first) void during(sending, follow(sending));
 }
 
 /** The site of the request `id` had it, and moved it on whole to another address. */
