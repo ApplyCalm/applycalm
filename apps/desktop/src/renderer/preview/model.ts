@@ -280,6 +280,8 @@ export type FeedItem =
       readonly saveable?: false;
       /** A held question, which the person answers with Yes or No alone (Question 79). */
       readonly yesNo?: true;
+      readonly optionalDemographic?: true;
+      readonly blank?: true;
       /** The saved answer the draft translates, as the person saved it. */
       readonly original?: { readonly text: string; readonly language: string };
       /** The form's own options for the field, which the person may pick one of. */

@@ -1135,7 +1135,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1286. Open the job of a start whose search is removed while it is on its way (`useStarter` in `NewWorkspace.tsx` leaves as its search changes).
 1287. Test the phone's timer at midnight and the Yes that waits for the computer, once the phone's tests can draw a screen.
 1288. Done. If a form may have gone through, Hand back asks “Did your application arrive?” before the agent fills again. The person can choose Continue filling, It arrived or Cancel.
-1289. Say one thing about optional equal opportunity questions in the playbooks: some bullets say to ask, while an optional field may stay empty.
+1289. Done. The agent uses a matching saved answer for an optional demographic question or pauses and offers Leave blank on the desktop and phone. A refusal on the form counts as an answer.
 1290. Add a check that refuses a message file which holds one key twice in a group. JSON keeps the last one, so a screen shows the wrong words (found on `settings.providers.updating`).
 1291. Settings, General says at its end that a choice about follow-up reminders, settled applications, the language or the look was not saved, out of sight of the press. Say it under the row, as a goal for the week does.
 1292. Keep the focus as the sidebar opens and closes without a resize: Escape, mod+B and the hide button of the sidebar over the panes leave it on nothing, and so does the button that shows the docked one. Settings closed after the window narrowed, and the person menu open while it widens, lose it too.

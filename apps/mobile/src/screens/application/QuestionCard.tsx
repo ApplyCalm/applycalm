@@ -124,10 +124,15 @@ function Own({ asked, sending, draft, write, typing }: AnswerProps & { readonly 
 function SendAnswer({ asked, open, job, off, sending, draft, write }: AnswerProps) {
   const { t } = useTranslation();
   const { text, save } = draft;
+  const card = { application: job.application, number: asked.number };
   const send = () => {
     Keyboard.dismiss();
-    const input = { application: job.application, number: asked.number, save, text: text.trim() };
+    const input = { ...card, save, text: text.trim() };
     void open.press({ name: "answerQuestion", input });
+  };
+  const leaveBlank = () => {
+    Keyboard.dismiss();
+    void open.press({ name: "answerQuestion", input: { ...card, blank: true } });
   };
   return (
     <>
@@ -139,6 +144,14 @@ function SendAnswer({ asked, open, job, off, sending, draft, write }: AnswerProp
         disabled={off || text.trim() === ""}
         onPress={send}
       />
+      {asked.optionalDemographic ? (
+        <Button
+          label={t("question.leaveBlank")}
+          hint={asked.question}
+          disabled={off}
+          onPress={leaveBlank}
+        />
+      ) : null}
     </>
   );
 }

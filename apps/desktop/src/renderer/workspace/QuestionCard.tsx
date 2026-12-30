@@ -52,6 +52,8 @@ export function focusAnswer() {
 function Answered({ item }: QuestionProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  if (item.blank)
+    return <p className="mt-2 text-small text-ink-muted">{t("question.leftBlank")}</p>;
   return (
     <>
       <div className="mt-3 border-s-2 border-line-strong ps-3">
@@ -151,24 +153,35 @@ interface AnswerButtonsProps {
   readonly text: string;
   readonly off: boolean;
   readonly sending: boolean;
+  readonly leaveBlank: (() => void) | undefined;
+  readonly pending: "answer" | "blank" | undefined;
 }
 
-/** The paperclip, and the button that sends the answer. */
-function AnswerButtons({ files, text, off, sending }: AnswerButtonsProps) {
+function AnswerButtons({ files, text, off, sending, leaveBlank, pending }: AnswerButtonsProps) {
   const { t } = useTranslation();
   const why = useOffReason(whyOff(files.draft, text, sending), ANSWER_MAX);
   return (
-    <div className="ms-auto flex items-center gap-2">
+    <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
       {files.takes ? <AttachButton {...files.chooser} /> : null}
+      {leaveBlank === undefined ? null : (
+        <Button
+          type="button"
+          aria-busy={pending === "blank"}
+          disabled={sending || files.draft.reading}
+          onClick={leaveBlank}
+        >
+          {pending === "blank" ? t("question.leavingBlank") : t("question.leaveBlank")}
+        </Button>
+      )}
       <Button
         type="submit"
         kind="main"
         icon={Send}
         pointing
-        title={why}
+        title={pending === "blank" ? undefined : why}
         disabled={off || why !== undefined || text.trim() === ""}
       >
-        {sending ? t("question.sending") : t("question.send")}
+        {pending === "answer" ? t("question.sending") : t("question.send")}
       </Button>
     </div>
   );
@@ -188,7 +201,9 @@ function AnswerForm({ item, prompt }: AnswerProps) {
   const { text, save, write, tick, sent } = useAnswerDraft(number, item.draft);
   const files = useAnswerFiles(number);
   const { draft, draftKey } = files;
-  const { send, sending, off } = useAnswerSend({ number, save, draft, draftKey, sent });
+  const submit = useAnswerSend({ number, save, draft, draftKey, sent });
+  const { send, sending, off, pending } = submit;
+  const leaveBlank = item.optionalDemographic ? submit.leaveBlank : undefined;
   const unsaid = draft.pictures.length > 0 && text.trim() === "";
   return (
     <div
@@ -233,7 +248,7 @@ function AnswerForm({ item, prompt }: AnswerProps) {
                 onCheckedChange={tick}
               />
             )}
-            <AnswerButtons {...{ files, text, off, sending }} />
+            <AnswerButtons {...{ files, text, off, sending, pending, leaveBlank }} />
           </div>
         </fieldset>
       </form>

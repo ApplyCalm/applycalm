@@ -24,6 +24,10 @@ const ask = { application, revision: REVISION, dropped: [1] };
 
 const PRESSES: readonly (readonly [Press, Schema.Top])[] = [
   [
+    { name: "answerQuestion", input: { application, number: 3, blank: true } },
+    QuestionAnswerSchema,
+  ],
+  [
     { name: "answerQuestion", input: { application, number: 3, save: true, text: "The gardens." } },
     QuestionAnswerSchema,
   ],

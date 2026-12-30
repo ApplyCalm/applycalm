@@ -82,7 +82,10 @@ const answersOf = (page: Page, id: number) =>
   page.evaluate(async (of) => {
     const { runs } = await window.applycalm.getJob(of);
     return runs.flatMap(({ events }) =>
-      events.flatMap((event) => (event.kind === "answer" ? [event.text] : [])),
+      events.flatMap((event) => {
+        if (event.kind !== "answer") return [];
+        return ["text" in event ? event.text : null];
+      }),
     );
   }, String(id));
 

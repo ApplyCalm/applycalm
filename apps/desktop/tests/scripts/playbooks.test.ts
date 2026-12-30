@@ -96,6 +96,14 @@ void test("a playbook sends an open question to a card, and none says that no bu
   }
 });
 
+void test("each playbook asks about an optional disclosure unless the person has decided", () => {
+  for (const { id, guidance } of readPlaybooks()) {
+    assert.match(guidance, /ac_qa_lookup[^\n]+ac_ask_user[^\n]+optionalDemographic/, id);
+    assert.match(guidance, /blank[^\n]+leave the field untouched/i, id);
+    assert.doesNotMatch(guidance, /Leave an optional one empty\./, id);
+  }
+});
+
 void test("a playbook says only what the tools and the forms do", () => {
   const told = new Map(readPlaybooks().map(({ id, guidance }) => [id, guidance]));
   for (const [id, guidance] of told) {

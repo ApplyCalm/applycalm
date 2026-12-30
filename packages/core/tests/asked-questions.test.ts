@@ -19,6 +19,17 @@ const asks = async (folder: string, at: number, questions: readonly QuestionAsk[
   return application;
 };
 
+void test("a voluntary demographic question stays on its own card even when the label gives no clue", () =>
+  inFolder(async (folder) => {
+    const short = { question: "Status?" };
+    const first = await asks(folder, NOW, [{ ...short, optionalDemographic: true }]);
+    const second = await asks(folder, NOW + MINUTE, [{ ...short, optionalDemographic: true }]);
+    const other = await asks(folder, NOW + MINUTE, [short]);
+    const asked = await inStore(folder, askedQuestions(new Set([first, second, other])));
+    assert.equal(asked.length, 3);
+    for (const card of asked) assert.equal(card.same === undefined, card.application !== other);
+  }));
+
 void test("the same question of two applications shares what no other question has", () =>
   inFolder(async (folder) => {
     const later = await asks(folder, NOW + MINUTE, [

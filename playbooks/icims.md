@@ -30,7 +30,7 @@ iCIMS asks for an email address first. A new person then fills a profile with a 
 - **No way back.** The person cannot return to an earlier step. Check every field of the page before you hand over.
 - **Login and password.** The profile page can hold these among the other fields. Leave the password to the person and name it in the summary. Fill the rest.
 - **CV upload.** The CV stands at the top of the profile page. Upload the approved CV file first. iCIMS can fill fields from it, so read the page again and check each one against `ac_profile_get`.
-- **Equal opportunity questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
+- **Equal opportunity questions.** Never guess. If the person chose to leave it blank, leave the field untouched. Otherwise check `ac_qa_lookup` for a saved answer that fits the question and the form’s language. If none fits, call `ac_ask_user` even for a voluntary disclosure. Set `optionalDemographic` to true only for an optional one. A refusal the form offers is a choice the person can make.
 
 ## Always hand over when
 

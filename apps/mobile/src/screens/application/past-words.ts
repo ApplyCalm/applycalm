@@ -25,6 +25,7 @@ export function pastWords(t: TFunction, what: string): string | undefined {
     filled: t("feed.filledFields"),
     attachedCv: t("feed.attachedCv"),
     answered: t("job.past.answered"),
+    leftBlank: t("job.past.leftBlank"),
     ready: t("feed.stoppedBeforeSubmit"),
   };
   return new Map(Object.entries(words)).get(what);

@@ -188,7 +188,7 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
 
 - Personal data is typed only into a site the user has confirmed for that application.
 - Sensitive fields always go to the user: government ID numbers, date of birth, bank details, passwords. They are never saved.
-- Demographic and equal-opportunity questions are never guessed. The agent uses a saved choice if the user set one, and otherwise pauses.
+- The agent never guesses a demographic or equal opportunity answer. It uses a saved choice that fits the question and the form’s language. Otherwise it pauses and asks. On an optional question, **Leave blank** tells the agent to leave the field alone. The employer’s own “Prefer not to say” still counts as an answer.
 
 ### 6.5 Untrusted content
 

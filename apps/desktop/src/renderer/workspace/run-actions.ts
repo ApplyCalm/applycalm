@@ -48,6 +48,7 @@ export interface RunActions {
     save: boolean,
     files: readonly DraftAttachment[],
   ) => Promise<PictureRefusal | undefined>;
+  readonly leaveBlank: (number: number) => Promise<void>;
   /** Whether an answer takes files, or why the application takes none yet. */
   readonly attach?: "on" | AttachmentBlock;
   /** Opens the preview of a file of a draft. */

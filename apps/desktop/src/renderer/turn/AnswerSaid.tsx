@@ -45,6 +45,7 @@ function Lines({ said, shared }: Shared & { readonly said: Answered }) {
   const lines = [
     ["approved", DONE, (name: string) => t("turn.said.approved", { name })],
     ["answered", DONE, (name: string) => t("turn.said.answered", { name })],
+    ["leftBlank", DONE, (name: string) => t("turn.said.leftBlank", { name })],
     ["no", { icon: X, tone: "text-ink-muted" }, (name: string) => t("turn.said.no", { name })],
     ["changed", TROUBLE, (name: string) => t("turn.said.changed", { name })],
     ["late", TROUBLE, (name: string) => t("turn.said.late", { name })],

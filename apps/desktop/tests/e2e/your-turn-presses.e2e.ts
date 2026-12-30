@@ -57,7 +57,7 @@ const said = (page: Page, id: number) =>
     const { runs } = await window.applycalm.getJob(of);
     return runs.flatMap(({ events }) =>
       events.flatMap((event) => {
-        if (event.kind === "answer") return [event.text];
+        if (event.kind === "answer") return ["text" in event ? event.text : null];
         return event.kind === "siteAnswer" ? [String(event.confirmed)] : [];
       }),
     );

@@ -246,6 +246,24 @@ const at = { at: Schema.String };
 /** A status of an application at work, which it moved to Applied from by itself. */
 export const WorkStatus = Schema.Literals(["in_progress", "needs_you", "ready"]);
 
+/** The feed and the saved run must agree on whether there are words to show. */
+export const AnswerEvent = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("answer"),
+    number: Schema.Int,
+    blank: Schema.Literal(true),
+    saved: Schema.Literal(false),
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("answer"),
+    number: Schema.Int,
+    text: Schema.String,
+    saved: Schema.Boolean,
+    ...at,
+  }),
+]);
+
 /** An event this build adds to a run's feed. */
 export const NewRunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
@@ -404,6 +422,7 @@ export const NewRunEvent = Schema.Union([
     draftLanguage: Schema.optionalKey(Schema.String),
     saveable: Schema.Boolean,
     yesNo: Schema.optionalKey(Schema.Literal(true)),
+    optionalDemographic: Schema.optionalKey(Schema.Literal(true)),
     /** The saved answer `draft` puts in the form's language, as the person saved it. */
     original: Schema.optionalKey(Schema.Struct({ text: Schema.String, language: Schema.String })),
     /** The form's own options for the field, which the person may pick one of. */
@@ -412,14 +431,7 @@ export const NewRunEvent = Schema.Union([
     needsHandBack: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
-  /** The person's answer to question `number`, and whether they saved it for later applications. */
-  Schema.Struct({
-    kind: Schema.Literal("answer"),
-    number: Schema.Int,
-    text: Schema.String,
-    saved: Schema.Boolean,
-    ...at,
-  }),
+  AnswerEvent,
   /**
    * The `number`th time the run asked the person before it acted, and the name of the MCP server
    * that asked. What it wanted to do is kept nowhere (approvals.ts), but for the company and role of

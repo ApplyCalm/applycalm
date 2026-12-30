@@ -24,6 +24,21 @@ const ready: FeedEvent = {
   at: at(45),
 };
 
+void test("leaving a field blank settles its card without showing the draft as an answer", () => {
+  const question: FeedEvent = { ...asked(1, "Status?", 20), optionalDemographic: true };
+  const pending = applicationOf(view([run([question])]), WORDS, NOW).feed.at(-1);
+  assert.ok(pending?.kind === "question" && pending.optionalDemographic);
+  const done: FeedEvent = { kind: "answer", number: 1, blank: true, saved: false, at: at(25) };
+  const shown = applicationOf(view([run([question, done])]), WORDS, NOW);
+  const card = shown.feed.at(-1);
+  assert.ok(card?.kind === "question");
+  assert.equal(card.blank, true);
+  assert.equal(card.saved, false);
+  assert.equal(card.draft, "");
+  assert.deepEqual(card.sentAt, new Date(at(25)));
+  assert.notEqual(shown.waiting, "question");
+});
+
 void test("a question the agent asked shows its card with the draft, and the application waits on its answer", () => {
   const events = [filled("First name", 3), asked(1, WHY, 20)];
   const shown = applicationOf(

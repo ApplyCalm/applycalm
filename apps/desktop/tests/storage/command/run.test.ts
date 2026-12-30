@@ -50,6 +50,28 @@ void test("the list and one application read as a person reads them", soon, asyn
   assert.equal(desk.said, "");
 });
 
+void test(
+  "show distinguishes leaving a voluntary field blank from answering it",
+  soon,
+  async () => {
+    const desk = new Desk("voluntary");
+    await desk.store(
+      Effect.gen(function* () {
+        const id = yield* adding("Baker");
+        const run = yield* startRun(id, "codex");
+        const number = yield* askQuestion(run, { question: "Gender", optionalDemographic: true });
+        yield* answerQuestion(id, { number, blank: true });
+      }),
+    );
+    assert.equal(await desk.run("show", "1"), 0);
+    assert.match(desk.printed, /You chose to leave this field blank\.\n {3}Gender/);
+    assert.doesNotMatch(desk.printed, /You answered/);
+    assert.equal(await desk.run("show", "1", "--json"), 0);
+    assert.match(desk.printed, /"what":\s*"leftBlank"/);
+    assert.doesNotMatch(desk.printed, /Leave blank|"answer":/);
+  },
+);
+
 void test("a program reads the version and the applications", soon, async () => {
   const desk = new Desk("json");
   await desk.store(adding("Baker"));

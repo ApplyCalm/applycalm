@@ -19,7 +19,9 @@ type Answered = On & { readonly number: number; readonly save: boolean };
 export type Press =
   | {
       readonly name: "answerQuestion";
-      readonly input: Answered & ({ readonly text: string } | { readonly choice: "yes" | "no" });
+      readonly input:
+        | (Answered & ({ readonly text: string } | { readonly choice: "yes" | "no" }))
+        | (On & { readonly number: number; readonly blank: true });
     }
   | {
       readonly name: "answerSite";
@@ -91,7 +93,12 @@ export const isRead = ({ cvChanges }: PhoneJob, revision: string): boolean =>
 /** Whether what `press` answered waits in `job`, so that the press can be made again. */
 export function stillWaits(press: Press, job: PhoneJob): boolean {
   const { name, input } = press;
-  if (name === "answerQuestion") return job.questions.some(({ number }) => number === input.number);
+  if (name === "answerQuestion")
+    return job.questions.some(
+      (card) =>
+        card.number === input.number &&
+        (!("blank" in input) || (card.optionalDemographic && !card.yesNo)),
+    );
   if (name === "answerSite") return job.site?.asked === input.asked;
   if (name === "chooseCv" || name === "skipJob") return job.fit !== null;
   if (name === "tryJobAgain") return job.retry !== null;

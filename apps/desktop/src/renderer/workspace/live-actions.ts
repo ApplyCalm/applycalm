@@ -61,6 +61,7 @@ const actionsFor = (
   },
   answerQuestion: (number, text, save, files) =>
     sentAnswer({ application, number, text, save }, files),
+  leaveBlank: (number) => window.applycalm.answerQuestion({ application, number, blank: true }),
   answerChoice: (number, choice, save) =>
     window.applycalm.answerQuestion({ application, number, choice, save }),
   answerApproval: (given) => window.applycalm.answerApproval(application, given),

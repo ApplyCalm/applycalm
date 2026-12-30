@@ -35,8 +35,8 @@ Lever postings usually show the job description at `/<company>/<posting-id>` and
 - **Contact and link fields.** Lever commonly asks for Full name, Email, Phone, Current company, and portfolio or GitHub links. Fill them from `ac_profile_get`, and never invent a link. For the current company, call `ac_experience_search` with an empty query, which lists every entry. It is the employer of the only job there with a start date and no end date. When there is no such job, or more than one, treat it as a question nothing answers.
 - **Current location.** Leave this box empty for the person, and name it in your handoff summary. It keeps only a place picked from its own suggestions, which ApplyCalm cannot pick. Typed text shows at first, then disappears when the next field takes the focus.
 - **Lists.** Use `select` on native `<select>` elements, which Lever uses for most lists. A list of thousands of universities can be refused as a field only the person fills, because it is longer than ApplyCalm checks. Leave it for the person and name it in the summary.
-- **Additional questions.** Answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Leave an optional one empty.
-- **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
+- **Additional questions.** For questions outside voluntary disclosures, answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Other optional fields can stay empty.
+- **Voluntary demographic questions.** Never guess. If the person chose to leave it blank, leave the field untouched. Otherwise check `ac_qa_lookup` for a saved answer that fits the question and the form’s language. If none fits, call `ac_ask_user` even for a voluntary disclosure. Set `optionalDemographic` to true only for an optional one. A refusal the form offers is a choice the person can make.
 
 ## Always hand over when
 

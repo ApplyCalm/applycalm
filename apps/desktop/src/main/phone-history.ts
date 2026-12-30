@@ -60,7 +60,8 @@ class History {
     if (event.kind === "step") return { what: event.step };
     if (event.kind === "siteAnswer") return siteAnswer(event.confirmed, this.#site);
     if (event.kind === "cvChoice") return { what: "choseCv", ...this.#cv(event.cv) };
-    if (event.kind === "answer") return { what: "answered", ...this.#question(event.number) };
+    if (event.kind === "answer")
+      return { what: "blank" in event ? "leftBlank" : "answered", ...this.#question(event.number) };
     if (event.kind === "handoff" && event.reason !== "ready_to_submit") return undefined;
     const what = PLAIN.get(event.kind);
     return what === undefined ? undefined : { what };

@@ -66,7 +66,7 @@ export async function answeredForm(
       .find((event) => event.kind === "answer" && event.number === number);
     // One that was refused was given elsewhere meanwhile, as on the phone, also in the same words.
     if (answer?.kind === "answer")
-      return sent && answer.text === words
+      return sent && "text" in answer && answer.text === words
         ? { how: "kept", next: nextOf(view), saved: answer.saved }
         : { how: "already" };
     return { how: unansweredQuestions(view).has(number) ? "failed" : "gone" };

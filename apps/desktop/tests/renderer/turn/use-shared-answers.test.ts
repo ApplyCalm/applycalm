@@ -133,7 +133,7 @@ void test("the answer is saved once, with the first form that keeps it", async (
   const to = ["1", "2", "3"].map((id) => ask(id));
   const came = await answeredAll(calls, to, { ...GIVEN, save: true });
   assert.deepEqual(
-    sent.map(({ save }) => save),
+    sent.map((given) => ("save" in given ? given.save : undefined)),
     [true, true, false],
   );
   assert.deepEqual(
