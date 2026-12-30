@@ -46,3 +46,26 @@ void test("a file outside the guard counts for nothing", () => {
   ];
   assert.deepEqual(messagesOf([ACT], lcov.join("\n")), []);
 });
+
+void test("a report that is cut short or gives no numbers is a fault, whatever it says", () => {
+  const whole = record(ACT, [10, 10], [83, 83]);
+  const cut = "The report of the guard's coverage is cut short.";
+  for (const lost of ["\nend_of_record", "\nLH:83\nend_of_record", whole.slice(`SF:${ACT}`.length)])
+    assert.deepEqual(messagesOf([ACT], whole.slice(0, -lost.length)), [
+      `packages/browser-engine/src/guard/: ${cut}`,
+    ]);
+  assert.deepEqual(messagesOf([ACT], whole.replace("LH:83", "LH:many")), [
+    `${ACT}: The report gives no count of its lines.`,
+  ]);
+  assert.deepEqual(messagesOf([ACT], whole.replace("FNF:10\n", "")), [
+    `${ACT}: The report gives no count of its functions.`,
+  ]);
+});
+
+void test("a report that counts more run than there are is a fault, and none of none is not", () => {
+  assert.deepEqual(messagesOf([ACT], record(ACT, [2, 3], [4, 5])), [
+    `${ACT}: The report counts 3 of its 2 functions as run.`,
+    `${ACT}: The report counts 5 of its 4 lines as run.`,
+  ]);
+  assert.deepEqual(messagesOf([ACT], record(ACT, [0, 0], [0, 0])), []);
+});

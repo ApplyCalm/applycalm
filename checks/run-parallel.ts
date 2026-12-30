@@ -160,13 +160,13 @@ export async function runAll(
  * run without the hook's git variables, so a test that uses git cannot reach this repository.
  */
 export async function runInOwnTemp(tasks: readonly Task[], limit?: number): Promise<TaskResult[]> {
+  // Git answers this, or fails, before there is a folder to remove.
+  const env = withoutRepository();
   const temp = mkdtempSync(join(tmpdir(), "applycalm-tests-"));
-  const results = await runAll(tasks, { ...withoutRepository(), TMPDIR: temp }, limit).catch(
-    (error: unknown) => {
-      removed(temp);
-      throw error;
-    },
-  );
+  const results = await runAll(tasks, { ...env, TMPDIR: temp }, limit).catch((error: unknown) => {
+    const [left] = removed(temp);
+    throw left === undefined ? error : new Error(left.output, { cause: error });
+  });
   return [...results, ...removed(temp)];
 }
 

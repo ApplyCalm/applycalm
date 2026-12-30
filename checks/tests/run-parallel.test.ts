@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -137,6 +145,53 @@ void test("runInOwnTemp keeps every task's result when it cannot remove its fold
   assert.match(results[1]?.output ?? "", /broken/);
   assert.match(results[2]?.output ?? "", /applycalm-tests-/);
   assert.match(results[2]?.output ?? "", /\bE[A-Z]+\b/);
+});
+
+void test("runInOwnTemp leaves no folder behind when git, which it asks first, is not there", async () => {
+  const place = mkdtempSync(join(tmpdir(), "applycalm-no-git-"));
+  const { PATH, TMPDIR } = process.env;
+  try {
+    Object.assign(process.env, { PATH: place, TMPDIR: place });
+    await assert.rejects(runInOwnTemp([]));
+    assert.deepEqual(readdirSync(place), []);
+  } finally {
+    Object.assign(process.env, { PATH, TMPDIR });
+    if (TMPDIR === undefined) delete process.env["TMPDIR"];
+    rmSync(place, { recursive: true, force: true });
+  }
+});
+
+void test("a run that breaks off names its cause and the folder it could not remove", async () => {
+  const breaks: Task = {
+    name: "breaks",
+    command: process.execPath,
+    args: [],
+    get env(): NodeJS.ProcessEnv {
+      throw new Error("planted break");
+    },
+  };
+  const locks = { name: "locks", command: process.execPath, args: [LOCKS] };
+  const place = mkdtempSync(join(tmpdir(), "applycalm-breaks-"));
+  // Another program may write there too, as Apple's git does with a cache of its own.
+  writeFileSync(join(place, "xcrun_db"), "");
+  const made = () => readdirSync(place).filter((name) => name.startsWith("applycalm-tests-"));
+  const { TMPDIR } = process.env;
+  try {
+    process.env["TMPDIR"] = place;
+    const error: unknown = await runInOwnTemp([locks, breaks], 1).catch((why: unknown) => why);
+    const [left = "", ...more] = made();
+    assert.deepEqual(more, []);
+    assert.ok(error instanceof Error);
+    assert.ok(error.message.includes(`Could not remove ${join(place, left)}:`), error.message);
+    assert.ok(error.cause instanceof Error);
+    assert.equal(error.cause.message, "planted break");
+  } finally {
+    if (TMPDIR === undefined) delete process.env["TMPDIR"];
+    else process.env["TMPDIR"] = TMPDIR;
+    for (const temp of made())
+      for (const name of readdirSync(join(place, temp))) chmodSync(join(place, temp, name), 0o700);
+    rmSync(place, { recursive: true, force: true });
+  }
 });
 
 /** Runs four tasks through `run` and answers their results and how many each saw at work. */

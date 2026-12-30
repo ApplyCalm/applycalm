@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { findCoverageFaults, measure, readFloors, readLines, type Shares } from "../coverage.ts";
+import {
+  findCoverageFaults,
+  measure,
+  raisedFloors,
+  readFloors,
+  readLines,
+  reportsOf,
+  type Shares,
+} from "../coverage.ts";
 
 const RUNS = "packages/core/src/runs.ts";
 const lcov = (file: string, lines: readonly [number, number][]): string =>
@@ -55,6 +66,11 @@ void test("a file no test loads counts as missed, and one of types alone as noth
     measure([loaded, { path, text }], [report]).get("packages/core");
   assert.equal(share("packages/core/src/new.ts", "export const b = 2;\n"), 50);
   assert.equal(share("packages/core/src/types.ts", "export interface B { b: 2 }\n"), 100);
+  // A report can name a file and give none of its lines.
+  const named = (path: string, text: string) =>
+    measure([loaded, { path, text }], [report, lcov(path, [])]).get("packages/core");
+  assert.equal(named("packages/core/src/new.ts", "export const b = 2;\n"), 50);
+  assert.equal(named("packages/core/src/types.ts", "export interface B { b: 2 }\n"), 100);
 });
 
 void test("a screen, a test and a file that starts Electron are left to the end-to-end tests", () => {
@@ -95,4 +111,40 @@ void test("a share under its floor, a package with no floor and a floor that fel
 void test("the floors are numbers by package", () => {
   assert.deepEqual([...readFloors('{ "packages/core": 98 }')], [["packages/core", 98]]);
   assert.throws(() => readFloors('{ "packages/core": "98" }'), /gives no number/);
+});
+
+void test("raising the floors keeps each one, also of a package with nothing left to measure", () => {
+  const floors = new Map([
+    ["packages/core", 98],
+    ["packages/gone", 72],
+    ["packages/ui", 40],
+  ]);
+  const measured = new Map([
+    ["packages/core", 97.5],
+    ["packages/ui", 63.9],
+    ["packages/new", 80.2],
+  ]);
+  const raised = raisedFloors(measured, floors);
+  assert.deepEqual(Object.fromEntries(raised), {
+    "packages/core": 98,
+    "packages/gone": 72,
+    "packages/ui": 62,
+    "packages/new": 79,
+  });
+  assert.deepEqual(findCoverageFaults(new Map(), raised, floors), []);
+});
+
+void test("a run that finds no tests to start leaves no folder behind", async () => {
+  const root = mkdtempSync(join(tmpdir(), "applycalm-coverage-test-"));
+  const { TMPDIR } = process.env;
+  try {
+    writeFileSync(join(root, "apps"), "A file where the folder should be.");
+    process.env["TMPDIR"] = root;
+    await assert.rejects(reportsOf(root), /ENOTDIR/);
+    assert.deepEqual(readdirSync(root), ["apps"]);
+  } finally {
+    if (TMPDIR === undefined) delete process.env["TMPDIR"];
+    else process.env["TMPDIR"] = TMPDIR;
+    rmSync(root, { recursive: true, force: true });
+  }
 });

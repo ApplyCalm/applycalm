@@ -25,13 +25,15 @@ function readLcov(lcov: string): Map<string, Map<string, string>> {
   );
 }
 
-/** "hit of found" of `what` in `fields`, or nothing when every one was hit. */
+/** What is wrong with the `what` of a file's record: nothing when every one was hit. */
 function missed(fields: Map<string, string>, what: "functions" | "lines"): string[] {
   const [found, hit] = what === "functions" ? ["FNF", "FNH"] : ["LF", "LH"];
-  const of = (key: string) => Number(fields.get(key) ?? "0");
-  return of(hit) < of(found)
-    ? [`The guard's tests run ${of(hit)} of its ${of(found)} ${what}.`]
-    : [];
+  const counts = [found, hit].map((key) => fields.get(key) ?? "");
+  if (!counts.every((count) => /^\d+$/.test(count)))
+    return [`The report gives no count of its ${what}.`];
+  const [all, ran] = [Number(fields.get(found)), Number(fields.get(hit))];
+  if (ran > all) return [`The report counts ${ran} of its ${all} ${what} as run.`];
+  return ran < all ? [`The guard's tests run ${ran} of its ${all} ${what}.`] : [];
 }
 
 const fault = (file: string, message: string): Finding => ({
@@ -43,6 +45,9 @@ const fault = (file: string, message: string): Finding => ({
 
 /** The faults of `files`, the guard's files, in `lcov`, the coverage of the guard's tests. */
 export function findGuardCoverageFaults(files: readonly string[], lcov: string): Finding[] {
+  // Every record ends with a line of its own, so words after the last such line are half a record.
+  if (!/(?:^|\n)end_of_record\s*$/.test(lcov))
+    return [fault(GUARD, "The report of the guard's coverage is cut short.")];
   const covered = readLcov(lcov);
   return files.flatMap((file) => {
     const fields = covered.get(file);

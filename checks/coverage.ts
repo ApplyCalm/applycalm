@@ -48,8 +48,8 @@ const isMeasured = (file: TextFile): boolean =>
 
 /** How many lines of code `file` has, and how many of them a test ran. */
 function countOf(file: TextFile, lines: ReadonlyMap<number, boolean> | undefined) {
-  if (lines === undefined) {
-    // No test loads it, so every line that is left once the types are gone counts as missed.
+  if (lines === undefined || lines.size === 0) {
+    // No test loads it, or a report names it and gives none of its lines, so every line that is left once the types are gone counts as missed.
     const code = new Bun.Transpiler({ loader: "ts" }).transformSync(file.text);
     return { found: written(code).filter(Boolean).length, run: 0 };
   }
@@ -121,31 +121,49 @@ export function findCoverageFaults(measured: Shares, floors: Shares, before: Sha
   ];
 }
 
+/** `floors` with those the tests run past raised, and none lost whose package measures no more. */
+export function raisedFloors(measured: Shares, floors: Shares): Shares {
+  // A point under this Mac's share, since a few tests run on macOS alone and CI runs on Linux.
+  const raised = [...measured].map(([name, share]): [string, number] => [
+    name,
+    Math.max(floors.get(name) ?? 0, Math.floor(share) - 1),
+  ]);
+  return new Map([...floors, ...raised]);
+}
+
 /** Runs every unit suite with coverage, and answers their reports. */
-async function reportsOf(root: string): Promise<string[]> {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-coverage-"));
+export async function reportsOf(root: string): Promise<string[]> {
   const files = findBunUnitFiles(root, false).filter((file) => !file.startsWith("checks/"));
-  const bun = planShards(files, 4).map((shard, index): Task => {
-    const [test = "test", ...rest] = shardArgs(shard);
-    const out = `--coverage-dir=${join(folder, `bun-${index}`)}`;
-    // Counting lines slows a test, and `bun run test` holds the 5 s limit already.
-    const args = [test, "--timeout=30000", "--coverage", "--coverage-reporter=lcov", out, ...rest];
-    return { name: `bun ${index}`, command: "bun", args };
-  });
-  const electron = ELECTRON_SUITES.map((script, index): Task => {
-    const args = [
-      script,
-      `--import=${pathToFileURL(join(root, "checks/no-child-coverage.ts")).href}`,
-      "--experimental-test-coverage",
-      "--test-coverage-include=*/*/src/**",
-      "--test-reporter=spec",
-      "--test-reporter-destination=stdout",
-      "--test-reporter=lcov",
-      `--test-reporter-destination=${join(folder, `electron-${index}.info`)}`,
-    ];
-    return { name: script, command: "bun", args };
-  });
+  const shards = planShards(files, 4);
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-coverage-"));
   try {
+    const bun = shards.map((shard, index): Task => {
+      const [test = "test", ...rest] = shardArgs(shard);
+      const out = `--coverage-dir=${join(folder, `bun-${index}`)}`;
+      // Counting lines slows a test, and `bun run test` holds the 5 s limit already.
+      const args = [
+        test,
+        "--timeout=30000",
+        "--coverage",
+        "--coverage-reporter=lcov",
+        out,
+        ...rest,
+      ];
+      return { name: `bun ${index}`, command: "bun", args };
+    });
+    const electron = ELECTRON_SUITES.map((script, index): Task => {
+      const args = [
+        script,
+        `--import=${pathToFileURL(join(root, "checks/no-child-coverage.ts")).href}`,
+        "--experimental-test-coverage",
+        "--test-coverage-include=*/*/src/**",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        "--test-reporter=lcov",
+        `--test-reporter-destination=${join(folder, `electron-${index}.info`)}`,
+      ];
+      return { name: script, command: "bun", args };
+    });
     const failed = (await runInOwnTemp([...bun, ...electron])).filter(({ code }) => code !== 0);
     if (failed.length > 0) {
       throw new Error(failed.map(({ name, output }) => `${name} failed:\n${output}`).join("\n"));
@@ -172,12 +190,8 @@ async function main(): Promise<void> {
   for (const [name, share] of measured) console.log(`${name}: ${share}%`);
   const floors = readFloors(readFileSync(FLOORS, "utf8"));
   if (process.argv.includes("--raise")) {
-    // A point under this Mac's share, since a few tests run on macOS alone and CI runs on Linux.
-    const raised = [...measured].map(([name, share]) => [
-      name,
-      Math.max(floors.get(name) ?? 0, Math.floor(share) - 1),
-    ]);
-    writeFileSync(FLOORS, `${JSON.stringify(Object.fromEntries(raised), null, 2)}\n`);
+    const raised = Object.fromEntries(raisedFloors(measured, floors));
+    writeFileSync(FLOORS, `${JSON.stringify(raised, null, 2)}\n`);
     return;
   }
   const findings = findCoverageFaults(measured, floors, earlierFloors());
