@@ -102,7 +102,7 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
           <Feed key={application.id} application={application} />
           <Composer
             key={drawing}
-            working={application.agentDriving}
+            working={application.feed.some((item) => item.kind === "run" && item.live === true)}
             {...(drawn !== undefined && picks
               ? {
                   tools: (
