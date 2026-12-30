@@ -1136,5 +1136,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1287. Test the phone's timer at midnight and the Yes that waits for the computer, once the phone's tests can draw a screen.
 1288. Ask before a new fill when the person hands back a tab whose form may have been sent, as `handedBack` checks only that the tab waits for them.
 1289. Say one thing about optional equal opportunity questions in the playbooks: some bullets say to ask, while an optional field may stay empty.
-1290. Settings, General says at its end that a choice about follow-up reminders, settled applications, the language or the look was not saved, out of sight of the press. Say it under the row, as a goal for the week does.
 1290. Add a check that refuses a message file which holds one key twice in a group. JSON keeps the last one, so a screen shows the wrong words (found on `settings.providers.updating`).
+1291. Settings, General says at its end that a choice about follow-up reminders, settled applications, the language or the look was not saved, out of sight of the press. Say it under the row, as a goal for the week does.
