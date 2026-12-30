@@ -25,9 +25,9 @@ async function agreed(
   toFront: () => void,
 ): Promise<boolean> {
   const gone = window.isDestroyed();
-  // A box on a hidden or minimised window hides with it. One on no window stops the whole app on macOS until it
-  // is answered, a shutdown too, and shows none of the forms it speaks of.
-  if (!gone && (!window.isVisible() || window.isMinimized())) toFront();
+  // A box on a window that is hidden, or about to be, hides with it. One on no window stops the
+  // whole app on macOS until it is answered, a shutdown too.
+  if (!gone) toFront();
   const { response } = await (gone
     ? dialog.showMessageBox(box)
     : dialog.showMessageBox(window, box));

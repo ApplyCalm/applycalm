@@ -472,7 +472,7 @@ export function serveBrowser(
     tab: turnsTab({ ...onShow, states }, options.turned),
     pages: () => tabs.all().map((one) => one.page),
     kept: keptPages({ ...onShow, states }),
-    formsBegun: () => formsBegun(states),
+    formsBegun: formsBegun(states),
     ...forms,
     liveTabs,
     find: listTabsOf({ ...options, ...onShow, states, pageOf: (id) => webContents.fromId(id) }),

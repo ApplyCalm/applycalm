@@ -42,27 +42,33 @@ export const isBlank = ({ id, address, loading, failed }: TabState["tabs"][numbe
 export const holdsMore = <T extends Told>(states: States<T>, tab: T): boolean =>
   (states.get(tab)?.tabs ?? []).filter((one) => !isBlank(one)).length > 1;
 
-/** Whether the tab `id` is of an application that left work, whose page waits for nobody. */
-const leftWork = (id: number): boolean =>
-  tabOwners.ownerOf(id) === undefined && tabOwners.lastOwnerOf(id) !== undefined;
-
 /**
  * Whether the person has a page in a tab they opened in `tab`, one on its way too. That of an
  * application that left work waits for nobody.
  */
 export function ownPages<T extends Told>(states: States<T>, tab: T): boolean {
-  if (leftWork(tab.page.id)) return false;
+  const { id } = tab.page;
+  if (tabOwners.ownerOf(id) === undefined && tabOwners.lastOwnerOf(id) !== undefined) return false;
   return (states.get(tab)?.tabs ?? []).some((one) => tabOwners.isOwn(one.id) && !isBlank(one));
 }
 
 /**
- * How many pages hold a form that the person or the agent began, whoever is at work there, so a
- * quit loses it. That of an application that left work, as one that was sent, counts no more.
+ * Counts, from now on, the pages that hold a form the person or the agent began, whoever is at work
+ * there, so a quit loses it. The page an application left work with, as one that was sent, counts no
+ * more. One the person opened there since does.
  */
-export function formsBegun<T extends Told>(states: States<T>): number {
-  return [...states.values()]
-    .flatMap(({ tabs }) => tabs)
-    .filter(({ id }) => startedIn(id) && !leftWork(id)).length;
+export function formsBegun<T extends Told>(states: States<T>): () => number {
+  const pages = () => [...states.values()].flatMap(({ tabs }) => tabs);
+  /** Which page each tab showed as its application left. */
+  const left = new Map<number, number>();
+  tabOwners.onLeave((leave) => {
+    for (const { id, visit } of pages()) if (tabOwners.leaveOf(id) === leave) left.set(id, visit);
+  });
+  return () =>
+    pages().filter(
+      ({ id, visit }) =>
+        startedIn(id) && (tabOwners.ownerOf(id) !== undefined || left.get(id) !== visit),
+    ).length;
 }
 
 /** Whether the tab on show in `tab` is one the person opened, where the agent never works. */

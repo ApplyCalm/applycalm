@@ -1173,6 +1173,8 @@ The numbers from 1164 to 1169 are left for other branches.
 1324. One button that updates ApplyCalm and all the AI tools at once, as T3 Code's update pill does. Each has a button of its own today.
 1325. Settings' About lacks T3 Code's “Copy version” and its Legal part, a privacy policy and the licences of the packages (`docs/t3/settings-providers.md` §18).
 1326. An AppImage update that fails after electron-updater deleted the old file leaves no app to start again. The person then downloads it from the release's page. T3 Code has the same gap.
+1327. ApplyCalm marks a page as one with a begun form (`page-started.ts`) after a mere scroll of the agent's, and only once the agent's first act there is over. A tab's X and a quit ask by that mark. Leave the scroll out, and mark as the act begins.
+1328. The box before a restart for an update counts the pages that wait (`line.pages`), so it can miss a form the person began in a tab of their own. Count as the quit's box does (`formsBegun`).
 
 Numbers 1328 and 1329 are reserved for the change that keeps ApplyCalm running when its window closes.
 

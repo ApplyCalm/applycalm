@@ -14,6 +14,7 @@ import {
   partStep,
   pressedChord,
   PREVIOUS_APPLICATION,
+  QUIT,
   SETTINGS,
   SIDEBAR_TOGGLE,
   USAGE,
@@ -34,23 +35,28 @@ const CHORDS = [
   EFFORT,
 ];
 
+type Keys = Pick<
+  Input,
+  "type" | "key" | "code" | "meta" | "control" | "alt" | "shift" | "isComposing"
+>;
+
+const pressOf = (input: Keys): KeyPress => ({
+  key: input.key,
+  code: input.code,
+  metaKey: input.meta,
+  ctrlKey: input.control,
+  altKey: input.alt,
+  shiftKey: input.shift,
+});
+
+/** Whether `input` is the menu's key for Quit, which a page hears first and which does nothing there. */
+export const quitsApp = (input: Keys, mac: boolean): boolean =>
+  pressedChord(pressOf(input), mac, QUIT);
+
 /** The press the app takes from the page, or undefined for a key that is the page's. */
-export function takenByApp(
-  input: Pick<
-    Input,
-    "type" | "key" | "code" | "meta" | "control" | "alt" | "shift" | "isComposing"
-  >,
-  mac: boolean,
-): KeyPress | undefined {
+export function takenByApp(input: Keys, mac: boolean): KeyPress | undefined {
   if (input.type !== "keyDown" || input.isComposing) return undefined;
-  const press = {
-    key: input.key,
-    code: input.code,
-    metaKey: input.meta,
-    ctrlKey: input.control,
-    altKey: input.alt,
-    shiftKey: input.shift,
-  };
+  const press = pressOf(input);
   const taken =
     CHORDS.some((chord) => pressedChord(press, mac, chord)) ||
     asksNewApplication(press, mac) ||

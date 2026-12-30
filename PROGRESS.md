@@ -37,6 +37,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 The question before a quit leaves out the key that asks for the quit, counts a form begun in the tab of an application that was sent, and always opens the window first.
 - 2026-12-30 ApplyCalm can go on with its window closed: a switch in Settings, off at first, keeps the agent, the job checks and the reminders going behind an icon. A quit now asks first while filled forms are open.
 - 2026-12-30 The desktop tests now check where a new tab posts its form. The local pages accept Arabic text and half-width kana and ignore events outside forms. Each server holds its own first request. A failed send ends the wait, a reader can leave before a download starts, and the socket reads a split message once in full (audit R045-07, R045-18, R045-19, R045-22, R045-25, R045-27 and R045-30).
 - 2026-12-30 The Windows build that GitHub signs keeps latest.yml beside the installer, by which an installed app finds its next version.
@@ -66,4 +67,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The desktop app and the phone can show more than one application at work: the line names each of them, and the phone hears the others in a field of their own, which an older phone app passes over. Still one runs, so nothing looks different yet. A page of no application, such as a form begun before it or an open list of jobs, now counts among the open pages also while nobody works.
 - 2026-12-30 The person's press on Submit also ends when the agent acts on another host of the same company, such as jobs.example.com beside apply.example.com, whose pages share cookies. An act that still runs reaches each page that comes to a domain it touched, and an OK to a page's question no longer renews a press such an act had ended (many at work, part 5).
 - 2026-12-30 An act of the agent's also ends the person's press in what its page reached before it moved on, closed or left a site (many at work, part 5).
-- 2026-12-30 The person's press on Submit counts while the agent works in a tab that cannot reach the form. Until now any act of the agent's in any tab ended it. An act still ends it in its own page, in those of the same site and in those that opened each other, also once its page moved on, and everywhere when the page cannot be read. What a site's worker sends goes on the person's press only when the agent did nothing in any tab since.

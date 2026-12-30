@@ -184,17 +184,21 @@ void test("a page in a tab the person opened keeps the set, and an empty tab doe
   assert.equal(ownPages(states, tab), false, "an archived application's page waits for nobody");
 });
 
-void test("each page someone began a form on counts, also two of one set and one nobody has", () => {
+void test("each page someone began a form on counts, but none its application left work with", () => {
   const states: States<Tab> = new Map([[tab, state([AGENTS, OPENED])]]);
+  const count = formsBegun(states);
   const history = { getAllEntries: () => [{ url: PAGE }], getActiveIndex: () => 0 };
   const pages = [AGENTS, OPENED].map((id) => ({ id, navigationHistory: history }));
-  assert.equal(formsBegun(states), 0, "a page only looked at has nothing to lose");
+  assert.equal(count(), 0, "a page only looked at has nothing to lose");
   for (const page of pages) markStarted(page);
-  assert.equal(formsBegun(states), 2);
+  assert.equal(count(), 2, "two of one set, and nobody has either");
   tabOwners.bindPrimary(AGENTS, 1);
-  assert.equal(formsBegun(states), 2);
+  assert.equal(count(), 2);
   tabOwners.leaveOwner(1);
-  assert.equal(formsBegun(states), 1, "the page of an application that was sent waits for nobody");
+  assert.equal(count(), 1, "the page of an application that was sent waits for nobody");
+  const moved = state([AGENTS, OPENED]);
+  states.set(tab, { ...moved, tabs: moved.tabs.map((one) => ({ ...one, visit: 2 })) });
+  assert.equal(count(), 2, "a form begun on another page of that tab does");
   for (const page of pages) forgetStarted(page);
-  assert.equal(formsBegun(states), 0);
+  assert.equal(count(), 0);
 });
