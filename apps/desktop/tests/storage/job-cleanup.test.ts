@@ -130,7 +130,7 @@ void test("a failed child update still lets a successful parent continue", () =>
     const reported: unknown[] = [];
     const runs = sharedRuns(
       { ...options, cleanupFailed: (error: unknown) => reported.push(error) },
-      readerManager(options.tab, options.changed),
+      readerManager(options.changed),
     );
     const { next } = nextTurnsOf(runs, oneAtATime());
     const completed = await next.runTurn({
@@ -166,7 +166,7 @@ void test("a quit leaves the helper of its turn cut off by the app, and the turn
       folder,
       () => turns.shift() ?? assert.fail("A third turn started"),
     );
-    const runs = sharedRuns(options, readerManager(options.tab, options.changed));
+    const runs = sharedRuns(options, readerManager(options.changed));
     const starting = oneAtATime();
     const { next } = nextTurnsOf(runs, starting);
     const turn = () =>
@@ -252,7 +252,7 @@ for (const fail of [true, false]) {
         );
       const runs = sharedRuns(
         { ...options, workspace: timed, cleanupFailed: (error) => errors.push(error) },
-        readerManager(options.tab, options.changed),
+        readerManager(options.changed),
       );
       const { next } = nextTurnsOf(runs, oneAtATime());
       const runIfIdle: NextTurns["runIfIdle"] = (scope) => {

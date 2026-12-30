@@ -129,11 +129,11 @@ async function takeAfterAnswer(page: WebContents, folder: string, failRefresh: b
       answerQuestion(application, { number: 1, text: "I grow apples.", save: false }),
     );
     const held = turn.pause("now");
-    const taking = jobs.takeControl();
+    const taking = jobs.takeControl({ tab: page.id });
     try {
       assert.ok(!turn.pending());
       await held;
-      assert.ok(jobs.personDrives());
+      assert.ok(jobs.personDrives(page.id));
       turn.finish.resolve();
       await filling;
     } finally {
@@ -214,7 +214,7 @@ async function inputDuringSave(page: WebContents, folder: string, input: string)
       await pressed;
       page.sendInputEvent({ type: "keyUp", keyCode: "a" });
     }
-    assert.equal(jobs.personDrives(), input !== "stale");
+    assert.equal(jobs.personDrives(page.id), input !== "stale");
     turn.release.resolve();
     await filling;
     if (input === "stale") assert.match(turn.tasks[1] ?? "", /I grow apples/);
@@ -365,11 +365,11 @@ async function whileEnding(page: WebContents, folder: string, input: string) {
       turn.release.resolve();
       await quitting;
     }
-    if (input === "bar" || input === "late") await jobs.takeControl();
+    if (input === "bar" || input === "late") await jobs.takeControl({ tab: page.id });
     if (input === "quit" || input === "late") await quitDuringRead(turn);
     const check = input === "held" ? await holdDuringFill(page, turn) : early;
     if (input === "answer") await answer();
-    const person = jobs.personDrives();
+    const person = jobs.personDrives(page.id);
     if (input === "late") {
       const run = (await workspace(runsOf(application))).at(-1);
       assert.ok(run?.events.some((e) => e.kind === "question" && e.needsHandBack));

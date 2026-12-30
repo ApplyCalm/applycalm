@@ -65,7 +65,7 @@ const withRuns = (
         ),
       );
     const asked = { ...options, heldForms };
-    const readers = readerManager(() => assert.fail("No turn opens a page"), asked.changed, asked);
+    const readers = readerManager(asked.changed, asked);
     const runs = sharedRuns(asked, readers);
     const starting = oneAtATime();
     const page = { sends: false, started: false, visit: 1, used: 0, hangs: false };

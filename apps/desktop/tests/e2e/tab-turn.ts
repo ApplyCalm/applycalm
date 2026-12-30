@@ -59,10 +59,7 @@ async function closedWhileStopping() {
     ends: turnEnds(),
     driven: new Map<number, Driven>(),
     options: { heldForms: () => new Set<string>() },
-    readers: readerManager(
-      () => assert.fail("A closed posting reads no tab"),
-      () => undefined,
-    ),
+    readers: readerManager(() => undefined),
   };
   const over = new AbortController();
   runs.ends.keep(fiber, { over });
@@ -321,7 +318,7 @@ async function readingDuringSave(page: WebContents, folder: string) {
     assert.equal(heldFor(runs, 2, page.id), undefined);
     owner.toPerson();
     assert.equal(browserActivityOf(runs), "reading");
-    assert.equal(personDrives(runs), false);
+    assert.equal(personDrives(runs, page.id), false);
     runs.stoppedBy.set(reading, "otherApplication");
     assert.equal(
       browserActivityOf(runs),

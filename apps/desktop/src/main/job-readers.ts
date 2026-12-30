@@ -1,12 +1,12 @@
-// Per-application page reader lifecycle: keeps the agent's one active reader while preserving each
-// application's named hosts across application switches (ARCHITECTURE §4.4, Next 42).
+// Per-application page reader lifecycle: keeps one active reader for each application at work, and
+// each application's named hosts once its reader is gone (ARCHITECTURE §4.4, Next 42).
 import { dropForms } from "@applycalm/browser-engine/held";
 import { readableFor } from "@applycalm/browser-engine/page-owners";
 import { type PageReader, pageReaderFor, READ_LIMIT_MS } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
 import { type TabMemory, tabMemory } from "./job-tab-memory.ts";
-import { formsBeside, type KeptForms, waitsApart } from "./kept-tabs.ts";
+import type { KeptPages } from "./kept-tabs.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { PersonReads } from "./page-point.ts";
 
@@ -16,11 +16,23 @@ export interface ReaderManager {
   readonly userOf: (tabId?: number) => number | undefined;
   /**
    * The application whose Send it may send a form held on `tabId`: while an application's turn
-   * starts on the first tab, only that one, as its agent drops every form held once it has the task
-   * (Next 342).
+   * starts in those tabs, only that one, as its agent drops every form held there once it has the
+   * task (Next 342).
    */
   readonly sendsOn: (tabId: number) => number | undefined;
-  readonly readerFor: (application: number) => Promise<PageReader>;
+  /**
+   * The reader of `page` for the turn of `application` that works there. It forgets what the turn
+   * read once that has `ended`, as the text can hold what the person typed.
+   */
+  readonly readerFor: (
+    application: number,
+    page: WebContents,
+    ended: AbortSignal,
+  ) => Promise<PageReader>;
+  /** The page of tab `tabId` as the turn that works there has it, and that turn's application. */
+  readonly readingOn: (
+    tabId: number,
+  ) => { readonly application: number; readonly page: object } | undefined;
   /** The hosts that pages of other sites, read for `application`, led to since the app started. */
   readonly ledHosts: (application: number) => readonly string[];
   /** The tab's reader for the person of `application`, which takes no tab, or none while it has none. */
@@ -35,8 +47,11 @@ export interface ReaderManager {
   readonly drop: (application: number) => void;
   /** Gives `application`, back at work, the tabs it left with that no other used since. */
   readonly returns: (application: number) => void;
-  /** Keeps the tab lent to `application` its own after its turn, as a form on its line came from it. */
-  readonly keep: (application: number) => void;
+  /**
+   * Keeps the tab `tabId` lent to `application` its own after its turn, as a form on its line came
+   * from it.
+   */
+  readonly keep: (application: number, tabId: number) => void;
   /**
    * The start of `application`'s turn ended, as its harness handed its agent the task or the turn
    * ended first. With `takes`, its agent takes the tab its tools opened, so every form held on its
@@ -58,48 +73,82 @@ interface Reading {
   readonly reader: PageReader;
 }
 
+/** The page an application's last turn works on, the end of that turn, and its reader if any. */
+interface TurnsPage extends Pick<Reading, "application" | "page"> {
+  readonly ended: AbortSignal;
+  reading?: Reading | undefined;
+}
+
+/** The readings of each application's last turn, and the person's, one for each page at most. */
+function openReadings() {
+  const turns = new Map<number, TurnsPage>();
+  let persons: Reading | undefined;
+  const closes = (goes: (turn: TurnsPage) => boolean) => {
+    for (const [id, turn] of turns) if (goes(turn)) turns.delete(id);
+  };
+  return {
+    all: () =>
+      new Set([...turns.values()].flatMap(({ reading }) => reading ?? []).concat(persons ?? [])),
+    readingOn: (tabId: number) => [...turns.values()].find(({ page }) => page.id === tabId),
+    ofTurn: (application: number) => turns.get(application)?.reading,
+    /** Lets go of `reading`, whose turn still has its page. */
+    leaves: (reading: Reading) => {
+      for (const turn of turns.values()) if (turn.reading === reading) turn.reading = undefined;
+      if (persons === reading) persons = undefined;
+    },
+    /** Another reader of `page` than that of `application` goes, whoever asked for it. */
+    passes: (page: WebContents, application: number) => {
+      closes((turn) => turn.page === page && turn.application !== application);
+      if (persons?.page === page && persons.application !== application) persons = undefined;
+    },
+    /** What stood in the place of the next reading goes: with `ended` a turn's, or the person's. */
+    clears: (application: number, ended: AbortSignal | undefined) => {
+      if (ended === undefined) persons = undefined;
+      else closes((turn) => turn.application === application || turn.ended.aborted);
+    },
+    opens: (reading: Reading, ended: AbortSignal | undefined) => {
+      const { application, page } = reading;
+      if (ended === undefined) persons = reading;
+      else turns.set(application, { application, page, ended, reading });
+    },
+  };
+}
+
 /**
- * The agent's reader, and the person's while they point at a page kept beside the agent's. A page
- * has one reader at most, so both use it where the page is the same. Each application's named
- * hosts are kept across switches.
+ * The reader of each application's turn, and the person's while they point at a page. A page has one
+ * reader at most, so both use it where the page is the same. That of a turn that is over stays until
+ * another turn asks for one. Each application's named hosts are kept across switches.
  */
 function tabReaders(hosts: TabMemory) {
-  const now: Record<"agents" | "persons", Reading | undefined> = {
-    agents: undefined,
-    persons: undefined,
-  };
+  const { all, readingOn, ofTurn, leaves, passes, clears, opens } = openReadings();
   // A turn that starts as the person's reader opens waits, or it would get the one closing.
   const { inTurn } = oneAtATime();
-  const open = async (whose: keyof typeof now, page: WebContents, application: number) => {
-    const before = [now.agents, now.persons];
-    const fits = before.find((one) => one?.page === page && one.application === application);
-    // Another application's reader of the page goes, whoever asked for it.
-    if (now.agents !== fits && now.agents?.page === page) now.agents = undefined;
-    if (now.persons !== fits && now.persons?.page === page) now.persons = undefined;
-    now[whose] = fits;
+  /** Opens a reader for the turn that has `ended` once it is over, or without one for the person. */
+  const open = async (page: WebContents, application: number, ended?: AbortSignal) => {
+    const before = all();
+    const fits = [...before].find((one) => one.page === page && one.application === application);
+    passes(page, application);
+    clears(application, ended);
+    if (fits !== undefined) opens(fits, ended);
     // A form held for another application stays on its line until this turn's harness hands the
     // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
-    for (const one of new Set(before)) {
-      if (one === undefined) continue;
+    for (const one of before) {
       hosts.keep(one);
-      if (one !== now.agents && one !== now.persons) await one.reader.close();
+      if (!all().has(one)) await one.reader.close();
     }
     if (fits !== undefined) return fits.reader;
     const reader = pageReaderFor(page, READ_LIMIT_MS, hosts.named(application), application);
-    now[whose] = { application, page, reader };
+    opens({ application, page, reader }, ended);
     return reader;
   };
   /** The reader of the page on show for a person who points at it, only while it is their form's. */
   const personReads: PersonReads = async (application, page) =>
-    tabOwners.ownerOf(page.id) === application
-      ? inTurn(() => open("persons", page, application))
-      : undefined;
+    tabOwners.ownerOf(page.id) === application ? inTurn(() => open(page, application)) : undefined;
   /** The reader `page` has, or none once the page is no longer its application's, as it closes. */
   const readingNow = async (page: WebContents) => {
-    const has = [now.agents, now.persons].find((one) => one?.page === page);
+    const has = [...all()].find((one) => one.page === page);
     if (has === undefined || readableFor(page, has.application)) return has;
-    if (now.agents === has) now.agents = undefined;
-    if (now.persons === has) now.persons = undefined;
+    leaves(has);
     hosts.keep(has);
     await has.reader.close();
     return undefined;
@@ -117,13 +166,14 @@ function tabReaders(hosts: TabMemory) {
     });
   return {
     drop: hosts.drop,
-    agents: (page: WebContents, application: number) =>
-      inTurn(() => open("agents", page, application)),
+    turns: async (page: WebContents, application: number, ended: AbortSignal) =>
+      forgottenAt(ended, await inTurn(() => open(page, application, ended))),
+    readingOn,
     personReads,
     readOnce,
     ledHosts: (application: number) => {
-      const reading = now.agents?.application === application ? now.agents.reader : undefined;
-      return [...hosts.led(application), ...(reading?.ledHosts() ?? [])];
+      const now = ofTurn(application)?.reader.ledHosts() ?? [];
+      return [...hosts.led(application), ...now];
     },
   };
 }
@@ -138,24 +188,19 @@ function tellChildOwners(changed: (application: number) => void) {
 interface Lent {
   readonly tab: number;
   readonly from: number;
-  readonly to: number;
   readonly persons: boolean;
 }
 
-/** The application that last used the first tab, which `changed` hears of as the tab passes on. */
-function tabUser(
-  tab: () => WebContents,
-  changed: (application: number) => void,
-  memory: TabMemory,
-) {
+/** The application that last used a first tab. `changed` hears of it as such a tab passes on. */
+function tabUser(changed: (application: number) => void, memory: TabMemory) {
   let user: number | undefined;
   return {
     now: () => user,
     /** Binds the tab, by a turn or, with `persons`, as one the person alone used. */
-    bind: (application: number, tabId = tab().id, persons = false) => {
+    bind: (application: number, tabId: number, persons = false) => {
+      const before = tabOwners.ownerOf(tabId);
       if (persons) tabOwners.bindPersons(tabId, application);
       else tabOwners.bindPrimary(tabId, application);
-      const before = user;
       user = application;
       memory.uses(application);
       if (before === application) return;
@@ -165,50 +210,86 @@ function tabUser(
     forget: (application: number) => {
       if (user === application) user = undefined;
     },
+    /** `application` is back at work with the tabs it left with. */
+    returns: (application: number) => {
+      user = application;
+      memory.uses(application);
+    },
+  };
+}
+
+/** The application of each tab, and the last `user` of the one tab where none are `kept`. */
+const usersOf = (kept: TurnForms["kept"], user: () => number | undefined) => (tabId?: number) => {
+  if (tabId === undefined) return user();
+  const alone = kept === undefined && !tabOwners.isChild(tabId);
+  return alone ? user() : tabOwners.ownerOf(tabId);
+};
+
+/** What tells the forms on the tabs of a turn from all others. */
+interface TurnForms {
+  readonly kept?: Pick<KeptPages, "turnsTabs" | "turnIn">;
+  readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
+}
+
+/**
+ * The forms of any of `applications` held on the tabs that the turn of `application` took, or
+ * undefined for all where there is one tab.
+ */
+const formsThere = (
+  { kept, heldForms }: Partial<TurnForms>,
+  application: number,
+  applications: Iterable<number>,
+): ReadonlySet<string> | undefined => {
+  if (kept === undefined || heldForms === undefined) return undefined;
+  const tabs = kept.turnsTabs(application);
+  return new Set(
+    [...applications].flatMap((id) => tabs.flatMap((tabId) => [...heldForms(id, tabId)])),
+  );
+};
+
+/** The applications whose turn starts on a tab, until its harness hands its agent the task. */
+function startsIn(kept: TurnForms["kept"]) {
+  const starting = new Set<number>();
+  return {
+    starting,
+    /** The one whose turn starts in the tabs `tabId` stands in, if one does. */
+    on: (tabId: number) => {
+      if (kept === undefined) return [...starting].at(-1);
+      const application = kept.turnIn(tabId);
+      return application !== undefined && starting.has(application) ? application : undefined;
+    },
   };
 }
 
 /**
- * The application of each tab. A turn takes the tab its application had before its tools open it, so
- * where each application has a tab, the last `user` of the agent's is late.
- */
-const usersOf = (kept: KeptForms["kept"], user: () => number | undefined) => (tabId?: number) => {
-  if (tabId === undefined) return user();
-  const owner = tabOwners.ownerOf(tabId);
-  if (tabOwners.isChild(tabId) || waitsApart(kept, tabId)) return owner;
-  return kept === undefined ? user() : (owner ?? user());
-};
-
-/**
- * Keeps the agent's reader while preserving named hosts per application across switches, and
- * tells `changed` of each application the tab passes from or to, as its held forms' Send it waits
- * while another application's turn has the tab (Next 340). The tabs `beside` keeps apart from the
- * agent's stay with their application, whoever works on the agent's.
+ * Keeps a reader for each application at work and its named hosts across switches, and tells
+ * `changed` of each application a tab passes from or to, as its held forms' Send it waits while
+ * another application's turn has the tab (Next 340). A turn's start or end touches the tabs `beside`
+ * says it took, and those of the other applications stay as they are.
  */
 export function readerManager(
-  tab: () => WebContents,
   changed: (application: number) => void,
-  beside: Partial<KeptForms> = {},
+  beside: Partial<TurnForms> = {},
 ): ReaderManager {
   const { kept } = beside;
   const memory = tabMemory();
-  const { agents, ...shared } = tabReaders(memory);
-  const user = tabUser(tab, changed, memory);
+  const { turns, ...shared } = tabReaders(memory);
+  const user = tabUser(changed, memory);
   const { bind } = user;
-  let lent: Lent | undefined;
-  // The application whose turn starts on the tab, until its harness hands its agent the task.
-  let starting: number | undefined;
+  // The tab each application's turn took from another, by the application of that turn.
+  const lent = new Map<number, Lent>();
+  const { starting, on: startsOn } = startsIn(kept);
   // Lent by the application that has the tab, not one that left work since it last used it.
-  const lend = (application: number) => {
-    const { id } = tab();
-    const from = tabOwners.ownerOf(id);
-    const persons = tabOwners.turnOf(id) === undefined;
-    const lends = from !== undefined && (from !== application || persons);
-    lent = lends ? { tab: id, from, to: application, persons } : undefined;
+  const lend = (application: number, tab: number) => {
+    const from = tabOwners.ownerOf(tab);
+    const persons = tabOwners.turnOf(tab) === undefined;
+    lent.delete(application);
+    if (from !== undefined && (from !== application || persons))
+      lent.set(application, { tab, from, persons });
     // Told once the start is noted, so an application that reads its forms then finds them waiting.
-    const begins = starting === undefined;
-    starting = application;
-    bind(application);
+    const begins = !starting.has(application);
+    starting.add(application);
+    bind(application, tab);
     if (begins) tellChildOwners(changed);
   };
   const userOf = usersOf(kept, user.now);
@@ -216,40 +297,37 @@ export function readerManager(
     currentApplication: user.now,
     userOf,
     // A turn drops no form of the tabs apart from its own, so their Send it waits for none.
-    sendsOn: (tabId) => (waitsApart(kept, tabId) ? userOf(tabId) : (starting ?? userOf(tabId))),
-    readerFor: async (application: number) => {
-      const page = tab();
+    sendsOn: (tabId) => startsOn(tabId) ?? userOf(tabId),
+    readerFor: async (application, page, ended) => {
       // Lent before the reader it had closes, so a Send it pressed meanwhile finds the tab lent.
-      lend(application);
-      return agents(page, application);
+      lend(application, page.id);
+      return turns(page, application, ended);
     },
     ...shared,
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
-      if (lent?.to !== application) return;
-      if (user.now() === application) bind(lent.from, lent.tab, lent.persons);
-      lent = undefined;
+      const from = lent.get(application);
+      if (from !== undefined && tabOwners.ownerOf(from.tab) === application)
+        bind(from.from, from.tab, from.persons);
+      lent.delete(application);
     },
     forget: (application) => {
-      if (lent?.from === application) lent = undefined;
+      for (const [to, { from }] of lent) if (from === application) lent.delete(to);
       user.forget(application);
     },
     returns: (application) => {
       if (!tabOwners.returnOwner(application)) return;
-      const { id } = tab();
-      if (kept && tabOwners.ownerOf(id) !== application) return changed(application);
-      bind(application, id, tabOwners.turnOf(id) === undefined);
+      user.returns(application);
+      changed(application);
     },
-    keep: (application) => {
-      if (lent?.to === application) lent = undefined;
+    keep: (application, tabId) => {
+      if (lent.get(application)?.tab === tabId) lent.delete(application);
     },
     // A form dropped tells its application once its end is noted, so a start that drops them tells
     // no one, lest a card read before that note offers Send it on a form gone.
     startEnded: (application, takes) => {
-      if (takes) dropForms(formsBeside(beside, memory.had()));
-      if (starting !== application) return;
-      starting = undefined;
-      if (!takes) tellChildOwners(changed);
+      if (takes) dropForms(formsThere(beside, application, memory.had()));
+      if (starting.delete(application) && !takes) tellChildOwners(changed);
     },
   };
 }
@@ -258,7 +336,7 @@ export function readerManager(
  * `reader` for a turn, which forgets what the turn read once it has `ended`, as that text can hold
  * what the person typed.
  */
-export function forgottenAt(ended: AbortSignal, reader: PageReader): PageReader {
+function forgottenAt(ended: AbortSignal, reader: PageReader): PageReader {
   ended.addEventListener("abort", () => void reader.forget(), { once: true });
   return reader;
 }

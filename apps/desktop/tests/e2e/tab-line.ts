@@ -39,18 +39,20 @@ async function lined(
   const application = await approvedFill(workspace, folder, [ORCHARD]);
   let taken = !unseen;
   const kept: KeptPages = {
-    take: () => {
-      taken = true;
-    },
     room: () => true,
     waiting: () => 0,
     holders: () => [],
     given: () => (taken ? page : undefined),
-    agentTabs: () => [page.id],
-    showsAgents: () => true,
+    turnsTabs: () => (taken ? [page.id] : []),
+    turnIn: () => (taken ? application : undefined),
+    shown: () => page.id,
   };
   const jobs = jobRuns({
     ...startupOptions(page, folder, workspace),
+    tab: () => {
+      taken = true;
+      return page;
+    },
     harness: () => fakeHarness([]),
     changed: () => undefined,
     agentOf: (pick) => {

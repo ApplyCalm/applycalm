@@ -4,12 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { formsBeside, MOST_KEPT, waitsApart } from "../../src/main/kept-tabs.ts";
+import { MOST_KEPT } from "../../src/main/kept-tabs.ts";
 import { browser } from "./kept-tabs-browser.ts";
-
-/** One form of each application on each tab, but none of the first one's on the tab 9301. */
-const heldForms = (application: number, tabId = 0): ReadonlySet<string> =>
-  new Set(application === 1 && tabId === 9301 ? [] : [`${application} on ${tabId}`]);
 
 void test("the next application works in the same tab until a page waits for the person there", () => {
   const { tabs, waiting, turn, end } = browser(9100);
@@ -175,27 +171,6 @@ void test("there is room for a turn until every kept tab holds a page that waits
   }
 });
 
-void test("the agent's tabs are its own and those opened from it, and only their forms drop", () => {
-  const { tabs, waiting, popups, turn, end } = browser(9300);
-  const kept = { ...tabs, showsAgents: () => true };
-  try {
-    assert.deepEqual(tabs.agentTabs(), []);
-    waiting.add(1);
-    turn(1);
-    turn(2);
-    popups.set(9301, [9350]);
-    assert.deepEqual(tabs.agentTabs(), [9301, 9350]);
-    const apart = [9300, 9301, 9350].map((id) => waitsApart(kept, id));
-    assert.deepEqual(apart, [true, false, false]);
-    assert.equal(waitsApart(undefined, 9300), false);
-    assert.equal(formsBeside({ heldForms }, [1, 2]), undefined);
-    const dropped = ["2 on 9301", "1 on 9350", "2 on 9350"];
-    assert.deepEqual(formsBeside({ kept, heldForms }, [1, 2]), new Set(dropped));
-  } finally {
-    end();
-  }
-});
-
 void test("the pane shows an application its own tabs, and nothing where it has none", () => {
   const { tabs, waiting, shows, turn, end } = browser(9400);
   const shown = (application?: number) => tabs.onShow(application)?.page.id;
@@ -252,7 +227,7 @@ void test("a page the person opens takes no tab the agent or another application
     assert.deepEqual([opens(1), opens(2), opens()], [9600, 9601, 9602]);
     assert.equal(tabOwners.ownerOf(9601), 2, "so a form there is on its own line");
     assert.equal(tabOwners.turnOf(9601), undefined, "though no turn of it had the tab");
-    assert.equal(tabs.agents().page.id, 9600);
+    assert.equal(tabs.turnIn(9600), 1);
     for (let id = 3; tabs.all().length <= MOST_KEPT; id += 1) opens(id);
     // At the most the app keeps, it takes a tab no page needs, but never the agent's.
     assert.equal(opens(99), 9601);
@@ -281,7 +256,7 @@ void test("a turn that takes a tab of nobody has it at once", () => {
 
 void test("Hand back gives only the page the pane shows with its application open", () => {
   const { tabs, shows, turn, end } = browser(9800);
-  const given = (application: number, shown?: ReturnType<typeof tabs.agents>) =>
+  const given = (application: number, shown?: ReturnType<typeof tabs.take>) =>
     tabs.given(application, shown)?.id;
   try {
     tabs.persons(1);
@@ -391,11 +366,11 @@ void test("the tabs of a profile the person removed close, the agent's too", () 
     profiles.set(2, "work");
     turn(2);
     tabs.leave("work");
-    assert.deepEqual([closed, tabs.made(), tabs.agentTabs()], [[10_101], undefined, []]);
-    assert.equal(tabs.agents().page.id, 10_102);
+    assert.deepEqual([closed, tabs.turnsTabs(2)], [[10_101], []]);
+    assert.equal(turn(2), 10_102);
     assert.deepEqual(
       tabs.all().map(({ profile }) => profile),
-      ["1", "1"],
+      ["1", "work"],
     );
   } finally {
     end();

@@ -32,7 +32,7 @@ import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { lockedOut } from "./sign-in-file.ts";
 import type { ToolReading } from "./own-tools.ts";
 import { SecretUnreadable } from "./tool-secrets.ts";
-import type { HarnessFor } from "./typed-turns.ts";
+import type { HarnessFor, TurnOf } from "./typed-turns.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
 /**
@@ -51,6 +51,8 @@ const Calls = Schema.Array(FakeCallSchema);
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
+  /** The application whose turn it is. With none, it is of any that has no turns of its own. */
+  application: Schema.optionalKey(Schema.Number),
   asks: Schema.optionalKey(Schema.Array(FakeAskSchema)),
   unconfirmedProvider: Schema.optionalKey(Schema.String),
   unconfirmedService: Schema.optionalKey(Schema.String),
@@ -78,7 +80,10 @@ const FakeTurnSchema = Schema.Struct({
   ended: Schema.optionalKey(Schema.String),
 });
 export type FakeTurn = typeof FakeTurnSchema.Type;
-/** The calls every turn makes, or each turn in order, the last one again after that. */
+/**
+ * The calls every turn makes, or each turn in order, the last one again after that. The turns that
+ * name an application have an order of their own.
+ */
 const FakeScript = Schema.Union([
   Calls,
   Schema.Struct({ turns: Schema.NonEmptyArray(FakeTurnSchema) }),
@@ -393,6 +398,20 @@ function unlessUnreadable(make: () => Harness<unknown>): Harness<unknown> {
   }
 }
 
+/** Gives the next of `turns` for an application: of its own, or of those that name none. */
+function fakesInOrder(turns: readonly FakeTurn[]) {
+  const made = new Map<number | undefined, number>();
+  return (application: number | undefined): FakeTurn => {
+    const own = turns.find((turn) => turn.application === application)?.application;
+    const theirs = turns.filter((turn) => turn.application === own);
+    const at = made.get(own) ?? 0;
+    made.set(own, at + 1);
+    const turn = theirs[at] ?? theirs.at(-1);
+    if (turn === undefined) throw new Error("The file names no turn for this application.");
+    return turn;
+  };
+}
+
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
  * `told` and each call's reply to `heard`, otherwise the selected OpenCode or Codex installation. A missing
@@ -403,10 +422,9 @@ export function importHarness(
   env: Readonly<Record<string, string>>,
   callbacks: HarnessCallbacks = {},
 ): HarnessFor<ConfirmedProvider | undefined> {
-  let made = 0;
-  const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]], ownSetup = false) => {
-    const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
-    made += 1;
+  const nextOf = fakesInOrder(turns ?? []);
+  const nextFake = (application: number | undefined, ownSetup = false) => {
+    const turn = nextOf(application);
     const { calls, unconfirmedProvider: address, unconfirmedService: service, ...script } = turn;
     if (address !== undefined || service !== undefined) {
       const to = { name: null, address: address ?? null, ...(service ? { service } : {}) };
@@ -420,13 +438,13 @@ export function importHarness(
     confirmed: ConfirmedProvider | undefined,
     ownSetup: boolean,
     picked: PickedCodex | undefined,
-    tools: ToolReading | undefined,
+    { tools, application }: TurnOf = {},
   ): Harness<unknown> => {
     if (picked?.piModel) {
       const access = callbacks.pi?.(tools);
       const pi = piHarness(access?.setup, access?.keys ?? {}, picked.piModel, picked.effort);
       if (!turns) return pi;
-      const fake = nextFake(turns);
+      const fake = nextFake(application);
       return { runTurn: fake.runTurn, runSearch: pi.runSearch };
     }
     if (picked?.cliModel) {
@@ -435,13 +453,13 @@ export function importHarness(
       const setup = found && { ...found, ownSetup };
       const cli = cliHarness(() => setup, picked.cliModel, picked.effort);
       if (!cli || !provider) throw new Error("The saved model names no provider ApplyCalm runs.");
-      return cliRuns.counting(provider, turns ? nextFake(turns, ownSetup) : cli);
+      return cliRuns.counting(provider, turns ? nextFake(application, ownSetup) : cli);
     }
     if (picked?.openCode) {
       const { effort } = picked;
       const choice = { ...picked.openCode, ...(effort === undefined ? {} : { effort }) };
       return turns
-        ? nextFake(turns)
+        ? nextFake(application)
         : openCodeHarness(callbacks.openCode?.(tools), choice, callbacks.deletionFailed);
     }
     const choice = choiceOf(callbacks.codex?.(tools), picked);
@@ -449,11 +467,11 @@ export function importHarness(
     const own = choice?.env ?? env;
     const asks = ownSetup || (choice?.args?.length ?? 0) > 0;
     const make = () =>
-      turns === undefined ? codexOf(own, choice, confirmed, ownSetup) : nextFake(turns, asks);
+      turns === undefined ? codexOf(own, choice, confirmed, ownSetup) : nextFake(application, asks);
     // A home that no longer holds gets no check file, so its own check comes first.
     const checked = () => sessionChecked(make(), own, callbacks.sessions, choice?.home);
     return homeChecked(checked, choice?.home, callbacks.homeHolds);
   };
   return (confirmed, ownSetup = false, picked, of) =>
-    unlessUnreadable(() => harnessFor(confirmed, ownSetup, picked, of?.tools));
+    unlessUnreadable(() => harnessFor(confirmed, ownSetup, picked, of));
 }

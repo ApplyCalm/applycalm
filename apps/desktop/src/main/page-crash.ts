@@ -5,15 +5,15 @@ import { agentHas } from "./tab-driver.ts";
 import { endedByTools } from "./tools-end.ts";
 
 /**
- * The page of tab `tabId` crashed, so the turn whose agent works on it ends. The agent works on the
- * first tab alone. A turn goes on when the tab is the person's, or still shows another
- * application's page with none of its own cut off on its way.
+ * The page of tab `tabId` crashed, so the turn whose agent works on it ends, and no other one. An
+ * agent works on a first tab alone. A turn goes on when the tab is the person's, or still shows
+ * another application's page with none of its own cut off on its way.
  */
 export function pageCrashed(runs: Runs, tabId: number): void {
-  const tab = runs.options.tab();
-  if (tabId !== tab.id || !agentHas(tabId)) return;
-  const application = runs.readers.userOf(tabId);
-  if (application === undefined || !crashStops(tab, application)) return;
+  const reading = runs.readers.readingOn(tabId);
+  if (reading === undefined || !agentHas(tabId)) return;
+  const { application, page } = reading;
+  if (!crashStops(page, application)) return;
   const over = runs.latestRun.get(application)?.over;
   if (over !== undefined) endedByTools(runs, application, over, "tabCrashed");
 }

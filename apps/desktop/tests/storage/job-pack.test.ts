@@ -267,7 +267,7 @@ async function failedClose(
       targets: ownCodexOnly,
       agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     },
-    readerManager(unexpectedTab, () => undefined),
+    readerManager(() => undefined),
   );
   const { next } = nextTurnsOf(runs, oneAtATime());
   const runTurn: NextTurns["runTurn"] = (scope) => {

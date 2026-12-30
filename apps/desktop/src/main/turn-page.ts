@@ -7,13 +7,12 @@ import type { Made } from "./job-tools.ts";
 
 /** The page `made`'s turn of `application` works on, the same one until the turn ends. */
 export function pageOfTurn(
-  { kept, tab }: Pick<JobRunOptions, "kept" | "tab">,
+  { tab }: Pick<JobRunOptions, "tab">,
   application: number,
-  made: Pick<Made, "owner"> & Partial<Pick<Made, "page">>,
+  made: Pick<Made, "owner" | "page">,
 ) {
   // A turn that drives the tab took it as it began to.
-  if (made.page === undefined && made.owner === undefined) kept?.take(application);
-  return (made.page ??= tab());
+  return (made.page ??= made.owner?.page ?? tab(application));
 }
 
 /**

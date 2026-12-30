@@ -39,7 +39,7 @@ async function working(workspace: Workspace, folder: string, end: FakeEnd) {
         if (runs.steers.has(id)) takes.resolve();
       },
     },
-    readerManager(options.tab, options.changed),
+    readerManager(options.changed),
   );
   const { next } = nextTurnsOf(runs, oneAtATime());
   const turn = () =>

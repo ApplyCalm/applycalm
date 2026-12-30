@@ -5,6 +5,7 @@ import type { PageClosing } from "./job-page-close.ts";
 import type { JobRuns } from "./job-run.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import type { PersonReads } from "./page-point.ts";
+import type { Moved } from "./tab-driver.ts";
 
 /**
  * What the browser asks of the settings, the messages and the runs, which are served after it:
@@ -19,8 +20,11 @@ export const askedByBrowser = async (
   profiles: await startProfiles(asking, runs),
   noMoreBoxes: () => asking.text.t("browser.noMoreBoxes"),
   look: () => asking.settings.current().browserLook ?? "system",
-  personDrives: () => runs()?.personDrives() ?? true,
-  holdsPage: (application: number) => runs()?.holdsPage(application) ?? false,
+  personDrives: (tabId: number) => runs()?.personDrives(tabId) ?? true,
+  needs: {
+    holds: (application: number) => runs()?.holdsPage(application) ?? false,
+    works: (application: number) => runs()?.worksOn(application) ?? false,
+  },
   goesOn: (application: number) => {
     const { working = false, drives = false } = runs()?.activity(application) ?? {};
     return working || drives || runs()?.goingOn(application) === true;
@@ -29,7 +33,6 @@ export const askedByBrowser = async (
   betweenTurns: ((step) => runs()?.betweenTurns(step) ?? step()) satisfies OneAtATime["inTurn"],
   undoes: (application: number) => runs()?.archivedFrom.has(application) ?? false,
   personUses: (application: number) => runs()?.used(application),
-  keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
   keepsPage: ((tab, page) =>
     runs()?.keepsPage(tab, page) ?? null) satisfies PageClosing["keepsPage"],
   // The runs are served before the page can call.
@@ -44,5 +47,5 @@ export const askedByBrowser = async (
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
   personReads: ((application, page) =>
     runs()?.personReads(application, page) ?? Promise.resolve(undefined)) satisfies PersonReads,
-  personMoves: async (move?: "reload") => runs()?.takeControl(move).catch(takeFailed),
+  personMoves: async (move: Moved) => runs()?.takeControl(move).catch(takeFailed),
 });

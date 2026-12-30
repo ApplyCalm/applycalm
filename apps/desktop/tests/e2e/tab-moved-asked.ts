@@ -20,9 +20,9 @@ import {
   givePersonTab,
   type Runs,
   sentByPerson,
-  takeControl,
   watchFill,
 } from "../../src/main/job-tools.ts";
+import { takeControl } from "../../src/main/take-control.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
@@ -54,6 +54,7 @@ export async function dueOnTab(
   // The host opened the page here for this application, as its agent does.
   pageEmptied(page);
   handedTo(page, application);
+  tabOwners.bindPrimary(page.id, application);
   const count = { started: 0 };
   const made = () => {
     count.started += 1;
@@ -62,7 +63,7 @@ export async function dueOnTab(
   const { runs, readers } = runsOnTab(page, folder, made, wrap);
   const turns = nextTurnsOf(runs, oneAtATime());
   const done = async () => {
-    await (await readers.readerFor(application)).close();
+    await (await readers.readerFor(application, page, AbortSignal.abort())).close();
     tabOwners.forgetOwner(application);
     return { started: count.started, end: await lastEnd(workspace, application) };
   };
@@ -80,9 +81,9 @@ async function fillQueuedBefore(page: WebContents, folder: string) {
     const current = turns.stillCurrent(application);
     const fill = await fillingTurn(turns.next, application, LINK);
     // The person's answer is saved before its fill is queued, and they may move the tab meanwhile.
-    if (at === "asked") await takeControl(runs);
+    if (at === "asked") await takeControl(runs, { tab: page.id });
     const queued = turns.retry(current).runTurn(fill);
-    if (at === "queued") await takeControl(runs);
+    if (at === "queued") await takeControl(runs, { tab: page.id });
     await queued;
     const ran = { ...(await due.done()), control: runs.control.get(application)?.owner };
     assert.deepEqual(ran, { started: 0, end: "tookControl", control: "person" }, at);
@@ -95,7 +96,7 @@ async function fillQueuedBefore(page: WebContents, folder: string) {
  */
 async function usesHeldTab(page: WebContents, folder: string) {
   for (const [name, use] of [
-    ["bar", (runs: Runs) => takeControl(runs)],
+    ["bar", (runs: Runs) => takeControl(runs, { tab: page.id })],
     ["send", (runs: Runs, application: number) => sentByPerson(runs, application)],
   ] as const) {
     const due = await dueOnTab(page, join(folder, name), () => fakeHarness([]));
@@ -137,7 +138,7 @@ async function cancelledLeavesOthers(page: WebContents, folder: string) {
         ? await fillingTurn(turns.next, application, LINK)
         : { application, link: LINK, turn: jobTurnOf(turns.next, application, LINK) },
     );
-    if (cancels === "move") await takeControl(runs);
+    if (cancels === "move") await takeControl(runs, { tab: page.id });
     else sentByPerson(runs, application);
     await queued;
     const left = {

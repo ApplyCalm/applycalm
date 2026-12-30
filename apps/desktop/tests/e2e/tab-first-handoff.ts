@@ -65,7 +65,7 @@ export async function firstTurnHandsOver(
     assert.equal(runs.control.get(application)?.owner, "agent");
     const last = heard.at(-1);
     assert.ok(last && outcomeOf(last).includes("Sign in"));
-    await (await readers.readerFor(application)).close();
+    await (await readers.readerFor(application, page, AbortSignal.abort())).close();
     tabOwners.forgetOwner(application);
   } finally {
     await board.close();

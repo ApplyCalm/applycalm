@@ -1,0 +1,73 @@
+// The tabs each turn at work keeps, whoever else starts or works meanwhile (ARCHITECTURE §4.1).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { MOST_KEPT } from "../../src/main/kept-tabs.ts";
+import { browser } from "./kept-tabs-browser.ts";
+
+void test("a turn's tabs are the first one it took and those opened from it, until another takes them", () => {
+  const { tabs, waiting, popups, turn, end } = browser(9300);
+  const turnsIn = (...ids: number[]) => ids.map((id) => tabs.turnIn(id));
+  try {
+    assert.deepEqual(tabs.turnsTabs(1), []);
+    waiting.add(1);
+    turn(1);
+    turn(2);
+    popups.set(9301, [9350]);
+    assert.deepEqual([tabs.turnsTabs(1), tabs.turnsTabs(2)], [[9300], [9301, 9350]]);
+    assert.deepEqual(turnsIn(9300, 9301, 9350, 9399), [1, 2, 2, undefined]);
+    // The tabs of nobody's page that the person opened are no turn's.
+    const { id } = tabs.persons(undefined).page;
+    assert.equal(tabs.turnIn(id), undefined);
+    // Before the next turn binds the tab, it is that turn's already.
+    assert.equal(tabs.take(3).page.id, 9301);
+    assert.equal(tabOwners.ownerOf(9301), 2);
+    assert.deepEqual([tabs.turnsTabs(2), tabs.turnsTabs(3)], [[], [9301, 9350]]);
+    assert.deepEqual(turnsIn(9301, 9350), [3, 3]);
+  } finally {
+    end();
+  }
+});
+
+void test("each turn at work keeps the tabs it took, and no other turn or page of the person's gets them", () => {
+  const { tabs, waiting, working, turn, end } = browser(11_000);
+  try {
+    working.add(1);
+    assert.equal(turn(1), 11_000);
+    working.add(2);
+    assert.equal(turn(2), 11_001, "though no form waits in the first one's tab");
+    assert.deepEqual([tabs.turnsTabs(1), tabs.turnsTabs(2)], [[11_000], [11_001]]);
+    assert.deepEqual([turn(1), turn(2)], [11_000, 11_001], "each goes on in its own");
+    for (let id = 3; tabs.all().length <= MOST_KEPT; id += 1) {
+      working.add(id);
+      turn(id);
+    }
+    // Past the most the app keeps, one more set is better than a turn's page lost.
+    working.add(98);
+    assert.equal(turn(98), 11_006);
+    assert.equal(tabs.persons(99).page.id, 11_007);
+    waiting.add(99);
+    // Such a page waits for nobody, so the line has room as before.
+    assert.equal(tabs.room(97), true);
+    assert.equal(tabs.waiting(undefined), 1);
+    working.delete(1);
+    assert.equal(turn(97), 11_000, "once its turn is over, the next one has it");
+  } finally {
+    end();
+  }
+});
+
+void test("the tabs a turn took are no other's before it has bound them", () => {
+  const { tabs, working, turn, end } = browser(11_100);
+  try {
+    turn(1);
+    working.add(2);
+    assert.equal(tabs.take(2).page.id, 11_100);
+    // Hand back of a third takes its tabs before the second one's tools open the page.
+    working.add(3);
+    assert.equal(tabs.take(3).page.id, 11_101);
+    assert.equal(tabs.take(2).page.id, 11_100, "and the second still has its own");
+  } finally {
+    end();
+  }
+});

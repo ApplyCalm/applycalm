@@ -54,7 +54,8 @@ function givesLater(page: WebContents, application: number): void {
 }
 
 /** Makes `page` the application's to read if it still shows what the person gave back before. */
-function gaveEarlier(page: WebContents, application: number): void {
+function gaveEarlier(page: WebContents | undefined, application: number): void {
+  if (page === undefined) return;
   if (givenLater.get(page) === application) handedTo(page, application);
   givenLater.delete(page);
 }
@@ -67,7 +68,7 @@ function givesNow(page: WebContents, application: number): void {
 
 /** The page the person gives back now, which with one tab for all is its page. */
 const givenNow = ({ options: { kept, tab } }: Runs, application: number) =>
-  kept === undefined ? tab() : kept.given(application);
+  kept === undefined ? tab(application) : kept.given(application);
 
 // Every form still held is dropped at once (ARCHITECTURE §4.4). The other applications' forms wait
 // in tabs of their own.
@@ -157,7 +158,7 @@ export async function handedBackTurns(
   };
   let queuedFill = false;
   try {
-    if (gaveBack) gaveEarlier(runs.options.tab(), application);
+    if (gaveBack) gaveEarlier(driven.page, application);
     else if (given !== undefined) givesNow(given, application);
     dropsForms(runs, application);
     const request = await ready();

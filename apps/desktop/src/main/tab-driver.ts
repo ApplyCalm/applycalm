@@ -38,8 +38,14 @@ export function endedByCrash(runs: Parameters<typeof agentTakes>[0], application
   return drives && turn !== undefined && runs.stoppedBy.get(turn) === "tabCrashed";
 }
 
-/** Take control names its fill, and Reload itself. Any other move from the browser bar names none. */
-export type Moved = typeof FillTurnSchema.Type | "reload";
+/** A move of the first tab `tab` from the browser bar, where Reload names itself. */
+interface BarMove {
+  readonly tab: number;
+  readonly named?: "reload" | undefined;
+}
+
+/** Take control names its fill, and the browser bar the tab it moves. */
+export type Moved = typeof FillTurnSchema.Type | BarMove;
 
 /**
  * Whether `move`, the person's, takes the turn of `application` from its agent, whose tab `owner`
@@ -50,10 +56,10 @@ export function takesTurn(
   runs: Pick<Runs, "working" | "stoppedBy" | "driven" | "control">,
   application: number,
   owner: Pick<TabOwner, "isPersons">,
-  move?: Moved,
+  move: Moved,
 ): boolean {
   if (!endedByCrash(runs, application)) return !owner.isPersons();
-  if (move === "reload") return false;
+  if ("tab" in move && move.named === "reload") return false;
   return !owner.isPersons() || runs.control.get(application)?.owner === "agent";
 }
 

@@ -29,10 +29,8 @@ async function closedWithHeldForm(page: WebContents, folder: string) {
   const workspace = openWorkspace(folder);
   const { application, held } = await lineOf(workspace);
   const fiber = Effect.runFork(Effect.never);
-  const readers = readerManager(
-    () => page,
-    () => undefined,
-  );
+  const ended = new AbortController().signal;
+  const readers = readerManager(() => undefined);
   const runs = {
     working: new Map<number, Turn>([[application, fiber]]),
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
@@ -42,10 +40,10 @@ async function closedWithHeldForm(page: WebContents, folder: string) {
   };
   runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
   const check = heldOn(page, application, held.watch);
-  await readers.readerFor(application);
+  await readers.readerFor(application, page, ended);
   // Another application's turn, whose harness has not started yet, has the tab now.
   const other = await workspace(newJob());
-  await readers.readerFor(other);
+  await readers.readerFor(other, page, ended);
   await assert.rejects(settleClosed(runs, oneAtATime(), application), /Failed to close tools/);
   check(other);
   // Its harness then fails before its agent has the task. The tab stays the other's, as the
@@ -53,7 +51,7 @@ async function closedWithHeldForm(page: WebContents, folder: string) {
   readers.giveBack(other);
   assert.equal(tabOwners.ownerOf(page.id), other);
   assert.equal(readers.currentApplication(), other);
-  await (await readers.readerFor(other)).close();
+  await (await readers.readerFor(other, page, ended)).close();
   tabOwners.forgetOwner(other);
 }
 
@@ -89,10 +87,7 @@ async function closedAfterSent(page: WebContents, folder: string) {
     stoppedBy: new WeakMap<Turn, StoppedBy>(),
     ends: turnEnds(),
     options: { heldForms: held.formsOf },
-    readers: readerManager(
-      () => page,
-      () => undefined,
-    ),
+    readers: readerManager(() => undefined),
   };
   runs.ends.keep(fiber, { over: new AbortController(), tools: await failingServer() });
   await assert.rejects(settleClosed(runs, oneAtATime(), application), /Failed to close tools/);
