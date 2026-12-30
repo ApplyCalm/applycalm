@@ -38,6 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-31 Updated js-yaml from 4.3.2 to 4.3.3 in the lockfile. The dependency audit reported GHSA-2xrw-5p2q-h55j before the update and passed afterwards.
 - 2026-12-31 After a switch to an older build and back, a new question keeps its own number and filling waits for each answer. Two replies to one question used to count as replies to two questions.
 - 2026-12-31 The question card remembers whether the person pressed Send answer or Leave blank when they come back during a save. It shows the time of a blank decision and any later answer from an older build. Leave blank sits below Send answer on the phone, with 12 points between them.
 - 2026-12-31 Next 1289. Offer Leave blank on optional demographic questions when no saved answer fits. A test with a paired iPhone simulator and the English and Arabic desktop tests left the field and the answers file empty. Choosing the employer’s refusal filled the field.
@@ -67,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The second council round on the agent's reminders found one race: the planned days were read before the move to Applied began, so a press between the two kept the old day. Both are one step now, and a screen reader hears each change of the days.
 - 2026-12-30 The first council round on the agent's reminders is answered. The person can take their usual day and the planned one in turn, only while the application is at work, and the lines hold when reminders are off, once the form was sent and once the employer is followed.
 - 2026-12-30 The agent can plan what comes after an application, as the owner asked. When the employer says when it answers, the follow-up reminder comes on that day, and the application shows it with a button that goes back to the person's usual day. The agent can also offer to follow the employer's job list, and only the person's press follows it.
-- 2026-12-30 The second council round on open forms by memory found that a close of spare tabs could lead to another and take a filled form's tabs off the list. It can't now, tabs stay for the whole minute of an Undo, and no form on its way is closed for another browser profile.
