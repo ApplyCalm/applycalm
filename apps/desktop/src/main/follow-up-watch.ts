@@ -1,5 +1,6 @@
 // Tells of each follow-up reminder the morning it comes due (ROADMAP, Phase 5): one timer waits for
 // the next day, and what came due while the app was closed is told of once, together, at the start.
+import { plannedFollowUp } from "@applycalm/core/agent-plans";
 import { type FollowUp, listFollowUps, takeDue, tellAgain } from "@applycalm/core/follow-ups";
 import { Clock, Effect } from "effect";
 import { dayAfter, dueAt, isDue } from "../shared/follow-ups.ts";
@@ -12,11 +13,16 @@ export const LONGEST_WAIT_MS = 2 ** 31 - 1;
 // How long after a failed look it runs once more.
 const AGAIN_MS = 5000;
 
-/** The day the reminder of an application sent now falls on, or undefined when they are off. */
-export const firstReminder = (settings: Settings) =>
-  Effect.map(Clock.currentTimeMillis, (now) => {
-    const days = followUpDaysOf(settings);
-    return days === 0 ? undefined : dayAfter(new Date(now), days);
+/**
+ * The day the reminder of `application`, sent now, falls on, or undefined when they are off. The
+ * days an agent planned for it take the place of those in Settings.
+ */
+export const firstReminder = (settings: Settings, application: number) =>
+  Effect.gen(function* () {
+    const usual = followUpDaysOf(settings);
+    if (usual === 0) return undefined;
+    const days = (yield* plannedFollowUp(application)) ?? usual;
+    return dayAfter(new Date(yield* Clock.currentTimeMillis), days);
   });
 
 export interface FollowUpWatchOptions {

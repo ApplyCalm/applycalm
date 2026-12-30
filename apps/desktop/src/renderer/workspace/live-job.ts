@@ -52,7 +52,7 @@ import {
   withClosed,
   workOnIn,
 } from "./live-portal.ts";
-import { isSent, isWord, sentLine } from "./live-sent.ts";
+import { isSent, isWord, planLine, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import {
   answeredCard,
@@ -165,6 +165,9 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
     return event.files.map((file) => ({ kind: "missingFile", at, file }));
   if (isSent(event)) return [sentLine(event, view)];
   if (event.kind === "toolProblem") return [{ ...event, at }];
+  if (event.kind === "followUpPlan") return [planLine(event, view)];
+  if (event.kind === "followTip")
+    return [{ kind: "followTip", at, application: view.application.id }];
   if (event.kind === "download") {
     const { file, kept, why } = event;
     return [

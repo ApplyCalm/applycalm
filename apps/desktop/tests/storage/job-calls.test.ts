@@ -247,10 +247,12 @@ void test("a site card keeps whether the job's page or a link the agent read led
   }
 });
 
-// noteProblem keeps the problem itself, so the detailed view has no second row for it.
-void test("the open page shows a problem the agent tells of at once, and the run keeps no call for it", async () => {
-  const { application, run, kept, changed, calls } = await setup();
-  await toolCalls(kept, { application, run, cwd: "" })("ac_problem_report", true);
-  assert.deepEqual(changed, [application]);
-  assert.deepEqual(await calls(), []);
+// The tools keep a line of their own, so the detailed view has no second row for it.
+void test("the open page shows a problem the agent tells of and what it schedules at once, and the run keeps no call for it", async () => {
+  for (const tool of ["ac_problem_report", "ac_schedule_task"]) {
+    const { application, run, kept, changed, calls } = await setup();
+    await toolCalls(kept, { application, run, cwd: "" })(tool, true);
+    assert.deepEqual(changed, [application], tool);
+    assert.deepEqual(await calls(), [], tool);
+  }
 });

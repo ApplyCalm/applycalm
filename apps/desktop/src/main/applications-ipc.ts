@@ -1,6 +1,7 @@
 // IPC handlers for the Applications page: listing, search, and thread state (rule 26).
 import { type BrowserWindow, clipboard } from "electron";
 import { Schema } from "effect";
+import { dropFollowUpPlan } from "@applycalm/core/agent-plans";
 import { setFollowUp } from "@applycalm/core/follow-ups";
 import { setSettled } from "@applycalm/core/settle";
 import {
@@ -63,8 +64,10 @@ export function serveApplications(
     rested(Number(application));
   });
   handle(window, FOLLOW_UP_CHANNELS.set, FollowUpInputSchema, async ({ application, day }) => {
-    await workspace(setFollowUp(Number(application), day));
-    changed(Number(application));
+    const id = Number(application);
+    if (day === "usual") await workspace(dropFollowUpPlan(id));
+    else await workspace(setFollowUp(id, day));
+    changed(id);
   });
   handle(window, CHANNELS.renameApplication, RenameInputSchema, async ({ application, name }) => {
     await workspace(renameApplication(Number(application), name));

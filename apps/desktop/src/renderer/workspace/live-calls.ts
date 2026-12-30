@@ -40,7 +40,13 @@ function withCall(
 }
 
 /** What can come between a step and its call: the agent's words, and what it did beside the page. */
-const BETWEEN: ReadonlySet<FeedEvent["kind"]> = new Set(["agent", "lookedAt", "toolProblem"]);
+const BETWEEN: ReadonlySet<FeedEvent["kind"]> = new Set([
+  "agent",
+  "lookedAt",
+  "toolProblem",
+  "followUpPlan",
+  "followTip",
+]);
 
 /** Every row of a run's detailed view, each field on its own, with `stepOf` for the other steps. */
 export const detailedRows = (
