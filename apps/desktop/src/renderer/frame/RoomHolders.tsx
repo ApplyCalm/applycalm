@@ -38,11 +38,11 @@ export function RoomHolders({ className = "", scrolls = false, onPick }: RoomHol
     if (all && opened.current) list.current?.querySelectorAll("a")[FEW]?.focus();
     opened.current = false;
   }, [all, list]);
-  if (holders.length === 0) return null;
   // One name more takes no more place than the button would.
   const long = holders.length > FEW + 1;
   // A list that got short and long again begins with a few.
   if (all && !long) setAll(false);
+  if (holders.length === 0) return null;
   const change = () => {
     opened.current = !all;
     setAll(!all);

@@ -59,7 +59,10 @@ export interface TabSets<T extends Tabs> {
   readonly looked: (tabs: T) => boolean;
   /** Whether Undo can still bring back the application that left `tabs`, with what was typed there. */
   readonly undoing: (tabs: T) => boolean;
-  /** Whether a phone holds a page of `tabs`, or a form is on its way from one. */
+  /**
+   * Whether `tabs` stay though they wait for nobody: a phone holds a page there, a form is on its
+   * way from one, or the minute of the Undo of the application that left them runs.
+   */
   readonly held: (tabs: T) => boolean;
   /** Hears that `application` has `tabs` from now on, whose pages of another one close. */
   readonly given: (tabs: T, application: number | undefined) => void;
@@ -223,7 +226,10 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
   // What Undo can bring back goes only where nothing else can.
   const spares = (from: readonly T[]) => from.find((one) => !sets.undoing(one)) ?? from[0];
   const drop = (one: T) => {
-    tabs.splice(tabs.indexOf(one), 1);
+    const at = tabs.indexOf(one);
+    // A close can lead to another tidy, as a phone lets its page go, which closed this one already.
+    if (at === -1) return;
+    tabs.splice(at, 1);
     taken.leaves(one);
     sets.close(one);
   };
@@ -249,7 +255,7 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
       }),
     /** Makes a set for `application`, in the place of one that is `spent` once there are enough. */
     add: (application: number | undefined, mayDrop: (one: T) => boolean = () => true) => {
-      const goes = (one: T) => mayDrop(one) && spent(one) && sets.alone(one);
+      const goes = (one: T) => mayDrop(one) && spent(one) && sets.alone(one) && !sets.held(one);
       const spare = full(application) ? idle(application).filter(goes) : [];
       const old = spares([...spare.filter((one) => one !== taken.latest()), ...spare]);
       if (old !== undefined) drop(old);
@@ -276,7 +282,9 @@ function choice<T extends Tabs>(
   { tabs, taken, holdsForm, free, full, spares }: ReturnType<typeof shelf<T>>,
   { fits, of }: ReturnType<typeof tabsOf<T>>,
 ) {
-  const mayHave = (one: T, application: number) => free(one) && !taken.inUse(one, application);
+  // A page on its way out would drop the form it sends, so a turn makes a set of its own instead.
+  const mayHave = (one: T, application: number) =>
+    free(one) && !taken.inUse(one, application) && !sets.held(one);
   const fitting = (from: readonly T[], application: number) =>
     spares(from.filter((one) => mayHave(one, application) && fits(one, application)));
   /**

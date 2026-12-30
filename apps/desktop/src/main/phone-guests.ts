@@ -28,7 +28,7 @@ const CALLS_AT_ONCE = 8;
 
 /** More of a title and an address than a phone shows. A page can make either of any length. */
 const TITLE_LONGEST = 500;
-const ADDRESS_LONGEST = 8000;
+const ADDRESS_LONGEST = 2000;
 
 /** A tab as a phone hears of it, so all of them fit one message, however many are open. */
 const shortened = (tab: BrowserState["tabs"][number]): typeof tab => ({

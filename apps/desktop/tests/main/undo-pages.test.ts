@@ -10,7 +10,7 @@ import {
 } from "@applycalm/browser-engine/child-tabs";
 import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { closeLeft, undoing, UNDO_MS, undoPages } from "../../src/main/undo-pages.ts";
+import { closeLeft, leftNow, undoing, UNDO_MS, undoPages } from "../../src/main/undo-pages.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const [FIRST, OPENED, PLUS, WINDOW] = [8951, 8952, 8953, 8954];
@@ -176,10 +176,13 @@ void test("another application that takes the tabs and leaves them has a minute 
 
 void test("tabs that wait for nobody are looked at as an application leaves and as its minute ends", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { tidied } = browser();
+  const { tab, tidied } = browser();
+  assert.equal(leftNow(tab), false);
   tabOwners.leaveOwner(1);
   assert.equal(tidied.times, 1);
+  assert.equal(leftNow(tab), true, "Undo is offered, also of a page nobody typed in");
   t.mock.timers.tick(UNDO_MS);
+  assert.equal(leftNow(tab), false);
   assert.equal(tidied.times, 2);
 });
 
