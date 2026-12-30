@@ -26,20 +26,26 @@ interface Start {
   readonly language?: "en" | "ar";
   readonly appearance?: "light" | "dark";
   readonly ownSetup?: boolean;
+  /** Claude Code asks, with its own setup on, in place of Codex. */
+  readonly claude?: true;
   /** The launch arguments the person typed for Codex. */
   readonly args?: string;
   /** The main process the app starts with, in place of its own. */
   readonly main?: string;
 }
 
+const CLAUDE = { ownSetupTools: ["claude"], cliModel: "claude/opus" } as const;
+
 /** The app with `asks` made on the turn after the site, and the site confirmed. */
 export async function askedApp(name: string, asks: readonly FakeAsk[], start: Start = {}) {
-  const { language = "en", appearance = "light", ownSetup = true, args, main } = start;
+  const { language = "en", appearance = "light", args, main, claude } = start;
+  const { ownSetup = claude === undefined } = start;
   const userData = freshFolder(name);
   const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, { ...FIT_TURN, asks }];
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
   const typed = args === undefined ? {} : { tools: { codex: { args } } };
-  const options = { language, appearance, ownSetup, ...typed };
+  const theirs = claude ? CLAUDE : {};
+  const options = { language, appearance, ownSetup, ...typed, ...theirs };
   const app = await startApp(userData, options, main === undefined ? {} : { main });
   const say = messagesOf(language);
   try {

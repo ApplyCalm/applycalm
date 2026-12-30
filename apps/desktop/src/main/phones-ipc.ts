@@ -13,6 +13,7 @@ import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
 import { phoneCalls, RENAME_PHONE } from "./phone-calls.ts";
 import { PhoneLive } from "./phone-live.ts";
+import { anyOwnSetup } from "./run-settings.ts";
 
 interface PhonesOptions extends Pick<
   PhoneAccessOptions,
@@ -34,7 +35,7 @@ const liveOf = ({ browser, runs, settings }: PhonesOptions) =>
     ...browser.liveTabs,
     activity: runs.tabActivity,
     takeControl: runs.takeControl,
-    ownSetup: () => settings.current().ownSetup === true || runs.ownSetupWorks(),
+    ownSetup: () => anyOwnSetup(settings.current()) || runs.ownSetupWorks(),
     watchTab,
   });
 

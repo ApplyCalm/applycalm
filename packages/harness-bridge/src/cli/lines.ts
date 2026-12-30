@@ -15,6 +15,12 @@ export interface CliCommand {
   readonly input?: string;
   /** What the tool reads for words sent into its turn, for one that takes them. */
   readonly steer?: (id: string, words: string) => string;
+  /** What answers the tool's own requests by `write`, for one that asks the person before it acts. */
+  readonly asks?: (write: (line: string) => void) => {
+    /** Whether `line` was such a request, and no news of the turn. */
+    readonly hear: (line: string) => boolean;
+    readonly end: () => void;
+  };
 }
 
 /** What one line of a tool's output means for the turn. */
@@ -32,24 +38,27 @@ export type Heard =
 
 const STOP_MS = 2000;
 
-// A tool that takes words while it works reads them from its input, which stays open for them.
+/** Ends the wait for the output of `child`, which a program it started can hold open for long. */
+function outputEnds({ stdout }: ChildProcessWithoutNullStreams) {
+  if (stdout.destroyed) return;
+  const wait = setTimeout(() => stdout.destroy(), STOP_MS);
+  stdout.once("close", () => clearTimeout(wait));
+}
+
+// A tool reads words sent into its turn, and answers to what it asks, from its input, which stays
+// open for them.
 function launch(command: CliCommand, told: ToldPrograms | undefined) {
   const child = spawnTold({ ...command, windowsHide: true }, told);
   child.stderr.resume();
   child.once("error", () => child.stdout.destroy());
-  // A tool can answer and exit with its input unread, and its answer still counts. The wait for it
-  // ends with its output, which a program it started can hold open long after the tool's exit.
-  child.stdin.on("error", () => {
-    if (child.stdout.destroyed) return;
-    const wait = setTimeout(() => child.stdout.destroy(), STOP_MS);
-    child.stdout.once("close", () => clearTimeout(wait));
-  });
+  // A tool can answer and exit with its input unread, and its answer still counts.
+  child.stdin.on("error", () => outputEnds(child));
   // A tool can exit while a program it started still holds its pipes.
   const exited = new Promise<void>((done) => {
     child.once("exit", () => done());
     child.once("error", () => done());
   });
-  if (command.steer) child.stdin.write(command.input ?? "");
+  if (command.steer || command.asks) child.stdin.write(command.input ?? "");
   else child.stdin.end(command.input ?? "");
   return {
     child,
@@ -165,6 +174,15 @@ export const runLines = (
   withTool(provider, command, async (child, stopped) => {
     const hear = listener(turn);
     const steers = steersInto(child, command, turn);
+    const asks = command.asks?.((line) => child.stdin.write(line));
+    // No card outlives a stop, which can take the tool a moment.
+    stopped.addEventListener("abort", () => asks?.end(), { once: true });
+    // Nor its program. With the person's own setup, one it started can go on after it.
+    child.once("exit", () => {
+      if (asks === undefined) return;
+      asks.end();
+      outputEnds(child);
+    });
     let started = false;
     const fail = (step: string, limit?: Limit) => {
       // A tool past its lockdown gets no time to wind down.
@@ -191,15 +209,20 @@ export const runLines = (
       return end;
     };
     const ended = async () => {
-      for await (const line of linesOf(child))
+      for await (const line of linesOf(child)) {
+        if (!stopped.aborted && asks?.hear(line)) continue;
         for (const heard of read(line)) {
           if (stopped.aborted) break;
           const end = await heed(heard);
           if (end !== undefined) return end;
         }
+      }
       throw new CliFailure({ provider, step: "closed" });
     };
-    return ended().finally(steers.end);
+    return ended().finally(() => {
+      steers.end();
+      asks?.end();
+    });
   }).pipe(
     Effect.flatMap((end) =>
       typeof end === "string" ? Effect.succeed(end) : Effect.die(end.error),

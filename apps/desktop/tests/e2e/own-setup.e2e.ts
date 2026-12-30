@@ -3,11 +3,13 @@
 // first turn stays locked, so the badge shows from the turn after the site (Question 72), and a run
 // with no site to confirm stays locked to its end (Question 104).
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, openSettings, shown, startApp, watchFront } from "./app.ts";
-import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
+import { attachmentShot, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, JOB, runsShown, send, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -17,29 +19,53 @@ after(async () => {
   await forms.close();
 });
 
+/** The switches with a warning open, for a look by eye. */
+const PICTURES = fileURLToPath(new URL("../../dist/e2e/own-setup", import.meta.url));
+mkdirSync(PICTURES, { recursive: true });
+
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const TURNS = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN];
 
-for (const language of ["en", "ar"] as const) {
-  void test(`in ${language}, enabling own setup requires confirmation and badges runs started that way after the first turn`, async () => {
+const CLAUDE = { cliModel: "claude/opus" } as const;
+const EACH = [
+  { language: "en", tool: "Codex", saved: { ownSetup: true }, with: {} },
+  { language: "ar", tool: "Codex", saved: { ownSetup: true }, with: {} },
+  { language: "en", tool: "Claude Code", saved: { ownSetupTools: ["claude"] }, with: CLAUDE },
+  { language: "ar", tool: "Claude Code", saved: { ownSetupTools: ["claude"] }, with: CLAUDE },
+] as const;
+for (const { language, tool, saved, with: picked } of EACH) {
+  void test(`in ${language}, enabling own setup of ${tool} requires confirmation and badges runs started that way after the first turn`, async () => {
     const say = messagesOf(language);
-    const running = await appWith(`own-setup-${language}`, language, TURNS);
+    const userData = freshFolder(`own-setup-${language}`);
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: TURNS })}\n`);
+    const running = await startApp(userData, { language, appearance: "light", ...picked });
     try {
       const { page } = running;
       await importCvs(page);
       await openSettings(page, "advanced");
-      const advanced = page.locator('[data-part="advanced-settings"]');
+      const section = page.locator('[data-part="advanced-settings"]');
+      const advanced = section.getByRole("group", { name: tool, exact: true });
       await shown(advanced);
 
-      await advanced.getByRole("button", { name: say("settings.advanced.turnOn") }).click();
+      await advanced
+        .getByRole("button", { name: say("settings.advanced.turnOn", { name: tool }) })
+        .click();
       const warning = page.locator('[data-part="own-setup-warning"]');
       await shown(warning);
-      await warning.getByRole("button", { name: say("settings.advanced.confirm") }).click();
+      const shot = `${language}-${"ownSetup" in saved ? "codex" : "claude"}.png`;
+      await attachmentShot(page, join(PICTURES, shot));
+      await warning
+        .getByRole("button", { name: say("settings.advanced.confirm", { name: tool }) })
+        .click();
       await shown(advanced.getByRole("button", { name: say("settings.advanced.turnOff") }));
 
       const loaded = await page.evaluate(() => window.applycalm.getSettings());
-      assert.equal(loaded.settings.ownSetup, true);
+      const { ownSetup, ownSetupTools } = loaded.settings;
+      assert.deepEqual(
+        { ...(ownSetup && { ownSetup }), ...(ownSetupTools && { ownSetupTools }) },
+        saved,
+      );
 
       await page.evaluate(() => {
         location.hash = "#workspace";

@@ -254,7 +254,8 @@ export function fakeHarness(
         const connection = await connect(turn.server);
         const person = end.ownSetup ? turn.asks : undefined;
         const asks = byTime(end.asks);
-        await makeAsks(asks.first, person, signal, { heard, cued: end.cued });
+        const around = { cwd: turn.cwd, heard, cued: end.cued };
+        await makeAsks(asks.first, person, signal, around);
         let tree = "";
         // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
         // Calls sent together are each heard as their answer comes.
@@ -268,7 +269,7 @@ export function fakeHarness(
           if (call.when !== undefined) await end.cued?.(call.when, signal);
           await Promise.all([call, call.alongside ?? []].flat().map(send));
         }
-        await makeAsks(asks.last, person, signal, { heard, cued: end.cued });
+        await makeAsks(asks.last, person, signal, around);
       }),
     runSearch: (turn) =>
       scripted(turn, async () => {

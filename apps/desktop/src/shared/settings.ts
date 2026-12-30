@@ -263,6 +263,9 @@ const ListeningSchema = Schema.Struct({
   port: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65_535 }))),
 });
 
+/** The tools beside Codex that can run with the person's own setup, each by a yes of its own. */
+const OwnSetupToolsSchema = Schema.Array(Schema.Literals(["claude"])).check(Schema.isMaxLength(1));
+
 export const SettingsSchema = Schema.Struct({
   ...pickerProviders,
   /** One entry for each provider whose models the person hid or ordered in the agent menu. */
@@ -308,6 +311,8 @@ export const SettingsSchema = Schema.Struct({
   toldItStays: Schema.optionalKey(Schema.Boolean),
   /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */
   ownSetup: Schema.optionalKey(Schema.Boolean),
+  /** The other tools the person opted out for, each by a yes of its own. */
+  ownSetupTools: Schema.optionalKey(OwnSetupToolsSchema),
   /** Optional custom path to the Codex CLI executable. Empty/omitted uses `codex` on PATH. */
   codexPath: Schema.optionalKey(SafeSingleLine(1024)),
   /** Optional model override for Codex runs. Empty/omitted uses Codex's own config or default. */
@@ -374,6 +379,8 @@ export const SettingsChangeSchema = Schema.Struct({
   activity: Schema.optionalKey(ActivityViewSchema),
   browserLook: Schema.optionalKey(LookSchema),
   ownSetup: Schema.optionalKey(Schema.Boolean),
+  /** The whole list. Empty for none. */
+  ownSetupTools: Schema.optionalKey(OwnSetupToolsSchema),
   codexPath: Schema.optionalKey(SafeSingleLine(1024)),
   codexModel: Schema.optionalKey(SafeSingleLine(200)),
   codexEffort: Schema.optionalKey(SafeSingleLine(40)),

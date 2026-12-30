@@ -12,7 +12,8 @@ import { applicationName } from "./looked-words.ts";
 export function approvalTitle(t: TFunction, ask: HarnessAsk, locale: Locale): string {
   if (ask.kind === "files") return t("approval.files");
   if (ask.kind === "permissions") return t("approval.permissions");
-  if (ask.kind === "server") return t("approval.server");
+  if (ask.kind === "server")
+    return ask.builtIn ? t("approval.builtIn", { name: ask.server }) : t("approval.server");
   if (ask.kind === "questions") return t("approval.questions");
   if (ask.kind === "application") return t("approval.application");
   if (ask.kind === "steps")

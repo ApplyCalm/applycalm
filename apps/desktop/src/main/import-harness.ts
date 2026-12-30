@@ -431,10 +431,11 @@ export function importHarness(
     }
     if (picked?.cliModel) {
       const provider = cliOf(picked.cliModel);
-      const setup = provider && callbacks.cli?.(provider, tools);
+      const found = provider && callbacks.cli?.(provider, tools);
+      const setup = found && { ...found, ownSetup };
       const cli = cliHarness(() => setup, picked.cliModel, picked.effort);
       if (!cli || !provider) throw new Error("The saved model names no provider ApplyCalm runs.");
-      return cliRuns.counting(provider, turns ? nextFake(turns) : cli);
+      return cliRuns.counting(provider, turns ? nextFake(turns, ownSetup) : cli);
     }
     if (picked?.openCode) {
       const { effort } = picked;

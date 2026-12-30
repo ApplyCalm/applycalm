@@ -13,6 +13,8 @@ export interface CliSetup {
   readonly env: Readonly<Record<string, string>>;
   /** What the person typed for this tool, which wins over the lockdown (ARCHITECTURE §3.3). */
   readonly typed?: Typed;
+  /** The turn runs with the person's own tools, servers and settings, and asks them before it acts. */
+  readonly ownSetup?: boolean;
 }
 
 export type CliModel = ListedModel;

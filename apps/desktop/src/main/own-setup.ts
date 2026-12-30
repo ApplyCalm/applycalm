@@ -8,7 +8,7 @@ import { Effect } from "effect";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import type { Runs } from "./job-tools.ts";
 import type { ToolReading } from "./own-tools.ts";
-import { harnessOf, type RunAgent } from "./run-agent.ts";
+import { type HarnessId, harnessOf, type RunAgent } from "./run-agent.ts";
 import { turnsWithTyped } from "./typed-turns.ts";
 
 /**
@@ -31,8 +31,8 @@ export const onEmployerSite = (application: number) =>
 
 /** What gives a tool more than ApplyCalm's lockdown allows, as the person chose it (§3.3). */
 export interface OwnSetupChoices {
-  /** Whether the person explicitly opted into "Run this AI with my own setup". */
-  readonly ownSetup?: () => boolean;
+  /** Whether the person explicitly opted into "Run this AI with my own setup" for `tool`. */
+  readonly ownSetup?: (tool: HarnessId) => boolean;
   /** What the person set for the providers' tools, as it is now. */
   readonly toolsNow?: () => ToolReading;
 }
@@ -62,8 +62,8 @@ export interface OwnSetup {
 /**
  * The setup of a turn. Read once for each run, so its badge and the mode its Codex starts in always
  * match. A locked turn runs so for everyone, so it never carries the mark and asks nothing (owner,
- * 2026-12-08, and Questions 72 and 104). A Codex with typed settings asks as the own setup does. What
- * is saved for a tool from then on counts from the next turn.
+ * 2026-12-08, and Questions 72 and 104). A Codex with typed settings asks as the own setup does, as
+ * its lockdown can carry a request. What is saved for a tool from then on counts from the next turn.
  */
 export async function turnSetup(
   { options, approvals, ownSetups }: Asking,
@@ -75,15 +75,16 @@ export async function turnSetup(
   const read = tools === undefined ? {} : { tools };
   const mine = tools?.for(agent.account);
   // The turn of an account removed by now ends before its tool starts.
-  const typed = mine?.holds() === true && mine.anyTyped(harnessOf(agent));
+  const tool = harnessOf(agent);
+  const typed = mine?.holds() === true && mine.anyTyped(tool);
   // What the person typed for the tool can give any turn of it, a locked one too, a tool of its own.
   if (typed) ownSetups.add(run);
   const { application } = scope;
   const onSite = () => workspace(onEmployerSite(application));
   const locked = { ownSetup: false, asks: undefined, ...read };
-  if (harnessOf(agent) !== "codex" || runsLocked(scope, await onSite())) return locked;
-  const ownSetup = chosen?.() === true;
-  if (!ownSetup && !typed) return locked;
+  const ownSetup = chosen?.(tool) === true;
+  if (!ownSetup && !(typed && tool === "codex")) return locked;
+  if (runsLocked(scope, await onSite())) return locked;
   // Noted before anything is written, so no phone touches the tab as the agent starts.
   ownSetups.add(run);
   if (ownSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
