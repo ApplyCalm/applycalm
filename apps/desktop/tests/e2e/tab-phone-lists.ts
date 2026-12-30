@@ -175,6 +175,12 @@ const changed = async (opening: Opening) => ({
   relabelled: await later(opening, (page) =>
     inPage(page, `${named("city")}.options[1].label = "Paris"; null`),
   ),
+  // The option's own words stay, and the heading it stands under is another.
+  regrouped: await later(
+    opening,
+    (page) => inPage(page, `${named("shift")}.querySelector("optgroup").label = "Nights"; null`),
+    { id: "shift", option: 1 },
+  ),
   replaced: await later(opening, (page) =>
     inPage(
       page,

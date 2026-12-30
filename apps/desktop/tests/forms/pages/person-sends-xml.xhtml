@@ -1,0 +1,24 @@
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <title>Baker - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <form id="loads" method="post" action="/sent/thanks">
+        <label>Full name <input name="name" autocomplete="off" /></label>
+        <label>Town <input name="town" autocomplete="off" /></label>
+      </form>
+      <label>Email <input name="email" autocomplete="off" form="loads" /></label>
+      <button form="loads">Submit application</button>
+      <form id="drawn" method="post" action="/sent/thanks">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+          <button type="submit" aria-label="Submit application" />
+        </svg>
+        <label>Nickname <input name="nickname" autocomplete="off" /></label>
+        <button>Save draft</button>
+      </form>
+      <label>Phone <input name="phone" autocomplete="off" form="drawn" /></label>
+    </main>
+  </body>
+</html>

@@ -2,15 +2,26 @@
 // Journey B step 9): the application moves to Applied only when the page says it arrived, and every
 // other end moves nothing and offers Mark as applied.
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { click, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { messagesOf } from "./messages.ts";
 
-const neverInFront = watchFront();
+// The tests that press Enter start Electron's own app.
+const neverInFront = [watchFront(), watchFront("com.github.Electron")];
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
@@ -31,14 +42,33 @@ interface OnForm {
   readonly tab: Page;
 }
 
+/** The app's own main process, which presses the keys a page asks for (page-keys-main.ts). */
+const KEYS = { main: join(import.meta.dirname, "page-keys-main.ts") };
+/** Presses Enter in the field `named`, as a keyboard does. */
+const enterIn = (tab: Page, named: string) =>
+  tab.locator(named).evaluate(async (field) => {
+    // Chromium drops every key that comes before the page has drawn its first words.
+    await new Promise<void>((done) => {
+      new PerformanceObserver((list) => {
+        if (list.getEntriesByName("first-contentful-paint").length > 0) done();
+      }).observe({ type: "paint", buffered: true });
+    });
+    if (field instanceof HTMLElement) field.focus();
+    console.log("press Enter typed");
+  });
+
 /** Runs `body` once the agent handed a form over and the tab shows the form `form` names. */
 async function onForm(
   name: string,
   form: string,
   body: (on: OnForm) => Promise<void>,
-  filled = `${PAGE}#loads`,
+  { filled = `${PAGE}#loads`, keys = false } = {},
 ) {
-  const app = await appWith(`sends-${name}`, "en", turnsIn("en", filled, [FILL]));
+  const userData = freshFolder(`sends-${name}`);
+  const turns = turnsIn("en", filled, [FILL]);
+  writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
+  const look = { language: "en", appearance: "light" } as const;
+  const app = await startApp(userData, look, keys ? KEYS : {});
   try {
     const { page } = app;
     await toFill(page, say, filled, "handoff");
@@ -147,6 +177,35 @@ void test("a button that draws its label from outside its shadow root names itse
     assert.deepEqual(await ending(page), APPLIED);
   }),
 );
+
+void test("Enter in a field outside its form presses that form's first button", LIMIT, () =>
+  onForm(
+    "apart",
+    "apart",
+    async ({ page, tab }) => {
+      await enterIn(tab, 'input[name="email"][form="apart"]');
+      assert.deepEqual(await ending(page), APPLIED);
+    },
+    { keys: true },
+  ),
+);
+
+for (const [what, field, end] of [
+  ["a button outside its form", "email", APPLIED],
+  // A picture in its form holds an element of that name, which sends nothing.
+  ["no drawn button", "phone", ASKED],
+] as const)
+  void test(`Enter presses ${what} in a page written as XML`, LIMIT, () =>
+    onForm(
+      `xml-${field}`,
+      "loads",
+      async ({ page, tab }) => {
+        await enterIn(tab, `input[name="${field}"]`);
+        assert.deepEqual(await ending(page), end);
+      },
+      { filled: `${forms.pageUrl("person-sends-xml")}#loads`, keys: true },
+    ),
+  );
 
 // The page after the press thanks the person whichever button it was.
 for (const [name, to, end] of [
@@ -314,7 +373,7 @@ for (const [name, form, end] of [
         await submitInside(tab);
         assert.deepEqual(await ending(page), end);
       },
-      `${PAGE}?job=4567890#loads`,
+      { filled: `${PAGE}?job=4567890#loads` },
     ),
   );
 
@@ -395,4 +454,6 @@ void test(
     }),
 );
 
-void test("the app never came to the front while the tests ran", neverInFront);
+void test("the app never came to the front while the tests ran", () => {
+  for (const check of neverInFront) check();
+});

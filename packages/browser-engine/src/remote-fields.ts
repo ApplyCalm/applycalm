@@ -35,6 +35,9 @@ const SHUT_MS = 5000;
 const OPENS = `(select) => !select.multiple && select.size <= 1 && !select.matches(":disabled") &&
   getComputedStyle(select).appearance !== "base-select"`;
 const LABEL = `(option) => option.label.trim().slice(0, ${LONGEST_LABEL})`;
+/** What the phone shows of an option: its words, and those of the heading it stands under. */
+const NAMED = `(option) => JSON.stringify(
+  [option, option.closest("optgroup")].map((node) => node && label(node)))`;
 /** Whether the page shows an option, and the group it stands in. */
 const SHOWN = `(option) => [option, option.closest("optgroup")].every((node) =>
   node === null || (!node.hidden && getComputedStyle(node).display !== "none"))`;
@@ -79,6 +82,7 @@ const READS = `(number) => {
   if (!select?.isConnected) return null;
   select.focus({ preventScroll: true });
   const label = ${LABEL};
+  const named = ${NAMED};
   const shown = ${SHOWN};
   const all = [...select.options].filter(shown);
   const options = [];
@@ -96,21 +100,22 @@ const READS = `(number) => {
     options.push(option);
     told.push(one);
   }
-  Object.assign(list, { number, options, labels: options.map(label) });
+  Object.assign(list, { number, options, names: options.map(named) });
   const chosen = options.indexOf(select.selectedOptions[0]);
   return { chosen: chosen < 0 ? null : chosen, options: told, cut: options.length < all.length };
 }`;
 
 /** Chooses as a person does, unless the list is no longer what the phone shows. */
 const CHOOSES = `(number, at) => {
-  const { number: noted, select, options = [], labels = [] } = globalThis.phoneList ?? {};
+  const { number: noted, select, options = [], names = [] } = globalThis.phoneList ?? {};
   const option = options[at];
   const opens = ${OPENS};
   const label = ${LABEL};
+  const named = ${NAMED};
   const shown = ${SHOWN};
   if (noted !== number || !select.isConnected || !opens(select)) return false;
   if (option?.closest("select") !== select || option.matches(":disabled")) return false;
-  if (!shown(option) || label(option) !== labels[at]) return false;
+  if (!shown(option) || named(option) !== names[at]) return false;
   if (option.selected) return true;
   option.selected = true;
   select.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

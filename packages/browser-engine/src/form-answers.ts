@@ -25,7 +25,7 @@ export function formLoads() {
     passes: (frames: readonly number[], to: number): void => {
       for (const frame of frames) {
         const at = read.get(frame);
-        if (at !== undefined) read.set(to, at);
+        if (at !== undefined) read.set(to, Math.max(at, read.get(to) ?? at));
         read.delete(frame);
       }
     },

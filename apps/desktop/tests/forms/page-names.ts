@@ -109,6 +109,7 @@ export const PAGES = {
   "odd-sources": { action: "/applications" },
   "odd-style": { action: "/applications" },
   "person-sends": { action: "/applications" },
+  "person-sends-xml": { xml: true },
   "option-values": { action: "/applications" },
   "person-marks": { action: "/applications" },
   "person-values": { action: "/applications" },
