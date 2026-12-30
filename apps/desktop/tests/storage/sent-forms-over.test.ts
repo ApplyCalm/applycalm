@@ -44,7 +44,7 @@ async function sent() {
     failed: (error) => failed.push(error),
     underWay,
   });
-  const tell = watch.begins(1);
+  const tell = watch.begins(1)?.tell;
   assert.ok(tell);
   return { folder, workspace, application, underWay, failed, tell };
 }

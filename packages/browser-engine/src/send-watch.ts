@@ -46,10 +46,14 @@ export interface SendEnd {
   readonly held: readonly string[];
 }
 
-/** Who hears how a form the person sent ended. */
+/** The application stays the same if its tab closes or another application takes it. */
+interface Recipient {
+  readonly application: number;
+  readonly tell: (end: SendEnd) => void | Promise<void>;
+}
+
 export interface SendWatch {
-  /** Called as a form leaves tab `tabId`. Gives who to tell of its end, or nothing for no one. */
-  readonly begins: (tabId: number) => ((end: SendEnd) => void | Promise<void>) | undefined;
+  readonly begins: (tabId: number) => Recipient | undefined;
 }
 
 /** Whether a page holds something it sent, which waits for the person's Send it. */
@@ -79,7 +83,7 @@ interface Leaving {
 }
 
 /** A form on its way, with every request the same press led to. A press has one at most. */
-interface Sending {
+interface Sending extends Recipient {
   /** The page whose words count, which is the new tab once the form left from there. */
   page: WebContents;
   readonly before: Look;
@@ -93,7 +97,6 @@ interface Sending {
   /** The last request of it that loads a page, which a second click puts in the first one's place. */
   form: number | undefined;
   readonly first: number;
-  readonly tell: NonNullable<ReturnType<SendWatch["begins"]>>;
   readonly holds: Holds;
   /** The requests no site has answered yet, and whether each left on the press. */
   readonly open: Map<number, boolean>;
@@ -250,12 +253,12 @@ async function during(sending: Sending, work: Promise<void>) {
   }
 }
 
-/** The presses in these tabs that may have sent a form and have no saved answer yet. */
-export async function pendingSends(tabs: ReadonlySet<number>): Promise<number[]> {
+/** The presses for this application that may have sent a form and have no saved answer yet. */
+export async function pendingSends(application: number): Promise<number[]> {
   const live = new Set([...byRequest.values(), ...[...deciding].map(({ sending }) => sending)]);
   const pressed: number[] = [];
   for (const sending of live) {
-    if (!tabs.has(sending.page.id) && !tabs.has(sending.before.page.id)) continue;
+    if (sending.application !== application) continue;
     const seen = await saidAt(sending.before);
     const before = together(seen, countsIn(sending, seen));
     if (
@@ -397,8 +400,8 @@ export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void 
   // A newer press tells more than the one before it.
   if (known !== undefined) void endAs(known, "goesOn");
   const watch = watches.get(page);
-  const tell = watch?.begins(page.id);
-  if (watch === undefined || tell === undefined) return;
+  const recipient = watch?.begins(page.id);
+  if (watch === undefined || recipient === undefined) return;
   const sending: Sending = {
     first: left.id,
     page,
@@ -409,7 +412,7 @@ export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void 
     letGo: false,
     held: new Set(),
     form: undefined,
-    tell,
+    ...recipient,
     holds: watch.holds,
     open: new Map(),
     reached: false,

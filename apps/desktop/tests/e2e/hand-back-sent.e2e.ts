@@ -7,9 +7,20 @@ import type { HandBackChoice } from "@applycalm/core/phone-link/live-tab";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { browserBar, handoff, read, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
-import { appWith } from "./fit-steps.ts";
-import { endings, shownId } from "./job-steps.ts";
+import {
+  approveCv,
+  browserBar,
+  findTab,
+  handoff,
+  read,
+  SUMMARY,
+  tabPage,
+  toFill,
+  turnsIn,
+  untilEnded,
+} from "./fill-steps.ts";
+import { appWith, fitCard, importCvs } from "./fit-steps.ts";
+import { endings, send, shownId, siteCard } from "./job-steps.ts";
 import { startsAgain, toForm } from "./gone-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { until } from "./until.ts";
@@ -151,6 +162,78 @@ void test(
     }
   },
 );
+
+void test(
+  "a send in the tab opened from the site card asks before another fill",
+  LIMIT,
+  async () => {
+    const address = forms.pageUrl("person-sends") + "#script=/silent";
+    const app = await appWith("hand-back-card-tab", "en", turnsIn("en", address, [pause, finish]));
+    const { page } = app;
+    try {
+      await importCvs(page);
+      await send(page, say, forms.pageUrl("employer"));
+      const card = await siteCard(page, say, address);
+      await card.getByRole("button", { name: say("site.open"), exact: true }).click();
+      const tabs = page.getByRole("list", { name: say("browser.tabs") }).getByRole("listitem");
+      await shown(tabs.nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+      const opened = tabPage(app, address);
+      const name = opened.getByRole("textbox", { name: "Full name" });
+      await name.click();
+      await name.pressSequentially("Rana Example");
+      await card.getByRole("button", { name: say("site.confirm") }).click();
+      const fit = await fitCard(page, say);
+      await fit.getByRole("button", { name: say("fit.tailor") }).click();
+      await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+      await approveCv(page, say, "handoff");
+      await untilEnded(page, "ended");
+      const id = shownId(page);
+      const before = await endings(page);
+      await tabs.nth(1).getByRole("button").first().click();
+      await shown(tabs.nth(1).locator("[aria-current]"), { timeout: STEP_MS });
+      await opened.getByRole("button", { name: "Submit application" }).click();
+      await shown(opened.getByText("Sending your application"), { timeout: STEP_MS });
+      assert.equal(await page.locator('[data-part="sent-form"]').count(), 0);
+      const question = await questionFor(page, id);
+      await answer(page, id, { question, answer: "cancel" });
+      assert.deepEqual(await endings(page), before);
+      assert.equal(await status(page), "needsYou");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("a replacement in a popup cannot inherit Continue filling", LIMIT, async () => {
+  const address = forms.pageUrl("person-sends") + "?popup=1#script=/sent/broken";
+  const app = await appWith("hand-back-popup", "en", turnsIn("en", form, [pause, finish]));
+  const { page } = app;
+  try {
+    await toFill(page, say, form, "handoff");
+    await untilEnded(page, "ended");
+    const id = shownId(page);
+    const tab = tabPage(app, form);
+    await tab.evaluate((href) => {
+      const link = document.createElement("a");
+      link.href = href;
+      link.target = "_blank";
+      link.textContent = "Open application";
+      document.body.prepend(link);
+    }, address);
+    await tab.getByRole("link", { name: "Open application" }).click();
+    const popup = await until("the form in a popup", () => findTab(app, address));
+    const before = await endings(page);
+    await popup.getByRole("button", { name: "Submit application" }).click();
+    await shown(page.locator('[data-part="sent-form"]').last(), { timeout: STEP_MS });
+    const question = await questionFor(page, id);
+    await popup.reload();
+    assert.equal(await answer(page, id, { question, answer: "fill" }), "changed");
+    assert.deepEqual(await endings(page), before);
+    assert.equal(await status(page), "needsYou");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a new document at the same address cannot inherit It arrived", LIMIT, async () => {
   const { app, page, id, before, tab } = await sent("hand-back-same-address");

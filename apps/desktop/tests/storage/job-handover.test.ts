@@ -2,14 +2,21 @@
 // any more, those that would follow from the first included, and the computer offers a way to go on.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addApplication, recordJob } from "@applycalm/core/applications";
+import { addApplication, recordJob, statusOf } from "@applycalm/core/applications";
 import { dueTurn } from "@applycalm/core/fit";
 import { startFromWords } from "@applycalm/core/messages";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { noteMaybeSent } from "@applycalm/core/sent-forms";
+import { atHandBack, pageAtPress } from "../../src/main/after-send.ts";
+import type { FormTab } from "../../src/main/form-page.ts";
+import { tabReaders } from "../../src/main/job-handover.ts";
+import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import { sharedRuns } from "../../src/main/job-tools.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { phoneAsker } from "../../src/main/asker.ts";
 import { askedBy } from "../../src/main/fill-control.ts";
-import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
+import { type JobRunOptions, jobRuns, nextTurnsOf } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import {
   addSupportCv,
@@ -21,6 +28,54 @@ import {
   ORCHARD,
 } from "./approved-fill.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
+
+void test("after restart only the first tab opened for Continue filling can start the turn", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { options, application } = await setup(workspace, folder, () => assert.fail("No turn"));
+    let visit = 0;
+    const formTab = (): FormTab | undefined =>
+      visit === 0
+        ? undefined
+        : { address: ORCHARD, visit: [visit, 0], failed: false, held: false, used: false };
+    const same = pageAtPress({ runs: jobRuns(options), formTab }, application);
+    assert.ok(same());
+    visit += 1;
+    assert.ok(same(true));
+    visit += 1;
+    assert.equal(same(true), false);
+  }));
+
+for (const change of ["document", "send"])
+  void test(`Continue filling stops if the ${change} changes while the turn waits to start`, () =>
+    inWorkspace(async (workspace, folder) => {
+      const application = await approvedFill(workspace, folder, [ORCHARD]);
+      await workspace(noteMaybeSent(application, new URL(ORCHARD).hostname));
+      const sent = await workspace(atHandBack(application));
+      assert.ok(sent && sent !== "changed");
+      const before = await workspace(runsOf(application));
+      const { options } = await setup(workspace, folder, () => assert.fail("No fill may start"));
+      const runs = sharedRuns({ ...options, changed: () => undefined }, tabReaders(options));
+      const queue = oneAtATime();
+      const { unlessAtWork, stillCurrent } = nextTurnsOf(runs, queue);
+      const next = unlessAtWork(stillCurrent(application));
+      let same = true;
+      let queued = false;
+      const afterSend = { sent, samePage: () => same };
+      const runTurn: NextTurns["runTurn"] = async (scope) => {
+        const earlier = queue.inTurn(async () => {
+          queued = true;
+          if (change === "document") same = false;
+          else await workspace(noteMaybeSent(application, "another.orchard-lane.example"));
+        });
+        const starts = next.runTurn(scope);
+        await earlier;
+        return starts;
+      };
+      await goOn({ ...next, asks: { ...next.asks, afterSend }, runTurn }, application, LINK, true);
+      assert.ok(queued);
+      assert.equal((await workspace(runsOf(application))).length, before.length);
+      assert.equal(await workspace(statusOf(application)), "needs_you");
+    }));
 
 /** The kinds of the events on each run of `application`, with why an ended one ended. */
 const notesOf = async (workspace: Workspace, application: number) =>

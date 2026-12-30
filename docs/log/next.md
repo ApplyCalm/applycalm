@@ -1134,7 +1134,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1285. Give a job that could not be saved a line of its own beside the page, with a Try again. It now takes the place of the whole page (`LiveBrowser.tsx`).
 1286. Open the job of a start whose search is removed while it is on its way (`useStarter` in `NewWorkspace.tsx` leaves as its search changes).
 1287. Test the phone's timer at midnight and the Yes that waits for the computer, once the phone's tests can draw a screen.
-1288. Ask before a new fill when the person hands back a tab whose form may have been sent, as `handedBack` checks only that the tab waits for them.
+1288. Done. If a form may have gone through, Hand back asks “Did your application arrive?” before the agent fills again. The person can choose Continue filling, It arrived or Cancel.
 1289. Say one thing about optional equal opportunity questions in the playbooks: some bullets say to ask, while an optional field may stay empty.
 1290. Add a check that refuses a message file which holds one key twice in a group. JSON keeps the last one, so a screen shows the wrong words (found on `settings.providers.updating`).
 1291. Settings, General says at its end that a choice about follow-up reminders, settled applications, the language or the look was not saved, out of sight of the press. Say it under the row, as a goal for the week does.
@@ -1186,3 +1186,10 @@ The numbers from 1164 to 1169 are left for other branches.
 1337. The test "a file that ended well and left a program at work past its time fails" (`apps/desktop/tests/scripts/e2e.test.ts`) gives its program half a second to end. On a busy Mac it takes longer and the test fails.
 1338. The test "a key that makes every shared secret zero is refused" (`packages/core/tests/phone-link/noise.test.ts`) fails on a Node with OpenSSL 4.1, such as Homebrew's 26.15.1, also on main. OpenSSL gives that refusal another code there (`ERR_OSSL_FAILED_DURING_DERIVATION`), which `isZeroSecret` in `node-crypto.ts` does not know. The key is still refused, but as an unexpected error. The app runs on Electron's own library, so check which code it gives before the fix.
 1339. A quit does not wait until an answer to an approval card is kept, as `CHANNELS.answerApproval` is not in `KEEPS` (`apps/desktop/src/main/under-way.ts`). A yes pressed just before a quit can be lost, with the application it adds or the message it sends (council on the queue tool).
+
+The numbers from 1340 to 1349 are left for other branches.
+
+1350. Hand back can ask whether an application arrived just after the person signed in. I saw this on both the employer’s site and a separate sign-in site while the browser waited for a reply. The employer’s site can also leave a possible send in the feed. Tell a sign-in apart from a form that includes a password and actually applies for the job.
+1351. Check two cases where Continue filling can leave an application waiting for the person again. A new tab opened with the plus changes the list of tabs even if the form stays put. After a restart, the app can take a new tab and then have to wait for another agent on the same site before it starts.
+1352. Show when Hand back is waiting on the desktop, including when Cancel cannot act yet. Put the focus on Dismiss if the form changes while the question is open. In the keyboard test, focus went to a container instead of the button. To read the page behind the question, the person has to cancel and open it again.
+1353. Check what the person sees if the page changes or Send it runs while Hand back reads the last form’s notes. A frame loading can interrupt an ordinary return. The phone can give up control and still say to hand back the tab. A question that appears after Send it can already be out of date.

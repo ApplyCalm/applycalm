@@ -88,7 +88,7 @@ async function sends(
       throw error;
     },
   });
-  const saved = watch.begins(tab)?.({
+  const saved = watch.begins(tab)?.tell({
     outcome,
     site: SITE,
     from: [from],

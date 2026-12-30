@@ -150,7 +150,7 @@ async function onItsWay(name: string) {
     failed: (error) => failed.push(error),
     underWay,
   });
-  const tell = watch.begins(3);
+  const tell = watch.begins(3)?.tell;
   const toldAfter = async (end: Partial<SendEnd>) => {
     const site = new URL(ORCHARD).hostname;
     const saved = tell?.({

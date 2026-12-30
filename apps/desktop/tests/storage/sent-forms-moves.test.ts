@@ -119,7 +119,7 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
     changed: () => settled.resolve(),
     failed: settled.reject,
   });
-  const saved = watch.begins(tab + 1)?.(END);
+  const saved = watch.begins(tab + 1)?.tell(END);
   await waits.promise;
   await choose("needsYou");
   saving.resolve();
