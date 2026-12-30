@@ -162,6 +162,8 @@ xcodebuild -workspace ios/ApplyCalm.xcworkspace -scheme ApplyCalm -configuration
 
 The app is then `dist/derived/Build/Products/Release-iphonesimulator/ApplyCalm.app`. A Release build holds its own JavaScript, so nothing else has to run. For Android you need the Android SDK and JDK 17. Run `./gradlew :app:assembleRelease` in `android`.
 
+The iPhone's lock screen is drawn by a second program inside the app, `ExpoWidgetsTarget`, which `expo-widgets` writes from `app.config.ts`. It shares an app group with the app. T3 Code leaves its own out of a build signed with a free Apple account, and nobody has tried ApplyCalm's with one. If Xcode refuses to sign it, take the `expo-widgets` line out of `app.config.ts` for that build, and don't commit that. The rest of the app needs neither.
+
 To try it, open the desktop app on the same computer, turn on **Phone access** in Settings, under Phones, and paste the text of **Copy code** in the phone app. `bun run test` runs the phone app's unit tests with the others.
 
 ## Repository layout

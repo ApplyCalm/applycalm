@@ -56,5 +56,7 @@ expo-clipboard: reads the job link the person copied when they press Paste in th
 expo-document-picker: opens the phone's own box where the person chooses a CV file. The owner approved it on 2026-12-26.
 expo-file-system: reads the CV file the person chose on the phone, and deletes the copy an iPhone made of it. The owner approved it on 2026-12-26.
 expo-build-properties: sets the oldest iOS and Android's plain-connection setting in the native projects.
+@expo/ui: the views the iPhone's lock screen draws the phone app's status with. The owner approved it on 2026-12-31.
+expo-widgets: puts that status on the lock screen, and builds the part of the app that draws it. The owner approved it on 2026-12-31.
 react-native-svg: draws the icons on a phone.
 lucide-react-native: the one icon set (DESIGN.md) for React Native.

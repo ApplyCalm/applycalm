@@ -18,7 +18,7 @@ import { Page } from "../parts/Page.tsx";
 import { Said } from "../parts/Said.tsx";
 import { Segmented } from "../parts/Segmented.tsx";
 import { SectionTitle } from "../parts/SectionTitle.tsx";
-import { settings } from "../phone.ts";
+import { lockScreen, settings } from "../phone.ts";
 import type { SettingsScreens } from "../screens.ts";
 import type { Appearance } from "../settings/app-settings.ts";
 import { useLanguage } from "../theme/look.tsx";
@@ -26,6 +26,7 @@ import { SPACE } from "../theme/tokens.ts";
 import { useLink, useSettings } from "../use.ts";
 import { ComputerRow } from "./settings/ComputerRow.tsx";
 import { Forget } from "./settings/Forget.tsx";
+import { LockScreenCard } from "./settings/LockScreenCard.tsx";
 import { PhoneNameRow } from "./settings/PhoneNameRow.tsx";
 
 const looks = (t: TFunction) =>
@@ -106,6 +107,9 @@ export function Settings({ large }: { readonly large?: string }) {
           onChoose={chooseLook}
         />
       </View>
+      {lockScreen === undefined ? null : (
+        <LockScreenCard of={lockScreen} on={choices.lockScreen ?? true} />
+      )}
       <ThisApp phone={view.state === "paired" ? view.phone : undefined} />
       {view.state === "paired" ? <Forget /> : null}
     </Page>

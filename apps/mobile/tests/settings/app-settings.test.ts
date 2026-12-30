@@ -4,6 +4,8 @@ import { AppSettings } from "../../src/settings/app-settings.ts";
 import { TestBox } from "../link/test-box.ts";
 
 const FIRST = { language: "system", appearance: "system" };
+/** Whether the person turned the lock screen off is lost too, and it names employers. */
+const LOST = { ...FIRST, lockScreen: false };
 
 async function started(box: TestBox): Promise<AppSettings> {
   const settings = new AppSettings(box);
@@ -34,13 +36,14 @@ void test("choices that cannot be read are said to be lost, and a new choice end
   const box = new TestBox();
   for (const damaged of ["{}", '{"language":"xx","appearance":"dark"}', "nonsense"]) {
     box.text = damaged;
-    assert.deepEqual((await started(box)).view(), { choices: FIRST, unread: true });
+    assert.deepEqual((await started(box)).view(), { choices: LOST, unread: true });
   }
   box.fault = new Error("The safe is locked.");
   const settings = await started(box);
-  assert.deepEqual(settings.view(), { choices: FIRST, unread: true });
+  assert.deepEqual(settings.view(), { choices: LOST, unread: true });
   await settings.choose({ appearance: "light" });
-  assert.equal(settings.view().unread, false);
+  const choices = { ...LOST, appearance: "light" };
+  assert.deepEqual(settings.view(), { choices, unread: false });
 });
 
 void test("a choice the phone cannot keep fails, and the one before it stays", async () => {
@@ -58,4 +61,13 @@ void test("two choices made close together are both kept", async () => {
   const choices = { language: "ar", appearance: "dark" };
   assert.deepEqual(settings.view().choices, choices);
   assert.deepEqual((await started(box)).view().choices, choices);
+});
+
+void test("choices from before the lock screen are read, and turning that off is kept", async () => {
+  const box = new TestBox();
+  box.text = JSON.stringify(FIRST);
+  const settings = await started(box);
+  assert.deepEqual(settings.view(), { choices: FIRST, unread: false });
+  await settings.choose({ lockScreen: false });
+  assert.deepEqual((await started(box)).view().choices, { ...FIRST, lockScreen: false });
 });

@@ -14,7 +14,12 @@ export function KeepsPage() {
         <View style={{ gap: SPACE.m, padding: SPACE.l }}>
           <Words>{t("settings.keepsHere")}</Words>
           <Words tone="inkMuted">{t("settings.keepsNot")}</Words>
-          {Platform.OS === "ios" ? <Words tone="inkMuted">{t("settings.keepsAfter")}</Words> : null}
+          {Platform.OS === "ios" ? (
+            <>
+              <Words tone="inkMuted">{t("settings.keepsLock")}</Words>
+              <Words tone="inkMuted">{t("settings.keepsAfter")}</Words>
+            </>
+          ) : null}
         </View>
       </Card>
     </Page>
