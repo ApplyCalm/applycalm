@@ -7,9 +7,9 @@ import { after, before, test } from "node:test";
 import { dailyLook, ownUpdate, type UpdateOptions } from "../../src/main/app-update.ts";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { updateAsk } from "../../src/main/update-ask.ts";
-import { stallWatch, within } from "../../src/main/update-limits.ts";
+import { stallWatch } from "../../src/main/update-limits.ts";
 import { updateNote } from "../../src/main/update-note.ts";
-import { inAppImage, whoInstalls } from "../../src/main/update-place.ts";
+import { inAppImage, updaterOf, whoInstalls } from "../../src/main/update-place.ts";
 import { parseAppUpdate, type UpdateStep } from "../../src/shared/app-update.ts";
 
 let folder = "";
@@ -213,14 +213,22 @@ void test("a note of a version older than this one says nothing", async () => {
   assert.deepEqual(update.view().step, { kind: "idle" });
 });
 
-void test("work that never ends fails in time, and one that moves is left alone", async () => {
-  await assert.rejects(within(5, new Promise(() => undefined)), /No answer/u);
-  assert.equal(await within(60_000, Promise.resolve("here")), "here");
-  const stopped = Promise.withResolvers<string>();
-  const watch = stallWatch(5, () => stopped.resolve("stopped"));
+void test("a request is given up a limit after its last piece, and not once it ended", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let stops = 0;
+  const watch = stallWatch(60_000, () => {
+    stops += 1;
+  });
+  t.mock.timers.tick(59_000);
   watch.moved();
-  assert.equal(await stopped.promise, "stopped");
+  t.mock.timers.tick(59_000);
+  assert.equal(stops, 0, "a piece came a second before the limit");
+  t.mock.timers.tick(1_000);
+  assert.equal(stops, 1);
+  watch.moved();
   watch.end();
+  t.mock.timers.tick(60_000);
+  assert.equal(stops, 1, "it had ended");
 });
 
 void test("only a copy that runs out of its AppImage replaces it", () => {
@@ -231,8 +239,20 @@ void test("only a copy that runs out of its AppImage replaces it", () => {
   assert.equal(inAppImage({ APPDIR: env.APPDIR }, inside), false);
   const linux = (execPath: string) => whoInstalls("app", { platform: "linux", env, execPath });
   assert.deepEqual([linux(inside), linux("/opt/ApplyCalm/applycalm")], ["app", "person"]);
+  const emptied = { platform: "linux", env: { ...env, APPDIR: "" } } as const;
+  assert.equal(whoInstalls("app", { ...emptied, execPath: "/opt/ApplyCalm/applycalm" }), "person");
   assert.equal(whoInstalls("app", { platform: "win32", env: {}, execPath: "" }), "app");
   assert.equal(whoInstalls("nobody", { platform: "linux", env, execPath: inside }), "nobody");
+});
+
+void test("each kind of copy looks with an updater that works for it", () => {
+  const env = { APPIMAGE: "/home/person/ApplyCalm.AppImage", APPDIR: "/tmp/.mount_Apply" };
+  const of = (platform: NodeJS.Platform, execPath: string) =>
+    updaterOf({ platform, env, execPath });
+  assert.equal(of("linux", "/tmp/.mount_Apply/applycalm"), "AppImageUpdater");
+  assert.equal(of("linux", "/opt/ApplyCalm/applycalm"), "DebUpdater");
+  assert.equal(of("darwin", "/Applications/ApplyCalm.app"), "MacUpdater");
+  assert.equal(of("win32", "ApplyCalm.exe"), "NsisUpdater");
 });
 
 void test("a copy the person updates finds a version and downloads none, and one of no installer asks nobody", async () => {

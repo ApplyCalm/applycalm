@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 An update that goes quiet is now really ended, so a late answer can't damage the next download, and a copy from the .deb finds newer versions again. The second council round found both.
 - 2026-12-30 An update of ApplyCalm that goes quiet, can't begin or fails now says so and can be tried again, and a copy from the .deb never takes itself for an AppImage. The council and a design review found these.
 - 2026-12-30 ApplyCalm looks for its own newer version once a day, and the person downloads and installs it in Settings' About. A line in the sidebar tells them of it.
 - 2026-12-30 The end-to-end runner tests now check that the parent exited successfully before a child held the output past the deadline. The test for a child in its own process group reads the whole process number before stopping it (audit R006-17 and R006-18).
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The saved-form scorer now distinguishes a note about stars from a requirement on every field. It keeps unanswered questions, checks the right upload field and drops credit for a refused CV or a form replaced by an error. It preserves the reason for a refused date and reports unexpected wait failures (audit R052-09 to R052-13, R052-15 to R052-17, R052-35, R052-36 and R052-38).
 - 2026-12-30 A form that waits for Send it keeps its tab while another application's turn starts there, also when the person opens a tab beside it. After a change of its browser profile an application opens no page in the tabs of the old one.
 - 2026-12-30 An application's turn has its tabs only while it works. Once it is over, a move, a press or a form there is no longer put down to it. An application never gets a second set of tabs when another one's start fails.
-- 2026-12-30 Each application's turn now keeps the tabs it took and the reader of its page to its end, and no other turn gets them before its agent is gone. A held form, the browser bar, a crash and the live view on the phone ask which turn works in that tab. Still one application is at work at a time, so nothing looks different. This is what several at once need.
