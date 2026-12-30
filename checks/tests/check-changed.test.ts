@@ -102,6 +102,10 @@ void test("a change in a folder a test reads whole runs that test", () => {
     "packages/browser-engine/tests/pictures.test.ts",
     "packages/browser-engine/tests/remote-press.test.ts",
   ]);
+  assert.deepEqual(linkedTests(every, ["apps/desktop/tests/e2e/find.e2e.ts"]), [
+    "apps/desktop/tests/e2e/shots-folder.test.ts",
+    "apps/desktop/tests/scripts/guard-suite.test.ts",
+  ]);
   assert.deepEqual(linkedTests(every, ["apps/desktop/locales/fr/app.json"]), [
     "apps/desktop/tests/renderer/third-language.test.ts",
   ]);
