@@ -8,7 +8,7 @@ import { answerFiles, knownKind } from "./answer-files.ts";
 import { applicationLanguage } from "./applications.ts";
 import { canonicalCode, LanguageCode, languageIn, languageOf, mayBeIn } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
-import { byHand, needsHandBack } from "./page-waits.ts";
+import { byHand, needsHandBack, type ShownRun } from "./page-waits.ts";
 import { append, atWork, changeStatus, rewriteEvents, runsOf, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -190,6 +190,22 @@ const originalOf = (id: number, seen: SeenAnswers) =>
     return { text: kept.answer, language: kept.language };
   });
 
+// An older build can leave gaps when it counts a blank decision as a hidden event.
+// An answer can also be readable when its question is hidden, so reserve its number too.
+function nextQuestionNumber(runs: readonly ShownRun[]): number {
+  let count = 0;
+  let highest = 0;
+  for (const { events, hidden } of runs) {
+    count += hidden ?? 0;
+    for (const event of events) {
+      if (event.kind === "question") count += 1;
+      if (event.kind === "question" || event.kind === "answer")
+        highest = Math.max(highest, event.number);
+    }
+  }
+  return Math.max(count, highest) + 1;
+}
+
 /**
  * Asks the person `question` for run `id`'s application, and answers with its number there. The
  * application waits on the person. A question the application has already is refused. A question
@@ -223,10 +239,7 @@ export const askQuestion = (
         return yield* new AlreadyAnswered({ answer: same.answer.text });
       }
       if (same !== undefined) return yield* new AlreadyAsked({ number: same.asked.number });
-      // A question a newer build saved may be an event this build can't show, so those count
-      // too, and the number is no answer's already (Next 339).
-      const hidden = (yield* runsOf(application)).reduce((sum, run) => sum + (run.hidden ?? 0), 0);
-      const number = asked.length + hidden + 1;
+      const number = nextQuestionNumber(yield* runsOf(application));
       const original = fromSaved === undefined ? undefined : yield* originalOf(fromSaved, seen);
       const noDraft = yesNo || (optionalDemographic && original === undefined);
       const event: NewRunEvent = {

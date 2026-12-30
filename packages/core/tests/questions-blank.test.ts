@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dueTurn } from "../src/fit.ts";
+import { dueByAnswers, dueTurn } from "../src/fit.ts";
 import {
   answerQuestion,
   askQuestion,
@@ -11,7 +11,7 @@ import {
   toldAnswers,
   waitingQuestions,
 } from "../src/questions.ts";
-import { endRun, startRun } from "../src/runs.ts";
+import { append, endRun, startRun } from "../src/runs.ts";
 import { answersText } from "../src/tracking.ts";
 import { approved, atTime, failure, inStore, iso, lastEvents, NOW, status } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -94,4 +94,74 @@ void test("an ordinary or held question refuses a blank even if the agent marks 
     }
     assert.deepEqual(await inStore(folder, waitingQuestions(application)), pending);
     assert.deepEqual(await inStore(folder, toldAnswers(application)), []);
+  }));
+
+// A build that cannot read a blank decision can ask the person again and keep their later answer.
+async function answeredAgain(folder: string) {
+  const application = await approved(folder);
+  const run = await atTime(folder, NOW, startRun(application, "codex"));
+  await atTime(folder, NOW, askQuestion(run, voluntary));
+  await atTime(folder, NOW, endRun(run, "ended"));
+  await atTime(folder, NOW, answerQuestion(application, { number: 1, blank: true }));
+  await inStore(
+    folder,
+    append(run, [{ kind: "answer", number: 1, text: decline, saved: false, at: iso(NOW) }]),
+  );
+  return application;
+}
+
+void test("two answers to one question never let a fill go on past a waiting question", () =>
+  inFolder(async (folder) => {
+    const application = await answeredAgain(folder);
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    const number = await atTime(folder, NOW, askQuestion(run, { question: "Available from?" }));
+    await atTime(folder, NOW, endRun(run, "ended"));
+    assert.equal(await inStore(folder, dueByAnswers(application)), "none");
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    await atTime(
+      folder,
+      NOW,
+      answerQuestion(application, { number, text: "Next month", save: false }),
+    );
+    assert.equal(await inStore(folder, dueByAnswers(application)), "fill");
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+  }));
+
+void test("an older build's gap in question numbers cannot give a new field an earlier answer", () =>
+  inFolder(async (folder) => {
+    const application = await answeredAgain(folder);
+    const previous = await atTime(folder, NOW, startRun(application, "codex"));
+    // The old build counted the hidden blank decision when it numbered the next question.
+    await inStore(
+      folder,
+      append(previous, [
+        {
+          kind: "question",
+          number: 3,
+          question: "Available from?",
+          draft: "",
+          saveable: true,
+          at: iso(NOW),
+        },
+      ]),
+    );
+    await atTime(folder, NOW, endRun(previous, "ended"));
+    await atTime(
+      folder,
+      NOW,
+      answerQuestion(application, { number: 3, text: "Next month", save: false }),
+    );
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    const office = "Preferred office?";
+    const number = await atTime(folder, NOW, askQuestion(run, { question: office }));
+    assert.deepEqual(await inStore(folder, toldAnswers(application)), [
+      { question, answer: decline },
+      { question: "Available from?", answer: "Next month" },
+    ]);
+    const waiting = await inStore(folder, waitingQuestions(application));
+    assert.deepEqual(
+      waiting.map((asked) => [asked.number, asked.question]),
+      [[number, office]],
+    );
+    assert.equal(number, 4);
   }));

@@ -23,7 +23,7 @@ import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { choiceAhead } from "./job-yes.ts";
 import { type MessageRead, readsOf, searchWords } from "./message-reads.ts";
-import { cvStep, readyStands, sinceCard } from "./page-waits.ts";
+import { cvStep, questionWaits, readyStands, sinceCard } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
 import type { RunEvent } from "./run-events.ts";
 import {
@@ -335,10 +335,8 @@ export const messageStarts = (turn: DueTurn): boolean =>
  * turn, also while one works or after one was stopped.
  */
 const fillDue = (runs: readonly StoredRun[], reads: readonly MessageRead[]): DueTurn => {
+  if (questionWaits(runs)) return "none";
   const events = runs.flatMap((run) => run.events);
-  const asked = events.filter((event) => event.kind === "question").length;
-  const answered = events.filter((event) => event.kind === "answer").length;
-  if (answered < asked) return "none";
   const last = events.findLast((event) => event.kind === "handoff");
   const handedIn = runs.find((run) => last !== undefined && run.events.includes(last));
   const by = ({ run, steeredAt }: MessageRead) =>
