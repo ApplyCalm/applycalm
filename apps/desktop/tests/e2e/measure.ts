@@ -7,6 +7,8 @@ import {
   cutAtStart,
   farFromStart,
   fieldFaults,
+  fieldNames,
+  hiddenLines,
   type IconFacts,
   icons,
   type Part,
@@ -27,8 +29,13 @@ const MACHINE_FORMS = [
   /\dT\d{2}:\d{2}/,
   /(?<![\d,.])\d{5,}(?![\d,.])/,
 ];
-// An address, a file name or a phone number may hold long digits that are not a number.
-const NOT_A_NUMBER = /[/@]|\.\w{2,4}\b|^\+\d/;
+// An address, a file name or a phone number may hold long digits that are not a number. Each
+// excuses its own alone, as a date may stand beside it. A phone number has 7 to 15 digits.
+const NO_NUMBER =
+  /\S*[/@]\S*|\S+\.[a-z]\w{1,3}\b|\+(?:[ ().-]{0,2}(?!\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})\d){7,15}(?!\d)/gi;
+
+/** `text` without its addresses, file names and phone numbers. */
+const besideNames = (text: string) => text.replace(NO_NUMBER, " ");
 const POINTING =
   /lucide-[\w-]*(left|right)|lucide-(send|send-horizontal|reply|forward|undo|redo)\b/;
 
@@ -38,8 +45,9 @@ export function textFaults(runs: readonly TextRun[]): string[] {
     if (run.size < 12) faults.push(`Text under 12 px (${run.size} px): "${run.text}"`);
     else if (run.size < 13 && run.text.length >= BODY_LENGTH)
       faults.push(`Body text under 13 px (${run.size} px): "${run.text}"`);
-    const machine = MACHINE_FORMS.find((form) => form.test(run.text));
-    if (machine !== undefined && !NOT_A_NUMBER.test(run.text))
+    // A phone number of which a menu hides a part is known by all of it.
+    const seen = [run.text, run.whole].map(besideNames);
+    if (seen.every((words) => MACHINE_FORMS.some((form) => form.test(words))))
       faults.push(`A date, a time or a number in the machine's form: "${run.text}"`);
     if (run.weight > 500 && !run.heavyAllowed)
       faults.push(`Weight ${run.weight} outside the open application's role: "${run.text}"`);
@@ -133,13 +141,14 @@ export function iconFaults(found: readonly IconFacts[], rtl: boolean): string[] 
       faults.push(`${icon.name} points the English way`);
   }
   const sizes = [
-    ...new Set(
-      found.filter((icon) => icon.name.includes("lucide")).map((icon) => Math.round(icon.size)),
-    ),
+    ...new Set(found.filter((icon) => icon.name.includes("lucide")).flatMap((icon) => icon.size)),
   ].toSorted((a, b) => a - b);
   if (sizes.length > 1) faults.push(`Icons in ${sizes.length} sizes: ${sizes.join(", ")} px`);
   return faults;
 }
+
+/** `parts` by their names, each name's in the order the page holds them. */
+const byName = (parts: readonly Part[]) => Map.groupBy(parts, (part) => part.part);
 
 const moved = (arabic: number, english: number) => Math.abs(arabic - english) > 1;
 
@@ -155,26 +164,33 @@ function pickerFaults(en: Part, ar: Part): string[] {
   return faults;
 }
 
-/**
- * Each marked part must sit as far from the page's start in Arabic as in English. Its start edge
- * is compared, and its end edge when the part says it sits at its row's end, since the other edge
- * follows the width of its words. The owner chose the mark on 2026-12-08.
- */
+// Repeated parts pair in page order. A part at the end of its row mirrors by its end edge
+// because its start moves with the translated text (owner, 2026-12-08).
 export function mirrorFaults(english: readonly Part[], arabic: readonly Part[]): string[] {
-  const faults: string[] = [];
-  for (const part of english) {
-    const edge = (of: Part) => (part.atEnd ? of.end : of.start);
-    const other = arabic.find((candidate) => candidate.part === part.part);
-    if (other === undefined) faults.push(`The Arabic page has no ${part.part}`);
-    else if (part.part === "agent-picker") faults.push(...pickerFaults(part, other));
-    else if (other.atEnd !== part.atEnd)
-      faults.push(`${part.part} is marked as at its row's end in one language only`);
-    else if (moved(edge(other), edge(part)))
-      faults.push(
-        `${part.part} ${part.atEnd ? "ends" : "starts"} at ${edge(other)} in Arabic and ${edge(part)} in English`,
-      );
-  }
-  return faults;
+  const [first, second] = [byName(english), byName(arabic)];
+  return [...new Set([...first.keys(), ...second.keys()])].flatMap((name) => {
+    const [mine, others] = [first.get(name) ?? [], second.get(name) ?? []];
+    if (others.length === 0) return [`The Arabic page has no ${name}`];
+    if (mine.length === 0) return [`The English page has no ${name}`];
+    const pairs = mine.flatMap((part, at) => {
+      const other = others[at];
+      return other === undefined ? [] : pairFaults(part, other);
+    });
+    return mine.length === others.length
+      ? pairs
+      : [...pairs, `${name} counts ${others.length} in Arabic and ${mine.length} in English`];
+  });
+}
+
+function pairFaults(en: Part, ar: Part): string[] {
+  if (en.part === "agent-picker") return pickerFaults(en, ar);
+  if (ar.atEnd !== en.atEnd)
+    return [`${en.part} is marked as at its row's end in one language only`];
+  const edge = (of: Part) => (en.atEnd ? of.end : of.start);
+  if (!moved(edge(ar), edge(en))) return [];
+  return [
+    `${en.part} ${en.atEnd ? "ends" : "starts"} at ${edge(ar)} in Arabic and ${edge(en)} in English`,
+  ];
 }
 
 export function popupFaults(popups: readonly Box[], page: Box | undefined): string[] {
@@ -315,18 +331,21 @@ export async function measureWithParts(
   page: Page,
 ): Promise<{ readonly faults: string[]; readonly parts: readonly Part[] }> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const [runs, rtl, open, found, clip, startCut, far, fields, iconList, axe] = await Promise.all([
-    page.evaluate(textRuns),
-    page.evaluate(() => document.documentElement.dir === "rtl"),
-    page.evaluate(popupsAndPage),
-    page.evaluate(structure),
-    page.evaluate(clipped),
-    page.evaluate(cutAtStart),
-    page.evaluate(farFromStart),
-    page.evaluate(fieldFaults),
-    page.evaluate(icons),
-    axeFindings(page),
-  ]);
+  const [runs, rtl, open, found, forms, clip, lines, startCut, far, fields, iconList, axe] =
+    await Promise.all([
+      page.evaluate(textRuns),
+      page.evaluate(() => document.documentElement.dir === "rtl"),
+      page.evaluate(popupsAndPage),
+      page.evaluate(structure),
+      page.evaluate(fieldNames),
+      page.evaluate(clipped),
+      page.evaluate(hiddenLines),
+      page.evaluate(cutAtStart),
+      page.evaluate(farFromStart),
+      page.evaluate(fieldFaults),
+      page.evaluate(icons),
+      axeFindings(page),
+    ]);
   const unjudged = axe.unjudged.length === 0 ? [] : await page.evaluate(textColours, axe.unjudged);
   return {
     parts: found.parts,
@@ -338,9 +357,10 @@ export async function measureWithParts(
       ),
       ...textFaults(runs),
       ...overlapFaults(runs),
-      ...structureFaults(found),
+      ...structureFaults({ ...found, forms }),
       ...fields,
       ...clip.map((name) => `Cut off or scrolls sideways: ${name}`),
+      ...lines.map((name) => `Hides a line of its words: ${name}`),
       ...startCut.map((name) => `Cut at its beginning: ${name}`),
       ...far.map((name) => `Starts at the far edge: ${name}`),
       ...iconFaults(iconList, rtl),

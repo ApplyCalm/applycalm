@@ -134,7 +134,7 @@ export interface Look {
  * switched, so a change shows at once.
  */
 export function pageTools(): PageTools {
-  const rules: { readonly rule: CSSStyleRule; readonly text: string }[] = [];
+  let rules: { readonly rule: CSSStyleRule; readonly text: string }[] = [];
   const walk = (list: CSSRuleList): void => {
     for (const rule of list) {
       if (rule instanceof CSSStyleRule && /:(hover|focus|active)/.test(rule.selectorText))
@@ -142,12 +142,15 @@ export function pageTools(): PageTools {
       if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
     }
   };
-  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets])
-    walk(sheet.cssRules);
   const still = new CSSStyleSheet();
   still.replaceSync("*, ::before, ::after { transition: none !important; }");
   const others = () => document.adoptedStyleSheets.filter((sheet) => sheet !== still);
   const set = (state: "rest" | "hover" | "page") => {
+    // Read each time the page is switched, as another sheet with the same words has its own rules.
+    if (state === "rest") {
+      rules = [];
+      for (const sheet of [...document.styleSheets, ...others()]) walk(sheet.cssRules);
+    }
     if (state !== "page") document.adoptedStyleSheets = [...others(), still];
     // `:is(*, .hover)` and `:not(*, .hover)` match `:hover`'s specificity; an even backslash count
     // before `:` starts a real pseudo-class, while an odd count escapes a literal colon.

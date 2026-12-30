@@ -3,33 +3,34 @@
 import type { Drawn } from "./design-facts.ts";
 import { childrenOf, gapFaults, siblingFaults, stacked } from "./design-lists.ts";
 import { contrast } from "./measure.ts";
-import { clear, difference, opaque } from "./design-colour.ts";
+import { clear, difference, opaque, over } from "./design-colour.ts";
 
 const RADII = [0, 4, 6, 10, 14];
 /** Two starts this close but apart were meant to be one line. A wider step is an indent. */
 const NEAR = 12;
+/** Two corners this close are one, as a computed style may count a part of a pixel off. */
+const NO_STEP = 0.01;
 /** Two colours this close (CIE76) look the same, so a fill this close to its ground shows nothing. */
 const SAME = 1;
 
-/**
- * The first fill under `index` that is not see-through, its own included, at rest or with the
- * pointer on it, which is on every part around it too. The page's own fill stays as it is.
- */
+// Hover also changes ancestor fills. Blend each translucent layer over the one below it.
 function groundOf(all: readonly Drawn[], index: number, pointer = false): string {
-  for (let at = all[index]; at !== undefined; at = all[at.parent]) {
-    const fill = pointer && opaque(at.hoverFill) ? at.hoverFill : at.fill;
-    if (opaque(fill)) return fill;
-  }
-  return "rgb(255, 255, 255)";
+  const at = all[index];
+  if (at === undefined) return "rgb(255, 255, 255)";
+  // The page's own fill may be the root's, which the pointer's reading of the body does not give.
+  const fill = pointer && (at.parent >= 0 || opaque(at.hoverFill)) ? at.hoverFill : at.fill;
+  if (opaque(fill)) return over(fill, fill);
+  const under = groundOf(all, at.parent, pointer);
+  const mixed = over(fill, under);
+  return opaque(mixed) ? mixed : under;
 }
 
-/**
- * Whether `fill` shows on the ground of the element `parent`, at rest or with the pointer on it:
- * a fill unlike it, or one it shows through.
- */
+// An unreadable colour gives no evidence that the fill disappears into its background.
 function fillShows(all: readonly Drawn[], fill: string, parent: number, pointer = false): boolean {
   if (clear(fill)) return false;
-  return !opaque(fill) || difference(fill, groundOf(all, parent, pointer)) >= SAME;
+  const ground = groundOf(all, parent, pointer);
+  const drawn = over(fill, ground);
+  return !opaque(drawn) || difference(drawn, ground) >= SAME;
 }
 
 /** Whether `one` draws anything of its own: an edge, a fill unlike its ground, or a shadow. */
@@ -313,7 +314,7 @@ export function scaleFaults(all: readonly Drawn[]): string[] {
   for (const one of all) {
     for (const radius of new Set([one.radius, ...one.corners])) {
       const round = radius * 2 >= Math.min(one.box.width, one.box.height) - 1;
-      if (!RADII.includes(Math.round(radius)) && !round)
+      if (!RADII.some((step) => Math.abs(step - radius) <= NO_STEP) && !round)
         faults.add(`${one.name} has corners of ${radius} px, off the scale ${RADII.join(", ")}`);
     }
     for (const space of [...one.padding, one.gap, one.columnGap])

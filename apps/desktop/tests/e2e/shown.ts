@@ -24,12 +24,7 @@ const appAddresses = new Set(["applycalm://app/"]);
 const passed = new Set<string>();
 const passedStates = new Set<string>();
 
-interface CachedTools {
-  readonly sheetHash: string;
-  readonly handle: JSHandle<PageTools>;
-}
-
-const pageToolCache = new WeakMap<Page, CachedTools>();
+const pageToolCache = new WeakMap<Page, JSHandle<PageTools>>();
 const trackedPages = new WeakSet<Page>();
 
 /** Reviews the pages under `address` as the app's own, as the dev build's page served by Vite. */
@@ -80,7 +75,9 @@ async function atRest(bound: number): Promise<string[]> {
         runs = rate === 0 ? Infinity : rate > 0 ? (end - now) / rate : now / -rate;
       return { animation, name, runs };
     });
-  if (ending.some((one) => one.runs > left())) return ending.map((one) => one.name);
+  const budget = left();
+  const late = ending.filter((one) => one.runs > budget);
+  if (late.length > 0) return late.map((one) => one.name);
   // A cancelled animation has stopped as well, which is all the wait is for.
   await inTime(Promise.allSettled(ending.map((one) => one.animation.finished)));
   return ending
@@ -94,13 +91,8 @@ function limitOf(timeout: number | undefined): number {
   return timeout ?? WAIT_MS;
 }
 
-interface PageSnapshot {
-  readonly state: string;
-  readonly sheetHash: string;
-}
-
 /** In the page: summarizes DOM, styles, controls and scroll so identical passed screens skip review. */
-function readState(): PageSnapshot {
+function readState(): string {
   let sheetSeed = 2166136261;
   let ruleCount = 0;
   const walk = (rules: CSSRuleList): void => {
@@ -116,7 +108,10 @@ function readState(): PageSnapshot {
   };
   const sheets = [...document.styleSheets, ...document.adoptedStyleSheets];
   for (const sheet of sheets) walk(sheet.cssRules);
-  const enabled = sheets.map((sheet) => (sheet.disabled ? "0" : "1")).join("");
+  // A sheet for another medium, as print, applies as little as one switched off.
+  const enabled = sheets
+    .map(({ disabled, media }) => (!disabled && matchMedia(media.mediaText).matches ? "1" : "0"))
+    .join("");
   const sheetHash = `${enabled}:${String(ruleCount)}:${(sheetSeed >>> 0).toString(16)}`;
   const root = document.documentElement;
   const body = document.body;
@@ -140,7 +135,7 @@ function readState(): PageSnapshot {
       key += `${at.tagName}${at.parentElement ? [...at.parentElement.children].indexOf(at) : 0}/`;
     return key;
   };
-  const state = [
+  return [
     `${location.pathname}${location.hash}`,
     viewport,
     ...[root, body].map(
@@ -154,7 +149,6 @@ function readState(): PageSnapshot {
     scrolls.join(";"),
     body.innerHTML,
   ].join("\0");
-  return { state, sheetHash };
 }
 
 async function clearTools(page: Page): Promise<void> {
@@ -162,38 +156,34 @@ async function clearTools(page: Page): Promise<void> {
   pageToolCache.delete(page);
   if (cached === undefined || page.isClosed()) return;
   try {
-    await cached.handle.dispose();
+    await cached.dispose();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (!/closed|destroyed|detached/i.test(message)) throw error;
   }
 }
 
-/** Every part of the page as it is at rest, reusing cached stylesheet tools while sheets match. */
-async function readPage(page: Page, sheetHash: string): Promise<Seen[]> {
+/** Every part of the page as it is at rest, read with the tools made there once. */
+async function readPage(page: Page): Promise<Seen[]> {
   if (!trackedPages.has(page)) {
     trackedPages.add(page);
     page.on("load", () => void clearTools(page));
     page.on("close", () => pageToolCache.delete(page));
   }
   let cached = pageToolCache.get(page);
-  if (cached !== undefined && cached.sheetHash !== sheetHash) {
-    await clearTools(page);
-    cached = undefined;
-  }
   if (cached === undefined) {
-    cached = { sheetHash, handle: await page.evaluateHandle(pageTools) };
+    cached = await page.evaluateHandle(pageTools);
     pageToolCache.set(page, cached);
   }
   try {
-    return await page.evaluate(seen, { properties: LOOKED_AT, tools: cached.handle });
+    return await page.evaluate(seen, { properties: LOOKED_AT, tools: cached });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (!/context|disposed|destroyed|detached/i.test(message)) throw error;
     await clearTools(page);
-    const fresh = { sheetHash, handle: await page.evaluateHandle(pageTools) };
+    const fresh = await page.evaluateHandle(pageTools);
     pageToolCache.set(page, fresh);
-    return await page.evaluate(seen, { properties: LOOKED_AT, tools: fresh.handle });
+    return await page.evaluate(seen, { properties: LOOKED_AT, tools: fresh });
   }
 }
 
@@ -205,12 +195,13 @@ async function review(page: Page, start: number, limit: number): Promise<void> {
   if (![...appAddresses].some((address) => page.url().startsWith(address))) return;
   const late = await page.evaluate(atRest, Math.max(0, limit - (Date.now() - start)));
   assert.deepEqual(late, [], `${page.url()}: ${late.join(", ")} runs past the wait's ${limit} ms`);
-  const snapshot = await page.evaluate(readState);
-  const stateKey = createHash("sha256").update(snapshot.state).digest("hex");
+  const stateKey = createHash("sha256")
+    .update(await page.evaluate(readState))
+    .digest("hex");
   if (passedStates.has(stateKey)) return;
   const fields = await page.evaluate(fieldFaults);
   assert.deepEqual(fields, [], `${page.url()} shows design flaws:\n${fields.join("\n")}`);
-  const drawn = drawnFrom(await readPage(page, snapshot.sheetHash));
+  const drawn = drawnFrom(await readPage(page));
   const key = createHash("sha256").update(JSON.stringify(drawn)).digest("hex");
   if (passed.has(key)) {
     passedStates.add(stateKey);

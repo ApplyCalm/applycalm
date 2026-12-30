@@ -1177,3 +1177,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1328. ApplyCalm marks a page as one with a begun form (`page-started.ts`) after a mere scroll of the agent's, and only once the agent's first act there is over. A tab's X and a quit ask by that mark. Leave the scroll out, and mark as the act begins.
 1329. The box before a restart for an update counts the pages that wait (`line.pages`), so it can miss a form the person began in a tab of their own. Count as the quit's box does (`formsBegun`).
 1330. In `downloads.e2e.ts`, check that Electron received and cancelled the held download after its tab closed. If the reader disconnects during release, `letHeldGo` can return `true` even when the reader received no bytes.
+1331. Check the `new-tab`, `run-fixes` and `open-page` markers in both languages. Their starts follow words of different widths. The measured pass already reports gaps of 3 to 10 pixels on the original screens.
+1332. Check the longer translations in `pseudo.e2e.ts`. The Kestrel workspace pages report a clipped sidebar, and one case in `pseudo-known.ts` no longer fails.

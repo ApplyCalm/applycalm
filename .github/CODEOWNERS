@@ -39,11 +39,13 @@
 /apps/desktop/tests/e2e/shown.ts @AbanoubNassem
 /apps/desktop/tests/e2e/plants.ts @AbanoubNassem
 /apps/desktop/tests/e2e/shown.e2e.ts @AbanoubNassem
+/apps/desktop/tests/e2e/shown-sheets.e2e.ts @AbanoubNassem
 /apps/desktop/tests/e2e/measure.ts @AbanoubNassem
 /apps/desktop/tests/e2e/measure.test.ts @AbanoubNassem
 /apps/desktop/tests/e2e/page-facts.ts @AbanoubNassem
 /apps/desktop/tests/e2e/pictures.ts @AbanoubNassem
 /apps/desktop/tests/e2e/measured.e2e.ts @AbanoubNassem
+/apps/desktop/tests/e2e/measured-facts.e2e.ts @AbanoubNassem
 /apps/desktop/tests/e2e/measured-screens.ts @AbanoubNassem
 /apps/desktop/scripts/e2e.ts @AbanoubNassem
 /apps/desktop/scripts/unit.ts @AbanoubNassem
