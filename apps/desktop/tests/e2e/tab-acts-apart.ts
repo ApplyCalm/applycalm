@@ -2,10 +2,12 @@
 // acts in another one, whose scripts reach the form or not (ARCHITECTURE §4.4).
 import { once } from "node:events";
 import { agentPressed, personActs } from "@applycalm/browser-engine/agent-press";
+import { elementsOf } from "@applycalm/browser-engine/elements";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { dropForms } from "@applycalm/browser-engine/held";
-import { agentMoves, pressOnOk } from "@applycalm/browser-engine/presses";
+import { agentMoves, PRESS_COUNTS_MS, pressOnOk } from "@applycalm/browser-engine/presses";
 import { openPages } from "@applycalm/browser-engine/reach";
+import { actsForMore } from "@applycalm/browser-engine/show-more";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import type { WebContents } from "electron";
 import {
@@ -66,7 +68,9 @@ async function readies(page: WebContents) {
 async function after(tab: Tab, acts: () => Promise<unknown>) {
   const { page } = tab;
   await readies(page);
+  const from = Date.now();
   await acts();
+  if (Date.now() - from >= PRESS_COUNTS_MS) throw new Error("The press was over by itself");
   const end = await endOf(tab, () => inPage(page, "window.sends(); null"));
   await inPage(page, "window.later = false");
   return end;
@@ -116,33 +120,71 @@ async function afterBlank(tab: Tab) {
   return end;
 }
 
+/** The employer page or the questions of an application system, at a host of `system`. */
+const systemPage = ({ run }: Tab, system: string) =>
+  run.page.replace("127.0.0.1", `apply.${system}.example`);
+const questionsOf = (tab: Tab, system: string) => `${systemPage(tab, system)}-inside`;
+/** Has `page` hold a frame of `address` in place of the one it held. */
+const holds = (page: WebContents, address: string) =>
+  inPage(page, `window.holds(${JSON.stringify(address)})`);
+
+/** The agent types in the questions of `system` that `theirs` holds. */
+async function types(theirs: Tab, system: string) {
+  const scope = { confirmedSites: [questionsOf(theirs, system)] };
+  const answer = await actOn(theirs, { kind: "type", name: "City" }, scope);
+  if (!("acted" in answer)) throw new Error(JSON.stringify(answer));
+}
+
+/** A turn that looks for jobs is refused a control there, once it scrolled to it. */
+async function looksForMore(theirs: Tab, system: string) {
+  const { page, reader } = theirs;
+  const sites = [page.getURL(), questionsOf(theirs, system)];
+  const act = actsForMore(reader, { sites, most: 1, ended: new AbortController().signal });
+  const read = await reader.snapshot();
+  const found = [...elementsOf("read" in read ? read.read.tree : "")];
+  const ref = found.find(([, { name }]) => name === "Load more jobs")?.[0] ?? "";
+  const answer = await act({ kind: "click", ref });
+  if (!("refused" in answer) || answer.refused !== "only_shows_more")
+    throw new Error(JSON.stringify(answer));
+}
+
 /**
  * The pages of two employers hold the same application system in a frame. `afterAround`: the agent
  * acted on the page around it alone. `afterInside`: then in the frame, whose site both pages show.
+ * `afterMore`: it only looked at a control there. `afterWithin`: it acted on a page of the system's
+ * own. `afterFrameMoved`: the frame it acted in goes on to the system the person's page holds.
  */
 async function afterFramed(tab: Tab) {
   const other = await openApart(tab, tab.run.page.replace("127.0.0.1", "localhost"));
-  const inside = tab.run.page.replace("127.0.0.1", "apply.orchard.example").concat("-inside");
-  allowLocalSites([tab.run.page, other.getURL(), inside].map((address) => new URL(address).origin));
-  for (const page of [tab.page, other])
-    await inPage(page, `window.holds(${JSON.stringify(inside)})`);
+  const systems = ["system", "meadow", "guild", "harbour"];
+  const local = [tab.run.page, other.getURL(), ...systems.map((one) => systemPage(tab, one))];
+  allowLocalSites(local.map((address) => new URL(address).origin));
   // The first tab's reader holds the debugger of each tab its page opened.
   await tab.reader.close();
   const reader = pageReaderFor(other);
   const theirs = { ...tab, page: other, reader };
-  const types = async () => {
-    const answer = await actOn(
-      theirs,
-      { kind: "type", name: "City" },
-      { confirmedSites: [inside] },
-    );
-    if (!("acted" in answer)) throw new Error(JSON.stringify(answer));
+  const both = async (system: string) => {
+    for (const page of [tab.page, other]) await holds(page, questionsOf(tab, system));
   };
+  await both("system");
   const afterAround = await after(tab, () => actsOn(other));
-  const afterInside = await after(tab, types);
+  const afterInside = await after(tab, () => types(theirs, "system"));
+  await both("meadow");
+  const afterMore = await after(tab, () => looksForMore(theirs, "meadow"));
+  await holds(tab.page, questionsOf(tab, "guild"));
+  const own = await openApart(tab, systemPage(tab, "guild"));
+  const afterWithin = await after(tab, () => actsOn(own));
+  own.close();
+  await holds(other, questionsOf(tab, "system"));
+  await types(theirs, "system");
+  await holds(tab.page, questionsOf(tab, "harbour"));
+  const afterFrameMoved = await after(tab, async () => {
+    await actsOn(other);
+    await inPage(other, `window.moves(${JSON.stringify(questionsOf(tab, "harbour"))})`);
+  });
   await reader.close();
   other.close();
-  return { afterAround, afterInside };
+  return { afterAround, afterInside, afterMore, afterWithin, afterFrameMoved };
 }
 
 async function actsIn(tab: Tab) {

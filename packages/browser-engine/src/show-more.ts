@@ -120,6 +120,7 @@ async function judged(element: ElementHandle, frame: Frame, on: OnControl) {
   const first = decideMore(act, control, context);
   if (first.verdict === "refuse" || first.verdict === "handoff")
     return { control, decision: first };
+  actsInFrames(page, framesAround(frame));
   const drawn = await drawnAtFile(element, { strict: true, mayMove: turn.stillAtWork });
   const unread = around.shows === "unread" || drawn === "unread";
   const shows = unread ? "unread" : [...around.shows, ...drawn];
@@ -143,7 +144,6 @@ async function pressMore(
     turn.pressed += 1;
     return { opens: decision.address };
   }
-  actsInFrames(page, framesAround(frame));
   // Playwright waits until a press would reach the control. The guard then judges it once more.
   if (!ready) {
     await element.hover({ trial: true, timeout: PRESS_MS, signal: turn.stops });

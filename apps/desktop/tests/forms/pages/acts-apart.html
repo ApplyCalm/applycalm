@@ -25,11 +25,19 @@
       // Shows a frame of the application system at `address`, as the page of any employer may.
       window.holds = (address) =>
         new Promise((done) => {
+          document.querySelector("iframe[title=Questions]")?.remove();
           const frame = document.createElement("iframe");
           frame.title = "Questions";
           frame.addEventListener("load", () => done(true), { once: true });
           frame.src = address;
           document.body.append(frame);
+        });
+      // The questions go on to `address` in the frame that shows them.
+      window.moves = (address) =>
+        new Promise((done) => {
+          const frame = document.querySelector("iframe[title=Questions]");
+          frame.addEventListener("load", () => done(true), { once: true });
+          frame.src = address;
         });
       window.answered = () =>
         new Promise((done) => {

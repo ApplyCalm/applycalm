@@ -1,6 +1,7 @@
 // Which tabs' scripts can run or tell each other's, so a press in one can make another send its form
 // (ARCHITECTURE §4.4, layer 3). A change here is the owner's to read line by line (rule 28).
 import type { WebContents, WebFrameMain } from "electron";
+import type { Acted } from "./act-marks.ts";
 import { framesOf } from "./frames.ts";
 import { siteOf } from "./guard/site.ts";
 
@@ -43,53 +44,66 @@ const siteIn = ({ origin, url }: WebFrameMain): string | undefined => siteOf(ori
 const domainAt = (site: string | undefined): string | undefined =>
   site?.split(/[/:]+/)[1]?.split(".").slice(-2).join(".");
 
-// The domains of the frames the agent acted in. Two employers' pages can hold one application system
-// each in a frame, which share its cookies. A frame the agent never acts in, as that of a CAPTCHA,
-// counts for nothing, as it would tie nearly all pages together.
-const actedIn = new Set<string>();
+// The frames of each page the agent acted in, by the id each keeps wherever it goes, so what the
+// agent did in one goes on with it to the domain it moves to.
+const actedIn = new WeakMap<WebContents, Set<number>>();
 
-/** The agent acts from now on in the frames at `addresses`, one inside the other. */
-export function noteFrames(addresses: readonly string[]): void {
-  for (const address of addresses) {
-    const domain = domainAt(siteOf(address));
-    if (domain !== undefined) actedIn.add(domain);
-  }
+// The agent never acts in a CAPTCHA, and employers' pages of all kinds hold one. Its host ends as
+// that of other sites, such as a form or a search of Google's, which would tie all those pages.
+const CAPTCHA = /^https:\/\/(?:www\.google\.com\/recaptcha|challenges\.cloudflare\.com)\//;
+export const isCaptcha = (address: string): boolean => CAPTCHA.test(address);
+
+/** The agent acts in the frames of `page` at `addresses`, one inside the other. Gives their domains. */
+export function noteFrames(page: WebContents, addresses: readonly string[]): readonly string[] {
+  const noted = actedIn.get(page) ?? new Set();
+  for (const { url, frameTreeNodeId } of framesOf(page))
+    if (addresses.includes(url)) noted.add(frameTreeNodeId);
+  actedIn.set(page, noted);
+  return addresses.map((each) => domainAt(siteOf(each))).filter((each) => each !== undefined);
 }
 
 /**
- * The end of the host `page` shows, as "example.com", which every site of one company has, and those
- * of its frames where the agent acted in one. Two pages with the same one can tell each other to send
- * with no window between, as by a cookie, and what one leaves there the other finds.
+ * The end of the host `page` shows, as "example.com", which every site of one company has. Two pages
+ * with the same one can tell each other to send with no window between, as by a cookie, and what one
+ * leaves there the other finds. With `acted`, those of its frames where the agent acted in one count
+ * too, as two employers' pages can hold one application system each. Any other frame ties nothing.
  */
-export function domainsOf(page: WebContents): readonly string[] {
-  const [main, ...inside] = framesOf(page).map((frame) => domainAt(siteIn(frame)));
-  const framed = inside.filter((domain) => domain !== undefined && actedIn.has(domain));
-  return [...new Set([main, ...framed])].filter((domain) => domain !== undefined);
+export function domainsOf(page: WebContents, acted?: Acted): readonly string[] {
+  const [main, ...inside] = framesOf(page);
+  const own = main && domainAt(siteIn(main));
+  const noted = actedIn.get(page);
+  const framed = (acted === undefined ? [] : inside).flatMap((frame) => {
+    const domain = isCaptcha(frame.url) ? undefined : domainAt(siteIn(frame));
+    if (domain === undefined) return [];
+    return noted?.has(frame.frameTreeNodeId) || acted?.(domain) ? [domain] : [];
+  });
+  return [...new Set(own === undefined ? framed : [own, ...framed])];
 }
 
-function sharesDomain(one: WebContents, other: WebContents): boolean {
-  const theirs = domainsOf(other);
-  return domainsOf(one).some((domain) => theirs.includes(domain));
+function sharesDomain(one: WebContents, other: WebContents, acted?: Acted): boolean {
+  const theirs = domainsOf(other, acted);
+  return domainsOf(one, acted).some((domain) => theirs.includes(domain));
 }
 
-const linked = (one: WebContents, other: WebContents): boolean =>
+const linked = (one: WebContents, other: WebContents, acted?: Acted): boolean =>
   familyOf(one) === familyOf(other) ||
   openedBy(one, other) ||
   openedBy(other, one) ||
-  sharesDomain(one, other);
+  sharesDomain(one, other, acted);
 
 /**
  * The other pages whose scripts those of `page` can reach: the one that opened it, each one it
- * opened, those opened by one of these, those of a domain it shows, and theirs in turn.
+ * opened, those opened by one of these, those of a domain it shows as `domainsOf` tells, and theirs
+ * in turn.
  */
-export function reachedFrom(page: WebContents): readonly WebContents[] {
+export function reachedFrom(page: WebContents, acted?: Acted): readonly WebContents[] {
   const reached = new Set([page]);
   // A set gives the pages added while it is read too.
   for (const from of reached)
-    for (const each of open) if (!reached.has(each) && linked(from, each)) reached.add(each);
+    for (const each of open) if (!reached.has(each) && linked(from, each, acted)) reached.add(each);
   return [...reached].filter((each) => each !== page);
 }
 
 /** `page` and each page its scripts can reach, or undefined when no script of it can be told now. */
-export const groupOf = (page: WebContents): readonly WebContents[] | undefined =>
-  framesOf(page).length === 0 ? undefined : [page, ...reachedFrom(page)];
+export const groupOf = (page: WebContents, acted?: Acted): readonly WebContents[] | undefined =>
+  framesOf(page).length === 0 ? undefined : [page, ...reachedFrom(page, acted)];

@@ -30,6 +30,9 @@ void test(
       workerAfterOk: "sent",
       afterAround: "sent",
       afterInside: "held",
+      afterMore: "held",
+      afterWithin: "held",
+      afterFrameMoved: "held",
       afterOrphan: "held",
       afterEmpty: "held",
     });
