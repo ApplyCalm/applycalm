@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import { join } from "node:path";
 import { test } from "node:test";
 import { devTools, ended, windowOpened } from "../../scripts/start-check.ts";
 
-const exitsWith = (code: number) =>
-  spawn(process.execPath, ["-e", `process.exit(${code})`], { stdio: "ignore" });
+const fixture = join(import.meta.dirname, "start-check-child.ts");
+const exitsWith = (code: 0 | 3) =>
+  spawn(process.execPath, [fixture, String(code)], { stdio: "ignore" });
 
 void test(
   "an app that ended before the check listens is seen at once",
@@ -22,8 +24,8 @@ void test(
   "an app that a signal ended before the check listens is seen too",
   { timeout: 20_000 },
   async () => {
-    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
-      stdio: "ignore",
+    const child = spawn(process.execPath, [fixture, "signal"], {
+      stdio: ["pipe", "ignore", "ignore"],
     });
     await once(child, "spawn");
     child.kill("SIGKILL");
@@ -37,10 +39,9 @@ void test("an app that ends later is waited for", { timeout: 20_000 }, async () 
 });
 
 void test("the DevTools address is taken once its line is whole", { timeout: 20_000 }, async () => {
-  const print = "const w = (text) => process.stderr.write(text);";
-  const inTwo = `${print} w("DevTools listening on ws://127.0.0.1:9/dev");
-      process.stdin.once("data", () => w("tools/browser/1\\n"));`;
-  const child = spawn(process.execPath, ["-e", inTwo], { stdio: ["pipe", "ignore", "pipe"] });
+  const child = spawn(process.execPath, [fixture, "address"], {
+    stdio: ["pipe", "ignore", "pipe"],
+  });
   try {
     const address = devTools(child);
     // The rest of the line comes only once the first part of it was read.
