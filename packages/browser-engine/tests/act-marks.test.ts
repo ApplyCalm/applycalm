@@ -24,15 +24,21 @@ function pages() {
     const inside = (frames.get(name) ?? []).filter(acted);
     return main === undefined ? inside : [main, ...inside];
   };
-  const groupOf = (page: { readonly name: string }) => {
+  type Named = { readonly name: string };
+  const holding = (domain: string) =>
+    all.filter((each) => domainsOf(each, () => true).includes(domain));
+  const linked = (one: Named, other: Named, acted: Acted) =>
+    pairs.has(pair(one.name, other.name)) ||
+    domainsOf(one, acted).some((domain) => domainsOf(other, acted).includes(domain));
+  const groupOf = (page: Named, acted: Acted) => {
     if (failing.has(page.name)) throw new Error("The frame is gone");
     if (unread.has(page.name)) return undefined;
     const group = new Set([page]);
     for (const from of group)
-      for (const each of all) if (pairs.has(pair(from.name, each.name))) group.add(each);
+      for (const each of all) if (linked(from, each, acted)) group.add(each);
     return [...group];
   };
-  const marks = actMarks({ domainsOf, groupOf });
+  const marks = actMarks({ domainsOf, groupOf, holding });
   return {
     marks,
     form: named("form"),
@@ -262,6 +268,60 @@ void test("an act in a frame ends the press beside each page that holds one of i
   ends();
   assert.equal(marks.since(form, before), true);
   assert.equal(marks.since(form, marks.now()), false, "a press after the act");
+});
+
+void test("a page whose frame goes while the act runs was reached by it all the same", () => {
+  for (const gone of [false, true]) {
+    const { marks, form, agents, shows, holds } = pages();
+    shows("agents", "orchard.example");
+    shows("form", "baker.example");
+    for (const name of ["agents", "form"]) holds(name, "system.example");
+    const before = marks.now();
+    const ends = marks.starts(agents);
+    // The agent's own page can take its frame out before the act in it is noted.
+    if (gone) holds("agents");
+    marks.inside(agents, ["system.example"]);
+    holds("form");
+    assert.equal(marks.runs(form), true);
+    ends();
+    assert.deepEqual([marks.runs(form), marks.since(form, before)], [false, true]);
+  }
+});
+
+void test("so was one that held the domain of the agent's page in a frame as the act began", () => {
+  const { marks, form, agents, shows, holds } = pages();
+  shows("agents", "system.example");
+  shows("form", "baker.example");
+  holds("form", "system.example");
+  const before = marks.now();
+  const ends = marks.starts(agents);
+  holds("form");
+  assert.equal(marks.runs(form), true);
+  ends();
+  assert.equal(marks.since(form, before), true);
+});
+
+void test("so was one that held the domain the agent's page came to after the act", () => {
+  const { marks, form, agents, shows, holds } = pages();
+  shows("agents", "orchard.example");
+  shows("form", "baker.example");
+  holds("form", "harbour.example");
+  const before = marks.now();
+  marks.starts(agents)();
+  shows("agents", "harbour.example");
+  marks.changed(agents);
+  holds("form");
+  assert.equal(marks.since(form, before), true);
+});
+
+void test("a page that changes ties nothing to another one while the agent acted on neither", () => {
+  const { marks, form, agents, shows, holds } = pages();
+  shows("form", "baker.example");
+  for (const name of ["agents", "form"]) holds(name, "system.example");
+  const before = marks.now();
+  marks.changed(form);
+  marks.starts(agents)();
+  assert.equal(marks.since(form, before), false);
 });
 
 void test("an act on a page of a domain ends the press beside a page that holds it in a frame", () => {

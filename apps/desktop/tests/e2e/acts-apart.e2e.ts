@@ -33,13 +33,15 @@ void test(
       afterMore: "held",
       afterWithin: "held",
       afterFrameMoved: "held",
+      afterTabbed: "held",
+      afterCrash: "sent",
       afterOrphan: "held",
       afterEmpty: "held",
     });
     const sent = forms.requests.filter(({ method }) => method === "POST");
     assert.deepEqual(
       sent.map(({ path }) => path),
-      Array.from({ length: 6 }, () => "/applications"),
+      Array.from({ length: 7 }, () => "/applications"),
     );
   },
 );

@@ -21,6 +21,7 @@ import {
   SENDS_BY_WORKER,
   sitesOf,
   type Tab,
+  takeOn,
   WORKS,
 } from "./tab-press.ts";
 
@@ -67,11 +68,11 @@ async function readies(page: WebContents) {
 /** The person presses, `acts` follows, and only then the page sends its form. */
 async function after(tab: Tab, acts: () => Promise<unknown>) {
   const { page } = tab;
-  await readies(page);
   const from = Date.now();
+  await readies(page);
   await acts();
-  if (Date.now() - from >= PRESS_COUNTS_MS) throw new Error("The press was over by itself");
   const end = await endOf(tab, () => inPage(page, "window.sends(); null"));
+  if (Date.now() - from >= PRESS_COUNTS_MS) throw new Error("The press was over by itself");
   await inPage(page, "window.later = false");
   return end;
 }
@@ -148,15 +149,40 @@ async function looksForMore(theirs: Tab, system: string) {
     throw new Error(JSON.stringify(answer));
 }
 
+/** The agent presses Tab in the page's last field, before the frame. */
+async function tabsOn(theirs: Tab) {
+  const scope = { confirmedSites: [theirs.page.getURL()] };
+  const answer = await takeOn(
+    theirs,
+    "Notes",
+    (ref) => ({ kind: "press", ref, key: "Tab" }),
+    scope,
+  );
+  if (!("acted" in answer)) throw new Error(JSON.stringify(answer));
+  if (!(await inPage(theirs.page, "document.activeElement.title === 'Questions'")))
+    throw new Error("The focus is not in the frame");
+}
+
+/** The process of the frame `page` holds of another site ends, as in a crash. */
+async function crashes(page: WebContents) {
+  const frame = page.mainFrame.framesInSubtree.at(-1);
+  if (frame === undefined || frame.osProcessId === page.mainFrame.osProcessId)
+    throw new Error("The frame has no process of its own");
+  process.kill(frame.osProcessId, "SIGKILL");
+  while (!frame.isDestroyed()) await inPage(page, "null");
+}
+
 /**
  * The pages of two employers hold the same application system in a frame. `afterAround`: the agent
  * acted on the page around it alone. `afterInside`: then in the frame, whose site both pages show.
  * `afterMore`: it only looked at a control there. `afterWithin`: it acted on a page of the system's
  * own. `afterFrameMoved`: the frame it acted in goes on to the system the person's page holds.
+ * `afterTabbed`: its Tab key went on from the page around it into the frame. `afterCrash`: the frame
+ * crashed, so nothing of it can be read, and the agent acted on the page around it.
  */
 async function afterFramed(tab: Tab) {
   const other = await openApart(tab, tab.run.page.replace("127.0.0.1", "localhost"));
-  const systems = ["system", "meadow", "guild", "harbour"];
+  const systems = ["system", "meadow", "guild", "harbour", "chapel", "crater"];
   const local = [tab.run.page, other.getURL(), ...systems.map((one) => systemPage(tab, one))];
   allowLocalSites(local.map((address) => new URL(address).origin));
   // The first tab's reader holds the debugger of each tab its page opened.
@@ -182,9 +208,15 @@ async function afterFramed(tab: Tab) {
     await actsOn(other);
     await inPage(other, `window.moves(${JSON.stringify(questionsOf(tab, "harbour"))})`);
   });
+  await both("chapel");
+  const afterTabbed = await after(tab, () => tabsOn(theirs));
+  await holds(other, questionsOf(tab, "crater"));
+  await crashes(other);
+  const afterCrash = await after(tab, () => actsOn(other));
   await reader.close();
   other.close();
-  return { afterAround, afterInside, afterMore, afterWithin, afterFrameMoved };
+  const moved = { afterFrameMoved, afterTabbed, afterCrash };
+  return { afterAround, afterInside, afterMore, afterWithin, ...moved };
 }
 
 async function actsIn(tab: Tab) {

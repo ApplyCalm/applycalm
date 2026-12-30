@@ -9,6 +9,7 @@ void test("a CAPTCHA's frame is told from a form or a search on a host that ends
     "https://www.google.com/recaptcha/api2/anchor?k=1",
     "https://www.google.com/recaptcha/enterprise/bframe",
     "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile",
+    "https://recaptcha.google.com/recaptcha/api2/bframe",
   ];
   const others = [
     "https://docs.google.com/forms/d/e/1/viewform",
@@ -17,6 +18,6 @@ void test("a CAPTCHA's frame is told from a form or a search on a host that ends
     "http://www.google.com/recaptcha/api2/anchor",
     "https://careers.cloudflare.com/",
   ];
-  assert.deepEqual(captchas.map(isCaptcha), [true, true, true]);
+  assert.deepEqual(captchas.map(isCaptcha), [true, true, true, true]);
   assert.deepEqual(others.map(isCaptcha), [false, false, false, false, false]);
 });

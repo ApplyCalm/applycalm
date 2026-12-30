@@ -129,9 +129,8 @@ if (userData === undefined || page === undefined || result === undefined) {
   // LinkedIn's host and the intranet's come from the local form server, an advert's is 0.0.0.0,
   // as a blocker of adverts answers, and no other name resolves, so the host reaches no site on
   // the internet (ENGINEERING §2.3).
-  const own = ["orchard", "system", "guild", "harbour", "meadow"].map(
-    (name) => `*.${name}.example`,
-  );
+  const systems = ["system", "guild", "harbour", "meadow", "chapel", "crater"];
+  const own = ["orchard", ...systems].map((name) => `*.${name}.example`);
   const names = [LINKEDIN, INTRANET, ...own].map((name) => `MAP ${name} 127.0.0.1`);
   app.commandLine.appendSwitch(
     "host-resolver-rules",

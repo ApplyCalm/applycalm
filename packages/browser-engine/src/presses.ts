@@ -1,10 +1,10 @@
 // When the person last pressed in each tab's page, and whether an act of the agent's runs, so a
 // form a page sends leaves only on the person's own press (ARCHITECTURE §4.4), as the owner chose
 // on 2026-12-03. A change here is the owner's to read line by line (rule 28).
-import type { WebContents } from "electron";
+import type { WebContents, WebFrameMain } from "electron";
 import { actMarks } from "./act-marks.ts";
 import { personActs } from "./agent-press.ts";
-import { domainsOf, groupOf, noteFrames } from "./reach.ts";
+import { domainsOf, groupOf, holding, noteFrames } from "./reach.ts";
 import { type HeardInput, isSentAs, type SentInput } from "./sent-input.ts";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
@@ -26,7 +26,7 @@ const driven = new WeakMap<WebContents, object>();
 const taking = new WeakSet<object>();
 // An act on one tab can make its page send the form of another one whose scripts it reaches, as one
 // it opened or one of its domain. So no press made before the latest act that may reach it counts.
-const acts = actMarks({ domainsOf, groupOf });
+const acts = actMarks({ domainsOf, groupOf, holding });
 
 /** A press the phone makes in a page, from when it is sent until Electron told of it or never will. */
 interface Coming {
@@ -90,6 +90,18 @@ export const reachChanged = (page: WebContents): void => acts.changed(page);
 /** The agent acts on `page` in the frames at `addresses` from now on, so what it does stays there too. */
 export const actsInFrames = (page: WebContents, addresses: readonly string[]): void =>
   acts.inside(page, noteFrames(page, addresses));
+
+/** The addresses of `frame` and of each one around it, but the page's own. */
+const addressesFrom = (frame: WebFrameMain | null): readonly string[] => {
+  const parent = frame === null || frame.isDestroyed() ? null : frame.parent;
+  return frame === null || parent === null ? [] : [frame.url, ...addressesFrom(parent)];
+};
+
+/** An act can move the focus into a frame, as Tab does, and that frame's scripts hear of it. */
+function actsAtFocus(page: WebContents): void {
+  const addresses = page.isDestroyed() ? [] : addressesFrom(page.focusedFrame);
+  if (addresses.length > 0) actsInFrames(page, addresses);
+}
 
 /** Whether an act of the agent's runs on `page` now. */
 export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;
@@ -157,7 +169,11 @@ export async function agentMoves<A>(page: WebContents, move: () => Promise<A>): 
   try {
     return await move();
   } finally {
-    ends();
+    try {
+      actsAtFocus(page);
+    } finally {
+      ends();
+    }
   }
 }
 

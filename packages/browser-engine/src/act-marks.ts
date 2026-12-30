@@ -25,6 +25,8 @@ export interface Pages<P> {
    * of its frames those that `acted` tells of.
    */
   readonly domainsOf: (page: P, acted: Acted) => readonly string[];
+  /** Every page that shows `domain` now, itself or in any frame. */
+  readonly holding: (domain: string) => readonly P[];
 }
 
 export interface ActMarks<P> {
@@ -63,18 +65,21 @@ function marksByPlace<P extends object>() {
   };
 }
 
-/** Gives the places that `page` and its group are, and those that any page of `from` reaches now. */
-function placesFrom<P extends object>({ groupOf, domainsOf }: Pages<P>, acted: Acted) {
+/** Gives the places that `page` and its group are, and those that any place of `from` reaches now. */
+function placesFrom<P extends object>({ groupOf, domainsOf, holding }: Pages<P>, acted: Acted) {
   const placesOf = (page: P): readonly Place<P>[] | undefined => {
     const group = groupOf(page, acted);
     return group?.flatMap((each): Place<P>[] => [each, ...domainsOf(each, acted)]);
   };
-  /** A page of `from` can have left the one the act is on, and go on to others by itself. */
+  /**
+   * A page of `from` can have left the one the act is on, and go on to others by itself. A page that
+   * holds a domain of `from` now can let its frame go before anything asks for it again.
+   */
   const reachable = (from: ReadonlySet<Place<P>>) => {
     const places = new Set<Place<P>>();
-    for (const each of from)
-      if (typeof each !== "string" && !places.has(each))
-        for (const place of placesOf(each) ?? []) places.add(place);
+    const pages = [...from].flatMap((each) => (typeof each === "string" ? holding(each) : [each]));
+    for (const page of pages)
+      if (!places.has(page)) for (const place of placesOf(page) ?? [page]) places.add(place);
     return places;
   };
   return { placesOf, reachable };
@@ -86,14 +91,27 @@ function followed<P extends object>(pages: Pages<P>) {
   const marks = marksByPlace<P>();
   const running = new Set<Act<P>>();
   const { placesOf, reachable } = placesFrom(pages, (domain) => marks.of(domain) > 0);
-  /** `act` may reach `places` from now on, which a press made before that does not outlast. */
+  /**
+   * `act` may reach `places` from now on, which a press made before that does not outlast. A domain
+   * marked first by this can tie more pages to them, so those they reach then join too.
+   */
   const joins = (act: Act<P>, places: Iterable<Place<P>>) => {
     const comes = [...places].filter((place) => !act.reached.has(place));
-    if (comes.length > 0) counts.now += 1;
+    if (comes.length === 0) return;
+    counts.now += 1;
     for (const place of comes) {
       act.reached.add(place);
       marks.raise(place, counts.now);
     }
+    joins(act, reachable(act.reached));
+  };
+  /** Each of `places` has what was done to any, and so has each one they reach by that. */
+  const shares = (places: ReadonlySet<Place<P>>) => {
+    const latest = Math.max(...[...places].map(marks.of));
+    if (latest === 0) return;
+    for (const place of places) marks.raise(place, latest);
+    const all = new Set([...places, ...reachable(places)]);
+    if (all.size > places.size) shares(all);
   };
   const reaches = (act: Act<P>) => {
     if (!act.everywhere && placesOf(act.page) === undefined) {
@@ -117,12 +135,12 @@ function followed<P extends object>(pages: Pages<P>) {
       if (act.everywhere || !read) counts.everywhere = counts.now;
     }
   };
-  return { counts, marks, running, placesOf, joins, reaches, ends };
+  return { counts, marks, running, placesOf, joins, shares, reaches, ends };
 }
 
 /** Follows the acts of the agent's over `pages`. */
 export function actMarks<P extends object>(pages: Pages<P>): ActMarks<P> {
-  const { counts, marks, running, placesOf, joins, reaches, ends } = followed(pages);
+  const { counts, marks, running, placesOf, joins, shares, reaches, ends } = followed(pages);
   /**
    * What was done to one place of a group may reach each other one from now on, also what an act
    * that runs left on a domain its page is gone from. Gives the places, or undefined as placesOf.
@@ -134,8 +152,7 @@ export function actMarks<P extends object>(pages: Pages<P>): ActMarks<P> {
       reaches(act);
       if (places.some((place) => act.reached.has(place))) joins(act, places);
     }
-    const latest = Math.max(...places.map(marks.of));
-    for (const place of places) marks.raise(place, latest);
+    shares(new Set(places));
     return read;
   };
   const anywhere = (before: number) => running.size > 0 || counts.now > before;
