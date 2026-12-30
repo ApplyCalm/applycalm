@@ -89,6 +89,47 @@ void test("the set-up can be skipped while its facts are still being saved", LIM
   }
 });
 
+void test("saving nothing over a profile made elsewhere asks for the name", LIMIT, async () => {
+  const look = { language: "en", appearance: "light" } as const;
+  const app = await startApp(freshFolder("profile-saving-over"), look, { main: LIMITS });
+  try {
+    const { page } = app;
+    const say = messagesOf("en");
+    await goTo(page, "#setup/preferences");
+    const name = page.getByLabel(say("contact.name"));
+    await name.fill("Rana Example");
+    const there = { name: "Rana Sample", place: "Alexandria" };
+    await page.evaluate(async (facts) => {
+      const { marks } = await window.applycalm.getProfile();
+      await window.applycalm.saveSetupFacts({
+        ...facts,
+        notice: "",
+        rightToWork: [],
+        languages: [],
+        preferences: { roles: [], places: [], remote: false },
+        mark: marks.setup,
+      });
+    }, there);
+    await page.getByRole("button", { name: say("setup.preferences.finish") }).click();
+    const over = page.getByRole("button", { name: say("cvs.clash.over") });
+    await shown(over, { timeout: STEP_MS });
+    await name.fill("");
+    await over.click();
+    await shown(page.getByText(say("form.required")), { timeout: STEP_MS });
+    assert.equal(await focused(page), "name");
+    const { contact } = await page.evaluate(() => window.applycalm.getProfile());
+    assert.deepEqual([contact?.name, contact?.place], [there.name, there.place]);
+    // With the name back, the same press saves.
+    await name.fill("Rana Example");
+    await over.click();
+    await shown(name, { state: "hidden", timeout: STEP_MS });
+    const kept = await page.evaluate(() => window.applycalm.getProfile());
+    assert.equal(kept.contact?.name, "Rana Example");
+  } finally {
+    await app.close();
+  }
+});
+
 /** Whether a person sees all of `part` in the window, which the step's buttons cover the foot of. */
 const seen = (part: Locator) =>
   part.evaluate((element) => {

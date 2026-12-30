@@ -11,7 +11,7 @@ import { settingsKeeper } from "../../src/main/settings-store.ts";
 void test("an account stays, folder and all, when more would go with it than the person read", async () => {
   const data = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-codex-remove-")));
   after(() => rmSync(data, { recursive: true, force: true }));
-  const made = await makeAccount(data, { name: "Work" });
+  const made = await makeAccount(data, { name: "Work" }, data);
   assert.ok(made.kind === "made");
   const { id } = made.account;
   const settings = withAccount({ language: "en", appearance: "system" }, made.account);

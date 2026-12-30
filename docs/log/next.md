@@ -1120,14 +1120,14 @@ The numbers from 1164 to 1169 are left for other branches.
 1271. Keep My profile, and the CVs after a template was saved, on show when only the read after it fails, and handle a failure of `useForget` in `CustomModelsRow.tsx`.
 1272. Close the last gaps of the helpers that end a started app in the end-to-end tests. `closed()` sends no SIGTERM when the browser cannot be closed, and does not wait after SIGKILL. `exitCodeOf` leaves its app to a test that ran past its time. `endAgain` stops at a lock whose program is gone. Some files wait for an event of the browser that nothing watches once the step before it fails.
 1273. Give Export and Copy diagnostics each its own word of failure (`DataSettings.tsx`), and take the old error of Add account away as the person tries again.
-1274. Look at `saveTool`, which can fail after it saved, and at `model-favorites.ts`, which puts an older list back when the browser's storage refuses a change.
+1274. Keep the newer list of favourite models when the browser's storage refuses a change: `model-favorites.ts` puts the older one back.
 1275. Test the time of the Copy buttons under Outside agents (`ConnectRows.tsx`).
 1276. Take a saved secret away from a variable whose row was renamed to a name that can't be saved (`leftRow` in `variable-rows.ts`).
-1277. Say what is wrong with a folder of a Codex account that is typed with `~`, which is refused as no folder, or is a short link to one whose own path is too long, which ends as a general failure (`codex-accounts.ts`).
+1277. Done.
 1278. Read the errors of Add account aloud as they appear (`AddAccountDialog.tsx`).
 1279. Look at a setup of a tool that is taken away while its sign-in runs (`known-stamps.ts`), and at `forget` of `cli-catalog.ts`, which keeps a listed entry until the next read.
 1280. Give the scrolling part of `FormPage.tsx` the `relative` that the set-up's got, as a hidden label of My profile's forms can reach past a short window and draw a second scrollbar.
-1281. Say something when a person empties every field of the set-up's last step after another device made a profile and presses "Save mine over it": it saves nothing and nothing shows.
+1281. Done.
 1282. Take Enter with key code 229 for a word of an input method in the other fields that ask only `isComposing`: `AgentList.tsx`, `StashControl.tsx`, `CvComment.tsx`, `CustomModelsRow.tsx` and `AgentTraits.tsx`.
 1283. Give the focus to a row that shows when a notice goes: a collapsed Settled keeps its hidden links in the page, and `focus-after.ts` can choose one.
 1284. Keep a pick and a reset of a search's agent in the order the person made them: the main process queues neither, so a slow pick can end after a later reset.

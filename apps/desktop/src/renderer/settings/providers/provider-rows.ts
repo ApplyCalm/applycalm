@@ -6,6 +6,7 @@ import { toolRead } from "./last-answers.ts";
 import {
   type CheckPhase,
   codexStatus,
+  codexVersion,
   type CodexView,
   overviewOf,
   providerStatus,
@@ -128,7 +129,8 @@ export function rowsOf(props: Checked): ProviderRow[] {
       const now = readBy(view);
       // Another account can run another program than the person's own Codex.
       const path = now === undefined && key === "codex" ? binaryPath : (now?.binaryPath ?? null);
-      return { id, version: now?.version ?? version, path, status, last };
+      const account = key === "codex" ? undefined : key;
+      return { id, version: codexVersion(view, version, account), path, status, last };
     };
     const colour = accounts.list.length === 0 ? undefined : colourOf(accounts.own);
     const added = accounts.list.map((account): ProviderRow => ({

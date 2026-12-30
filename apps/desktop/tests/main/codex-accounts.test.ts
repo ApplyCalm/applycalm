@@ -63,7 +63,7 @@ const folder = (mode: number, uid: number) => ({ mode: 0o40000 | mode, uid });
 const ID = /^codex-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function added(data: string, settings: Settings, name: string, home?: string) {
-  const made = await makeAccount(data, home === undefined ? { name } : { name, home });
+  const made = await makeAccount(data, home === undefined ? { name } : { name, home }, root);
   if (made.kind !== "made") throw new Error(`not made: ${made.kind}`);
   return { id: made.account.id, settings: withAccount(settings, made.account) };
 }
@@ -103,7 +103,7 @@ void test("an account whose home can't be made leaves no folder behind", async (
   while (room - lengthOf(data) > 1)
     data = join(data, "d".repeat(Math.min(200, room - lengthOf(data) - 1)));
   mkdirSync(data, { recursive: true });
-  await assert.rejects(makeAccount(data, { name: "Work" }));
+  await assert.rejects(makeAccount(data, { name: "Work" }, root));
   assert.deepEqual(readdirSync(join(data, "codex-accounts")), []);
 });
 
@@ -112,7 +112,7 @@ void test("a named home that is not a folder, or not a whole path, adds no accou
   const file = join(root, "a-file");
   writeFileSync(file, "made-up");
   for (const home of [join(root, "no-such-folder"), file, join(file, "below"), "relative/home"]) {
-    assert.deepEqual(await makeAccount(data, { name: "Side", home }), { kind: "noFolder" });
+    assert.deepEqual(await makeAccount(data, { name: "Side", home }, root), { kind: "noFolder" });
   }
   assert.equal(existsSync(join(data, "codex-accounts")), false);
 });
@@ -133,7 +133,9 @@ void test("a named home others may write in adds no account", async () => {
   mkdirSync(shared);
   chmodSync(shared, 0o777);
   utimesSync(shared, PAST, PAST);
-  assert.deepEqual(await makeAccount(data, { name: "Side", home: shared }), { kind: "shared" });
+  assert.deepEqual(await makeAccount(data, { name: "Side", home: shared }, root), {
+    kind: "shared",
+  });
   assert.equal(existsSync(join(data, "codex-accounts")), false);
   assert.equal(statSync(shared).mtimeMs, PAST.getTime());
 });
@@ -219,9 +221,9 @@ void test("a named home the person can no longer read and write in fails its che
   chmodSync(inside, 0o000);
   try {
     assert.equal(await homeHolds(data, settings, used), false);
-    assert.deepEqual(await makeAccount(data, { name: "Again", home }), { kind: "noAccess" });
+    assert.deepEqual(await makeAccount(data, { name: "Again", home }, root), { kind: "noAccess" });
     const below = { name: "Below", home: join(inside, "side") };
-    assert.deepEqual(await makeAccount(data, below), { kind: "noAccess" });
+    assert.deepEqual(await makeAccount(data, below, root), { kind: "noAccess" });
   } finally {
     chmodSync(home, 0o700);
     chmodSync(inside, 0o700);
@@ -262,7 +264,7 @@ void test("a named home in ApplyCalm's data folder, even through a link, adds no
   const link = join(root, `link-${folders}`);
   symlinkSync(made, link);
   for (const home of [data, made, join(data, "workspace"), link]) {
-    assert.deepEqual(await makeAccount(data, { name: "Side", home }), { kind: "inData" });
+    assert.deepEqual(await makeAccount(data, { name: "Side", home }, root), { kind: "inData" });
   }
   assert.deepEqual(readdirSync(join(data, "codex-accounts")), [id]);
   assert.equal(statSync(join(data, "workspace")).mtimeMs, PAST.getTime());
@@ -307,7 +309,7 @@ void test("Add and Remove leave a redirected accounts folder alone", async () =>
   symlinkSync(other, accounts, "dir");
   await assert.rejects(removeAccount(data, keeper, codexSignIns(), { id, erasing }));
   assert.deepEqual(keeper.current().codexAccounts, [{ id, name: "Work" }]);
-  await assert.rejects(makeAccount(data, { name: "Side" }));
+  await assert.rejects(makeAccount(data, { name: "Side" }, root));
   assert.deepEqual(readdirSync(other), [id]);
 });
 

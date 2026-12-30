@@ -7,6 +7,7 @@ import { Data } from "effect";
 import { type AccountLook } from "../shared/account-look.ts";
 import { MAX_SETUPS } from "../shared/setups.ts";
 import { withoutSetup } from "../shared/model-levels.ts";
+import { expanded, PLACE_MAX } from "../shared/tool-setup.ts";
 import {
   type CodexAccount,
   type CodexAccountAdd,
@@ -16,7 +17,7 @@ import {
   showsDetails,
 } from "../shared/settings.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
-import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
+import { isLoop, isMissing, isNotFolder, isRefused, isTooLongPath } from "./file-errors.ts";
 import { oneAtATime, type OneAtATime } from "./one-at-a-time.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { takesFiles } from "./takes-files.ts";
@@ -143,13 +144,16 @@ async function makePrivate(folder: string): Promise<void> {
   await chmod(folder, 0o700);
 }
 
-type HomeProblem = "noFolder" | "noAccess" | "inData" | "shared";
+type HomeProblem = "noFolder" | "noAccess" | "inData" | "shared" | "tooLong";
 
 interface Folder {
   readonly real: string;
   readonly mode: number;
   readonly uid: number;
 }
+
+/** No system takes a folder's name longer than this, so a path with one leads to no folder. */
+const NAME_MAX = 255;
 
 /** The folder at `path`, by its real path past any link, or what keeps it from being one. */
 async function realFolder(path: string): Promise<Folder | { readonly problem: HomeProblem }> {
@@ -162,6 +166,10 @@ async function realFolder(path: string): Promise<Folder | { readonly problem: Ho
     return { real, mode: stats.mode, uid: stats.uid };
   } catch (error) {
     if (isMissing(error) || isNotFolder(error) || isLoop(error)) return { problem: "noFolder" };
+    if (isTooLongPath(error)) {
+      const isName = path.split(/[\\/]/).some((name) => Buffer.byteLength(name) > NAME_MAX);
+      return { problem: isName ? "noFolder" : "tooLong" };
+    }
     if (isRefused(error)) return { problem: "noAccess" };
     throw error;
   }
@@ -200,6 +208,8 @@ async function namedFolder(data: string, path: string): Promise<NamedHome> {
   if (!isAbsolute(path)) return { problem: "noFolder" };
   const found = await realFolder(path);
   if ("problem" in found) return found;
+  // Settings keep no longer one.
+  if (found.real.length > PLACE_MAX) return { problem: "tooLong" };
   if (within(await realpath(data), found.real)) return { problem: "inData" };
   if (!personal(found, personNow())) return { problem: "shared" };
   return { real: found.real };
@@ -286,11 +296,16 @@ async function accountRoot(data: string): Promise<string> {
  * Makes an account's folder in ApplyCalm's data folder. With no home named, ApplyCalm makes it one
  * there, readable by the person alone. A named home must be a folder already, used as it is,
  * outside ApplyCalm's data folder, where Remove deletes account folders and Export copies files,
- * and the person's alone, as Codex keeps the account's sign-in there. It is kept by its real path.
+ * and the person's alone, as Codex keeps the account's sign-in there. It is kept by its real path,
+ * and a `~` at its start is `home`, the person's own folder.
  */
-export async function makeAccount(data: string, request: CodexAccountAdd): Promise<MadeAccount> {
+export async function makeAccount(
+  data: string,
+  request: CodexAccountAdd,
+  home: string,
+): Promise<MadeAccount> {
   const typed = request.home?.trim();
-  const named = typed === undefined ? undefined : await namedHome(data, typed);
+  const named = typed === undefined ? undefined : await namedHome(data, expanded(typed, home));
   if (named !== undefined && "problem" in named) return { kind: named.problem };
   const id = `codex-${randomUUID()}`;
   const root = await accountRoot(data);

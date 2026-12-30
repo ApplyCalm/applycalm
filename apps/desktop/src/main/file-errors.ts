@@ -17,6 +17,11 @@ export function isFolder(error: unknown): boolean {
   );
 }
 
+/** True when a path, or one its links lead to, is longer than the system takes. */
+export function isTooLongPath(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENAMETOOLONG";
+}
+
 /** True when a path's links lead round to themselves, so it names no file. */
 export function isLoop(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ELOOP";

@@ -13,7 +13,7 @@ import { ReadFailed } from "../ReadFailed.tsx";
 import { useRead } from "../use-read.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { PreferencesFields } from "./PreferencesFields.tsx";
-import { readSetupFacts, type SetupField } from "./preferences.ts";
+import { readOverFacts, readSetupFacts, type SetupField } from "./preferences.ts";
 import { StepActions, StepHeading } from "./Step.tsx";
 
 type Loaded = { readonly profile: MarkedProfile } | "failed";
@@ -100,10 +100,7 @@ function WorkForm({ opened, refused, onDone }: WorkFormProps) {
   const problem = useProblemText();
   const { contact, preferences } = opened.profile;
   const { problems, failed, onSubmit, clash } = useRowForm<SetupFacts, SetupField>(
-    (get) => {
-      const read = readSetupFacts(get, contact);
-      return "nothing" in read ? { problems: {} } : read;
-    },
+    (get) => readOverFacts(get, contact),
     async (input) => {
       if (typeof (await window.applycalm.saveSetupFacts(input)) === "string") {
         await refused();

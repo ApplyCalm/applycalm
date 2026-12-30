@@ -6,6 +6,7 @@ import { withoutSetup as withoutLevelsOf } from "../shared/model-levels.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { SetupAdd, SetupAdded, SetupLook } from "../shared/setup-calls.ts";
 import { MAX_SETUPS, type Setup, setupNamed, setupsOf } from "../shared/setups.ts";
+import type { ToolSaved } from "../shared/tool-calls.ts";
 import { toolSetupOf } from "../shared/tool-setup.ts";
 import {
   colourAccount,
@@ -19,6 +20,27 @@ import { saveTool, type ToolSetupServices } from "./tool-setup.ts";
 
 export interface SetupServices extends ToolSetupServices {
   readonly known: Pick<KnownStore, "accountGone">;
+  /** Reports what failed after a setup was saved. */
+  readonly failed: (error: unknown) => void;
+}
+
+/**
+ * Runs `save`, which puts the setup `id` in the settings and can fail after that too. Once the
+ * settings hold it, it is added, as the person would add it once more on hearing that it was not.
+ */
+async function addedBy(
+  { settings, failed }: Pick<SetupServices, "settings" | "failed">,
+  id: string,
+  save: () => Promise<ToolSaved>,
+): Promise<SetupAdded> {
+  try {
+    const saved = await save();
+    if (saved.kind !== "saved") return saved;
+  } catch (error: unknown) {
+    if (!setupNamed(settings(), id)) throw error;
+    failed(error);
+  }
+  return { kind: "added", settings: settings(), id };
 }
 
 function withSetup(settings: Settings, provider: ProviderId, setup: Setup): Settings {
@@ -35,10 +57,11 @@ function withSetup(settings: Settings, provider: ProviderId, setup: Setup): Sett
 
 /** Adds the account with its colour, and drops its folder again when the settings don't take it. */
 async function addAccount(services: SetupServices, add: SetupAdd): Promise<SetupAdded> {
-  const { data, settings } = services;
+  const { data, settings, searchRoots } = services;
   const { home, ...tool } = add.tool;
   roomForAccount(settings());
-  const made = await makeAccount(data, { name: add.name, ...(home ? { home } : {}) });
+  const named = { name: add.name, ...(home ? { home } : {}) };
+  const made = await makeAccount(data, named, searchRoots.home);
   if (made.kind !== "made") return made;
   const { account } = made;
   const { colour = null } = add;
@@ -51,14 +74,13 @@ async function addAccount(services: SetupServices, add: SetupAdd): Promise<Setup
   const adding = (current: Settings) =>
     colourAccount(withAccount(current, listed), { account: account.id, colour });
   try {
-    if (!typed) await services.editSettings(adding);
-    else {
-      const saved = await saveTool(services, { ...tool, setup: account.id }, adding);
-      if (saved.kind !== "saved") return saved;
-    }
+    if (typed)
+      return await addedBy(services, account.id, () =>
+        saveTool(services, { ...tool, setup: account.id }, adding),
+      );
+    await services.editSettings(adding);
     return { kind: "added", settings: settings(), id: account.id };
   } finally {
-    // What follows the save can fail too, and then the settings hold the account.
     if (!setupNamed(settings(), account.id)) await deleteAccountFolder(data, account.id);
   }
 }
@@ -69,10 +91,11 @@ export async function addSetup(services: SetupServices, add: SetupAdd): Promise<
   const id = `${provider}-${randomUUID()}`;
   const { colour } = add;
   const setup = { id, name: add.name.trim(), ...(colour === undefined ? {} : { colour }) };
-  const saved = await saveTool(services, { ...add.tool, setup: id }, (current) =>
-    withSetup(current, provider, setup),
+  return addedBy(services, id, () =>
+    saveTool(services, { ...add.tool, setup: id }, (current) =>
+      withSetup(current, provider, setup),
+    ),
   );
-  return saved.kind === "saved" ? { ...saved, kind: "added", id } : saved;
 }
 
 /** The settings with a new name for an added setup, or with a new colour for any. */

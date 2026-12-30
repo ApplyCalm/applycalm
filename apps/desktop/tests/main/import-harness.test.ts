@@ -341,7 +341,7 @@ async function namedHomeAdded() {
   const data = join(root, "data");
   mkdirSync(data);
   mkdirSync(join(root, "home"), { mode: 0o700 });
-  const made = await makeAccount(data, { name: "Side", home: join(root, "home") });
+  const made = await makeAccount(data, { name: "Side", home: join(root, "home") }, root);
   if (made.kind !== "made" || made.account.home === undefined) throw new Error("No home added");
   const settings: Settings = { language: "en", appearance: "system" };
   const holds = (at: string) => homeHolds(data, { ...settings, codexAccounts: [made.account] }, at);

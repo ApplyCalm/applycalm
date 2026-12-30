@@ -57,3 +57,10 @@ export function overviewOf(
   if (read === "checking" || read === "failed") return nothing;
   return read.providers.find(isOverviewOf(account ?? id)) ?? nothing;
 }
+
+/**
+ * The version Codex gave in `view`, or none yet. The person's own Codex shows what the look for
+ * tools found until then. An account can run another program, so it shows no version of that one.
+ */
+export const codexVersion = (view: CodexView, found: string, account: string | undefined): string =>
+  (typeof view === "string" ? undefined : view.version) ?? (account === undefined ? found : "");

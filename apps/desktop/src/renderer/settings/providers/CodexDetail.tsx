@@ -26,7 +26,7 @@ import {
 } from "./DetailParts.tsx";
 import { andCustomCodex } from "../../custom-models.ts";
 import { CustomModelsRow } from "./CustomModelsRow.tsx";
-import { codexStatus, type CodexView } from "./provider-status.ts";
+import { codexStatus, codexVersion, type CodexView } from "./provider-status.ts";
 import { providerName } from "./provider-words.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { LimitRow } from "./LimitRow.tsx";
@@ -403,7 +403,7 @@ export function CodexDetail(props: CodexDetailProps) {
   const { account, look, coloured } = props.place;
   const busy = props.busy !== "none";
   const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
-  const version = loaded?.version ?? provider.version;
+  const version = codexVersion(codex, provider.version, account?.id);
   // The saved settings are the person's own Codex's, which every account runs with.
   const chosen = [props.savedModel, props.savedEffort, props.savedSpeed];
   const changed =

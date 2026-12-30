@@ -42,6 +42,9 @@ function computer(settings: Settings = FIRST) {
     cliCatalog: { setAnew: () => {} },
     signInChanged: () => Promise.resolve(),
     known: { accountGone: (id) => void gone.push(id) },
+    failed: (error) => {
+      throw error;
+    },
   };
   return { data, services, gone };
 }
@@ -149,16 +152,45 @@ void test("a Codex account added with one field takes none of Codex's own along"
   deepEqual(services.secrets.of(id), {});
 });
 
-const signInChanged = () => Promise.reject(new Error("made-up failure"));
+void test("a setup the settings hold counts as added when what follows its save fails", async () => {
+  const failure = new Error("made-up failure");
+  for (const provider of ["codex", "claude"] as const) {
+    const { data, services } = computer();
+    const told: unknown[] = [];
+    const failing: SetupServices = {
+      ...services,
+      signInChanged: () => Promise.reject(failure),
+      failed: (error) => void told.push(error),
+    };
+    // Told that nothing was added, the person would add it once more.
+    const id = await added(failing, { name: "Work", tool: { provider, args: "--work" } });
+    deepEqual(told, [failure]);
+    deepEqual(
+      setupsOf(services.settings(), provider).map((one) => [one.id, one.name]),
+      [[id, "Work"]],
+    );
+    deepEqual(accountsIn(data), provider === "codex" ? [id] : []);
+  }
+});
 
-void test("a Codex account the settings hold keeps its folder when what follows its save fails", async () => {
+/** Setups whose own save fails, which nothing else is told of. */
+const unsaved = (services: SetupServices): SetupServices => ({
+  ...services,
+  editSettings: () => Promise.reject(new Error("made-up failure")),
+  failed: () => {
+    throw new Error("told of twice");
+  },
+});
+
+void test("a setup whose own save fails is not added, and leaves no Codex folder", async () => {
   const { data, services } = computer();
-  const add = { name: "Work", tool: { provider: "codex", args: "--work" } } as const;
-  await rejects(addSetup({ ...services, signInChanged }, add), /made-up failure/);
-  deepEqual(
-    accountsIn(data),
-    services.settings().codexAccounts?.map(({ id }) => id),
-  );
+  for (const provider of ["codex", "claude"] as const)
+    await rejects(
+      addSetup(unsaved(services), { name: "Work", tool: { provider, args: "--work" } }),
+      /made-up failure/,
+    );
+  deepEqual(services.settings(), FIRST);
+  deepEqual(accountsIn(data), []);
 });
 
 const many = (provider: ProviderId) =>

@@ -336,6 +336,7 @@ export const CodexAccountAddedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("noAccess") }),
   Schema.Struct({ kind: Schema.Literal("inData") }),
   Schema.Struct({ kind: Schema.Literal("shared") }),
+  Schema.Struct({ kind: Schema.Literal("tooLong") }),
 ]);
 export type CodexAccountAdded = typeof CodexAccountAddedSchema.Type;
 export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAddedSchema);
