@@ -16,6 +16,15 @@ const problemsOf = <I, K extends string>(read: Read<I, K>) =>
 export type SetupField = keyof ContactInput | PreferenceField;
 type ReadSetupFacts = Read<SetupFacts, SetupField> | { readonly nothing: true };
 
+/**
+ * What "Save mine over it" saves. Finish leaves the step with nothing typed, but this press answers
+ * a profile made elsewhere meanwhile, so it says which field a profile can't be without.
+ */
+export function readOverFacts(form: Fields, contact: Contact | undefined) {
+  const read = readSetupFacts(form, contact);
+  return "nothing" in read ? { problems: { name: "required" } as const } : read;
+}
+
 /** What to save, or `nothing` when a person with no profile yet left every fact empty. */
 export function readSetupFacts(form: Fields, contact: Contact | undefined): ReadSetupFacts {
   if (contact === undefined && [...SHOWN, ...LOOKS].every((name) => form(name).trim() === ""))

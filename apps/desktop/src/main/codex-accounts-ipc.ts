@@ -29,6 +29,7 @@ import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import type { KnownStore } from "./known-providers.ts";
 import type { OwnTools } from "./own-tools.ts";
+import type { SearchRoots } from "./provider-find.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import type { ToolSecrets } from "./tool-secrets.ts";
 import { keepingFollowers } from "./default-agent.ts";
@@ -40,6 +41,7 @@ interface AccountsPlace {
   readonly known: Pick<KnownStore, "accountGone">;
   readonly secrets: ToolSecrets;
   readonly workspace: Workspace;
+  readonly searchRoots: Pick<SearchRoots, "home">;
 }
 
 /**
@@ -85,7 +87,7 @@ export function serveCodexAccounts(
   );
   handle(window, CHANNELS.addCodexAccount, CodexAccountAddSchema, async (request) => {
     roomForAccount(keeper.current());
-    const made = await makeAccount(data, request);
+    const made = await makeAccount(data, request, place.searchRoots.home);
     if (made.kind !== "made") return made satisfies CodexAccountAdded;
     const { account } = made;
     try {

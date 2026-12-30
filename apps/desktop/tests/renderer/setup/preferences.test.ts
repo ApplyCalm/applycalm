@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readSetupFacts } from "../../../src/renderer/setup/preferences.ts";
+import { readOverFacts, readSetupFacts } from "../../../src/renderer/setup/preferences.ts";
 
 const NOTHING = { place: "", notice: "", rightToWork: [], languages: [] };
 const NONE = { roles: [], places: [], remote: false };
@@ -67,4 +67,10 @@ void test("a person with no profile saves nothing when the step is empty, and ne
       preferences: NONE,
     },
   });
+});
+
+void test("saving over a profile made elsewhere asks for the name when nothing is typed", () => {
+  assert.deepEqual(readOverFacts(form({}), undefined), { problems: { name: "required" } });
+  const typed = form({ name: "Sample Person", place: "Cairo" });
+  assert.deepEqual(readOverFacts(typed, undefined), readSetupFacts(typed, undefined));
 });

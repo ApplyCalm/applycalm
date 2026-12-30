@@ -124,7 +124,7 @@ export const onlyModels = ({ path, home, args, variables, models }: ToolChange):
   models !== undefined && [path, home, args, variables].every((field) => field === undefined);
 
 /** `path` with the person's home folder in place of a `~` at its start. */
-function expanded(path: string, home: string): string {
+export function expanded(path: string, home: string): string {
   const [, rest] = /^~(?:[\\/](.*))?$/u.exec(path) ?? [undefined, null];
   if (rest === null) return path;
   return rest === undefined ? home : `${home}/${rest}`;

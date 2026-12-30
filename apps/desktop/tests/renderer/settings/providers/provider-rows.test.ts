@@ -11,6 +11,7 @@ import {
   rowsOf,
   toolState,
 } from "../../../../src/renderer/settings/providers/provider-rows.ts";
+import { codexVersion } from "../../../../src/renderer/settings/providers/provider-status.ts";
 import type { KnownProviders } from "../../../../src/shared/known-providers.ts";
 import type { ProviderId, ProviderOverview } from "../../../../src/shared/providers.ts";
 import type { CodexOverview } from "../../../../src/shared/settings-info.ts";
@@ -190,4 +191,19 @@ void test("an added setup shows its own last answer, which counts for the header
   assert.equal(toolState(props, "claude", SHOP).provider.version, "9.9");
   assert.equal(toolState(props, "claude").provider.version, "1.2.3");
   assert.deepEqual(newestCheck(props), new Date(LATER));
+});
+
+void test("a Codex account shows no version of the person's own Codex", () => {
+  const list = [{ id: WORK, name: "Work", tool: { path: "/made/up/other" } }];
+  const versions = (view: Checked["codex"]) => {
+    const accounts = { ...checking([]).accounts, list, views: { [WORK]: view } };
+    const props = checking([], { read: { providers: [tool("codex")], checkedAt: NOW }, accounts });
+    return rowsOf(props).flatMap(({ id, version }) => (id === "codex" ? [version] : []));
+  };
+  assert.deepEqual(versions("loading"), ["1.2.3", ""]);
+  assert.deepEqual(versions("failed"), ["1.2.3", ""]);
+  assert.deepEqual(versions({ ...codex, version: "9.8.7" }), ["1.2.3", "9.8.7"]);
+  // Its page's header.
+  assert.equal(codexVersion("failed", "1.2.3", WORK), "");
+  assert.equal(codexVersion("failed", "1.2.3", undefined), "1.2.3");
 });

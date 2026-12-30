@@ -72,7 +72,7 @@ export interface SettingsInfoServices {
   readonly data: string;
   readonly runsDir: string;
   readonly deletionFailed: () => void;
-  /** Reports what an export left in a draft. */
+  /** Reports what failed beside an action that was done, such as a draft an export left. */
   readonly failed: (error: unknown) => void;
   /** What the person set for each tool, over the computer's own environment. */
   readonly tools: OwnTools;
