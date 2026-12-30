@@ -188,7 +188,7 @@
       "listLabel": "مزوّدو الذكاء الاصطناعي",
       "checkedAgo": "آخر فحص منذ {{time}}",
       "checkedNow": "آخر فحص الآن",
-      "updating": "جارٍ تحديث آخر النتائج...",
+      "updatingLast": "جارٍ تحديث آخر النتائج...",
       "changed": "{{name}}: {{status}}",
       "checking": "جارٍ الفحص...",
       "checkFailed": "تعذّر فحص المزوّدين. حاول مرة أخرى.",

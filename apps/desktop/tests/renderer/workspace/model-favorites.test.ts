@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   parseFavorites,
+  saveFavorites,
   withoutFavorite,
 } from "../../../src/renderer/workspace/model-favorites.ts";
 
@@ -31,4 +32,31 @@ void test("a removed favorite goes alone, and one of another provider stays", ()
   ] as const;
   assert.deepEqual(withoutFavorite([one, other], one), [other]);
   assert.deepEqual(withoutFavorite([other], one), [other]);
+});
+
+void test("a list that cannot be saved stays as it is by now, not as the page last drew it", (t) => {
+  const [one, other] = [
+    { source: "pi", model: "local/sol" },
+    { source: "openCode", model: "local/sol" },
+  ] as const;
+  const kept = new Map([["applycalm.model.favorites", JSON.stringify([one])]]);
+  let full = false;
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (full) throw new Error("The storage is full");
+      kept.set(key, value);
+    },
+  };
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+  t.after(() => Reflect.deleteProperty(globalThis, "localStorage"));
+  assert.deepEqual(
+    saveFavorites((now) => [...now, other]),
+    { entries: [one, other], error: false },
+  );
+  full = true;
+  assert.deepEqual(
+    saveFavorites((now) => withoutFavorite(now, one)),
+    { entries: [one, other], error: true },
+  );
 });

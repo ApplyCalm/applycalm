@@ -44,7 +44,8 @@ export function stampedAt(path: string): Date | undefined {
   if (parts === undefined) return undefined;
   const [year, month, day, hour, minute, second] = parts;
   const made = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}Z`);
-  return Number.isNaN(made.getTime()) ? undefined : made;
+  // A date reads 30 February as 2 March, so only one that gives its name again is the folder's.
+  return stamp(made) === `${year}${month}${day}-${hour}${minute}${second}` ? made : undefined;
 }
 
 /**

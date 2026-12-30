@@ -126,7 +126,7 @@ function eachChangedByItself(notes: Notes, say: Say) {
   for (const id of ["opencode", "grok", "claude"] as const)
     assert.deepEqual(saidBy(notes, id), [status(id, last[id]), status(id, answers[id])]);
   assert.deepEqual(saidBy(notes, "header"), [
-    say("settings.providers.updating"),
+    say("settings.providers.updatingLast"),
     say("settings.providers.checkedNow"),
   ]);
 }
@@ -214,7 +214,7 @@ void test("Codex's page keeps its place while it checks in en", LIMIT, async () 
     await shown(codex.getByText(say("settings.providers.status.ready")));
     await shown(detailOf(page).locator("[data-slow]"));
     await shown(rowOf(page, say, "grok").getByText("1.0.1"));
-    await shown(page.getByText(say("settings.providers.updating")));
+    await shown(page.getByText(say("settings.providers.updatingLast")));
     assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved at first");
     await attachmentShot(page, join(shots, "en-codex-checks.png"));
     await setPageSize(page, { width: 960, height: 640 });
@@ -242,7 +242,7 @@ void test("Check again gives the keyboard its place back", LIMIT, async () => {
     const again = page.getByRole("button", { name: say("settings.providers.refresh") });
     await again.focus();
     await page.keyboard.press("Enter");
-    await shown(page.getByRole("status").getByText(say("settings.providers.updating")));
+    await shown(page.getByRole("status").getByText(say("settings.providers.updatingLast")));
     assert.ok(await again.isDisabled());
     releaseCodex(made);
     await shown(page.getByText(say("settings.providers.checkedNow")));

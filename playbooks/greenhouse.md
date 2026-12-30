@@ -35,7 +35,7 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 - **Lists that take several.** Each `select` adds a choice, and none takes one out. Read what the list holds before you add to it. A choice it already holds may be gone from what the list offers, so never select that one again. If the list holds a choice that is wrong, name it in your handoff summary for the person to remove.
 - **Location.** A list that searches as you type. Use `select` with the city, then read the page again to check what it kept.
 - **After a choice.** Greenhouse can redraw a list once it holds a choice, so its ref stops working. Read the page again before you act on that list a second time.
-- **Lists ApplyCalm refuses.** A list that still returns `drawn_list` is the person's. Fill the remaining fields and name the list in your handoff summary.
+- **Lists ApplyCalm refuses.** A list that `select` still refuses because the page draws it (`drawn_list`) is the person's. Fill the remaining fields and name the list in your handoff summary.
 - **School, degree, discipline.** If the user's exact entry is not offered, do not pick a near match on your own. Ask the user with `ac_ask_user`.
 - **Screening questions.** Answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Leave an optional one empty. Do not guess.
 - **Voluntary demographic questions.** Never guess. Use the user's saved choice if one exists. Otherwise ask.

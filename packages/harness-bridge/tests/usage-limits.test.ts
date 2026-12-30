@@ -24,6 +24,20 @@ void test("a reset time counts only when the error gives it with its time zone",
     assert.deepEqual(limitIn(vague), { said: vague });
 });
 
+const reset = (at: string) => limitIn(`Usage limit reached. Resets at ${at}.`);
+
+void test("a reset on a day no calendar has gives no time, whatever its zone", () => {
+  for (const at of [
+    "2027-02-30T15:00:00+02:00",
+    "2027-04-31T15:00:00Z",
+    "2027-06-31T00:10:00+04:00",
+    "2027-02-29T15:00:00Z",
+  ])
+    assert.deepEqual(reset(at), { said: `Usage limit reached. Resets at ${at}.` }, at);
+  assert.equal(reset("2028-02-29T23:51:00-03:00")?.resetsAt, "2028-03-01T02:51:00.000Z");
+  assert.equal(reset("2027-01-01T00:25:00+04:00")?.resetsAt, "2026-12-31T20:25:00.000Z");
+});
+
 void test("an error that holds another names the limit the inner one names, or the server's 429", () => {
   const said = "Rate limit exceeded";
   for (const held of [

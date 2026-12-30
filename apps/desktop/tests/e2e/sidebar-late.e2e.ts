@@ -59,6 +59,8 @@ async function seed(folder: string, rows: number): Promise<void> {
   await Effect.runPromise(Effect.provide(adding, storageLayer(workspace)));
 }
 
+type Size = Parameters<typeof setPageSize>[1];
+
 const sidebar = (page: Page) => page.locator("[data-part=sidebar-dock] [data-part=sidebar]");
 const heading = (page: Page) =>
   sidebar(page)
@@ -134,6 +136,68 @@ async function triesAgain(page: Page, say: Say, folder: string) {
     .evaluateAll((links) => {
       for (const link of links) link.remove();
     });
+}
+
+/** Gives the application of `row` the name `name`, which cannot be saved, and finds the notice. */
+async function renameFails(page: Page, say: Say, row: Locator, name: string): Promise<Locator> {
+  await failsAt(page, THREAD_CHANNELS.renameApplication);
+  await row.click({ button: "right" });
+  await page.getByRole("option", { name: say("commands.rename"), exact: true }).click();
+  const field = page.getByRole("textbox", { name: say("commands.nameField") });
+  await field.fill(name);
+  await field.press("Enter");
+  const dismiss = page.getByRole("alert").getByRole("button", { name: say("errors.dismiss") });
+  await shown(dismiss, { timeout: STEP_MS });
+  return dismiss;
+}
+
+/** Lets a name be saved again, after one that failed. */
+async function renamesAgain(page: Page, folder: string) {
+  await holdsAnswer(page, folder, THREAD_CHANNELS.renameApplication);
+  await givesAnswer(page, THREAD_CHANNELS.renameApplication);
+}
+
+/** In a narrow window the row that shows is the one of the sidebar over the panes. */
+async function dismissesOver(page: Page, say: Say, folder: string, usual: Size) {
+  await setPageSize(page, { width: 620, height: usual.height });
+  await page.locator("[data-part=sidebar-button]").click();
+  const over = page.locator("[data-overlay]");
+  const row = over.locator('a[href="#workspace/2"]:has([data-role])');
+  const dismiss = await renameFails(page, say, row, "Lily Planner");
+  await dismiss.press("Enter");
+  await shown(dismiss, { state: "detached" });
+  await shownWhen(
+    page,
+    () =>
+      document.activeElement?.closest("[data-overlay]") !== null &&
+      document.activeElement?.getAttribute("href") === "#workspace/2",
+  );
+  await renamesAgain(page, folder);
+  await page.keyboard.press("Escape");
+  await shown(over, { state: "detached" });
+  await setPageSize(page, usual);
+  await shown(heading(page));
+}
+
+/** A notice that goes gives the focus to a row that shows, not to one a folded group hides. */
+async function dismissesFolded(page: Page, say: Say, folder: string) {
+  await page.evaluate(async () => {
+    location.hash = "#workspace/3";
+    await window.applycalm.setSettled({ application: "4", settled: true });
+  });
+  const group = sidebar(page).locator("[data-part=settled]");
+  const fold = group.locator("button[aria-expanded]").first();
+  await shown(fold, { timeout: STEP_MS });
+  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+  const dismiss = await renameFails(page, say, group.locator('a[href$="/4"]'), "Tulip Planner");
+  await fold.click();
+  await shown(group.and(page.locator(":has([aria-expanded=false])")));
+  await dismiss.press("Enter");
+  await shown(dismiss, { state: "detached" });
+  await shownWhen(page, () => document.activeElement?.ariaCurrent === "page");
+  await renamesAgain(page, folder);
+  await page.evaluate(() => window.applycalm.setSettled({ application: "4", settled: false }));
+  await shown(group, { state: "detached" });
 }
 
 /** An undo that finds a later change in its place is not told as done. */
@@ -237,11 +301,14 @@ void test(
     const app = await startApp(folder, { language: "en", appearance: "light" }, { main: LIMITS });
     const { page } = app;
     try {
-      await setPageSize(page, { width: 1280, height: 640 });
+      const usual = { width: 1280, height: 640 };
+      await setPageSize(page, usual);
       await shown(heading(page), { timeout: STEP_MS });
       await searchesLate(page, say, folder, "en");
       await namedElsewhere(page);
       await triesAgain(page, say, folder);
+      await dismissesFolded(page, say, folder);
+      await dismissesOver(page, say, folder, usual);
       await opensEmpty(page);
       await letsGoFar(page);
       await undoneTooLate(page, say, folder);
