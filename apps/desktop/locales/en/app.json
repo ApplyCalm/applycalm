@@ -2009,7 +2009,7 @@
     "sendsMessage": "The agent wants to write to the agent of another application",
     "messageTo": "For",
     "messageText": "Message",
-    "messageDoes": "If sent, the agent there knows that this agent wrote it. It may start working on it right away, or read it the next time it starts. The message itself is not sent to the employer.",
+    "messageDoes": "If sent, the agent there is told that another agent wrote it. It may start working on it right away, or read it the next time it starts. The message itself is not sent to the employer.",
     "sendMessage": "Send message",
     "sendNothing": "Don’t send",
     "askedMessage": "The agent wrote a message for another application",
