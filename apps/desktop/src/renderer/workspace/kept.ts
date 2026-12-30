@@ -1,7 +1,14 @@
 // What the person wrote or chose and has not sent, kept per application while the page lives, so a
 // switch to another application and back finds it, as T3 Code's draft store keeps each thread's.
 // It stays in the page's memory: storing it on disk waits on the owner (docs/t3/composer.md §15).
-import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 export interface Kept<T> {
   /** What `key` holds, or the empty value. */
@@ -11,11 +18,23 @@ export interface Kept<T> {
   readonly subscribe: (heard: () => void) => () => void;
 }
 
+/** What lets go of a drawing's drafts in each store, once the drawing is gone. */
+const forgets = new Set<(own: string) => void>();
+
+/** Lets go of every draft kept under the key `own` of a drawing, or under one that begins with it. */
+export const forgetDrawn = (own: string): void => {
+  for (const forget of forgets) forget(own);
+};
+
 /** A store of values like `empty`. A value `isEmpty` says is empty is let go of. */
 export function keptStore<T>(empty: T, isEmpty: (value: T) => boolean): Kept<T> {
   const values = new Map<string, T>();
   const listeners = new Set<() => void>();
   const get = (key: string) => values.get(key) ?? empty;
+  forgets.add((own) => {
+    for (const key of values.keys())
+      if (key === own || key.startsWith(`${own}/`)) values.delete(key);
+  });
   return {
     get,
     change: (key, by) => {
@@ -50,5 +69,6 @@ export const DraftOwnerContext = createContext<string | undefined>(undefined);
 export function useDraftKey(): string {
   const owner = useContext(DraftOwnerContext);
   const [own] = useState(() => `drawn:${crypto.randomUUID()}`);
+  useEffect(() => () => forgetDrawn(own), [own]);
   return owner ?? own;
 }

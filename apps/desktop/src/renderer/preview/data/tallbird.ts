@@ -85,8 +85,8 @@ export const tallbird: Application = {
       ],
       gaps: [
         {
-          en: "The role is in Berlin two days a week. Your profile says you prefer remote work.",
-          ar: "الوظيفة في برلين يومين في الأسبوع، وملفك يقول إنك تفضّلين العمل عن بُعد.",
+          en: "The role is in Berlin two days a week. Your profile says you live in London.",
+          ar: "الوظيفة في برلين يومين في الأسبوع، وملفك يقول إنك تعيشين في لندن.",
         },
       ],
     },

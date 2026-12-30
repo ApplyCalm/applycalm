@@ -2,7 +2,7 @@
 // another application and back finds it, as T3 Code's draft store keeps each thread's draft.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptStore } from "../../../src/renderer/workspace/kept.ts";
+import { forgetDrawn, keptStore } from "../../../src/renderer/workspace/kept.ts";
 
 const EMPTY = { text: "" };
 const store = () => keptStore(EMPTY, (draft) => draft.text === "");
@@ -34,4 +34,16 @@ void test("a draft emptied again is let go, and reads as the empty draft", () =>
   drafts.change("1", () => ({ text: "Lead with the map work." }));
   drafts.change("1", () => ({ text: "" }));
   assert.equal(drafts.get("1"), EMPTY);
+});
+
+void test("a drawing that is gone leaves no draft in any store, and an application's stay", () => {
+  const [drafts, answers] = [store(), store()];
+  for (const key of ["drawn:a", "drawn:ab", "new", "7"])
+    drafts.change(key, () => ({ text: "Keep the note short." }));
+  answers.change("drawn:a/question/2", () => ({ text: "Four weeks." }));
+  forgetDrawn("drawn:a");
+  assert.equal(drafts.get("drawn:a"), EMPTY);
+  assert.equal(answers.get("drawn:a/question/2"), EMPTY);
+  for (const key of ["drawn:ab", "new", "7"])
+    assert.equal(drafts.get(key).text, "Keep the note short.", key);
 });

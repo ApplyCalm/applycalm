@@ -88,8 +88,8 @@ export const orchard: Application = {
           ar: "الواجهة مكتوبة بـ Vue 3، وملفك يذكر React فقط.",
         },
         {
-          en: "The salary is under the lowest one in your profile.",
-          ar: "الراتب أقل من أدنى راتب في ملفك.",
+          en: "The salary is under the range in your saved answer.",
+          ar: "الراتب أقل من النطاق المذكور في إجابتك المحفوظة.",
         },
       ],
     },

@@ -129,7 +129,7 @@ export const REVIEW: ImportReview = {
       ],
     },
   ],
-  newSkills: ["Figma", "Shopify", "Print layout", "Archiving"],
+  newSkills: ["Figma", "Shopify", "Print layout", "CSS", "Archiving"],
   nameMissing: false,
 };
 

@@ -1,6 +1,5 @@
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { PageHeader } from "@applycalm/ui";
 import { AnswersPages } from "../answers/AnswersPages.tsx";
 import { SavedAnswers } from "../answers/SavedAnswers.tsx";
 import { Applications } from "../applications/Applications.tsx";
@@ -8,9 +7,9 @@ import { ImportPage } from "../cv-import/ImportPage.tsx";
 import type { ImportView } from "../cv-import/view.ts";
 import { CvForm } from "../cvs/CvForm.tsx";
 import { Cvs } from "../cvs/Cvs.tsx";
-import { AppFrame, type Destination, destinationName } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
 import { NO_SAVES, ProfilePages } from "../profile/ProfilePages.tsx";
+import { ReportDialog } from "../report/ReportDialog.tsx";
 import type { Listed, Profile as ProfileData } from "./model.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
@@ -27,6 +26,7 @@ import { SettingsWindow } from "../settings/SettingsWindow.tsx";
 import { UsagePage } from "../settings/usage/UsagePage.tsx";
 import { SETUPS } from "./data/setups.ts";
 import { CODEX_WORK, usageAt } from "./data/usage.ts";
+import { missingAt, NotDrawn, pageOf } from "./NotDrawn.tsx";
 import { PreviewProviders } from "./PreviewProviders.tsx";
 import {
   EDITED_ENTRY,
@@ -59,19 +59,6 @@ type MadeUpProps = PreviewProps & { readonly path: readonly string[] };
 function previewHref(application: Listed): string {
   const working = [...WORKING_ON, ...SETTLED].some((candidate) => candidate.id === application.id);
   return `#preview/${working ? "workspace" : "applications"}/${application.id}`;
-}
-
-/** A destination whose preview page is not drawn yet, inside the frame. */
-function NotDrawn({ route, current, state }: PreviewProps & { readonly current: Destination }) {
-  const { t } = useTranslation();
-  return (
-    <AppFrame screen={route} current={current} state={state}>
-      <div className="flex flex-1 flex-col">
-        <PageHeader title={destinationName(t, current)} />
-        <p className="px-4 py-6 text-body text-ink-muted">{t("preview.notDrawn")}</p>
-      </div>
-    </AppFrame>
-  );
 }
 
 /** My profile on made-up data, or a first run's empty one, with the address after "profile/". */
@@ -143,8 +130,16 @@ const IMPORT_VIEWS: Readonly<Record<string, ImportView>> = {
   failed: { step: "failed", files: READY_FILES },
 };
 
-function importView(part: string | undefined): ImportView {
-  return (part === undefined ? undefined : IMPORT_VIEWS[part]) ?? { step: "choose" };
+function PreviewImport({ route, path, state }: MadeUpProps) {
+  const [, , part] = path;
+  return (
+    <ImportPage
+      route={route}
+      view={(part === undefined ? undefined : IMPORT_VIEWS[part]) ?? { step: "choose" }}
+      opened={part === "edit" ? EDITED_ENTRY : undefined}
+      state={state}
+    />
+  );
 }
 
 /** The CVs page on Maya's CVs. The view stays the same object while the address does. */
@@ -307,18 +302,15 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
 }
 
 function MadeUpPage({ route, path, state }: MadeUpProps) {
+  const { t } = useTranslation();
   const [page, id, part] = path;
-  if (page === "cv" && id === "import") {
-    return (
-      <ImportPage
-        route={route}
-        view={importView(part)}
-        opened={part === "edit" ? EDITED_ENTRY : undefined}
-        state={state}
-      />
-    );
-  }
-  if (page === "workspace" && id === "new") return <NewWorkspace route={route} state={state} />;
+  const missing = missingAt(path, t);
+  if (missing !== undefined) return <NotDrawn route={route} {...missing} state={state} />;
+  if (page === "cv" && id === "import")
+    return <PreviewImport route={route} path={path} state={state} />;
+  // Each drawing starts its message box afresh, as those of an application do.
+  if (page === "workspace" && id === "new")
+    return <NewWorkspace key={route} route={route} state={state} />;
   if (page === "workspace")
     return <Workspace route={route} openId={id} variant={part} state={state} />;
   if (page === "applications")
@@ -327,14 +319,20 @@ function MadeUpPage({ route, path, state }: MadeUpProps) {
   if (page === "answers") return <PreviewAnswers route={route} path={path} state={state} />;
   if (page === "cv") return <PreviewCvs route={route} path={path} state={state} />;
   if (page === "settings") return <PreviewSettings route={route} state={state} first={false} />;
-  return <NotDrawn route={route} current="workspace" state={state} />;
+  return <NotDrawn route={route} {...pageOf(t, "workspace")} state={state} />;
 }
 
 /** A first run: no application and no profile yet. */
-function FirstRun({ route, state }: PreviewProps) {
-  const id = route.split("/")[1];
+function FirstRun({ route, path, state }: MadeUpProps) {
+  const { t } = useTranslation();
+  const [id, part] = path;
+  const missing = missingAt(path, t);
+  if (missing !== undefined) return <NotDrawn route={route} {...missing} state={state} />;
   if (id === "settings") return <PreviewSettings route={route} state={state} first />;
   if (id === "profile") return <ProfilePage route={route} state={state} profile={EMPTY_PROFILE} />;
+  // The later steps are drawn on Maya's CVs, which a first run does not have.
+  if (id === "cv" && part === "import")
+    return <PreviewImport route={route} path={["cv", "import"]} state={state} />;
   if (id === "cv") return <PreviewCvs route={route} path={["cv", "empty"]} state={state} />;
   if (id === "applications")
     return (
@@ -353,6 +351,9 @@ const MADE_UP: FrameData = {
 };
 const FIRST_RUN_PREVIEW: FrameData = { ...FIRST_RUN, base: "#preview/first/" };
 
+/** Report a problem over the page at `path`. Settings brings a dialog of its own. */
+const reportOver = (path: readonly string[]) => (path[0] === "settings" ? null : <ReportDialog />);
+
 /**
  * The preview pages of DESIGN.md step 4, on made-up data, and under first/ the pages of a first
  * run. Under error/, errors/ or error-lost/ a page shows the errors nothing caught. Step 7 deletes
@@ -363,16 +364,19 @@ export function Preview({ route, state }: PreviewProps) {
   if (first === "first")
     return (
       <FrameDataContext value={FIRST_RUN_PREVIEW}>
-        <FirstRun route={route} state={state} />
+        <FirstRun route={route} path={rest} state={state} />
+        {reportOver(rest)}
       </FrameDataContext>
     );
   const seen = ERRORS[first];
   const errors = seen === undefined ? undefined : { seen, showFile: undefined, dismiss: undefined };
   const outside =
     route === "workspace/new/outside" ? { job: OUTSIDE_JOB, answer: undefined } : undefined;
+  const path = seen === undefined ? [first, ...rest] : rest;
   return (
     <FrameDataContext value={{ ...MADE_UP, errors, outside }}>
-      <MadeUpPage route={route} path={seen === undefined ? [first, ...rest] : rest} state={state} />
+      <MadeUpPage route={route} path={path} state={state} />
+      {reportOver(path)}
     </FrameDataContext>
   );
 }

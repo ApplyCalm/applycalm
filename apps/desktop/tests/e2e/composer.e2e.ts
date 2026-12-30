@@ -98,7 +98,7 @@ for (const language of ["en", "ar"] as const) {
       const say = messagesOf(language);
       try {
         const { page } = app;
-        await openScreen(page, "workspace/kestrel/agent");
+        await openScreen(page, "workspace/kestrel/agentWaits");
         await shown(boxOf(page, say));
         const empty = await boxFacts(page);
         assert.deepEqual(
