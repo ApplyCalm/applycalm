@@ -41,7 +41,7 @@
     },
     "others": {
       "label": "Let the agent look at your other applications",
-      "description": "The agent can search and read your other applications, for example to reuse an answer you gave. Their company, role, status, dates, form questions and your answers go to the AI provider you use. After a look, it asks you before each step in the page until that work ends. It can also suggest a new application, and you decide whether to add it. Each application it looked at is named in the one it was working on.",
+      "description": "The agent can search and read your other applications, for example to reuse an answer you gave. Their company, role, status, dates, form questions and your answers go to the AI provider you use. After a look, it asks you before each step in the page until that work ends. It can wait until the agent stops working on another one. It can also suggest a new application, and you decide whether to add it. Each application it looked at is named in the one it was working on.",
       "on": "On",
       "off": "Off"
     },

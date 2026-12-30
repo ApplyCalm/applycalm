@@ -24,7 +24,13 @@ import { MAX_LOOKS_PER_TURN, type Proposal, type ThreadCalls } from "../../src/t
 import { slowTest, store, toolNames } from "./fill-run.ts";
 import { Answers, job, lookEvents, other, Rows, runs, scene } from "./thread-scene.ts";
 
-const THREAD_TOOLS = ["ac_thread_launch", "ac_thread_list", "ac_thread_read", "ac_thread_search"];
+const THREAD_TOOLS = [
+  "ac_thread_launch",
+  "ac_thread_list",
+  "ac_thread_read",
+  "ac_thread_search",
+  "ac_thread_wait",
+];
 
 // Made-up data only (AGENTS.md, rule 8).
 const THREADS: ThreadCalls = {
@@ -32,6 +38,7 @@ const THREADS: ThreadCalls = {
   allowed: async () => true,
   looked: () => false,
   propose: async () => ({ status: "waitsForYes" }),
+  wait: async () => ({ work: "idle", timedOut: false }),
 };
 
 /** The names of the thread tools of `server`, which it stops. */

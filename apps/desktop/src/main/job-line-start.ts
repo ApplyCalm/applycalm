@@ -126,6 +126,7 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
       refused: (application) => noteRefused(runs, application),
       start: (one, asks, unused) => start(one, asks, unused, pickedTurns),
     });
+  runs.line = line;
   const turns = nextTurnsOf(runs, starting, line?.up);
   const { unlessAtWork } = turns;
   const resumes = resumed(runs, { ...turns, line });

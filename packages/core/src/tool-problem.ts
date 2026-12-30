@@ -27,6 +27,7 @@ export const ProblemTool = Schema.Literals([
   "ac_thread_list",
   "ac_thread_read",
   "ac_thread_search",
+  "ac_thread_wait",
   "other",
 ]);
 export type ProblemTool = typeof ProblemTool.Type;
