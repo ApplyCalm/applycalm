@@ -28,10 +28,16 @@ type States<T extends Tab> = ReadonlyMap<T, Pick<TabState, "tabs">>;
 
 export interface LeftBrowser<T extends Tab> {
   readonly window: { readonly isDestroyed: () => boolean };
-  readonly tabs: { readonly all: () => readonly T[] };
+  readonly tabs: {
+    readonly all: () => readonly T[];
+    /** Closes the sets that wait for nobody, but the one that `shows` and a few. */
+    readonly tidy: (shows?: T) => void;
+  };
   readonly states: States<T>;
   /** The application open in the window. */
   readonly open: () => number | undefined;
+  /** The set on show. */
+  readonly now: () => T | undefined;
 }
 
 /** The leaves whose minute still runs, each by its number. */
@@ -101,6 +107,7 @@ export function closeLeft<T extends Tab>(browser: LeftBrowser<T>): void {
     looks(browser, tab, isTheirs(tab));
     tab.closeOver(browser.open(), runs);
   }
+  browser.tabs.tidy(browser.now());
 }
 
 /** Starts the minute of the leave `leave`. */

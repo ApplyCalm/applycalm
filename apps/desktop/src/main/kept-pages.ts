@@ -69,6 +69,7 @@ export const factsOf = (states: States, undoes: (application: number) => boolean
   // does a page in a tab the person opened.
   looked: (tab) => showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab),
   undoing: (tab) => undoing(states, undoes, tab),
+  held: (tab) => tab.held(),
   given: (tab, to) => {
     tab.closeOtherSources(to);
     tab.closeOtherOwn(to);

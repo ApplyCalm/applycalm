@@ -78,31 +78,35 @@ const untilAt = (
   });
 
 /** Names each application that holds a page `within`, with a link: the first few, then all of them. */
-async function namesHolders(say: Say, within: Locator) {
+async function namesHolders(language: "en" | "ar", say: Say, within: Locator) {
   const holders = within.locator("[data-part=room-holders]");
   const links = holders.getByRole("link");
   assert.deepEqual(await links.allTextContents(), TABS.slice(0, 6).map(shortOf));
   const all = holders.getByRole("button");
-  assert.equal(plain(await all.innerText()), say("line.allHolders", { n: String(TABS.length) }));
-  await all.click();
+  const key = language === "en" ? "line.allHolders_other" : "line.allHolders_few";
+  assert.equal(plain(await all.innerText()), say(key, { n: String(TABS.length) }));
+  await all.press("Enter");
   await until("every name", async () => ((await links.count()) === TABS.length ? true : undefined));
   assert.deepEqual(await links.allTextContents(), TABS.map(shortOf));
   assert.equal(plain(await all.innerText()), say("line.fewHolders"));
+  // The keyboard goes on from the first name that came.
+  assert.equal(await links.nth(6).evaluate((link) => link === document.activeElement), true);
 }
 
 /** Why the open application has no room, over its message box, or in the sidebar beside `other`. */
 async function roomSaid(page: Page, say: Say, other: string, name: string) {
-  const why = noRoom(name.startsWith("ar") ? "ar" : "en", say, TABS.length);
+  const language = name.startsWith("ar") ? "ar" : "en";
+  const why = noRoom(language, say, TABS.length);
   await shown(notice(page).getByText(why));
   assert.equal(await lineOf(page).getByText(why).count(), 0);
-  await namesHolders(say, notice(page));
+  await namesHolders(language, say, notice(page));
   const start = notice(page).getByRole("button", { name: say("line.start") });
   assert.equal(await start.isDisabled(), true);
   await attachmentShot(page, join(shots, `room-${name}.png`));
   const open = shownId(page);
   await openFrom(page, say, other);
   await shown(lineOf(page).getByText(why));
-  await namesHolders(say, lineOf(page));
+  await namesHolders(language, say, lineOf(page));
   await attachmentShot(page, join(shots, `room-other-${name}.png`));
   await openFrom(page, say, open);
 }

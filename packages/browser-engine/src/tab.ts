@@ -20,7 +20,7 @@ import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.t
 import { watchBoxes } from "./boxes.ts";
 import { partitionOf } from "./browser-profiles.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
-import { leaveOver, leaveOwn, leaveSources, registerChildTab, type Stays } from "./child-tabs.ts";
+import { leaveCalls, registerChildTab, type Stays } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, setLook } from "./look.ts";
@@ -119,6 +119,8 @@ export interface BrowserTab extends KeyTab, TabLooks {
   readonly closeOtherOwn: (application: number | undefined) => void;
   /** Closes those of the applications that left work, but `open`, whose minute no more `runs`. */
   readonly closeOver: (open: number | undefined, runs: Stays) => void;
+  /** Whether a phone holds one of these tabs, or a form is on its way from one. */
+  readonly held: () => boolean;
   readonly back: () => void;
   readonly forward: () => void;
   readonly reload: () => void | Promise<void>;
@@ -519,9 +521,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       return openIn(tabs, child, address).then(() => true);
     },
     openNew: () => openNew(tabs, () => isolatedView(options, own)),
-    closeOtherSources: (to, stays) => leaveSources(tabs, to, () => report(tabs), stays),
-    closeOtherOwn: (to) => leaveOwn(tabs, to, () => report(tabs)),
-    closeOver: (open, runs) => leaveOver(tabs, open, runs, () => report(tabs)),
+    ...leaveCalls(tabs, () => report(tabs)),
     back: () => onShown((shown) => goesBy(shown, -1)),
     forward: () => onShown((shown) => goesBy(shown, 1)),
     reload: () =>

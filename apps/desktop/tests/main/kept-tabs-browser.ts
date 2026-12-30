@@ -24,6 +24,8 @@ export function browser(first: number) {
   const looked = new Set<number>();
   /** The first pages of the sets whose application Undo can bring back with what was typed. */
   const undoing = new Set<number>();
+  /** The first pages of the sets with a page a phone holds, or a form on its way from one. */
+  const held = new Set<number>();
   /** Which application each first page was given to, in order. */
   const given: [number, number | undefined][] = [];
   let made = 0;
@@ -39,6 +41,7 @@ export function browser(first: number) {
       alone: ({ page }) => !popups.has(page.id),
       looked: ({ page }) => looked.has(page.id),
       undoing: ({ page }) => undoing.has(page.id),
+      held: ({ page }) => held.has(page.id),
       given: ({ page }, application) => void given.push([page.id, application]),
     },
     {
@@ -66,6 +69,7 @@ export function browser(first: number) {
     popups,
     looked,
     undoing,
+    held,
     given,
     shows,
     profiles,

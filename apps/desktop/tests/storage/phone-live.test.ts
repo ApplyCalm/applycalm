@@ -70,6 +70,26 @@ void test("a phone hears of every application's own tabs alone, and once for eac
     }
   }));
 
+void test("a hundred pages with endless addresses still reach a phone, each cut short", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const ids = Array.from({ length: 100 }, (_, at) => 40_000 + at);
+    const address = `https://careers.example/apply?${"a".repeat(60_000)}`;
+    try {
+      for (const id of ids) tabOwners.bindPrimary(id, id);
+      const title = "T".repeat(60_000);
+      desk.live.tabs = ids.map((id) => tabsOf(id, [{ id, title, address }]));
+      desk.access.tabsChanged();
+      const heard = await phone.next();
+      assert.ok(heard.type === "browserState");
+      assert.equal(heard.tabs.length, 100);
+      assert.equal(heard.tabs[0]?.address, address.slice(0, 8000));
+      assert.equal(heard.tabs[0]?.title.length, 500);
+    } finally {
+      for (const id of ids) tabOwners.forget(id);
+    }
+  }));
+
 void test("a phone hears of a page opened for its application beside the agent's, and of no other's", () =>
   withPhones(async (desk) => {
     const { phone } = await paired(desk, "Rana’s phone");

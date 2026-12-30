@@ -59,6 +59,8 @@ export interface TabSets<T extends Tabs> {
   readonly looked: (tabs: T) => boolean;
   /** Whether Undo can still bring back the application that left `tabs`, with what was typed there. */
   readonly undoing: (tabs: T) => boolean;
+  /** Whether a phone holds a page of `tabs`, or a form is on its way from one. */
+  readonly held: (tabs: T) => boolean;
   /** Hears that `application` has `tabs` from now on, whose pages of another one close. */
   readonly given: (tabs: T, application: number | undefined) => void;
 }
@@ -86,6 +88,8 @@ export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "shown" | "giv
   readonly all: () => readonly T[];
   /** Closes every tab in the browser profile `profile`, which the person removed. */
   readonly leave: (profile: string) => void;
+  /** Closes the tabs that wait for nobody, but those the pane `shows` and a few for the next turns. */
+  readonly tidy: (shows?: T) => void;
 }
 
 type Whose<T extends Tabs> = (page: T["page"]) => number | undefined;
@@ -150,6 +154,9 @@ const idsIn = <T extends Tabs>(tabs: T | undefined, opened: Opened<T>) =>
   (tabs === undefined ? [] : [tabs.page, ...opened(tabs.page)]).flatMap((page) =>
     page.isDestroyed() ? [] : [page.id],
   );
+
+/** How many sets that wait for nobody stay for the next turns, with the pages they still show. */
+const SPARES = 5;
 
 /** Which set the last turn of each application took, the latest at the end, and who has one now. */
 function takenSets<T extends Tabs>(works: Needs["works"], opened: Opened<T>) {
@@ -253,6 +260,13 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
     leave: (profile: string) => {
       for (const one of tabs.filter((each) => each.profile === profile)) drop(one);
     },
+    tidy: (shows?: T) => {
+      const rest = idle(undefined).filter((one) => spent(one) && sets.alone(one));
+      const over = rest.filter(
+        (one) => one !== shows && one !== taken.latest() && !sets.undoing(one) && !sets.held(one),
+      );
+      for (const one of over.slice(0, Math.max(0, rest.length - SPARES))) drop(one);
+    },
   };
 }
 
@@ -335,7 +349,7 @@ export function keptTabs<T extends Tabs>(
   whose: Whose<T>,
 ): KeptTabs<T> {
   const shelved = shelf(sets, needs, opened);
-  const { tabs, taken, full, heldBeside, add, leave } = shelved;
+  const { tabs, taken, full, heldBeside, add, leave, tidy } = shelved;
   const found = tabsOf(tabs, whose, sets.profileOf);
   const { of, onShow, given } = found;
   const { fitting, next, personsOwn } = choice(sets, shelved, found);
@@ -363,6 +377,7 @@ export function keptTabs<T extends Tabs>(
     onShow,
     persons,
     leave,
+    tidy,
     given,
     of,
     all: () => tabs,

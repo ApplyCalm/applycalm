@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 The first council round on open forms by memory is answered. Tabs nobody needs close but for five, a turn's start tells only the applications in its tabs, a phone hears short titles and addresses, and the list of open pages has the ready ones first.
 - 2026-12-30 ApplyCalm keeps as many filled forms open as the computer's memory allows, where it kept five: 13 on a computer with 8 GB, 27 with 16 GB, never more than 100. Past that the line waits until you finish one. The list of the applications with an open page shows the first six and a button for all of them.
 - 2026-12-30 The release tests compare the failed command, its status and Git’s full reply on macOS and Linux. The startup tests use one TypeScript file for exit codes, signals and an address written in two parts.
 - 2026-12-30 Desktop test builds use their own folder and reject stale pages, command scripts and notices. Development restarts for changes to packages and playbooks and reports Electron failures. The guard release suite includes forms opened through shared steps. The release checks report Git failures, wait for a complete address and stop at the window deadline (audit R006-02, -04, -05, -08 to -12, -19, -20, -22 to -24 and -27).
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The guard now accepts a field for a name as shown on an ID when the agent uses a nonbreaking space in its description. The address, birth name and ID number still belong to the person. The guard also checks the surrounding words when a placeholder names the field (audit R067-09).
 - 2026-12-30 The message box of a new application takes a list of up to 100 job links, one on each line. It says how many it found and what it leaves out, and each link starts an application of its own: the first begins and the others wait in the line. Where one fails after others started, the box gets the rest back.
 - 2026-12-30 A test of your own setup for Claude Code starts its helper program with a fixed command, as CodeQL asks
-- 2026-12-30 Your own setup for Claude Code: a second switch under Settings, Advanced, whose requests wait on the cards Codex's do
