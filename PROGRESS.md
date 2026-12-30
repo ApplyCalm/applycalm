@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 The reader of a Codex setting typed as an argument goes through a string letter by letter. The pattern it used looked slow to CodeQL, and both give the same answer on 1.5 million random texts.
 - 2026-12-30 A quoted value of the person's own Codex settings no longer hides the setting after it, so the lockdown leaves none of its own out. A turn whose tools cannot start ends and says so, a limit that resets on a day the calendar does not have gives no date, and a read of a page the person keeps leaves no listener behind. A second answer of an import may write a name with other spaces and still count as the same job (audit P33, P34, P35, R084-10, R008-07, R083-07, R084-11, R084-12, and a point on #631).
 - 2026-12-30 The line of a problem the agent met names the tool, and a report with words of the agent beside its two choices is refused whole. The detailed view of a run no longer drops a step that came after such a line.
 - 2026-12-30 The line of a problem the agent met says that you don't have to do anything, and a screen reader says so too. Its report shows its whole text at once and reads right for a problem of no one tool.
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-29 The notice after a start in Find jobs, on the computer and the phone, says that no application is sent until you press Submit. It still said that nothing is sent.
 - 2026-12-29 Texts that said something untrue, from the code audit: a list of found jobs says that no application is sent until you press Submit, as some forms save answers while they are filled, and promises a notification only when they are on. My profile and Saved answers say what the agent writes answers from and when you approve a translation, an import names every file an entry is from, Pi's help says that a key can go in Settings, and the numbers of Usage follow the language. The phone says what it knows of jobs whose answer was lost (audit R002-01 to R002-05, R003-01 to R003-04, R004-02, R004-09, R004-10, R005-01 to R005-03, R005-05 to R005-09).
 - 2026-12-29 An import of several CV files asks the AI once more when it left a file out, in place of taking the CVs of the others alone (audit P16, R084-13).
-- 2026-12-29 Your turn calls a yes or no to the AI kept only once the application kept it. A yes that came as the files had changed, or as the AI had gone, was called kept before (found by the audit after #608, Next 1235).

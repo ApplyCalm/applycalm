@@ -6,20 +6,34 @@
 /** What the person's arguments set: each setting's path, as Codex reads it, and its TOML value. */
 export type TypedSettings = ReadonlyMap<string, string>;
 
-// A whole string of TOML, one that never ends, or any other character. Only double quotes escape, and
-// a string between three may end in two quotes of its own.
-const TOKEN =
-  /"""(?:\\[^]|[^\\])*?"{3,5}|'''[^]*?'{3,5}|(?:"""|''')[^]*|"(?:\\[^]|[^"\\])*"|'[^']*'|["'][^]*|[^]/gu;
+/** Where the string of TOML that opens at `at` ends. One that never ends holds all that follows. */
+function endOfString(text: string, at: number): number {
+  const quote = text[at] ?? "";
+  const three = text.startsWith(quote.repeat(3), at);
+  const marks = quote.repeat(three ? 3 : 1);
+  let end = at + marks.length;
+  // Only double quotes escape.
+  while (end < text.length && !text.startsWith(marks, end))
+    end += quote === '"' && text[end] === "\\" ? 2 : 1;
+  end += marks.length;
+  // A string between three may end in two quotes of its own.
+  if (three && text[end] === quote) end += text[end + 1] === quote ? 2 : 1;
+  return Math.min(end, text.length);
+}
 
 /** Splits `text` at each `mark` that is in no string and no bracket. */
 function splitAt(text: string, mark: string): readonly string[] {
   const parts = [""];
   let depth = 0;
-  for (const [token] of text.matchAll(TOKEN)) {
+  let at = 0;
+  while (at < text.length) {
+    const opens = text[at] === '"' || text[at] === "'";
+    const token = text.slice(at, opens ? endOfString(text, at) : at + 1);
     if (token === "{" || token === "[") depth += 1;
     else if (token === "}" || token === "]") depth -= 1;
     if (token === mark && depth === 0) parts.push("");
     else parts[parts.length - 1] += token;
+    at += token.length;
   }
   return parts;
 }
