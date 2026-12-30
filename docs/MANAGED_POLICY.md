@@ -40,7 +40,7 @@ A site covers every site under it: `example.org` also covers `jobs.example.org`.
 
 - **Settings, Browser** has a part named From your organization, with your name, your help page and the list of sites. Nothing there can be changed.
 - When a job or its form is on one of the sites, the AI says so and leaves that site to the person. They can still open it in ApplyCalm's browser, read the job and apply there themselves.
-- **Find jobs** and building a CV from the person's own page read nothing on these sites. New jobs of an employer the person follows still show in ApplyCalm, and none on these sites goes to the AI.
+- **Find jobs** and building a CV from the person's own page read nothing on these sites. New jobs of an employer the person follows still show in ApplyCalm, and none on these sites goes to the AI. A job ApplyCalm saved from one of them before the file named it stays in its list, and the AI is told nothing more of it.
 
 ## What the AI can't do on these sites
 
@@ -53,6 +53,8 @@ A site covers every site under it: `example.org` also covers `jobs.example.org`.
 
 - A page of another site that shows one of these sites in a frame is still read, with the words in that frame. The AI can put nothing in the frame.
 - A press on another page, or a page that sends the tab on a moment after it opened, can lead the tab to one of these sites. The site then opens in the tab as for any visitor, and the AI reads and does nothing there.
+- A list of jobs the person saved can send ApplyCalm's browser on to one of these sites when they look at it again. The site then opens in the tab, and ApplyCalm reads nothing there.
+- ApplyCalm knows a job of a followed employer by its address on the job system that lists it, such as Greenhouse, Lever or Ashby. When the employer shows that job on a careers site of its own as well, name the system's address too.
 - The file covers ApplyCalm's browser. The AI provider's own web search, which Find jobs uses, runs at the provider and can name what it found there. ApplyCalm drops the pages on these sites. A person who runs an AI with its own setup, tools or skills gives it ways to the web outside ApplyCalm.
 - ApplyCalm itself still asks the public job lists of Greenhouse, Lever and similar systems whether a saved job is open. No AI takes part in that, and ApplyCalm gives the AI none of the jobs on your sites.
 - Anyone who administers the computer can change or remove the file.

@@ -45,6 +45,7 @@ import { endOf, failedBy, type Rest } from "./find-steps.ts";
 import { cvsToJudge, judgingTurn, profileToJudge, type TurnHow } from "./find-turns.ts";
 import { watched } from "./find-watch.ts";
 import { looksFor, toSearch } from "./find-words.ts";
+import { mayReadOf } from "./followed-jobs.ts";
 import { type LookTold, newsOf } from "./look-notice.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { type Agreed, shownAgent } from "./run-agent.ts";
@@ -103,7 +104,9 @@ function stepsOf(options: FindFlowOptions, search: number) {
     (tried: ReadonlySet<number>): Rest =>
     async (how) => {
       const [look, open] = await workspace(Effect.all([lookOf(search), toJudge(search)]));
-      const jobs = open.filter(({ id }) => !tried.has(id)).slice(0, JOBS_MAX);
+      const jobs = open
+        .filter(({ id, address }) => !tried.has(id) && mayReadOf(address))
+        .slice(0, JOBS_MAX);
       if (jobs.length === 0) return { stage: "done" };
       const profile = await workspace(profileToJudge);
       if (profile === undefined) return failedBy("noProfile");

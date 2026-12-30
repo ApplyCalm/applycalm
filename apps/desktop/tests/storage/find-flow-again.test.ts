@@ -283,3 +283,18 @@ void test("a look again opens no list on a site an organisation keeps the agent 
     );
   }
 });
+
+void test("a list that goes on to a site an organisation keeps the agent off says so", async (t) => {
+  t.after(() => keepOffSites([]));
+  const portal = "https://portal.harbour-university.example/jobs";
+  const { flow, look, again, search } = await searched(
+    { [LIST]: [1], [ORCHARD]: [1] },
+    { behind: { [ORCHARD]: { address: portal, wentOn: true } }, turns: [NOTHING, NOTHING] },
+  );
+  keepOffSites([new URL(portal).hostname]);
+  await flow.here(again);
+  assert.deepEqual(
+    (await look(search)).pages.map(({ trouble }) => trouble),
+    [null, "keptOff"],
+  );
+});

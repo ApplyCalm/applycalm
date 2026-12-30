@@ -2,10 +2,11 @@
 // data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { setWish } from "@applycalm/core/job-looks";
 import { addEntry } from "@applycalm/core/profile";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { ENTRY, flowOn, HERE, judged, LISTED, started } from "./find-flow-setup.ts";
+import { ENTRY, flowOn, HERE, judged, LISTED, SITE, started } from "./find-flow-setup.ts";
 
 void test("a wish taken off keeps its answers, so it can come back with no AI", async () => {
   let task = "";
@@ -50,4 +51,21 @@ void test("something added to a list compares its jobs again, with no page read"
   assert.equal(stage, "done");
   assert.ok(jobs.every(({ verdict }) => verdict === "look"));
   assert.deepEqual([seen.reads, seen.turns], [1, 3]);
+});
+
+void test("a job of a list on a site an organisation keeps the agent off by now goes to no AI again", async (t) => {
+  t.after(() => keepOffSites([]));
+  const { flow, look, workspace, seen } = await flowOn({
+    turns: [() => fakeHarness([LISTED]), () => fakeHarness([judged(2)])],
+  });
+  await workspace(addEntry(ENTRY));
+  const search = started(await flow.here(HERE));
+  const { jobs, stage } = await look(search);
+  assert.deepEqual([jobs.length, stage, seen.turns], [2, "done", 2]);
+  keepOffSites([SITE]);
+  started(await flow.addWish({ search: String(search), text: "Four days a week" }));
+  const after = await look(search);
+  assert.equal(after.stage, "done");
+  assert.ok(after.jobs.every(({ verdict }) => verdict === null));
+  assert.equal(seen.turns, 2);
 });

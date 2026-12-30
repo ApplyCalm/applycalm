@@ -1,6 +1,7 @@
 // What a phone the person allowed reads of a search for jobs, and its press on Look again
 // (ARCHITECTURE §8). The first yes for a site is given at the computer alone, so a page whose site has
 // none is passed and says so.
+import { keptOff } from "@applycalm/browser-engine/guard/managed";
 import { lookOf } from "@applycalm/core/job-looks";
 import { pagesAgain } from "@applycalm/core/look-again";
 import { siteAgreed } from "@applycalm/core/look-sites";
@@ -40,10 +41,15 @@ interface Pressed {
 
 const gone = () => Effect.succeed(null);
 
-/** The pages of `search` whose site has no yes, and whether that is all of them. */
+/**
+ * The pages of `search` whose site has no yes, and whether that is all of them. No yes helps on a
+ * site an organisation keeps the agent off, so the look comes to it and says that instead.
+ */
 async function withoutYes(workspace: PhoneFindOptions["workspace"], search: number) {
   const pages = await workspace(pagesAgain(search));
-  const agreed = await Promise.all(pages.map((page) => workspace(siteAgreed(opensAt(page).site))));
+  const passes = async ({ site, to }: ReturnType<typeof opensAt>) =>
+    keptOff(to) || (await workspace(siteAgreed(site)));
+  const agreed = await Promise.all(pages.map((page) => passes(opensAt(page))));
   return {
     skip: pages.flatMap(({ id }, at) => (agreed[at] ? [] : [String(id)])),
     count: pages.length,

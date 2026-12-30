@@ -99,6 +99,7 @@ async function notesUnread(
 
 /** What a page is that `hold` has the tab of, once it went on by itself to another address. */
 async function wentOn(page: OpenPage, hold: Pick<PageHold, "stands">, stop: AbortSignal) {
+  if (hold.stands() && keptOff(page.address)) return refused("keptOff");
   if (await leadsToSignIn(page, { hold, stop })) return { kind: "signIn", page } as const;
   if (stop.aborted) return refused("cancelled");
   return refused(hold.stands() ? "unreadable" : "away");

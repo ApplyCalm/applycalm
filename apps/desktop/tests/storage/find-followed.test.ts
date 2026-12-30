@@ -320,6 +320,12 @@ void test("no job on a site an organisation keeps the agent off goes to the AI o
     ["Garden Planner"],
   );
   assert.equal(await waits(), 1);
+  // Greenhouse shows a job on two hosts, and the file may name either.
+  keepOffSites(["job-boards.greenhouse.io"]);
+  assert.deepEqual(
+    (await jobs.toCompare(employers.map(Number))).map(({ title }) => title),
+    ["Map Tester", "Map Editor"],
+  );
   // The person sees them on the employers' page all the same.
   assert.equal((await shown()).length, 3);
 });

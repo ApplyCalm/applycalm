@@ -15,7 +15,7 @@ import type { ReadJob } from "@applycalm/core/job-looks";
 import { keyOf } from "@applycalm/core/job-standing";
 import type { Effect } from "effect";
 import type { FollowState } from "../shared/scout.ts";
-import { type Board, boardAt, feedOf, jobPage, placeOn } from "./job-systems.ts";
+import { type Board, boardAt, feedOf, jobPage, pagesOf, placeOn } from "./job-systems.ts";
 import { standsAt } from "./system-stand-in.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -48,9 +48,11 @@ const readJobAt =
     facts: [],
   });
 
-/** Whether the AI may read of a job: a public list gives it words of a site it may have to stay off. */
+/** Whether the AI may read of the job at `address`: a list has words of a site it may have to stay off. */
+export const mayReadOf = (address: string): boolean => !pagesOf(address).some(keptOff);
+
 const mayRead = ({ system, board, job }: Pick<NewPosting, "system" | "board" | "job">): boolean =>
-  !keptOff(jobPage({ system, board }, job));
+  mayReadOf(jobPage({ system, board }, job));
 
 export function followedJobs(workspace: Workspace, standIn?: string): FollowedJobs {
   const stands = standsAt(standIn);

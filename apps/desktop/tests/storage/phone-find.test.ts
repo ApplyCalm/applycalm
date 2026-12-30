@@ -3,6 +3,7 @@
 // SQLite and the scripted harness. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { endLook, listLooks, lookOf, setFilter } from "@applycalm/core/job-looks";
 import { sayNo } from "@applycalm/core/job-standing";
 import { seeList } from "@applycalm/core/look-again";
@@ -164,22 +165,21 @@ void test(
 );
 
 void test(
-  "a page whose site has no yes is passed, says so and is never opened",
+  "a page whose site has no yes is passed and says so, unless no yes would help it",
   LIMIT,
-  async () => {
+  async (t) => {
+    t.after(() => keepOffSites([]));
     const { phones, asker, id, over, seen, workspace } = await withPhone(
       { [LIST]: [1], [ORCHARD]: [1], [SAFFRON]: [1] },
-      { behind: lists({ [SAFFRON]: [1] }), turns: [NOTHING] },
+      { turns: [NOTHING] },
     );
-    await workspace(forgetSite(new URL(ORCHARD).host));
+    for (const site of [ORCHARD, SAFFRON]) await workspace(forgetSite(new URL(site).host));
+    keepOffSites([new URL(SAFFRON).host]);
     await phones.again(id, asker);
     const shown = await over();
-    assert.deepEqual(seen.opened, [LIST, SAFFRON]);
-    assert.deepEqual(
-      shown.missed.map(({ site, why }) => [site, why]),
-      [[new URL(ORCHARD).host, "needsYes"]],
-    );
-    assert.deepEqual(shown.round, { read: 2, remaining: 0, whole: true });
+    const whys = shown.missed.map(({ why }) => why);
+    assert.deepEqual([seen.opened, whys], [[LIST], ["needsYes", "keptOff"]]);
+    assert.deepEqual(shown.round, { read: 1, remaining: 0, whole: true });
   },
 );
 

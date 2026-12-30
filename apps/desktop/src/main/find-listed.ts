@@ -1,5 +1,6 @@
 // The listed page a press on Read its jobs opens (ARCHITECTURE §6.6). It stays held while its site's
 // card waits for a yes, so the yes reads that page alone. Stop and a quit end the opening too.
+import { keptOff } from "@applycalm/browser-engine/guard/managed";
 import { lookOf } from "@applycalm/core/job-looks";
 import { Effect } from "effect";
 import type { LookHere, LookStarted } from "../shared/find-jobs.ts";
@@ -27,22 +28,42 @@ export interface OpensListed {
   ) => Promise<(ListBehind & { readonly page: OpenPage }) | NotBehind>;
 }
 
-/** Opens the page `page` of `search`, or says why it did not. One that is gone opens nothing. */
-export async function opensListed(
-  { workspace, openPage }: Pick<OpensListed, "workspace" | "openPage">,
-  { search, page }: { readonly search: string | null; readonly page: string },
-  how: OpenHow = {},
-): Promise<PageOpened> {
+interface Listed {
+  readonly search: string | null;
+  readonly page: string;
+}
+
+/** Where the page `page` of `search` opens, or undefined for one that is gone. */
+async function whereListed(
+  workspace: Workspace,
+  { search, page }: Listed,
+  anew: boolean | undefined,
+) {
   const gone = Effect.succeed(undefined);
   const look = await workspace(
     Effect.catchTag(lookOf(Number(search)), "SearchNotFound", () => gone),
   );
   const listed = look?.pages.find(({ id }) => id === Number(page));
-  if (how.stop?.aborted) return "cancelled";
-  if (look === undefined || listed === undefined) return "notOpened";
+  if (look === undefined || listed === undefined) return undefined;
   // A look again knows where the address leads, and opens the site that has the person's yes.
-  const address = how.anew ? opensAt(listed).to : listed.address;
-  return openPage(address, listed.profile ?? look.profile, how);
+  const address = anew ? opensAt(listed).to : listed.address;
+  return { address, profile: listed.profile ?? look.profile };
+}
+
+type Opens = Pick<OpensListed, "workspace" | "openPage">;
+
+/** Opens a listed page for the person to look at, or says why it did not. */
+export async function opensListed({ workspace, openPage }: Opens, row: Listed) {
+  const at = await whereListed(workspace, row, false);
+  return at === undefined ? "notOpened" : openPage(at.address, at.profile);
+}
+
+/** The same for the agent to read, which a site an organisation keeps it off is not opened for. */
+async function opensToRead({ workspace, openPage }: Opens, row: Listed, how: OpenHow) {
+  const at = await whereListed(workspace, row, how.anew);
+  if (how.stop?.aborted) return "cancelled";
+  if (at === undefined) return "notOpened";
+  return keptOff(at.address) ? "keptOff" : openPage(at.address, at.profile, how);
 }
 
 /** A press on Read its jobs at work: which search it is for, and how it ends. */
@@ -124,10 +145,10 @@ export function listedPages(options: OpensListed) {
   const open = async (
     { search, page, agreed, again }: LookHere & { readonly page: string },
     stop: AbortSignal,
-  ): Promise<PageOpened> => {
+  ): Promise<PageOpened | "keptOff"> => {
     if (agreed !== null) return still({ search, page });
     drop();
-    const opened = await opensListed(options, { search, page }, { stop, anew: again });
+    const opened = await opensToRead(options, { search, page }, { stop, anew: again });
     if (typeof opened !== "string") keeps({ search, page, hold: opened });
     return opened;
   };

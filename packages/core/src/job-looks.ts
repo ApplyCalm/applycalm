@@ -164,7 +164,8 @@ export const listLooks = Effect.gen(function* () {
         (SELECT COUNT(*) FROM look_pages p
           WHERE p.search_id = s.id AND p.read_at IS NOT NULL) AS read,
         (SELECT COUNT(*) FROM look_pages p WHERE p.search_id = s.id
-          AND p.noted_at >= l.again_from AND (p.sign_in = 1 OR p.trouble IS NOT NULL)) AS missed,
+          AND p.noted_at >= l.again_from
+          AND (p.sign_in = 1 OR p.trouble <> 'keptOff')) AS missed,
         (SELECT COUNT(*) FROM look_pages p
           WHERE p.search_id = s.id AND p.read_at IS NULL AND p.own = 0) AS pages
       FROM job_looks l JOIN saved_searches s ON s.id = l.search_id

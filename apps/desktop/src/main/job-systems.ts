@@ -179,10 +179,21 @@ export function boardAt(address: string): Board | undefined {
 export const feedOf = ({ system, board }: Board): string =>
   SYSTEMS[system].feed(encodeURIComponent(board));
 
+const jobPath = ({ system, board }: Board, job: string): string =>
+  [board, ...SYSTEMS[system].before, job].map(encodeURIComponent).join("/");
+
 /** The page of job `job` on its employer's own part of the system. */
-export function jobPage({ system, board }: Board, job: string): string {
-  const { hosts, before } = SYSTEMS[system];
-  return `https://${[hosts[0], ...[board, ...before, job].map(encodeURIComponent)].join("/")}`;
+export const jobPage = (board: Board, job: string): string =>
+  `https://${SYSTEMS[board.system].hosts[0]}/${jobPath(board, job)}`;
+
+/** Every address of the page of the job at `address`, as Greenhouse shows one on two hosts. */
+export function pagesOf(address: string): readonly string[] {
+  const at = jobAt(address);
+  if (at === undefined) return [address];
+  return [
+    address,
+    ...SYSTEMS[at.system].hosts.map((host) => `https://${host}/${jobPath(at, at.job)}`),
+  ];
 }
 
 const LONGEST_WORDS = 200;
