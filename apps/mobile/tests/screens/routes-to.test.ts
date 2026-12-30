@@ -24,6 +24,12 @@ void test("one that lies under another screen comes up as it was", () => {
   assert.deepEqual(routesTo([TABS, B, FORM], "8"), [TABS, FORM, B]);
 });
 
+void test("the pages it opened go, as they would lie under it without a way back to it", () => {
+  const live = route("live", "8");
+  assert.deepEqual(routesTo([TABS, B, live, A], "8"), [TABS, A, B]);
+  assert.deepEqual(routesTo([TABS, B, route("languages", "8")], "8"), [TABS, B]);
+});
+
 void test("the next one takes the place of the one the person is done with", () => {
   assert.deepEqual(routesTo([TABS, A], "8", "7"), [TABS, NEW]);
   assert.deepEqual(routesTo([TABS, A, route("live", "7")], "8", "7"), [TABS, NEW]);

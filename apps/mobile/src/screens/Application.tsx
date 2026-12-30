@@ -322,7 +322,10 @@ function Opened({ route, navigation }: Props) {
   const { job, open, old, missing, sending, picked, review, told } = now;
   if (job === undefined)
     return <Page>{missing ? <Missing /> : connection === "away" ? <Away /> : <Opening />}</Page>;
-  const opens = () => navigation.navigate("live", route.params);
+  // The answer to a press can come once another application lies over this one.
+  const opens = () => {
+    if (navigation.isFocused()) navigation.navigate("live", route.params);
+  };
   // Back leads to the list, and not through every application before it.
   const onNext = (application: string) =>
     navigation.dispatch(toApplication(application, route.params.application));

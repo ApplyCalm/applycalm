@@ -8,6 +8,7 @@ import { Icon } from "../parts/Icon.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { Initial } from "../parts/Initial.tsx";
 import { Marked } from "../parts/Marked.tsx";
+import { Spinner } from "../parts/Spinner.tsx";
 import { useScreenReader } from "../parts/use-screen-reader.ts";
 import { Words } from "../parts/Words.tsx";
 import { cardLanding, newNeeds } from "../phone.ts";
@@ -44,7 +45,7 @@ function Says({ need, company, more }: SaysProps) {
         <Marked key={of} {...needMark(of)} text={needWords(t, of)} state most={MOST.bar} />
       ))}
       {more === undefined ? null : (
-        <Words size="small" tone="inkMuted" {...line}>
+        <Words size="small" tone="inkMuted" maxFontSizeMultiplier={MOST.bar}>
           {more}
         </Words>
       )}
@@ -74,6 +75,16 @@ interface OverProps {
 }
 
 const always = () => true;
+
+/** Keeps the screen under the card as it is until the application opens. The X still closes it. */
+function Waits() {
+  return (
+    <View
+      onStartShouldSetResponderCapture={always}
+      style={{ position: "absolute", top: 0, bottom: 0, start: 0, end: 0 }}
+    />
+  );
+}
 
 /** A card at the top edge, over the bar of the screen the person is at. */
 function Over({ left, children }: OverProps) {
@@ -117,11 +128,13 @@ function Over({ left, children }: OverProps) {
 
 interface CardProps extends SaysProps {
   readonly spoken: string;
+  /** The person pressed it, and what they typed on the page under it is still on its way. */
+  readonly opening: boolean;
   readonly onOpen: () => void;
 }
 
 /** What opens the application, with its arrow under the X. */
-function Opens({ need, company, more, spoken, onOpen }: CardProps) {
+function Opens({ need, company, more, spoken, opening, onOpen }: CardProps) {
   const colours = useColours();
   // Large text takes the whole width.
   const beside = useBeside() === "row";
@@ -130,6 +143,8 @@ function Opens({ need, company, more, spoken, onOpen }: CardProps) {
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityLiveRegion="polite"
+      accessibilityState={{ busy: opening }}
+      disabled={opening}
       onPress={onOpen}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -149,16 +164,17 @@ function Opens({ need, company, more, spoken, onOpen }: CardProps) {
       <View
         style={{ width: TOUCH, paddingTop: TOUCH, alignItems: "center", justifyContent: "center" }}
       >
-        <Icon icon={ChevronRight} pointing grows={false} />
+        {opening ? <Spinner /> : <Icon icon={ChevronRight} pointing grows={false} />}
       </View>
     </Pressable>
   );
 }
 
 /** Tells the person on another screen that an application began to wait for them. A press opens it. */
-export function NewNeed({ onOpen }: { readonly onOpen: (application: string) => void }) {
+export function NewNeed({ onOpen }: { readonly onOpen: (application: string) => Promise<void> }) {
   const { t } = useTranslation();
   const { shown, left } = useNewNeeds();
+  const [opening, setOpening] = useState<string>();
   const [need, ...others] = shown;
   const many = others.length;
   const company = need?.company ?? t("needs.newApplication");
@@ -168,17 +184,26 @@ export function NewNeed({ onOpen }: { readonly onOpen: (application: string) => 
   const id = need && `${need.application} ${need.key}`;
   useArrives(id, spoken);
   if (need === undefined) return left ? <Over left /> : null;
+  const opens = async () => {
+    setOpening(id);
+    await onOpen(need.application);
+    setOpening((now) => (now === id ? undefined : now));
+  };
   return (
-    <Over left={false}>
-      {/* A press that began on one of them opens no other that took its place. */}
-      <Opens
-        key={id}
-        {...{ need, company, more, spoken }}
-        onOpen={() => onOpen(need.application)}
-      />
-      <View style={{ position: "absolute", top: 0, end: 0 }}>
-        <IconButton icon={X} label={t("action.close")} onPress={newNeeds.close} />
-      </View>
-    </Over>
+    <>
+      {opening === id ? <Waits /> : null}
+      <Over left={false}>
+        {/* A press that began on one of them opens no other that took its place. */}
+        <Opens
+          key={id}
+          {...{ need, company, more, spoken }}
+          opening={opening === id}
+          onOpen={() => void opens()}
+        />
+        <View style={{ position: "absolute", top: 0, end: 0 }}>
+          <IconButton icon={X} label={t("action.close")} onPress={newNeeds.close} />
+        </View>
+      </Over>
+    </>
   );
 }
