@@ -11,7 +11,8 @@ import { resetWords, timeOf } from "./finds/look-words.ts";
 import type { Rests } from "./line-rows.ts";
 
 /** When the line tries an account whose agent told no reset. */
-function tryWords(t: TFunction, at: string, now: Parameters<typeof timeOf>[1]): string {
+function tryWords(t: TFunction, { at, trying }: Rests, now: Parameters<typeof timeOf>[1]): string {
+  if (trying === true) return t("needs.limitTry.now");
   const { date, time } = timeOf(at, now);
   return date === undefined
     ? t("needs.limitTry.today", { time })
@@ -23,9 +24,16 @@ export function LimitNote({ limits }: { readonly limits: readonly Rests[] }) {
   const now = { now: useDayNow(), language: useLanguage() };
   return (
     <View style={{ gap: SPACE.s }}>
-      {limits.map(({ at, told }) => (
-        <Words key={`${at} ${told}`} size="small" tone="inkMuted">
-          {[t("needs.limit"), told ? resetWords(t, at, now) : tryWords(t, at, now)].join(" ")}
+      {limits.map((limit) => (
+        <Words
+          key={`${limit.at} ${limit.told} ${limit.trying === true}`}
+          size="small"
+          tone="inkMuted"
+        >
+          {[
+            t("needs.limit"),
+            limit.told ? resetWords(t, limit.at, now) : tryWords(t, limit, now),
+          ].join(" ")}
         </Words>
       ))}
       <Words size="small" tone="inkMuted">

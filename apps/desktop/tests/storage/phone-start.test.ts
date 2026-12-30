@@ -20,7 +20,7 @@ import { notes, started, type Started, withPhone } from "./phone-line-setup.ts";
 
 const LIMIT = { timeout: 20_000 };
 /** The link of the application that `started` begins with. */
-const LINK = "https://orchard-lane.example/jobs/1";
+const LINK = "https://kestrel.example/jobs/1";
 const NEW = "https://larkspur-press.example/jobs/42?from=phone";
 
 /** The starts of `phone` in the running app `app`. */

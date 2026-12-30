@@ -93,7 +93,7 @@ export async function app(
   const workspace = pressing(held.workspace, afterRead);
   const over = Promise.withResolvers<void>();
   signal.addEventListener("abort", () => over.resolve());
-  const state = { settings: CODEX, turns: 0, told: 0 };
+  const state = { settings: CODEX, turns: 0, told: 0, places: 1 };
   const script = [...ends, { released: () => over.promise }];
   const base = await setup(workspace, folder, () => {
     state.turns += 1;
@@ -106,6 +106,7 @@ export async function app(
     changed: () => undefined,
     agentOf: (pick) => runAgent("", state.settings, pick),
     kept,
+    places: () => state.places,
     ...change,
   };
   assert.equal(await askCvChanges(held.files, held.ask), true);

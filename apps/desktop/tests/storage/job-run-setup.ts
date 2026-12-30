@@ -17,8 +17,8 @@ export async function setup(
   workspace: Workspace,
   folder: string,
   harness: JobRunOptions["harness"],
+  link = "https://orchard-lane.example/jobs/1",
 ) {
-  const link = "https://orchard-lane.example/jobs/1";
   const application = await workspace(
     addApplication({
       company: null,

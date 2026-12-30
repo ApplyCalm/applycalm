@@ -1,5 +1,6 @@
-// One application after another: the next one waits in the line, says for which, and starts by
-// itself once the one at work is over (T3_FEATURES §2). A filled form keeps its tab and its text
+// One application after another, as their website is the same or the person chose one at a time: the
+// next one waits in the line, says for which, and starts by itself once the one at work is over
+// (T3_FEATURES §2). A filled form keeps its tab and its text
 // meanwhile, and after a restart nothing in the line starts until the person asks.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts waiting-line
 import assert from "node:assert/strict";
@@ -94,11 +95,13 @@ const reasons = async (page: Page) =>
 async function waitsBehind(page: Page, say: Say, id: string) {
   await shown(notice(page), { timeout: STEP_MS });
   await untilLine(page, [shortOf("maps")]);
-  const waits = say("line.startsAfter", { name: JOB.company });
+  // Both links are on one website, whose sign-in two agents would share.
+  const waits = say("line.waitsForSite", { name: JOB.company });
   assert.deepEqual(await reasons(page), [waits]);
   assert.equal(plain(await notice(page).getByRole("status").innerText()), waits);
-  const stops = say("line.stopsNamed", { name: JOB.company });
-  assert.ok(plain(await notice(page).innerText()).includes(stops));
+  // It starts by itself, so the one way out of the line is all the strip offers.
+  const buttons = await notice(page).getByRole("button").allInnerTexts();
+  assert.deepEqual(buttons, [say("line.remove")]);
   await emptyPane(page, say);
   const listed = page.getByRole("navigation", { name: say("frame.workingOn") });
   assert.equal(await listed.locator(`a[href$="workspace/${id}"]`).count(), 0);
@@ -197,11 +200,13 @@ void test(
 for (const [language, appearance] of looks) {
   const name = `${language}-${appearance}`;
   void test(
-    `the line is reordered and shortened by keyboard, and one starts now in ${name}`,
+    `the line is reordered and shortened by keyboard, and one is put next in ${name}`,
     LIMIT,
     async () => {
-      const turns = [AT_WORK, firstTurn("Dune Tours", "Guide"), firstTurn("Birch Co", "Baker")];
-      const app = await appWith(`line-order-${name}`, language, turns, appearance);
+      const turns = [AT_WORK, firstTurn("Birch Co", "Baker"), firstTurn("Dune Tours", "Guide")];
+      const userData = freshFolder(`line-order-${name}`);
+      writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+      const app = await startApp(userData, { language, appearance, agentsAtOnce: 1 });
       const { page } = app;
       const say = messagesOf(language);
       try {
@@ -223,25 +228,27 @@ for (const [language, appearance] of looks) {
         await untilLine(page, ["dune", "birch"].map(shortOf));
         const left = await page.evaluate((id) => window.applycalm.getJob(id), removed);
         assert.equal(left.application.status, "needsYou");
-        // Start now stops the one at work, which waits for its person, and the line goes on.
+        // Start next puts one before the others, and the one at work goes on.
+        await pressIn(page, say("line.startRoleNext", { role: shortOf("birch") }));
+        await untilLine(page, ["birch", "dune"].map(shortOf));
+        const { running } = await page.evaluate(() => window.applycalm.getLine());
+        assert.deepEqual([running, toldTasks(userData).length], [[first], 1]);
         assert.equal(shownId(page), dune);
-        await notice(page)
-          .getByRole("button", { name: say("line.start") })
-          .click();
+        await page.evaluate((id) => window.applycalm.stopJob(id), first);
         await siteCard(page, say, OTHER_FORM);
         await shown(page.getByRole("heading", { name: "Guide" }), { timeout: STEP_MS });
         await until("end of the line", async () =>
           (await lineOf(page).count()) === 0 ? true : undefined,
         );
         await until("start of the last", () =>
-          toldTasks(app.userData).length === 3 ? true : undefined,
+          toldTasks(userData).length === 3 ? true : undefined,
         );
         const stopped = await page.evaluate((id) => window.applycalm.getJob(id), first);
         assert.deepEqual(
           stopped.runs
             .map((run) => run.events.at(-1))
             .map((end) => end?.kind === "ended" && end.reason),
-          ["otherApplication"],
+          ["byPerson"],
         );
       } finally {
         await app.close();
@@ -331,15 +338,36 @@ const untilAt = (
     return line.running[0] === running && toldTasks(userData).length === count ? true : undefined;
   });
 
+/** Why the open application has no room, over its message box, or in the sidebar beside `other`. */
+async function roomSaid(page: Page, say: Say, other: string, name: string) {
+  const six = noRoom(name.startsWith("ar") ? "ar" : "en", say, 6);
+  await shown(notice(page).getByText(six));
+  assert.equal(await lineOf(page).getByText(six).count(), 0);
+  // Each application that holds a page is named there, with a link to it.
+  const holders = notice(page).locator("[data-part=room-holders]").getByRole("link");
+  assert.deepEqual((await holders.allTextContents()).toSorted(), TABS.map(shortOf));
+  const start = notice(page).getByRole("button", { name: say("line.start") });
+  assert.equal(await start.isDisabled(), true);
+  await attachmentShot(page, join(shots, `room-${name}.png`));
+  const open = shownId(page);
+  await openFrom(page, say, other);
+  await shown(lineOf(page).getByText(six));
+  const others = lineOf(page).locator("[data-part=room-holders]").getByRole("link");
+  assert.deepEqual((await others.allTextContents()).toSorted(), TABS.map(shortOf));
+  await attachmentShot(page, join(shots, `room-other-${name}.png`));
+  await openFrom(page, say, open);
+}
+
 for (const [language, appearance] of looks)
   void test(
     `in ${language}, the line says what makes room once six pages wait, and goes on once one is done with`,
     LIMIT,
     async () => {
+      const name = `${language}-${appearance}`;
       const waits = {
         calls: [...firstTurnCalls(OTHER_FORM).slice(0, 2), handoff("login_required", "Sign in.")],
       };
-      // One of them works again in its own tab, so the seventh still has none.
+      // One of them works again in its own tab.
       const again = { calls: [], waits: true };
       const turns = [...TABS.map(() => waits), again, firstTurn("Gorse Tea", "Buyer")];
       const app = await appWith(`line-room-${language}`, language, turns, appearance);
@@ -350,40 +378,26 @@ for (const [language, appearance] of looks)
         await send(page, say, linkOf("alder"));
         await untilAt(app, 1);
         const first = shownId(page);
-        for (const [at, name] of TABS.entries()) {
+        for (const [at, tab] of TABS.entries()) {
           if (at === 0) continue;
-          await sendNew(page, say, linkOf(name));
+          await sendNew(page, say, linkOf(tab));
           await untilAt(app, at + 1);
         }
         await sendNew(page, say, linkOf("gorse"));
         await untilLine(page, [shortOf("gorse")]);
         assert.deepEqual(await reasons(page), [say("line.waitsForRoom")]);
-        // The strip says it for the open application, and the sidebar for any other.
-        const six = noRoom(language, say, 6);
-        await shown(notice(page).getByText(six));
-        assert.equal(await lineOf(page).getByText(six).count(), 0);
-        // Each application that holds a page is named there, with a link to it.
-        const holders = notice(page).locator("[data-part=room-holders]").getByRole("link");
-        assert.deepEqual((await holders.allTextContents()).toSorted(), TABS.map(shortOf));
-        const start = notice(page).getByRole("button", { name: say("line.start") });
-        assert.equal(await start.isDisabled(), true);
+        await roomSaid(page, say, first, name);
         assert.equal(toldTasks(app.userData).length, TABS.length);
-        await attachmentShot(page, join(shots, `room-${language}-${appearance}.png`));
         await page.evaluate((id) => window.applycalm.handBack(id), first);
         await untilAt(app, TABS.length + 1, first);
-        // The one at work leaves its page to its person again, so its end makes no room.
-        await shown(notice(page).getByText(noRoom(language, say, 5)));
-        assert.deepEqual(await reasons(page), [say("line.waitsForRoom")]);
-        assert.equal(await start.isDisabled(), true);
+        // The pages beside the one at work leave room, so it waits only for that one's website.
+        const site = say("line.waitsForSite", { name: shortOf("alder") });
+        await until("the reason", async () =>
+          (await reasons(page)).join() === site ? true : undefined,
+        );
+        assert.equal(await page.locator("[data-part=room-holders]").count(), 0);
         await emptyPane(page, say);
-        await attachmentShot(page, join(shots, `room-beside-${language}-${appearance}.png`));
-        const seventh = shownId(page);
-        await openFrom(page, say, first);
-        await shown(lineOf(page).getByText(noRoom(language, say, 5)));
-        const others = lineOf(page).locator("[data-part=room-holders]").getByRole("link");
-        assert.deepEqual((await others.allTextContents()).toSorted(), TABS.slice(1).map(shortOf));
-        await attachmentShot(page, join(shots, `room-other-${language}-${appearance}.png`));
-        await openFrom(page, say, seventh);
+        await attachmentShot(page, join(shots, `room-beside-${name}.png`));
         // A deleted one's page is emptied before the next takes its tab.
         await page.evaluate(
           async ({ application, deletes }) => {

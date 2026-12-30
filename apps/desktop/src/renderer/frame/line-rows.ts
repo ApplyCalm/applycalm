@@ -9,10 +9,15 @@ import { movedBefore } from "./search-groups.ts";
 export interface LineRow extends Pick<LineEntry, "why" | "room" | "rests"> {
   readonly id: string;
   readonly role: string;
-  /** For the next to start, the application at work, once that one has a name. */
+  /**
+   * For the next to start, the application at work, and for one that waits for its website, the one
+   * at work there, once that one has a name.
+   */
   readonly after?: string;
   /** Its place in the line, for those behind the next to start. */
   readonly place?: number;
+  /** What a press starts it with: at once, or first in the line. None where neither helps. */
+  readonly starts?: "now" | "next";
   /** Where one place up or down puts it, or undefined at that end. */
   readonly up: ReturnType<typeof movedBefore>;
   readonly down: ReturnType<typeof movedBefore>;
@@ -45,20 +50,18 @@ export const unreadJobs = (
 type Line = Pick<WaitingLine, "running" | "entries">;
 
 /** The one at work, or nothing beside several, as nobody knows which of them is over first. */
-export const aloneAtWork = ({ running }: Pick<Line, "running">): string | undefined =>
+const aloneAtWork = ({ running }: Pick<Line, "running">): string | undefined =>
   running.length === 1 ? running[0] : undefined;
 
 /**
- * The application at work by its name, for `application`, which starts after it or stops it: the
- * company, or else the role or the link of an unread job, as where both are at one company. Beside
- * several it names none.
+ * The application `running` by its name, for `application`, which starts after it: the company, or
+ * else the role or the link of an unread job, as where both are at one company.
  */
-export function runningName(
-  line: Line,
+function runningName(
+  running: string | undefined,
   { jobs, unread }: LineJobs,
   application: string,
 ): string | undefined {
-  const running = aloneAtWork(line);
   const job = jobs.find(({ id }) => id === running);
   if (running === undefined || job === undefined) return undefined;
   const { company } = job;
@@ -103,12 +106,27 @@ export function workingRows<A extends Pick<Listed, "id" | "role">>(
   );
 }
 
+/** What a press on the entry `at` its place starts it with. The first in the line stays there. */
+function startOf(
+  { why, room, first }: Pick<LineEntry, "why" | "room" | "first">,
+  at: number,
+): Pick<LineRow, "starts"> {
+  if (!room) return {};
+  if (first === undefined) return { starts: "now" };
+  return at === 0 && why !== "restart" ? {} : { starts: "next" };
+}
+
 export function lineRows(line: Line, known: LineJobs): LineRow[] {
   const ids = line.entries.map(({ application }) => ({ id: application }));
-  // An entry kept from before a restart starts nothing until the person asks.
-  const next = line.entries.find(({ why, rests }) => why !== "restart" && !rests)?.application;
-  return line.entries.map(({ application: id, why, room, rests }, at) => {
-    const after = id === next && why === "turn" ? runningName(line, known, id) : undefined;
+  // An entry kept from before a restart starts nothing until the person asks, and one whose website
+  // is in use lets the others pass.
+  const next = line.entries.find(
+    ({ why, rests }) => why !== "restart" && why !== "site" && !rests,
+  )?.application;
+  return line.entries.map((entry, at) => {
+    const { application: id, why, room, rests, beside } = entry;
+    const awaited = id === next && why === "turn" ? aloneAtWork(line) : beside;
+    const after = runningName(awaited, known, id);
     return {
       id,
       role: known.unread.get(id) ?? known.jobs.find((job) => job.id === id)?.role ?? "",
@@ -117,19 +135,25 @@ export function lineRows(line: Line, known: LineJobs): LineRow[] {
       ...(after === undefined ? {} : { after }),
       ...(rests === undefined ? {} : { rests }),
       ...(id !== next && why === "turn" && !rests ? { place: at + 1 } : {}),
+      ...startOf(entry, at),
       up: movedBefore(ids, id, "up"),
       down: movedBefore(ids, id, "down"),
     };
   });
 }
 
+interface RestingAccount {
+  readonly id: string;
+  readonly rests: LineRest;
+  /** Whether a press starts it at once, whatever its agent said of the limit. */
+  readonly startsNow: boolean;
+}
+
 /** The first application that waits for each account at its usage limit, with that limit. */
-export function restingAccounts({
-  entries,
-}: Pick<Line, "entries">): { readonly id: string; readonly rests: LineRest }[] {
-  const found: { readonly id: string; readonly rests: LineRest }[] = [];
-  for (const { application: id, room, rests } of entries)
+export function restingAccounts({ entries }: Pick<Line, "entries">): RestingAccount[] {
+  const found: RestingAccount[] = [];
+  for (const { application: id, room, rests, first } of entries)
     if (rests && room && !found.some((one) => sameLimit(one.rests.agent, rests.agent)))
-      found.push({ id, rests });
+      found.push({ id, rests, startsNow: first === undefined });
   return found;
 }

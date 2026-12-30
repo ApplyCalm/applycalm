@@ -138,10 +138,12 @@ async function sendOther(page: Page, link: string): Promise<string> {
   return sent.application;
 }
 
-/** Starts the waiting `application` now, and waits until its turn works. */
+/** Stops the application at work, whose website the waiting one needs, so that one starts. */
 async function startsNow(page: Page, application: string): Promise<void> {
-  const started = await page.evaluate((id) => window.applycalm.startWaiting(id), application);
-  assert.equal(started, true);
+  await page.evaluate(async () => {
+    const { running } = await window.applycalm.getLine();
+    await Promise.all(running.map((id) => window.applycalm.stopJob(id)));
+  });
   await until("the other job at work", async () => {
     const view = await page.evaluate((id) => window.applycalm.getJob(id), application);
     return view.working || undefined;

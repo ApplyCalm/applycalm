@@ -51,8 +51,6 @@ export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen" | "l
   readonly leavesTab?: boolean;
   /** Whether the request still stands as it would join the line. */
   readonly stands?: () => boolean;
-  /** Whether it runs beside the line, as what a restart goes on with. */
-  readonly atOnce?: true;
 }
 
 /** Runs `turns` of `application` now, or keeps the application in the line until the agent is free. */
@@ -92,6 +90,26 @@ const inLine = (next: NextTurns, application: number, turns: () => Promise<void>
     next.underWay,
     next.line === undefined ? turns() : next.line(application, next.asks ?? {}, turns),
   );
+
+/**
+ * Runs `turns` of an application whose turn before is over. Its page can be on another website by
+ * then, where another agent works, and it waits for that one in the line. It asks for that with
+ * whoever asked for the turn before, and with no yes for one run alone.
+ */
+const goesOnInLine = (
+  next: NextTurns,
+  application: number,
+  turns: () => Promise<void>,
+): Promise<void> => {
+  const { phone, allowed, leavesTab, confirmed } = next.asks ?? {};
+  const asks: Asks = {
+    phone,
+    allowed,
+    ...(leavesTab === undefined ? {} : { leavesTab }),
+    ...(confirmed === undefined ? {} : { confirmed: { ...confirmed, once: undefined } }),
+  };
+  return inLine({ ...next, asks }, application, turns);
+};
 
 /** What the person agreed to: the recipient shown then, and what their yes to a provider gives. */
 export interface Confirmed extends Agreed {
@@ -358,7 +376,9 @@ async function drainQueuedJobTurns(
     const turn = jobTurnOf(next, application, parsed.href);
     if (!(await next.runIfIdle({ application, link: parsed.href, turn }))) return;
   }
-  await fitAfter(next, application, parsed.href, next.runIfIdle);
+  await goesOnInLine(next, application, () =>
+    fitAfter(next, application, parsed.href, next.runIfIdle),
+  );
 }
 
 /**
@@ -381,7 +401,9 @@ async function thenFit(
     await drainQueuedJobTurns(next, scope.application, scope.link);
     return;
   }
-  await fitAfter(next, scope.application, scope.link, next.runIfIdle);
+  await goesOnInLine(next, scope.application, () =>
+    fitAfter(next, scope.application, scope.link, next.runIfIdle),
+  );
 }
 
 /** The applications whose search is queued or at work. */
@@ -423,7 +445,9 @@ async function thenJob(next: NextTurns, application: number): Promise<void> {
   if (link === undefined) return;
   const turn = jobTurnOf(next, application, link);
   // The app starts this turn itself, so it never stops one the person started since.
-  await turnThenFit(next, { application, link, turn }, next.runIfIdle);
+  await goesOnInLine(next, application, () =>
+    thenFit(next, { application, link, turn }, next.runIfIdle),
+  );
 }
 
 /**

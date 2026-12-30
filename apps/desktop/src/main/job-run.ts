@@ -41,6 +41,7 @@ import {
   savingFill,
   settleClosed,
   stopByPerson,
+  workingIn,
 } from "./job-cleanup.ts";
 import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { PersonActs } from "./job-approvals.ts";
@@ -428,7 +429,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
  * queue, as the turn would start, so a turn started since counts.
  */
 export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: NextTurns["line"]) {
-  const { options, working } = runs;
+  const { options } = runs;
   const { stillCurrent, takes } = latestRequest(runs, line !== undefined);
   // A later turn may already have stopped by the time the old tools finish closing.
   const pending = new Map<number, { application: number }>();
@@ -449,8 +450,6 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: NextTurns["
       if (pending.get(application) === request) pending.delete(application);
     }
   };
-  const anyWorking = () =>
-    working.size > 0 || [...runs.driven.keys()].some((id) => activityOf(runs, id).working);
   const next: NextTurns = {
     workspace: options.workspace,
     folder: options.folder,
@@ -462,8 +461,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: NextTurns["
     adds: options.adds,
     sendsAsIs: options.sendsAsIs,
     runTurn: (scope) => queued(scope, () => true),
-    runIfIdle: (scope) =>
-      queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),
+    runIfIdle: (scope) => queued(scope, () => idleFor(runs, scope), "sequence" in scope),
   };
   const unlessAtWork = (current: Current, handBack?: Driven): NextTurns => ({
     ...whileAllowed({ ...next, asks: { front: true, stands: current } }, current),
@@ -482,10 +480,10 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: NextTurns["
       return queued({ ...scope, ...asks }, () => !asksFree || free());
     },
   });
-  return { next, unlessAtWork, stillCurrent, retry, anyWorking };
+  return { next, unlessAtWork, stillCurrent, retry, anyWorking: workingIn(runs) };
 }
 
-/** The runs of every application, one turn at a time, since the app has one tab. */
+/** The runs of every application, each with one turn at a time, and one for all with one tab. */
 export function jobRuns(options: JobRunOptions): JobRuns {
   const readers = tabReaders(options);
   const runs = sharedRuns(options, readers);

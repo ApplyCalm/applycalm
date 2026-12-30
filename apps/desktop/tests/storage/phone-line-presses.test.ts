@@ -85,7 +85,7 @@ void test("the person starts at once what a phone, allowed no more, had woken", 
       const before = await app.count(waited);
       // Phone access goes off, which takes no phone away.
       allowed = false;
-      assert.equal(await app.line.startNow(waited), true);
+      assert.equal(await app.line.startNow(waited), "first");
       await app.release();
       await app.began(waited, before);
       await app.quiet();
@@ -116,6 +116,7 @@ void test("an entry whose phone is removed right after its Start now waits on", 
     await app.jobs.goOnUnlessAtWork(waited, LINK);
     const before = await app.count(waited);
     let refusals = 0;
+    app.places.now = 2;
     for (let allowed = 1; (await app.count(waited)) === before; allowed += 1) {
       assert.ok(allowed < 30, "The turn starts in the end");
       let asked = 0;
@@ -148,9 +149,10 @@ void test("the person's own Continue starts what a removed phone left in the lin
     let asked = 0;
     // The person removes it once the turn is on its way.
     const removed = phoneAsker(() => (asked += 1) <= 2, phone);
-    assert.equal(await app.line.startNow(waited, removed), true);
+    app.places.now = 2;
+    assert.equal(await app.line.startNow(waited, removed), "started");
     await app.until(() => !app.line.atWork(waited));
-    // The turn it was to take over from works on.
+    // The one at work works on.
     assert.equal(app.jobs.working(app.first), true);
     await app.release();
     await app.until(async () => (await app.line.view()).running.length === 0);

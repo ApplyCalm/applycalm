@@ -4,14 +4,14 @@ import { startedIn } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
 
-/** The pages kept besides one that a turn works in. Each costs memory. */
+/** The pages kept besides those that turns work in. Each costs memory. */
 export const MOST_KEPT = 5;
 
 /** What the runs ask of the browser's tabs. */
 export interface KeptPages {
   /**
    * Whether a turn of `application` finds tabs without one more than the app keeps: its own, or
-   * some no page waits for the person in.
+   * some no page waits for the person in. Those of the other turns at work count for nothing.
    */
   readonly room: (application: number) => boolean;
   /** How many tabs hold a page that waits for the person, besides those of the ones `running`. */
@@ -220,12 +220,19 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
     taken.leaves(one);
     sets.close(one);
   };
+  /** The sets no turn of another application than `application` works in. */
+  const idle = (application: number | undefined) =>
+    tabs.filter((one) => !taken.inUse(one, application));
+  /** Whether as many sets as the app keeps wait beside those that turns work in. */
+  const full = (application: number | undefined) => idle(application).length > MOST_KEPT;
   return {
     tabs,
     taken,
     holdsForm,
     free,
     spent,
+    idle,
+    full,
     spares,
     /** The sets that wait for the person beside those of the applications `running`. */
     heldBeside: (running: readonly number[]) =>
@@ -235,9 +242,8 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
       }),
     /** Makes a set for `application`, in the place of one that is `spent` once there are enough. */
     add: (application: number | undefined, mayDrop: (one: T) => boolean = () => true) => {
-      const goes = (one: T) =>
-        mayDrop(one) && spent(one) && sets.alone(one) && !taken.inUse(one, application);
-      const spare = tabs.length > MOST_KEPT ? tabs.filter(goes) : [];
+      const goes = (one: T) => mayDrop(one) && spent(one) && sets.alone(one);
+      const spare = full(application) ? idle(application).filter(goes) : [];
       const old = spares([...spare.filter((one) => one !== taken.latest()), ...spare]);
       if (old !== undefined) drop(old);
       const made = sets.open(sets.profileOf(application));
@@ -253,7 +259,7 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
 /** Chooses the tabs of an application's turn: its own, or free ones, until it needs new ones. */
 function choice<T extends Tabs>(
   sets: TabSets<T>,
-  { tabs, taken, holdsForm, free, spares }: ReturnType<typeof shelf<T>>,
+  { tabs, taken, holdsForm, free, full, spares }: ReturnType<typeof shelf<T>>,
   { fits, of }: ReturnType<typeof tabsOf<T>>,
 ) {
   const mayHave = (one: T, application: number) => free(one) && !taken.inUse(one, application);
@@ -277,11 +283,12 @@ function choice<T extends Tabs>(
   };
   const next = (application: number) => {
     const own = ownOf(application);
-    if (own !== undefined) return own;
+    // Two turns never share a tab, so a form of its own there waits for the other one's end.
+    if (own !== undefined && taken.takenFrom(application, own) === undefined) return own;
     const before = [taken.by(application), taken.latest()].flatMap((one) => one ?? []);
     const one = fitting([...before, ...tabs], application);
     // There is room for one more set, so what Undo can bring back stays.
-    return one !== undefined && sets.undoing(one) && tabs.length <= MOST_KEPT ? undefined : one;
+    return one !== undefined && sets.undoing(one) && !full(application) ? undefined : one;
   };
   /** The set `application` has already, which the page the person opens is bound to now. */
   const personsOwn = (application: number) => {
@@ -306,7 +313,7 @@ export function keptTabs<T extends Tabs>(
   whose: Whose<T>,
 ): KeptTabs<T> {
   const shelved = shelf(sets, needs, opened);
-  const { tabs, taken, free, spent, heldBeside, add, leave } = shelved;
+  const { tabs, taken, free, spent, idle, full, heldBeside, add, leave } = shelved;
   const found = tabsOf(tabs, whose, sets.profileOf);
   const { fits, of, onShow, given } = found;
   const { fitting, next, personsOwn } = choice(sets, shelved, found);
@@ -322,7 +329,7 @@ export function keptTabs<T extends Tabs>(
     const others = (one: T) => one !== latest;
     // Tabs of another application would show nothing where there is none yet to bind them to.
     const spare =
-      tabs.length <= MOST_KEPT || application === undefined
+      !full(application) || application === undefined
         ? undefined
         : fitting(tabs.filter(others), application);
     const made = spare ?? add(application, others);
@@ -340,11 +347,11 @@ export function keptTabs<T extends Tabs>(
     turnsTabs: taken.turnsTabs,
     turnIn: taken.turnIn,
     turnOver: taken.over,
-    // A turn at work gives way to one the person starts, so tabs it alone needs count as room.
     room: (application) =>
-      tabs.length <= MOST_KEPT ||
-      of(application) !== undefined ||
-      tabs.some((one) => (free(one) && fits(one, application)) || spent(one)),
+      !full(application) ||
+      idle(application).some(
+        (one) => one === of(application) || (free(one) && fits(one, application)) || spent(one),
+      ),
     waiting: (running) => heldBeside(running).length,
     holders: (running) => [...new Set(heldBeside(running).flatMap((one) => ownerOf(one) ?? []))],
     // One more than the app keeps is better than a form lost, for the person's page as here.

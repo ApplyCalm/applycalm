@@ -125,6 +125,59 @@ void test("a form an application holds keeps its tabs its own, whoever's turn st
   }
 });
 
+void test("a turn gets other tabs than those another one starts in, though its form waits there", () => {
+  const { tabs, working, forms, turn, end } = browser(11_600);
+  try {
+    turn(1);
+    working.add(2);
+    assert.equal(tabs.take(2).page.id, 11_600);
+    forms.add(11_600);
+    // Its own turn starts too before the second one's tools open the tab.
+    working.add(1);
+    assert.equal(turn(1), 11_601);
+    assert.deepEqual([tabs.turnIn(11_600), tabs.turnIn(11_601)], [2, 1]);
+  } finally {
+    end();
+  }
+});
+
+void test("the tabs of the turns at work come on top of those that wait for the person", () => {
+  const { tabs, waiting, working, profiles, closed, turn, end } = browser(11_700);
+  try {
+    for (const id of [1, 2]) {
+      working.add(id);
+      turn(id);
+    }
+    const waits = Array.from({ length: MOST_KEPT }, (_, at) => at + 11);
+    for (const id of waits) {
+      assert.equal(tabs.room(id), true);
+      waiting.add(id);
+      turn(id);
+    }
+    assert.equal(tabs.room(3), true, "one more than the most may start, as with one at work");
+    waiting.add(3);
+    turn(3);
+    // Those at work have pages no form waits in, yet nobody else gets them.
+    assert.equal(tabs.room(4), false);
+    assert.equal(tabs.waiting([1, 2]), MOST_KEPT + 1);
+    // One of another profile gets a set of its own, and none at work closes for it.
+    profiles.set(4, "2");
+    waiting.add(4);
+    turn(4);
+    assert.deepEqual(closed, []);
+    // A turn that took the tabs an application had leaves that one with none.
+    waiting.delete(1);
+    working.delete(1);
+    tabs.turnOver(1);
+    assert.equal(tabs.room(5), true);
+    working.add(5);
+    assert.equal(tabs.take(5).page.id, 11_700);
+    assert.equal(tabs.room(1), false);
+  } finally {
+    end();
+  }
+});
+
 void test("an application whose profile changed gets no tabs its turn had in the old one", () => {
   const { tabs, working, profiles, turn, end } = browser(11_500);
   try {

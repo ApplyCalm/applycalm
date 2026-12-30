@@ -25,7 +25,7 @@ import {
   send,
   shownId,
   siteCard,
-  startNow,
+  stopFirst,
   toldTasks,
   untilKind,
 } from "./job-steps.ts";
@@ -261,7 +261,7 @@ for (const action of ["Space", "double click", "refusal"]) {
         assert.ok(otherJob.working && otherJob.personsTab);
       }
       await back.click();
-      if (action === "refusal") await startNow(page, say);
+      if (action === "refusal") await stopFirst(page);
       await shown(take, { timeout: STEP_MS });
       const driver = await page.evaluate(() => window.applycalm.getBrowserActivity());
       assert.ok(typeof driver === "object" && driver.application === pressed);
@@ -276,42 +276,44 @@ for (const action of ["Space", "double click", "refusal"]) {
   });
 }
 
-for (const action of ["en", "retry", "driving"] as const) {
-  void test(`Take control while the other job stops (${action})`, LIMIT, async () => {
+for (const action of ["once", "twice"] as const) {
+  void test(`Take control while the job's own earlier turn stops (${action})`, LIMIT, async () => {
     const say = messagesOf("en");
-    const folder = freshFolder("hand-back-" + action);
+    const folder = freshFolder("own-stop-" + action);
     const stopAsked = join(folder, "asked");
     const stopsWhen = join(folder, "release");
-    const calls = action === "driving" ? fill.calls : [...fill.calls, click("Submit application")];
-    const next = turnsIn("en", second, [{ calls, waits: true, stopAsked, stopsWhen }, fill]);
-    const turns = [...turnsIn("en", form, [paused]), ...next.slice(1)];
-    const app = await appWith("hand-back-" + action + "-app", "en", turns);
+    const slow = { ...fill, stopAsked, stopsWhen };
+    const app = await appWith(
+      "own-stop-" + action + "-app",
+      "en",
+      turnsIn("en", form, [slow, fill]),
+    );
     const { page } = app;
     const bar = browserBar(page);
     const take = bar.getByRole("button", { name: say("browser.takeControl") });
     const back = bar.getByRole("button", { name: say("browser.handBack") });
     try {
-      const { first, active } = await reopenPaused(page, say);
+      await toFill(page, say, form);
+      const id = shownId(page);
       const tasks = toldTasks(app.userData);
-      const retry = action === "retry" || action === "driving";
-      await shown(back, { timeout: STEP_MS });
-      if (retry) await page.evaluate((id) => window.applycalm.tryJobAgain(id), first);
-      else await back.click();
-      await startNow(page, say);
+      // The stop answers only once its turn is over, which the test lets it be below.
+      await page.evaluate((job) => void window.applycalm.stopJob(job), id);
       const deadline = Date.now() + STEP_MS;
       while (!existsSync(stopAsked)) {
-        assert.ok(Date.now() < deadline, "Hand back never stopped the earlier turn");
+        assert.ok(Date.now() < deadline, "Stop never reached the earlier turn");
         await setImmediate();
       }
-      if (action === "retry")
-        await page.evaluate(async (id) => {
-          await window.applycalm.tryJobAgain(id);
-          await window.applycalm.handBack(id);
-        }, first);
+      // Each call answers only once its turn is over, which waits for the earlier one here.
+      await page.evaluate(
+        ({ job, times }) => {
+          for (let at = 0; at < times; at += 1) void window.applycalm.tryJobAgain(job);
+        },
+        { job: id, times: action === "twice" ? 2 : 1 },
+      );
+      await shown(take, { timeout: STEP_MS });
       const activity = await page.evaluate(() => window.applycalm.getBrowserActivity());
-      assert.ok(typeof activity === "object" && activity.application === first);
-      await shown(take);
-      if (!retry) await attachmentShot(page, join(shots, "en-starting.png"));
+      assert.ok(typeof activity === "object" && activity.application === id);
+      if (action === "once") await attachmentShot(page, join(shots, "en-starting.png"));
       await take.click();
       assert.equal(await page.evaluate(() => window.applycalm.getBrowserActivity()), "person");
       await shown(bar.getByText(say("browser.personDriving")));
@@ -319,10 +321,6 @@ for (const action of ["en", "retry", "driving"] as const) {
       await shown(back, { timeout: STEP_MS });
       await untilEnded(page, "ended: tookControl");
       assert.deepEqual(toldTasks(app.userData), tasks);
-      // The other job's form stayed in a tab of its own, which its page shows again.
-      await openJob(page, say, active);
-      await shown(back, { timeout: STEP_MS });
-      assert.equal(await page.evaluate((id) => window.applycalm.reviewForm(id), active), true);
       assert.equal(
         forms.requests.some((request) => request.submit),
         false,
@@ -349,7 +347,8 @@ void test(
         return window.applycalm.getLine();
       }, first);
       assert.deepEqual(line.running, [active]);
-      assert.deepEqual(line.entries, [{ application: first, why: "turn", room: true }]);
+      const waits = { application: first, why: "site", beside: active, room: true, first: true };
+      assert.deepEqual(line.entries, [waits]);
       const activity = await page.evaluate((id) => window.applycalm.getJobActivity(id), active);
       assert.equal(activity.drives, true);
     } finally {

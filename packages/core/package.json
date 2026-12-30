@@ -108,6 +108,7 @@
     "./followed-looks": "./src/followed-looks.ts",
     "./paired-devices": "./src/paired-devices.ts",
     "./waiting-line": "./src/waiting-line.ts",
+    "./work-pages": "./src/work-pages.ts",
     "./settle": "./src/settle.ts",
     "./follow-ups": "./src/follow-ups.ts",
     "./calendar-day": "./src/calendar-day.ts",

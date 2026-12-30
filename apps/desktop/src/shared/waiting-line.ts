@@ -10,18 +10,24 @@ const LineRestSchema = Schema.Struct({
   at: Schema.String,
   /** Whether the agent said that it resets then. Otherwise the line only tries it again. */
   told: Schema.Boolean,
+  /** Another application on the account tries it now, and this one waits for how that ends. */
+  trying: Schema.optionalKey(Schema.Literal(true)),
 });
 export type LineRest = typeof LineRestSchema.Type;
 
 const LineEntrySchema = Schema.Struct({
   application: ApplicationIdSchema,
   /**
-   * What it waits for: the one before it, room for one more page while filled forms wait for the
-   * person, or the person's word, as after a restart.
+   * What it waits for: a place among those at work, the one at work on its website, room for one
+   * more page while filled forms wait for the person, or the person's word, as after a restart.
    */
-  why: Schema.Literals(["turn", "forms", "restart"]),
-  /** Whether there is room for its page, so the person can start it now. */
+  why: Schema.Literals(["turn", "site", "forms", "restart"]),
+  /** The application at work on its website, which it waits for. */
+  beside: Schema.optionalKey(ApplicationIdSchema),
+  /** Whether there is room for its page, so the person can start it. */
   room: Schema.Boolean,
+  /** Every place is taken or another agent is on its website, so Start now only puts it first. */
+  first: Schema.optionalKey(Schema.Literal(true)),
   /** The AI account that is to work on it is at its usage limit, so it starts after the reset. */
   rests: Schema.optionalKey(LineRestSchema),
 });
@@ -39,6 +45,14 @@ const WaitingLineSchema = Schema.Struct({
 });
 export type WaitingLine = typeof WaitingLineSchema.Type;
 export const parseWaitingLine = Schema.decodeUnknownSync(WaitingLineSchema);
+
+/**
+ * What Start now did: started it, put it first in the line while every place is taken or another
+ * agent is on its website, or nothing, as its page has no room.
+ */
+const LineStartSchema = Schema.Literals(["started", "first", "noRoom"]);
+export type LineStart = typeof LineStartSchema.Type;
+export const parseLineStart = Schema.decodeUnknownSync(LineStartSchema);
 
 /** A move to right before the entry `before`, or to the end when it is null. */
 export const LineMoveSchema = Schema.Struct({
@@ -58,13 +72,13 @@ export const LINE_CHANNELS = {
 
 /** What the page does with the line, beside the other calls of the bridge. */
 export interface LineBridge {
-  /** The applications that wait for the one at work, the next to start first. */
+  /** The applications at work and those that wait for a place, the next to start first. */
   readonly getLine: () => Promise<WaitingLine>;
   readonly moveInLine: (move: LineMove) => Promise<void>;
   /** Takes an application out of the line. Its turn stays due. */
   readonly leaveLine: (application: string) => Promise<void>;
-  /** Starts it now, which stops the one at work. False means there is no room for its page. */
-  readonly startWaiting: (application: string) => Promise<boolean>;
+  /** Starts it now, or puts it first in the line where it has to wait still. It stops nobody. */
+  readonly startWaiting: (application: string) => Promise<LineStart>;
   /** Goes on with those that waited as the app closed. Until then none of them starts. */
   readonly goOnWithLine: () => Promise<void>;
 }

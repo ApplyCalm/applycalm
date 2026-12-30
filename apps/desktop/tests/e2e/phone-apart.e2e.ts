@@ -109,7 +109,7 @@ void test(
       assert.equal(await theirs.evaluate(() => innerWidth), wide);
       await goesOn(page, working);
       await handsBack(hand, tab, application);
-      const waits = [[application, "turn"]];
+      const waits = [[application, "site"]];
       const inLine = async () =>
         (await lineOf(page)).entries.map((one) => [one.application, one.why]);
       assert.deepEqual(await inLine(), waits);

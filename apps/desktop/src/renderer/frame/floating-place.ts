@@ -78,13 +78,25 @@ export function stepOf(key: string): readonly [number, number] | undefined {
   return steps[key];
 }
 
+/** Whose view shows, and those whose view the person closed. */
+export interface Floats {
+  readonly shown: string | undefined;
+  readonly closed: readonly string[];
+}
+
 /**
- * The application whose view the person `closed`, for as long as it stays closed: until they open
- * it in the Workspace, or until the agent works in another one. Between two turns it works in none.
+ * The view as the agent works in `driving`. It keeps to one application for as long as the agent
+ * works in it. A closed one stays closed until the person opens it in the Workspace, or until the
+ * agent works only in others. Between two turns it works in none.
  */
-export const staysClosed = (
-  closed: string | undefined,
-  working: string | undefined,
+export function floats(
+  driving: readonly string[],
+  { shown, closed }: Floats,
   open: string | undefined,
-): string | undefined =>
-  open === closed || (working !== undefined && working !== closed) ? undefined : closed;
+): Floats {
+  const kept = closed.filter((id) => id !== open);
+  const others = driving.length > 0 && !driving.some((id) => kept.includes(id));
+  const stay = others ? [] : kept;
+  const may = driving.filter((id) => !stay.includes(id));
+  return { shown: may.find((id) => id === shown) ?? may[0], closed: stay };
+}

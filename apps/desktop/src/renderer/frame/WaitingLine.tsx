@@ -97,7 +97,7 @@ interface RowProps {
 function RowButtons({ row, steps }: Pick<RowProps, "row" | "steps">) {
   const { t } = useTranslation();
   const words = useLineWords();
-  const { role, room, id } = row;
+  const { role, id, starts } = row;
   return (
     <span data-line={id} className={`absolute end-2 bottom-1 flex gap-1 ${SHOWN_ON_HOVER}`}>
       <IconButton
@@ -121,12 +121,12 @@ function RowButtons({ row, steps }: Pick<RowProps, "row" | "steps">) {
       <IconButton
         icon={Play}
         size="small"
-        name={t("line.startRole", { role })}
+        name={starts === "next" ? t("line.startRoleNext", { role }) : t("line.startRole", { role })}
         title={words.startHint(row)}
-        aria-disabled={!room}
+        aria-disabled={starts === undefined}
         className={OFF}
         onClick={() => {
-          if (room) void window.applycalm.startWaiting(id);
+          if (starts !== undefined) void window.applycalm.startWaiting(id);
         }}
       />
       <IconButton

@@ -1,7 +1,6 @@
-// A turn its provider check stops takes nothing over (Next 321). One application is worked on at a
-// time (PRD §2), so a turn that starts makes the one at work give way. A turn that can't start,
-// as its account's provider confirmation can't be read or holds no provider, leaves the turn at
-// work going.
+// A turn its provider check stops takes nothing over (Next 321). One that can't start beside the
+// application at work, as its account's provider confirmation can't be read or holds no provider,
+// leaves the turn at work going.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts provider-first
 import assert from "node:assert/strict";
 import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -19,15 +18,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import {
-  breakProvider,
-  endings,
-  firstTurnCalls,
-  jobRow,
-  send,
-  shownId,
-  startNow,
-} from "./job-steps.ts";
+import { breakProvider, endings, firstTurnCalls, jobRow, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -38,7 +29,9 @@ after(async () => {
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = forms.pageUrl("employer");
-const OTHER = forms.pageUrl("greenhouse");
+// On a website of its own, so its turn starts beside the one at work.
+const OTHER_SITE = "jobs.kestrel.example";
+const OTHER = forms.pageUrl("greenhouse").replace("127.0.0.1", OTHER_SITE);
 // The turn opens its job, then works until something stops it.
 const WAITS = { calls: firstTurnCalls(LINK).slice(0, 1), waits: true };
 
@@ -74,7 +67,11 @@ for (const [what, broken] of BREAKS) {
     async () => {
       const userData = freshFolder(`provider-first-${what.replaceAll(" ", "-")}`);
       writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [WAITS] })}\n`);
-      const app = await startApp(userData, { language: "en", appearance: "light" });
+      const app = await startApp(
+        userData,
+        { language: "en", appearance: "light" },
+        { siteHere: OTHER_SITE },
+      );
       const say = messagesOf("en");
       try {
         const { page } = app;
@@ -85,7 +82,6 @@ for (const [what, broken] of BREAKS) {
         await page.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
         await shownWhen(page, () => location.hash.endsWith("workspace/new"));
         await send(page, say, OTHER);
-        await startNow(page, say);
         await shown(page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
         mend();
         await jobRow(page, first).click();

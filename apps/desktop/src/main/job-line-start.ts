@@ -7,7 +7,8 @@ import { noting } from "./job-going.ts";
 import { currentWhile, pageUsed } from "./fill-control.ts";
 import { noteRefused, stopPrevious } from "./job-handover.ts";
 import { type HandsBack, handedBackTurns } from "./hand-back.ts";
-import { type JobLine, jobLine, type LineOptions } from "./job-line.ts";
+import { type JobLine, jobLine } from "./job-line.ts";
+import type { LineOptions } from "./line-entries.ts";
 import { type AnyScope, nextTurnsOf } from "./job-run.ts";
 import { firstTurnWith } from "./job-start.ts";
 import type { Runs } from "./job-tools.ts";
@@ -21,13 +22,15 @@ import { askedInLine } from "./phone-line.ts";
 export interface LineAsks {
   /** Which applications in the line wait for a usage limit. Without it none does. */
   readonly lineRests?: LineRests;
+  /** How many applications may be at work at once, as Settings says. One without it. */
+  readonly places?: () => number;
   /** Hears that the person pressed in a page of `application`, or sent its form. */
   readonly pageUsed?: (application: number) => void;
 }
 
 /** What the runs do with the line, beside starting its turns. */
 export interface Lined {
-  /** The applications that wait for the one the agent works on. None with one tab for all. */
+  /** The applications that wait for a place among those at work. None with one tab for all. */
   readonly line?: JobLine | undefined;
   /** The person pressed in a page of `application`, moved it from the browser bar or sent its form. */
   readonly used: (application: number, sent?: "sent") => void;
@@ -55,8 +58,8 @@ function pickedTurns(next: NextTurns): NextTurns {
 }
 
 /**
- * Starts the turns of `application`, whose page the person gave back before. The other turn loses
- * its tab at once and may end slowly, so Take control works meanwhile, as in job-handover.ts.
+ * Starts the turns of `application`, whose page the person gave back before. Its turn before can end
+ * slowly, so Take control works meanwhile, as in job-handover.ts.
  */
 async function afterHandBack(...given: Parameters<typeof handedBackTurns>): Promise<void> {
   const [runs, application] = given;
@@ -108,12 +111,13 @@ function entryStarts(
  */
 export function linedTurns(runs: Runs, starting: OneAtATime) {
   const { options, quitting } = runs;
-  const { workspace, kept, lineRests: rests, changed, takeFailed: failed } = options;
+  const { workspace, kept, lineRests: rests, places, changed, takeFailed: failed } = options;
   const line: JobLine | undefined =
     kept &&
     jobLine({
       workspace,
       kept,
+      places,
       rests,
       changed,
       failed,

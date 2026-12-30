@@ -14,6 +14,7 @@ void test("with nothing chosen, the app looks and asks as it did before the choi
     announcements: "status",
     askBeforeArchive: true,
     askBeforeForget: true,
+    agentsAtOnce: 2,
     stepMode: "fill",
     looksAtOthers: false,
     recordTab: false,

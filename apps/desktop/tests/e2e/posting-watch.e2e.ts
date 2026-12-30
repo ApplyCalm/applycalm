@@ -313,7 +313,7 @@ void test(
       const shownCard = { domain: new URL(FORM).hostname, asked: await askedAt(page) };
       const no = { application: settled, ...shownCard, confirmed: false };
       await page.evaluate((answer) => window.applycalm.answerSite(answer), no);
-      // One application is worked on at a time. A look again the answer started would work until it
+      // Both are on one website. A look again the answer started would work until it
       // is stopped, and another application's turn would wait for it and never begin.
       const other = await page.evaluate(
         (link) => window.applycalm.startJob(link, { provider: "codex", model: null }),

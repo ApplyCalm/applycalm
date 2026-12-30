@@ -68,27 +68,32 @@ void test(
         });
       const [birch, cedar, dune = ""] = waiting;
       const last = (await rows(waiting)).at(-1);
-      assert.deepEqual([last?.stops, last?.down], [{ name: JOB.company }, undefined]);
+      assert.deepEqual([last?.starts, last?.down], ["next", undefined]);
       const input = { application: dune, before: last?.up?.before ?? null };
       await presses.press({ name: "moveInLine", input });
       const [, moved] = await rows([birch, dune, cedar]);
-      assert.deepEqual(moved?.says, { kind: "place", place: 2, total: 3 });
+      assert.deepEqual(moved?.says, { kind: "waitsForSite", name: JOB.company });
       await presses.press({
         name: "stopJob",
         input: { application: birch ?? "", inLine: true },
       });
       await rows([dune, cedar]);
-      // Start now stops the one at work, and the rest of the line stays as it is.
-      await presses.press({ name: "startWaiting", input: dune });
+      // Start next puts it first in the line and stops nobody.
+      const atWorkNow = await page.evaluate(async () => (await window.applycalm.getLine()).running);
+      await presses.press({ name: "startWaiting", input: cedar ?? "" });
       assert.equal(presses.shown().told, undefined);
+      await rows([cedar, dune]);
+      const { running: still } = await page.evaluate(() => window.applycalm.getLine());
+      assert.deepEqual(still, atWorkNow);
+      await page.evaluate((id) => window.applycalm.stopJob(id), still[0] ?? "");
       await until("the phone to show it at work", () => {
         const view = mine.link.view();
         const running = view.state === "paired" ? view.line?.running : undefined;
-        return running?.application === dune ? true : undefined;
+        return running?.application === cedar ? true : undefined;
       });
-      await rows([cedar]);
+      await rows([dune]);
       const line = await page.evaluate(() => window.applycalm.getLine());
-      assert.deepEqual([line.running, line.entries.length], [[dune], 1]);
+      assert.deepEqual([line.running, line.entries.length], [[cedar], 1]);
     } finally {
       mine.link.back();
       await app.close();

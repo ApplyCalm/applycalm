@@ -12,7 +12,6 @@ export interface SaveTabJobServices {
   readonly currentTab: () => TabState | null;
   /** The application whose page that tab shows, or none on New application. */
   readonly openJob: () => number | undefined;
-  readonly busy: () => boolean;
   readonly start: (sent: string, as: StartsAs) => Promise<StartResult>;
   readonly changed: (application: number) => void;
 }
@@ -30,13 +29,12 @@ function pageToSave(
   return { url, title: trimmed === "" ? null : trimmed };
 }
 
-/** Saves the page shown in the browser toolbar, as a job whose run starts now, in `search` if any. */
+/** Saves the page shown in the browser toolbar, as a job whose run starts or joins the line. */
 export async function saveTabJob(
   services: SaveTabJobServices,
   search: number | null = null,
   chosen?: StartsAs["chosen"],
 ): Promise<SaveTabJobResult> {
-  if (services.busy()) return { kind: "none" };
   const page = pageToSave(services.currentTab());
   const from = services.openJob();
   if (page === undefined) return { kind: "none" };

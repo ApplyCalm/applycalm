@@ -47,12 +47,13 @@ void test("Start now on a phone opens no form while another copy was sent", LIMI
     const app = await started(desk, t.signal);
     const held = await heldInLine(desk, app);
     const before = await app.count(held);
+    app.places.now = 2;
     assert.equal(
       await app.line.startNow(
         held,
         phoneAsker(() => true, phone),
       ),
-      true,
+      "started",
     );
     await isHeld(desk, app, held, before);
     // It took nothing from the application at work.

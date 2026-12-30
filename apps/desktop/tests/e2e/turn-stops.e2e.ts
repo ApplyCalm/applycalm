@@ -1,14 +1,12 @@
-// A turn that a newer one stops, in the real app (gap review of 2026-12-13, finding 23): one
-// application is worked on at a time, so a turn the person starts now on another application stops
-// the one at work, and that turn's feed says so. Two messages sent at once to one application
-// start one turn, and the second stops nothing (council on #212). A turn reads the messages once
-// it is at work, so one kept while it waited to start is in it (council on #215).
+// A turn that a newer one stops, in the real app (gap review of 2026-12-13, finding 23). Two
+// messages sent at once to one application start one turn, and the second stops nothing (council on
+// #212). A turn reads the messages once it is at work, so one kept while it waited to start is in
+// it (council on #215).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -29,7 +27,6 @@ import {
   send,
   stopNote,
   shownId,
-  startNow,
   toldData,
   toldTasks,
 } from "./job-steps.ts";
@@ -40,18 +37,6 @@ const forms = await startFormServer();
 after(async () => {
   await forms.close();
 });
-
-// The pictures, kept in apps/desktop/dist/e2e/turn-stops for the owner.
-const shots = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "dist",
-  "e2e",
-  "turn-stops",
-);
-rmSync(shots, { recursive: true, force: true });
-mkdirSync(shots, { recursive: true });
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = forms.pageUrl("employer");
@@ -96,38 +81,6 @@ async function sendOther(page: Page, say: Say, first: string): Promise<void> {
     { first },
   );
 }
-
-void test(
-  `in ar, a turn the person's start on another application stopped says so, and Try again goes on`,
-  LIMIT,
-  async () => {
-    const userData = freshFolder(`turn-stops-other-ar`);
-    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [WAITS] })}\n`);
-    const app = await startApp(userData, { language: "ar", appearance: "dark" });
-    const say = messagesOf("ar");
-    try {
-      const { page } = app;
-      await send(page, say, LINK);
-      await shown(stopOf(page, say), { timeout: STEP_MS });
-      const first = shownId(page);
-      await sendOther(page, say, first);
-      await startNow(page, say);
-      await shown(stopOf(page, say), { timeout: STEP_MS });
-      await jobRow(page, first).click();
-      const line = page.getByText(say("run.ended.otherApplication"));
-      await shown(line, { timeout: STEP_MS });
-      assert.deepEqual(await endings(page), ["ended: otherApplication"]);
-      await page.screenshot({ path: join(shots, `ar-dark.png`) });
-      await page.getByRole("button", { name: say("run.tryAgain") }).click();
-      // The other application's turn works now, so this one waits for it too.
-      await startNow(page, say);
-      await shown(stopOf(page, say), { timeout: STEP_MS });
-      assert.deepEqual(await endings(page), ["ended: otherApplication", "working"]);
-    } finally {
-      await app.close();
-    }
-  },
-);
 
 void test(
   "in en, two messages sent at once start one turn, which neither stops",
@@ -184,7 +137,7 @@ void test(
       await sendOther(page, say, first);
       await shown(stopOf(page, say), { timeout: STEP_MS });
       await sendTo(page, first, TWO[0]);
-      assert.equal(await page.evaluate((id) => window.applycalm.startWaiting(id), first), true);
+      await stopOf(page, say).click();
       await until(() => existsSync(asked), "the stop of the other application's turn");
       // The first message's turn waits for the other one to end, and the second message comes.
       await sendTo(page, first, TWO[1]);

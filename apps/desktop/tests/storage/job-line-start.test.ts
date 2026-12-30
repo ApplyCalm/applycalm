@@ -101,16 +101,18 @@ void test(
 );
 
 void test(
-  "Start now ends the turn at work as another application's turn does",
+  "Start now with every place taken goes first, and the one at work works on",
   LIMIT,
   async (t) => {
-    const { first, answered, line, ...held } = await besideOne(t.signal);
-    assert.equal(await line.startNow(answered), true);
+    const { first, answered, line, jobs, ...held } = await besideOne(t.signal);
+    assert.equal(await line.startNow(answered), "first");
+    assert.equal(jobs.working(first), true);
+    assert.equal(await held.runs(), 0);
+    held.release();
     await held.going;
     await held.began();
     const last = await held.lastEvent(first);
-    assert.equal(last?.kind === "ended" && last.reason, "otherApplication");
-    // The one that gave way joins no line, as the person chose the other before it.
+    assert.notEqual(last?.kind === "ended" && last.reason, "otherApplication");
     assert.deepEqual(await held.inLine(), []);
   },
 );
@@ -185,7 +187,9 @@ void test(
     // Settled as the app reads which agent it uses, after the line picked it.
     const settling: (() => Promise<unknown>)[] = [];
     const settled: Promise<unknown>[] = [];
+    let places = 1;
     const { workspace, answered, line, ...held } = await besideOne(t.signal, {
+      places: () => places,
       agentOf: (pick) => {
         const settle = settling.pop();
         if (settle) settled.push(settle());
@@ -193,7 +197,8 @@ void test(
       },
     });
     settling.push(() => workspace(setSettled(answered, true)));
-    assert.equal(await line.startNow(answered), true);
+    places = 2;
+    assert.equal(await line.startNow(answered), "started");
     await held.until(() => settled.length > 0);
     await Promise.all(settled);
     held.release();

@@ -13,6 +13,7 @@ import { attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { endWords, inHours, limitedCodex, moveReset, SAID, wayOf, whenOf } from "./limit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 import { WAKES } from "./wake-words.ts";
 
 const neverInFront = watchFront();
@@ -50,7 +51,10 @@ async function threeAtLimit(page: Page, say: Say, words: string): Promise<string
   await send(page, say, PASTED);
   await shown(page.getByText(words, { exact: true }), { timeout: STEP_MS });
   await shown(line(page).locator("[data-part=line-rests]"), { timeout: STEP_MS });
-  assert.equal((await inLine(page)).length, 2);
+  // The links join one after another, and the last one may still be on its way.
+  await until("both others in the line", async () =>
+    (await inLine(page)).length === 2 ? true : undefined,
+  );
   return shownId(page);
 }
 
@@ -77,8 +81,8 @@ void test("the line rests until the reset and goes on by itself (en-light)", LIM
     assert.deepEqual(await reasons.allInnerTexts(), [rests, rests]);
     await attachmentShot(page, join(shots, "rests-en-light.png"));
     // With the first one put aside nothing waits for the person, and Your turn says what the line does.
-    const until = say("limits.snooze", { until: whenOf(reset, "en").until });
-    await wayOf(page, until).click();
+    const aside = say("limits.snooze", { until: whenOf(reset, "en").until });
+    await wayOf(page, aside).click();
     await page.evaluate(() => {
       location.hash = "#applications/turn";
     });

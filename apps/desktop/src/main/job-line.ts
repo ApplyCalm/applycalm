@@ -1,85 +1,23 @@
-// The line of applications that wait for the one the agent works on (T3_FEATURES §2). The next one
-// starts once every turn of the running one is over: handed over, asked, done, failed or stopped.
+// The line of applications that wait for a place among those the agent works on (T3_FEATURES §2). The
+// next one starts once every turn of one at work is over: handed over, asked, done, failed or stopped.
 // The agent starts none that waited since before a restart until the person asks.
-import { dueTurn } from "@applycalm/core/fit";
-import { leaveLine } from "@applycalm/core/leave-line";
-import { changeStatus } from "@applycalm/core/runs";
-import {
-  askedNow,
-  joinLine,
-  type Joins,
-  moveInLine,
-  type Waiting,
-  waitingLine,
-} from "@applycalm/core/waiting-line";
-import type { WaitingLine } from "../shared/waiting-line.ts";
+import { moveInLine, type Waiting } from "@applycalm/core/waiting-line";
+import { sameLimit } from "../shared/limits.ts";
+import type { LineStart } from "../shared/waiting-line.ts";
 import { type Asker, checkStill, Refused, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
-import type { KeptPages } from "./kept-tabs.ts";
-import { oneAtATime } from "./one-at-a-time.ts";
-import type { LineRests } from "./line-rests.ts";
+import type { LineCalls } from "./line-calls.ts";
+import { type Entries, keepsPress, lineEntries, type LineOptions } from "./line-entries.ts";
 import { lineShown, restsIn, startsItself } from "./line-shown.ts";
-import type { Recipient } from "./run-agent.ts";
-import type { Workspace } from "./workspace.ts";
-
-export interface LineOptions {
-  readonly workspace: Workspace;
-  readonly kept: Pick<KeptPages, "room" | "waiting" | "holders">;
-  /** Which entries wait for a usage limit. Without it none does. */
-  readonly rests?: LineRests | undefined;
-  /** Tells the page to read the line again. */
-  readonly changed: (application: number) => void;
-  readonly failed: (error: unknown) => void;
-  /** Whether the app quits, and the applications the person deleted. */
-  readonly quitting: { readonly now: boolean; readonly deleted: ReadonlySet<number> };
-  /** The latest run of an application that began since the app started. */
-  readonly latestRun: (application: number) => unknown;
-  /**
-   * Runs the turns an entry is due. One still at work gives way to it. `unused` tells whether the
-   * person left alone, since it began, the page such a turn takes.
-   */
-  readonly start: (one: Waiting, asks: Asks, unused: () => boolean) => Promise<void>;
-  /** Leaves Try again on the computer for a phone that may start no turn of an application any more. */
-  readonly refused: (application: number) => Promise<void>;
-}
-
-/**
- * What the person does with the line, each a plain call for the page or for a phone. A phone's
- * fails when the person removed it by the time its step comes.
- */
-export interface LineCalls {
-  readonly view: () => Promise<WaitingLine>;
-  /** Moves an entry to right before `before`, or to the end when it is null. */
-  readonly move: (application: number, before: number | null, asker?: Asker) => Promise<void>;
-  /** Takes an entry out, if whoever asks may `still` do so by then. Its turn stays due. */
-  readonly remove: (application: number, still?: () => boolean) => Promise<void>;
-  /** Starts an entry ahead of the others, and answers whether a tab was free for it. */
-  readonly startNow: (application: number, asker?: Asker) => Promise<boolean>;
-  /** Goes on with the entries that waited as the app closed. */
-  readonly goOn: (asker?: Asker) => Promise<void>;
-}
-
-/**
- * `line`, whose failed presses go to `failed`, as the page's other buttons report theirs. A phone
- * hears of its own as well.
- */
-export const reported = (line: LineCalls, failed: (error: unknown) => void): LineCalls => ({
-  view: line.view,
-  move: (application, before, asker = THE_PAGE) =>
-    line.move(application, before, asker).catch(asker.failed(failed)),
-  remove: (...one) => line.remove(...one).catch(failed),
-  startNow: (application, asker = THE_PAGE) =>
-    line.startNow(application, asker).catch((error: unknown) => {
-      asker.failed(failed)(error);
-      return false;
-    }),
-  goOn: (asker = THE_PAGE) => line.goOn(asker).catch(asker.failed(failed)),
-});
+import { oneAtATime } from "./one-at-a-time.ts";
 
 export interface JobLine extends LineCalls {
   readonly up: LineUp;
-  /** Whether a request of `application` has to wait now. */
-  readonly full: (application: number) => boolean;
+  /**
+   * Whether a Hand back of `application` has to wait now, whose page is on `site`: every place is
+   * taken, its page has no room or another agent is on that website.
+   */
+  readonly full: (application: number, site?: string) => boolean;
   /** Whether a turn of `application` is under way, also while it only starts or ends. */
   readonly atWork: (application: number) => boolean;
   /** Takes out what `phone` asked for, once the person removed it, and leaves Try again. */
@@ -94,10 +32,18 @@ export interface JobLine extends LineCalls {
    */
   readonly used: (application: number, sent?: "sent") => Promise<void>;
   /**
-   * Counts `application` as at work until the call this gives back, so none of the line starts.
-   * It counts from here, whatever the workspace still saves.
+   * Counts `application` as at work until the call this gives back, on `site` if it is on one, so
+   * no other takes its place. It counts from here, whatever the workspace still saves.
    */
-  readonly holds: (application: number) => () => void;
+  readonly holds: (application: number, site?: string) => () => void;
+  /**
+   * Goes on with those of `applications` the app closed on, each only if it `stands` still. Whatever
+   * is asked for from this call on comes after them.
+   */
+  readonly goOnWith: (
+    applications: readonly number[],
+    stands: (application: number) => Promise<boolean>,
+  ) => Promise<void>;
   /** Whether the person used no page of `application` since this was asked. */
   readonly unusedSince: (application: number) => () => boolean;
   /** A page may have come free, so the next entry may start. */
@@ -105,226 +51,40 @@ export interface JobLine extends LineCalls {
   readonly forget: (application: number) => void;
 }
 
-/** The person's presses in the pages of each application: a mark that each of them changes. */
-function pageUses() {
-  const marks = new Map<number, symbol>();
-  const add = (application: number) => void marks.set(application, Symbol("use"));
-  return {
-    add,
-    unusedSince: (application: number) => {
-      if (!marks.has(application)) add(application);
-      const before = marks.get(application);
-      return () => marks.get(application) === before;
-    },
-    /** A deleted application has no page any more, so none of them was left alone. */
-    delete: (application: number) => void marks.delete(application),
-  };
-}
-
-/** What this start of the app knows of the applications at work and in the line. */
-const lineKnown = () => ({
-  // How many chains of turns of each application are not over yet.
-  chains: new Map<number, number>(),
-  // What each entry asked for since the app started. An entry of an earlier run of the app has none.
-  asked: new Map<number, Asks>(),
-  // Those that left the line with no turn, so nothing else says their turn is still due.
-  left: new Set<number>(),
-  // Those whose start began no run, so nothing else takes them out of the line.
-  unstarted: new Set<number>(),
-  // Those whose turn takes a page the person may be using. Any other opens a page of its own.
-  takesPage: new Map<number, boolean>(),
-  uses: pageUses(),
-  sends: pageUses(),
-});
-
-/** Notes what an application asked for, once its entry is kept, beside what it asked `before`. */
-const wakes =
-  (workspace: Workspace, { asked, left, takesPage }: ReturnType<typeof lineKnown>) =>
-  async (
-    { application, handedBack }: Pick<Waiting, "application" | "handedBack">,
-    asks: Asks,
-    before: "keep" | "drop" = "keep",
-  ) => {
-    const due = await workspace(dueTurn(application));
-    takesPage.set(application, handedBack || due === "fill");
-    asked.set(application, { ...(before === "keep" ? asked.get(application) : {}), ...asks });
-    left.delete(application);
-  };
-
-/** What a search was asked for with, as the line keeps it. */
-const searched = ({ searchModel, searchAccount }: Exclude<Recipient, string>) => ({
-  searchModel,
-  ...(searchAccount === undefined ? {} : { searchAccount }),
-});
-
-/** What the line keeps of a request on an application, given its entry until now. */
-function joinsAs(
-  { front, handedBack, chosen, confirmed, phone, leavesTab, limit }: Asks,
-  before: Waiting | undefined,
-): Joins {
-  const recipient = confirmed?.recipient;
-  const tries = leavesTab === true || before?.phone?.again === true;
-  return {
-    ...(front === undefined ? {} : { front }),
-    ...(handedBack === undefined ? {} : { handedBack }),
-    ...(chosen === undefined ? {} : { chosen }),
-    ...(limit === undefined ? {} : { limit }),
-    ...(typeof recipient === "object" ? searched(recipient) : {}),
-    ...(phone === undefined ? {} : { phone: { id: phone, ...(tries ? { again: true } : {}) } }),
-  };
-}
-
-/** The line as the workspace keeps it, less the entries whose turn is over or never began. */
-function lineKept(
-  { workspace, changed }: LineOptions,
-  { chains, asked, left, unstarted }: ReturnType<typeof lineKnown>,
-) {
-  const drop = async (application: number, noted = true) => {
-    await workspace(leaveLine(application));
-    await workspace(changeStatus(application, "needs_you", ["in_progress"]));
-    asked.delete(application);
-    if (noted) left.add(application);
-    changed(application);
-  };
-  /** The line as kept. An application the person moved, settled or snoozed left it since. */
-  const line = async () => {
-    // What a phone's Continue woke waits for the person's own again, once they removed the phone.
-    for (const [application, { pressed }] of asked)
-      if (pressed?.() === false && asked.delete(application)) changed(application);
-    const [before, over] = [[...asked.keys()], [...unstarted]];
-    const entries = await workspace(waitingLine);
-    const waiting = new Set(entries.map((one) => one.application));
-    for (const application of before)
-      if (!waiting.has(application) && asked.delete(application)) left.add(application);
-    // Dropped here and not as the start failed, since the workspace may have failed it.
-    for (const application of over) {
-      // It starts or was asked for again since, which is not this start's to take out.
-      if (chains.has(application) || !unstarted.has(application)) continue;
-      if (waiting.delete(application)) await drop(application);
-      else left.add(application);
-      unstarted.delete(application);
-    }
-    return entries.filter((one) => waiting.has(one.application));
-  };
-  return { drop, line };
-}
-
 /**
- * Keeps a press of Start now on `one` before its turn starts, with no yes for a reset, as that is for
- * one agent only. A phone's press leaves it whose it was, and one at the computer makes it the
- * person's. False means that it left the line since, and stays out.
+ * Counts the chains of turns of each application, and calls `free` once those of one are over, or
+ * once one goes on at another website than before.
  */
-async function keepsPress(
-  workspace: Workspace,
-  { application, limit, phone }: Waiting,
-  byPhone: boolean,
-): Promise<boolean> {
-  if (limit === undefined && (byPhone || phone === undefined)) return true;
-  return workspace(askedNow(application, byPhone && phone !== undefined ? { phone } : {}));
-}
-
-/** Who is at work and who waits: the line as kept, and what is known of it. */
-function lineEntries(options: LineOptions) {
-  const { workspace, kept, changed } = options;
-  const known = lineKnown();
-  const { chains, asked, takesPage, uses, sends, unstarted } = known;
-  const { drop, line } = lineKept(options, known);
-  const wake = wakes(workspace, known);
-  const entry = async (application: number) =>
-    (await line()).find((one) => one.application === application);
-  const join = async (application: number, asks: Asks) => {
-    unstarted.delete(application);
-    const before = await entry(application);
-    const phones = asks.phone !== undefined;
-    // What the person asked for at the computer stays theirs, whatever a phone asks since.
-    const was = asked.get(application);
-    const theirs = phones && before?.phone === undefined && was && !was.pressed;
-    const yes = before?.limit === undefined ? {} : { limit: before.limit };
-    const given: Asks = theirs ? yes : asks;
-    await workspace(joinLine(application, joinsAs(given, before)));
-    const one = await entry(application);
-    // They ask for it at the computer now, so nothing a phone asked for counts any more.
-    const phoned = before?.phone !== undefined || was?.phone !== undefined;
-    const taken = !phones && phoned;
-    // Whoever asks now asks for the turn itself, whichever phone woke the entry before.
-    const wakesIt: Asks = { ...given, pressed: undefined };
-    if (one !== undefined) await wake(one, wakesIt, taken ? "drop" : "keep");
-    changed(application);
+function lineChains({ count, ends, asked, left, unstarted }: Entries, free: () => void) {
+  const counts = (application: number, site: string | undefined) => {
+    if (count(application, site)) free();
   };
-  /** Keeps a request that still stands. One of a phone that may do nothing more leaves Try again. */
-  const joinStanding = async (application: number, asks: Asks) => {
-    const refused = asks.allowed?.() === false;
-    if (refused && (await entry(application)) === undefined) await options.refused(application);
-    // One the person stopped or moved since joins nothing.
-    else if (!refused && asks.stands?.() !== false) await join(application, asks);
-  };
-  const free = (application: number) => chains.size === 0 && kept.room(application);
-  /** Whether the person left alone, since this was asked, what a turn of `application` takes. */
-  const aloneSince = (application: number) => {
-    const [unused, unsent] = [uses.unusedSince(application), sends.unusedSince(application)];
-    // A turn that opens a page of its own stops only for a form the person sent since.
-    return () => (takesPage.get(application) === true ? unused() : unsent());
-  };
-  return {
-    ...known,
-    line,
-    drop,
-    wake,
-    aloneSince,
-    /** Puts `application` in the line, or answers that its turns may run now. */
-    joins: async (application: number, asks: Asks, alone: () => boolean): Promise<boolean> => {
-      if (asks.atOnce === true) return false;
-      if (free(application)) {
-        const one = asks.phone === undefined ? await entry(application) : undefined;
-        if (one !== undefined) await keepsPress(workspace, one, false);
-        // A Hand back can have taken the line meanwhile, so it is asked again.
-        if (free(application)) return false;
-      }
-      const due = await workspace(dueTurn(application));
-      if (due === "none" || due === "noCv") return false;
-      await joinStanding(application, asks);
-      if (!alone()) await drop(application, false);
-      return true;
-    },
-    entry,
-    /** Whether a turn of `application` may start: no other is at work, and its form has a tab. */
-    free,
-  };
-}
-type Entries = ReturnType<typeof lineEntries>;
-
-/** Counts the chains of turns of each application, and calls `free` once those of one are over. */
-function lineChains({ chains, asked, left, unstarted }: Entries, free: () => void) {
-  const count = (application: number) =>
-    void chains.set(application, (chains.get(application) ?? 0) + 1);
-  const enter = (application: number) => {
+  const enter = (application: number, site: string | undefined) => {
     asked.delete(application);
     left.delete(application);
     unstarted.delete(application);
-    count(application);
+    counts(application, site);
   };
   const leave = (application: number) => {
-    const others = (chains.get(application) ?? 1) - 1;
-    chains.set(application, others);
-    if (others > 0) return;
-    chains.delete(application);
-    free();
+    if (ends(application)) free();
   };
-  return { count, enter, leave };
+  return { counts, enter, leave };
 }
 
-/** Starts the turns of the entries, one chain of turns at a time. */
-function lineTurns(options: LineOptions, entries: Entries) {
-  const { kept, rests, changed, quitting } = options;
-  const { chains, asked, unstarted } = entries;
-  const steps = oneAtATime();
-  const { count, enter, leave } = lineChains(entries, () => void next().catch(options.failed));
-  const begin = (one: Waiting) => {
+/** Starts the turns of an entry the line picked, and tells how they went. */
+function beginsTurns(
+  options: LineOptions,
+  entries: Entries,
+  { enter, leave }: Pick<ReturnType<typeof lineChains>, "enter" | "leave">,
+) {
+  const { changed, quitting } = options;
+  const { asked, unstarted } = entries;
+  return (one: Waiting, site: string | undefined) => {
     const { application } = one;
     const asks = asked.get(application) ?? {};
     const unused = entries.aloneSince(application);
     const before = options.latestRun(application);
-    enter(application);
+    enter(application, site);
     const turns = async () => {
       try {
         await options.start(one, asks, unused);
@@ -341,57 +101,113 @@ function lineTurns(options: LineOptions, entries: Entries) {
     };
     void turns().catch(options.failed);
   };
-  const next = () =>
-    steps.inTurn(async () => {
-      if (quitting.now || chains.size > 0) return;
-      const line = await entries.line();
-      const resting = await restsIn(rests, asked, line);
-      // A Hand back or a delete can have taken the line meanwhile, and its end asks for the next.
-      if (quitting.now || chains.size > 0) return;
-      const one = line.find(
-        ({ application }) =>
-          asked.has(application) && kept.room(application) && !resting.has(application),
-      );
-      if (one !== undefined) return begin(one);
-      rests?.wake(resting.values(), next);
-      if (line[0] !== undefined) changed(line[0].application);
-    });
+}
+
+/** Starts the turns of the entries, one chain of turns in each place. */
+function lineTurns(options: LineOptions, entries: Entries) {
+  const { rests, changed, quitting } = options;
+  const { chains, asked, placeLeft, coming } = entries;
+  const steps = oneAtATime();
+  const comesFree = async () => {
+    coming.count += 1;
+    await next().finally(() => (coming.count -= 1));
+  };
+  const { counts, enter, leave } = lineChains(
+    entries,
+    () => void comesFree().catch(options.failed),
+  );
+  const begin = beginsTurns(options, entries, { enter, leave });
+  /** Fills each free place with the first entry that may start, as a step of `steps`. */
+  const fill = async () => {
+    if (quitting.now || !placeLeft()) return;
+    const line = await entries.line();
+    const { rests: atLimit, tries } = await restsIn(options, entries, line);
+    const resting = new Map(atLimit);
+    const sites = await entries.sitesOf(line.map(({ application }) => application));
+    let began = false;
+    for (const one of line) {
+      const { application } = one;
+      const site = sites.get(application);
+      // A Hand back or a delete can have taken a place meanwhile, and its end asks for the next.
+      if (quitting.now || !placeLeft()) return;
+      if (!asked.has(application) || chains.has(application) || resting.has(application)) continue;
+      if (!entries.free(application, site)) continue;
+      begin(one, site);
+      began = true;
+      const tried = tries.get(application);
+      for (const [other, rest] of tries)
+        if (tried && sameLimit(rest.agent, tried.agent)) resting.set(other, rest);
+    }
+    rests?.wake(resting.values(), next);
+    if (!began && line[0] !== undefined) changed(line[0].application);
+  };
+  const next = () => steps.inTurn(fill);
   const up: LineUp = async (application, asks, turns) => {
     const alone = entries.aloneSince(application);
     const waits = async () => {
-      if (!chains.has(application) && (await entries.joins(application, asks, alone))) return true;
-      enter(application);
+      const site = await entries.siteOf(application);
+      if (await entries.joins(application, site, asks, alone)) return true;
+      enter(application, site);
       return false;
     };
-    if (chains.has(application)) enter(application);
-    else if (await steps.inTurn(waits)) return;
+    if (await steps.inTurn(waits)) return;
     try {
       await turns();
     } finally {
       leave(application);
     }
   };
-  // One that waits keeps its place, as a delete can fail and a Hand back can start nothing.
-  const holds = (application: number) => {
-    count(application);
-    return () => leave(application);
-  };
-  return { steps, begin, next, up, holds };
+  return { steps, begin, fill, next, up, counts, leave };
 }
 type Turns = ReturnType<typeof lineTurns>;
 
-function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next }: Turns) {
-  const { workspace, kept, rests, changed, failed } = options;
+/**
+ * Starts the entry of `application` as Start now does, in the line's own step, or puts it first
+ * where it has to wait still. `alone` says that the person used its page since they pressed.
+ */
+function startsNow({ workspace, kept, changed }: LineOptions, entries: Entries, turns: Turns) {
   const { chains, asked } = entries;
-  const calls: LineCalls = {
+  return async (application: number, asker: Asker, alone?: () => boolean): Promise<LineStart> => {
+    const byPhone = asker.phone !== undefined;
+    checkStill(asker);
+    const one = await entries.entry(application);
+    const site = await entries.siteOf(application);
+    const room = one && !chains.has(application) && kept.room(application);
+    const keeps = room && (await keepsPress(workspace, one, byPhone));
+    // The person used its page since, so it leaves the line and nothing is said of its tab.
+    if (alone?.() === false) return "started";
+    if (!one || !keeps) return "noRoom";
+    const { phone, limit: _yes, ...theirs } = one;
+    const { pressed: _phones, ...asks } = asked.get(application) ?? {};
+    const again = !byPhone && phone?.again === true ? { again: true as const } : {};
+    asked.set(application, { ...asks, ...again, ...(byPhone ? { pressed: asker.still } : {}) });
+    // A phone removed meanwhile starts nothing, and what it pressed waits for the person.
+    checkStill(asker);
+    if (entries.free(application, site)) {
+      turns.begin(byPhone && phone !== undefined ? { ...theirs, phone } : theirs, site);
+      return "started";
+    }
+    const before = (await entries.line()).find((other) => other.application !== application);
+    if (before !== undefined) await workspace(moveInLine(application, before.application));
+    changed(application);
+    return "first";
+  };
+}
+
+function lineCalls(options: LineOptions, entries: Entries, turns: Turns) {
+  const { workspace, rests, changed, failed } = options;
+  const { chains, asked, placeLeft } = entries;
+  const { steps, fill, next } = turns;
+  const starts = startsNow(options, entries, turns);
+  const calls: LineCalls & Pick<JobLine, "goOnWith"> = {
     view: async () => {
       // One step at a time, so no request joins between the read and what it takes out.
       const shown = await steps.inTurn(() => lineShown(options, entries));
+      if (!placeLeft()) return shown;
       // The step that was to start the next can have failed with the workspace.
-      const stands = shown.running.length === 0 && shown.entries.some(startsItself);
-      if (stands) void next().catch(failed);
+      if (shown.entries.some(startsItself)) void next().catch(failed);
       // A pick on a page can have changed what it waits for, and that step sets the timer.
-      else if (shown.running.length === 0)
+      else
         rests?.wake(
           shown.entries.flatMap((one) => one.rests ?? []),
           next,
@@ -413,24 +229,7 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
     startNow: (application, asker = THE_PAGE) => {
       // Only for one that waits, as a phone can ask for an application there is none of.
       const alone = asked.has(application) ? entries.aloneSince(application) : undefined;
-      const byPhone = asker.phone !== undefined;
-      return steps.inTurn(async () => {
-        checkStill(asker);
-        const one = await entries.entry(application);
-        const free = one && !chains.has(application) && kept.room(application);
-        const keeps = free && (await keepsPress(workspace, one, byPhone));
-        // The person used its page since, so it leaves the line and nothing is said of its tab.
-        if (alone?.() === false) return true;
-        if (!one || !keeps) return false;
-        const { phone, limit: _yes, ...theirs } = one;
-        const { pressed: _phones, ...asks } = asked.get(application) ?? {};
-        const again = !byPhone && phone?.again === true ? { again: true as const } : {};
-        asked.set(application, { ...asks, ...again, ...(byPhone ? { pressed: asker.still } : {}) });
-        // A phone removed meanwhile starts nothing, and what it pressed waits for the person.
-        checkStill(asker);
-        begin(byPhone && phone !== undefined ? { ...theirs, phone } : theirs);
-        return true;
-      });
+      return steps.inTurn(() => starts(application, asker, alone));
     },
     goOn: async (asker = THE_PAGE) => {
       const woken: Asks = asker.phone === undefined ? {} : { pressed: asker.still };
@@ -439,12 +238,19 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         for (const one of await entries.line()) {
           if (asked.has(one.application) || chains.has(one.application)) continue;
           await entries.wake(one, woken);
-          // While another turn works none starts yet, and the page says they wait for it.
+          // While every place is taken none starts yet, and the page says they wait for one.
           changed(one.application);
         }
       });
       await next();
     },
+    goOnWith: (applications, stands) =>
+      steps.inTurn(async () => {
+        for (const application of applications)
+          if (!chains.has(application) && (await stands(application)))
+            await entries.join(application, {});
+        await fill();
+      }),
   };
   return calls;
 }
@@ -457,8 +263,12 @@ export function jobLine(options: LineOptions): JobLine {
     ...lineCalls(options, entries, turns),
     up: turns.up,
     next: turns.next,
-    holds: turns.holds,
-    full: (application) => !chains.has(application) && !entries.free(application),
+    // One that waits keeps its place, as a delete can fail and a Hand back can start nothing.
+    holds: (application, site) => {
+      turns.counts(application, site);
+      return () => turns.leave(application);
+    },
+    full: (application, site) => !chains.has(application) && !entries.free(application, site),
     atWork: (application) => chains.has(application),
     leaveOf: (phone) =>
       turns.steps.inTurn(async () => {

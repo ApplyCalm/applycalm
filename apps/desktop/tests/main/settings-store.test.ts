@@ -399,6 +399,7 @@ const INTERFACE = {
   timeFormat: "24",
   sendKey: "modEnter",
   whileWorking: "queue",
+  agentsAtOnce: 5,
   askBeforeArchive: false,
   askBeforeForget: false,
   toolVersions: false,
@@ -424,5 +425,7 @@ void test("an interface choice the app does not offer is refused", () => {
   assert.equal(isChange({ timeFormat: "h23" }), false);
   assert.equal(isChange({ sendKey: "shiftEnter" }), false);
   assert.equal(isChange({ whileWorking: "later" }), false);
+  assert.equal(isChange({ agentsAtOnce: 0 }), false);
+  assert.equal(isChange({ agentsAtOnce: 6 }), false);
   assert.equal(isChange({ askBeforeArchive: "no" }), false);
 });

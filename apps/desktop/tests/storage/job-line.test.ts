@@ -9,7 +9,8 @@ import { startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { joinLine, type Waiting, waitingLine } from "@applycalm/core/waiting-line";
 import { phoneAsker, Refused } from "../../src/main/asker.ts";
-import { type JobLine, reported } from "../../src/main/job-line.ts";
+import type { JobLine } from "../../src/main/job-line.ts";
+import { reported } from "../../src/main/line-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { job, LIMIT, lineOf, order, three } from "./job-line-setup.ts";
 import { inWorkspace } from "./job-run-setup.ts";
@@ -26,7 +27,12 @@ void test("one application works at a time, and the next starts once it is over"
     assert.deepEqual(await line.view(), {
       running: [String(first)],
       pages: 5,
-      entries: [second, third].map((id) => ({ application: String(id), why: "turn", room: true })),
+      entries: [second, third].map((id) => ({
+        application: String(id),
+        why: "turn",
+        room: true,
+        first: true,
+      })),
     });
     assert.equal(line.full(second), true);
     // Another request of the one at work is its own to take up.
@@ -69,26 +75,27 @@ void test("an answer joins the front, and the person moves and removes entries",
   }),
 );
 
-void test("the person starts an entry ahead of the one at work", LIMIT, (t) =>
+void test("the person starts an entry ahead of the others, beside the one at work", LIMIT, (t) =>
   inWorkspace(async (workspace) => {
     const [first, second, third] = await three(workspace);
-    const { line, started, ask, nth } = lineOf(workspace);
+    const { line, started, places, ask, nth } = lineOf(workspace);
     void ask(first);
     await nth(1, t.signal);
     await ask(second);
     await ask(third);
-    assert.equal(await line.startNow(third), true);
+    places.now = 2;
+    assert.equal(await line.startNow(third), "started");
     assert.equal((await nth(2, t.signal)).application, third);
     assert.deepEqual(await order(line), [second]);
     assert.deepEqual((await line.view()).running, [first, third].map(String));
-    // The one it took over from ends, and the next still waits for the one that started.
-    started[0]?.end();
-    assert.equal(await line.startNow(first), false);
+    // One at work is in no line, so nothing starts it again.
+    assert.equal(await line.startNow(first), "noRoom");
     assert.equal(started.length, 2);
     started[1]?.end();
     const last = await nth(3, t.signal);
     assert.equal(last.application, second);
     last.end();
+    started[0]?.end();
   }),
 );
 
@@ -102,7 +109,7 @@ void test("an entry with no tab free for its form waits until one is", LIMIT, (t
     // Only while one has no room does the line name the applications that hold the pages.
     const holders = ["41", "42"];
     assert.deepEqual(await line.view(), { running: [], pages: 6, holders, entries: [waiting] });
-    assert.equal(await line.startNow(first), false);
+    assert.equal(await line.startNow(first), "noRoom");
     // One whose own form is kept already needs no other tab, so it goes on.
     const own = ask(second);
     await nth(1, t.signal);
@@ -261,7 +268,7 @@ void test("a press on the line that fails is reported, and Start now starts noth
     const calls = reported(line, (error) => failures.push(error));
     await calls.move(first, null);
     await calls.remove(first);
-    assert.equal(await calls.startNow(first), false);
+    assert.equal(await calls.startNow(first), "noRoom");
     await calls.goOn();
     assert.deepEqual(failures, [broken, broken, broken, broken]);
   }),
@@ -274,7 +281,7 @@ void test("a phone moves the line and starts an entry, which stays whose it was"
   inWorkspace(async (workspace) => {
     const [first, second, third] = await three(workspace);
     const begun: Waiting[] = [];
-    const { line, started, ask, nth } = lineOf(workspace, {
+    const { line, started, places, ask, nth } = lineOf(workspace, {
       start: async (one) => {
         begun.push(one);
         await workspace(startRun(one.application, "codex"));
@@ -292,8 +299,9 @@ void test("a phone moves the line and starts an entry, which stays whose it was"
     assert.deepEqual(await order(line), [third, second]);
     assert.equal(line.atWork(first), true);
     assert.equal(line.atWork(third), false);
-    assert.equal(await line.startNow(third, phone(9)), true);
-    assert.equal(await line.startNow(second, phone(9)), true);
+    places.now = 3;
+    assert.equal(await line.startNow(third, phone(9)), "started");
+    assert.equal(await line.startNow(second, phone(9)), "started");
     assert.deepEqual(
       begun.map((one) => [one.application, one.phone]),
       [

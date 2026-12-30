@@ -21,7 +21,7 @@ import {
   heard,
   send,
   shownId,
-  startNow,
+  stopFirst,
   stopNote,
   toldData,
   toldTasks,
@@ -363,7 +363,7 @@ void test("email waits its turn when a newer job started before approval", async
       },
     );
     assert.deepEqual(result, { saved: { kept: true }, working: true, approved: true });
-    await startNow(page, say);
+    await stopFirst(page);
     await shown(page.locator('[data-part="email-draft-card"]'), { timeout: STEP_MS });
     assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"));
   } finally {

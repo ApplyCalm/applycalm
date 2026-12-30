@@ -9,7 +9,7 @@ import { Words } from "../parts/Words.tsx";
 import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import type { LineRow, Step } from "./line-rows.ts";
-import { reasonOf, stopsOf } from "./line-words.ts";
+import { reasonOf, startOf } from "./line-words.ts";
 import { SheetCancel, SheetHead } from "./live/sheet-ends.tsx";
 
 interface LineSheetProps {
@@ -24,8 +24,7 @@ export function LineSheet({ row, off, onPress, onClose }: LineSheetProps) {
   const { t } = useTranslation();
   // Huge text leaves no room over the buttons for a fixed title and Done, so all of it scrolls.
   const roomy = useBeside() === "row";
-  const { application, company, role, up, down, room } = row;
-  const stops = stopsOf(t, row);
+  const { application, company, role, up, down, starts } = row;
   const move = (step: Step | undefined) => () => {
     if (step !== undefined) onPress({ name: "moveInLine", input: { application, ...step } });
   };
@@ -40,7 +39,6 @@ export function LineSheet({ row, off, onPress, onClose }: LineSheetProps) {
         {role === null || company === null ? null : <Words tone="inkMuted">{company}</Words>}
       </View>
       <Said>{reasonOf(t, row)}</Said>
-      {stops === undefined ? null : <Words tone="inkMuted">{stops}</Words>}
     </SheetHead>
   );
   const done = <SheetCancel label={t("needs.done")} onClose={onClose} />;
@@ -51,8 +49,8 @@ export function LineSheet({ row, off, onPress, onClose }: LineSheetProps) {
         {roomy ? null : title}
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingVertical: SPACE.l }}>
           <Button
-            label={t("line.start")}
-            disabled={off || !room}
+            label={startOf(t, starts)}
+            disabled={off || starts === undefined}
             onPress={last({ name: "startWaiting", input: application })}
           />
           <Button label={t("needs.moveUp")} disabled={off || up === undefined} onPress={move(up)} />

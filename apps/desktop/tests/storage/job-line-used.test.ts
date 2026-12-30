@@ -48,16 +48,18 @@ void test("a press in the page right after Start now keeps the page", LIMIT, (t)
   inWorkspace(async (workspace) => {
     const [first, second] = await three(workspace);
     const then: { press?: (() => void) | undefined } = {};
-    const { line, started, ask, nth } = lineOf(workspace, { workspace: pressing(workspace, then) });
+    const app = lineOf(workspace, { workspace: pressing(workspace, then) });
+    const { line, started, ask, nth } = app;
     void ask(first);
     await nth(1, t.signal);
     await ask(second, { handedBack: true });
+    app.places.now = 2;
     let left: Promise<void> | undefined;
     then.press = () => {
       left = line.used(second);
     };
     // A tab was free for it, so the page shows no word of a full app.
-    assert.equal(await line.startNow(second), true);
+    assert.equal(await line.startNow(second), "started");
     await left;
     assert.deepEqual(await order(line), []);
     assert.equal(started.length, 1);
