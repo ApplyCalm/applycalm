@@ -41,5 +41,9 @@ export async function framesKnown(
   const ends = performance.now() + LIMIT_MS;
   while (missing() > allowed && !time.over && performance.now() < ends)
     await new Promise((look) => setTimeout(look, LOOK_MS));
-  missedIn.set(tab, { document: document(), frames: Math.max(0, missing()) });
+  const left = Math.max(0, missing());
+  // A wait that was cut short gave up on none, and only learns which of those given up on came.
+  const given = time.over ? missedIn.get(tab) : { document: document(), frames: left };
+  if (given?.document === document())
+    missedIn.set(tab, { ...given, frames: Math.min(given.frames, left) });
 }

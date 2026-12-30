@@ -51,6 +51,20 @@ void test("what the page sends later as part of the same press is on its way too
   assert.equal(way.anyOf([TAB]), false, "what the page saves by itself later keeps nothing");
 });
 
+void test("a press is forgotten a minute after it, as the next one comes in any tab", () => {
+  const way = onTheirWay();
+  way.left({ id: 11, tab: TAB, pressed: true, at: 0 });
+  way.over(11);
+  way.left({ id: 12, tab: OTHER, pressed: true, at: 60_000 });
+  way.left({ id: 13, tab: TAB, pressed: false, at: 60_000 });
+  assert.equal(way.anyOf([TAB]), true, "the minute is not over yet");
+  way.over(13);
+  way.left({ id: 14, tab: OTHER, pressed: true, at: 60_001 });
+  // Told with an earlier time than the press before it, so only a press still kept can take it.
+  way.left({ id: 15, tab: TAB, pressed: false, at: 60_000 });
+  assert.equal(way.anyOf([TAB]), false);
+});
+
 void test("a request that only asks for a page or counts a visit sends nothing", () => {
   const left = { id: 1, url: "https://maple.example/apply", method: "POST", frame: undefined };
   assert.equal(sendsNothing(left), false);

@@ -73,6 +73,14 @@ const EXPECTED = {
   },
   // A label that is a choice itself is in the read as one, so the box in it is not shown again.
   ownControl: [["I agree", false]],
+  // A box that has its line of the read is not counted with one that has none.
+  shut: {
+    shut: true,
+    boxes: [
+      ["Mornings", true],
+      ["Evenings", false],
+    ],
+  },
   // The words beside a hidden box that has no label name it, and take the press a person gives them.
   unlabelled: {
     hidden: [

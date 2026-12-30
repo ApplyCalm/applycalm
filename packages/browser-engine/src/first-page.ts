@@ -86,6 +86,8 @@ const leave = (event: Electron.Event) => event.preventDefault();
  * it is, and this fails.
  */
 export async function emptyPage(page: WebContents, over?: AbortSignal): Promise<void> {
+  // One that aborted before tells of it no more.
+  over?.throwIfAborted();
   // Marked as it commits: the tab reports while it loads, and a page still there is not blank.
   const commit = (_event: unknown, url: string) => {
     // The site's own page can still come before the empty one.

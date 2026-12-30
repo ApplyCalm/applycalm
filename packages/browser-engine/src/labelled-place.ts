@@ -83,7 +83,8 @@ function nthOf({ said }: Found, spots: readonly (Spot | undefined)[], at: number
   const same = said.flatMap(({ role, inTree }, index) => {
     const [one, other] = [spots[index], spots[at]];
     const beside = one?.before === other?.before && one?.around === other?.around;
-    return inTree && beside && role === said[at]?.role ? [index] : [];
+    // One with a line of its own is none of the lines that stand there without a ref.
+    return inTree && one?.own === undefined && beside && role === said[at]?.role ? [index] : [];
   });
   return { nth: same.indexOf(at), of: same.length };
 }

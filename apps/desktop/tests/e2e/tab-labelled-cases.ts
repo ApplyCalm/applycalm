@@ -50,6 +50,42 @@ async function ownControlOf(on: Case) {
   return boxes.map(({ ref, seen }) => [seen.name, ref?.at(0) === "h"]);
 }
 
+/**
+ * The boxes a read shows of a page that takes no press but on its labels and its second box, which
+ * stops taking them just after Playwright's own read.
+ */
+async function shutOf(on: Case) {
+  await open(on, "kept-back");
+  await inPage(
+    on.page,
+    `document.body.style.pointerEvents = "none";
+    document.body.innerHTML = '<input id="one" type="checkbox"><label for="one">Mornings</label><input id="two" type="checkbox"><label for="two">Evenings</label>';
+    for (const each of document.querySelectorAll("label, #two")) each.style.pointerEvents = "auto";`,
+  );
+  const debuggee = on.page.debugger;
+  const send = debuggee.sendCommand.bind(debuggee);
+  let shut = false;
+  debuggee.sendCommand = async (method, params, session) => {
+    const answer: unknown = await send(method, params, session);
+    // The script itself comes in a command of another kind.
+    const reads =
+      method === "Runtime.callFunctionOn" && /ariaSnapshot/i.test(JSON.stringify(params));
+    if (reads) {
+      shut = true;
+      await inPage(on.page, `document.getElementById("two").style.pointerEvents = "none"; null`);
+    }
+    return answer;
+  };
+  try {
+    const boxes = elementLinesOf(await treeOf(on.reader)).filter(
+      ({ seen }) => seen.role === "checkbox",
+    );
+    return { shut, boxes: boxes.map(({ ref, seen }) => [seen.name, ref?.at(0) === "h"]) };
+  } finally {
+    debuggee.sendCommand = send;
+  }
+}
+
 async function groupsOf(on: Case) {
   const hidden = await hiddenOf(on, "groups");
   const tree = await treeOf(on.reader);
@@ -231,6 +267,7 @@ async function casesOf(on: Case) {
     throws: await bothOf(on, "throws"),
     leftOut: await bothOf(on, "left-out"),
     ownControl: await ownControlOf(on),
+    shut: await shutOf(on),
     unlabelled: await unlabelledOf(on),
     beside: await besideOf(on),
     wordy: await hiddenOf(on, "wordy"),

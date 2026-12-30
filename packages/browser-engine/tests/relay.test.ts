@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { Schema } from "effect";
-import { openRelay, type RelayChildren, type RelayTab } from "../src/relay.ts";
-import { relayOn, scriptedTab } from "./scripted-tab.ts";
+import { openRelay, type RelayTab } from "../src/relay.ts";
+import { relayOn, scriptedChildren, scriptedTab } from "./scripted-tab.ts";
 
 const PAGE = "applycalm-page";
 
@@ -206,35 +206,6 @@ void test("a message the relay cannot read closes it, and names what was wrong",
   assert.equal(closes.length, 1);
   assert.match(closes[0] ?? "", /^The relay could not read a message from Playwright/);
 });
-
-function scriptedChildren(initial: readonly RelayTab[] = []) {
-  const openTabs = [...initial];
-  const opened = new Set<(child: RelayTab) => void>();
-  const closed = new Set<(child: RelayTab) => void>();
-  const children: RelayChildren = {
-    current: () => [...openTabs],
-    onOpened: (listener) => {
-      opened.add(listener);
-      return () => opened.delete(listener);
-    },
-    onClosed: (listener) => {
-      closed.add(listener);
-      return () => closed.delete(listener);
-    },
-  };
-  return {
-    children,
-    open: (child: RelayTab) => {
-      openTabs.push(child);
-      for (const listener of opened) listener(child);
-    },
-    close: (child: RelayTab) => {
-      const idx = openTabs.indexOf(child);
-      if (idx >= 0) openTabs.splice(idx, 1);
-      for (const listener of closed) listener(child);
-    },
-  };
-}
 
 const AttachedChild = Schema.Struct({
   method: Schema.Literal("Target.attachedToTarget"),
