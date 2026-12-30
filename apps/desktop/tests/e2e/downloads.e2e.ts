@@ -297,7 +297,8 @@ void test(
       const closed = child.waitForEvent("close", { timeout: STEP_MS });
       await child.evaluate(() => window.close());
       await closed;
-      await forms.letHeldGo();
+      // A reader that left before release would make the empty list below pass by itself.
+      assert.equal(await forms.letHeldGo(), true);
       assert.deepEqual(stillComing(userData), []);
     } finally {
       await app.close();

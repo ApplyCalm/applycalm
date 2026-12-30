@@ -349,8 +349,14 @@
         const inside = form.querySelector("x-field").shadowRoot.querySelector("input");
         return new URLSearchParams([inside, form.elements[0]].map((one) => [one.name, one.value]));
       };
+      // All a form holds, in letters no one can read. btoa takes bytes alone.
+      const codeOf = (form) => {
+        const words = new TextEncoder().encode(JSON.stringify([...new FormData(form)]));
+        return btoa(String.fromCharCode(...words));
+      };
       const hears = ({ type, target }) => {
         const form = target.closest("form");
+        if (form === null) return;
         if (form.dataset.sends === "parts" && [...partsOf(form).values()].includes("")) return;
         const { sends, hears = "input" } = form.dataset;
         if (type !== hears || sends === "nothing") return;
@@ -376,17 +382,18 @@
           sends.startsWith("keeps") ||
           (sends in wholeAt && target.type !== wholeAt[sends]) ||
           (sends === "whispers" && target.type === "text");
-        const code = btoa(JSON.stringify([...new FormData(form)]));
-        const coded = { codes: { value: said, code }, nods: { heard: true } }[sends];
-        const body = coded
-          ? JSON.stringify(coded)
-          : ["checks", "alone", "drawn", "short", "looks"].includes(sends) || keeps
-            ? JSON.stringify({ value: said })
-            : sends === "parts"
-              ? partsOf(form)
-              : sends === "whispers"
-                ? JSON.stringify({ answers: [...new FormData(form).values()] })
-                : new FormData(form);
+        const body =
+          sends === "nods"
+            ? JSON.stringify({ heard: true })
+            : sends === "codes"
+              ? JSON.stringify({ value: said, code: codeOf(form) })
+              : ["checks", "alone", "drawn", "short", "looks"].includes(sends) || keeps
+                ? JSON.stringify({ value: said })
+                : sends === "parts"
+                  ? partsOf(form)
+                  : sends === "whispers"
+                    ? JSON.stringify({ answers: [...new FormData(form).values()] })
+                    : new FormData(form);
         const by = sends === "works" ? "?by=worker" : "";
         void fetch(`/typed/${form.dataset.to ?? sends}${by}`, { method: "POST", body }).catch(
           () => undefined,

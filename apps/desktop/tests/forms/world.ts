@@ -20,6 +20,8 @@ function shiftJis(): ReadonlyMap<string, readonly number[]> {
       bytes.set(letter, each);
   };
   for (let one = 0; one < 0x80; one += 1) add(one);
+  // The half-width kana.
+  for (let one = 0xa1; one <= 0xdf; one += 1) add(one);
   for (let first = 0x81; first <= 0xfc; first += 1)
     for (let second = 0x40; second <= 0xfc; second += 1) add(first, second);
   return bytes;

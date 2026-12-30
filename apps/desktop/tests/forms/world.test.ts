@@ -30,5 +30,6 @@ void test("each form of another country is served with its own charset, and post
 
 void test("Shift_JIS writes the bytes a Japanese server sends, and refuses a letter it lacks", () => {
   assert.deepEqual([...inShiftJis("A応募")], [0x41, 0x89, 0x9e, 0x95, 0xe5]);
+  assert.deepEqual([...inShiftJis("ｶﾅ")], [0xb6, 0xc5]);
   assert.throws(() => inShiftJis("한"), /Shift_JIS has no 한/);
 });
