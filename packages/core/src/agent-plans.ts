@@ -3,12 +3,16 @@
 // the run's feed, so they go with the application, and the person can undo or leave each.
 import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { AT_WORK, statusOf } from "./applications.ts";
 import { append, atWork, rewriteEvents, runsOf } from "./runs.ts";
 
 /** This turn planned a follow-up already, or the person went back to their usual day. */
 export class PlanKept extends Data.TaggedError("PlanKept")<{ readonly usual: boolean }> {}
 /** The application's feed says already that its employer can be followed. */
 export class FollowTold extends Data.TaggedError("FollowTold")<{ readonly run: number }> {}
+
+/** The application is not at work, so its reminder has its day already or none. */
+export class NotAtWork extends Data.TaggedError("NotAtWork")<{ readonly id: number }> {}
 
 /** The runs of the application that run `run`, which is at work, belongs to. */
 const beside = (run: number) =>
@@ -58,18 +62,25 @@ export const plannedFollowUp = (application: number) =>
     return plan === undefined || plan.usual === true ? undefined : plan.days;
   });
 
-/** The person goes back to their usual day for `application`, which no agent changes again. */
-export const dropFollowUpPlan = (application: number) =>
+/**
+ * The person takes their usual day for `application`, which no agent changes again, or with `usual`
+ * false the planned one after all. Once the form was sent, the reminder has its day already.
+ */
+export const chooseFollowUp = (application: number, usual: boolean) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const dropping = Effect.gen(function* () {
+    const choosing = Effect.gen(function* () {
+      if (!AT_WORK.includes(yield* statusOf(application)))
+        yield* new NotAtWork({ id: application });
       const plan = lastPlan(yield* runsOf(application));
-      if (plan === undefined) return;
-      yield* rewriteEvents(plan.run, (event) =>
-        event.kind === "followUpPlan" ? { ...event, usual: true } : event,
-      );
+      if (plan !== undefined)
+        yield* rewriteEvents(plan.run, (event) =>
+          event.kind === "followUpPlan"
+            ? { kind: event.kind, days: event.days, at: event.at, ...(usual ? { usual } : {}) }
+            : event,
+        );
     });
-    yield* sql.withTransaction(dropping);
+    yield* sql.withTransaction(choosing);
   });
 
 /**

@@ -2,10 +2,10 @@
 // agent picks a day or tells that an employer can be followed, and no word of its reaches the feed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dropFollowUpPlan } from "@applycalm/core/agent-plans";
+import { chooseFollowUp } from "@applycalm/core/agent-plans";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import type { PlanCalls } from "../../src/tools/schedule.ts";
-import { startFitTools, type ToolServer } from "../../src/tools/server.ts";
+import { fillTools, serveTools, startFitTools, type ToolServer } from "../../src/tools/server.ts";
 import { call, type FillRun, store, toolNames, withRun, wordsOf } from "./fill-run.ts";
 
 const NAME = "ac_schedule_task";
@@ -91,7 +91,7 @@ void test("it plans nothing the person turned off or undid, or that no list or r
     await asked({ ...OPEN, following: async () => "followed" }, scout, /follows this employer/);
     assert.deepEqual(await kept(fill), []);
     await call(server, NAME, plan);
-    await store(folder, dropFollowUpPlan(application));
+    await store(folder, chooseFollowUp(application, true));
     await refused(server, plan, /went back to their usual day/);
     await store(folder, endRun(run, "ended"));
     await refused(server, scout, /already ended/);
@@ -101,6 +101,22 @@ void test("it plans nothing the person turned off or undid, or that no list or r
       await refused(later, plan, /went back to their usual day/);
     } finally {
       await later.stop();
+    }
+  }));
+
+void test("a fill turn plans as a fit turn does", () =>
+  withRun("schedule", async (fill) => {
+    const { folder, application, run } = fill;
+    const calls = { handedOver: () => undefined, asked: () => undefined };
+    const server = await serveTools(
+      fillTools({ folder, application, run, plans: OPEN }, calls, []),
+    );
+    try {
+      const planned = await call(server, NAME, { task: "follow_up", when: 21 });
+      assert.deepEqual(planned?.structuredContent, { shown: true });
+      assert.deepEqual(await kept(fill), [21]);
+    } finally {
+      await server.stop();
     }
   }));
 
@@ -114,5 +130,6 @@ void test("ac_schedule_task tells the agent when to leave it out, and that no ag
     const words = await wordsOf(server, NAME);
     assert.match(words, /don't guess one/);
     assert.match(words, /no agent starts later/);
+    assert.match(words, /count from today/);
     assert.match(words, /only they can start that/);
   }));

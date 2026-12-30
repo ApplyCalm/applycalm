@@ -90,7 +90,9 @@ export function newsOf(
   const keys = keysOf(feed).map((key, index) => {
     const item = feed[index];
     // Each look says its line again, as the line of the look before it takes it in.
-    return item?.kind === "lookedAt" ? `${key}-${item.looks}` : key;
+    if (item?.kind === "lookedAt") return `${key}-${item.looks}`;
+    // So does a planned follow-up as the person changes its days.
+    return item?.kind === "followUpPlan" && item.usual ? `${key}-usual` : key;
   });
   const at = feed.findLastIndex(works);
   const run = at < 0 ? undefined : keys[at];

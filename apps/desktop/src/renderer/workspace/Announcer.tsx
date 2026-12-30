@@ -40,6 +40,7 @@ function useEntryWords() {
   const { t } = useTranslation();
   const language = useLanguage();
   const locale = useLocale();
+  const { followUpAfterDays } = use(ChoicesContext);
   const brief = (text: string): string => {
     const start = shortened(text);
     return start === undefined ? text : t("announce.long", { text: start });
@@ -60,7 +61,7 @@ function useEntryWords() {
     if (item.kind === "toolProblem")
       return joined([t("feed.problem"), problemWords(t, item.problem), t("feed.problemCalm")]);
     if (item.kind === "followUpPlan" || item.kind === "followTip")
-      return planWords(t, item, locale);
+      return planWords(t, item, locale, followUpAfterDays);
     if (item.kind === "provider") return t("import.providerTitle");
     if (item.kind === "pack") return t("pack.heading");
     if (item.kind === "emailDraft") return t("emailDraft.heading");

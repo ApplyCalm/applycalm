@@ -11,7 +11,7 @@ import {
 } from "./account-look.ts";
 import { LookSchema } from "./browser.ts";
 import { browserProfileFields } from "./browser-profiles.ts";
-import { choiceFields } from "./choices.ts";
+import { choiceFields, choicesOf } from "./choices.ts";
 import { MenuModelsSchema } from "./menu-models.ts";
 import {
   providerOf,
@@ -209,13 +209,6 @@ export type SettleDays = typeof SettleDaysSchema.Type;
 /** Omitted, an application settles after T3 Code's 7 days. */
 const settling = { settleAfterDays: Schema.optionalKey(SettleDaysSchema) };
 
-/** The days after an application is sent that its follow-up reminder may come, with 0 for off. */
-export const FOLLOW_UP_DAYS = [0, 7, 14, 21] as const;
-export const FollowUpDaysSchema = Schema.Literals(FOLLOW_UP_DAYS);
-export type FollowUpDays = typeof FollowUpDaysSchema.Type;
-/** Omitted, the reminder comes after a week. */
-const followingUp = { followUpAfterDays: Schema.optionalKey(FollowUpDaysSchema) };
-
 /** How many applications the person wants to send in a week, with 0 for no goal. */
 export const WEEKLY_GOALS = [0, 3, 5, 10] as const;
 export const WeeklyGoalSchema = Schema.Literals(WEEKLY_GOALS);
@@ -274,7 +267,6 @@ export const SettingsSchema = Schema.Struct({
   offMenu: Schema.optionalKey(Schema.Array(MenuProviderSchema)),
   ...whileWorking,
   ...settling,
-  ...followingUp,
   ...aiming,
   ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
@@ -365,7 +357,6 @@ export const SettingsChangeSchema = Schema.Struct({
   setup: Schema.optionalKey(Schema.Literals([...SETUP_STEPS, "done"])),
   ...whileWorking,
   ...settling,
-  ...followingUp,
   ...aiming,
   ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
@@ -415,7 +406,7 @@ export const keepsAwake = (settings: Settings): boolean => settings.keepAwake ??
 /** The days without activity an application settles after, as chosen or by default. */
 export const settleDaysOf = (settings: Settings): SettleDays => settings.settleAfterDays ?? 7;
 /** The days until a sent application's reminder, as chosen or by default. */
-export const followUpDaysOf = (settings: Settings): FollowUpDays => settings.followUpAfterDays ?? 7;
+export const followUpDaysOf = (settings: Settings) => choicesOf(settings).followUpAfterDays;
 
 /** How many applications a week the person aims for, or 0. */
 export const weeklyGoalOf = (settings: Settings): WeeklyGoal => settings.weeklyGoal ?? 0;

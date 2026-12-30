@@ -23,12 +23,13 @@ export function dayAfter(now: Date, days: number): string {
 }
 
 /**
- * The reminder's day the person chose, or null to remove the reminder. `usual` is for one not sent
- * yet: their usual day comes back in place of the one an agent planned (agent-plans.ts).
+ * The reminder's day the person chose, or null to remove the reminder. For one not sent yet, `usual`
+ * takes the days in Settings in place of those an agent planned, and `planned` goes back to these
+ * (agent-plans.ts).
  */
 export const FollowUpInputSchema = Schema.Struct({
   application: ApplicationIdSchema,
-  day: Schema.NullOr(Schema.Union([CalendarDay, Schema.Literal("usual")])),
+  day: Schema.NullOr(Schema.Union([CalendarDay, Schema.Literals(["usual", "planned"])])),
 });
 export type FollowUpInput = typeof FollowUpInputSchema.Type;
 

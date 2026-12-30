@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import {
-  dropFollowUpPlan,
+  chooseFollowUp,
   FollowTold,
+  NotAtWork,
   PlanKept,
   planFollowUp,
   plannedFollowUp,
@@ -12,6 +13,7 @@ import {
 } from "../src/agent-plans.ts";
 import { addApplication } from "../src/applications.ts";
 import { endRun, RunEnded, runsOf, startRun } from "../src/runs.ts";
+import { moveApplication } from "../src/tracking.ts";
 import { atTime, failure, inStore, iso, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
@@ -64,7 +66,7 @@ void test("once the person went back to their usual day, no turn plans another",
   inFolder(async (folder) => {
     const { application, run } = await inStore(folder, begun);
     await inStore(folder, planFollowUp(run, 21));
-    await inStore(folder, dropFollowUpPlan(application));
+    await inStore(folder, chooseFollowUp(application, true));
     assert.equal(await inStore(folder, plannedFollowUp(application)), undefined);
     const [first] = await inStore(folder, runsOf(application));
     assert.equal(first?.events[0]?.kind === "followUpPlan" && first.events[0].usual, true);
@@ -72,6 +74,22 @@ void test("once the person went back to their usual day, no turn plans another",
     const later = await inStore(folder, startRun(application, "codex"));
     assert.ok((await failure(folder, planFollowUp(later, 14))) instanceof PlanKept);
     assert.equal(await inStore(folder, plannedFollowUp(application)), undefined);
+  }));
+
+void test("the person can take the planned day after all, and neither once the form was sent", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await inStore(folder, begun);
+    await atTime(folder, NOW, planFollowUp(run, 21));
+    await inStore(folder, chooseFollowUp(application, true));
+    await inStore(folder, chooseFollowUp(application, false));
+    assert.equal(await inStore(folder, plannedFollowUp(application)), 21);
+    const [first] = await inStore(folder, runsOf(application));
+    assert.deepEqual(first?.events, [{ kind: "followUpPlan", days: 21, at: iso(NOW) }]);
+    await inStore(folder, endRun(run, "ended"));
+    await inStore(folder, moveApplication(application, "applied", "2027-01-20"));
+    const late = await failure(folder, chooseFollowUp(application, true));
+    assert.ok(late instanceof NotAtWork);
+    assert.equal(await inStore(folder, plannedFollowUp(application)), 21);
   }));
 
 void test("an application is told once that its employer can be followed", () =>

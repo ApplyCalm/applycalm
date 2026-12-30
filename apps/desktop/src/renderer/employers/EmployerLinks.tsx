@@ -46,7 +46,7 @@ async function readState(application: string): Promise<Known> {
 }
 
 /** Whether the employer of `application` can be followed, read again when the list changes. */
-function useFollowState(application: string) {
+export function useFollowState(application: string) {
   const [state, setState] = useState<Known>("none");
   const [reading, setReading] = useState(false);
   // How often the person's press read nothing either.
@@ -88,14 +88,19 @@ function FollowTrouble({ words }: { readonly words: string }) {
 
 interface FollowProps {
   readonly application: string;
+  readonly follow: ReturnType<typeof useFollowState>;
   /** How the button looks: plain in a row of others, bordered where it stands alone. */
   readonly kind?: "plain" | "quiet";
 }
 
 /** Follows the employer of an application whose job is on a system with a public job list. */
-export function FollowEmployer({ application, kind = "plain" }: FollowProps) {
+export const FollowEmployer = ({ application }: Pick<FollowProps, "application">) => (
+  <FollowButton application={application} follow={useFollowState(application)} />
+);
+
+export function FollowButton({ application, follow: known, kind = "plain" }: FollowProps) {
   const { t } = useTranslation();
-  const { state, reading, failed: unread, again } = useFollowState(application);
+  const { state, reading, failed: unread, again } = known;
   const words = t("employers.readFailed");
   const [failed, setFailed] = useState(false);
   // It speaks of a follow that can still be tried again.
