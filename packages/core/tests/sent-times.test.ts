@@ -55,3 +55,10 @@ void test("one that was never sent, or that the person took back, does not count
   assert.equal(await countedAfter("applied", "in_progress"), undefined);
   assert.equal(await countedAfter("applied", "in_progress", "archived"), undefined);
 });
+
+// Inbox comes before the application as well, and Move to offers it too.
+void test("one put back in the Inbox was not sent, until it is marked again", async () => {
+  assert.equal(await countedAfter("applied", "inbox"), undefined);
+  assert.equal(await countedAfter("applied", "inbox", "archived"), undefined);
+  assert.equal(await countedAfter("applied", "inbox", "applied"), iso(NOW + 3 * MINUTE));
+});
