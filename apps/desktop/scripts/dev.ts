@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { writeBesideMain } from "./beside-main.ts";
+import { endOf, WATCHED } from "./dev-run.ts";
 import { buildPdfPage } from "./pdf-page.ts";
 import { bundlePreload } from "./preload-bundle.ts";
 
@@ -21,6 +21,13 @@ const PRESS_READER = join(desktop, "../../packages/browser-engine/src/press-read
 const electron: unknown = createRequire(join(desktop, "package.json"))("electron");
 if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
 const electronBinary = electron;
+
+/** Writes them in a process of its own, which reads the list of fonts as it is by now. */
+async function writeBeside(): Promise<boolean> {
+  const script = join(desktop, "scripts", "beside-main.ts");
+  const run = Bun.spawn([process.execPath, script, out], { stdout: "inherit", stderr: "inherit" });
+  return (await run.exited) === 0;
+}
 
 async function bundleMain(): Promise<boolean> {
   rmSync(join(out, "chunks"), { recursive: true, force: true });
@@ -75,12 +82,11 @@ async function bundleMain(): Promise<boolean> {
     buildPdfPage(out),
   ]);
   for (const log of results.flatMap((result) => result.logs)) console.error(log);
-  return results.every((result) => result.success);
+  return (await writeBeside()) && results.every((result) => result.success);
 }
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-writeBesideMain(out);
 const manifest = { name: "applycalm", productName: "ApplyCalm", type: "module", main: "main.js" };
 writeFileSync(join(out, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -96,25 +102,29 @@ if (pageAddress === undefined) throw new Error("Vite's dev server gave no addres
 
 let app: ChildProcess | undefined;
 let restarting = false;
+let stopping = false;
 
 function startApp(): void {
   // Electron started as Node would run no window.
   const { ELECTRON_RUN_AS_NODE: _asNode, ...inherited } = process.env;
   const env = { ...inherited, APPLYCALM_DEV_URL: pageAddress };
   const started = spawn(electronBinary, [join(out, "main.js")], { stdio: "inherit", env });
-  started.on("exit", () => {
+  started.on("exit", (code) => {
     if (app !== started) return;
     app = undefined;
-    // The person closed the app: the dev run ends with it.
-    if (!restarting) void stop();
+    // The person closed the app, or it failed: the dev run ends as it did.
+    if (!restarting) void stop(endOf(code));
   });
   app = started;
 }
 
-async function stop(): Promise<void> {
+async function stop(code = 0): Promise<void> {
+  // The app this ends says so too.
+  if (stopping) return;
+  stopping = true;
   app?.kill();
   await page.close();
-  process.exit(0);
+  process.exit(code);
 }
 
 async function restart(): Promise<void> {
@@ -138,8 +148,8 @@ let rebuilding: Promise<void> = (async () => {
   if (!(await bundleMain())) throw new Error("The main process did not build");
   startApp();
 })();
-for (const folder of ["main", "pdf-page", "preload", "shared"]) {
-  watch(src(folder), { recursive: true }, () => {
+for (const folder of WATCHED) {
+  watch(folder, { recursive: true }, () => {
     clearTimeout(pending);
     pending = setTimeout(() => {
       // A failed build is shown, and the next saved fix tries again.

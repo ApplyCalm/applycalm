@@ -44,4 +44,4 @@ app.on("browser-window-created", (_event, window) => {
   window.webContents.on("console-message", ({ message }) => cues.get(message)?.());
 });
 
-await import(join(import.meta.dirname, "../../dist/app/main.js"));
+await import(join(import.meta.dirname, "../../dist/app-test/main.js"));

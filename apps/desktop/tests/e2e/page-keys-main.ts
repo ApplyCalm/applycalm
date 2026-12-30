@@ -22,4 +22,4 @@ app.on("web-contents-created", (_event, page) => {
   });
 });
 
-await import(join(import.meta.dirname, "../../dist/app/main.js"));
+await import(join(import.meta.dirname, "../../dist/app-test/main.js"));

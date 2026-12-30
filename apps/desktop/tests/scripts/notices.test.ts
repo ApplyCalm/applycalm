@@ -48,6 +48,19 @@ void test("a package with no licence text stops the build", () => {
   });
 });
 
+void test("a licence file with no words in it is none", () => {
+  inFolder((root) => {
+    const manifest = { name: "blank", version: "1.0.0", license: "MIT" };
+    addPackage(root, manifest, { LICENSE: " \n", "README.md": "# blank\n\n## License\n\nTerms\n" });
+    assert.equal(bundledNotices(root, [])[0]?.text, "Terms");
+    addPackage(root, manifest, { "README.md": "# blank\n\n## License\n\n" });
+    assert.throws(() => bundledNotices(root, []), /blank ships no licence text/);
+    // Another file of the package still has its terms.
+    addPackage(root, manifest, { NOTICE: "Its notice" });
+    assert.equal(bundledNotices(root, [])[0]?.text, "Its notice");
+  });
+});
+
 void test("the app's licences cover its photo decoder, its fonts and its browser driver", () => {
   inFolder((root) => {
     writeNotices(root);

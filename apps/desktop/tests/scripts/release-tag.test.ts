@@ -38,6 +38,9 @@ function madeRepository() {
   return { folder, git, commit };
 }
 
+const row = (version: string, commit: string, tool = "Example 1.0.0", result = "Passed") =>
+  `| ${version} | 2026-01-02 | ${commit} | ${tool} | ${result} |\n`;
+
 void test("a tag's commit has to be on main", () => {
   const { folder, git, commit } = madeRepository();
   try {
@@ -70,6 +73,22 @@ void test("a release is built from the tag's own commit, with no file changed or
   }
 });
 
+void test("a check that Git could not answer says what Git said", () => {
+  const { folder, commit } = madeRepository();
+  try {
+    const probed = commit("First");
+    const guide = row("v1.2.3", probed);
+    // A folder that holds no repository, as when its files were copied without it.
+    rmSync(join(folder, ".git"), { recursive: true });
+    writeFileSync(join(folder, ".git"), "gitdir: gone\n");
+    assert.throws(() => checkCheckout("v1.2.3", folder), /not a git repository/);
+    assert.throws(() => checkProbe("v1.2.3", guide, folder), /not a git repository/);
+    assert.throws(() => checkCheckout("v1.2.3", join(folder, "gone")), /ENOENT/);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});
+
 void test("a check that cannot see main fails, and never passes the tag", () => {
   const { folder, commit } = madeRepository();
   try {
@@ -79,9 +98,6 @@ void test("a check that cannot see main fails, and never passes the tag", () => 
     rmSync(folder, { recursive: true });
   }
 });
-
-const row = (version: string, commit: string, tool = "Example 1.0.0", result = "Passed") =>
-  `| ${version} | 2026-01-02 | ${commit} | ${tool} | ${result} |\n`;
 
 void test("a release needs a lockdown probe recorded for its version, and none that failed", () => {
   const { folder, commit } = madeRepository();

@@ -18,4 +18,4 @@ ipcMain.handle = (channel, answer) =>
     return await answer(event, ...asked);
   });
 
-await import(join(import.meta.dirname, "../../dist/app/main.js"));
+await import(join(import.meta.dirname, "../../dist/app-test/main.js"));

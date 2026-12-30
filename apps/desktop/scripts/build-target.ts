@@ -32,6 +32,8 @@ export interface BuildTarget {
   readonly forTests: boolean;
   /** Absent for a plain app folder on this Mac, the quick build of development. */
   readonly installer: Installer | undefined;
+  /** The folder under `dist` its code is put together in, which it empties as it starts. */
+  readonly stage: string;
   readonly output: string;
   readonly targets: ReturnType<Platform["createTarget"]>;
 }
@@ -45,13 +47,14 @@ export function buildTarget(args: readonly string[]): BuildTarget {
   if (unknown !== undefined) throw new Error(`The build knows no ${unknown}.`);
   const [flag] = flags;
   if (flag === undefined) {
-    const output = forTests ? "pack-test" : "pack";
-    return { forTests, installer: undefined, output, targets: Platform.MAC.createTarget("dir") };
+    const [stage, output] = forTests ? ["app-test", "pack-test"] : ["app", "pack"];
+    const targets = Platform.MAC.createTarget("dir");
+    return { forTests, installer: undefined, stage, output, targets };
   }
   if (forTests) throw new Error("An installer cannot include test code.");
   if (flags.length > 1) throw new Error("One build makes the installers of one system.");
   const { system, output, targets } = INSTALLERS[flag];
-  return { forTests, installer: system, output, targets };
+  return { forTests, installer: system, stage: `app-${system}`, output, targets };
 }
 
 /**

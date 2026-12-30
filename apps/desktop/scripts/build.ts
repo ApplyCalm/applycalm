@@ -18,11 +18,13 @@ import {
   canReuseTestApp,
   collectWorkspaceDeps,
   inputsHash,
-  inputsUnchanged,
   readCachedDeps,
   rendererBaseInputs,
+  rendererSources,
+  rendererStamp,
   reuseCachedDir,
   stampOf,
+  stateOf,
   syncTestApp,
 } from "./build-cache.ts";
 import { buildTarget, pinnedElectron } from "./build-target.ts";
@@ -39,7 +41,7 @@ const target = buildTarget(process.argv.slice(2));
 const { forTests, installer } = target;
 // Read first, so half a set of secrets stops the build before its long work.
 const signing = signingOf(installer, process.env);
-const stage = join(desktop, "dist", installer === undefined ? "app" : `app-${installer}`);
+const stage = join(desktop, "dist", target.stage);
 const clean = process.argv.includes("--clean");
 // A test build never replaces a person's build, which keeps its Dock icon.
 const output = join(desktop, "dist", target.output);
@@ -183,8 +185,8 @@ async function buildRenderer(stageRenderer: string): Promise<void> {
       if (reuseCachedDir(stampFile, expected, cacheFiles, stageRenderer)) return;
     }
   }
-  const preBase = forTests ? inputsHash(baseInputs) : "";
-  const buildStartedMs = Date.now();
+  const sources = rendererSources(desktop, repo);
+  const began = { sources, before: forTests ? stateOf(sources) : "" };
   const built = await buildPage({
     configFile: join(desktop, "vite.config.ts"),
     root: join(desktop, "src", "renderer"),
@@ -195,9 +197,9 @@ async function buildRenderer(stageRenderer: string): Promise<void> {
     mkdirSync(cacheRoot, { recursive: true });
     rmSync(stampFile, { force: true });
     const deps = collectWorkspaceDeps(built, repo);
-    if (inputsUnchanged(preBase, baseInputs, deps, buildStartedMs)) {
+    const nextStamp = rendererStamp(began, baseInputs, deps);
+    if (nextStamp !== undefined) {
       writeFileSync(depsFile, JSON.stringify(deps));
-      const nextStamp = inputsHash([...baseInputs, ...deps]);
       syncTestApp(stageRenderer, cacheFiles, stampFile, nextStamp);
     }
   }
@@ -230,7 +232,8 @@ const config = packConfig(target, {
 const macDir = process.arch === "arm64" ? "mac-arm64" : "mac";
 const resourcesApp = join(output, macDir, "ApplyCalm.app", "Contents", "Resources", "app");
 const stampFile = join(output, ".electron-stamp");
-const stamp = stampOf({ packConfig: config, version, arch: process.arch, builderVersion });
+const packed = { packConfig: config, version, arch: process.arch, builderVersion };
+const stamp = stampOf(packed, [legal, command]);
 
 if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
   syncTestApp(stage, resourcesApp, stampFile, stamp);

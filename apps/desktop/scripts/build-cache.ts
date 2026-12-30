@@ -12,19 +12,16 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git"]);
 
-/** Hashes the packaging config so any fuse, manifest, or builder change triggers a full pack. */
-export function stampOf(config: unknown): string {
-  return createHash("sha256").update(JSON.stringify(config)).digest("hex");
-}
+// Counts on when an older script may have kept a wrong page or app under the same inputs.
+const CACHE = "cache 2\0";
 
-function hashEntry(hash: Hash, entryPath: string): void {
+function hashEntry(hash: Hash, entryPath: string, withTimes: boolean): void {
   let fd: number;
   try {
     fd = openSync(entryPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -36,7 +33,7 @@ function hashEntry(hash: Hash, entryPath: string): void {
   try {
     const stat = fstatSync(fd);
     if (stat.isFile()) {
-      hash.update(`file:${entryPath}\0`);
+      hash.update(`file:${entryPath}\0${withTimes ? `${stat.ctimeMs}\0` : ""}`);
       hash.update(readFileSync(fd));
       hash.update("\0");
       return;
@@ -50,27 +47,52 @@ function hashEntry(hash: Hash, entryPath: string): void {
     .filter((entry) => !SKIP_DIRS.has(entry.name))
     .map((entry) => entry.name)
     .toSorted();
-  for (const name of names) hashEntry(hash, join(entryPath, name));
+  for (const name of names) hashEntry(hash, join(entryPath, name), withTimes);
 }
 
-/** Hashes file and directory contents under `paths`, ignoring `node_modules`, `dist` and `.git`. */
-export function inputsHash(paths: readonly string[]): string {
-  const hash = createHash("sha256");
-  for (const entryPath of [...new Set(paths)].toSorted()) hashEntry(hash, entryPath);
+function hashOf(paths: readonly string[], withTimes: boolean): string {
+  const hash = createHash("sha256").update(CACHE);
+  for (const entryPath of [...new Set(paths)].toSorted()) hashEntry(hash, entryPath, withTimes);
   return hash.digest("hex");
 }
 
-/** True only when base inputs still match `before` and no discovered dependency changed after `buildStartedMs`. */
-export function inputsUnchanged(
-  before: string,
+/** Hashes file and directory contents under `paths`, ignoring `node_modules`, `dist` and `.git`. */
+export const inputsHash = (paths: readonly string[]): string => hashOf(paths, false);
+
+/**
+ * As `inputsHash`, with the time of each file's last change, which no program can set back. A file
+ * that was saved and then put back as it was gives another answer, and so does one moved in.
+ */
+export const stateOf = (paths: readonly string[]): string => hashOf(paths, true);
+
+/**
+ * Hashes the packaging config and what is in `folders`, which the pack puts beside the app's code,
+ * so any fuse, manifest, builder, notice or script change triggers a full pack.
+ */
+export const stampOf = (config: unknown, folders: readonly string[]): string =>
+  createHash("sha256").update(JSON.stringify(config)).update(inputsHash(folders)).digest("hex");
+
+/** Everything a page may be built from, and its state just before the build. */
+interface RendererBuild {
+  readonly sources: readonly string[];
+  readonly before: string;
+}
+
+/**
+ * The stamp of the page a build made from `baseInputs` and the discovered `deps`, or undefined when
+ * a source changed since it began or a dep lies outside of them. The inputs are read before they
+ * are compared, so a save in between leaves no stamp of code the page lacks.
+ */
+export function rendererStamp(
+  { sources, before }: RendererBuild,
   baseInputs: readonly string[],
   deps: readonly string[],
-  buildStartedMs: number,
-): boolean {
-  if (inputsHash(baseInputs) !== before) return false;
-  return deps.every(
-    (dep) => (statSync(dep, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) <= buildStartedMs,
-  );
+): string | undefined {
+  const stamp = inputsHash([...baseInputs, ...deps]);
+  if (stateOf(sources) !== before) return undefined;
+  const isCompared = (dep: string) =>
+    sources.some((source) => dep === source || dep.startsWith(`${source}${sep}`));
+  return deps.every(isCompared) ? stamp : undefined;
 }
 
 /** Directories and manifests that always invalidate the cached desktop renderer bundle. */
@@ -92,6 +114,14 @@ export function rendererBaseInputs(desktop: string, repo: string): string[] {
   ];
 }
 
+/** The base inputs, and the code of the packages the page takes only some files from. */
+export const rendererSources = (desktop: string, repo: string): string[] => [
+  ...rendererBaseInputs(desktop, repo),
+  ...["browser-engine", "core", "harness-bridge"].map((name) =>
+    join(repo, "packages", name, "src"),
+  ),
+];
+
 function addChunkModules(chunk: unknown, rootPrefix: string, found: Set<string>): void {
   if (typeof chunk !== "object" || chunk === null || !("modules" in chunk)) return;
   const { modules } = chunk;
@@ -100,7 +130,7 @@ function addChunkModules(chunk: unknown, rootPrefix: string, found: Set<string>)
     const clean = key.split("?")[0] ?? "";
     if (clean === "" || clean.startsWith("\0")) continue;
     if (!clean.startsWith(rootPrefix) || clean.includes(`${sep}node_modules${sep}`)) continue;
-    if (existsSync(clean)) found.add(clean);
+    found.add(clean);
   }
 }
 
@@ -153,6 +183,21 @@ export function reuseCachedDir(
   return true;
 }
 
+/** Moves `next` to `place`. What was there stays when the move fails, and goes when it is done. */
+export function putInPlace(next: string, place: string): void {
+  const prev = `${place}.prev`;
+  rmSync(prev, { recursive: true, force: true });
+  const had = existsSync(place);
+  if (had) renameSync(place, prev);
+  try {
+    renameSync(next, place);
+  } catch (error) {
+    if (had) renameSync(prev, place);
+    throw error;
+  }
+  rmSync(prev, { recursive: true, force: true });
+}
+
 /** Atomically replaces `resourcesApp` from `stage`, clearing `stampFile` first so failures never reuse half-copied files. */
 export function syncTestApp(
   stage: string,
@@ -162,17 +207,13 @@ export function syncTestApp(
 ): void {
   rmSync(stampFile, { force: true });
   const next = `${resourcesApp}.next`;
-  const prev = `${resourcesApp}.prev`;
   rmSync(next, { recursive: true, force: true });
-  rmSync(prev, { recursive: true, force: true });
   try {
     cpSync(stage, next, { recursive: true });
   } catch (error) {
     rmSync(next, { recursive: true, force: true });
     throw error;
   }
-  if (existsSync(resourcesApp)) renameSync(resourcesApp, prev);
-  renameSync(next, resourcesApp);
-  rmSync(prev, { recursive: true, force: true });
+  putInPlace(next, resourcesApp);
   writeFileSync(stampFile, `${stamp}\n`);
 }

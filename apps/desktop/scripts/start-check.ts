@@ -8,8 +8,11 @@ import { chromium } from "playwright-core";
 // longer than a minute on a busy one.
 const STEP_MS = 180_000;
 
-/** Resolves with the DevTools address Chromium prints once the app listens on its port. */
-function devTools(child: ChildProcess): Promise<string> {
+/**
+ * Resolves with the DevTools address Chromium prints once the app listens on its port. A read can
+ * end within the address, so its line has to be whole.
+ */
+export function devTools(child: ChildProcess): Promise<string> {
   return new Promise((resolve, reject) => {
     let printed = "";
     const timer = globalThis.setTimeout(
@@ -23,7 +26,7 @@ function devTools(child: ChildProcess): Promise<string> {
     });
     child.stderr?.on("data", (chunk: Buffer) => {
       printed += chunk.toString();
-      const address = /DevTools listening on (ws:\/\/\S+)/.exec(printed)?.[1];
+      const address = /DevTools listening on (ws:\/\/\S+)\s/.exec(printed)?.[1];
       if (address === undefined) return;
       clearTimeout(timer);
       resolve(address);
@@ -54,15 +57,19 @@ const parseTargets = Schema.decodeUnknownSync(
  * Waits until the window's page has an address. Playwright never reports a page that opens after
  * it attached, so it attaches once the page is there.
  */
-async function windowOpened(address: string): Promise<void> {
+export async function windowOpened(address: string, limitMs = STEP_MS): Promise<void> {
   const list = new URL("/json/list", address.replace("ws:", "http:"));
-  const until = Date.now() + STEP_MS;
-  while (Date.now() < until) {
-    const targets = parseTargets(await (await fetch(list)).json());
-    if (targets.some(({ type, url }) => type === "page" && url.startsWith("applycalm:"))) return;
-    await setTimeout(100);
+  const signal = AbortSignal.timeout(limitMs);
+  try {
+    for (;;) {
+      const targets = parseTargets(await (await fetch(list, { signal })).json());
+      if (targets.some(({ type, url }) => type === "page" && url.startsWith("applycalm:"))) return;
+      await setTimeout(100, undefined, { signal });
+    }
+  } catch (error) {
+    if (!signal.aborted) throw error;
+    throw new Error(`The app opened no window in ${limitMs} ms`, { cause: error });
   }
-  throw new Error(`The app opened no window in ${STEP_MS} ms`);
 }
 
 /** Attaches to the app's first window, answers its screen's name and closes the window. */

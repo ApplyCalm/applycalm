@@ -49,13 +49,15 @@ function packageFolder(from: string, name: string): string {
 
 /** The licence a package ships as a file, or as the last section of its README. */
 function licenceText(folder: string, name: string): string {
-  const files = readdirSync(folder).filter((file) => LEGAL_FILE.test(file));
-  if (files.length > 0)
-    return files.map((file) => readFileSync(join(folder, file), "utf8").trim()).join("\n\n");
+  const texts = readdirSync(folder)
+    .filter((file) => LEGAL_FILE.test(file))
+    .map((file) => readFileSync(join(folder, file), "utf8").trim())
+    .filter((text) => text !== "");
+  if (texts.length > 0) return texts.join("\n\n");
   const readme = readdirSync(folder).find((file) => /^readme\.md$/i.test(file));
   const text = readme === undefined ? "" : readFileSync(join(folder, readme), "utf8");
   const section = /^#+ licen[cs]e\s*$([\s\S]+)/im.exec(text)?.[1]?.trim();
-  if (section === undefined) throw new Error(`${name} ships no licence text.`);
+  if (section === undefined || section === "") throw new Error(`${name} ships no licence text.`);
   return section;
 }
 
