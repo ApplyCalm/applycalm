@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 An act of the agent's also ends the person's press in what its page reached before it moved on, closed or left a site (many at work, part 5).
 - 2026-12-30 The person's press on Submit counts while the agent works in a tab that cannot reach the form. Until now any act of the agent's in any tab ended it. An act still ends it in its own page, in those of the same site and in those that opened each other, also once its page moved on, and everywhere when the page cannot be read. What a site's worker sends goes on the person's press only when the agent did nothing in any tab since.
 - 2026-12-30 The saved-form scorer now distinguishes a note about stars from a requirement on every field. It keeps unanswered questions, checks the right upload field and drops credit for a refused CV or a form replaced by an error. It preserves the reason for a refused date and reports unexpected wait failures (audit R052-09 to R052-13, R052-15 to R052-17, R052-35, R052-36 and R052-38).
 - 2026-12-30 A form that waits for Send it keeps its tab while another application's turn starts there, also when the person opens a tab beside it. After a change of its browser profile an application opens no page in the tabs of the old one.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The storage tests of a job share their folder, their idle turns and their run set-up, and lose about 220 lines (audit R055-34, R056-03, R056-04, R056-09 and R056-10). Every test and every assertion stays.
 - 2026-12-30 As the window narrows or widens, the keyboard stays on something that shows: on the same link of the other sidebar, or on the button that brings the hidden one back. Until now it was lost with the sidebar that hid.
 - 2026-12-30 When one of the jobs chosen in Find jobs fails to start after others had started, the dialog says how many had, and they count with the next press. Before, the count was lost. While the dialog reads the CVs again, as after one of them is gone, it says so and nobody can start with the old list.
-- 2026-12-30 When a page changes the text the agent typed and tries to send its form in the same moment, the agent hears of both and asks the person to check that box. A box is read at once while its form waits for Send it, where it took five seconds and gave no answer.

@@ -4,7 +4,7 @@
 import type { WebContents } from "electron";
 import { actMarks } from "./act-marks.ts";
 import { personActs } from "./agent-press.ts";
-import { groupOf } from "./reach.ts";
+import { groupOf, sitesOf } from "./reach.ts";
 import { type HeardInput, isSentAs, type SentInput } from "./sent-input.ts";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
@@ -26,7 +26,7 @@ const driven = new WeakMap<WebContents, object>();
 const taking = new WeakSet<object>();
 // An act on one tab can make its page send the form of another one whose scripts it reaches, as one
 // it opened or one of its site. So no press made before the latest act that may reach it counts.
-const acts = actMarks(groupOf);
+const acts = actMarks({ groupOf, sitesOf });
 
 /** A press the phone makes in a page, from when it is sent until Electron told of it or never will. */
 interface Coming {
@@ -278,15 +278,15 @@ export async function countsOnceHeard(
 const acted = (page: WebContents, count: number): boolean =>
   acts.runs(page) || acts.since(page, count);
 
-/**
- * Gives `page`, which `opener` opened, the opener's last press, so a form it posts there can leave,
- * and what the agent did to the opener.
- */
+/** Gives `page`, which `opener` opened, the opener's last press, so a form it posts there can leave. */
 export function carryPress(opener: WebContents, page: WebContents): void {
   const last = pressed.get(opener);
   if (last !== undefined) pressed.set(page, last);
-  acts.carries(opener, page);
 }
+
+/** Gives `page`, which `opener` opened, what the agent did to the opener, whoever opened it. */
+export const carryActs = (opener: WebContents, page: WebContents): void =>
+  acts.carries(opener, page);
 
 /**
  * Whether a form sent `since` ms after the person's last press may leave: the press is that recent,
@@ -327,6 +327,6 @@ export function pressOnOk(page: WebContents, now: () => number): () => void {
   const [count, over] = [acts.now(), ended.get(page)];
   return () => {
     if (acted(page, count) || ended.get(page) !== over) return;
-    pressed.set(page, { at: now(), acts: count });
+    pressed.set(page, { at: now(), acts: acts.now() });
   };
 }
