@@ -42,6 +42,8 @@ const LISTED: Partial<Record<HarnessId, readonly HelperModel[]>> = {
 interface Given {
   /** Another application is at work. */
   readonly full?: boolean;
+  /** The website another application is at work on. */
+  readonly inUse?: string | undefined;
   readonly settings?: Partial<Settings>;
   /** What the app read of the providers' lists by now, which is nothing right after it opened. */
   readonly read?: Partial<PickServices>;
@@ -81,7 +83,10 @@ export async function dueCv(name: string, given: Given = {}) {
       goingOn: () => false,
       working: (one: number) => working.has(one),
       stillCurrent: () => now,
-      line: { full: () => given.full === true },
+      line: {
+        full: (_: number, site?: string) =>
+          given.full === true || (site !== undefined && site === given.inUse),
+      },
     },
   };
   const ask: TwoModelsAsk = {

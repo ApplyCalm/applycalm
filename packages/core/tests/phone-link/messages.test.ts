@@ -52,6 +52,7 @@ const FROM_COMPUTER: readonly FromComputer[] = [
     line: {
       running: LEDGER,
       alsoRunning: [NEW],
+      sideBySide: true,
       entries: [{ ...NEW, why: "forms", room: false }],
     },
     atWork: [{ ...LEDGER, working: true }, NEW],

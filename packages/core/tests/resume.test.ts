@@ -10,12 +10,14 @@ import { noteDownload } from "../src/downloads.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { keepMessage } from "../src/messages.ts";
 import { noteHeld } from "../src/held-forms.ts";
+import { leaveLine } from "../src/leave-line.ts";
 import { askQuestion, pauseQuestions } from "../src/questions.ts";
 import {
   cutOff,
   endWorkingRuns,
   goesOn,
   leftOver,
+  leftToContinue,
   leftToPerson,
   tabWithPerson,
   waitForContinue,
@@ -33,6 +35,7 @@ import {
 import { noteMaybeSent } from "../src/sent-forms.ts";
 import { setSnoozed } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
+import { joinLine } from "../src/waiting-line.ts";
 import { approved, atTime, HOST, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { FIT, ON_SITE, REASONS, recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
@@ -206,6 +209,26 @@ void test("a run of a backup to be restored waits for Continue, and one cut off 
     assert.deepEqual(await goingOn(folder), []);
     await atTime(folder, LATER, startRun(application, "codex"));
     assert.deepEqual(await goingOn(folder, LATER + MINUTE), [{ application, link: LINK }]);
+  }));
+
+void test("one that joined the line since waits for Continue, as does one taken out of it", () =>
+  inFolder(async (folder) => {
+    const [waits, left] = [
+      await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK })),
+      await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: `${LINK}-2` })),
+    ];
+    for (const one of [waits, left]) await atTime(folder, NOW, startRun(one, "codex"));
+    assert.equal((await goingOn(folder)).length, 2);
+    // They joined at that start, and the app closed before their turn came.
+    for (const one of [waits, left]) await atTime(folder, LATER, joinLine(one, {}));
+    await atTime(folder, LATER, Effect.andThen(leaveLine(left), leftToContinue(left)));
+    assert.deepEqual(await goingOn(folder, LATER + MINUTE), []);
+    // A turn that began since is one the app closed on again.
+    await atTime(folder, LATER + MINUTE, startRun(waits, "codex"));
+    assert.deepEqual(
+      (await goingOn(folder, LATER + 2 * MINUTE)).map(({ application }) => application),
+      [waits],
+    );
   }));
 
 void test("a run of a backup written with other spaces waits for Continue too", () =>

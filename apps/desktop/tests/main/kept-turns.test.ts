@@ -62,6 +62,31 @@ void test("each turn at work keeps the tabs it took, and no other turn or page o
   }
 });
 
+void test("one set of tabs that is free is room for one turn, of those that start together", () => {
+  const { tabs, waiting, working, turn, end } = browser(11_150);
+  try {
+    // Turns side by side left more forms than the app keeps, and one set that is free.
+    const all = Array.from({ length: MOST_KEPT + 3 }, (_, at) => at + 1);
+    for (const id of all) {
+      working.add(id);
+      turn(id);
+    }
+    working.clear();
+    for (const id of all.slice(1)) waiting.add(id);
+    assert.deepEqual([tabs.room(20), tabs.room(21)], [true, true]);
+    assert.equal(tabs.room(21, [20]), false);
+    assert.equal(tabs.room(20, [20]), true, "it starts itself");
+    assert.equal(tabs.room(2, [20]), true, "it has tabs of its own");
+    // The free set is the first one's own, which starts too.
+    assert.equal(tabs.room(20, [1]), false);
+    working.add(20);
+    assert.equal(turn(20), 11_150);
+    assert.equal(tabs.room(21, [20]), false, "which counts once, as it has them now");
+  } finally {
+    end();
+  }
+});
+
 void test("the tabs a turn took are no other's before it has bound them", () => {
   const { tabs, working, turn, end } = browser(11_100);
   try {

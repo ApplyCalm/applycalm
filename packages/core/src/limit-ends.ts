@@ -20,6 +20,10 @@ const Row = Schema.Struct({
   /** Whether it says how the account stands. */
   says: Schema.BooleanFromBit,
 });
+/** How the account of a run stood with its limit as that run ended. */
+interface LimitEnd extends Pick<typeof Row.Type, "startedAt" | "endedAt" | "atLimit" | "resetsAt"> {
+  readonly used: AgentUsed;
+}
 const agentIn = Schema.decodeUnknownOption(Schema.fromJsonString(AgentUsed));
 
 /**
@@ -61,9 +65,10 @@ const page = (before: { readonly id: number; readonly endedAt: string }, since: 
   });
 
 /**
- * The last of those runs to end whose agent `counts`, or nothing when none says how it stands. An
- * end at a limit whose time the agent did not say is left out. With `untimedMs` it counts too, and
- * only the runs that ended in that time are read.
+ * The last of those runs to end whose agent `counts`, or nothing when none says how it stands. One
+ * that did its work says so of a limit only if it began after that. An end at a limit whose time the
+ * agent did not say is left out. With `untimedMs` it counts too, and only the runs that ended in
+ * that time are read.
  */
 export const lastLimitEnd = (counts: (used: AgentUsed) => boolean, untimedMs?: number) =>
   Effect.gen(function* () {
@@ -71,16 +76,25 @@ export const lastLimitEnd = (counts: (used: AgentUsed) => boolean, untimedMs?: n
     const since = new Date((yield* Clock.currentTimeMillis) - longest).toISOString();
     // A later time than any run can have ended at.
     let before = { id: 0, endedAt: "9999" };
+    // Of those that did their work, the one that began last.
+    let worked: LimitEnd | undefined;
     for (;;) {
       const rows = yield* page(before, since);
       for (const { used, id: _id, says, ...end } of rows) {
         if (!says || (end.atLimit && end.resetsAt === null && untimedMs === undefined)) continue;
         // An agent only a newer build knows runs none of this one's.
         const by = Option.getOrUndefined(agentIn(used));
-        if (by !== undefined && counts(by)) return { ...end, used: by };
+        if (by === undefined || !counts(by)) continue;
+        if (end.atLimit)
+          return worked !== undefined && worked.startedAt >= end.endedAt
+            ? worked
+            : { ...end, used: by };
+        if (worked === undefined || end.startedAt > worked.startedAt) worked = { ...end, used: by };
       }
       const last = rows.at(-1);
-      if (last === undefined || rows.length < PAGE) return undefined;
+      // No limit before that one began stands any more.
+      const over = worked !== undefined && last !== undefined && last.endedAt < worked.startedAt;
+      if (last === undefined || rows.length < PAGE || over) return worked;
       before = last;
     }
   });

@@ -8,7 +8,7 @@ type AtWork = NonNullable<NeedsYou["atWork"]>;
 
 /** What a row says that its application waits for. */
 export type Says =
-  | { readonly kind: "waits" | "waitsForRoom" | "waitsForLimit" | "notStarted" }
+  | { readonly kind: "waits" | "next" | "waitsForRoom" | "waitsForLimit" | "notStarted" }
   | { readonly kind: "startsAfter"; readonly name: string }
   | { readonly kind: "waitsForSite"; readonly name: string | undefined }
   | { readonly kind: "place"; readonly place: number; readonly total: number };
@@ -23,8 +23,11 @@ export interface LineRow extends Entry {
   /** Undefined at that end of the line. */
   readonly up: Step | undefined;
   readonly down: Step | undefined;
-  /** What a press starts it with: at once, or first in the line. None where neither helps. */
-  readonly starts: "now" | "next" | undefined;
+  /**
+   * What a press starts it with: at once, or first in the line. One whose website is in use only
+   * goes to the front, as others pass it there. None where neither helps.
+   */
+  readonly starts: "now" | "next" | "front" | undefined;
 }
 
 /** Every application of the line that the agent works on now. */
@@ -42,10 +45,16 @@ function runningName(running: Line["running"], { company }: Entry): string | und
 }
 
 /** What a press on the entry `at` its place starts it with. The first in the line stays there. */
-function startOf({ why, room, first }: Entry, at: number): LineRow["starts"] {
-  if (!room) return undefined;
+function startOf(
+  { why, room, first, site }: Entry,
+  at: number,
+  { running, sideBySide }: Line,
+): LineRow["starts"] {
+  // A computer from before would stop the one at work for it.
+  if (!room || (running !== null && sideBySide === undefined)) return undefined;
   if (first === undefined) return "now";
-  return at === 0 && why !== "restart" ? undefined : "next";
+  if (at === 0 && why !== "restart") return undefined;
+  return site === undefined ? "next" : "front";
 }
 
 export function lineRows(line: Line): LineRow[] {
@@ -63,7 +72,8 @@ export function lineRows(line: Line): LineRow[] {
       return { kind: "waitsForSite", name: runningName(entry.site, entry) };
     if (at !== next) return { kind: "place", place: at + 1, total: entries.length };
     const name = runningName(aloneAtWork(line), entry);
-    return name === undefined ? { kind: "waits" } : { kind: "startsAfter", name };
+    if (name !== undefined) return { kind: "startsAfter", name };
+    return { kind: line.running === null ? "waits" : "next" };
   };
   return entries.map((entry, at) => {
     const above = entries[at - 1];
@@ -73,7 +83,7 @@ export function lineRows(line: Line): LineRow[] {
       says: says(entry, at),
       up: above && { before: above.application },
       down: last ? undefined : { before: entries[at + 2]?.application ?? null },
-      starts: startOf(entry, at),
+      starts: startOf(entry, at, line),
     };
   });
 }

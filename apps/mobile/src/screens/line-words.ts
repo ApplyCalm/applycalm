@@ -17,11 +17,14 @@ export function reasonOf(t: TFunction, { says }: Pick<LineRow, "says">): string 
       ? t("line.waitsForSiteOther")
       : t("line.waitsForSite", { name: isolated(says.name) });
   if (says.kind === "startsAfter") return t("line.startsAfter", { name: isolated(says.name) });
+  if (says.kind === "next") return t("line.next");
   if (says.kind === "place")
     return t("line.placeOf", { place: String(says.place), total: String(says.total) });
   return t("line.waits");
 }
 
 /** The words of the button that starts it, at once or first in the line. */
-export const startOf = (t: TFunction, starts: LineRow["starts"]): string =>
-  starts === "next" ? t("line.startNext") : t("line.start");
+export const startOf = (t: TFunction, starts: LineRow["starts"]): string => {
+  if (starts === "front") return t("line.toFront");
+  return starts === "next" ? t("line.startNext") : t("line.start");
+};

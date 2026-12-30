@@ -103,6 +103,11 @@ const Line = Schema.Struct({
   running: Schema.NullOr(Named),
   /** The others it works on beside that one. A computer from before leaves them out. */
   alsoRunning: Schema.optionalKey(Schema.Array(Named)),
+  /**
+   * Start now stops nobody at work. A computer from before leaves it out, and stops the one at work
+   * for it.
+   */
+  sideBySide: Schema.optionalKey(Schema.Literal(true)),
   /** The next to start first. */
   entries: Schema.Array(
     Schema.Struct({

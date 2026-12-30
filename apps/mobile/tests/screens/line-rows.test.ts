@@ -27,6 +27,7 @@ const turn = { why: "turn", room: true } as const;
 
 const line = (running: Line["running"], ...entries: Line["entries"]): Line => ({
   running,
+  sideBySide: true,
   entries,
 });
 
@@ -44,7 +45,7 @@ void test("the next to start names the one at work, and the others say their pla
 void test("beside several at work the next to start names none", () => {
   const several = { ...line(BOOKS, { ...MAPS, ...turn }), alsoRunning: [BAKERY] };
   const [row] = lineRows(several);
-  assert.deepEqual(row?.says, { kind: "waits" });
+  assert.deepEqual(row?.says, { kind: "next" });
   assert.deepEqual(atWorkIn(several), [BOOKS, BAKERY]);
   const working = [BOOKS, BAKERY, NEW].map((one) => ({ ...one, working: true as const }));
   assert.deepEqual(atWorkBeside(working, several), [{ ...NEW, working: true }]);
@@ -88,6 +89,17 @@ void test("a press starts an entry now, or next where it waits still, and the fi
   assert.deepEqual(starts({ ...MAPS, ...waits, room: false }), [undefined]);
 });
 
+void test("one whose website is in use only moves to the front, as others can pass it", () => {
+  const site = { ...BAKERY, ...turn, first: true, site: BOOKS } as const;
+  assert.deepEqual(starts({ ...MAPS, ...turn, first: true }, site), [undefined, "front"]);
+});
+
+void test("a computer from before, whose Start now stops the one at work, offers it beside none", () => {
+  const { sideBySide: _, ...older } = line(BOOKS, { ...MAPS, ...turn });
+  assert.equal(lineRows(older)[0]?.starts, undefined);
+  assert.equal(lineRows({ ...older, running: null })[0]?.starts, "now");
+});
+
 void test("one that waits after a restart or for room says so, and so does one that starts next", () => {
   const says = (running: Line["running"], entry: Pick<Line["entries"][number], "why" | "room">) =>
     lineRows(line(running, { ...MAPS, ...entry }))[0]?.says.kind;
@@ -95,7 +107,7 @@ void test("one that waits after a restart or for room says so, and so does one t
   assert.equal(says(null, { why: "forms", room: false }), "waitsForRoom");
   assert.equal(says(BOOKS, { why: "turn", room: false }), "waitsForRoom");
   assert.equal(says(null, turn), "waits");
-  assert.equal(says(NEW, turn), "waits");
+  assert.equal(says(NEW, turn), "next");
   // The first one after a restart does not start by itself, so the next one is the next to start.
   const rows = lineRows(
     line(BOOKS, { ...MAPS, why: "restart", room: true }, { ...BAKERY, ...turn }),

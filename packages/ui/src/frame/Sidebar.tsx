@@ -277,7 +277,7 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   useShiftGuard(list);
   const draw = rowOf(workingOn, onPick);
   return (
-    <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
+    <nav aria-labelledby={labelId} className="mt-5 flex min-h-32 flex-1 flex-col px-2">
       {/* The button stands beside the heading, so the list's name is the heading's words alone. */}
       <div className="flex h-8 items-center gap-2 ps-2">
         <p id={labelId} className="flex min-w-0 flex-1 gap-2 text-small font-medium text-ink-muted">

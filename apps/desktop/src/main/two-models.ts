@@ -17,6 +17,7 @@ import { type HelperModel, recipientOf } from "./helper-targets.ts";
 import { agentNamed, isTypedModel, type PickServices } from "./job-agent.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { Current } from "./job-run.ts";
+import { domainAt } from "./line-places.ts";
 import { choiceOf, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
 import { storedJob } from "./stored-job.ts";
 
@@ -160,7 +161,8 @@ export async function tailorTwo(
     },
     () => goOn(made, runs.stillCurrent(made)),
   ];
-  // While another application is at work, each goes in front of the line, the last one first.
-  for (const start of runs.line?.full(id) ? [others, own] : [own, others]) start();
+  // While they have to wait, each goes in front of the line, the last one first.
+  const site = ask.site === null ? undefined : domainAt(ask.site.address);
+  for (const start of runs.line?.full(id, site) ? [others, own] : [own, others]) start();
   return "started";
 }

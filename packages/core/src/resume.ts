@@ -12,6 +12,7 @@ import { lastWord, needsHandBack, saidByHand } from "./page-waits.ts";
 import type { CallDid } from "./run-calls.ts";
 import { leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
 import { markAsked } from "./tailor-ask.ts";
+import { waitsInLine } from "./waiting-line.ts";
 
 /** Whose tab the last event of `run` says it was as the app closed on it, if the app cut it off. */
 export function cutOff(run: Pick<StoredRun, "events"> | undefined): "agent" | "person" | undefined {
@@ -65,7 +66,8 @@ export interface GoesOn {
 
 /**
  * The applications whose turn the app closed on and that go on by themselves, in the order those
- * turns started. One settled, or snoozed now, rests until it wakes.
+ * turns started. One settled, or snoozed now, rests until it wakes. One that waits in the line since
+ * a start before waits for Continue, as every entry of it does.
  */
 export const goesOn = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -80,7 +82,7 @@ export const goesOn = Effect.gen(function* () {
   const going: GoesOn[] = [];
   for (const { application, link } of rows) {
     const runs = yield* runsOf(application);
-    if (cutOff(runs.at(-1)) === undefined) continue;
+    if (cutOff(runs.at(-1)) === undefined || (yield* waitsInLine(application))) continue;
     if (goesOnAlone(yield* dueTurn(application), runs)) going.push({ application, link });
   }
   return going;
@@ -120,6 +122,16 @@ export const endWorkingRuns = Effect.gen(function* () {
   }
 });
 
+const toPerson = (saved: Parameters<Parameters<typeof rewrite>[1]>[0]) =>
+  saved.map((event) => ("cutOff" in event ? { ...event, cutOff: "person" } : event));
+
+/** Leaves the last run of `application` to the person's Continue, if the app closed on it. */
+export const leftToContinue = (application: number) =>
+  Effect.gen(function* () {
+    const last = (yield* runsOf(application)).at(-1);
+    if (last !== undefined && cutOff(last) === "agent") yield* rewrite(last.id, toPerson);
+  });
+
 /**
  * Leaves every run the app closed on to the person's Continue, in a backup about to be restored. Its
  * jobs may be months old, so none may start by itself, nor at the reset of a usage limit. The events
@@ -128,10 +140,7 @@ export const endWorkingRuns = Effect.gen(function* () {
 export const waitForContinue = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs`;
-  for (const { id } of rows)
-    yield* rewrite(id, (saved) =>
-      saved.map((event) => ("cutOff" in event ? { ...event, cutOff: "person" } : event)),
-    );
+  for (const { id } of rows) yield* rewrite(id, toPerson);
   for (const { application } of yield* limitWaits) yield* endYes(application);
 });
 

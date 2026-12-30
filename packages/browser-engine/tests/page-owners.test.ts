@@ -233,6 +233,22 @@ void test("Hand back gives an application the page the person opened, and no oth
   assert.deepEqual([readableFor(others, 1), readableFor(others, 3)], [true, false]);
 });
 
+void test("a Hand back that has to wait after all gives no page, nor one the site led to since", () => {
+  for (const moves of [false, true]) {
+    const tab = new Tab();
+    followPages(tab);
+    tab.opens(APPLY, "person");
+    const takesBack = handedTo(tab, 3);
+    if (moves) tab.goes(REVIEW);
+    assert.equal(readableFor(tab, 3), true);
+    takesBack();
+    assert.equal(readableFor(tab, 3), false);
+  }
+  const own = filling(1);
+  handedTo(own, 1)();
+  assert.equal(readableFor(own, 1), true, "the page its agent opened stays its own");
+});
+
 void test("a page the person opens where no turn worked is not the application's until Hand back", () => {
   const tab = new Tab();
   followPages(tab);

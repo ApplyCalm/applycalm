@@ -2,7 +2,6 @@
 // next one starts once every turn of one at work is over: handed over, asked, done, failed or stopped.
 // The agent starts none that waited since before a restart until the person asks.
 import { moveInLine, type Waiting } from "@applycalm/core/waiting-line";
-import { sameLimit } from "../shared/limits.ts";
 import type { LineStart } from "../shared/waiting-line.ts";
 import { type Asker, checkStill, Refused, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
@@ -130,13 +129,15 @@ function lineTurns(options: LineOptions, entries: Entries) {
       const site = sites.get(application);
       // A Hand back or a delete can have taken a place meanwhile, and its end asks for the next.
       if (quitting.now || !placeLeft()) return;
-      if (!asked.has(application) || chains.has(application) || resting.has(application)) continue;
+      const asks = asked.get(application);
+      if (asks === undefined || chains.has(application)) continue;
+      if (resting.has(application) && asks.anyway !== true) continue;
       if (!entries.free(application, site)) continue;
       begin(one, site);
       began = true;
-      const tried = tries.get(application);
-      for (const [other, rest] of tries)
-        if (tried && sameLimit(rest.agent, tried.agent)) resting.set(other, rest);
+      // The others on its account wait for how its try ends.
+      const others = tries.find((group) => group.has(application));
+      for (const [other, rest] of others ?? []) resting.set(other, rest);
     }
     rests?.wake(resting.values(), next);
     if (!began && line[0] !== undefined) changed(line[0].application);
@@ -146,9 +147,10 @@ function lineTurns(options: LineOptions, entries: Entries) {
     const alone = entries.aloneSince(application);
     const waits = async () => {
       const site = await entries.siteOf(application);
-      if (await entries.joins(application, site, asks, alone)) return true;
-      enter(application, site);
-      return false;
+      const joined = await entries.joins(application, site, asks, alone);
+      if (joined) asks.joined?.();
+      else enter(application, site);
+      return joined;
     };
     if (await steps.inTurn(waits)) return;
     try {
@@ -165,22 +167,25 @@ type Turns = ReturnType<typeof lineTurns>;
  * Starts the entry of `application` as Start now does, in the line's own step, or puts it first
  * where it has to wait still. `alone` says that the person used its page since they pressed.
  */
-function startsNow({ workspace, kept, changed }: LineOptions, entries: Entries, turns: Turns) {
+function startsNow({ workspace, changed }: LineOptions, entries: Entries, turns: Turns) {
   const { chains, asked } = entries;
   return async (application: number, asker: Asker, alone?: () => boolean): Promise<LineStart> => {
     const byPhone = asker.phone !== undefined;
     checkStill(asker);
     const one = await entries.entry(application);
     const site = await entries.siteOf(application);
-    const room = one && !chains.has(application) && kept.room(application);
+    const room = one && !chains.has(application) && entries.roomFor(application);
     const keeps = room && (await keepsPress(workspace, one, byPhone));
+    // After a restart nothing noted yet which page its turn takes.
+    if (keeps) await entries.notesPage(one);
     // The person used its page since, so it leaves the line and nothing is said of its tab.
     if (alone?.() === false) return "started";
     if (!one || !keeps) return "noRoom";
     const { phone, limit: _yes, ...theirs } = one;
-    const { pressed: _phones, ...asks } = asked.get(application) ?? {};
+    const { pressed: _before, ...asks } = asked.get(application) ?? {};
     const again = !byPhone && phone?.again === true ? { again: true as const } : {};
-    asked.set(application, { ...asks, ...again, ...(byPhone ? { pressed: asker.still } : {}) });
+    const pressed = byPhone ? { pressed: asker.still } : {};
+    asked.set(application, { ...asks, ...again, ...pressed, anyway: true });
     // A phone removed meanwhile starts nothing, and what it pressed waits for the person.
     checkStill(asker);
     if (entries.free(application, site)) {
@@ -246,9 +251,10 @@ function lineCalls(options: LineOptions, entries: Entries, turns: Turns) {
     },
     goOnWith: (applications, stands) =>
       steps.inTurn(async () => {
-        for (const application of applications)
+        // The last one first, each to the front, so they stand before those that waited then.
+        for (const application of applications.toReversed())
           if (!chains.has(application) && (await stands(application)))
-            await entries.join(application, {});
+            await entries.join(application, { front: true });
         await fill();
       }),
   };

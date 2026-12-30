@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { startFormServer } from "../forms/server.ts";
+import { startedSites, startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -37,6 +37,12 @@ const OTHER_FORM = `${FORM}?other`;
 const linkOf = (name: string) => `${forms.pageUrl("employer")}?${name}`;
 /** A link as the line shows it until the agent reads the job. */
 const shortOf = (name: string) => linkOf(name).replace("http://", "");
+/** A link on a website of its own, which is this computer, so that only the one place is taken. */
+const apart = (name: string) => linkOf(name).replace("127.0.0.1", `jobs.${name}.example`);
+const APART = ["orchard", "birch", "cedar", "dune"];
+startedSites.push(...APART.map((name) => new URL(apart(name)).origin));
+const shortApart = (name: string) => apart(name).replace("http://", "");
+const HERE = { siteHere: "*.example" };
 const sent = () => forms.requests.filter((request) => request.submit).length;
 
 /** The first turn of a job at `company`, which ends as it asks about the site of the form. */
@@ -98,7 +104,8 @@ async function waitsBehind(page: Page, say: Say, id: string) {
   // Both links are on one website, whose sign-in two agents would share.
   const waits = say("line.waitsForSite", { name: JOB.company });
   assert.deepEqual(await reasons(page), [waits]);
-  assert.equal(plain(await notice(page).getByRole("status").innerText()), waits);
+  const why = say("line.siteWhy", { name: JOB.company });
+  assert.equal(plain(await notice(page).getByRole("status").innerText()), why);
   // It starts by itself, so the one way out of the line is all the strip offers.
   const buttons = await notice(page).getByRole("button").allInnerTexts();
   assert.deepEqual(buttons, [say("line.remove")]);
@@ -116,15 +123,15 @@ async function pressIn(page: Page, name: string) {
 
 /** Moves the last of three up to the first place, by keyboard. */
 async function toTheFront(page: Page, say: Say, name: string) {
-  const up = await pressIn(page, say("line.moveUp", { role: shortOf("dune") }));
-  await untilLine(page, ["birch", "dune", "cedar"].map(shortOf));
+  const up = await pressIn(page, say("line.moveUp", { role: shortApart("dune") }));
+  await untilLine(page, ["birch", "dune", "cedar"].map(shortApart));
   // The button keeps the keyboard, so the next press moves the same application on.
   await up.press("Enter");
-  await untilLine(page, ["dune", "birch", "cedar"].map(shortOf));
+  await untilLine(page, ["dune", "birch", "cedar"].map(shortApart));
   assert.equal(await up.evaluate((button) => button === document.activeElement), true);
   assert.equal(await up.getAttribute("aria-disabled"), "true");
   const place = say("line.place", {
-    role: shortOf("dune"),
+    role: shortApart("dune"),
     place: "1",
     total: "3",
   });
@@ -206,31 +213,31 @@ for (const [language, appearance] of looks) {
       const turns = [AT_WORK, firstTurn("Birch Co", "Baker"), firstTurn("Dune Tours", "Guide")];
       const userData = freshFolder(`line-order-${name}`);
       writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-      const app = await startApp(userData, { language, appearance, agentsAtOnce: 1 });
+      const app = await startApp(userData, { language, appearance, agentsAtOnce: 1 }, HERE);
       const { page } = app;
       const say = messagesOf(language);
       try {
         await setPageSize(page, { width: 1280, height: 800 });
-        await send(page, say, linkOf("orchard"));
+        await send(page, say, apart("orchard"));
         await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
         const first = shownId(page);
-        await sendNew(page, say, linkOf("birch"));
-        const removed = await sendNew(page, say, linkOf("cedar"));
-        const dune = await sendNew(page, say, linkOf("dune"));
-        await untilLine(page, ["birch", "cedar", "dune"].map(shortOf));
+        await sendNew(page, say, apart("birch"));
+        const removed = await sendNew(page, say, apart("cedar"));
+        const dune = await sendNew(page, say, apart("dune"));
+        await untilLine(page, ["birch", "cedar", "dune"].map(shortApart));
         assert.deepEqual(await reasons(page), [
           say("line.startsAfter", { name: JOB.company }),
           say("line.placeOf", { place: "2", total: "3" }),
           say("line.placeOf", { place: "3", total: "3" }),
         ]);
         await toTheFront(page, say, name);
-        await pressIn(page, say("line.removeRole", { role: shortOf("cedar") }));
-        await untilLine(page, ["dune", "birch"].map(shortOf));
+        await pressIn(page, say("line.removeRole", { role: shortApart("cedar") }));
+        await untilLine(page, ["dune", "birch"].map(shortApart));
         const left = await page.evaluate((id) => window.applycalm.getJob(id), removed);
         assert.equal(left.application.status, "needsYou");
         // Start next puts one before the others, and the one at work goes on.
-        await pressIn(page, say("line.startRoleNext", { role: shortOf("birch") }));
-        await untilLine(page, ["birch", "dune"].map(shortOf));
+        await pressIn(page, say("line.startRoleNext", { role: shortApart("birch") }));
+        await untilLine(page, ["birch", "dune"].map(shortApart));
         const { running } = await page.evaluate(() => window.applycalm.getLine());
         assert.deepEqual([running, toldTasks(userData).length], [[first], 1]);
         assert.equal(shownId(page), dune);

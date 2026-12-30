@@ -12,6 +12,7 @@ import { Schema } from "effect";
 import { cvPair } from "../../src/main/cv-versions.ts";
 import { familyView } from "../../src/main/family-view.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
+import { domainAt } from "../../src/main/line-places.ts";
 import { FamilySchema } from "../../src/shared/forks.ts";
 import type { Agent } from "../../src/shared/job.ts";
 import { parseCvPair } from "../../src/shared/two-models.ts";
@@ -43,6 +44,12 @@ void test("the press starts both, each with its model, and the page reads both a
 
 void test("while another application works, both wait in the line with the first one in front", async () => {
   const at = await offered("two-models-line", { full: true });
+  await at.press();
+  assert.deepEqual(at.started, [await made(at), at.id]);
+});
+
+void test("on a website in use both wait too, though a place is free", async () => {
+  const at = await offered("two-models-site", { inUse: domainAt(ORCHARD) });
   await at.press();
   assert.deepEqual(at.started, [await made(at), at.id]);
 });

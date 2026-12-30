@@ -121,6 +121,10 @@ async function spending({ providers, settings }: StandIns, agent: RunAgent) {
 const spends = (accounts: readonly (string | null)[], agent: RunAgent) => (used: LimitedAgent) =>
   accounts.some((account) => sameLimit(used, { ...namedAgent(agent), account }));
 
+/** Tells of another agent whether it spends the limit of `agent` too, as one on its sign-in does. */
+export const sharingWith = async (services: StandIns, agent: RunAgent) =>
+  spends(await spending(services, agent), agent);
+
 /** Which runs spend the limit of `agent`, and what its accounts told of it. */
 async function limitsOf(services: StandIns, agent: RunAgent) {
   const accounts = await spending(services, agent);
@@ -192,7 +196,7 @@ export async function reachedUntil(
 
 /** Whether `fallback` spends the limit that `used` does, so it can't stand in for it. */
 const sharesLimit = async (services: StandIns, fallback: RunAgent, used: LimitedAgent) =>
-  spends(await spending(services, fallback), fallback)(used);
+  (await sharingWith(services, fallback))(used);
 
 /** Whether the fallback agent of Settings shares the limit of the agent it would stand in for. */
 export async function fallbackShares(services: StandIns): Promise<boolean> {

@@ -1,6 +1,6 @@
 // Over the message box of an application that waits its turn: what it waits for, as T3 Code's queue
 // stands over its composer, with the ways to start it now and to take it out.
-import { Clock, Play } from "lucide-react";
+import { ArrowUpToLine, Clock, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import { useFrameData } from "../frame/frame-data.ts";
@@ -12,15 +12,18 @@ import { RoomHolders } from "../frame/RoomHolders.tsx";
 function Reason({ row }: { readonly row: LineRow }) {
   const { t } = useTranslation();
   const words = useLineWords();
-  const starts = row.rests === undefined ? words.reason(row) : words.limit(row.rests);
-  const pressed = row.starts === "next" ? t("line.nextWhenPressed") : t("line.startsWhenPressed");
+  const reason = words.longer(row) ?? words.reason(row);
+  const starts = row.rests === undefined ? reason : words.limit(row.rests);
+  const pressed = row.starts === "now" ? t("line.startsWhenPressed") : t("line.nextWhenPressed");
   const waits = row.why === "restart" ? pressed : starts;
   // A sentence takes the width, and the buttons then stand below it.
   const rests = row.room && row.rests !== undefined;
-  const long = !row.room || row.why === "restart" || rests;
+  const alone = row.room && row.starts === undefined;
+  const long = !row.room || row.why === "restart" || rests || words.longer(row) !== undefined;
+  const width = alone ? "basis-36" : long ? "basis-full" : "basis-52";
   const place = rests ? words.place(row.id) : undefined;
   return (
-    <div className={`flex flex-1 items-start gap-2 ${long ? "basis-full" : "basis-52"}`}>
+    <div className={`flex flex-1 items-start gap-2 ${width}`}>
       {/* Words of two lines leave the icon level with the first. */}
       <span className="flex h-8 shrink-0 items-center">
         <Icon icon={Clock} />
@@ -38,6 +41,7 @@ function Reason({ row }: { readonly row: LineRow }) {
 
 export function WaitingNotice({ application }: { readonly application: string }) {
   const { t } = useTranslation();
+  const words = useLineWords();
   const { line } = useFrameData();
   const known = useLineJobs();
   const row = line && lineRows(line, known).find(({ id }) => id === application);
@@ -54,12 +58,12 @@ export function WaitingNotice({ application }: { readonly application: string })
           <Button
             size="small"
             kind="plain"
-            icon={Play}
+            icon={row.starts === "now" || row.starts === undefined ? Play : ArrowUpToLine}
             disabled={!row.room}
             className="disabled:text-line-strong disabled:hover:bg-transparent"
             onClick={() => void window.applycalm.startWaiting(application)}
           >
-            {row.starts === "next" ? t("line.startNext") : t("line.start")}
+            {words.startNames(row).name}
           </Button>
         )}
         <Button

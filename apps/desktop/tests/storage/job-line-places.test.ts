@@ -108,6 +108,30 @@ void test("one agent at a time works on a website, and another site goes first",
   }),
 );
 
+void test("one waits for its website while no place is free either", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const first = await jobAt(workspace, "https://jobs.kestrel.example/map-designer");
+    const same = await jobAt(workspace, "https://www.kestrel.example/map-reader");
+    const other = await jobAt(workspace, "https://jobs.orchard.example/map-designer");
+    const { line, started, ask, nth } = lineOf(workspace);
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(same);
+    await ask(other);
+    assert.deepEqual(
+      (await line.view()).entries.map(({ why, beside }) => [why, beside]),
+      [
+        ["site", String(first)],
+        ["turn", undefined],
+      ],
+    );
+    for (const count of [1, 2, 3]) {
+      (await nth(count, t.signal)).end();
+    }
+    assert.equal(started.length, 3);
+  }),
+);
+
 void test("an application still searched for by its words is on no website", LIMIT, (t) =>
   inWorkspace(async (workspace) => {
     const [first, second] = [await jobAt(workspace, null), await jobAt(workspace, null)];
@@ -234,6 +258,29 @@ void test("a place taken as the next is picked stays taken", LIMIT, (t) =>
     release();
     assert.equal((await nth(3, t.signal)).application, third);
     for (const turn of started) turn.end();
+  }),
+);
+
+/** One set of tabs is free, and no more may open. */
+const roomForOne = (application: number, starting: readonly number[] = []) =>
+  starting.every((one) => one === application);
+
+void test("those that start together share the room there is", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    const kept = { room: roomForOne, waiting: () => 0, holders: () => [] };
+    const { line, places, started, ask, nth } = lineOf(workspace, { kept });
+    places.now = 0;
+    for (const one of [first, second, third]) await ask(one);
+    places.now = 3;
+    await line.next();
+    assert.equal((await nth(1, t.signal)).application, first);
+    assert.equal(started.length, 1);
+    assert.deepEqual(
+      (await line.view()).entries.map(({ why }) => why),
+      ["forms", "forms"],
+    );
+    for (const count of [1, 2, 3]) (await nth(count, t.signal)).end();
   }),
 );
 

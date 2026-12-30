@@ -25,6 +25,13 @@ export interface Drives {
   readonly control: Control | undefined;
 }
 
+/**
+ * What `activity` says of the open page alone: the person has it, so agents at work in tabs of
+ * their own leave it idle once the open application's own turn, if it has one, is over.
+ */
+export const onThisPage = (activity: BrowserActivity, ownTurn: boolean): BrowserActivity =>
+  activity === "person" && !ownTurn ? "idle" : activity;
+
 /** Take control names the open application alone, and main checks its turn again. */
 export function controlOnShow(activity: BrowserActivity | undefined, pane: Pane): Drives {
   const { application, placed, failed, handBack } = pane;
