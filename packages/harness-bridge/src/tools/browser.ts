@@ -254,6 +254,9 @@ const PAGE_POSTED =
 // Said before the words above when the page does not show the answer the act was to give.
 const NOT_KEPT =
   "The page does not show the answer you ticked, chose or set, so leave that question to the person too.";
+// Said there when the box shows another text. The form is the person's, so no more is typed in it.
+const NOT_AS_TYPED =
+  "The box does not show your text as you typed it, or ApplyCalm could not read it afterwards. Type no more in it. Name the box and what belongs in it to the person too, so that they check it before they send the form.";
 
 // A fill turn's words once the tab went to the person on a refused button or form (§4.4).
 const HANDED_OVER =
@@ -326,6 +329,7 @@ function acted(result: ActResult | AfterLook, handsOver: boolean) {
   if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
   if ("pagePosted" in result) {
     const message = handsOver ? POSTED_HANDED_OVER : PAGE_POSTED;
+    if (result.rewritten === true) return Effect.fail({ message: `${NOT_AS_TYPED} ${message}` });
     return Effect.fail({ message: result.kept === false ? `${NOT_KEPT} ${message}` : message });
   }
   if ("frameAsked" in result) return Effect.fail({ message: FRAME_ASKED });

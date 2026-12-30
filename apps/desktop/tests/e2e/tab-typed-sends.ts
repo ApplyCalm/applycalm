@@ -298,3 +298,12 @@ const leftBeside = async (tab: Tab) => ({
 export const typedSendsOfTab = (run: Run): Promise<void> => pressesOf(run, typedIn);
 export const typedLeavesOfTab = (run: Run): Promise<void> => pressesOf(run, leftForOthers);
 export const typedBesidesOfTab = (run: Run): Promise<void> => pressesOf(run, leftBeside);
+
+/** Types in boxes whose page sends the form in the same moment, on a tab that holds what is sent. */
+export const typedLoadsOfTab = (run: Run) =>
+  pressesOf(run, async (tab) => ({
+    same: await types(tab, "Weekly hours", "40"),
+    other: await types(tab, "Hourly rate", "40"),
+    sameFramed: await types(tab, "Shift hours", "40"),
+    otherFramed: await types(tab, "Shift code", "40"),
+  }));

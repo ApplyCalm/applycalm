@@ -37,6 +37,17 @@
         </p>
         <div role="textbox" aria-label="Comments" contenteditable="true"></div>
       </form>
+      <form method="post" action="/applications" id="fees">
+        <p>
+          <label>Hourly rate <input name="rate" /></label>
+        </p>
+      </form>
+      <form method="post" action="/applications" id="hours">
+        <p>
+          <label>Weekly hours <input name="hours" /></label>
+        </p>
+      </form>
+      <iframe src="/rewritten-frame" title="Shifts"></iframe>
     </main>
     <script>
       const connected = Object.getOwnPropertyDescriptor(Node.prototype, "isConnected");
@@ -79,6 +90,13 @@
       field("code").addEventListener("input", ({ target }) => {
         target.value = "";
       });
+      // Writes the amount its own way and sends its form in the same moment.
+      field("rate").addEventListener("input", ({ target }) => {
+        target.value = money.format(Number(target.value.replaceAll(/\D/g, "")) / 100);
+        target.form.requestSubmit();
+      });
+      // Sends its form too, and leaves the text as it was typed.
+      field("hours").addEventListener("input", ({ target }) => target.form.requestSubmit());
       window.kept = () => ({
         ...Object.fromEntries(new FormData(document.querySelector("form"))),
         remarks: document.querySelector("[contenteditable]").textContent,
