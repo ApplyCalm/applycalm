@@ -15,7 +15,7 @@ interface Place {
  * them on to all it starts, so a terminal can give another one's to a copy from the .deb.
  */
 export const inAppImage = ({ APPIMAGE, APPDIR }: Variables, execPath: string): boolean =>
-  APPIMAGE !== undefined && APPDIR !== undefined && execPath.startsWith(`${APPDIR}/`);
+  Boolean(APPIMAGE) && Boolean(APPDIR) && execPath.startsWith(`${APPDIR ?? ""}/`);
 
 /** Who brings a newer version, by how the app was built and where it runs. */
 export function whoInstalls(
@@ -24,4 +24,15 @@ export function whoInstalls(
 ): AppUpdate["installs"] {
   if (built !== "app" || platform !== "linux") return built;
   return inAppImage(env, execPath) ? "app" : "person";
+}
+
+/**
+ * The updater of electron-updater for this copy. The one for an AppImage looks for nothing outside
+ * of one. The library's own pick for a .deb installs with the administrator's password, so there
+ * the app only looks, and the person installs.
+ */
+export function updaterOf({ platform, env, execPath }: Place) {
+  if (platform === "darwin") return "MacUpdater";
+  if (platform !== "linux") return "NsisUpdater";
+  return inAppImage(env, execPath) ? "AppImageUpdater" : "DebUpdater";
 }

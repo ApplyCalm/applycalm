@@ -14,8 +14,8 @@ interface Site {
   version: string | undefined;
   /** Whether the file is another one than the site says. */
   broken: boolean;
-  /** What the site begins to answer and then says nothing more of. */
-  quiet: "version" | "file" | undefined;
+  /** What the site begins to answer and then says nothing more of, or the file it never begins. */
+  quiet: "version" | "file" | "start" | undefined;
 }
 
 /** The site, and the variables that send the app of `folder` to it. */
@@ -27,8 +27,12 @@ export async function updateSite(folder: string, version?: string) {
   const sha512 = createHash("sha512").update(next).digest("base64");
   const file = `ApplyCalm-${NEXT}.AppImage`;
   const heard: IncomingHttpHeaders[] = [];
+  const left: string[] = [];
   const server = createServer(({ url = "", headers }, response) => {
     heard.push(headers);
+    response.on("close", () => {
+      if (!response.writableEnded) left.push(url);
+    });
     if (site.version === undefined) {
       response.writeHead(503).end();
       return;
@@ -38,6 +42,7 @@ export async function updateSite(folder: string, version?: string) {
       response.writeHead(200, { "content-length": next.length }).write(next.subarray(0, 5));
       return;
     }
+    if (!names && site.quiet === "start") return;
     if (names) {
       const files = [{ url: file, sha512, size: next.length }];
       response.end(JSON.stringify({ version: site.version, files, path: file, sha512 }));
@@ -66,6 +71,8 @@ export async function updateSite(folder: string, version?: string) {
   return {
     site,
     heard,
+    /** What the app asked for and hung up on before the answer ended. */
+    left,
     started,
     cues: { APPLYCALM_UPDATE_FEED: feed, APPIMAGE: app },
     close: () => {

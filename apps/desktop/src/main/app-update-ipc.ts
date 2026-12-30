@@ -21,6 +21,7 @@ import { updateFeed } from "./test-run.ts";
 import { updateAsk } from "./update-ask.ts";
 import { updateNote } from "./update-note.ts";
 import { inAppImage, whoInstalls } from "./update-place.ts";
+import { hide } from "./window-close.ts";
 
 // The first look waits until the start is over.
 const FIRST_LOOK_MS = APPLYCALM_TEST_BUILD ? 0 : 15_000;
@@ -55,7 +56,7 @@ function leaveWith(engine: ReturnType<typeof updateEngine>, window: BrowserWindo
   };
   quitInto(() => {
     // All that keeps what the person does has ended by now, and a Mac installs for a while yet.
-    if (!window.isDestroyed()) window.hide();
+    if (!window.isDestroyed()) hide(window);
     // The new version can start before this one is gone, and must not take it for a second copy.
     app.releaseSingleInstanceLock();
     setTimeout(again, INSTALL_MS);

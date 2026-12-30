@@ -18,7 +18,7 @@ ApplyCalm can be released today without any account. The installers are then uns
 | `SHA256SUMS.txt`                                   | Checking a download                                        |
 | The sources of heic-to, libheif and libde265       | The licence of the photo decoder asks for them             |
 
-Once a day the app looks for a newer release. A signed Mac app, the Windows installer and an AppImage then update themselves at a press ([ARCHITECTURE §9](./ARCHITECTURE.md)). People with an unsigned Mac app or the `.deb` download the new version themselves. The app finds only a published release that is not marked as a pre-release, so leave that box empty. Anyone who can publish a release here can change the app on other people's computers, so keep two-factor sign-in on for every account that can.
+When it starts and then once a day, the app looks for a newer release. A signed Mac app, the Windows installer and an AppImage then update themselves at a press ([ARCHITECTURE §9](./ARCHITECTURE.md)). People with an unsigned Mac app or the `.deb` download the new version themselves. The app finds only a published release that is not marked as a pre-release, so leave that box empty. Anyone who can publish a release here can change the app on other people's computers, so keep two-factor sign-in on for every account that can.
 
 ## Make a release
 

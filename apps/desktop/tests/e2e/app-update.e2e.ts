@@ -170,7 +170,7 @@ void test(
 void test("a site that goes quiet is given up, and can be asked again", LIMIT, async () => {
   const say = messagesOf("en");
   const folder = freshFolder("app-update-quiet");
-  const { site, cues, close } = await updateSite(folder, NEXT);
+  const { site, left, cues, close } = await updateSite(folder, NEXT);
   after(close);
   const settings = { language: "en", appearance: "light", toolVersions: false } as const;
   const { page, close: ends } = await startApp(folder, settings, cues);
@@ -187,6 +187,15 @@ void test("a site that goes quiet is given up, and can be asked again", LIMIT, a
     await closeSettings(page, say);
     await shown(line(page).getByText(say("frame.update.downloadFailed")));
     await line(page).click();
+    // An answer that comes after all would write into the file of the next download.
+    site.quiet = "start";
+    await press(page, say, "again");
+    await reads(page, say, "downloading");
+    await reads(page, say, "downloadFailed");
+    assert.equal(
+      await until("three requests given up", () => left.length === 3 || undefined),
+      true,
+    );
     site.quiet = undefined;
     await press(page, say, "again");
     await reads(page, say, "ready");

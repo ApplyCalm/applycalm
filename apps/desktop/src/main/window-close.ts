@@ -57,7 +57,7 @@ async function ask(window: BrowserWindow, text: i18n): Promise<boolean> {
  * macOS leaves an empty screen behind when a window in full screen is hidden, so it leaves that
  * first. Gives how to call the hiding off until then.
  */
-function hide(window: BrowserWindow): () => void {
+export function hide(window: BrowserWindow): () => void {
   const away = () => window.hide();
   if (window.isFullScreen()) {
     window.once("leave-full-screen", away);
