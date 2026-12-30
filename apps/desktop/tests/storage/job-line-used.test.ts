@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { leaveLine } from "@applycalm/core/leave-line";
-import { LIMIT, lineOf, order, pressing, three } from "./job-line-setup.ts";
+import { joinLine } from "@applycalm/core/waiting-line";
+import { LIMIT, lineOf, order, pressing, type Then, three } from "./job-line-setup.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 
 void test("a page the person used after Hand back is theirs, and its entry leaves", LIMIT, (t) =>
@@ -78,6 +79,52 @@ void test("a press in the page while Hand back joins the line takes the page bac
     await joining;
     assert.deepEqual(await order(line), []);
     started[0]?.end();
+  }),
+);
+
+void test("a Take control while Hand back joins the line takes the page back", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const then: Then = {};
+    const { line, started, ask, nth } = lineOf(workspace, { workspace: pressing(workspace, then) });
+    void ask(first);
+    await nth(1, t.signal);
+    let given = true;
+    const stands = () => {
+      // The press comes as the entry is saved, once the line asked whether the Hand back stands.
+      if (given) then.save = () => void (given = false);
+      return given;
+    };
+    await ask(second, { handedBack: true, stands });
+    assert.equal(given, false);
+    assert.deepEqual(await order(line), []);
+    started[0]?.end();
+  }),
+);
+
+void test("a press in the page right after Start now counts after a restart too", LIMIT, () =>
+  inWorkspace(async (workspace) => {
+    const [first] = await three(workspace);
+    await workspace(joinLine(first, { handedBack: true }));
+    const then: Then = {};
+    const { line, started } = lineOf(workspace, { workspace: pressing(workspace, then) });
+    then.press = () => line.used(first);
+    assert.equal(await line.startNow(first), "started");
+    assert.equal(started.length, 0);
+    assert.deepEqual(await order(line), []);
+  }),
+);
+
+void test("a press in the page of one that goes on after a restart keeps the page", LIMIT, () =>
+  inWorkspace(async (workspace) => {
+    const [first] = await three(workspace);
+    await workspace(joinLine(first, { handedBack: true }));
+    const then: Then = {};
+    const { line, started } = lineOf(workspace, { workspace: pressing(workspace, then) });
+    then.save = () => line.used(first);
+    await line.goOnWith([first], async () => true);
+    assert.equal(started.length, 0);
+    assert.deepEqual(await order(line), []);
   }),
 );
 

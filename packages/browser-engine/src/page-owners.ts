@@ -47,6 +47,7 @@ export interface WithHistory {
 interface PageOfTab extends WithHistory {
   readonly id: number;
   readonly getURL: () => string;
+  readonly isDestroyed: () => boolean;
 }
 
 /** What the tab tells of a load that failed: its code, Chromium's name for why, and where. */
@@ -212,7 +213,9 @@ export function handedTo(page: PageOfTab, application: number): () => void {
   const { whose } = shownIn(page);
   if (!whose.persons && whose.application !== undefined) return () => undefined;
   note(page, { ...whose, application });
-  return () => note(page, whose);
+  return () => {
+    if (!page.isDestroyed()) note(page, whose);
+  };
 }
 
 /** `child`, a tab the page of `opener` opened, starts as that page is. */

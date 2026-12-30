@@ -86,6 +86,11 @@ void test("a press starts an entry now, or next where it waits still, and the fi
   assert.deepEqual(starts({ ...MAPS, ...turn }), ["now"]);
   // One from before a restart starts nothing by itself, wherever it stands.
   assert.deepEqual(starts({ ...MAPS, ...waits, why: "restart" }), ["next"]);
+  // The first one at a usage limit rests until the person starts it all the same.
+  assert.deepEqual(
+    starts({ ...MAPS, ...waits, rests: { at: "2026-12-30T18:00:00.000Z", told: true } }),
+    ["next"],
+  );
   assert.deepEqual(starts({ ...MAPS, ...waits, room: false }), [undefined]);
 });
 

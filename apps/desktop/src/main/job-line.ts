@@ -165,35 +165,46 @@ type Turns = ReturnType<typeof lineTurns>;
 
 /**
  * Starts the entry of `application` as Start now does, in the line's own step, or puts it first
- * where it has to wait still. `alone` says that the person used its page since they pressed.
+ * where it has to wait still. `alone` says that the person used no page of it since they pressed.
  */
-function startsNow({ workspace, changed }: LineOptions, entries: Entries, turns: Turns) {
+function startsNow({ workspace, changed, rests }: LineOptions, entries: Entries, turns: Turns) {
   const { chains, asked } = entries;
-  return async (application: number, asker: Asker, alone?: () => boolean): Promise<LineStart> => {
+  /** Whether its account is at a limit as they press, so this is their word to try all the same. */
+  const restsNow = async (application: number) =>
+    (await rests?.of([application], [...chains.keys()]))?.rests.has(application) === true;
+  return async (application: number, asker: Asker, alone: () => boolean): Promise<LineStart> => {
     const byPhone = asker.phone !== undefined;
     checkStill(asker);
     const one = await entries.entry(application);
     const site = await entries.siteOf(application);
-    const room = one && !chains.has(application) && entries.roomFor(application);
-    const keeps = room && (await keepsPress(workspace, one, byPhone));
+    if (!one || chains.has(application)) return "noRoom";
+    const keeps = entries.roomFor(application) && (await keepsPress(workspace, one, byPhone));
+    const anyway = keeps && (await restsNow(application));
     // After a restart nothing noted yet which page its turn takes.
     if (keeps) await entries.notesPage(one);
     // The person used its page since, so it leaves the line and nothing is said of its tab.
-    if (alone?.() === false) return "started";
-    if (!one || !keeps) return "noRoom";
-    const { phone, limit: _yes, ...theirs } = one;
-    const { pressed: _before, ...asks } = asked.get(application) ?? {};
-    const again = !byPhone && phone?.again === true ? { again: true as const } : {};
-    const pressed = byPhone ? { pressed: asker.still } : {};
-    asked.set(application, { ...asks, ...again, ...pressed, anyway: true });
-    // A phone removed meanwhile starts nothing, and what it pressed waits for the person.
-    checkStill(asker);
-    if (entries.free(application, site)) {
-      turns.begin(byPhone && phone !== undefined ? { ...theirs, phone } : theirs, site);
+    if (!alone()) {
+      await entries.drop(application, false);
       return "started";
     }
-    const before = (await entries.line()).find((other) => other.application !== application);
-    if (before !== undefined) await workspace(moveInLine(application, before.application));
+    if (!keeps) return "noRoom";
+    const { phone, limit: _yes, ...due } = one;
+    const was = asked.get(application);
+    const { pressed: before, ...asks } = was ?? {};
+    const again = !byPhone && phone?.again === true ? { again: true as const } : {};
+    const starts = entries.free(application, site);
+    // One that waits still goes on without this phone when the person asked for it themselves.
+    const persons = was !== undefined && before === undefined && !starts;
+    const pressed = byPhone && !persons ? { pressed: asker.still } : {};
+    asked.set(application, { ...asks, ...again, ...pressed, ...(anyway ? { anyway } : {}) });
+    // A phone removed meanwhile starts nothing, and what it pressed waits for the person.
+    checkStill(asker);
+    if (starts) {
+      turns.begin(byPhone && phone !== undefined ? { ...due, phone } : due, site);
+      return "started";
+    }
+    const first = (await entries.line()).find((other) => other.application !== application);
+    if (first !== undefined) await workspace(moveInLine(application, first.application));
     changed(application);
     return "first";
   };
@@ -232,8 +243,7 @@ function lineCalls(options: LineOptions, entries: Entries, turns: Turns) {
         if ((await entries.entry(application)) !== undefined) await entries.drop(application);
       }),
     startNow: (application, asker = THE_PAGE) => {
-      // Only for one that waits, as a phone can ask for an application there is none of.
-      const alone = asked.has(application) ? entries.aloneSince(application) : undefined;
+      const alone = entries.aloneSince(application);
       return steps.inTurn(() => starts(application, asker, alone));
     },
     goOn: async (asker = THE_PAGE) => {
@@ -252,9 +262,12 @@ function lineCalls(options: LineOptions, entries: Entries, turns: Turns) {
     goOnWith: (applications, stands) =>
       steps.inTurn(async () => {
         // The last one first, each to the front, so they stand before those that waited then.
-        for (const application of applications.toReversed())
-          if (!chains.has(application) && (await stands(application)))
-            await entries.join(application, { front: true });
+        for (const application of applications.toReversed()) {
+          const alone = entries.aloneSince(application);
+          if (chains.has(application) || !(await stands(application))) continue;
+          await entries.join(application, { front: true });
+          if (!alone()) await entries.drop(application, false);
+        }
         await fill();
       }),
   };

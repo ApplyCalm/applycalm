@@ -2,6 +2,7 @@
 // knows of each application (T3_FEATURES §2). job-line.ts starts their turns.
 import { dueTurn } from "@applycalm/core/fit";
 import { leaveLine } from "@applycalm/core/leave-line";
+import { whole } from "@applycalm/core/messages";
 import { leftToContinue } from "@applycalm/core/resume";
 import { changeStatus } from "@applycalm/core/runs";
 import {
@@ -11,6 +12,7 @@ import {
   type Waiting,
   waitingLine,
 } from "@applycalm/core/waiting-line";
+import { Effect } from "effect";
 import type { Asks } from "./job-next.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { linePlaces, type PlaceOptions } from "./line-places.ts";
@@ -117,16 +119,24 @@ function joinsAs(
   };
 }
 
+/** Takes `application` out of the line, whole or not at all, and leaves it to the person. */
+const leaves = (application: number) =>
+  whole(
+    Effect.gen(function* () {
+      yield* leaveLine(application);
+      yield* changeStatus(application, "needs_you", ["in_progress"]);
+      // The app may have closed on its last run, which the next start goes on with by itself.
+      yield* leftToContinue(application);
+    }),
+  );
+
 /** The line as the workspace keeps it, less the entries whose turn is over or never began. */
 function lineKept(
   { workspace, changed }: LineOptions,
   { chains, asked, left, unstarted }: ReturnType<typeof lineKnown>,
 ) {
   const drop = async (application: number, noted = true) => {
-    await workspace(leaveLine(application));
-    await workspace(changeStatus(application, "needs_you", ["in_progress"]));
-    // The app may have closed on its last run, which the next start goes on with by itself.
-    await workspace(leftToContinue(application));
+    await workspace(leaves(application));
     asked.delete(application);
     if (noted) left.add(application);
     changed(application);
@@ -266,8 +276,11 @@ export function lineEntries(options: LineOptions) {
   const joinStanding = async (application: number, asks: Asks) => {
     const refused = asks.allowed?.() === false;
     if (refused && (await entry(application)) === undefined) await options.refused(application);
-    // One the person stopped or moved since joins nothing.
-    else if (!refused && asks.stands?.() !== false) await join(application, asks);
+    // One the person stopped or moved since joins nothing, also when they did as it was saved.
+    else if (!refused && asks.stands?.() !== false) {
+      await join(application, asks);
+      if (asks.stands?.() === false) await drop(application, false);
+    }
   };
   /** Whether the person left alone, since this was asked, what a turn of `application` takes. */
   const aloneSince = (application: number) => {

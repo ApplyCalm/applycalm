@@ -41,7 +41,7 @@ const readersOf = (asked: Parameters<typeof sharedRuns>[0]): ReaderManager => ({
     if (application === undefined) return undefined;
     const url = "https://orchard-lane.example/apply";
     const navigationHistory = { getAllEntries: () => [{ url }], getActiveIndex: () => 0 };
-    const page = { id: tab, getURL: () => url, navigationHistory };
+    const page = { id: tab, isDestroyed: () => false, getURL: () => url, navigationHistory };
     handedTo(page, application);
     return { application, page };
   },
