@@ -22,6 +22,7 @@ void test(
       afterApart: "sent",
       afterNear: "held",
       afterMoved: "held",
+      afterAsked: "held",
       afterLeft: "held",
       workerAfterNone: "sent",
       workerAfterNear: "stopped",

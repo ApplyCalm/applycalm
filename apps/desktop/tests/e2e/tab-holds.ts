@@ -140,19 +140,23 @@ function inFrame(page: WebContents, script: string): Promise<unknown> {
   return frame.executeJavaScript(script);
 }
 
-/** Frames of one site in pages of one domain and of another. */
+/** Frames of one site in pages of one domain and of another, and a page of that domain alone. */
 async function frames(tab: Tab) {
-  const at = (host: string) => `${tab.run.page.replace("127.0.0.1", host)}#frames`;
+  const plain = (host: string) => tab.run.page.replace("127.0.0.1", host);
+  const at = (host: string) => `${plain(host)}#frames`;
   const near = await openApart(tab, at("jobs.orchard.example"));
   const other = await openApart(tab, at("careers.orchard.example"));
   const apart = await openApart(tab, at("127.0.0.1"));
+  // It shares only the cookies of the domain with the others.
+  const bare = await openApart(tab, plain("talent.orchard.example"));
   const hears = inFrame(near, "window.hears");
   await inFrame(apart, 'window.says("apart")');
   await inFrame(other, 'window.says("near")');
   const heard = await hears;
   const reached = reachedFrom(near);
-  const seen = { heard, near: reached.includes(other), apart: reached.includes(apart) };
-  for (const each of [near, other, apart]) each.close();
+  const [others, bares] = [reached.includes(other), reached.includes(bare)];
+  const seen = { heard, near: others, bare: bares, apart: reached.includes(apart) };
+  for (const each of [near, other, apart, bare]) each.close();
   return seen;
 }
 
