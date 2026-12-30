@@ -32,3 +32,9 @@ for (const file of [
 void test("two paths that differ only in case are a fault", () => {
   assert.deepEqual(faulty(["src/Card.tsx", "src/card.tsx"]), ["src/card.tsx"]);
 });
+
+void test("a file whose name a folder has in another case is a fault, whichever comes first", () => {
+  const files = ["src/Panel", "src/panel/view.ts", "src/Panel.ts"];
+  for (const listed of [files, files.toReversed()]) assert.deepEqual(faulty(listed), ["src/Panel"]);
+  assert.deepEqual(faulty(["src/Panel.ts", "src/panel/view.ts", "src/panel/edit.ts"]), []);
+});

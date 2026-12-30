@@ -1,7 +1,8 @@
 // ENGINEERING §3.2: a pull request that changes source changes a test too, unless a maintainer's
 // label exempts it. The labels and the reason come from GitHub's event file, so no shell reads them.
 import { existsSync, readFileSync } from "node:fs";
-import { gitIn, printFindings, type Finding } from "./lib.ts";
+import { changedFiles, gitIn, listedPaths, printFindings, type Finding } from "./lib.ts";
+import { ELECTRON_TESTS } from "./run-bun-unit.ts";
 
 /** One file a pull request adds, changes or removes. */
 export interface Change {
@@ -23,8 +24,15 @@ export type Exemption = (typeof EXEMPTIONS)[number];
 
 type Kind = "source" | "spike" | "words" | "test" | "support" | "other";
 
-const isTestFile = (path: string): boolean =>
-  /^(?:apps|packages|checks)\/.*\.(?:test|e2e)\.tsx?$/.test(path);
+/** A test counts where a runner finds it: `run-bun-unit.ts` and each package's own, or `e2e.ts`. */
+function isTestFile(path: string): boolean {
+  if (/^apps\/desktop\/tests\/e2e\/[^/]+\.e2e\.ts$/.test(path)) return true;
+  if (!/^(?:apps|packages|checks)\/.*\.test\.tsx?$/.test(path)) return false;
+  // The scripts of the packages on Electron's Node take these alone.
+  if (ELECTRON_TESTS.some((prefix) => path.startsWith(prefix)))
+    return /^[^/]+\/[^/]+\/tests\/(?!runs\/).*\.test\.ts$/.test(path);
+  return !/\/(?:dist|node_modules)\//.test(path);
+}
 
 /** What a changed file is. A list, a document and a workflow file are "other", which asks for no test. */
 export function kindOf(change: Change): Kind {
@@ -152,24 +160,18 @@ const settingsOf = (text: string): string | undefined =>
 /** Every file `head` changes since it left `base`, in the repository at `root`. */
 export function changesBetween(root: string, base: string, head: string): Change[] {
   const from = gitIn(root, ["merge-base", base, head]).trim();
-  // With -z git writes each path as it is. Otherwise it quotes one with a letter outside ASCII.
-  const diff = (form: string) =>
-    gitIn(root, ["diff", form, "-z", "--no-renames", from, head]).split("\0").slice(0, -1);
+  const diff = (form: string) => gitIn(root, ["diff", form, "-z", "--no-renames", from, head]);
   const added = new Map(
-    diff("--numstat").map((row) => {
-      const [count = "", , path = ""] = row.split("\t");
-      return [path, count !== "0"];
+    listedPaths(diff("--numstat")).map((row) => {
+      const [count = "", , ...path] = row.split("\t");
+      return [path.join("\t"), count !== "0"];
     }),
   );
-  const named = diff("--name-status");
-  return named.flatMap((status, at) => {
-    const path = named[at + 1];
-    if (at % 2 === 1 || path === undefined) return [];
+  return changedFiles(diff("--name-status")).map(({ status, path }) => {
     const settings = (commit: string) => settingsOf(gitIn(root, ["show", `${commit}:${path}`]));
     const kept = status === "M" && path.startsWith("playbooks/") ? settings(from) : undefined;
     const sameSettings = kept !== undefined && kept === settings(head);
-    const adds = status === "A" || added.get(path) === true;
-    return [{ path, removed: status === "D", adds, sameSettings }];
+    return { path, removed: status === "D", adds: added.get(path) === true, sameSettings };
   });
 }
 

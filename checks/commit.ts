@@ -8,6 +8,15 @@ export interface Commit {
 }
 
 const verifiedLine = /^Verified: \S/m;
+/** A line such as `Co-Authored-By: Rana` or `Fixes: #12`, which git keeps after a message's words. */
+const trailer = /^(?:[A-Za-z]+(?:-[A-Za-z]+)*-by|cc|closes|fixes|refs): \S/i;
+
+/** Whether the message ends with its `Verified:` line, which may run on over several lines. */
+function endsVerified(message: string): boolean {
+  const parts = message.trim().split(/\n\s*\n/);
+  const own = parts.findLast((part) => !part.split("\n").every((line) => trailer.test(line)));
+  return own !== undefined && verifiedLine.test(own);
+}
 
 /** Dependabot writes its own messages and cannot add a `Verified:` line. */
 function isDependencyBot(commit: Commit): boolean {
@@ -15,12 +24,12 @@ function isDependencyBot(commit: Commit): boolean {
 }
 
 function missingVerifiedLine(commit: Commit, code: readonly string[]): Finding[] {
-  if (code.length === 0 || verifiedLine.test(commit.message)) return [];
+  if (code.length === 0 || endsVerified(commit.message)) return [];
   return [
     {
       check: "verified-line",
       file: commit.id,
-      message: `The commit changes code (${code[0]}) and its message has no \`Verified:\` line.`,
+      message: `The commit changes code (${code[0]}) and its message does not end with a \`Verified:\` line.`,
       fix: "End the message with `Verified: <what you ran and what you saw>`, or `Verified: none, <reason>`.",
     },
   ];

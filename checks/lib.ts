@@ -58,9 +58,22 @@ export function lines(text: string): string[] {
     .filter((line) => line !== "");
 }
 
+/** The paths a git command given `-z` lists, as they are. Without it git quotes some of them. */
+export const listedPaths = (listed: string): string[] =>
+  listed.split("\0").filter((path) => path !== "");
+
+/** Each file `git diff --name-status --no-renames -z` lists, with the letter of what became of it. */
+export function changedFiles(listed: string): { readonly status: string; readonly path: string }[] {
+  const parts = listedPaths(listed);
+  return parts.flatMap((status, at) => {
+    const path = parts[at + 1];
+    return at % 2 === 1 || path === undefined ? [] : [{ status, path }];
+  });
+}
+
 /** Every file git tracks or would add, so a new file is checked before its first commit. */
 export function repositoryFiles(): string[] {
-  return lines(git(["ls-files", "--cached", "--others", "--exclude-standard"]));
+  return listedPaths(git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]));
 }
 
 /** Reads a list file: one entry per line, `#` starts a comment, text after `: ` is the reason. */
