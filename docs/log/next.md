@@ -1176,6 +1176,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1327. ApplyCalm marks a page as one with a begun form (`page-started.ts`) after a mere scroll of the agent's, and only once the agent's first act there is over. A tab's X and a quit ask by that mark. Leave the scroll out, and mark as the act begins.
 1328. The box before a restart for an update counts the pages that wait (`line.pages`), so it can miss a form the person began in a tab of their own. Count as the quit's box does (`formsBegun`).
 
-Numbers 1328 and 1329 are reserved for the change that keeps ApplyCalm running when its window closes.
+No item has the number 1329.
 
 1330. In `downloads.e2e.ts`, check that Electron received and cancelled the held download after its tab closed. If the reader disconnects during release, `letHeldGo` can return `true` even when the reader received no bytes.
