@@ -44,6 +44,7 @@
     "./attention-since": "./src/attention-since.ts",
     "./approvals": "./src/approvals.ts",
     "./approval-no": "./src/approval-no.ts",
+    "./agent-copies": "./src/agent-copies.ts",
     "./record-job": "./src/record-job.ts",
     "./run-events": "./src/run-events.ts",
     "./run-calls": "./src/run-calls.ts",

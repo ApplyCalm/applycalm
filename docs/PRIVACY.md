@@ -87,6 +87,8 @@ With the same setting on, the agent can suggest a new application. Nothing is ad
 
 The agent can also write a message to the agent of another application. You see the application and the whole message on a card, and nothing is sent until you say yes. Then it goes to the provider that application runs on, marked as written by another agent, and the agent there can start working. It stays in that application until you delete the application.
 
+The agent can also suggest a copy of its own application to try another CV, or using a copy's CV in the original. Neither happens before you say yes on its card. A copy is an application like any other, holds your answers too and stays until you delete it. The record keeps that the agent suggested it, how you answered and which application it was about.
+
 The page text the agent gets leaves out what is in a field for a government ID, a date of birth, bank details or a password. Only you fill those fields. ApplyCalm recognizes such a field by its type and its words, so look at the form yourself too.
 
 The agent does not read your profile while it is still looking for the application page. It types only into sites you confirmed.

@@ -14,7 +14,7 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 
 /**
  * What a request asks for, the MCP server it came from when one asked, the job it suggests and the
- * application its message is for.
+ * application its message or its CV is for.
  */
 export interface ApprovalAsk {
   readonly asks: ApprovalKind;
@@ -102,9 +102,9 @@ export const answerAdding = <E, R>(
   return whole(adding);
 };
 
-/** Keeps the yes to request `number` of run `id` with the message `send` keeps, both or neither. */
-export const answerSending = <A, E, R>(id: number, number: number, send: Effect.Effect<A, E, R>) =>
-  whole(Effect.tap(send, () => answerApproval(id, number, "allowed")));
+/** Keeps the yes to request `number` of run `id` with what `does` keeps, both or neither. */
+export const answerWith = <A, E, R>(id: number, number: number, does: Effect.Effect<A, E, R>) =>
+  whole(Effect.tap(does, () => answerApproval(id, number, "allowed")));
 
 /** Corrects the yes kept for request `number` of run `id`, when its agent was gone before it came. */
 export const yesNotHeard = (id: number, number: number) =>

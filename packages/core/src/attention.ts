@@ -56,6 +56,8 @@ export interface Attention {
   readonly suggestion?: true;
   /** What it suggested is a message for the agent of another application. */
   readonly toSend?: true;
+  /** It suggested a copy of its application, or to use the CV of a copy in the original. */
+  readonly ofCopy?: "copy" | "cvBack";
   /**
    * The page of the filled form closed with the app, so the next step is to have it filled again, or
    * first to confirm its site again, whose yes the person took back.
@@ -275,6 +277,7 @@ function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
     request: true,
   } as const;
   if (asks === "message") return { ...waits, suggestion: true, toSend: true };
+  if (asks === "copy" || asks === "cvBack") return { ...waits, suggestion: true, ofCopy: asks };
   return asks === "application" ? { ...waits, suggestion: true } : waits;
 }
 

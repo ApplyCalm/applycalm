@@ -17,6 +17,8 @@ export function approvalTitle(t: TFunction, ask: HarnessAsk, locale: Locale): st
   if (ask.kind === "questions") return t("approval.questions");
   if (ask.kind === "application") return t("approval.application");
   if (ask.kind === "message") return t("approval.sendsMessage");
+  if (ask.kind === "copy") return t("approval.copy");
+  if (ask.kind === "cvBack") return t("approval.cvBack");
   if (ask.kind === "steps")
     return ask.steps.length > 1
       ? t("approval.stepsMany", { number: count(ask.steps.length, locale) })
@@ -47,6 +49,10 @@ function askedWords(t: TFunction, item: ApprovalItem): string {
       : t("approval.askedApplicationNamed");
   if (asks === "message")
     return item.to === undefined ? t("approval.askedMessage") : t("approval.askedMessageNamed");
+  if (asks === "copy")
+    return item.added === undefined ? t("approval.askedCopy") : t("approval.askedCopyNamed");
+  if (asks === "cvBack")
+    return item.to === undefined ? t("approval.askedCvBack") : t("approval.askedCvBackNamed");
   return server === undefined
     ? t("approval.server")
     : t("approval.askedServer", { server: isolated(plainName(server)) });
@@ -66,10 +72,26 @@ const messageOutcomes = (t: TFunction): Record<ApprovalAnswer, string> => ({
   overtaken: t("approval.sendFailed"),
 });
 
+const copyOutcomes = (t: TFunction): Record<ApprovalAnswer, string> => ({
+  allowed: t("approval.copied"),
+  refused: t("approval.notCopied"),
+  unanswered: t("approval.unansweredCopy"),
+  overtaken: t("approval.copyFailed"),
+});
+
+const cvBackOutcomes = (t: TFunction): Record<ApprovalAnswer, string> => ({
+  allowed: t("approval.usedThere"),
+  refused: t("approval.notUsedThere"),
+  unanswered: t("approval.unansweredCvBack"),
+  overtaken: t("approval.cvBackFailed"),
+});
+
 function outcomeWords(t: TFunction, { asks, answer }: ApprovalItem): string | undefined {
   if (answer === undefined) return undefined;
   if (asks === "application") return suggestionOutcomes(t)[answer];
   if (asks === "message") return messageOutcomes(t)[answer];
+  if (asks === "copy") return copyOutcomes(t)[answer];
+  if (asks === "cvBack") return cvBackOutcomes(t)[answer];
   if (asks === "questions")
     return answer === "allowed" ? t("approval.answered") : t("approval.notAnswered");
   if (answer === "allowed") return t("approval.allowed");

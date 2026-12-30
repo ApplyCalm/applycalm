@@ -66,6 +66,7 @@ function heldBy(ask: Judged): Held {
     return { long: [ask.link], paths: [ask.company, ask.role], rows: 0 };
   // The link to the application shows its names whole.
   if (ask.kind === "message") return { long: [ask.text], paths: [], rows: 0 };
+  if (ask.kind === "copy" || ask.kind === "cvBack") return { long: [], paths: [], rows: 0 };
   if (ask.kind === "steps") {
     const { steps } = ask;
     const long = steps.map((step) => (standsAlone(step) ? step.value : undefined));

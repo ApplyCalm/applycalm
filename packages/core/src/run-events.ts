@@ -1,6 +1,7 @@
 // What an application's runs keep for the Workspace's feed: the agent's steps and words, the cards
 // that wait on the person and their answers, and why a run ended early (ARCHITECTURE §6.2).
 import { Schema } from "effect";
+import { ApprovalAnswer, ApprovalKind, SuggestedJob } from "./approval-kinds.ts";
 import { CvAsksAgain } from "./cv-asks-again.ts";
 import { ForkedEvent } from "./fork-event.ts";
 import { LookedAt } from "./looked-at.ts";
@@ -239,37 +240,7 @@ export type PauseReason = typeof PauseReason.Type;
  */
 export const FilledFrom = Schema.Literals(["answered", "saved", "profile", "other"]);
 
-/**
- * What the agent of a run with the person's own setup asks before it acts: to run a command, change
- * files, use folders or the network, use a tool of the person's own MCP server, or have words of
- * theirs.
- */
-export const ApprovalKind = Schema.Literals([
-  "command",
-  "files",
-  "permissions",
-  "server",
-  "questions",
-  // Steps in the page, which ApplyCalm asks about itself, with any agent (step-modes.ts).
-  "steps",
-  // A new application the agent proposes, which ApplyCalm asks about itself too.
-  "application",
-  // A message it wrote for the agent of another application.
-  "message",
-]);
-export type ApprovalKind = typeof ApprovalKind.Type;
-
-/** The job of a new application the agent suggested. */
-export const SuggestedJob = Schema.Struct({ company: Schema.String, role: Schema.String });
-export type SuggestedJob = typeof SuggestedJob.Type;
-
-/**
- * The person's yes or no to a request, or that its turn ended or took it back before either. A yes
- * is `overtaken` when the files or the page had changed since, or when the application it was to
- * add or the message it was to send could not be kept, and the agent heard no.
- */
-export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered", "overtaken"]);
-export type ApprovalAnswer = typeof ApprovalAnswer.Type;
+export { ApprovalAnswer, ApprovalKind, SuggestedJob };
 
 const at = { at: Schema.String };
 /** A status of an application at work, which it moved to Applied from by itself. */
@@ -460,7 +431,10 @@ export const NewRunEvent = Schema.Union([
     asks: ApprovalKind,
     server: Schema.optionalKey(Schema.String),
     job: Schema.optionalKey(SuggestedJob),
-    /** The application a message it wrote is for. The words are kept only there, once sent. */
+    /**
+     * The application a message it wrote is for, whose words are kept only there, once sent, or the
+     * original its CV would go to.
+     */
     to: Schema.optionalKey(Schema.Int),
     ...at,
   }),
@@ -469,7 +443,7 @@ export const NewRunEvent = Schema.Union([
     kind: Schema.Literal("approvalAnswer"),
     number: Schema.Int,
     answer: ApprovalAnswer,
-    /** The application a yes added. */
+    /** The application a yes added, or the copy it made. */
     added: Schema.optionalKey(Schema.Int),
     ...at,
   }),

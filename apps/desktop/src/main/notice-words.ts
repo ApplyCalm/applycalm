@@ -4,14 +4,21 @@ import type { TFunction } from "i18next";
 import type { Settings } from "../shared/settings.ts";
 
 /** What the words of a wait need beside its kind. */
-export type Beside = "otherSite" | "suggestion" | "toSend" | "gone";
+export type Beside = "otherSite" | "suggestion" | "toSend" | "ofCopy" | "gone";
 
 /** Those of `waits` that it has. */
-export const besideKind = ({ otherSite, suggestion, toSend, gone }: Pick<Attention, Beside>) => ({
+export const besideKind = ({
+  otherSite,
+  suggestion,
+  toSend,
+  ofCopy,
+  gone,
+}: Pick<Attention, Beside>) => ({
   ...(otherSite === true ? { otherSite } : {}),
-  // The agent suggests a new application, which is no permission it needs.
+  // The agent suggests something, such as a new application, which is no permission it needs.
   ...(suggestion === true ? { suggestion } : {}),
   ...(toSend === true ? { toSend } : {}),
+  ...(ofCopy === undefined ? {} : { ofCopy }),
   ...(gone === undefined ? {} : { gone }),
 });
 
@@ -27,16 +34,18 @@ export function aboutWords(t: TFunction, { role, company }: Named): string {
   return at ? t("notice.about", { role: named, company: at }) : named;
 }
 
+/** What the title says of the suggestion that waits. */
+function suggestionTitle(t: TFunction, { toSend, ofCopy }: Pick<Attention, Beside>): string {
+  if (ofCopy !== undefined) return ofCopy === "copy" ? t("notice.copy") : t("notice.cvBack");
+  return toSend === true ? t("notice.message") : t("notice.suggestion");
+}
+
 /** The title and the words of a notification about an application that waits on `waits`. */
-export function noticeWords(
-  t: TFunction,
-  { kind, otherSite, suggestion, toSend, gone }: Pick<Attention, "kind" | Beside>,
-  named: Named,
-) {
+export function noticeWords(t: TFunction, waits: Pick<Attention, "kind" | Beside>, named: Named) {
+  const { kind, otherSite, suggestion, gone } = waits;
   const closed = { refill: t("notice.refill"), site: t("notice.siteAgain") };
-  const suggests = toSend === true ? t("notice.message") : t("notice.suggestion");
   const titles: Record<AttentionKind, string> = {
-    approval: suggestion === true ? suggests : t("notice.approval"),
+    approval: suggestion === true ? suggestionTitle(t, waits) : t("notice.approval"),
     question: t("notice.question"),
     site: otherSite === true ? t("notice.otherSite") : t("notice.site"),
     fit: t("notice.fit"),

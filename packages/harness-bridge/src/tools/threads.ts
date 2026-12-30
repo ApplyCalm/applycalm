@@ -1,6 +1,6 @@
-// The tools that find, read and wait for the person's other applications, propose a new one and
-// write to the agent of one (ARCHITECTURE §3.6). None stops, archives, deletes or answers for another
-// application. A change here is the owner's to read line by line (AGENTS.md, rule 28).
+// The tools that find, read and wait for the person's other applications, propose a new one or a
+// copy, and write to the agent of one (ARCHITECTURE §3.6). None stops, archives, deletes or answers
+// for another application. A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { ApplicationStatus } from "@applycalm/core/applications";
 import {
   applicationIds,
@@ -116,6 +116,20 @@ const ThreadQueue = Tool.make("ac_thread_queue", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false);
 
+const ThreadCopy = Tool.make("ac_thread_copy", {
+  description:
+    "Suggest something about copies of this application, when the person asks for it. action copy makes a second application for the same job, to try another CV. action use_in_original is for an application that is such a copy: it puts the copy's approved CV before the person in the original. Nothing happens before they say yes on a card. waitsForYes means the card is still open: call again with the same action to wait. copied means the copy, threadId, is in the person's list, and they pick its CV there, so do no work for it here. inOriginal means the person now reviews each change in the original, threadId. One turn makes one copy at most.",
+  parameters: Schema.Struct({ action: Schema.Literals(["copy", "use_in_original"]) }),
+  success: Schema.Struct({
+    status: Schema.Literals(["copied", "inOriginal", "waitsForYes"]),
+    threadId: Schema.optionalKey(Schema.Int),
+  }),
+  failure: ToolFailure,
+  failureMode: "return",
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
+
 /** How an application stands: a turn at work, one in the line, what waits for the person, or none. */
 const Work = Schema.Literals(["working", "inLine", "needsPerson", "idle"]);
 
@@ -146,6 +160,7 @@ export const ThreadToolkit = Toolkit.make(
   ThreadRead,
   ThreadLaunch,
   ThreadQueue,
+  ThreadCopy,
   ThreadWait,
 );
 
@@ -172,6 +187,15 @@ export interface QueuedWords {
   readonly text: string;
 }
 
+/** What the agent suggests: a copy of its application, or the CV of its copy for the original. */
+export type CopyAction = typeof ThreadCopy.parametersSchema.Type.action;
+
+/** What came of it: done, with the copy or the original, still on its card, or why it was not. */
+export type Copied =
+  | { readonly status: "copied" | "inOriginal"; readonly threadId: number }
+  | { readonly status: "waitsForYes" }
+  | { readonly status: "no"; readonly message: string };
+
 /** What the app decides for the thread tools of one turn of `application`. */
 export interface ThreadCalls {
   readonly application: number;
@@ -186,6 +210,8 @@ export interface ThreadCalls {
   readonly propose: (job: ProposedJob, signal: AbortSignal) => Promise<Proposal>;
   /** Shows the person the card of a message, or goes on waiting for its answer. */
   readonly queue: (message: QueuedWords, signal: AbortSignal) => Promise<Queued>;
+  /** Shows the person the card of a copy or of its CV, or goes on waiting for its answer. */
+  readonly copy: (action: CopyAction, signal: AbortSignal) => Promise<Copied>;
   /** Waits up to `ms` until no turn of `application` is at work. */
   readonly wait: (application: number, ms: number, signal: AbortSignal) => Promise<ThreadWork>;
 }
@@ -295,6 +321,18 @@ const queueing = (
     return came.status === "no" ? yield* fail(came.message) : { status: came.status };
   });
 
+/** Asks the person about a copy of this application, or about its CV for the original. */
+const copying = (
+  { copy }: ThreadCalls,
+  { allowed }: Pick<ReturnType<typeof looking>, "allowed">,
+  { action }: typeof ThreadCopy.parametersSchema.Type,
+) =>
+  Effect.gen(function* () {
+    yield* allowed;
+    const came = yield* Effect.promise((signal) => copy(action, signal));
+    return came.status === "no" ? yield* fail(came.message) : came;
+  });
+
 /** Waits for the application `threadId`, and tells its row as it is after that. */
 const waiting = (
   { application, wait }: ThreadCalls,
@@ -375,6 +413,7 @@ export const threadHandlers = (run: number, calls: ThreadCalls) =>
           ),
         ac_thread_launch: (asked) => known(launching(calls, looks, asked)),
         ac_thread_queue: (asked) => known(queueing(calls, looks, asked)),
+        ac_thread_copy: (asked) => known(copying(calls, looks, asked)),
         ac_thread_wait: (asked) => known(waiting(calls, looks, asked)),
       };
     }),
