@@ -103,13 +103,21 @@ export function checksums(folder: string): string {
   return readdirSync(folder).toSorted().map(line).join("");
 }
 
+/** The one of `names` by which an app of that system finds its update (electron-updater). */
+export function updateFile(names: readonly string[], folder: string): string {
+  const found = names.find((name) => /^latest(?:-mac|-linux)?\.yml$/u.test(name));
+  if (found === undefined) throw new Error(`${folder} has no file that names the newest version.`);
+  return found;
+}
+
 const release = join(desktop, "dist", "release");
 
 function collect(): void {
   mkdirSync(release, { recursive: true });
   for (const computer of COMPUTERS) {
     const folder = packed(computer.system);
-    for (const name of packagesFor(computer, readdirSync(folder)))
+    const names = readdirSync(folder);
+    for (const name of [...packagesFor(computer, names), updateFile(names, folder)])
       copyFileSync(join(folder, name), join(release, name));
   }
   // The photo decoder's licence asks for its source beside every copy of the app.

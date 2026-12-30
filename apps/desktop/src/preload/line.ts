@@ -1,6 +1,6 @@
 // The page's calls for the line of applications that wait, for the usage limits, for the agents
-// outside the app, for what the AI used and for a problem report, which preload.ts gives it with
-// the rest.
+// outside the app, for what the AI used, for a problem report and for the app's own update, which
+// preload.ts gives it with the rest.
 import { ipcRenderer } from "electron";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { OutsideAgentsBridge } from "../shared/outside-agents.ts";
@@ -12,6 +12,8 @@ import {
   parseWaitingLine,
 } from "../shared/waiting-line.ts";
 import type { UsageBridge } from "../shared/usage.ts";
+import type { AppUpdateBridge } from "../shared/app-update.ts";
+import { appUpdateBridge } from "./app-update.ts";
 import { limitBridge } from "./limits.ts";
 import { outsideBridge } from "./outside-agents.ts";
 import { problemBridge } from "./problem-report.ts";
@@ -21,7 +23,9 @@ export const lineBridge: LineBridge &
   LimitBridge &
   OutsideAgentsBridge &
   UsageBridge &
-  ProblemBridge = {
+  ProblemBridge &
+  AppUpdateBridge = {
+  ...appUpdateBridge,
   ...limitBridge,
   ...outsideBridge,
   ...usageBridge,

@@ -67,6 +67,15 @@ export function encryptsCookies({ installer }: BuildTarget, { signed }: Signing)
   return installer === "windows" || (installer === "mac" && signed);
 }
 
+/**
+ * Who brings a newer version of a build. macOS lets an app replace itself only when it is signed, so
+ * the person downloads an unsigned one. A build that is no installer has nothing to replace.
+ */
+export function updatesOf({ installer }: BuildTarget, { signed }: Signing) {
+  if (installer === undefined) return "nobody";
+  return installer === "mac" && !signed ? "person" : "app";
+}
+
 const signedMac = {
   hardenedRuntime: true,
   entitlements: ENTITLEMENTS,
@@ -136,7 +145,9 @@ export function packConfig(target: BuildTarget, parts: PackParts) {
       enableCookieEncryption: encryptsCookies(target, parts.signing),
       resetAdHocDarwinSignature: true,
     },
-    // The app has no updater, so nothing reads the block maps one would use.
+    // Where the app looks for a newer version. The build itself publishes nothing (build.ts).
+    publish: { provider: "github", owner: "ApplyCalm", repo: "applycalm" },
+    // An update downloads the whole file, so nothing reads the block maps of its parts.
     dmg: { writeUpdateInfo: false },
     mac: macConfig(forTests, signed),
     win: {

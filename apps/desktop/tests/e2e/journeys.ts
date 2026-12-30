@@ -142,4 +142,9 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
     title:
       "in ${language}, enabling own setup of ${tool} requires confirmation and badges runs started that way after the first turn",
   },
+  "settings/about": {
+    file: "app-update.e2e.ts",
+    title:
+      "in ${language}, a person finds, downloads and installs a newer version, and hears of each failure",
+  },
 };

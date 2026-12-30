@@ -49,8 +49,11 @@ export function noticeWords(
   return { title: titles[kind], body: aboutWords(t, named) };
 }
 
-const inDigits = (many: number, { language, digits }: Settings) =>
-  new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format(many);
+/** `many` in the digits the person reads. */
+export const inDigits = (
+  many: number,
+  { language, digits }: Pick<Settings, "language" | "digits">,
+) => new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format(many);
 
 /** The title and the words of one notification about `many` applications that wait. */
 export const severalWords = (t: TFunction, many: number, settings: Settings) => ({

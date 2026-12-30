@@ -256,6 +256,15 @@ export const systemsStandIn = (
   return folderOf(env["APPLYCALM_JOB_SYSTEMS"]) ?? NO_SYSTEMS;
 };
 
+/**
+ * The settings file by which a test build finds the versions of the app at the test's own server. With
+ * none it looks for no update, so no test ever asks GitHub.
+ */
+export const updateFeed = (
+  env: Readonly<Record<string, string | undefined>>,
+  testBuild: boolean,
+): string | undefined => (testBuild ? folderOf(env["APPLYCALM_UPDATE_FEED"]) : undefined);
+
 /** The bytes of memory this computer has, or in a test build those the test plays. */
 export const memoryOf = (
   env: Readonly<Record<string, string | undefined>>,

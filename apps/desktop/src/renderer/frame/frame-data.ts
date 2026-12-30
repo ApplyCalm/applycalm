@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo } from "react";
+import type { AppUpdate } from "../../shared/app-update.ts";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import type { ImportStatus } from "../../shared/import-state.ts";
 import type { SavedSearch } from "../../shared/searches.ts";
@@ -63,6 +64,8 @@ export interface FrameData {
   readonly outside?: OutsideWaiting | undefined;
   /** The CV import: the AI reads the files, or something in it waits. A preview page has none. */
   readonly cvImport?: ImportStatus;
+  /** The app's own update. Undefined on most preview pages and until it is read. */
+  readonly update?: AppUpdate | undefined;
 }
 
 /** The frame of a first run: nothing in progress and no profile yet. */

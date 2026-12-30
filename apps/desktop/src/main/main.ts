@@ -31,7 +31,6 @@ import { runAgent } from "./run-agent.ts";
 import { runHarness, toolsHere } from "./run-harness.ts";
 import { runSettings } from "./run-settings.ts";
 import { facesIn } from "./cv-fonts.ts";
-import { askBeforeQuit } from "./cv-import-quit.ts";
 import { serveCvWays } from "./cv-ways.ts";
 import { serveCvs } from "./cvs-ipc.ts";
 import { devOrigin } from "./dev-run.ts";
@@ -49,6 +48,7 @@ import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
 import { serveProblems } from "./problem-ipc.ts";
 import { providerAnswers } from "./provider-answers.ts";
+import { serveLeaving } from "./leaving.ts";
 import { type ServedLimits, serveLimits } from "./limits-ipc.ts";
 import { signedInSince } from "./signed-in-since.ts";
 import { startMainI18n } from "./main-i18n.ts";
@@ -420,7 +420,7 @@ async function start(): Promise<void> {
   runs = serveJobRuns(window, workspace, { ...setup, ...lists, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
   phones = phonesIn(window, { ...last, settings, text, browser, runs, tell, quitAsks: quit.open });
-  askBeforeQuit(window, text, { ...imports, quit, failed: caught.actionFailed });
+  serveLeaving(window, text, { ...last, ...imports, quit, settings, jobs: () => runs, toFront });
   const outside = serveOutside(window, { ...last, settings, tell });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit, outside.quit);
   finishForms = held.quit;

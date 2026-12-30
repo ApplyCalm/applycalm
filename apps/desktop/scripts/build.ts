@@ -31,7 +31,7 @@ import { buildTarget, pinnedElectron } from "./build-target.ts";
 import { checkMacApp, macApps } from "./mac-app.ts";
 import { writeNotices } from "./notices.ts";
 import { writeCommand } from "./command-line.ts";
-import { ABOUT, encryptsCookies, packConfig } from "./pack-config.ts";
+import { ABOUT, encryptsCookies, packConfig, updatesOf } from "./pack-config.ts";
 import { buildPdfPage } from "./pdf-page.ts";
 import { bundlePreload } from "./preload-bundle.ts";
 import { signingOf, withKeyFile } from "./signing.ts";
@@ -85,6 +85,7 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
         APPLYCALM_TEST_BUILD: String(forTests),
         APPLYCALM_DEV_BUILD: String(devBuild),
         APPLYCALM_ENCRYPTS_COOKIES: String(encryptsCookies(target, signing)),
+        APPLYCALM_UPDATES: JSON.stringify(devBuild ? "nobody" : updatesOf(target, signing)),
       },
     }),
     Bun.build({

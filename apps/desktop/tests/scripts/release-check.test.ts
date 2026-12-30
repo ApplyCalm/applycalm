@@ -8,6 +8,7 @@ import {
   planOf,
   refuseWindowsSecrets,
   stillToOpen,
+  updateFile,
   withoutSecrets,
 } from "../../scripts/release-check.ts";
 
@@ -42,6 +43,13 @@ void test("each file of a release gets its checksum, in the form shasum reads", 
     "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb  a.dmg\n" +
       "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d  b.zip\n",
   );
+});
+
+void test("a release holds the file by which each system's app finds its update", () => {
+  const names = ["builder-debug.yml", "app-update.yml", "ApplyCalm-1.0.0-mac-x64.zip"];
+  assert.equal(updateFile([...names, "latest-mac.yml"], "pack-mac"), "latest-mac.yml");
+  assert.equal(updateFile(["latest.yml"], "pack-win"), "latest.yml");
+  assert.throws(() => updateFile(names, "pack-linux"), /pack-linux has no file/);
 });
 
 void test("no step but the signed build gets a signing secret", () => {

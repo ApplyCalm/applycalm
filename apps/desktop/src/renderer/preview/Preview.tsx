@@ -15,6 +15,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { NewWorkspace } from "../workspace/NewWorkspace.tsx";
 import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
+import { AboutSettings } from "../settings/AboutSettings.tsx";
 import { AdvancedSettings } from "../settings/AdvancedSettings.tsx";
 import { Sites } from "../settings/BrowserSettings.tsx";
 import { Organization } from "../settings/ManagedPolicy.tsx";
@@ -38,6 +39,7 @@ import {
   NO_NAME_REVIEW,
   REVIEW,
 } from "./data/import.ts";
+import { MADE_UP_UPDATE, updateView } from "./data/app-update.ts";
 import { SAVED_ANSWERS } from "./data/answers.ts";
 import { ERRORS } from "./data/errors.ts";
 import { previewCvsView, previewCvToEdit } from "./data/cvs-view.ts";
@@ -258,6 +260,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
   const behind = first ? "first" : "workspace/new";
   const section = sectionInRoute(route);
   const phonesState = /^settings\/phones\/(.+)$/.exec(route)?.[1];
+  const updateState = /^settings\/about\/(.+)$/.exec(route)?.[1];
   const outsideState = /^settings\/outside\/(.+)$/.exec(route)?.[1];
   return (
     <>
@@ -305,6 +308,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
               warning={route.endsWith("/warning")}
             />
           }
+          about={<AboutSettings update={updateView(updateState)} actions={MADE_UP_UPDATE} />}
         />
       </SettingsWindow>
     </>
@@ -382,9 +386,11 @@ export function Preview({ route, state }: PreviewProps) {
   const errors = seen === undefined ? undefined : { seen, showFile: undefined, dismiss: undefined };
   const outside =
     route === "workspace/new/outside" ? { job: OUTSIDE_JOB, answer: undefined } : undefined;
+  const step = /^workspace\/new\/update-(.+)$/.exec(route)?.[1];
+  const update = step === undefined ? undefined : updateView(step);
   const path = seen === undefined ? [first, ...rest] : rest;
   return (
-    <FrameDataContext value={{ ...MADE_UP, errors, outside }}>
+    <FrameDataContext value={{ ...MADE_UP, errors, outside, update }}>
       <MadeUpPage route={route} path={path} state={state} />
       {reportOver(path)}
     </FrameDataContext>

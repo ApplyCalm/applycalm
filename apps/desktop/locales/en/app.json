@@ -841,8 +841,8 @@
       "batteryAbout": "When on, a laptop that is rarely plugged in may show a closed job as open until you open its application.",
       "on": "On",
       "off": "Off",
-      "versions": "Check for new versions of AI tools",
-      "versionsAbout": "When you open Providers, ApplyCalm asks the public download sites of Codex, Claude Code, OpenCode and Pi for their newest version. The sites see your internet address and nothing else about you.",
+      "versions": "Check for new versions of ApplyCalm and AI tools",
+      "versionsAbout": "Once a day, ApplyCalm asks GitHub whether a newer ApplyCalm is out. When you open Providers, it asks the public download sites of Codex, Claude Code, OpenCode and Pi for their newest version. The sites see your internet address and nothing else about you.",
       "reset": "Back to Balanced",
       "done": "Done"
     },
@@ -921,6 +921,37 @@
       "clearHeld": "A form waits for you to press “Send it”. Send it, or press “Reload” to drop it. Then clear the data.",
       "clearSending": "A form you sent is still on its way. Wait for the site to answer, then clear the data.",
       "clearFailed": "The data could not be cleared. Try again."
+    },
+    "about": {
+      "nav": "About",
+      "title": "About {{product}}",
+      "version": "Version",
+      "updates": "Updates",
+      "idle": "Look for a newer version on GitHub.",
+      "nobody": "This copy of {{product}} did not come from an installer, so it looks for no newer version.",
+      "check": "Check for updates",
+      "checkAgain": "Check again",
+      "checking": "Checking for a newer version…",
+      "unanswered": "Could not check for a newer version",
+      "unansweredAbout": "GitHub gave no usable answer. Check your internet connection and try again.",
+      "newest": "{{product}} is up to date",
+      "checked": "Checked: {{when}}",
+      "out": "{{product}} {{version}} is out",
+      "outAbout": "You can keep working while it downloads. It installs only when you say so.",
+      "byHand": "This copy can’t install updates itself. Download the new version from its page and install it over this one. Your data stays.",
+      "whatsNew": "What’s new",
+      "openPage": "Open its page",
+      "download": "Download",
+      "again": "Try again",
+      "downloadFailed": "The download did not finish. Check your internet connection and that the disk has room, then try again.",
+      "installFailed": "{{product}} {{version}} was not installed, so you still have the version above. Try again, or download it from its page.",
+      "downloading": "Downloading {{product}} {{version}}",
+      "downloadingAbout": "You can keep working and close Settings.",
+      "ready": "{{product}} {{version}} is ready to install",
+      "readyAbout": "{{product}} closes and starts again with the new version. Your data stays.",
+      "restart": "Restart and install",
+      "installing": "Installing {{product}} {{version}}…",
+      "installingAbout": "{{product}} closes and starts again by itself."
     }
   },
   "closing": {
@@ -969,7 +1000,8 @@
       "minimize": "Minimize",
       "zoom": "Zoom",
       "front": "Bring All to Front"
-    }
+    },
+    "checkForUpdates": "Check for Updates…"
   },
   "commands": {
     "title": "Command palette",
@@ -1067,7 +1099,13 @@
     "withShortcut": "{{name}} ({{shortcut}})",
     "keyCtrl": "Ctrl",
     "keyShift": "Shift",
-    "find": "Find jobs"
+    "find": "Find jobs",
+    "update": {
+      "out": "Update available",
+      "downloading": "Downloading the update: {{percent}}",
+      "ready": "Update ready to install",
+      "installing": "Installing the update…"
+    }
   },
   "line": {
     "title": "Waiting line",
@@ -4199,5 +4237,16 @@
       "happened": "Tool: {{tool}}\nProblem: {{problem}}\n\nThe AI agent picked these two from fixed lists, and ApplyCalm wrote the text."
     },
     "terms": "bug issue feedback GitHub"
+  },
+  "updating": {
+    "title": "Restart {{product}} to install the update?",
+    "working_one": "The agent is working on {{applications}} application. It stops now and goes on after the restart.",
+    "working_other": "The agent is working on {{applications}} applications. It stops now and goes on after the restart.",
+    "pages_one": "{{applications}} open page waits for you, such as a filled form. It closes, and what is filled in there but not sent is lost.",
+    "pages_other": "{{applications}} open pages wait for you, such as filled forms. They close, and what is filled in there but not sent is lost.",
+    "reading": "The AI is still reading your CVs. It stops, and you add the files again after the restart.",
+    "review": "What the AI found in your CVs isn’t saved yet. You lose it with everything you changed in it.",
+    "stay": "Not now",
+    "restart": "Restart and install"
   }
 }
