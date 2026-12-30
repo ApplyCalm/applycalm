@@ -57,6 +57,7 @@ const PLACES: Readonly<Record<Waiting, TurnKind>> = {
   fit: "rest",
   approval: "rest",
   suggestion: "rest",
+  message: "rest",
   helper: "rest",
   page: "rest",
   form: "rest",

@@ -12,13 +12,21 @@ export interface SentWords {
 /** The message in the box, until the person changes it. */
 export type Recalled = SentWords;
 
-/** The words of `messages` to go back through, the first first. A repeat right after counts once. */
-export function sentWords(
-  messages: readonly { readonly text: string; readonly sentAt: string }[],
-): readonly SentWords[] {
-  const sent = messages.flatMap(({ text, sentAt }) => {
+interface Sent {
+  readonly text: string;
+  readonly sentAt: string;
+  /** The application whose agent wrote it. */
+  readonly by?: number | undefined;
+}
+
+/**
+ * The person's own words in `messages` to go back through, the first first. A repeat right after
+ * counts once.
+ */
+export function sentWords(messages: readonly Sent[]): readonly SentWords[] {
+  const sent = messages.flatMap(({ text, sentAt, by }) => {
     const words = text.trim();
-    return words === "" ? [] : [{ id: `${sentAt} ${words}`, text: words }];
+    return words === "" || by !== undefined ? [] : [{ id: `${sentAt} ${words}`, text: words }];
   });
   return sent.filter(({ text }, at) => text !== sent[at + 1]?.text);
 }

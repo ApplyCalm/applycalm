@@ -10,10 +10,19 @@ import { answerSending, askApproval } from "../src/approvals.ts";
 import { shownMessages } from "../src/attachments.ts";
 import { attentionOf } from "../src/attention.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
+import { dueTurn } from "../src/fit.ts";
+import { clearWords } from "../src/message-clear.ts";
+import { searchWords } from "../src/message-reads.ts";
 import { isAgents, keepSteered, personsWordsInto, steeredInto } from "../src/message-steer.ts";
-import { keepMessage, messagesOf, queuedMessages, toldMessages } from "../src/messages.ts";
+import {
+  keepMessage,
+  messagesOf,
+  queuedMessages,
+  startFromWords,
+  toldMessages,
+} from "../src/messages.ts";
 import { recentWords } from "../src/recent-words.ts";
-import { startRun } from "../src/runs.ts";
+import { endRun, startRun } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { atTime, failure, inStore, iso, lastEvents, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -82,6 +91,20 @@ void test("a message sent on into a run is no new word of the person's", () =>
     const mine = { message: own, sentAt: iso(NOW + 2), text: OWN, run, said: 0, at: NOW + MINUTE };
     assert.equal(await inStore(folder, keepSteered(to, mine)), true);
     assert.equal(await inStore(folder, personsWordsInto(run)), 1);
+  }));
+
+void test("a search never looks for the words another agent wrote", () =>
+  inFolder(async (folder) => {
+    const { from } = await two(folder);
+    const to = await atTime(folder, NOW, startFromWords("Lumen Press, designer"));
+    const run = await atTime(folder, NOW, startRun(to, "codex"));
+    await atTime(folder, NOW, endRun(run, "failed", { kind: "ended", reason: "noPage" }));
+    assert.equal(await atTime(folder, NOW + MINUTE, clearWords(to)), true);
+    assert.equal(await atTime(folder, NOW + 2 * MINUTE, sendOn({ from, to, text: NOTICE })), false);
+    const words = () => inStore(folder, searchWords(to));
+    assert.deepEqual([await words(), await inStore(folder, dueTurn(to))], [undefined, "none"]);
+    await atTime(folder, NOW + 3 * MINUTE, keepMessage(to, OWN));
+    assert.deepEqual([await words(), await inStore(folder, dueTurn(to))], [OWN, "search"]);
   }));
 
 void test("an application out of work, or gone, takes no message", () =>

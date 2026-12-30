@@ -93,13 +93,15 @@ export interface Approvals {
   readonly answerApproval: (application: number, given: ApprovalGiven) => Promise<boolean>;
   /** Refuses what the runs still ask whose site the person took back, or whose job they skipped. */
   readonly siteTakenBack: () => Promise<void>;
+  /** Takes back each message for `application`, which the person deleted, so no card names it. */
+  readonly applicationGone: (application: number) => void;
   /** Refuses all that waits, as the page that shows it is gone. */
   readonly pageGone: () => void;
 }
 
 /** What the person does beside the turns: helpers, requests of the agent and the side chats. */
 export type PersonActs = HelperActs &
-  Omit<Approvals, "asking" | "askingHow" | "askingToAdd" | "askingToSend"> & {
+  Omit<Approvals, "asking" | "askingHow" | "askingToAdd" | "askingToSend" | "applicationGone"> & {
     readonly sideChats: SideChats;
     /** Ends each turn by a yes for an account that `ofAccount` picks, while its agent has no task. */
     readonly accountChanged: (ofAccount: (used: AgentUsed) => boolean) => void;
@@ -351,6 +353,10 @@ export function approvals(options: JobRunOptions): Approvals {
     },
     siteTakenBack: async () => {
       for (const each of held) if (!(await each.turn.onSite())) each.settle(undefined);
+    },
+    applicationGone: (application) => {
+      for (const { ask: wanted, settle } of held)
+        if (wanted.kind === "message" && wanted.to === application) settle(undefined);
     },
     pageGone: () => {
       for (const each of held) each.settle(undefined);

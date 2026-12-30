@@ -9,7 +9,7 @@ import type { Proposal, ThreadCalls } from "@applycalm/harness-bridge/tools/thre
 import type { TurnRun } from "./job-browser.ts";
 import type { AddEnded } from "./job-approvals.ts";
 import { refresh, type Runs } from "./job-tools.ts";
-import { oneCard } from "./one-card.ts";
+import { type Gate, oneCard } from "./one-card.ts";
 
 /** The new applications one turn may propose, so no page has a card shown again and again. */
 export const MOST_PROPOSED = 5;
@@ -21,7 +21,7 @@ const NOT_LINK =
 const NOT_THEIRS =
   "You looked at the person's other applications in this turn, so ApplyCalm takes only a link the person wrote here. Propose the job again with no link, or ask the person to send you the link.";
 const ANOTHER_WAITS =
-  "Another application you proposed still waits for the person's answer. Go on with your task, and propose this one once they answered.";
+  "Another card of yours still waits for the person's answer. Go on with your task, and propose this application once they answered.";
 const REFUSED =
   "The person said no to this application, so ApplyCalm did not add it. Don't propose it again unless they ask you to.";
 const NO_ANSWER =
@@ -50,6 +50,7 @@ export interface Proposing {
   readonly looked: () => boolean;
   /** How long one call waits for the person. */
   readonly holdMs: number;
+  readonly gate: Gate;
 }
 
 const WORDS = { refused: REFUSED, unanswered: NO_ANSWER, overtaken: NOT_ADDED };
@@ -89,6 +90,7 @@ export function proposals(proposing: Proposing): ThreadCalls["propose"] {
     most: MOST_PROPOSED,
     says: { waits: { status: "waitsForYes" }, another: no(ANOTHER_WAITS), noMore: no(NO_MORE) },
     holdMs: proposing.holdMs,
+    gate: proposing.gate,
   });
   return async (asked, signal) => {
     const job = linked(asked);
@@ -96,10 +98,11 @@ export function proposals(proposing: Proposing): ThreadCalls["propose"] {
   };
 }
 
-/** How long the turn's cards wait. */
-interface Waits {
+/** How long the turn's cards wait, and whether one is open. */
+export interface Waits {
   readonly holdMs: number;
   readonly awayMs: number;
+  readonly gate: Gate;
 }
 
 /** The proposals of the turn `scope`, on cards of its application. */
@@ -107,7 +110,7 @@ export function turnProposals(
   { options, approvals }: Pick<Runs, "options" | "approvals">,
   { application, run, ended }: Pick<TurnRun, "application" | "run" | "ended">,
   looked: () => boolean,
-  { holdMs, awayMs }: Waits,
+  { holdMs, awayMs, gate }: Waits,
 ): ThreadCalls["propose"] {
   const { workspace } = options;
   const onSite = async () => AT_WORK.includes(await workspace(statusOf(application)));
@@ -128,5 +131,6 @@ export function turnProposals(
     words: () => workspace(personsWordsInto(run)),
     looked,
     holdMs,
+    gate,
   });
 }

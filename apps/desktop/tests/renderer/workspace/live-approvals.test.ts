@@ -84,10 +84,10 @@ void test("an application whose agent suggests another waits on that suggestion"
 const writes = (number: number, second: number) =>
   ({ kind: "approval", number, asks: "message", to: 9, at: at(second) }) as const;
 
-void test("a message for another application waits as a suggestion, and its line names where to", () => {
+void test("a message for another application waits as one, and its line names where to", () => {
   const to = { id: 9, ...JOB };
   const ask = { kind: "message", to: 9, ...JOB, text: "Two months." } as const;
-  assert.equal(shown([[writes(1, 12)]], [{ run: 1, number: 1, ask }]).waiting, "suggestion");
+  assert.equal(shown([[writes(1, 12)]], [{ run: 1, number: 1, ask }]).waiting, "message");
   const events = [{ ...writes(1, 12), named: to }, ended(1, "allowed", 13), writes(2, 14)];
   assert.deepEqual(
     cards(shown([[...events, ended(2, "refused", 15)]], [])).map((card) => card.to),

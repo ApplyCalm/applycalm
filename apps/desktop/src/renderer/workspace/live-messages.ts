@@ -102,15 +102,16 @@ export function entriesAt(
 
 /**
  * What "Edit from here" makes of a message: set aside by the rewind that took it, or one the person
- * can edit from. A message /clear took is neither.
+ * can edit from. A message /clear took is neither, and the words of another agent are none to edit.
  */
 export function rewindOf(
   clears: readonly Clear[],
-  { clear, editFrom, sentAt }: Sent,
+  { clear, editFrom, sentAt, by }: Sent,
 ): Pick<Extract<FeedItem, { kind: "person" }>, "aside" | "editFrom"> {
   const taken = clears.find(({ id }) => id === clear);
   if (taken?.from !== undefined) return { aside: taken.id };
-  return editFrom === undefined ? {} : { editFrom: { message: editFrom, sentAt } };
+  if (editFrom === undefined || by !== undefined) return {};
+  return { editFrom: { message: editFrom, sentAt } };
 }
 
 /**
@@ -245,8 +246,11 @@ export function withWordsWanted(view: JobView, feed: FeedItem[]): FeedItem[] {
   const waits = !view.working && !view.goingOn && runs.length > 0 && !linkOnly(agent);
   const last = clears.at(-1);
   // One queued before a /clear waits for the turn that reads the posting. A rewind takes it.
-  const isGone = ({ sentAt, clear }: Sent) =>
-    clear !== undefined || (last?.from === undefined && sentAt <= (last?.at ?? ""));
+  // No search is told what the agent of another application wrote.
+  const isGone = ({ sentAt, clear, by }: Sent) =>
+    clear !== undefined ||
+    by !== undefined ||
+    (last?.from === undefined && sentAt <= (last?.at ?? ""));
   const gone = last !== undefined && messages.every(isGone);
   if (application.sourceUrl !== null || !waits || !gone) return feed;
   const line = feed.findLast((item) => item.kind === "cleared");

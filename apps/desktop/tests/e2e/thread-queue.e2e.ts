@@ -17,7 +17,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { asking, cardOf, keptAnswers, type Look, on, press } from "./approval-steps.ts";
+import { asking, cardOf, closeForms, keptAnswers, type Look, on, press } from "./approval-steps.ts";
 import { attachmentShot, FIT_TURN, fitCard, importCvs, importTurn } from "./fit-steps.ts";
 import { hears, listen } from "./helper-steps.ts";
 import { firstTurnCalls, heard, JOB, send, shownId, siteCard, toldData } from "./job-steps.ts";
@@ -26,7 +26,10 @@ import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
-after(() => forms.close());
+after(async () => {
+  await forms.close();
+  await closeForms();
+});
 const SHOTS = join(import.meta.dirname, "../../dist/e2e/thread-queue");
 mkdirSync(SHOTS, { recursive: true });
 const WIDE = { width: 1280, height: 800 };
@@ -148,6 +151,15 @@ async function inOther(
   await shot("deleted");
 }
 
+/** Fails unless a row of the list names `step` as what waits, whole in its title. */
+const saysNext = (page: Page, step: string) =>
+  shown(
+    page
+      .locator("[data-next]")
+      .and(page.getByTitle(step, { exact: true }))
+      .first(),
+  );
+
 /** Whether the turn of the application `id` ended with the CV it proposes. */
 const fitIn = (page: Page, id: string) =>
   page.evaluate(async (of) => {
@@ -221,7 +233,7 @@ for (const look of LOOKS)
 
         const next = cardOf(page).filter({ hasText: second });
         await shown(next, { timeout: STEP_MS });
-        await shown(page.locator("[data-next]").getByText(say("waiting.short.suggestion")).first());
+        await saysNext(page, say("waiting.message"));
         // The other agent stands still by now, so this one waits for its next turn.
         await until("the other agent to wait on the person", () => fitIn(page, target));
         await press(next, say("approval.sendMessage"));

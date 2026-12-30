@@ -48,6 +48,7 @@ function turn(answers: readonly AddEnded[], part: Partial<Proposing> = {}) {
     words: async () => said.words,
     looked: () => said.looked,
     holdMs: 10_000,
+    gate: { taken: false },
     ...part,
   });
   return { propose: (job: ProposedJob) => propose(job, still()), shown, said };
@@ -193,7 +194,7 @@ async function realTurn(workspace: Workspace, folder: string) {
     { options: running, approvals: live },
     { application, run, ended: ended.signal },
     () => true,
-    { holdMs: 10_000, awayMs: 10_000 },
+    { holdMs: 10_000, awayMs: 10_000, gate: { taken: false } },
   );
   return { application, run, live, card: card.promise, changed, failed, propose, ended };
 }

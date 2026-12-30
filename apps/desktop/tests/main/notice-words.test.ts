@@ -87,8 +87,8 @@ void test("a new application the agent suggests is told of as no permission", as
 
 void test("a message the agent wants to send another application is told of as that", async () => {
   for (const [language, words] of [
-    ["en", "The agent wants to send a message to another application"],
-    ["ar", "يريد الوكيل إرسال رسالة إلى طلب آخر"],
+    ["en", "The agent wants to write to the agent of another application"],
+    ["ar", "يريد الوكيل أن يكتب إلى وكيل طلب آخر"],
   ] as const) {
     const { t } = await startMainI18n(language);
     const waits = { kind: "approval", ...besideKind({ suggestion: true, toSend: true }) } as const;

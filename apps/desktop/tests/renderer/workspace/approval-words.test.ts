@@ -122,7 +122,7 @@ void test("a message for another application says what a yes sends, and names wh
     return [approvalTitle(t, ask, language), ...lines, approvalWords(t, over, language)];
   };
   assert.deepEqual(said("en"), [
-    "The agent wants to send a message to another application",
+    "The agent wants to write to the agent of another application",
     "The agent wrote a message for: Designer at Harbor Grid. You sent it",
     "The agent wrote a message for: Designer at Harbor Grid. You did not send it",
     "The agent wrote a message for: Designer at Harbor Grid. Not answered, so it was not sent",
@@ -130,7 +130,7 @@ void test("a message for another application says what a yes sends, and names wh
     "The agent wrote a message for another application",
   ]);
   assert.deepEqual(said("ar"), [
-    "يريد الوكيل إرسال رسالة إلى طلب آخر",
+    "يريد الوكيل أن يكتب إلى وكيل طلب آخر",
     "كتب الوكيل رسالة إلى: Designer لدى Harbor Grid. أرسلتها",
     "كتب الوكيل رسالة إلى: Designer لدى Harbor Grid. لم ترسلها",
     "كتب الوكيل رسالة إلى: Designer لدى Harbor Grid. لم تكن هناك إجابة، فلم تُرسل",

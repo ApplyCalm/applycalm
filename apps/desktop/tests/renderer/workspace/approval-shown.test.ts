@@ -59,8 +59,6 @@ void test("a cut in any part of a request leaves something out, until there is r
     { ...proposed, role: PATH },
     { ...proposed, link: LONG },
     { ...message, text: LONG },
-    { ...message, company: PATH },
-    { ...message, role: PATH },
     { ...server, message: LONG },
     { ...server, sends: LONG },
     { ...server, toolGets: LONG },
@@ -80,4 +78,8 @@ void test("more named characters than a card draws leave something out, however 
   const ask = { ...command, command: "a\u200B".repeat(3000) };
   assert.equal(leavesOut(ask, roomAt(0)), true);
   assert.equal(leavesOut(ask, roomAt(2)), false);
+});
+
+void test("the link to the application a message is for shows its names whole, so none is left out", () => {
+  assert.equal(leavesOut({ ...message, company: PATH, role: PATH }, roomAt(0)), false);
 });
