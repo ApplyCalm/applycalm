@@ -2,11 +2,14 @@
 // acts in another one, whose scripts reach the form or not (ARCHITECTURE §4.4).
 import { once } from "node:events";
 import { agentPressed, personActs } from "@applycalm/browser-engine/agent-press";
+import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { agentMoves, pressOnOk } from "@applycalm/browser-engine/presses";
 import { openPages } from "@applycalm/browser-engine/reach";
+import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import type { WebContents } from "electron";
 import {
+  actOn,
   inPage,
   openApart,
   openFrom,
@@ -113,6 +116,35 @@ async function afterBlank(tab: Tab) {
   return end;
 }
 
+/**
+ * The pages of two employers hold the same application system in a frame. `afterAround`: the agent
+ * acted on the page around it alone. `afterInside`: then in the frame, whose site both pages show.
+ */
+async function afterFramed(tab: Tab) {
+  const other = await openApart(tab, tab.run.page.replace("127.0.0.1", "localhost"));
+  const inside = tab.run.page.replace("127.0.0.1", "apply.orchard.example").concat("-inside");
+  allowLocalSites([tab.run.page, other.getURL(), inside].map((address) => new URL(address).origin));
+  for (const page of [tab.page, other])
+    await inPage(page, `window.holds(${JSON.stringify(inside)})`);
+  // The first tab's reader holds the debugger of each tab its page opened.
+  await tab.reader.close();
+  const reader = pageReaderFor(other);
+  const theirs = { ...tab, page: other, reader };
+  const types = async () => {
+    const answer = await actOn(
+      theirs,
+      { kind: "type", name: "City" },
+      { confirmedSites: [inside] },
+    );
+    if (!("acted" in answer)) throw new Error(JSON.stringify(answer));
+  };
+  const afterAround = await after(tab, () => actsOn(other));
+  const afterInside = await after(tab, types);
+  await reader.close();
+  other.close();
+  return { afterAround, afterInside };
+}
+
 async function actsIn(tab: Tab) {
   // A page that was never read draws nothing in a hidden window, and so takes no input.
   await tab.reader.snapshot();
@@ -160,9 +192,10 @@ async function actsIn(tab: Tab) {
     ok();
   });
   for (const each of [near, apart]) each.close();
+  const framed = await afterFramed(tab);
   const [afterOrphan, afterEmpty] = [await afterOrphaned(tab), await afterBlank(tab)];
   const byWorker = { workerAfterNone, workerAfterNear, workerAfterApart, workerAfterOk };
-  return { ...seen, afterAsked, afterLeft, ...byWorker, afterOrphan, afterEmpty };
+  return { ...seen, afterAsked, afterLeft, ...byWorker, ...framed, afterOrphan, afterEmpty };
 }
 
 export const actsApartOfTab = (run: Run): Promise<void> => pressesOf(run, actsIn);

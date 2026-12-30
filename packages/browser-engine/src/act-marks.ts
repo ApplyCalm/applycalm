@@ -17,8 +17,8 @@ interface Act<P> {
 export interface Pages<P> {
   /** The pages whose scripts reach each other, `page` among them, or undefined when it cannot be read. */
   readonly groupOf: (page: P) => readonly P[] | undefined;
-  /** The domain `page` shows, whose cookies, storage and workers go on when it leaves. */
-  readonly domainOf: (page: P) => string | undefined;
+  /** The domains `page` shows, whose cookies, storage and workers go on when it leaves. */
+  readonly domainsOf: (page: P) => readonly string[];
 }
 
 export interface ActMarks<P> {
@@ -56,13 +56,10 @@ function marksByPlace<P extends object>() {
 }
 
 /** Gives the places that `page` and its group are, and those that any page of `from` reaches now. */
-function placesFrom<P extends object>({ groupOf, domainOf }: Pages<P>) {
+function placesFrom<P extends object>({ groupOf, domainsOf }: Pages<P>) {
   const placesOf = (page: P): readonly Place<P>[] | undefined => {
     const group = groupOf(page);
-    return group?.flatMap((each): Place<P>[] => {
-      const domain = domainOf(each);
-      return domain === undefined ? [each] : [each, domain];
-    });
+    return group?.flatMap((each): Place<P>[] => [each, ...domainsOf(each)]);
   };
   /** A page of `from` can have left the one the act is on, and go on to others by itself. */
   const reachable = (from: ReadonlySet<Place<P>>) => {

@@ -40,21 +40,36 @@ function openedBy(page: WebContents, opener: WebContents): boolean {
 /** The site of a frame, also of an empty one, which has that of the page that opened it. */
 const siteIn = ({ origin, url }: WebFrameMain): string | undefined => siteOf(origin) ?? siteOf(url);
 
+const domainAt = (site: string | undefined): string | undefined =>
+  site?.split(/[/:]+/)[1]?.split(".").slice(-2).join(".");
+
+// The domains of the frames the agent acted in. Two employers' pages can hold one application system
+// each in a frame, which share its cookies. A frame the agent never acts in, as that of a CAPTCHA,
+// counts for nothing, as it would tie nearly all pages together.
+const actedIn = new Set<string>();
+
+/** The agent acts from now on in the frames at `addresses`, one inside the other. */
+export function noteFrames(addresses: readonly string[]): void {
+  for (const address of addresses) {
+    const domain = domainAt(siteOf(address));
+    if (domain !== undefined) actedIn.add(domain);
+  }
+}
+
 /**
- * The end of the host `page` shows, as "example.com", which every site of one company has. Two
- * pages with the same one can tell each other to send with no window between, as by a cookie, and
- * what one leaves there the other finds. Chromium keeps the storage of a frame apart by the end of
- * its page's host, so a frame adds none.
+ * The end of the host `page` shows, as "example.com", which every site of one company has, and those
+ * of its frames where the agent acted in one. Two pages with the same one can tell each other to send
+ * with no window between, as by a cookie, and what one leaves there the other finds.
  */
-export function domainOf(page: WebContents): string | undefined {
-  const [main] = framesOf(page);
-  const host = (main && siteIn(main))?.split(/[/:]+/)[1];
-  return host?.split(".").slice(-2).join(".");
+export function domainsOf(page: WebContents): readonly string[] {
+  const [main, ...inside] = framesOf(page).map((frame) => domainAt(siteIn(frame)));
+  const framed = inside.filter((domain) => domain !== undefined && actedIn.has(domain));
+  return [...new Set([main, ...framed])].filter((domain) => domain !== undefined);
 }
 
 function sharesDomain(one: WebContents, other: WebContents): boolean {
-  const domain = domainOf(one);
-  return domain !== undefined && domain === domainOf(other);
+  const theirs = domainsOf(other);
+  return domainsOf(one).some((domain) => theirs.includes(domain));
 }
 
 const linked = (one: WebContents, other: WebContents): boolean =>
@@ -65,7 +80,7 @@ const linked = (one: WebContents, other: WebContents): boolean =>
 
 /**
  * The other pages whose scripts those of `page` can reach: the one that opened it, each one it
- * opened, those opened by one of these, those of its own domain, and theirs in turn.
+ * opened, those opened by one of these, those of a domain it shows, and theirs in turn.
  */
 export function reachedFrom(page: WebContents): readonly WebContents[] {
   const reached = new Set([page]);

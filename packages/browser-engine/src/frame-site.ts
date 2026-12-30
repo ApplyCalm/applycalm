@@ -1,7 +1,7 @@
 // Which site a frame counts as for layer 6 (ARCHITECTURE §4.5), and what the agent hears of a field
 // in a frame of a site the person has not confirmed. A change here is the owner's to read line by
 // line (AGENTS.md, rule 28).
-import type { Frame } from "playwright-core";
+import type { ElementHandle, Frame } from "playwright-core";
 import type { ActResult } from "./act.ts";
 import { onConfirmedSite, siteOf } from "./guard/site.ts";
 
@@ -28,6 +28,19 @@ export async function addressOf(frame: Frame): Promise<string> {
   } finally {
     await element.dispose();
   }
+}
+
+/** An element, the frame that holds it, and the address whose site it is on. */
+export interface FrameAt {
+  readonly element: ElementHandle;
+  readonly frame: Frame;
+  readonly address: string;
+}
+
+/** The addresses of `frame` and of each one around it, but the page's own, which is no frame. */
+export function framesAround(frame: Frame): readonly string[] {
+  const parent = frame.parentFrame();
+  return parent === null ? [] : [frame.url(), ...framesAround(parent)];
 }
 
 /**

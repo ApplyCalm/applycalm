@@ -2,7 +2,7 @@
 // it (ARCHITECTURE §4.4 and §4.5). A change here is the owner's to read line by line (AGENTS.md,
 // rule 28).
 import type { WebContents } from "electron";
-import type { ElementHandle, Frame, Page } from "playwright-core";
+import type { ElementHandle, Page } from "playwright-core";
 import { resolveFile } from "./act-file.ts";
 import { listOpens, talksBySocket } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
@@ -15,7 +15,7 @@ import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { fileByButton } from "./file-button.ts";
 import { giveFocus } from "./focus.ts";
-import { addressOf, handedOver } from "./frame-site.ts";
+import { addressOf, type FrameAt, framesAround, handedOver } from "./frame-site.ts";
 import { heldChange, holdOnFile, leaveForList, leftChange, typedChange } from "./held-step.ts";
 import {
   type Act,
@@ -38,7 +38,7 @@ import { chosenIn, type OptionAt, opensDrawnList } from "./options.ts";
 import { PersonsTab } from "./owner.ts";
 import { type PagePosted, postedAnswer } from "./page-posted.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
-import { agentMoves, asAgent } from "./presses.ts";
+import { actsInFrames, agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import type { ActAt, EngineRefusal, NumbersRefusal, TypesRefusal, YesRefusal } from "./refusals.ts";
 import { placeOf, READ_BACK, showsTyped } from "./shows-typed.ts";
@@ -299,13 +299,6 @@ async function readControl(element: ElementHandle, on: OnElement): Promise<Contr
   return persons ? { ...asked, persons } : asked;
 }
 
-/** An element, the frame that holds it, and the address whose site it is on (frame-site.ts). */
-interface FrameAt {
-  readonly element: ElementHandle;
-  readonly frame: Frame;
-  readonly address: string;
-}
-
 /** What the act answers when the guard does not let the agent take it on `control` in `at`. */
 async function notAllowed(
   on: OnElement,
@@ -371,6 +364,7 @@ async function actOnElement(
   const at = { element, frame, address: await addressOf(frame) };
   const refused = await notAllowed(on, control, at);
   if (refused !== undefined) return refused;
+  actsInFrames(on.page, framesAround(frame));
   const presses = pressesIt(on.act, control);
   if (presses && !ready) {
     stillAtWork(on.ended, on.mayDrive);
