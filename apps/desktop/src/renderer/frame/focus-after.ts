@@ -1,20 +1,30 @@
 // Where the keyboard goes once a notice is gone with the button that had it.
 import type { JobFailure } from "./save-failure.ts";
 
+/** Whether `place` can have the keyboard: a folded group keeps its links in the page. */
+const takesFocus = (place: HTMLElement) =>
+  place.checkVisibility({ visibilityProperty: true }) &&
+  place.closest("[inert]") === null &&
+  !place.matches(":disabled");
+
+const all = (what: string) => [...document.querySelectorAll<HTMLElement>(what)];
+
 /** What had the focus before, or else the application's own row, the open page's, or the sidebar's. */
-function focusAfter({ about, from }: JobFailure): HTMLElement | null {
-  if (from instanceof HTMLElement && from !== document.body && from.isConnected) return from;
-  const rows = document.querySelector("[data-part=sidebar]");
+function focusAfter({ about, from }: JobFailure): HTMLElement | undefined {
+  // A narrow window has a second sidebar over the panes, and hides the first.
+  const rows = (what: string) => all(`[data-part=sidebar] :is(${what})`);
   // A job search can have the application's number, and the page Workspace its address. Neither
   // names a role.
   const own = ["workspace", "applications"].map(
     (page) => `a[href="#${page}/${CSS.escape(about.id)}"]:has([data-role])`,
   );
-  return (
-    rows?.querySelector<HTMLElement>(own.join()) ??
-    rows?.querySelector<HTMLElement>('a[aria-current="page"]') ??
-    document.querySelector<HTMLElement>("[data-part=sidebar-button]")
-  );
+  const places = [
+    ...(from instanceof HTMLElement && from !== document.body ? [from] : []),
+    ...rows(own.join()),
+    ...rows('a[aria-current="page"]'),
+    ...all("[data-part=sidebar-button]"),
+  ];
+  return places.find(takesFocus);
 }
 
 // The lists are read again in a moment, and what goes later is another change's.
@@ -28,7 +38,7 @@ let ends = () => {};
  */
 export function focusBack(failed: JobFailure): void {
   ends();
-  let target: HTMLElement | null = null;
+  let target: HTMLElement | undefined;
   const give = () => {
     target = focusAfter(failed);
     target?.focus();

@@ -13,7 +13,7 @@ interface AddCvsProps {
   readonly onNext: () => void;
 }
 
-/** The CV import and its check of what the AI found, as a step (PRD, Journey A step 4). */
+/** The CV import and its check of what the AI found, as a step (PRD, Journey A step 3). */
 export function AddCvs({ state, onNext }: AddCvsProps) {
   const { t } = useTranslation();
   const { cvImport } = useFrameData();

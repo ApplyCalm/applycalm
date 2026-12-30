@@ -27,7 +27,7 @@ after(watchFront());
 const say = messagesOf("en");
 const look = { language: "en", appearance: "light" } as const;
 const now = say("settings.providers.checkedNow");
-const updating = say("settings.providers.updating");
+const updating = say("settings.providers.updatingLast");
 
 /** Shows `tool`'s page, and answers its row of models once no list is on its way. */
 async function pageOf(page: Page, tool: HeldTool) {

@@ -51,13 +51,20 @@ export const limitOf = (said: string, resetsAt: string | undefined): Limit => ({
 const HIT = /^You've hit your [^\n·]*\blimit\b/u;
 const NAMED =
   /\b(?:usage|rate)[ _-]?limit|\btoo[ _]many[ _]requests\b|\bquota\b|\busage exceeded\b|\bfree messages\b/iu;
-const RESETS = /\bResets at (\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d))\.?\s*$/iu;
+const RESETS = /\bResets at ((\d{4}-\d\d-\d\d)T[\d:.]+(?:Z|[+-]\d\d:\d\d))\.?\s*$/iu;
+
+/** Whether a calendar has the day `written`, as a date it does not have moves on to one it has. */
+function isDay(written: string): boolean {
+  const at = new Date(`${written}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(written);
+}
 
 /** The limit the words of a tool's own error name, or nothing when they name none. */
 export function limitIn(error: string): Limit | undefined {
   const words = error.trim();
   if (!HIT.test(words) && !NAMED.test(words)) return undefined;
-  const at = new Date(RESETS.exec(words)?.[1] ?? Number.NaN);
+  const [, written = "", day = ""] = RESETS.exec(words) ?? [];
+  const at = new Date(isDay(day) ? written : Number.NaN);
   return limitOf(words, Number.isNaN(at.getTime()) ? undefined : at.toISOString());
 }
 

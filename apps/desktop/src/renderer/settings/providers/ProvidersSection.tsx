@@ -147,7 +147,7 @@ function checkedWords(
   locale: Locale,
 ) {
   const state = headerState(rows);
-  if (state === "updating") return t("settings.providers.updating");
+  if (state === "updating") return t("settings.providers.updatingLast");
   if (state === "checking") return t("settings.providers.checking");
   const { now } = props;
   const at = newestCheck(props);

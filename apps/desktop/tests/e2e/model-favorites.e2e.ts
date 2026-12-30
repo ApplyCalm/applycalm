@@ -107,6 +107,7 @@ const cases = [
   ["two picks keep the last account while the screen waits", "agentPicksLater", quickPicks],
   ["starring one of two matches keeps the highlight", "agent", highlight],
   ["unreadable favourites survive another star", "agent", unreadable],
+  ["a star that cannot be saved keeps the newer list", "agent", unsaved],
   [
     "a failed catalogue read explains missing favourites and offers retry",
     "agentLater",
@@ -142,6 +143,30 @@ async function delayed(page: Page, say: Say) {
   await page.keyboard.press("ControlOrMeta+1");
   await shown(trigger(page).getByText(model));
   await shown(trigger(page).getByText("Work"));
+}
+
+async function unsaved(page: Page, say: Say) {
+  const picker = menu(page);
+  await picker.getByRole("button", { name: "Side projects", exact: true }).click();
+  await shown(picker.getByRole("option", { name: model }));
+  await picker.getByRole("combobox").fill("lumen");
+  const stars = picker.getByRole("button", { name: say("composer.favorite", { model }) });
+  await shown(stars.nth(1));
+  await page.evaluate(
+    ({ key, value }) => {
+      localStorage.setItem(key, value);
+      Storage.prototype.setItem = () => {
+        throw new Error("The storage is full");
+      };
+    },
+    { key: KEY, value: JSON.stringify([{ source: ACCOUNTS[0]?.id, model: "gpt-6.2-lumen" }]) },
+  );
+  // The open account comes first, and the newer list holds the other one.
+  await stars.first().click();
+  await shown(picker.getByRole("alert").getByText(say("composer.favoriteError")));
+  const kept = picker.getByRole("button", { name: say("composer.unfavorite", { model }) });
+  await shown(picker.getByRole("listbox").getByRole("button").nth(1).and(kept));
+  assert.equal(await stars.count(), 1);
 }
 
 async function missing(page: Page, say: Say) {

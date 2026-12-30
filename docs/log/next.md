@@ -1120,7 +1120,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1271. Keep My profile, and the CVs after a template was saved, on show when only the read after it fails, and handle a failure of `useForget` in `CustomModelsRow.tsx`.
 1272. Close the last gaps of the helpers that end a started app in the end-to-end tests. `closed()` sends no SIGTERM when the browser cannot be closed, and does not wait after SIGKILL. `exitCodeOf` leaves its app to a test that ran past its time. `endAgain` stops at a lock whose program is gone. Some files wait for an event of the browser that nothing watches once the step before it fails.
 1273. Give Export and Copy diagnostics each its own word of failure (`DataSettings.tsx`), and take the old error of Add account away as the person tries again.
-1274. Keep the newer list of favourite models when the browser's storage refuses a change: `model-favorites.ts` puts the older one back.
+1274. Done.
 1275. Test the time of the Copy buttons under Outside agents (`ConnectRows.tsx`).
 1276. Take a saved secret away from a variable whose row was renamed to a name that can't be saved (`leftRow` in `variable-rows.ts`).
 1277. Done.
@@ -1128,11 +1128,12 @@ The numbers from 1164 to 1169 are left for other branches.
 1279. Look at a setup of a tool that is taken away while its sign-in runs (`known-stamps.ts`), and at `forget` of `cli-catalog.ts`, which keeps a listed entry until the next read.
 1280. Give the scrolling part of `FormPage.tsx` the `relative` that the set-up's got, as a hidden label of My profile's forms can reach past a short window and draw a second scrollbar.
 1281. Done.
-1282. Take Enter with key code 229 for a word of an input method in the other fields that ask only `isComposing`: `AgentList.tsx`, `StashControl.tsx`, `CvComment.tsx`, `CustomModelsRow.tsx` and `AgentTraits.tsx`.
-1283. Give the focus to a row that shows when a notice goes: a collapsed Settled keeps its hidden links in the page, and `focus-after.ts` can choose one.
+1282. Dropped on 2026-12-30: only made-up events gave an Enter with key code 229 and no `isComposing`, and no fault showed with a real input method.
+1283. Done.
 1284. Keep a pick and a reset of a search's agent in the order the person made them: the main process queues neither, so a slow pick can end after a later reset.
 1285. Give a job that could not be saved a line of its own beside the page, with a Try again. It now takes the place of the whole page (`LiveBrowser.tsx`).
 1286. Open the job of a start whose search is removed while it is on its way (`useStarter` in `NewWorkspace.tsx` leaves as its search changes).
 1287. Test the phone's timer at midnight and the Yes that waits for the computer, once the phone's tests can draw a screen.
 1288. Ask before a new fill when the person hands back a tab whose form may have been sent, as `handedBack` checks only that the tab waits for them.
 1289. Say one thing about optional equal opportunity questions in the playbooks: some bullets say to ask, while an optional field may stay empty.
+1290. Add a check that refuses a message file which holds one key twice in a group. JSON keeps the last one, so a screen shows the wrong words (found on `settings.providers.updating`).
