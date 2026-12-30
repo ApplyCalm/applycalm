@@ -136,6 +136,7 @@ function useRefusalWords(refusal: Refusal | undefined): string | undefined {
     noPage: t("findJobs.here.noPage"),
     otherPage: t("findJobs.here.otherPage"),
     private: t("findJobs.here.private"),
+    keptOff: t("findJobs.here.keptOff"),
     signIn: t("findJobs.here.signIn"),
     agentAtWork: t("findJobs.here.agentAtWork"),
     unreadable: t("findJobs.here.unreadable"),
@@ -183,8 +184,13 @@ export function FindHereRow() {
           {t("findJobs.here.busyOpen")}
         </Button>
       ) : null}
-      {refusal?.kind === "refused" && refusal.why === "private" ? (
-        <PageLink to="workspace/new" words={t("findJobs.here.one")} />
+      {refusal?.kind === "refused" && (refusal.why === "private" || refusal.why === "keptOff") ? (
+        <span className="flex shrink-0 flex-col items-end gap-1 self-start">
+          <PageLink to="workspace/new" words={t("findJobs.here.one")} />
+          {refusal.why === "keptOff" ? (
+            <PageLink to="settings/browser/organization" words={t("findJobs.here.keptOffSites")} />
+          ) : null}
+        </span>
       ) : null}
       {refusal?.kind === "refused" && refusal.why === "otherPage" ? (
         <Button size="small" icon={ExternalLink} className="self-start" onClick={here.openList}>

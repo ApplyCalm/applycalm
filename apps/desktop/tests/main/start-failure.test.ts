@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
+import { PolicyUnread } from "../../src/main/managed-policy.ts";
 import { NotPrivate } from "../../src/main/private-folder.ts";
 import { SignInsEncrypted } from "../../src/main/kept-sign-ins.ts";
 import { NoSandbox } from "../../src/main/sandbox.ts";
@@ -108,4 +109,20 @@ void test("a start that stopped for its folder or its package never looks at the
   for (const cause of [notMade, notAlone, new SignInsEncrypted(FOLDER), new NoSandbox()])
     assert.equal(stoppedBefore(cause), true);
   assert.equal(stoppedBefore(system), false);
+});
+
+void test("the box names the organisation's file it can't use, and the start stopped before the workspace", async () => {
+  const text = await startMainI18n("en");
+  const file = "/etc/applycalm/policy.json";
+  const cause = new PolicyUnread(file, new SyntaxError("Unexpected end of JSON input"));
+  assert.equal(stoppedBefore(cause), true);
+  const box = startFailureWords(cause, text, { written: true, file: LOG });
+  assert.deepEqual(box.split("\n"), [
+    text.t("errors.startPolicy"),
+    file,
+    "",
+    text.t("errors.logged"),
+    LOG,
+  ]);
+  assert.match(box, /Your organization/);
 });

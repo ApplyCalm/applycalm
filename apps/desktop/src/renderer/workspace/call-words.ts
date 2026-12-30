@@ -77,6 +77,7 @@ const cameWords = (t: TFunction): Record<Exclude<CallCame, "done">, string> => (
   readAgain: t("feed.came.readAgain"),
   noPage: t("feed.came.noPage"),
   notPublic: t("feed.came.notPublic"),
+  managedSite: t("feed.came.managedSite"),
   addressRefused: t("feed.came.addressRefused"),
   fileAddress: t("feed.came.fileAddress"),
   pageStays: t("feed.came.pageStays"),

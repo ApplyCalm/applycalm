@@ -37,6 +37,7 @@ import { ReportContext, useReporting } from "./report/report-context.ts";
 import { ReportDialog } from "./report/ReportDialog.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
+import { LiveOrganization } from "./settings/ManagedPolicy.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
 import { lookHash } from "./find/find-route.ts";
 import { FindHereProvider } from "./find/FindHere.tsx";
@@ -136,7 +137,12 @@ function LiveSettings({ route, stateOf, setAside, back }: LiveSettingsProps) {
             actions={window.applycalm}
           />
         }
-        sites={<LiveSites />}
+        sites={
+          <>
+            <LiveOrganization />
+            <LiveSites />
+          </>
+        }
         phones={<LivePhones visible={section === "phones"} />}
         outside={<LiveOutsideAgents />}
         data={<DataSettings actions={window.applycalm} />}

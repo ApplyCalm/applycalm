@@ -2,6 +2,7 @@
 // app reads the page on show and presses nothing in it, so no agent has a browser while a CV is
 // built, and what is behind a "Show all" takes the person's own press.
 import { asksPassword } from "@applycalm/browser-engine/asks-password";
+import { keptOff } from "@applycalm/browser-engine/guard/managed";
 import { listedPage } from "@applycalm/browser-engine/listed-page";
 import { ownPageRefused, personIn } from "@applycalm/browser-engine/private-page";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
@@ -81,6 +82,7 @@ export async function readsOwn(
   const page = onShow();
   if (page === undefined || !isWeb(page.address)) return refused("noPage");
   if (page.agentAtWork) return refused("agentAtWork");
+  if (keptOff(page.address)) return refused("keptOff");
   if (ownPageRefused(page.address))
     return refused((await page.asksSignIn()) ? "signIn" : "private");
   // The card names one page and one AI. The person may have gone on since it came.

@@ -1,8 +1,9 @@
 // Reading the page the person has open for its jobs (ARCHITECTURE §6.6).
 import assert from "node:assert/strict";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { test } from "node:test";
 import type { Move } from "../../src/main/find-hold.ts";
-import { readList, unlessMoved } from "../../src/main/find-page.ts";
+import { readList, refusalOf, unlessMoved } from "../../src/main/find-page.ts";
 
 void test("a page that goes away while it is read counts as unreadable, and the error is told", async () => {
   const gone = new Error("Frame was detached");
@@ -66,4 +67,12 @@ void test("the moves of a page are heard no more once its read has ended, also w
     broken,
   );
   assert.equal(page.heard(), 0);
+});
+
+void test("a page on a site an organisation keeps the agent off is not read", (t) => {
+  t.after(() => keepOffSites([]));
+  assert.equal(refusalOf("https://jobs.kestrel.example/berlin"), undefined);
+  keepOffSites(["kestrel.example"]);
+  assert.equal(refusalOf("https://jobs.kestrel.example/berlin"), "keptOff");
+  assert.equal(refusalOf("https://jobs.orchard-lane.example/berlin"), undefined);
 });

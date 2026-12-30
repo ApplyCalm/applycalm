@@ -1,9 +1,17 @@
 // The employer sites Maya confirmed before her details were typed on them.
+import type { PolicyShown } from "../../../shared/managed-policy.ts";
 import type { ConfirmedSite } from "../../../shared/settings-info.ts";
 import { at } from "./time.ts";
 
 /** The job board whose lists Maya let the AI read. */
 export const LISTS = ["jobs.example.com"];
+
+/** The career service that set up Maya's ApplyCalm, and where it keeps her AI off. */
+export const POLICY: PolicyShown = {
+  organization: "Harbour University Career Service",
+  sites: ["portal.harbour-university.example", "talent.example.org"],
+  help: true,
+};
 
 export const SITES: readonly ConfirmedSite[] = [
   {

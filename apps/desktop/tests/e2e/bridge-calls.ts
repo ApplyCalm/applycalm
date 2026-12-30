@@ -154,6 +154,8 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   keepCvSwitches: true,
   listApplications: true,
   listConfirmedSites: true,
+  managedPolicy: true,
+  openPolicyHelp: true,
   listCvs: true,
   listSavedAnswers: true,
   listSearches: true,

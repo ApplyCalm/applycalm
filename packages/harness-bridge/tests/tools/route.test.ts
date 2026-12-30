@@ -2,6 +2,7 @@
 // (ARCHITECTURE §3.6 and §5). The server is one run's, so its calls change that run's application.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import {
@@ -244,3 +245,25 @@ void test("ac_site_confirm for another host, or before a route, says why and ask
     assert.equal(other?.isError, true);
     assert.deepEqual(await eventsOf(folder, application), ["step", "agent"]);
   }));
+
+void test("a form on a site an organisation keeps the agent off is no route and asks for no yes", async (t) => {
+  t.after(() => keepOffSites([]));
+  await withRun(async ({ server, folder, application }) => {
+    // Routed before the organisation named the site.
+    await call(server, "ac_route_propose", ON_SITE);
+    keepOffSites(["workable.example"]);
+    const kept = await eventsOf(folder, application);
+    for (const [name, given] of [
+      ["ac_route_propose", ON_SITE],
+      ["ac_route_propose", { ...ON_SITE, kind: "board_form" }],
+      ["ac_site_confirm", { domain: HOST }],
+    ] as const) {
+      const refused = await call(server, name, given);
+      assert.equal(refused?.isError, true, name);
+      assert.match(refused?.content[0]?.text ?? "", /keeps you off that site.*board_only/);
+    }
+    assert.deepEqual(await eventsOf(folder, application), kept);
+    const byHand = { kind: "board_only", url: FORM, evidence: "The person applies there." };
+    assert.equal((await call(server, "ac_route_propose", byHand))?.isError, false);
+  });
+});

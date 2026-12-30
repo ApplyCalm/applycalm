@@ -68,6 +68,7 @@ import {
   parseDiagnosticsText,
   parseExportResult,
 } from "../shared/settings-info.ts";
+import { parsePolicyShown } from "../shared/managed-policy.ts";
 import { parseSavedSearches, parseSearchId } from "../shared/searches.ts";
 import { parsePhones, PHONE_CHANNELS } from "../shared/phones.ts";
 import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
@@ -352,6 +353,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseSettings(await ipcRenderer.invoke(CHANNELS.chooseCodexAccount, account)),
   chooseCodexHome: async () =>
     parseCodexBinaryChoice(await ipcRenderer.invoke(CHANNELS.chooseCodexHome)),
+  managedPolicy: async () => parsePolicyShown(await ipcRenderer.invoke(CHANNELS.managedPolicy)),
+  openPolicyHelp: async () => (await ipcRenderer.invoke(CHANNELS.openPolicyHelp)) === true,
   listConfirmedSites: async () =>
     parseConfirmedSites(await ipcRenderer.invoke(CHANNELS.listConfirmedSites)),
   revokeConfirmedSite: (id) => done(CHANNELS.revokeConfirmedSite, id),

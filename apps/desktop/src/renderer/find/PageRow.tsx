@@ -37,6 +37,7 @@ function Trouble({ why }: { readonly why: NonNullable<ListedPage["trouble"]> }) 
     private: t("findAgain.trouble.private"),
     noList: t("findAgain.trouble.noList"),
     needsYes: t("findAgain.trouble.needsYes"),
+    keptOff: t("findAgain.trouble.keptOff"),
   };
   return words[why];
 }

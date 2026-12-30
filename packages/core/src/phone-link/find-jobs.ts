@@ -161,6 +161,7 @@ export const PhoneLook = Schema.NullOr(
           "private",
           "noList",
           "needsYes",
+          "keptOff",
         ]),
       }),
     ),

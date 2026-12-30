@@ -18,7 +18,8 @@ export const LookStage = Schema.Literals([
 
 /**
  * Why a page was not read as it was to be looked at again. `needsYes`: the person has not said yes
- * for lists on its site. One that asks for a password has a mark of its own.
+ * for lists on its site. `keptOff`: an organisation keeps the AI off it. One that asks for a password
+ * has a mark of its own.
  */
 export const PageTrouble = Schema.Literals([
   "notOpened",
@@ -27,6 +28,7 @@ export const PageTrouble = Schema.Literals([
   "private",
   "noList",
   "needsYes",
+  "keptOff",
 ]);
 export type PageTrouble = typeof PageTrouble.Type;
 

@@ -431,3 +431,22 @@ void test("a box that waits for the person sends the agent to them", () => {
       /while the page shows a box that waits for the person's answer/,
     );
 });
+
+// An organisation's file keeps the agent off a site the person may use all the same, so the words
+// leave that site to the person and the rest of the task to the agent.
+void test("a site an organisation keeps the agent off is left to the person, in words for each tool", () => {
+  for (const words of [readRefusal("managed_site"), moveRefusal("managed_site")]) {
+    assert.match(words, /keeps you off that site/);
+    assert.match(words, /they can still open it and apply on it themselves/);
+    // A first turn's handoff takes no such reason, and it can still say how the person applies.
+    assert.match(words, /you have ac_route_propose, propose board_only/);
+    assert.match(words, /with ac_handoff when it takes the reason site_not_confirmed/);
+    assert.match(words, /else with ac_send_to_user when you have it/);
+    assert.match(words, /Settings, under Browser, names the organisation and its sites/);
+  }
+  for (const handsOver of [true, false]) {
+    const words = actRefusal("managed_site", handsOver);
+    assert.match(words, /Leave it to the person, with no question for its fields/);
+    assert.match(words, /It does not hold back the handover/);
+  }
+});

@@ -93,6 +93,7 @@ import type {
 } from "./settings-info.ts";
 import type { MoveSearch, PutInSearch, RenameSearch, SavedSearch } from "./searches.ts";
 import type { PageCloseBridge } from "./page-close.ts";
+import type { PolicyShown } from "./managed-policy.ts";
 import type { PhonesBridge } from "./phones.ts";
 import { THREAD_CHANNELS, type ThreadsBridge } from "./threads.ts";
 import type { BackupBridge } from "./backup.ts";
@@ -133,6 +134,8 @@ export const CHANNELS = {
   removeCodexAccount: "settings:codex-account-remove",
   chooseCodexAccount: "settings:codex-account-choose",
   chooseCodexHome: "settings:codex-account-home",
+  managedPolicy: "settings:managed-policy",
+  openPolicyHelp: "settings:managed-policy-help",
   listConfirmedSites: "settings:confirmed-sites",
   revokeConfirmedSite: "settings:revoke-site",
   copyDiagnostics: "settings:copy-diagnostics",
@@ -504,6 +507,10 @@ export interface ApplyCalmBridge
   readonly copyCodexSignInLink: () => Promise<CodexSignInLinkResult>;
   /** Opens a folder picker for a Codex home the person already has. */
   readonly chooseCodexHome: () => Promise<CodexBinaryChoice>;
+  /** What the file of an organisation that set up this ApplyCalm says, or null without one. */
+  readonly managedPolicy: () => Promise<PolicyShown | null>;
+  /** Opens the organisation's page for help in the person's browser, and answers whether it did. */
+  readonly openPolicyHelp: () => Promise<boolean>;
   /** Employer domains confirmed across applications, newest first. */
   readonly listConfirmedSites: () => Promise<readonly ConfirmedSite[]>;
   /** Revokes one confirmed domain by its id. */

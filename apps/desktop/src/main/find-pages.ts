@@ -3,6 +3,7 @@
 // person never opens one the agent made up.
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { keptOff } from "@applycalm/browser-engine/guard/managed";
 import { isPrivatePage } from "@applycalm/browser-engine/private-page";
 import { type FoundPage, PAGES_MAX } from "@applycalm/core/look-pages";
 import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
@@ -77,14 +78,15 @@ export type Searched =
 
 /**
  * The pages a turn named with its last words `answer`. Each is one that a search of the turn
- * `listed` exactly, that the tab may open and whose list may be read.
+ * `listed` exactly, that the tab may open and whose list may be read, also by the organisation's file.
  */
 export function answeredPages(answer: string | undefined, listed: readonly string[]): Searched {
   if (listed.length === 0) return { none: "noResults" };
   const pages = new Map<string, FoundPage>();
   for (const { address, title, why } of entriesIn(answer ?? "")) {
     const opens = address.length <= SENT_MAX ? searchAddress(address) : undefined;
-    if (opens === undefined || !listed.includes(address) || isPrivatePage(opens.href)) continue;
+    if (opens === undefined || !listed.includes(address)) continue;
+    if (isPrivatePage(opens.href) || keptOff(opens.href)) continue;
     if (pages.has(opens.href)) continue;
     pages.set(opens.href, {
       address: opens.href,

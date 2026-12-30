@@ -1,6 +1,7 @@
 // Which pages the answer of a web search names (ARCHITECTURE §6.6): only those one of its searches
 // listed, letter for letter. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { test } from "node:test";
 import { answeredPages } from "../../src/main/find-pages.ts";
 
@@ -95,4 +96,11 @@ void test("an empty list, words with no list and a broken one name no page", () 
     assert.deepEqual(answeredPages(said, listed("kestrel")), { none: "noPages" });
   // With nothing listed the search itself gave nothing, whatever the agent says.
   assert.deepEqual(answeredPages(answer(page("kestrel")), []), { none: "noResults" });
+});
+
+void test("a page on a site an organisation keeps the agent off is dropped", (t) => {
+  t.after(() => keepOffSites([]));
+  keepOffSites(["kestrel.example.com"]);
+  const said = answer(page("kestrel"), page("orchard"));
+  assert.deepEqual(answeredPages(said, listed("kestrel", "orchard")), { pages: [page("orchard")] });
 });

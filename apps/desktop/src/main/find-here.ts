@@ -51,6 +51,7 @@ export async function readHere(
   const page = onShow();
   const why = page === undefined ? "noPage" : refusalOf(page.address);
   if (page === undefined || why === "noPage") return refused("noPage");
+  if (why === "keptOff") return refused(why);
   if (why !== undefined)
     return (await leadsToSignIn(page, opened)) ? ({ kind: "signIn", page } as const) : refused(why);
   const look = await workspace(openLook(searchNumber(search)));

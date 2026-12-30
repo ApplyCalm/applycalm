@@ -104,7 +104,7 @@ interface Stays {
 
 /** What a page says of itself after it moved on, as after a yes it may lead to a sign-in. */
 const ownMove = ({ agreed }: Stays): readonly LookRefused[] =>
-  agreed ? ["unreadable", "signIn", "private"] : ["unreadable"];
+  agreed ? ["unreadable", "signIn", "private", "keptOff"] : ["unreadable"];
 
 /**
  * Whether the person sees what came of a press, on the `route` of the app and the `page` of the

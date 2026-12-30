@@ -316,6 +316,7 @@ export function missedWords(t: TFunction, why: PhoneLook["missed"][number]["why"
   const words: Readonly<Record<typeof why, string>> = {
     signIn: t("finds.trouble.signIn"),
     needsYes: t("finds.trouble.needsYes"),
+    keptOff: t("finds.trouble.keptOff"),
     notOpened: t("finds.trouble.notOpened"),
     noTab: t("finds.trouble.noTab"),
     unreadable: t("finds.trouble.unreadable"),

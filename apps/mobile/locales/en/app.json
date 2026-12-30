@@ -1073,6 +1073,7 @@
     "noPagesHelp": "Change the words of this search on your computer, or open a site there.",
     "byHand": "ApplyCalm can’t show more of this list by itself. On your computer, show more jobs on the page, then press “Find jobs here”.",
     "trouble": {
+      "keptOff": "Your organization keeps the AI off this site, so ApplyCalm didn’t read it.",
       "signIn": "It asks for a password. Sign in there on your computer.",
       "needsYes": "It needs your yes first. On your computer, open this search and press Look again.",
       "notOpened": "It didn’t open. Check the computer’s internet connection.",

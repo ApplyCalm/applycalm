@@ -15,6 +15,7 @@ import {
   systemsStandIn,
   testRun,
 } from "../../src/main/test-run.ts";
+import { policyPath } from "../../src/main/managed-policy.ts";
 import { requestable } from "../../src/main/posting-request.ts";
 
 const set = { APPLYCALM_BACKGROUND: "1", APPLYCALM_USER_DATA: "/tmp/applycalm-test" };
@@ -56,6 +57,7 @@ void test("a test build runs in the background and in the folder the test names"
     ...set,
     APPLYCALM_PROVIDER_ROOT: "/tmp/applycalm-providers",
     APPLYCALM_LOCAL_SITES: LOCAL,
+    APPLYCALM_POLICY_FILE: "/tmp/applycalm-policy.json",
   };
   assert.deepEqual(readRun(env, true), {
     background: true,
@@ -64,6 +66,7 @@ void test("a test build runs in the background and in the folder the test names"
     providerRoot: "/tmp/applycalm-providers",
     localSites: ["http://127.0.0.1:4173", "http://localhost:4173"],
     phoneAddresses: [],
+    policyFile: "/tmp/applycalm-policy.json",
   });
 });
 
@@ -76,6 +79,7 @@ void test("a person's build ignores the variables, even when another program set
         APPLYCALM_PROVIDER_ROOT: "/x",
         APPLYCALM_LOCAL_SITES: LOCAL,
         APPLYCALM_PHONE_ADDRESSES: "127.0.0.1",
+        APPLYCALM_POLICY_FILE: "/tmp/applycalm-policy.json",
       },
       false,
     ),
@@ -86,6 +90,7 @@ void test("a person's build ignores the variables, even when another program set
       providerRoot: undefined,
       localSites: [],
       phoneAddresses: undefined,
+      policyFile: policyPath(process.platform),
     },
   );
 });
@@ -98,6 +103,7 @@ void test("a test build with no variable runs as a person's build does", () => {
     providerRoot: undefined,
     localSites: [],
     phoneAddresses: [],
+    policyFile: undefined,
   });
   const empty = {
     APPLYCALM_USER_DATA: "",
@@ -111,6 +117,7 @@ void test("a test build with no variable runs as a person's build does", () => {
     providerRoot: undefined,
     localSites: [],
     phoneAddresses: [],
+    policyFile: undefined,
   });
 });
 

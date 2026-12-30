@@ -1,6 +1,7 @@
 // Looking again at every list a search was read from, one after another, on one press of the person's
 // (ARCHITECTURE §6.6). Each page opens anew, is read until it shows jobs from before, and makes way
 // for the next one. The new jobs are compared once, at the end.
+import { keptOff } from "@applycalm/browser-engine/guard/managed";
 import { addressesBy } from "@applycalm/core/found-jobs";
 import { JOBS_MAX } from "@applycalm/core/job-groups";
 import { beginRead, endLook, lookOf } from "@applycalm/core/job-looks";
@@ -64,6 +65,7 @@ const TROUBLE = {
   noPage: "unreadable",
   otherPage: "unreadable",
   private: "private",
+  keptOff: "keptOff",
   agentAtWork: "unreadable",
   unreadable: "unreadable",
   noTab: "noTab",
@@ -163,6 +165,7 @@ async function opensNext(
   const { workspace, openBehind, failed } = options;
   // With no yes for it, a site does not see the person come, with their sign-in there.
   const { to, site } = opensAt(next);
+  if (keptOff(to)) return { came: refused("keptOff") };
   if (!(await workspace(siteAgreed(site)))) {
     return { came: { kind: "ask", site, title: next.title, address: to } };
   }
@@ -371,7 +374,14 @@ export async function beginsAgain(
     return { kind: "looking", search: String(search) } as const;
   };
   let unread: LookStarted = refused("cancelled");
-  for (const [at, { id }] of pages.entries()) {
+  for (const [at, next] of pages.entries()) {
+    const { id } = next;
+    // The page is opened for the AI to read, so its site is not even asked for it.
+    if (keptOff(opensAt(next).to)) {
+      unread = refused("keptOff");
+      await notesUnread(parts, search, { id, came: unread });
+      continue;
+    }
     // Their yes is for the page of its card, and says nothing of the next one.
     const agreed = ask.page === String(id) ? ask.agreed : null;
     const one = { ...ask, page: String(id), again: true, agreed };
