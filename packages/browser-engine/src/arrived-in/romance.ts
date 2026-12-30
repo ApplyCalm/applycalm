@@ -93,7 +93,7 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
       "avanti|successivo|prossimo|passo successivo|pagina successiva|continua|prosegui|procedi|salva e (?:continua|prosegui)",
     goes: "(?:salva e )?(?:continua|continuare|prosegui|proseguire|procedi|procedere|avanti)|vai|passa",
     to: "con|a|al|alla|alle|ai|agli|all|verso|su|in|il|la|le|i|gli|l|di|del|della|mio|mia|miei|mie|tuo|tua|tuoi|tue|nostro|nostre|altre|altri|tutte|tutti|vedere|cercare|navigare",
-    ends: "home(?: ?page)?|pagina (?:iniziale|principale|carriere|delle carriere)|sito(?: web)?|(?:offerte?|annunci|annuncio)(?: di lavoro)?|posizioni(?: aperte)?|lavori|lavoro|navigare|cercare|ricerca(?: (?:di )?(?:lavoro|offerte))?|(?:elenco|lista) (?:delle|dei|di) (?:offerte|annunci|posizioni|candidature)(?: di lavoro| aperte)?|account|candidature",
+    ends: "home(?: ?page)?|pagina (?:iniziale|principale|carriere|delle carriere)|sito(?: web)?|(?:offert[ae]|annunci|annuncio)(?: di lavoro)?|posizioni(?: aperte)?|lavori|lavoro|navigare|cercare|ricerca(?: (?:di )?(?:lavoro|offerte))?|(?:elenco|lista) (?:delle|dei|di) (?:offerte|annunci|posizioni|candidature)(?: di lavoro| aperte)?|account|candidature",
     not: "non|mai|nessun\\p{L}*|senza|nulla|niente",
     got: "inviat\\p{L}*|ricevut\\p{L}*|trasmess\\p{L}*|registrat\\p{L}*|presentat\\p{L}*|inviare|ricevere|trasmettere|registrare|presentare|complet[ao]|completat\\p{L}*|terminat\\p{L}*|conclus\\p{L}*|finit\\p{L}*|(?:confermare|verificare) (?:la )?ricezione",
     denies:

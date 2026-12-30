@@ -76,6 +76,7 @@ void test(
       },
       changed: {
         relabelled: ["gone", ""],
+        regrouped: ["gone", "Early"],
         replaced: ["gone", "Oslo"],
         removed: ["gone", null],
         turnedOff: ["gone", ""],

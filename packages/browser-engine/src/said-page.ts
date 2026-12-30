@@ -28,12 +28,21 @@ const OTHER = "hidden search submit button reset image checkbox file password co
   " ",
 );
 
+// The kinds of element that know their form, which may stand elsewhere in the page.
+const OWNED = [
+  ["input", "HTMLInputElement"],
+  ["button", "HTMLButtonElement"],
+  ["select", "HTMLSelectElement"],
+  ["textarea", "HTMLTextAreaElement"],
+] as const;
+
 export const SELECTORS = {
   control: CONTROL,
   sends: SENDS,
   fields: FIELDS,
   buttons: BUTTONS,
   other: OTHER,
+  owned: OWNED,
 };
 
 type Kind = "Document" | "DocumentFragment";
@@ -45,6 +54,7 @@ export interface Finder {
   readonly found: (selector: string) => unknown[];
   readonly said: (of: unknown, name: string) => string;
   readonly seen: (of: unknown) => boolean;
+  readonly isHtml: (of: unknown) => boolean;
   readonly words: (of: unknown) => string;
   /** The words of a button, those the page puts in its slots from outside its shadow root too. */
   readonly label: (of: unknown) => string;
@@ -111,7 +121,7 @@ export function finderOnPage(kit: Reads): Finder {
       .map((each) => each.trim())
       .filter((each) => each !== "")
       .join(" ");
-  return { kit, roots, found, said, seen, words, label };
+  return { kit, roots, found, said, seen, isHtml, words, label };
 }
 
 /**
@@ -119,7 +129,7 @@ export function finderOnPage(kit: Reads): Finder {
  * the element a press lands on and each around it, in shadow roots too, when the reading is of it.
  */
 export function saidOnPage(
-  { kit, roots, found, said, seen, words, label }: Finder,
+  { kit, roots, found, said, seen, isHtml, words, label }: Finder,
   by: PressedBy,
   selectors: typeof SELECTORS,
   on?: readonly unknown[],
@@ -161,16 +171,18 @@ export function saidOnPage(
   // A label the page gives a button from outside its shadow root is in no element of the button.
   const isControl = (of: unknown) => call("Element", "matches", of, selectors.control) === true;
   const control = on?.find(isControl) ?? near(at, selectors.control);
+  const formOf = (of: unknown): unknown => {
+    // The page may be XHTML, whose tag names keep their case.
+    const name = isHtml(of) ? call("Element", "localName", of) : "";
+    const kind = selectors.owned.find(([tag]) => tag === name)?.[1];
+    return (kind === undefined ? near(of, "form") : call(kind, "form", of)) ?? null;
+  };
   // Enter in a box of one line presses the form's own button, wherever the page puts it.
   const lines = { pointer: "", space: "", enter: "input", held: selectors.fields }[by];
-  const form = control === null && lines !== "" ? near(near(at, lines), "form") : null;
-  const id = form === null ? "" : said(form, "id");
-  const own =
-    form === null
-      ? null
-      : (call("Element", "querySelector", form, selectors.sends) ??
-        found(selectors.sends).find((each) => id !== "" && said(each, "form") === id));
-  const pressed = control ?? own;
+  const form = control === null && lines !== "" ? formOf(near(at, lines)) : null;
+  // An SVG in the form may hold an element of a button's name, which sends nothing.
+  const sends = (each: unknown) => isHtml(each) && formOf(each) === form;
+  const pressed = control ?? (form === null ? null : found(selectors.sends).find(sends));
   const result = {
     text: tops.map(words).join("\n"),
     fields: [...new Set(names.filter((name) => name !== "")), ...names.filter((name) => !name)],

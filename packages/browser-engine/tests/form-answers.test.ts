@@ -95,3 +95,15 @@ void test("a form that opens a tab of its own loads there, though Electron names
   loads.starts(NEW, undefined, 1020);
   assert.equal(loads.of(NEW), undefined, "a link that opens one next is no form");
 });
+
+void test("the newest form any frame read is the one that opened the tab", () => {
+  const loads = formLoads();
+  const NEW = 20;
+  loads.reads(INSIDE, 1000);
+  loads.reads(MAIN, 3000);
+  loads.passes([MAIN, INSIDE], NEW);
+  loads.starts(NEW, undefined, 3010);
+  assert.equal(loads.of(NEW), "GET");
+  loads.starts(NEW, INSIDE, 3020);
+  assert.equal(loads.of(NEW), undefined, "each reading tells of one load");
+});

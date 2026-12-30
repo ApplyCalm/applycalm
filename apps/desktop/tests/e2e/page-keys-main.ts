@@ -15,6 +15,8 @@ app.on("web-contents-created", (_event, page) => {
     // A keyboard sends the held key by itself first, and its release last.
     for (const alone of modifiers) page.sendInputEvent({ type: "keyDown", keyCode: alone });
     page.sendInputEvent({ type: "keyDown", keyCode, modifiers });
+    // A box takes a key as text, and sends its form, only by this one.
+    if (held === "typed") page.sendInputEvent({ type: "char", keyCode });
     page.sendInputEvent({ type: "keyUp", keyCode, modifiers });
     for (const alone of modifiers) page.sendInputEvent({ type: "keyUp", keyCode: alone });
   });

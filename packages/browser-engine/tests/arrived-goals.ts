@@ -57,7 +57,7 @@ export const GOALS: Readonly<Record<string, Goals>> = {
   ),
   it: row(
     "Continua con il questionario | Procedi al test | Prosegui con il colloquio video | Salva e continua con i documenti",
-    "Continua alla home page | Vai alle offerte di lavoro | Vai al mio account | Vai alle mie candidature",
+    "Continua alla home page | Vai alle offerte di lavoro | Vai all'offerta di lavoro | Vai al mio account | Vai alle mie candidature",
   ),
   ro: row(
     "Continuă la chestionar | Treci la test | Continuați cu interviul video | Salvează și continuă la documente",

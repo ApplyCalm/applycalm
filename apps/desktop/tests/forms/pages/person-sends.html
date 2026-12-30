@@ -64,6 +64,9 @@
         <button type="button">Back</button>
         <input type="submit" value="Submit application" />
       </form>
+      <form id="apart" action="/sent/thanks" method="post">
+        <button>Save draft</button>
+      </form>
       <form id="orders">
         <label>Find an application <input name="find" autocomplete="off" /></label>
         <button>Submit search</button>
@@ -93,6 +96,15 @@
         const drawn = document.createElement("div");
         finds.before(drawn);
         drawn.attachShadow({ mode: "open" }).append(finds);
+      }
+
+      // The fields and the button that sends stand outside the form they name.
+      if (kind === "apart") {
+        const { apart, loads } = document.forms;
+        for (const field of [...loads.elements]) {
+          field.setAttribute("form", "apart");
+          apart.before(field.closest("label") ?? field);
+        }
       }
 
       const inside = document.getElementById("inside");
