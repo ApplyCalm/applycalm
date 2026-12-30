@@ -198,10 +198,10 @@ function inOneScript(field: OddWords): OddWords {
   };
 }
 
-/** Whether `placeholder` says what `name` does, but for the plain spaces the read runs together. */
+const evenly = (words: string): string => withCyrillicI(words).replaceAll(/\s+/g, " ").trim();
+/** Whether `placeholder` says what `name` does, whichever spaces stand between the words of each. */
 const saysTheSame = (placeholder: string | undefined, name: string): boolean =>
-  placeholder !== undefined &&
-  withCyrillicI(placeholder).replaceAll(/\s+/g, " ").trim() === withCyrillicI(name);
+  placeholder !== undefined && evenly(placeholder) === evenly(name);
 
 /** Whether the words around a box may ask for a name: those beside it do, and no group asks for a number or a date. */
 const mayAskAName = ({ beside, groups = [] }: OddWords): boolean =>
