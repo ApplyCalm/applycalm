@@ -7,7 +7,14 @@ import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { Effect, Schema } from "effect";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
-import type { Proposal, Queued, ThreadCalls, ThreadWork } from "../../src/tools/threads.ts";
+import type {
+  Copied,
+  CopyAction,
+  Proposal,
+  Queued,
+  ThreadCalls,
+  ThreadWork,
+} from "../../src/tools/threads.ts";
 import { call, store, toolNames } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
 
@@ -71,6 +78,8 @@ interface Scene {
   /** What the agent wrote for other applications, and what comes of it. */
   readonly queued: unknown[];
   readonly sending: { came: Queued };
+  /** What the agent suggested of copies, and what comes of it. */
+  readonly copying: { came: Copied; readonly asked: CopyAction[] };
   /** What a wait finds, and the applications waited for with the time each call gave. */
   readonly waits: { found: () => Promise<ThreadWork>; readonly asked: (readonly number[])[] };
   readonly read: <S extends Schema.Decoder<unknown>>(
@@ -90,10 +99,11 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
   const own = await store(folder, addApplication(job("Lumen Press", "Designer")));
   const run = await store(folder, startRun(own, "codex"));
   const settings = { on: true, asked: async () => {}, told: () => {} };
-  const asked: Pick<Scene, "proposed" | "queued" | "sending" | "waits"> = {
+  const asked: Pick<Scene, "proposed" | "queued" | "sending" | "copying" | "waits"> = {
     proposed: [],
     queued: [],
     sending: { came: { status: "waitsForYes" } },
+    copying: { came: { status: "waitsForYes" }, asked: [] },
     waits: { found: async () => IDLE, asked: [] },
   };
   let looks = 0;
@@ -115,6 +125,10 @@ export async function scene(body: (scene: Scene) => Promise<void>, proposal?: Pr
     queue: async (message) => {
       asked.queued.push(message);
       return asked.sending.came;
+    },
+    copy: async (action) => {
+      asked.copying.asked.push(action);
+      return asked.copying.came;
     },
     wait: async (application, ms) => {
       asked.waits.asked.push([application, ms]);

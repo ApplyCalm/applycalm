@@ -27,7 +27,7 @@ export interface CardEnded<Came> {
   readonly yes: boolean;
 }
 
-/** Whether a card of the turn is open. Its new applications and its messages share it. */
+/** Whether a card of the turn is open. All that its agent suggests shares it. */
 export interface Gate {
   taken: boolean;
 }

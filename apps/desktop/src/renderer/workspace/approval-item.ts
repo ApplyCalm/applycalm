@@ -17,8 +17,8 @@ export interface ApprovalItem {
   readonly answer?: ApprovalAnswer;
   /** The job of a new application it suggested, unless the person added it. */
   readonly job?: SuggestedJob;
-  /** The application its message is for, while the person still has it. */
+  /** The application its message or its CV is for, while the person still has it. */
   readonly to?: LookedApplication;
-  /** The application the person's yes added, while they still have it. */
+  /** The application or the copy the person's yes made, while they still have it. */
   readonly added?: LookedApplication;
 }

@@ -4,12 +4,14 @@
 import {
   answerAdding,
   answerApproval,
-  answerSending,
+  answerWith,
   type ApprovalAsk,
   askApproval,
   yesNotHeard,
 } from "@applycalm/core/approvals";
 import { NotAtWork, type sendOn } from "@applycalm/core/agent-messages";
+import { BringBackRefused } from "@applycalm/core/bring-back";
+import { NotForkable } from "@applycalm/core/forks";
 import { addProposed } from "@applycalm/core/other-applications";
 import type { AgentUsed, ApprovalAnswer } from "@applycalm/core/run-events";
 import type { AskAnswer, AskPerson, AskQuestion, HarnessAsk } from "@applycalm/harness-bridge/asks";
@@ -65,6 +67,19 @@ export type AskToSend = (
   send: ReturnType<typeof sendOn>,
 ) => Promise<SendEnded>;
 
+/** How a request whose yes makes something ended: with what was made, or without. */
+export type Made<A> = { readonly made: A } | { readonly ended: Exclude<ApprovalAnswer, "allowed"> };
+
+/**
+ * Shows the person a request until `gone`. On their yes `make` makes something, and keeps that yes
+ * together with it under the request's number.
+ */
+export type AskToMake = <A>(
+  ask: HarnessAsk,
+  gone: AbortSignal,
+  make: (number: number) => Promise<A>,
+) => Promise<Made<A>>;
+
 /** The person's answer, or none when the request went before they gave one. */
 type Given = AskAnswer | undefined;
 
@@ -84,6 +99,8 @@ export interface Approvals {
   readonly askingToAdd: (turn: AskingTurn) => AskToAdd;
   /** Asks about a message the agent of `turn` wrote for the agent of another application. */
   readonly askingToSend: (turn: AskingTurn) => AskToSend;
+  /** Asks about anything else the agent of `turn` suggests, such as a copy. */
+  readonly askingToMake: (turn: AskingTurn) => AskToMake;
   /** The requests of `application` that wait on the person now, the first first. */
   readonly waitingApprovals: (application: number) => readonly WaitingApproval[];
   /**
@@ -93,7 +110,7 @@ export interface Approvals {
   readonly answerApproval: (application: number, given: ApprovalGiven) => Promise<boolean>;
   /** Refuses what the runs still ask whose site the person took back, or whose job they skipped. */
   readonly siteTakenBack: () => Promise<void>;
-  /** Takes back each message for `application`, which the person deleted, so no card names it. */
+  /** Takes back each request that names `application`, which the person deleted. */
   readonly applicationGone: (application: number) => void;
   /** Refuses all that waits, as the page that shows it is gone. */
   readonly pageGone: () => void;
@@ -101,7 +118,7 @@ export interface Approvals {
 
 /** What the person does beside the turns: helpers, requests of the agent and the side chats. */
 export type PersonActs = HelperActs &
-  Omit<Approvals, "asking" | "askingHow" | "askingToAdd" | "askingToSend" | "applicationGone"> & {
+  Pick<Approvals, "waitingApprovals" | "answerApproval" | "siteTakenBack" | "pageGone"> & {
     readonly sideChats: SideChats;
     /** Ends each turn by a yes for an account that `ofAccount` picks, while its agent has no task. */
     readonly accountChanged: (ofAccount: (used: AgentUsed) => boolean) => void;
@@ -175,11 +192,11 @@ async function endingOf(
 
 /**
  * What the run keeps of `ask`: its kind, a server's name, the names of a suggested job and the
- * application a message is for.
+ * application a message or a CV is for.
  */
 function keptOf(ask: HarnessAsk): ApprovalAsk {
   if (ask.kind === "server") return { asks: ask.kind, server: ask.server };
-  if (ask.kind === "message") return { asks: ask.kind, to: ask.to };
+  if (ask.kind === "message" || ask.kind === "cvBack") return { asks: ask.kind, to: ask.to };
   if (ask.kind !== "application") return { asks: ask.kind };
   return { asks: ask.kind, job: { company: ask.company, role: ask.role } };
 }
@@ -249,8 +266,9 @@ async function told<A>(
   }
 }
 
-/** How a request whose yes makes something ended: with what `make` made, or without. */
-type Made<A> = { readonly made: A } | { readonly ended: Exclude<ApprovalAnswer, "allowed"> };
+/** Whether the person changed what a yes was for before they gave it, which is no failure. */
+const overtakenBy = (error: unknown): boolean =>
+  [NotAtWork, NotForkable, BringBackRefused].some((known) => error instanceof known);
 
 /** Shows a request whose yes `make` keeps, together with what it makes, under the request's number. */
 async function making<A>(
@@ -276,43 +294,50 @@ async function making<A>(
     return { made };
   } catch (error) {
     if (turn.ended.aborted) return { ended: "unanswered" };
-    // The person took the other application out of work meanwhile, which is no failure.
-    if (!(error instanceof NotAtWork)) takeFailed(error);
+    if (!overtakenBy(error)) takeFailed(error);
     await keep("overtaken");
     return { ended: "overtaken" };
   }
 }
 
-/** Asks about the applications the agent suggests. A yes and what it adds are kept together. */
-function addingFor(options: JobRunOptions, hears: Hears): Approvals["askingToAdd"] {
-  const { workspace, adds = (adding) => workspace(adding) } = options;
-  return (turn) => (ask, gone) =>
-    told<AddEnded>(options, turn, { ended: "unanswered" }, async (counted) => {
+/** Asks about what the agent suggests, whose yes is kept with what it makes. */
+const makingFor =
+  (options: JobRunOptions, hears: Hears): Approvals["askingToMake"] =>
+  (turn) =>
+  <A>(ask: HarnessAsk, gone: AbortSignal, make: (number: number) => Promise<A>) =>
+    told<Made<A>>(options, turn, { ended: "unanswered" }, (counted) => {
       const over = AbortSignal.any([turn.ended, gone]);
-      const how = await making(options, hears, { turn, ask, over, counted }, (number) =>
+      return making(options, hears, { turn, ask, over, counted }, make);
+    });
+
+/** Asks about the applications the agent suggests. A yes and what it adds are kept together. */
+function addingFor(options: JobRunOptions, asks: Approvals["askingToMake"]) {
+  const { workspace, adds = (adding) => workspace(adding) } = options;
+  return (turn: AskingTurn): AskToAdd =>
+    async (ask, gone) => {
+      const how = await asks(turn)(ask, gone, (number) =>
         adds(answerAdding(turn.run, number, addProposed(ask)), turn.application),
       );
       return "made" in how ? { added: how.made } : how;
-    });
+    };
 }
 
 /** Asks about the messages the agent wrote for others. A yes and the message are kept together. */
-function sendingFor(options: JobRunOptions, hears: Hears): Approvals["askingToSend"] {
-  const { workspace } = options;
-  return (turn) => (ask, gone, send) =>
-    told<SendEnded>(options, turn, "unanswered", async (counted) => {
-      const over = AbortSignal.any([turn.ended, gone]);
-      const how = await making(options, hears, { turn, ask, over, counted }, (number) =>
-        passes.pass(ask.to, () => workspace(answerSending(turn.run, number, send))),
+function sendingFor({ workspace }: JobRunOptions, asks: Approvals["askingToMake"]) {
+  return (turn: AskingTurn): AskToSend =>
+    async (ask, gone, send) => {
+      const how = await asks(turn)(ask, gone, (number) =>
+        passes.pass(ask.to, () => workspace(answerWith(turn.run, number, send))),
       );
       return "made" in how ? "sent" : how.ended;
-    });
+    };
 }
 
 export function approvals(options: JobRunOptions): Approvals {
   const { workspace } = options;
   const held = new Set<Held>();
   const hears = hearing(options, held);
+  const askingToMake = makingFor(options, hears);
   const ask = async (asking: Asking, stands: Parameters<AskPerson>[2]): Promise<AskEnded> => {
     const { turn, over, counted } = asking;
     const heard = await hears(asking);
@@ -335,8 +360,9 @@ export function approvals(options: JobRunOptions): Approvals {
     );
   return {
     askingHow,
-    askingToAdd: addingFor(options, hears),
-    askingToSend: sendingFor(options, hears),
+    askingToMake,
+    askingToAdd: addingFor(options, askingToMake),
+    askingToSend: sendingFor(options, askingToMake),
     asking: (turn) => {
       const how = askingHow(turn);
       return async (...asked) => (await how(...asked)).answer;
@@ -356,7 +382,7 @@ export function approvals(options: JobRunOptions): Approvals {
     },
     applicationGone: (application) => {
       for (const { ask: wanted, settle } of held)
-        if (wanted.kind === "message" && wanted.to === application) settle(undefined);
+        if ("to" in wanted && wanted.to === application) settle(undefined);
     },
     pageGone: () => {
       for (const each of held) each.settle(undefined);

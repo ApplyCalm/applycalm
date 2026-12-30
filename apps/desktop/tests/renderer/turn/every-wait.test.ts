@@ -84,7 +84,11 @@ const WAITS: Readonly<Record<Waiting, readonly JobView[]>> = {
   ],
   fit: [waits([{ kind: "fit", cv: 1, reasons: ["Maps"], at: at(4) }])],
   approval: [asks({ kind: "command", command: "ls", access: [] })],
-  suggestion: [asks({ kind: "application", ...JOB })],
+  suggestion: [
+    asks({ kind: "application", ...JOB }),
+    asks({ kind: "copy" }),
+    asks({ kind: "cvBack", to: 9, company: null, role: null }),
+  ],
   message: [asks({ kind: "message", to: 9, company: null, role: null, text: "In May." })],
   helper: [waits([], { helpers: [HELPER] })],
   page: [waits([handed("login_required")], { turnDue: true })],

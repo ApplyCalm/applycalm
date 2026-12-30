@@ -95,6 +95,7 @@ const THREADS = {
   looked: () => false,
   propose: unused,
   queue: unused,
+  copy: unused,
   wait: unused,
 };
 

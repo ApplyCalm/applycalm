@@ -123,6 +123,15 @@ export const HarnessAsk = Schema.Union([
     role: Schema.NullOr(Schema.String),
     text: Schema.String,
   }),
+  /** A copy of its own application, which the agent suggests to try another CV. */
+  Schema.Struct({ kind: Schema.Literal("copy") }),
+  /** The CV of its application, a copy, for use in the original `to`, by the names it has. */
+  Schema.Struct({
+    kind: Schema.Literal("cvBack"),
+    to: Schema.Int,
+    company: Schema.NullOr(Schema.String),
+    role: Schema.NullOr(Schema.String),
+  }),
 ]);
 export type HarnessAsk = typeof HarnessAsk.Type;
 

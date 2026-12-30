@@ -13,7 +13,8 @@ export function approvalWaits({
   if (kind === undefined) return {};
   if (kind === "questions") return { waiting: "question", agentAsks: true };
   if (kind === "message") return { waiting: "message", agentAsks: true };
-  return { waiting: kind === "application" ? "suggestion" : "approval", agentAsks: true };
+  const suggests = kind === "application" || kind === "copy" || kind === "cvBack";
+  return { waiting: suggests ? "suggestion" : "approval", agentAsks: true };
 }
 
 /** Whether a turn is due that only Continue starts, as the last one ended with words alone. */

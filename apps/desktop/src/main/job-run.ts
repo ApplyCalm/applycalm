@@ -81,7 +81,7 @@ import type { YesPhones } from "./limit-stands.ts";
 import { latestRequest } from "./current-request.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import type { AskedSteps, StepWork } from "./step-asks.ts";
-import type { SettingsRead, TurnLooks } from "./turn-looks.ts";
+import type { LooksOptions, TurnLooks } from "./turn-looks.ts";
 import { type OwnSetups, ownSetupsOf, turnSetup } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, type RunAgent } from "./run-agent.ts";
@@ -92,7 +92,7 @@ import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobRunOptions
-  extends HelperOptions, SettingsRead, RunChoices, Pick<NextTurns, "adds" | "sendsAsIs">, LineAsks {
+  extends HelperOptions, LooksOptions, RunChoices, Pick<NextTurns, "adds" | "sendsAsIs">, LineAsks {
   readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;

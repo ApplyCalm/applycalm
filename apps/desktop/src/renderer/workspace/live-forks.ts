@@ -37,16 +37,22 @@ export function forkedLine(event: FeedEvent, view: JobView, untitled: string): F
   return { kind: "forked", at: new Date(event.at), ...(from === undefined ? {} : { from }) };
 }
 
+/** Whether the line of a suggestion the person said yes to names the copy `id` already. */
+const namedByYes = (runs: readonly JobRun[], id: string): boolean =>
+  runs.some(({ events }) =>
+    events.some((event) => event.kind === "approvalAnswer" && String(event.added) === id),
+  );
+
 /** `feed` with a line for each fork of the application of `view`, at the time it was made. */
 export function withCopies<Item extends { readonly at: Date }>(
-  { family, application }: JobView,
+  { family, application, runs }: JobView,
   feed: readonly Item[],
   untitled: string,
 ): (Item | CopyMadeItem)[] {
   const all: (Item | CopyMadeItem)[] = [...feed];
   for (const { id, cameFrom, addedAt } of family?.members ?? []) {
     const to = family && relativeIn(family, id, untitled);
-    if (cameFrom !== application.id || to === undefined) continue;
+    if (cameFrom !== application.id || to === undefined || namedByYes(runs, id)) continue;
     const at = new Date(addedAt);
     all.splice(all.findLastIndex((item) => item.at <= at) + 1, 0, { kind: "copyMade", at, to });
   }

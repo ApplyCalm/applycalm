@@ -23,6 +23,7 @@ export const ProblemTool = Schema.Literals([
   "ac_send_to_user",
   "ac_site_confirm",
   "ac_task_status",
+  "ac_thread_copy",
   "ac_thread_launch",
   "ac_thread_list",
   "ac_thread_queue",

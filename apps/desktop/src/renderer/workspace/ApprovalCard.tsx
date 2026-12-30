@@ -5,7 +5,9 @@ import type { AskAccess, AskChange } from "@applycalm/harness-bridge/asks";
 import { Button, Icon } from "@applycalm/ui";
 import {
   Check,
+  CornerUpLeft,
   FilePlus,
+  GitFork,
   type LucideIcon,
   MessageSquareShare,
   Shield,
@@ -149,17 +151,39 @@ function NewApplication({
   );
 }
 
+interface OtherProps {
+  readonly label: string;
+  readonly ask: Ask<"message" | "cvBack">;
+}
+
+/** The other application a request is about, which a press opens. */
+function Other({ label, ask: { to: id, company, role } }: OtherProps) {
+  return (
+    <Part label={label}>
+      <p className="mt-1 text-body">
+        <ApplicationLink to={{ id, company, role }} />
+      </p>
+    </Part>
+  );
+}
+
+/** The CV of a copy, for use in the original: which one that is, and what a yes does there. */
+function CvBack({ ask }: { readonly ask: Ask<"cvBack"> }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Other label={t("approval.original")} ask={ask} />
+      <p className="mt-3 text-body text-pretty">{t("approval.cvBackDoes")}</p>
+    </>
+  );
+}
+
 /** A message for the agent of another application: which one, and all its words. */
 function Message({ ask }: { readonly ask: Ask<"message"> }) {
   const { t } = useTranslation();
-  const { to: id, company, role } = ask;
   return (
     <>
-      <Part label={t("approval.messageTo")}>
-        <p className="mt-1 text-body">
-          <ApplicationLink to={{ id, company, role }} />
-        </p>
-      </Part>
+      <Other label={t("approval.messageTo")} ask={ask} />
       <Text label={t("approval.messageText")} text={ask.text} words />
       <p className="mt-3 text-body text-pretty">{t("approval.messageDoes")}</p>
     </>
@@ -181,6 +205,9 @@ function Asked({ ask, outside }: { readonly ask: Judged; readonly outside: boole
     );
   if (ask.kind === "application") return <NewApplication ask={ask} outside={outside} />;
   if (ask.kind === "message") return <Message ask={ask} />;
+  if (ask.kind === "cvBack") return <CvBack ask={ask} />;
+  if (ask.kind === "copy")
+    return <p className="mt-3 text-body text-pretty">{t("approval.copyDoes")}</p>;
   return (
     <>
       {ask.kind === "command" ? <Command ask={ask} /> : null}
@@ -239,11 +266,15 @@ function YesOrNo({ waiting, ask, outside }: YesOrNoProps) {
     permissions: t("approval.allowWork"),
     application: t("approval.addApplication"),
     message: t("approval.sendMessage"),
+    copy: t("approval.makeCopy"),
+    cvBack: t("fork.bringConfirm"),
     steps: many ? t("approval.allowAllSteps") : t("approval.allowSteps"),
   };
   const refuses: Partial<Record<Judged["kind"], string>> = {
     application: t("approval.addNothing"),
     message: t("approval.sendNothing"),
+    copy: t("approval.makeNoCopy"),
+    cvBack: t("approval.useNothing"),
   };
   return (
     <ShownRoom value={room}>
@@ -271,6 +302,8 @@ function YesOrNo({ waiting, ask, outside }: YesOrNoProps) {
 const ICONS: Partial<Record<WaitingApproval["ask"]["kind"], LucideIcon>> = {
   application: FilePlus,
   message: MessageSquareShare,
+  copy: GitFork,
+  cvBack: CornerUpLeft,
 };
 
 /** The line a request that is over leaves in the feed. */
@@ -279,7 +312,7 @@ function Over({ item }: { readonly item: ApprovalItem }) {
   const { asked, named, outcome } = approvalLine(t, item);
   const allowed = item.answer === "allowed";
   const refused = item.answer === undefined ? Shield : X;
-  // The application a suggestion became or a message is for, which a press opens.
+  // The application a suggestion became, or a message or a CV is for, which a press opens.
   const opens = item.added ?? item.to;
   return (
     <p className="flex items-baseline gap-2 text-small">
@@ -316,7 +349,7 @@ export function WaitingCard({ waiting, outside }: WaitingCardProps) {
       <h2 className={`flex items-start gap-2 text-pretty ${HEADING}`}>
         <Icon
           icon={ICONS[ask.kind] ?? ShieldQuestionMark}
-          pointing={ask.kind === "message"}
+          pointing={ask.kind === "message" || ask.kind === "cvBack"}
           className="mt-1 text-attention"
         />
         <span id={title}>{outside?.title ?? approvalTitle(t, ask, locale)}</span>

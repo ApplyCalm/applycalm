@@ -25,6 +25,7 @@ import { slowTest, store, toolNames } from "./fill-run.ts";
 import { Answers, job, lookEvents, other, Rows, runs, scene } from "./thread-scene.ts";
 
 const THREAD_TOOLS = [
+  "ac_thread_copy",
   "ac_thread_launch",
   "ac_thread_list",
   "ac_thread_queue",
@@ -40,6 +41,7 @@ const THREADS: ThreadCalls = {
   looked: () => false,
   propose: async () => ({ status: "waitsForYes" }),
   queue: async () => ({ status: "waitsForYes" }),
+  copy: async () => ({ status: "waitsForYes" }),
   wait: async () => ({ work: "idle", timedOut: false }),
 };
 

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { NotAtWork, sendOn } from "../src/agent-messages.ts";
 import { addApplication } from "../src/applications.ts";
-import { answerSending, askApproval } from "../src/approvals.ts";
+import { answerWith, askApproval } from "../src/approvals.ts";
 import { shownMessages } from "../src/attachments.ts";
 import { attentionOf } from "../src/attention.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
@@ -133,13 +133,13 @@ void test("a yes to a message is kept with the message, or neither is", () =>
     });
     const send = sendOn({ from, to, text: NOTICE });
     const fails = Effect.andThen(send, Effect.fail("no room"));
-    assert.equal(await failure(folder, answerSending(run, number, fails)), "no room");
+    assert.equal(await failure(folder, answerWith(run, number, fails)), "no room");
     assert.deepEqual(await inStore(folder, messagesOf(to)), []);
     const at = iso(NOW);
     const asks = { kind: "approval", number: 1, asks: "message", to, at };
     assert.deepEqual(await lastEvents(folder, from, 1), [asks]);
 
-    assert.equal(await atTime(folder, NOW, answerSending(run, number, send)), true);
+    assert.equal(await atTime(folder, NOW, answerWith(run, number, send)), true);
     assert.equal((await inStore(folder, messagesOf(to))).length, 1);
     assert.deepEqual(await lastEvents(folder, from, 2), [
       asks,
@@ -151,7 +151,7 @@ void test("a delete of either application tells the other one, and the words sta
   inFolder(async (folder) => {
     const { from, to, run } = await two(folder);
     const number = await inStore(folder, askApproval(run, { asks: "message", to }));
-    await inStore(folder, answerSending(run, number, sendOn({ from, to, text: NOTICE })));
+    await inStore(folder, answerWith(run, number, sendOn({ from, to, text: NOTICE })));
     const gone = (id: number) =>
       inStore(folder, deleteApplication(folder, id, deletedIn(join(folder, "deleted"), id)));
     const third = await inStore(folder, addApplication(job("harbor")));

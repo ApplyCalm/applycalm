@@ -85,6 +85,24 @@ void test("a new application the agent suggests is told of as no permission", as
   }
 });
 
+void test("a copy the agent suggests, and a CV for the original, are each told of as that", async () => {
+  for (const [language, copy, cvBack] of [
+    [
+      "en",
+      "The agent suggests a copy to try another CV",
+      "The agent suggests using a copy’s CV in the original application",
+    ],
+    ["ar", "يقترح الوكيل نسخة لتجربة سيرة أخرى", "يقترح الوكيل استخدام سيرة النسخة في الطلب الأصلي"],
+  ] as const) {
+    const { t } = await startMainI18n(language);
+    const title = (ofCopy: "copy" | "cvBack") => {
+      const waits = { kind: "approval", ...besideKind({ suggestion: true, ofCopy }) } as const;
+      return noticeWords(t, waits, { role: null, company: null }).title;
+    };
+    assert.deepEqual([title("copy"), title("cvBack")], [copy, cvBack]);
+  }
+});
+
 void test("a message the agent wants to send another application is told of as that", async () => {
   for (const [language, words] of [
     ["en", "The agent wants to write to the agent of another application"],

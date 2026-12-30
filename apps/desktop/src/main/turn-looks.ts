@@ -8,10 +8,12 @@ import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { PlanCalls } from "@applycalm/harness-bridge/tools/schedule";
 import type { ThreadCalls } from "@applycalm/harness-bridge/tools/threads";
 import type { Language } from "../shared/settings.ts";
+import type { CopiesApplication } from "./browser-profiles.ts";
 import type { TurnRun } from "./job-browser.ts";
 import type { Runs } from "./job-tools.ts";
 import { turnProposals } from "./proposed-jobs.ts";
 import { turnMessages } from "./sent-on.ts";
+import { turnCopies } from "./suggested-copies.ts";
 import { threadWaits } from "./thread-waits.ts";
 import { AWAY_MS, holdOf } from "./turn-steps.ts";
 
@@ -23,6 +25,12 @@ export interface SettingsRead {
   readonly plans?: (application: number) => PlanCalls;
   /** The app's language, which the agent writes to the person in. */
   readonly appLanguage: () => Language;
+}
+
+/** What a turn's looks work with. */
+export interface LooksOptions extends SettingsRead {
+  /** Makes a copy with the browser profile of the first one. The workspace alone without it. */
+  readonly copies?: CopiesApplication;
 }
 
 /** What one turn has of the person's other applications. */
@@ -59,6 +67,7 @@ export function turnLooks(
     },
     propose: turnProposals(runs, scope, looked, waits),
     queue: turnMessages(runs, scope, waits),
+    copy: turnCopies(runs, scope, waits),
     wait: threadWaits(runs, scope, allowed),
   };
   return { threads, looked };

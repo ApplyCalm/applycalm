@@ -6,7 +6,7 @@
 
 In work:
 
-- An agent suggests a copy of its application to try another CV, or to use the copy's CV in the original (`ac_thread_copy`), on branch `feat/thread-copy`. Nothing is made before the person's yes on a card. The same branch makes a no on such a card hold in later turns, until the person writes again. Next: the tests and the code. The tools that wait for another application (`ac_thread_wait`, #701) and write to its agent (`ac_thread_queue`, #703) are merged.
+- An agent suggests a copy of its application to try another CV, or to use the copy's CV in the original (`ac_thread_copy`), on branch `feat/thread-copy`. Nothing is made before the person's yes on a card. The same branch makes a no on such a card hold in later turns, until the person writes again. Written and tested in the app in both languages. Next: a design review, the council and the pull request. The tools that wait for another application (`ac_thread_wait`, #701) and write to its agent (`ac_thread_queue`, #703) are merged.
 - Many applications at work side by side, which the owner asked for on 2026-12-30 ([owner-answers](./docs/log/owner-answers.md)) in place of one at a time. The app works on two at once, or on one to five as Settings says (#678, #679, #681, #690, #691 and #694, all merged). The number of filled forms the app keeps open follows the memory.
 - The app's own update, which the owner said yes to on 2026-12-30 (#697, merged). A signed Mac app and a Windows app still have to be seen updating.
 - Running with the window closed, by a switch in Settings, and a question before a quit that closes filled forms (#699, merged). The owner said yes to both on 2026-12-30. A real shutdown, Windows and a Linux desktop still have to be tried.
@@ -38,6 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 With "Let the agent look at your other applications" on, the agent can suggest a copy of its application to try another CV, or to use the copy's CV in the original (`ac_thread_copy`). A card says what a yes does, and nothing is made before it. Making a copy starts no agent, and the original keeps its CV until the person approves the changes there.
 - 2026-12-30 A no to an application or a message the agent suggests holds in later turns too, until the person writes to it again. Before, Try again let the agent show the same card once more (CodeRabbit on #703). "Edit from here" takes no message another agent wrote (Gemini on #703).
 - 2026-12-31 The test for a status change while the site answers now closes its fake agent even when an assertion fails. On the old code the failure had left the test process running until GitHub stopped the job (#704).
 - 2026-12-31 Hand back checks the form again when the turn starts. A page in a popup can change too. A send stays with its application if the tab closes, including a tab opened from the site card (Next 1288).
@@ -67,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The release tests compare the failed command, its status and Git’s full reply on macOS and Linux. The startup tests use one TypeScript file for exit codes, signals and an address written in two parts.
 - 2026-12-30 Desktop test builds use their own folder and reject stale pages, command scripts and notices. Development restarts for changes to packages and playbooks and reports Electron failures. The guard release suite includes forms opened through shared steps. The release checks report Git failures, wait for a complete address and stop at the window deadline (audit R006-02, -04, -05, -08 to -12, -19, -20, -22 to -24 and -27).
 - 2026-12-30 Desktop tests that reuse a folder name keep each failure’s data, logs and closing pictures. When the system reuses a process number, the next cleanup can still find both runs (audit R038-52).
-- 2026-12-30 Hand back takes the website of the page itself, now that a tab can show more than one, to see whether another application works there.
