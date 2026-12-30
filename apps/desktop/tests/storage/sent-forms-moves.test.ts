@@ -78,7 +78,7 @@ async function atWork(tab: number) {
   return { workspace, application, jobs, working: working.promise, choose, undo };
 }
 
-void test("a status the person chooses as the thanks wait their turn stops no work", async () => {
+void test("a status the person chooses as the thanks wait their turn stops no work", async (t) => {
   const tab = 700;
   const { workspace, application, jobs, working, choose } = await atWork(tab);
   const turn = jobs.turnThenFit({
@@ -86,6 +86,12 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
     link: FORM,
     turn: { prompt: "Go on", compactPrompt: "Go on", task: "Go on" },
     tools: () => serveTools(Layer.empty),
+  });
+  const saving = Promise.withResolvers<void>();
+  t.after(async () => {
+    saving.resolve();
+    await jobs.quit();
+    await turn;
   });
   await working;
   // The move of another application is still being saved, so the thanks wait behind it.
@@ -98,7 +104,6 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
       status: "in_progress",
     }),
   );
-  const saving = Promise.withResolvers<void>();
   const before = jobs.leaveWork(
     other,
     () => saving.promise,
@@ -119,7 +124,9 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
     changed: () => settled.resolve(),
     failed: settled.reject,
   });
-  const saved = watch.begins(tab + 1)?.tell(END);
+  const tell = watch.begins(tab + 1)?.tell;
+  assert.ok(tell);
+  const saved = tell(END);
   await waits.promise;
   await choose("needsYou");
   saving.resolve();
@@ -129,8 +136,6 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
   assert.equal(await workspace(statusOf(application)), "needs_you");
   const noted = (await workspace(runsOf(application))).flatMap((run) => run.events);
   assert.equal(noted.filter(({ kind }) => kind === "maybeSent").length, 1);
-  await jobs.quit();
-  await turn;
 });
 
 void test("an application the person marks as applied gets a reminder, which the next status ends", async () => {
