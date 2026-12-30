@@ -10,7 +10,17 @@ export interface AgentChanged {
   readonly reason: "agentChanged";
 }
 
-type Refusal = PictureRefusal | AgentChanged;
+/** Of several links, `count` started and those in `rest` did not. */
+interface SomeStarted {
+  readonly reason: "someStarted";
+  readonly count: number;
+  readonly rest: string;
+}
+
+/** Why what the box of a new application sent did not all start. */
+export type NotStarted = AgentChanged | SomeStarted;
+
+type Refusal = PictureRefusal | NotStarted;
 
 /** What a message names besides its words: fields of the page, and what it mentions. */
 export type Names = Pick<BoxDraft, "fields" | "mentions">;
@@ -44,7 +54,7 @@ interface Box {
 export function useComposerSend({ key, send, draft, change }: Box) {
   const settle = async (
     answer: Promise<Refusal | undefined>,
-    back: (why?: Refused) => void,
+    back: (why?: Refused, rest?: string) => void,
     kept?: () => void,
   ) => {
     try {
@@ -53,6 +63,9 @@ export function useComposerSend({ key, send, draft, change }: Box) {
       else if (refusal.reason === "agentChanged") {
         change((now) => ({ ...now, unsent: "agentChanged" }));
         back();
+      } else if (refusal.reason === "someStarted") {
+        change((now) => ({ ...now, unsent: { started: refusal.count } }));
+        back(undefined, refusal.rest);
       } else back(refusal);
     } catch (error) {
       // The draft comes back with a line that says it was not sent, and the failure rises to the
@@ -72,10 +85,10 @@ export function useComposerSend({ key, send, draft, change }: Box) {
     const answer = send(text, pictures, steer, { fields, mentions });
     if (answer === undefined) return;
     setSending(key, true);
-    const back = (why?: Refused) => {
+    const back = (why?: Refused, rest = text) => {
       change((now) => ({
         ...mentionsBack(fieldsBack(now, fields), mentions),
-        text: restoredText(now.text, text),
+        text: restoredText(now.text, rest),
       }));
       draft.putBack(pictures, why);
     };

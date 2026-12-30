@@ -86,7 +86,7 @@ Everyone with a new data folder sees all five steps, with the signed-in harness 
 ### Journey B: The core loop
 
 1. **Add a job.** Either:
-   - paste a job link, or
+   - paste a job link, or several, each on its own line, which start as one application each, or
    - type a company and role, or
    - while browsing any site in ApplyCalm's browser, press **Save this job** in ApplyCalm's own toolbar.
 2. **Find the way to apply.** The agent looks for the employer's own application page. The result is one of five:

@@ -18,7 +18,7 @@ import { leftFields, RunEndSchema } from "./run-end.ts";
 import { clearFields, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { LookedAtSchema } from "./looked-at.ts";
 import { OpenEmailResultSchema } from "./open-email.ts";
-import { SENT_MAX } from "./sent-job.ts";
+import { SENT_MAX, SomeStartedSchema } from "./sent-job.ts";
 import { AgentSchema, CliModelId, CliProviderSchema, OpenCodeModelId } from "./settings.ts";
 import { TailoredCvSchema } from "./tailored-cv.ts";
 
@@ -185,6 +185,7 @@ export const StartResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("notLink") }),
   /** Settings names another AI than the page showed. Nothing started. */
   Schema.Struct({ kind: Schema.Literal("agentChanged") }),
+  SomeStartedSchema,
 ]);
 export type StartJobResult = typeof StartResultSchema.Type;
 

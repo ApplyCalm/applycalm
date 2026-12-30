@@ -147,3 +147,19 @@ void test("a start in one job search opens nothing over a new application in ano
   assert.equal(isNewIn("#workspace/new", null), true);
   assert.equal(isNewIn("#applications", null), false);
 });
+
+void test("links that did not start come back to the box, and the page stays for them", async () => {
+  const opened: string[] = [];
+  const rest = ["https://orchard-lane.example/jobs/2", "https://orchard-lane.example/jobs/3"];
+  const starter = linkStarter({
+    start: async () => ({ kind: "someStarted", count: 1, rest }),
+    started: () => assert.fail("the pick stands for the rest"),
+    open: (id) => opened.push(id),
+  });
+  assert.deepEqual(await starter.send("three links", CODEX), {
+    reason: "someStarted",
+    count: 1,
+    rest: rest.join("\n"),
+  });
+  assert.deepEqual(opened, []);
+});

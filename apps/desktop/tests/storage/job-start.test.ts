@@ -11,7 +11,14 @@ import { listThreadStates } from "@applycalm/core/threads";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { NextTurns } from "../../src/main/job-next.ts";
 import { type JobRunOptions, nextTurnsOf } from "../../src/main/job-run.ts";
-import { linkToRun, startJob, startSent, startShown, startsOf } from "../../src/main/job-start.ts";
+import {
+  linkToRun,
+  startJob,
+  type StartsAs,
+  startSent,
+  startShown,
+  startsOf,
+} from "../../src/main/job-start.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
@@ -20,6 +27,7 @@ import type { Settings } from "../../src/shared/settings.ts";
 import type { SavedSearch } from "../../src/shared/searches.ts";
 import { shownAgentOf, startsWith } from "../../src/shared/shown-agent.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
+import { lineOf } from "./job-line-setup.ts";
 import { nextOf } from "./told-turns.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -157,6 +165,8 @@ void test("from the message box a link starts its run as before, and a file's ad
 const CODEX: Settings = { language: "en", appearance: "light" };
 const PI: Settings = { ...CODEX, piModel: "openai/sample" };
 
+const startsNone = () => assert.fail("a list alone starts so");
+
 void test("a job sent to an AI Settings no longer names starts nothing, and says so", () =>
   inWorkspace(async (workspace, folder) => {
     const sent: string[] = [];
@@ -170,7 +180,8 @@ void test("a job sent to an AI Settings no longer names starts nothing, and says
       workspace,
       settings: () => settings,
       agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
-      runs: { send },
+      runs: { send, start: startsNone },
+      actionFailed: assert.ifError,
       namedStands: () => assert.fail("the page names the agent of Settings"),
     });
     const job = {
@@ -227,7 +238,11 @@ void test("a job starts with the account the page showed, and not once Settings 
       workspace,
       settings: () => settings,
       agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
-      runs: { send: async () => ({ kind: "started" as const, application: 4 }) },
+      runs: {
+        send: async () => ({ kind: "started" as const, application: 4 }),
+        start: startsNone,
+      },
+      actionFailed: assert.ifError,
       namedStands: () => assert.fail("the page names the agent of Settings"),
     });
     const job = { sent: LINKS[0] ?? "", search: null };
@@ -321,4 +336,96 @@ void test("an application keeps the agent it started with once another default i
       assert.ok(started.kind === "started");
       assert.deepEqual(await workspace(agentChoiceOf(started.application)), own);
     }
+  }));
+
+const MANY = Array.from({ length: 100 }, (_, job) => `https://orchard-lane.example/jobs/${job}`);
+/** A turn that works on until the test is over, so the others stay in the line. */
+const worksOn = () => Promise.withResolvers<boolean>().promise;
+const TO_CODEX = { provider: "codex", model: null } as const;
+
+void test("a hundred links sent at once wait in the line in their order, with the agent shown", () =>
+  inWorkspace(async (workspace, folder) => {
+    const search = await workspace(addSearch("Remote support"));
+    const agentOf = (picked: AgentChoice | undefined) => runAgent(folder, CODEX, picked);
+    const { line } = lineOf(workspace);
+    const next = { ...nextOf(folder, workspace), line: line.up, runTurn: worksOn };
+    const started = await startShown(
+      {
+        workspace,
+        settings: () => CODEX,
+        agentOf,
+        runs: startsOf(next, agentOf),
+        actionFailed: assert.ifError,
+        namedStands: () => assert.fail("the page names the agent of Settings"),
+      },
+      { sent: MANY.join("\n"), to: TO_CODEX, search: String(search) },
+    );
+    const { entries, running } = await line.view();
+    const kept = await workspace(listApplications);
+    const linkOf = (id: string | null) => kept.find((row) => String(row.id) === id)?.sourceUrl;
+    assert.deepEqual([running, ...entries.map((one) => one.application)].map(linkOf), MANY);
+    assert.deepEqual(started, { kind: "started", application: running });
+    const states = await workspace(listThreadStates);
+    assert.ok(states.every((state) => state.searchId === search));
+  }));
+
+void test("where one of several fails to start, the page hears how many did and which did not", () =>
+  inWorkspace(async (workspace, folder) => {
+    const failures: unknown[] = [];
+    const broken = new Error("the disk is full");
+    const services = (most: number) => {
+      const sent: string[] = [];
+      const start = async (link: string) => {
+        if (sent.length === most) throw broken;
+        return { kind: "started" as const, application: sent.push(link) };
+      };
+      return {
+        workspace,
+        settings: () => CODEX,
+        agentOf: (picked: AgentChoice | undefined) => runAgent(folder, CODEX, picked),
+        runs: { start, send: startsNone },
+        actionFailed: (error: unknown) => void failures.push(error),
+        namedStands: () => assert.fail("the page names the agent of Settings"),
+      };
+    };
+    const job = { sent: LINKS.join("\n"), to: TO_CODEX, search: null };
+    assert.deepEqual(await startShown(services(2), job), {
+      kind: "someStarted",
+      count: 2,
+      rest: LINKS.slice(2),
+    });
+    assert.deepEqual(failures, [broken]);
+    // With none started it fails as a link alone does, and the box keeps every line.
+    await assert.rejects(startShown(services(0), job), broken);
+  }));
+
+void test("every link of a list goes to the agent and the browser profile of the first", () =>
+  inWorkspace(async (workspace, folder) => {
+    const search = await workspace(addSearch("Remote support"));
+    const pick = { account: null, model: null, effort: null, serviceTier: null };
+    const seen: (StartsAs | undefined)[] = [];
+    const starts = {
+      workspace,
+      settings: () => CODEX,
+      agentOf: (picked: AgentChoice | undefined) => runAgent(folder, CODEX, picked),
+      runs: {
+        send: startsNone,
+        start: async (_link: string, as?: StartsAs) => {
+          seen.push(as);
+          // The search gets an agent of its own as the first one starts.
+          const own = { ...pick, piModel: "openai/own" };
+          if (seen.length === 1) await workspace(changeSearchAgent(search, {}, () => own));
+          return { kind: "started" as const, application: 40 + seen.length };
+        },
+      },
+      actionFailed: assert.ifError,
+      namedStands: () => assert.fail("the page names the agent of Settings"),
+    };
+    const job = { sent: LINKS.join("\n"), to: TO_CODEX, search: String(search) };
+    assert.deepEqual(await startShown(starts, job), { kind: "started", application: "41" });
+    assert.deepEqual(
+      seen.map((as) => as?.from),
+      [undefined, 41, 41],
+    );
+    assert.deepEqual(new Set(seen.map((as) => as?.chosen?.piModel)), new Set([undefined]));
   }));

@@ -133,8 +133,8 @@ export async function startSent(
   chosen?: AgentChoice,
 ): Promise<StartResult> {
   const job = sentJob(sent);
-  if (job.kind === "none") return { kind: "notLink" };
   if (job.kind === "link") return startJob(next, job.link, { search, chosen });
+  if (job.kind !== "words") return { kind: "notLink" };
   const application = await addsOf(next, { chosen })(
     addedTo(search, withAgent(next, startFromWords(job.words))),
   );
@@ -166,7 +166,37 @@ interface Starts extends Pick<StandIns, "settings"> {
       search: number | null,
       chosen?: AgentChoice,
     ) => Promise<StartResult>;
+    readonly start: (link: string, as: StartsAs) => Promise<StartResult>;
   };
+  /** Hears why one of several did not start, once others had. */
+  readonly actionFailed: (error: unknown) => void;
+}
+
+/**
+ * Starts each of `links` as an application of its own, in their order and all `as` the first, whose
+ * browser profile the others share. Where one fails after others started, it says how many had and
+ * which did not.
+ */
+async function startEach(
+  { runs, actionFailed }: Starts,
+  links: readonly string[],
+  as: Pick<StartsAs, "search" | "chosen">,
+): Promise<StartJobResult> {
+  let first: number | undefined;
+  for (const [count, link] of links.entries()) {
+    try {
+      const result = await runs.start(link, { ...as, from: first });
+      if (result.kind !== "started") return result;
+      first ??= result.application;
+    } catch (error) {
+      if (first === undefined) throw error;
+      actionFailed(error);
+      return { kind: "someStarted", count, rest: links.slice(count) };
+    }
+  }
+  return first === undefined
+    ? { kind: "notLink" }
+    : { kind: "started", application: String(first) };
 }
 
 /**
@@ -179,12 +209,17 @@ export async function startShown(
   { sent, to, search }: StartJob,
 ): Promise<StartJobResult> {
   const named = "provider" in to ? undefined : to;
-  const stands =
-    "provider" in to
-      ? stillShown(await agentIn(services, search), to)
-      : await services.namedStands(to, search);
+  const agent = await agentIn(services, search);
+  const stands = "provider" in to ? stillShown(agent, to) : await services.namedStands(to, search);
   if (!stands) return { kind: "agentChanged" };
   const chosen = named && choiceNamed(named);
+  const job = sentJob(sent);
+  // All of them go to the agent just looked at, whatever the search names meanwhile.
+  if (job.kind === "links")
+    return startEach(services, job.links, {
+      search: searchNumber(search),
+      chosen: chosen ?? choiceOf(agent),
+    });
   const result = await services.runs.send(sent, searchNumber(search), chosen);
   return result.kind === "started"
     ? { kind: "started", application: String(result.application) }

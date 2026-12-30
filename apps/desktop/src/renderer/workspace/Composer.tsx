@@ -9,6 +9,8 @@ import {
 import { inputDirection } from "@applycalm/ui";
 import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
+import { count } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { ChoicesContext } from "../choices.ts";
 import { onMac } from "../shortcuts.ts";
 import { sendAsk } from "./ask-send.ts";
@@ -111,9 +113,12 @@ function fieldHeight(documents: number, pictures: number, warning: boolean) {
 /** The line that says the last message was not kept, over the box its words came back to. */
 function UnsentNote({ unsent, editing }: Pick<BoxDraft, "unsent"> & { readonly editing: boolean }) {
   const { t } = useTranslation();
-  const noRoom = useNoRoom();
+  const [noRoom, locale] = [useNoRoom(), useLocale()];
   const says = () => {
-    if (typeof unsent === "object") return noRoom(unsent.noRoom);
+    if (typeof unsent === "object")
+      return "noRoom" in unsent
+        ? noRoom(unsent.noRoom)
+        : t("composer.someStarted", { count: unsent.started, n: count(unsent.started, locale) });
     if (unsent === "agentChanged") return t("composer.agentChanged");
     if (unsent === "alreadyRead") return t("composer.alreadyRead");
     if (unsent === "notCleared") return t("composer.notCleared");

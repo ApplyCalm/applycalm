@@ -44,7 +44,7 @@ export interface BoxDraft {
    * message that came after a turn read it, and "notCleared" a /clear the app did not keep.
    * "notRewound" is an "Edit from here" the app did not take, and `noRoom` what the message it
    * brought back names past the most a message holds. The helper ones say why a message that named
-   * a model started no helper. Of the side chat's, "sideBusy" is a question that came while one was
+   * a model started no helper. `started` is how many of several links began before one failed. Of the side chat's, "sideBusy" is a question that came while one was
    * at work, and "sideDeleting" one that came while the side chat was being deleted.
    */
   readonly unsent:
@@ -54,6 +54,7 @@ export interface BoxDraft {
     | "notCleared"
     | "notRewound"
     | { readonly noRoom: Pick<BoxDraft, "fields" | "mentions"> }
+    | { readonly started: number }
     | "helperLimit"
     | "helperNoRun"
     | "helperChanged"
