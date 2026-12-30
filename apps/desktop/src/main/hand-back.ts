@@ -9,7 +9,8 @@ import type { WebContents } from "electron";
 import { type Asked, currentWhile } from "./fill-control.ts";
 import type { JobLine } from "./job-line.ts";
 import { goOn, type NextTurns } from "./job-next.ts";
-import type { Current, JobRuns } from "./job-run.ts";
+import type { Current } from "./job-run.ts";
+import type { AfterSend } from "./after-send.ts";
 import {
   cancelWaiting,
   type Driven,
@@ -19,7 +20,9 @@ import {
   watchFill,
 } from "./job-tools.ts";
 
-type Ready = Parameters<JobRuns["handBack"]>[1];
+export type Ready = () => Promise<
+  { link: string | null; current: Current; afterSend?: AfterSend | undefined } | undefined
+>;
 
 /** What Hand back starts its turn with, and the line it joins while another turn is at work. */
 export interface HandsBack {
@@ -32,7 +35,7 @@ export interface HandsBack {
   readonly start?: (
     application: number,
     unused: () => boolean,
-    by: Pick<Asked, "allowed" | "phone">,
+    by: Pick<Asked, "allowed" | "phone"> & Pick<NonNullable<NextTurns["asks"]>, "afterSend">,
   ) => Promise<void>;
 }
 
@@ -135,9 +138,10 @@ export async function watchHandBack(
   const stands = request && currentWhile(request.current, unused);
   if (request && stands?.() === true) {
     const { allowed, phone } = request.current;
-    const asks = { front: true, handedBack: true, stands, allowed, phone };
+    const by = { allowed, phone, afterSend: request.afterSend };
+    const asks = { front: true, handedBack: true, stands, ...by };
     await line.up(application, asks, async () => {
-      if (stands()) await start(application, unused, { allowed, phone });
+      if (stands()) await start(application, unused, by);
     });
   }
   // The line can come free meanwhile, and a turn that ran leaves the application as it ended.
@@ -185,7 +189,13 @@ export async function handedBackTurns(
       waits = true;
       takesBack?.();
     };
-    const asks = { ...next.asks, handedBack: true, stands: request.current, joined };
+    const asks = {
+      ...next.asks,
+      handedBack: true,
+      stands: request.current,
+      joined,
+      afterSend: request.afterSend,
+    };
     const turns = goOn({ ...next, asks }, application, request.link, true).finally(release);
     return { turns };
   } finally {

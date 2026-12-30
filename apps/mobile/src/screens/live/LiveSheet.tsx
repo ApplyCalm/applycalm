@@ -3,6 +3,7 @@ import type { PageShown } from "../../live/page-shown.ts";
 import { Sheet } from "../../parts/Sheet.tsx";
 import type { HeldForm } from "../application/waits.ts";
 import { ListChoices } from "./ListChoices.tsx";
+import { HandBackQuestion } from "./HandBackQuestion.tsx";
 import { PageMessage } from "./PageMessage.tsx";
 import { SendForm } from "./SendForm.tsx";
 import { TabChoices } from "./TabChoices.tsx";
@@ -41,6 +42,13 @@ export function LiveSheet({ page, shown, form, over, onOver }: LiveSheetProps) {
       </Sheet>
     );
   }
+  const { question } = shown;
+  if (question !== undefined && yours)
+    return (
+      <Sheet shows={question} onClose={() => void page.answerHandBack("cancel", question)}>
+        <HandBackQuestion onAnswer={(answer) => void page.answerHandBack(answer, question)} />
+      </Sheet>
+    );
   if (over === "tabs")
     return (
       <Sheet shows="tabs" onClose={onOver}>

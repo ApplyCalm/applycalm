@@ -305,3 +305,56 @@ void test("a picture keeps the address its page had, whatever the tab goes on to
     assert.equal(page.shown().drawn?.address, "https://elsewhere.example/");
   }),
 );
+
+void test(
+  "a phone keeps control while Hand back asks, then sends the choice for this tab",
+  LIMIT,
+  () =>
+    watching(async ({ guest, page, shown }) => {
+      await holds(guest, true);
+      await shown(({ yours }) => yours);
+      const over = page.handBack();
+      const call = await hears(guest, "call");
+      const question = "send-1";
+      await guest.end.send({ type: "answer", id: call.id, done: true, value: { question } });
+      await over;
+      assert.equal(page.shown().question, question);
+      assert.equal(page.shown().yours, true);
+      const choice = page.answerHandBack("fill");
+      const next = await hears(guest, "call", 2);
+      assert.deepEqual(next.input, {
+        tab: 5,
+        application: "7",
+        choice: { question, answer: "fill" },
+      });
+      await holds(guest, false);
+      await guest.end.send({ type: "answer", id: next.id, done: true });
+      await choice;
+      assert.equal(page.shown().question, undefined);
+      assert.equal(page.shown().told, undefined);
+    }),
+);
+
+void test(
+  "losing the tab closes the Hand back question, even before its answer arrives",
+  LIMIT,
+  () =>
+    watching(async ({ guest, page, shown }) => {
+      await holds(guest, true);
+      await shown(({ yours }) => yours);
+      const over = page.handBack();
+      const call = await hears(guest, "call");
+      await holds(guest, false);
+      await shown(({ yours }) => !yours);
+      await guest.end.send({
+        type: "answer",
+        id: call.id,
+        done: true,
+        value: { question: "late" },
+      });
+      await over;
+      assert.equal(page.shown().question, undefined);
+      await page.answerHandBack("applied");
+      assert.equal(guest.heard.filter(({ type }) => type === "call").length, 1);
+    }),
+);

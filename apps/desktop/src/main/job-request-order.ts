@@ -31,19 +31,23 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
     // A phone has no Force stop, so its Stop forces itself once the turn has not answered it.
     await runs.stop(id, phone === undefined ? force && "forced" : "onPhone");
   }
+  /** Hand back keeps the Stop and move counts from before it reads the form's notes. */
+  function requested(id: number, asker: Asker) {
+    const move = moves.get(id);
+    const stopped = stops.get(id);
+    const current = runs.stillCurrent(id);
+    const stands = () => stops.get(id) === stopped && moves.get(id) === move;
+    return askedBy(asker, currentWhile(current, stands));
+  }
   async function ordered<T>(
     application: string,
     step: (current: Current) => Promise<T>,
     asker = THE_PAGE,
   ) {
     const id = Number(application);
-    const move = moves.get(id);
-    const stopped = stops.get(id);
-    const current = runs.stillCurrent(id);
+    const request = requested(id, asker);
     const queue = pending.get(id) ?? oneAtATime();
     pending.set(id, queue);
-    const stands = () => stops.get(id) === stopped && moves.get(id) === move;
-    const request = askedBy(asker, currentWhile(current, stands));
     const result = queueOf(queue, asker).inTurn(() => step(request));
     const last = queue.idle();
     try {
@@ -52,7 +56,7 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
       if (queue.idle() === last) pending.delete(id);
     }
   }
-  return { ordered, stop };
+  return { ordered, stop, requested };
 }
 
 // Moves wait for starting turns. A later choice can finish first and must stand.

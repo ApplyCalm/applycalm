@@ -348,13 +348,15 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   </TwoModelsContext>
                 </DialogOpenContext>
               </SideChatContext>
-              <LiveBrowserPane
-                settings={state.settings}
-                application={id}
-                handBack={handBack}
-                refills={refills}
-                opens={view && application && pagesOf(view, application)}
-              />
+              <DialogOpenContext value={dialogs.opens}>
+                <LiveBrowserPane
+                  settings={state.settings}
+                  application={id}
+                  handBack={handBack}
+                  refills={refills}
+                  opens={view && application && pagesOf(view, application)}
+                />
+              </DialogOpenContext>
             </AppFrame>
           </CoveredContext>
           <AttachmentPreview preview={preview.shown} onClose={preview.close} />

@@ -38,6 +38,7 @@ export const lineLooks = (
   took: { icon: Hand, tone: "ink", text: t("live.told.took") },
   takeFirst: { icon: Hand, tone: "attention", text: t("live.told.takeFirst") },
   missed: { ...looksAgain, text: t("live.told.missed") },
+  formChanged: { ...looksAgain, text: t("browser.formChanged") },
   unheard: { ...looksAgain, text: t("live.told.unheard") },
   taken: { ...looksAgain, text: t("live.told.taken") },
   unsure: { ...looksAgain, text: t("live.told.unsure") },

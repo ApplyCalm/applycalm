@@ -59,7 +59,7 @@ import { runsLeaveTurn, startAfterHandover, tabReaders, whileAllowed } from "./j
 import { leftLine, type PickedByLine, runKept } from "./line-runs.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
-import { watchHandBack } from "./hand-back.ts";
+import { type Ready, watchHandBack } from "./hand-back.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
 import { type HeldTabs, heldTabs } from "./held-tabs.ts";
 import {
@@ -236,10 +236,7 @@ export interface JobRuns
     current?: Current,
   ) => Promise<void>;
   /** Watch for input from Hand back until the fill takes over or the request falls through. */
-  readonly handBack: (
-    application: number,
-    ready: () => Promise<{ link: string | null; current: Current } | undefined>,
-  ) => Promise<void>;
+  readonly handBack: (application: number, ready: Ready) => Promise<void>;
   /** Runs a first or look-again turn, then the fit turn when it is due. */
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /**

@@ -62,6 +62,9 @@ interface Given {
   readonly asker: Asker;
 }
 
+/** A handler that checks a possible send needs the phone to keep the tab until the answer. */
+type Release = "now" | "afterAnswer";
+
 interface Listed {
   /** The channel the page makes the same call on, or none for one the seat carries out alone. */
   readonly channel?: string;
@@ -69,7 +72,11 @@ interface Listed {
   readonly only?: Schema.ConstraintDecoder<unknown>;
   /** What the phone's seat at the tab says of it first, or nothing when that is all of the call. It
    * fails while the phone may not. */
-  readonly seated?: (input: unknown, caller: Caller) => Promise<Given> | Given | undefined;
+  readonly seated?: (
+    input: unknown,
+    caller: Caller,
+    release: Release,
+  ) => Promise<Given> | Given | undefined;
   /** The page's call takes no input. What the phone says is for `told` alone. */
   readonly bare?: true;
   /** What the phone is told, when that is not what the page is told. */
@@ -150,13 +157,26 @@ async function takesTab(input: unknown, { asker, seat }: Caller): Promise<Given>
  * The phone holds nothing from before the turn that Hand back starts. A page the person opened to
  * look at, or in a tab of their own, is no agent's, so letting go of it is all, and no call goes on.
  */
-function handsBack(input: unknown, { asker, seat }: Caller): Given | undefined {
-  const { tab, application } = onTabOfJob(input);
-  needs(seat.holds(tab, Number(application)));
-  seat.givesBack();
+function handsBack(input: unknown, { asker, seat }: Caller, release: Release): Given | undefined {
+  const { tab, application, choice } = onTabOfJob(input);
+  const holds = (id: number) => id === tab && seat.holds(tab, Number(application));
+  needs(holds(tab));
   const looked = tabOwners.ownerOf(tab) === undefined && tabOwners.sourceOf(tab) !== undefined;
-  if (looked || tabOwners.isOwn(tab)) return undefined;
-  return { input: application, asker };
+  if (looked || tabOwners.isOwn(tab)) {
+    needs(choice === undefined);
+    seat.givesBack();
+    return undefined;
+  }
+  if (release === "now") {
+    needs(choice === undefined);
+    seat.givesBack();
+    return { input: application, asker };
+  }
+  const giving = { tab, connection: seat, release: () => seat.givesBack() };
+  return {
+    input: choice ? { application, choice } : application,
+    asker: { ...asker, holds, giving },
+  };
 }
 
 /** Send it, for a form of the tab the phone holds, asked again as the form goes. */
@@ -276,7 +296,7 @@ export interface PhoneCall {
 const asJson = Schema.decodeUnknownSync(Schema.Json);
 
 export class PhoneCalls {
-  readonly #served = new Map<string, Served>();
+  readonly #served = new Map<string, { run: Served; release: Release }>();
   #tab: (application: number) => Omit<TabsNow, "locked"> = () => ({
     user: undefined,
     formHeld: false,
@@ -290,8 +310,8 @@ export class PhoneCalls {
   }
 
   /** Keeps what runs the page's calls on `channel`, when a phone may make them too. */
-  serve(channel: string, run: Served): void {
-    if (CHANNELS_LISTED.has(channel)) this.#served.set(channel, run);
+  serve(channel: string, run: Served, release: Release = "now"): void {
+    if (CHANNELS_LISTED.has(channel)) this.#served.set(channel, { run, release });
   }
 
   /** Carries out `call` for `caller`, a phone. It fails when the call is not listed or refused. */
@@ -302,12 +322,13 @@ export class PhoneCalls {
   ): Promise<Schema.Json | undefined> {
     const listed = LISTED.get(name);
     const channel = listed?.channel;
-    const run = channel === undefined ? undefined : this.#served.get(channel);
+    const { run, release = "now" } =
+      (channel === undefined ? undefined : this.#served.get(channel)) ?? {};
     if (listed === undefined || (channel !== undefined && run === undefined))
       throw new Error(`A phone cannot call ${name}.`);
     const checked = listed.only ? Schema.decodeUnknownSync(listed.only)(input) : input;
     const given = { input: listed.bare ? undefined : checked, asker: caller.asker };
-    const seated = listed.seated ? await listed.seated(checked, caller) : given;
+    const seated = listed.seated ? await listed.seated(checked, caller, release) : given;
     if (seated === undefined) return undefined;
     const answer = await run?.(seated.input, seated.asker);
     const locked = caller.seat.ownSetup;

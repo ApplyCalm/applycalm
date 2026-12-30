@@ -246,7 +246,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   getBrowserActivity: async () =>
     parseBrowserActivity(await ipcRenderer.invoke(CHANNELS.getBrowserActivity)),
   takeControl: (application, turnId) => done(CHANNELS.takeControl, { application, turnId }),
-  handBack: (application) => done(CHANNELS.handBack, application),
   sendHeldForm: (send) => done(CHANNELS.sendHeldForm, send),
   getAskedQuestions: async (applications) =>
     parseAskedQuestions(await ipcRenderer.invoke(CHANNELS.getAskedQuestions, applications)),

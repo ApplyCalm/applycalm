@@ -21,6 +21,7 @@ import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn, lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFitTools } from "@applycalm/harness-bridge/tools/server";
 import { fillingTurn } from "./job-fill.ts";
+import { type AfterSend, sameSend } from "./after-send.ts";
 import type { FillSequence } from "./job-cleanup.ts";
 import { emailTurnScope, packTurnScope } from "./job-pack.ts";
 import type { AnyScope, TurnScope, TurnTools } from "./job-run.ts";
@@ -36,6 +37,8 @@ import type { Workspace } from "./workspace.ts";
 
 /** What a request says of its place in the line, and what it goes on with once its turn comes. */
 export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen" | "limit"> {
+  /** The possible send the person saw when they chose Continue filling. */
+  readonly afterSend?: AfterSend | undefined;
   /** The paired phone that asks, and whether the person allows it still. */
   readonly phone?: number | undefined;
   readonly allowed?: (() => boolean) | undefined;
@@ -480,6 +483,12 @@ async function dueFrom(
   handedBack: boolean,
 ): Promise<void> {
   const due = await next.workspace(dueTurn(application));
+  if (
+    handedBack &&
+    due === "fill" &&
+    !(await sameSend(next.workspace, application, next.asks?.afterSend))
+  )
+    return;
   if (due === "search") return searchThenJob(next, application);
   if (link === null) return;
   if (due === "job") {

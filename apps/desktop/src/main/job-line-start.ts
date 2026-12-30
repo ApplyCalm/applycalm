@@ -4,6 +4,7 @@ import { sourceUrlOf } from "@applycalm/core/applications";
 import type { Waiting } from "@applycalm/core/waiting-line";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns } from "./job-next.ts";
 import { noting } from "./job-going.ts";
+import { sameSend } from "./after-send.ts";
 import { currentWhile, pageUsed } from "./fill-control.ts";
 import { noteRefused, stopPrevious } from "./job-handover.ts";
 import { type HandsBack, handedBackTurns } from "./hand-back.ts";
@@ -86,8 +87,14 @@ function entryStarts(
     const asks = currentWhile(stillCurrent(application), unused);
     const current = await askedInLine(runs, one, asks, asked);
     if (current === undefined) return;
+    const { afterSend } = asked;
+    if (handedBack && (!(await sameSend(workspace, application, afterSend)) || !current())) return;
     if (handedBack && confirmed === undefined) {
-      const ready = async () => ({ link: await workspace(sourceUrlOf(application)), current });
+      const ready = async () => ({
+        link: await workspace(sourceUrlOf(application)),
+        current,
+        afterSend,
+      });
       const turnsOf: HandsBack["unlessAtWork"] = (...of) => picked(unlessAtWork(...of));
       return afterHandBack(runs, application, ready, { unlessAtWork: turnsOf, gaveBack: true });
     }
@@ -98,7 +105,8 @@ function entryStarts(
         ? retry(current)
         : unlessAtWork(current);
     const agreedOn = agreed === undefined ? base : confirmedTurns(base, agreed);
-    const next = picked(chosen === undefined ? agreedOn : firstTurnWith(agreedOn, chosen));
+    const given = afterSend ? { ...agreedOn, asks: { ...agreedOn.asks, afterSend } } : agreedOn;
+    const next = picked(chosen === undefined ? given : firstTurnWith(given, chosen));
     return noted(application, () =>
       whileYesHolds(runs, one, next, (turnsOf) => goOn(turnsOf, application, link, handedBack)),
     );
@@ -144,10 +152,10 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
       ? {}
       : {
           line,
-          start: (application, unused, { allowed, phone }) => {
+          start: (application, unused, { allowed, phone, afterSend }) => {
             const one = { application, handedBack: true };
             const given = phone === undefined ? one : { ...one, phone: { id: phone } };
-            return start(given, { allowed }, unused, (next) => next);
+            return start(given, { allowed, afterSend }, unused, (next) => next);
           },
         }),
   };
