@@ -1,7 +1,7 @@
 // Hand back gives the agent the tab before the workspace has a run for it (ARCHITECTURE §4.3), or
 // puts the application in the line while it has to wait for others (T3_FEATURES §2).
 import { dropForms } from "@applycalm/browser-engine/held";
-import { domainOf } from "@applycalm/browser-engine/reach";
+import { domainsOf } from "@applycalm/browser-engine/reach";
 import { handedTo } from "@applycalm/browser-engine/page-owners";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import { changeStatus } from "@applycalm/core/runs";
@@ -107,7 +107,7 @@ export async function watchHandBack(
   const { line, start } = hands;
   const given = runs.options.kept?.given(application);
   // Known at once, so the press itself decides whether the agent may read that page from now on.
-  const site = given && domainOf(given);
+  const site = given && domainsOf(given)[0];
   if (line === undefined || start === undefined || !line.full(application, site)) {
     // The place is its own until its turns are over, so none asked for meanwhile takes it.
     const over = line?.holds(application, site);
