@@ -14,15 +14,15 @@ const AGAIN_MS = 10_000;
 export const LASTS_MS = 8 * 60 * 60_000;
 
 /** One status on the lock screen. `old` is when it begins to say that it may be out of date. */
-interface Status {
+export interface Status {
   readonly update: (content: Content, old: Date) => Promise<void>;
   readonly end: () => Promise<void>;
 }
 
 /** What the phone's system does with it. */
 export interface Phone {
-  /** Gives false where the person's settings do not let the app show any. */
-  readonly start: (content: Content, old: Date) => Promise<boolean>;
+  /** Gives none where the person's settings do not let the app show any. */
+  readonly start: (content: Content, old: Date) => Promise<Status | undefined>;
   readonly running: () => Promise<readonly Status[]>;
 }
 
@@ -41,8 +41,13 @@ export class LockScreen {
   #wanted: boolean | undefined;
   /** What the lock screen was told last, as text. */
   #told: string | undefined;
-  /** When one was started for what goes on now. One that is gone before its time was swiped away. */
-  #started: number | undefined;
+  /** The one this run of the app started, which can still end it once the system no longer lists it. */
+  #mine: { readonly status: Status; readonly at: number } | undefined;
+  /** Whether the person took it away, which holds until all it showed is over. */
+  #swiped = false;
+  /** Until when the computer is known to have said nothing else. */
+  #heard = 0;
+  #open = false;
   #refused = false;
   #stop: () => void = () => undefined;
   /** What the phone does with it now. The next change waits, so the last one counts. */
@@ -94,6 +99,8 @@ export class LockScreen {
     if (this.#speech === undefined || this.#wanted === undefined || view.state === "starting")
       return;
     const open = view.state === "paired" && view.connection === "open" && !view.old;
+    if (open || this.#open) this.#heard = this.#parts.now();
+    this.#open = open;
     const content = this.#wanted ? contentOf(view, this.#speech) : undefined;
     // A list that has not come yet says nothing about what stands on the lock screen.
     if (view.state === "paired" && view.waiting === undefined && this.#wanted) return;
@@ -108,26 +115,30 @@ export class LockScreen {
 
   async #say(content: Content, open: boolean): Promise<void> {
     const { phone, now } = this.#parts;
-    const old = new Date(now() + OLD_MS);
+    const old = new Date(this.#heard + OLD_MS);
     const running = await phone.running();
-    const swiped = this.#started !== undefined && now() - this.#started < LASTS_MS;
     if (running.length > 0) {
-      this.#started ??= now();
       await Promise.all(running.map((status) => status.update(content, old)));
-    } else if (open && !swiped) {
-      const starts = await phone.start(content, old);
-      this.#started = starts ? now() : undefined;
-      this.#refuses(!starts);
+      return;
     }
+    // Gone before its time, so it was not the system that ended it.
+    if (this.#mine !== undefined && now() - this.#mine.at < LASTS_MS) this.#swiped = true;
+    if (!open || this.#swiped) return;
+    await this.#mine?.status.end();
+    const status = await phone.start(content, old);
+    this.#mine = status === undefined ? undefined : { status, at: now() };
+    this.#refuses(status === undefined);
   }
 
   async #end(): Promise<void> {
     this.#stop();
-    this.#started = undefined;
+    this.#swiped = false;
     this.#told = undefined;
     this.#refuses(false);
     const running = await this.#parts.phone.running();
     await Promise.all(running.map((status) => status.end()));
+    if (running.length === 0) await this.#mine?.status.end();
+    this.#mine = undefined;
   }
 
   #refuses(refused: boolean): void {

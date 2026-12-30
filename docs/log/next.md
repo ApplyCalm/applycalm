@@ -1189,7 +1189,12 @@ The numbers from 1164 to 1169 are left for other branches.
 1340. A phone shows a card on which the agent suggests an application, a message, a copy or a CV with the general words of a permission, as `phone-needs.ts` does not pass on that it is a suggestion (council on the copy tool).
 1341. The test of Hand back after a completed HTTP 200 (`apps/desktop/tests/e2e/hand-back-sent.e2e.ts`) reads the feed and opens the question inside the app's ten-second wait for a receipt. When the test's process stalls that long, the receipt is kept first and the test fails, though the app is right. Holding the reply would turn it into the test of a send still on its way, so it needs a way to hold the receipt alone (CodeRabbit on #704).
 
-The numbers from 1342 to 1349 are left for other branches.
+1342. A sheet that is open while the person taps the iPhone's lock screen stays over the screen the tap opens, until they close it (`Sheet.tsx`). Closing it for them would lose what they typed there (council on the lock screen).
+1343. An iPhone keeps the address a tap started the app with. A change to a language of the other direction restarts the app's code, which can then open the tapped application again (`use-lock-screen.ts`). Read, not seen (council on the lock screen).
+1344. For an application that needs the person at their computer, the lock screen says what it needs but not "Only on your computer" (`use-lock-screen.ts`). The screen a tap opens says so (council on the lock screen).
+1345. When a screen fails to send what the person typed there, a press on the card of a new need or a tap on the lock screen opens nothing, and that card stays up (`goes-over.ts`). It was so before the lock screen (council on the lock screen).
+
+The numbers from 1346 to 1349 are left for other branches.
 
 1350. Hand back can ask whether an application arrived just after the person signed in. I saw this on both the employer’s site and a separate sign-in site while the browser waited for a reply. The employer’s site can also leave a possible send in the feed. Tell a sign-in apart from a form that includes a password and actually applies for the job.
 1351. Check two cases where Continue filling can leave an application waiting for the person again. A new tab opened with the plus changes the list of tabs even if the form stays put. After a restart, the app can take a new tab and then have to wait for another agent on the same site before it starts.

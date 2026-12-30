@@ -500,7 +500,7 @@
     "keeps": "What this phone keeps",
     "keepsHere": "The keys that let this phone connect, your computer’s name and address, and your choices in Settings.",
     "keepsNot": "Your profile, applications, CVs and answers stay on your computer. The lists and CVs this phone shows are gone when you close the app. It reads a CV file you choose, sends it to your computer and keeps no copy.",
-    "keepsLock": "While Show on the lock screen is on, up to three applications can stay there for up to 12 hours after you close the app.",
+    "keepsLock": "While Show on the lock screen is on, up to three applications can stay on the lock screen for up to 12 hours after you close the app. You can swipe them away.",
     "keepsAfter": "An iPhone can keep the keys after you delete the app. Use Forget this computer first.",
     "toRightToLeft": "This language is read from right to left, so the app restarts to turn its screens around. This takes a moment.",
     "toLeftToRight": "This language is read from left to right, so the app restarts to turn its screens around. This takes a moment.",
@@ -1146,15 +1146,17 @@
     }
   },
   "lockScreen": {
+    "needsName": "Needs you: {{name}}",
+    "worksName": "Working on {{name}}",
     "needs_one": "{{n}} application needs you",
     "needs_other": "{{n}} applications need you",
-    "works_one": "The agent is working on {{n}} application",
-    "works_other": "The agent is working on {{n}} applications",
+    "works_one": "Working on {{n}} application",
+    "works_other": "Working on {{n}} applications",
     "more_one": "{{n}} more",
     "more_other": "{{n}} more",
     "old": "May be out of date. Tap to check.",
     "title": "Show on the lock screen",
-    "help": "While the agent works or something waits for you, the lock screen shows the company and what is needed. Anyone near your phone can read it.",
-    "refused": "This phone doesn’t let ApplyCalm show it. In the phone’s settings, open ApplyCalm and turn on Live Activities."
+    "help": "While the agent works or something waits for you, the lock screen shows the company, the job and what is needed. Anyone near your phone can read it.",
+    "refused": "This phone doesn’t let ApplyCalm use the lock screen. Turn on Live Activities in the phone’s settings."
   }
 }

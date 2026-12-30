@@ -72,7 +72,10 @@ const over = {
   opens: ({ application }: Tap) => {
     const stack = navigation.getRootState();
     if (stack === undefined) return;
-    const goes = application === undefined ? toList(stack) : toApplication(application)(stack);
+    const view = link.view();
+    const waiting = view.state === "paired" ? view.waiting : undefined;
+    const goes =
+      application === undefined ? toList(stack, waiting) : toApplication(application)(stack);
     if (goes !== undefined) navigation.dispatch(goes);
   },
 };
