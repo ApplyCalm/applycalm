@@ -62,6 +62,7 @@ export type HostRun =
   | "own-form"
   | "holds"
   | "hold-gaps"
+  | "acts-apart"
   | "steps"
   | "more"
   | "more-turns"
@@ -194,6 +195,10 @@ export const holdsInHost = (folder: string, address: string) => runHost(folder, 
 /** Runs tab-host.ts's tries of a page that the hold once missed, on `address`. */
 export const gapsInHost = (folder: string, address: string) =>
   runHost(folder, address, "hold-gaps");
+
+/** Runs tab-host.ts's forms the person submits beside an act of the agent's, on `address`. */
+export const actsApartInHost = (folder: string, address: string) =>
+  runHost(folder, address, "acts-apart");
 
 /** Runs tab-host.ts's presses of a form's step buttons, which no playbook knows, on `address`. */
 export const stepsInHost = (folder: string, address: string) => runHost(folder, address, "steps");

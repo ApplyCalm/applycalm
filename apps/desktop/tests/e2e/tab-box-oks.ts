@@ -148,7 +148,7 @@ export function boxOksOfTab(run: Run): Promise<void> {
       passes();
     }),
     agentDrives: answers(true, (tab) => agentDrivesPresses(tab.page, {})),
-    agentMoved: answers(true, () => agentMoves(async () => undefined)),
+    agentMoved: answers(true, ({ page }) => agentMoves(page, async () => undefined)),
     otherTab,
   });
 }

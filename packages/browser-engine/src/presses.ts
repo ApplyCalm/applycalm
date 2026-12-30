@@ -2,13 +2,15 @@
 // form a page sends leaves only on the person's own press (ARCHITECTURE §4.4), as the owner chose
 // on 2026-12-03. A change here is the owner's to read line by line (rule 28).
 import type { WebContents } from "electron";
+import { actMarks } from "./act-marks.ts";
 import { personActs } from "./agent-press.ts";
+import { groupOf } from "./reach.ts";
 import { type HeardInput, isSentAs, type SentInput } from "./sent-input.ts";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
 export const PRESS_COUNTS_MS = 5000;
 
-/** A press of the person's: when it came, and how many acts of the agent's had started by then. */
+/** A press of the person's: when it came, and the count of the agent's acts by then. */
 interface Press {
   readonly at: number;
   readonly acts: number;
@@ -22,10 +24,9 @@ const actingOn = new WeakMap<WebContents, number>();
 // from the agent: such a press only takes it, as the owner chose on 2026-12-04.
 const driven = new WeakMap<WebContents, object>();
 const taking = new WeakSet<object>();
-// An act on one tab can make its page send the form of another tab it opened, so the acts are
-// counted across every tab, and no press made before the latest act counts.
-let started = 0;
-let running = 0;
+// An act on one tab can make its page send the form of another one whose scripts it reaches, as one
+// it opened or one of its site. So no press made before the latest act that may reach it counts.
+const acts = actMarks(groupOf);
 
 /** A press the phone makes in a page, from when it is sent until Electron told of it or never will. */
 interface Coming {
@@ -80,8 +81,11 @@ export const MODIFIERS: ReadonlySet<string> = new Set([
 export const pressesIn = (event: Heard, { type, key = "" }: Seen): boolean =>
   !event.defaultPrevented && presses(type) && !MODIFIERS.has(key);
 
-/** Whether an act of the agent's runs now, on any tab. */
-export const agentActing = (): boolean => running > 0;
+/** Whether an act of the agent's runs now on `page`, or on one whose scripts may reach it. */
+export const agentActing = (page: WebContents): boolean => acts.runs(page);
+
+/** What `page` and its frames show changed, so what the agent did there may reach other pages. */
+export const reachChanged = (page: WebContents): void => acts.changed(page);
 
 /** Whether an act of the agent's runs on `page` now. */
 export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;
@@ -140,16 +144,16 @@ export function personPoints(page: WebContents): () => void {
 const isPointedAt = (page: WebContents): boolean => (pointedAt.get(page) ?? 0) > 0;
 
 /**
- * Runs `move`, a step of the agent's such as opening a page, which sends no input. A press before
- * it no longer counts, and none while it runs is noted, so what any page sends needs a new press.
+ * Runs `move`, a step of the agent's on `page` such as opening one there, which sends no input. In
+ * each page it may reach, a press before it no longer counts and none while it runs is noted, so
+ * what such a page sends needs a new press.
  */
-export async function agentMoves<A>(move: () => Promise<A>): Promise<A> {
-  started += 1;
-  running += 1;
+export async function agentMoves<A>(page: WebContents, move: () => Promise<A>): Promise<A> {
+  const ends = acts.starts(page);
   try {
     return await move();
   } finally {
-    running -= 1;
+    ends();
   }
 }
 
@@ -157,7 +161,7 @@ export async function agentMoves<A>(move: () => Promise<A>): Promise<A> {
 export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Promise<A> {
   actingOn.set(page, (actingOn.get(page) ?? 0) + 1);
   try {
-    return await agentMoves(act);
+    return await agentMoves(page, act);
   } finally {
     actingOn.set(page, (actingOn.get(page) ?? 1) - 1);
   }
@@ -205,16 +209,16 @@ export function personTakes(page: WebContents, by: object, press?: object): void
 
 /**
  * Notes, from now on, the time `now` gives for each press of the person's in `page`. A press while
- * an act runs on any tab is not noted, as that act's page may send this one's form. Nor is the
+ * an act runs on a page that may reach it is not noted, as that one may send its form. Nor is the
  * press that takes the tab from the agent, which the watch of who drives it may hear first, nor
  * any while the person points at a field.
  */
 export function watchPresses(page: WebContents, now: () => number): void {
   const input = (event: Heard, seen: Seen) => {
     const remote = comes(page, seen.type);
-    if (!pressesIn(event, seen) || agentActing() || isPointedAt(page)) return;
-    if (driven.has(page) || taking.has(seen)) return;
-    const press = { at: now(), acts: started };
+    if (!pressesIn(event, seen) || isPointedAt(page)) return;
+    if (driven.has(page) || taking.has(seen) || agentActing(page)) return;
+    const press = { at: now(), acts: acts.now() };
     if (remote !== undefined) {
       remote.press = press;
       return;
@@ -224,6 +228,8 @@ export function watchPresses(page: WebContents, now: () => number): void {
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);
+  // What the agent did to a page goes on with it to the site it moves to.
+  page.on("did-frame-navigate", () => reachChanged(page));
 }
 
 /** Whether the agent drives `page`, so the person's next press there only takes the tab. */
@@ -261,23 +267,31 @@ export async function countsOnceHeard(
   void Promise.allSettled([done]).then(() => all.delete(remote));
   if (!(await heard)) return "unheard";
   const { press } = remote;
-  if (press === undefined || agentActing() || press.acts !== started) return "sent";
+  if (press === undefined || acted(page, press.acts)) return "sent";
   if (ended.get(page) !== before) return "sent";
   pressed.set(page, press);
   personActs(page);
   return "sent";
 }
 
-/** Gives `page`, which `opener` opened, the opener's last press, so a form it posts there can leave. */
+/** Whether an act of the agent's that may reach `page` runs, or began or ended after `count`. */
+const acted = (page: WebContents, count: number): boolean =>
+  acts.runs(page) || acts.since(page, count);
+
+/**
+ * Gives `page`, which `opener` opened, the opener's last press, so a form it posts there can leave,
+ * and what the agent did to the opener.
+ */
 export function carryPress(opener: WebContents, page: WebContents): void {
   const last = pressed.get(opener);
   if (last !== undefined) pressed.set(page, last);
+  acts.carries(opener, page);
 }
 
 /**
  * Whether a form sent `since` ms after the person's last press may leave: the press is that recent,
- * and no act of the agent's runs or has started since it. A page that sends its form on a timer,
- * or on the agent's choice, sends none.
+ * and no act of the agent's that may reach the page runs or came since. A page that sends its form on
+ * a timer, or on the agent's choice, sends none.
  */
 export const postMayLeave = (since: number | undefined, agent: boolean): boolean =>
   !agent && since !== undefined && since >= 0 && since <= PRESS_COUNTS_MS;
@@ -285,8 +299,18 @@ export const postMayLeave = (since: number | undefined, agent: boolean): boolean
 /** Whether a form `page` sends at `at` may leave, by the person's last press in it. */
 export function mayPost(page: WebContents, at: number): boolean {
   const last = pressed.get(page);
-  if (last === undefined) return false;
-  return postMayLeave(at - last.at, agentActing() || last.acts !== started);
+  // A press too old counts for nothing, so no page is looked at for it.
+  if (last === undefined || !postMayLeave(at - last.at, false)) return false;
+  return postMayLeave(at - last.at, acted(page, last.acts));
+}
+
+/**
+ * Whether what no page owns, as a worker sends it, may leave at `at` for the person's last press in
+ * `page`. Nobody can tell which page's scripts asked for it, so an act on any page ends the press.
+ */
+export function mayPostForWorker(page: WebContents, at: number): boolean {
+  const last = pressed.get(page);
+  return last !== undefined && postMayLeave(at - last.at, acts.anywhere(last.acts));
 }
 
 /** Whether the person pressed in `page` after `since`. */
@@ -296,12 +320,13 @@ export const pressedAfter = (page: WebContents, since: number): boolean =>
 /**
  * Gives what to run when the person says OK to a question `page` asks in a box now. It counts as a
  * press, as the owner chose on 2026-12-22, only when a press of theirs counted as the box opened,
- * and no Hand back or fill turn's start there, nor a step of the agent's on any tab, came since.
+ * and no Hand back or fill turn's start there, nor an act of the agent's that may reach it, came since.
  */
 export function pressOnOk(page: WebContents, now: () => number): () => void {
   if (!mayPost(page, now())) return () => undefined;
-  const [acts, over] = [started, ended.get(page)];
+  const [count, over] = [acts.now(), ended.get(page)];
   return () => {
-    if (started === acts && ended.get(page) === over) pressed.set(page, { at: now(), acts });
+    if (acted(page, count) || ended.get(page) !== over) return;
+    pressed.set(page, { at: now(), acts: count });
   };
 }

@@ -5,7 +5,9 @@ import { beforeEach, test } from "node:test";
 import {
   agentPressed,
   answerOver,
+  letGoJust,
   personActs,
+  personLetsGo,
   pressedPages,
   type PressKind,
   type Sent,
@@ -109,4 +111,30 @@ void test("a hold that an act without a press leaves behind ends as the next act
   const page = left();
   answerOver(page, 300);
   assert.deepEqual(pressedPages(300), []);
+});
+
+void test("a press of the agent's in a page that reaches none of this one leaves what the person let go", () => {
+  const [page, opener, other] = [{}, {}, {}];
+  personLetsGo(page, 20);
+  agentPressed(other, 25);
+  assert.equal(
+    letGoJust(page, 30, () => [opener]),
+    true,
+  );
+  assert.equal(letGoJust(page, 30), false, "what no page owns may come of it");
+  agentPressed(opener, 26);
+  assert.equal(
+    letGoJust(page, 30, () => [opener]),
+    false,
+  );
+  assert.equal(
+    letGoJust(page, 30, () => []),
+    true,
+  );
+  agentPressed(page, 27);
+  assert.equal(
+    letGoJust(page, 30, () => []),
+    false,
+  );
+  for (const each of [page, opener, other]) personActs(each);
 });

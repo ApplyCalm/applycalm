@@ -506,7 +506,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       stops: AbortSignal.any([scope.ended, ...(scope.taken === undefined ? [] : [scope.taken])]),
       shownNow: reader.shownNow,
     };
-    const lookup = await agentMoves(() =>
+    const lookup = await agentMoves(page, () =>
       withElement(tab, act.ref, (element) =>
         actOnElement(element, on).catch((cause: unknown) =>
           failedAct(stopOf(on, cause), on.folder),

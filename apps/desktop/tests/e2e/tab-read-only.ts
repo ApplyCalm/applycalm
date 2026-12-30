@@ -17,7 +17,7 @@ async function acts(tab: Tab, name: string, asked: (ref: string) => Act, taken?:
   await inFrame(tab, 'fetch("/links").then(() => null)');
   const seen = { answer, held: sitesOf(tab).length, ended: tab.ends.splice(0).length };
   // While an act counts as running, no press of the person's sends anything.
-  assert.equal(agentActing(), false, `the act on ${name} is over`);
+  assert.equal(agentActing(tab.page), false, `the act on ${name} is over`);
   dropForms();
   tab.ends.splice(0);
   personActs(tab.page);

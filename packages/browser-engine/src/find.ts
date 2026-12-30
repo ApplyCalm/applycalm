@@ -73,7 +73,7 @@ export function findOn(page: WebContents, onFound: (found: PageFound) => void): 
     // A match takes the focus off the page's field and scrolls the page, which would spoil an act,
     // also between two of its inputs. On a page with no size yet, Chromium finds nothing and never
     // looks again.
-    if (agentActing() || !sized.has(page)) {
+    if (agentActing(page) || !sized.has(page)) {
       timer = setTimeout(run, WAIT_MS);
       return;
     }

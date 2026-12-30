@@ -24,8 +24,8 @@ import {
   sentByPerson,
 } from "./held.ts";
 import { refusePost, refuseWorkers } from "./posts.ts";
-import { mayPost } from "./presses.ts";
-import { openPages, watchReach } from "./reach.ts";
+import { mayPost, mayPostForWorker } from "./presses.ts";
+import { openPages, reachedFrom, watchReach } from "./reach.ts";
 import { lookHeld } from "./send-looks.ts";
 import { type Left, sendLeft, type SendWatch, watchSends } from "./send-watch.ts";
 
@@ -70,7 +70,7 @@ function weighWorkers(details: OnBeforeRequestListenerDetails, sent: Sent, at: n
   if (another.length > 0) return false;
   // The person just pressed in a page the worker may send for, so what it sends is theirs, though
   // the agent's press may still count in another tab of its site.
-  if (pages.some((page) => mayPost(page, at) || letGoJust(page, at))) return true;
+  if (pages.some((page) => mayPostForWorker(page, at) || letGoJust(page, at))) return true;
   const fate = weighNobodys(sent, at, of);
   // A worker that names no site may be any page's, so its send is no save of one.
   if (fate === "pass" && URL.canParse(referrer)) noteWorkerSaved(pages, sent, at);
@@ -138,7 +138,7 @@ export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answ
   const another = (sends(sent) || opensTalk(sent)) && forAnother(page, url);
   const fate = another ? "hold" : weighSent(page, { ...sent, pressed }, at);
   // What the page sends just after Send it is the person's too.
-  const theirs = pressed || letGoJust(page, at);
+  const theirs = pressed || letGoJust(page, at, () => reachedFrom(page));
   // Electron tells of no socket a worker opens, so only a page's own are known.
   if (fate === "pass" && type === "webSocket") noteSocket(page, url);
   if (fate === "pass") sendLeft(page, leftOf(details), { loads: false, pressed: theirs });

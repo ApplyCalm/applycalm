@@ -145,7 +145,7 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
     const press = pressLands(page);
     if (clickCount > 1) return;
     goesOn();
-    if (!agentActing()) lookBefore(page, "pointer", press);
+    if (!agentActing(page)) lookBefore(page, "pointer", press);
   });
   page.on("before-input-event", ({ defaultPrevented }, { type, key, isAutoRepeat }) => {
     // One the app takes never reaches the page. One held down is one press. Shift alone is none.
@@ -153,7 +153,7 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
     goesOn();
     const sends = key === "Enter" || key === " ";
     const press = sends ? pressLands(page) : undefined;
-    if (agentActing()) return;
+    if (agentActing(page)) return;
     if (sends) lookBefore(page, key === " " ? "space" : "enter", press);
     else forgetLook(page);
   });
@@ -161,7 +161,7 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
   page.on("did-start-navigation", ({ isMainFrame, frame, initiator }) => {
     if (frame !== null) loading.starts(frame.frameTreeNodeId, initiator?.frameTreeNodeId);
     const sending = sendings.get(page);
-    if (sending === undefined || !(agentActing() || opensNow(page))) return;
+    if (sending === undefined || !(agentActing(page) || opensNow(page))) return;
     const own = frame !== null && sending.frames.has(frame.frameTreeNodeId);
     if (isMainFrame || own) void endAs(sending, "goesOn");
   });
