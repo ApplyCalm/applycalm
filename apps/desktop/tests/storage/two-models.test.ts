@@ -8,7 +8,8 @@ import { dueTurn } from "@applycalm/core/fit";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { moveApplication } from "@applycalm/core/tracking";
 import { twoModelsFor } from "@applycalm/core/two-models";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { SqlClient } from "effect/sql";
 import { cvPair } from "../../src/main/cv-versions.ts";
 import { familyView } from "../../src/main/family-view.ts";
 import { goOn, type NextTurns } from "../../src/main/job-next.ts";
@@ -45,6 +46,18 @@ void test("the press starts both, each with its model, and the page reads both a
 void test("while another application works, both wait in the line with the first one in front", async () => {
   const at = await offered("two-models-line", { full: true });
   await at.press();
+  assert.deepEqual(at.started, [await made(at), at.id]);
+});
+
+void test("one that goes by email counts for the website of its job", async () => {
+  const at = await offered("two-models-email", { inUse: domainAt(LINK) });
+  await at.workspace(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE applications SET route = 'email', apply_url = NULL`;
+    }),
+  );
+  assert.equal(await at.press({ site: null }), "started");
   assert.deepEqual(at.started, [await made(at), at.id]);
 });
 

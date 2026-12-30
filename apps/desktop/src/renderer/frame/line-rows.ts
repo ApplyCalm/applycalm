@@ -111,14 +111,17 @@ export function workingRows<A extends Pick<Listed, "id" | "role">>(
   );
 }
 
-/** What a press on the entry `at` its place starts it with. The first in the line stays there. */
+/**
+ * What a press on the entry `at` its place starts it with. The first in the line stays there, so a
+ * press on it does something only where it does not start by itself.
+ */
 function startOf(
-  { why, room, first }: Pick<LineEntry, "why" | "room" | "first">,
+  { why, room, first, rests }: Pick<LineEntry, "why" | "room" | "first" | "rests">,
   at: number,
 ): Pick<LineRow, "starts"> {
   if (!room) return {};
   if (first === undefined) return { starts: "now" };
-  if (at === 0 && why !== "restart") return {};
+  if (at === 0 && why !== "restart" && !rests) return {};
   return { starts: why === "site" ? "front" : "next" };
 }
 

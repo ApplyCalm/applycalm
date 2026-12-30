@@ -156,6 +156,8 @@ void test("a press starts an entry now, or next where it waits still, and the fi
   assert.deepEqual(starts(entry("2"), entry("3")), ["now", "now"]);
   // One from before a restart starts nothing by itself, wherever it stands.
   assert.deepEqual(starts({ ...waits, why: "restart" }), ["next"]);
+  // The first one at a usage limit rests until the person starts it all the same.
+  assert.deepEqual(starts({ ...waits, rests: rests(undefined) }, behind), ["next", "next"]);
   assert.deepEqual(starts({ ...behind, room: false }, { ...behind, room: false }), [
     undefined,
     undefined,

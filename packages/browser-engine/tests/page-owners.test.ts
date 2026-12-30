@@ -30,8 +30,13 @@ class Tab extends EventEmitter {
   readonly id = (made += 1);
   entries = [{ url: BLANK, title: "" }];
   active = 0;
+  destroyed = false;
+  readonly isDestroyed = () => this.destroyed;
   readonly navigationHistory = {
-    getAllEntries: () => this.entries,
+    getAllEntries: () => {
+      if (this.destroyed) throw new TypeError("Object has been destroyed");
+      return this.entries;
+    },
     getActiveIndex: () => this.active,
   };
   getURL = () => this.entries[this.active]?.url ?? "";
@@ -244,6 +249,12 @@ void test("a Hand back that has to wait after all gives no page, nor one the sit
     takesBack();
     assert.equal(readableFor(tab, 3), false);
   }
+  const closed = new Tab();
+  followPages(closed);
+  closed.opens(APPLY, "person");
+  const none = handedTo(closed, 3);
+  closed.destroyed = true;
+  none();
   const own = filling(1);
   handedTo(own, 1)();
   assert.equal(readableFor(own, 1), true, "the page its agent opened stays its own");

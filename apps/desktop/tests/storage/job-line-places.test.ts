@@ -6,6 +6,9 @@ import { addApplication, keepFoundLink } from "@applycalm/core/applications";
 import { startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { waitingLine } from "@applycalm/core/waiting-line";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { phoneAsker } from "../../src/main/asker.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { confirm } from "./approved-fill.ts";
 import { job, LIMIT, lineOf, order, pressing, type Then, three } from "./job-line-setup.ts";
@@ -323,5 +326,50 @@ void test("what the app closed on goes on before what is asked for meanwhile", L
     started[0]?.end();
     assert.equal((await nth(3, t.signal)).application, asked);
     for (const turn of started) turn.end();
+  }),
+);
+
+void test(
+  "what the person asked for goes on though the phone that put it first is removed",
+  LIMIT,
+  (t) =>
+    inWorkspace(async (workspace) => {
+      const [first, second] = await three(workspace);
+      const { line, started, ask, nth } = lineOf(workspace);
+      void ask(first);
+      await nth(1, t.signal);
+      await ask(second);
+      let paired = true;
+      const asker = phoneAsker(() => paired, 9);
+      assert.equal(await line.startNow(second, asker), "first");
+      paired = false;
+      assert.deepEqual(
+        (await line.view()).entries.map(({ why }) => why),
+        ["turn"],
+      );
+      started[0]?.end();
+      (await nth(2, t.signal)).end();
+    }),
+);
+
+void test("an entry whose removal fails half-way stays in the line as it was", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const { line, started, ask, nth } = lineOf(workspace);
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(second);
+    await workspace(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          CREATE TRIGGER full BEFORE UPDATE ON applications
+          BEGIN SELECT RAISE(ABORT, 'the disk is full'); END
+        `;
+      }),
+    );
+    await assert.rejects(line.remove(second));
+    assert.deepEqual(await order(line), [second]);
+    started[0]?.end();
   }),
 );

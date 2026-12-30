@@ -54,6 +54,23 @@ void test("one asked for while another tries its account waits for how that ends
   }),
 );
 
+void test("one put first before its account met a limit rests all the same", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    const app = restingLine(workspace);
+    void app.ask(first);
+    await app.nth(1, t.signal);
+    await app.ask(second);
+    assert.equal(await app.line.startNow(second), "first");
+    const reset = inHours(3);
+    await ran(workspace, third, OWN, reset);
+    assert.deepEqual(await app.says(), [reset]);
+    app.started[0]?.end();
+    await app.line.next();
+    assert.deepEqual(startedOf(app), [first]);
+  }),
+);
+
 void test(
   "Start now with no place free is kept for one whose account is at its limit",
   LIMIT,

@@ -44,16 +44,19 @@ function runningName(running: Line["running"], { company }: Entry): string | und
   return running.role ?? undefined;
 }
 
-/** What a press on the entry `at` its place starts it with. The first in the line stays there. */
+/**
+ * What a press on the entry `at` its place starts it with. The first in the line stays there, so a
+ * press on it does something only where it does not start by itself.
+ */
 function startOf(
-  { why, room, first, site }: Entry,
+  { why, room, first, site, rests }: Entry,
   at: number,
   { running, sideBySide }: Line,
 ): LineRow["starts"] {
   // A computer from before would stop the one at work for it.
   if (!room || (running !== null && sideBySide === undefined)) return undefined;
   if (first === undefined) return "now";
-  if (at === 0 && why !== "restart") return undefined;
+  if (at === 0 && why !== "restart" && !rests) return undefined;
   return site === undefined ? "next" : "front";
 }
 

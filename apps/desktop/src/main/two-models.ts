@@ -7,6 +7,7 @@ import { NoFitProposed } from "@applycalm/core/fit";
 import { NotForkable } from "@applycalm/core/forks";
 import { AskChanged } from "@applycalm/core/runs";
 import { NotForTwo, tailorWithTwo, twoModelsFor } from "@applycalm/core/two-models";
+import { workPages } from "@applycalm/core/work-pages";
 import type { TwoModelsSite } from "../shared/forks.ts";
 import { recipientUsed } from "../shared/helper-recipient.ts";
 import type { Agent } from "../shared/job.ts";
@@ -162,7 +163,7 @@ export async function tailorTwo(
     () => goOn(made, runs.stillCurrent(made)),
   ];
   // While they have to wait, each goes in front of the line, the last one first.
-  const site = ask.site === null ? undefined : domainAt(ask.site.address);
+  const site = domainAt((await workspace(workPages([id]))).get(id) ?? "");
   for (const start of runs.line?.full(id, site) ? [others, own] : [own, others]) start();
   return "started";
 }
