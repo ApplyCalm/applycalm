@@ -5,8 +5,8 @@
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { env } from "node:process";
-import { app, powerSaveBlocker } from "electron";
-import { CLOSE, DOCK, FULL, HAPPENED, LEFT, TAILSCALE } from "./close-words.ts";
+import { app, powerMonitor, powerSaveBlocker } from "electron";
+import { CLOSE, DOCK, FULL, HAPPENED, LEFT, SHUTS, TAILSCALE } from "./close-words.ts";
 
 const happened = (what: string) =>
   appendFileSync(join(env["APPLYCALM_USER_DATA"] ?? "", HAPPENED), `${what}\n`);
@@ -25,6 +25,7 @@ app.on("browser-window-created", (_event, window) => {
   const cues = new Map<string, () => unknown>([
     [DOCK, () => app.emit("activate")],
     [CLOSE, () => window.close()],
+    [SHUTS, () => powerMonitor.emit("shutdown")],
     [
       FULL,
       () => {

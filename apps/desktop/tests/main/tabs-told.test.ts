@@ -2,8 +2,10 @@
 // (ARCHITECTURE §4.1).
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import {
+  formsBegun,
   holdsMore,
   leftEmpty,
   looksIn,
@@ -180,4 +182,19 @@ void test("a page in a tab the person opened keeps the set, and an empty tab doe
   assert.deepEqual([keeps(), ownOnShow(states, tab)], [[true, true], false]);
   tabOwners.leaveOwner(1);
   assert.equal(ownPages(states, tab), false, "an archived application's page waits for nobody");
+});
+
+void test("each page someone began a form on counts, also two of one set and one nobody has", () => {
+  const states: States<Tab> = new Map([[tab, state([AGENTS, OPENED])]]);
+  const history = { getAllEntries: () => [{ url: PAGE }], getActiveIndex: () => 0 };
+  const pages = [AGENTS, OPENED].map((id) => ({ id, navigationHistory: history }));
+  assert.equal(formsBegun(states), 0, "a page only looked at has nothing to lose");
+  for (const page of pages) markStarted(page);
+  assert.equal(formsBegun(states), 2);
+  tabOwners.bindPrimary(AGENTS, 1);
+  assert.equal(formsBegun(states), 2);
+  tabOwners.leaveOwner(1);
+  assert.equal(formsBegun(states), 1, "the page of an application that was sent waits for nobody");
+  for (const page of pages) forgetStarted(page);
+  assert.equal(formsBegun(states), 0);
 });

@@ -843,6 +843,9 @@
       "off": "Off",
       "versions": "Check for new versions of ApplyCalm and AI tools",
       "versionsAbout": "When it starts and then once a day, ApplyCalm asks GitHub whether a newer ApplyCalm is out. When you open Providers, it asks the public download sites of Codex, Claude Code, OpenCode and Pi for their newest version. The sites see your internet address and nothing else about you.",
+      "runs": "Keep running with the window closed",
+      "runsAbout": "After you close the window, your agent finishes its work, ApplyCalm keeps checking the employers you follow for new jobs, and you still get the notifications that are on. To open the window again or quit, use the ApplyCalm icon. ApplyCalm does not start by itself with your computer.",
+      "runsIcon": "If your computer can’t show that icon, closing the window still quits ApplyCalm.",
       "reset": "Back to Balanced",
       "done": "Done"
     },
@@ -956,15 +959,24 @@
     }
   },
   "closing": {
-    "title": "{{product}} keeps running for your phones",
-    "detailMac": "Phone access is on, so your phones can still reach ApplyCalm and this computer stays awake. To open the window again or quit, use the ApplyCalm icon in the Dock or in the menu bar at the top of the screen. If you want closing the window to quit, turn off Phone access in Settings, under Phones.",
-    "detailWindows": "Phone access is on, so your phones can still reach ApplyCalm and this computer stays awake. To open the window again or quit, use the ApplyCalm icon beside the clock in the taskbar. If you don’t see it there, press the arrow for hidden icons. If you want closing the window to quit, turn off Phone access in Settings, under Phones.",
-    "detailLinux": "Phone access is on, so your phones can still reach ApplyCalm and this computer stays awake. To open the window again or quit, use the ApplyCalm icon in the system tray. If you want closing the window to quit, turn off Phone access in Settings, under Phones.",
+    "title": "{{product}} keeps running",
+    "titlePhones": "{{product}} keeps running for your phones",
+    "chosen": "Your agent goes on with its work, and you still get the notifications that are on in Settings. When the agent isn’t working, this computer can go to sleep, and ApplyCalm goes on when it wakes.",
+    "phones": "Phone access is on, so your phones can still reach ApplyCalm and this computer stays awake.",
+    "iconMac": "To open the window again or quit, use the ApplyCalm icon in the Dock or in the menu bar at the top of the screen.",
+    "iconWindows": "To open the window again or quit, use the ApplyCalm icon beside the clock in the taskbar. If you don’t see it there, press the arrow for hidden icons.",
+    "iconLinux": "To open the window again or quit, use the ApplyCalm icon in the bar at the edge of your screen, where the system shows its small icons.",
+    "quits": "If you want closing the window to quit, turn off “Keep running with the window closed” in Settings, under General.",
+    "quitsPhones": "If you want closing the window to quit, turn off Phone access in Settings, under Phones.",
+    "quitsBoth": "If you want closing the window to quit, turn off Phone access and “Keep running with the window closed” in Settings.",
     "close": "Close the window",
     "open": "Open {{product}}"
   },
   "quitting": {
     "title": "Quit and lose your CV import?",
+    "titleForms": "Quit {{product}} with forms still open?",
+    "forms_one": "{{pages}} open page may hold a form you haven’t sent. If you quit now, the page closes, and what is filled in there is lost.",
+    "forms_other": "{{pages}} open pages may hold forms you haven’t sent. If you quit now, the pages close, and what is filled in there is lost.",
     "reading": "The AI is still reading your CVs. If you quit now, it stops, and you add the files again next time.",
     "review": "What the AI found in your CVs isn’t saved yet. If you quit now, you lose it with everything you changed in it.",
     "stay": "Keep {{product}} open",

@@ -143,6 +143,8 @@ ApplyCalm checks whether a job is still open when you open its application, and 
 
 When you follow an employer, ApplyCalm asks for its public job list right away, and then about once a day while the app runs. When a system does not answer, ApplyCalm tries again after 6 hours, and then waits longer each time. The request goes to the system that holds the list: `boards-api.greenhouse.io`, `api.lever.co`, `api.eu.lever.co` or `api.ashbyhq.com`. It names the employer, and carries no cookies and nothing about you. The system sees your internet address, so it can tell that someone there follows this employer. With nobody followed, ApplyCalm asks none of them.
 
+ApplyCalm does this only while it runs. Closing the window ends it, unless you turned on **Keep running with the window closed** under Background activity in Settings, or Phone access is on. ApplyCalm then goes on until you quit it. It never starts by itself with your computer.
+
 On Windows and Linux, the spell checker downloads its dictionary from Google. Google sees your internet address and the dictionary's language. What you type is not sent.
 
 If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor's own install script, which downloads the tool.

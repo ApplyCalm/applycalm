@@ -1,5 +1,6 @@
 // What the sets of tabs tell of their pages, and whether the person still needs one they opened
 // there to look at (ARCHITECTURE §4.1).
+import { startedIn } from "@applycalm/browser-engine/page-started";
 import type { BrowserTab, TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
@@ -41,14 +42,27 @@ export const isBlank = ({ id, address, loading, failed }: TabState["tabs"][numbe
 export const holdsMore = <T extends Told>(states: States<T>, tab: T): boolean =>
   (states.get(tab)?.tabs ?? []).filter((one) => !isBlank(one)).length > 1;
 
+/** Whether the tab `id` is of an application that left work, whose page waits for nobody. */
+const leftWork = (id: number): boolean =>
+  tabOwners.ownerOf(id) === undefined && tabOwners.lastOwnerOf(id) !== undefined;
+
 /**
  * Whether the person has a page in a tab they opened in `tab`, one on its way too. That of an
  * application that left work waits for nobody.
  */
 export function ownPages<T extends Told>(states: States<T>, tab: T): boolean {
-  const { id } = tab.page;
-  if (tabOwners.ownerOf(id) === undefined && tabOwners.lastOwnerOf(id) !== undefined) return false;
+  if (leftWork(tab.page.id)) return false;
   return (states.get(tab)?.tabs ?? []).some((one) => tabOwners.isOwn(one.id) && !isBlank(one));
+}
+
+/**
+ * How many pages hold a form that the person or the agent began, whoever is at work there, so a
+ * quit loses it. That of an application that left work, as one that was sent, counts no more.
+ */
+export function formsBegun<T extends Told>(states: States<T>): number {
+  return [...states.values()]
+    .flatMap(({ tabs }) => tabs)
+    .filter(({ id }) => startedIn(id) && !leftWork(id)).length;
 }
 
 /** Whether the tab on show in `tab` is one the person opened, where the agent never works. */

@@ -255,6 +255,17 @@ export function BackgroundActivity({ state }: { readonly state: SettingsState })
         value={choicesOf(state.settings).toolVersions}
         onChange={(toolVersions) => state.choose({ toolVersions })}
       />
+      <OnOffRow
+        title={t("settings.background.runs")}
+        description={[
+          t("settings.background.runsAbout"),
+          ...(systemHere() === "other" ? [t("settings.background.runsIcon")] : []),
+        ].join(" ")}
+        on={t("settings.background.on")}
+        off={t("settings.background.off")}
+        value={choicesOf(state.settings).runsWithoutWindow}
+        onChange={(runsWithoutWindow) => state.choose({ runsWithoutWindow })}
+      />
       <RulesDialog state={state} open={open} onClose={() => setOpen(false)} focusAfter={change} />
     </SettingsSection>
   );

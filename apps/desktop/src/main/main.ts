@@ -424,7 +424,7 @@ async function start(): Promise<void> {
   runs = serveJobRuns(window, workspace, { ...setup, ...lists, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
   phones = phonesIn(window, { ...last, settings, text, browser, runs, tell, quitAsks: quit.open });
-  leavingIn(window, text, { ...last, ...imports, quit, settings, jobs: () => runs });
+  leavingIn(window, text, { ...last, ...imports, browser, quit, settings, jobs: () => runs });
   const outside = serveOutside(window, { ...last, settings, tell });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit, outside.quit);
   finishForms = held.quit;

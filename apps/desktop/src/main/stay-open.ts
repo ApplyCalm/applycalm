@@ -1,13 +1,14 @@
-// What closing the window does while phones can need the app (docs/ARCHITECTURE.md §8): it goes on
-// without the window, and an icon opens it again or quits. Every other close quits, as ever. It
-// never goes on where the icon cannot show, as nobody could reach it then.
+// What closing the window does while phones can need the app, or once the person chose in Settings
+// that the app goes on (docs/ARCHITECTURE.md §8): it goes on without the window, and an icon opens
+// it again or quits. Every other close quits. It never goes on where the icon cannot show, as
+// nobody could reach it then.
 
 export interface AppIcon {
   readonly remove: () => void;
 }
 
 export interface StayOptions {
-  /** Whether Phone access is on now. */
+  /** Whether the app goes on without its window now. */
   readonly needed: () => boolean;
   /** Whether this desktop shows icons at all. */
   readonly iconShows: () => Promise<boolean>;
@@ -27,7 +28,7 @@ export interface StayOpen {
   readonly closed: () => boolean;
   /** The window is asked for, which opens it again or calls a close off. The box's answer counts. */
   readonly opened: () => void;
-  /** Phone access was turned on or off. With the window closed, Off quits. */
+  /** Phone access was turned on or off. With the window closed, Off quits unless `needed`. */
   readonly turned: () => void;
   /** The app quits, so its window closes for good. */
   readonly quitting: () => void;
