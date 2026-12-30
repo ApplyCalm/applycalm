@@ -1098,3 +1098,4 @@ On 2026-12-26 the owner had the texts for agents checked for stale and contradic
 - Quitting with filled forms open (Next 1317), on 2026-12-30 through the question tool: ask first. The box says how many would close and keeps the app open unless the person presses Quit, and a shutdown waits for no answer.
 - Docker's full disk on the Mac, the same day: clear Docker's unused build cache, and nothing else of it.
 - Hand back after a possible send (Next 1288), on 2026-12-30 through the question tool. Ask on the desktop and the phone before the agent fills again. Offer Continue filling, It arrived and Cancel. It arrived moves the application to Applied. Cancel leaves the person in control.
+- Optional demographic questions (Next 1289), on 2026-12-30 through the question tool. Use a saved choice if it fits. Otherwise pause and offer Leave blank. The person can still choose a refusal offered by the employer.

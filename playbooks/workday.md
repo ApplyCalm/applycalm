@@ -34,7 +34,7 @@ Workday asks for an account before its form shows. The form then has steps, name
 - **Dates.** A job's dates can be a month and a year in two fields, under "From" and "To". Type digits only, such as 6 and 2021. "I currently work here" takes the "To" date away.
 - **CV upload.** The upload stands on My Experience, under "Resume/CV". Upload the approved CV file there, even when the person used "Autofill with Resume".
 - **Fields filled from an earlier application.** Workday can keep answers in the person's account. Read each filled field and correct one that differs from the profile.
-- **Voluntary Disclosures and Self Identify.** Never guess. Use the person's saved choice if one exists; otherwise ask.
+- **Voluntary Disclosures and Self Identify.** Never guess. If the person chose to leave it blank, leave the field untouched. Otherwise check `ac_qa_lookup` for a saved answer that fits the question and the form’s language. If none fits, call `ac_ask_user` even for a voluntary disclosure. Set `optionalDemographic` to true only for an optional one. A refusal the form offers is a choice the person can make.
 
 ## Always hand over when
 

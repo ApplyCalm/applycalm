@@ -48,6 +48,7 @@ const stepWords = (t: TFunction): Readonly<Record<PastStep, string>> => ({
   askedCvChanges: t("commandLine.askedCvChanges"),
   savedCv: t("commandLine.savedCv"),
   answered: t("commandLine.answered"),
+  leftBlank: t("question.leftBlank"),
   siteConfirmed: t("commandLine.siteConfirmed"),
   siteRefused: t("commandLine.siteRefused"),
   boardConfirmed: t("commandLine.boardConfirmed"),

@@ -33,7 +33,7 @@ Taleo asks for an account before its form shows. The person may also have to acc
 - **"Not Specified".** A list that shows this has no answer yet.
 - **CV upload.** A page can first ask how to give the CV, with "I want to upload a resume" as one choice. Upload the approved CV file. Taleo can fill later pages from it, so check each field against `ac_profile_get`.
 - **Signature.** A page can ask the person to type their full name as a signature. Leave it to the person and name it in the summary.
-- **Diversity questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
+- **Diversity questions.** Never guess. If the person chose to leave it blank, leave the field untouched. Otherwise check `ac_qa_lookup` for a saved answer that fits the question and the form’s language. If none fits, call `ac_ask_user` even for a voluntary disclosure. Set `optionalDemographic` to true only for an optional one. A refusal the form offers is a choice the person can make.
 
 ## Always hand over when
 

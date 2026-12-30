@@ -127,7 +127,12 @@ const asAnswerOf = Schema.decodeUnknownOption(AnswerOf);
 const answersOf = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
-      answers: Schema.Array(Schema.Struct({ question: Schema.String, answer: Schema.String })),
+      answers: Schema.Array(
+        Schema.Union([
+          Schema.Struct({ question: Schema.String, blank: Schema.Literal(true) }),
+          Schema.Struct({ question: Schema.String, answer: Schema.String }),
+        ]),
+      ),
     }),
   ),
 );
@@ -149,7 +154,7 @@ export function withAnswers(call: OneCall, task: string): OneCall {
   const given = Option.isSome(data)
     ? data.value.answers.find((answer) => answer.question === answerOf)
     : undefined;
-  if (given === undefined)
+  if (given === undefined || "blank" in given)
     throw new Error(`The turn's task holds no answer to ${JSON.stringify(answerOf)}`);
   return { name: call.name, arguments: { action: { ...action, [field]: given.answer } } };
 }

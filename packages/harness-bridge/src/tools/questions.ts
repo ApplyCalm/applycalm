@@ -6,6 +6,7 @@ import {
   AlreadyAnswered,
   AlreadyAsked,
   askQuestion,
+  LeftBlank,
   NoSuchSavedAnswer,
   QuestionAsk,
   type SavedAnswer,
@@ -43,7 +44,7 @@ const QaLookup = Tool.make("ac_qa_lookup", {
 // It changes the application, so it is not read-only. The person answers on the card.
 const AskUser = Tool.make("ac_ask_user", {
   description:
-    "Ask the person a question of the form that neither their profile nor their saved answers answer, in the form's own words. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. Give the code of the language the draft is written in as draftLanguage, such as de or pt-BR, so a saved answer keeps its language. When the draft is a saved answer put in the form's language, give that answer's id as fromSaved: the person sees the answer they saved beside your draft. When the field takes one option of a list of at most 12, give all of them as options, in the form's own words, so the person presses one; they can still type other words. Give no options for a longer list or a field that takes several. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password, and write none of their words in a question or a draft, even in passing, as 'a bank' or 'card' and 'number' far apart: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. A question only whether the person holds a thing whose words name none of them, such as 'Do you have a passport?', is asked: the person answers it with Yes or No alone, and sees no draft. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and gives the person's answer once they gave one: type that answer.",
+    "Ask in the form's own words. For a demographic or equal opportunity question, check ac_qa_lookup first, even when the profile suggests an answer. Use a saved answer that fits the question and the form's language. Otherwise ask without guessing. Set optionalDemographic to true only when the form makes that disclosure optional. Give only the form's own options. ApplyCalm offers Leave blank separately. Give no demographic draft except a translation of a saved answer. For other questions, ask only when the profile and saved answers leave the question open. Give a draft answer in the form's language when the profile and experience hold what it needs, inventing nothing, or give none. Give the code of the language the draft is written in as draftLanguage, such as de or pt-BR, so a saved answer keeps its language. When the draft is a saved answer put in the form's language, give that answer's id as fromSaved: the person sees the answer they saved beside your draft. When the field takes one option of a list of at most 12, give all of them as options, in the form's own words, so the person presses one; they can still type other words. Give no options for a longer list or a field that takes several. Set saveable to false for a question about this job or employer only, such as why the person wants to work there, so its answer is not saved for other applications. Never ask for a government ID, a date of birth, bank details or a password, and write none of their words in a question or a draft, even in passing, as 'a bank' or 'card' and 'number' far apart: those fields are the person's, and you name them in ac_handoff with sensitive_field once no question is left. A question only whether the person holds a thing whose words name none of them, such as 'Do you have a passport?', is asked: the person answers it with Yes or No alone, and sees no draft. ApplyCalm shows the person a card and answers at once. Ask every question the form needs in this turn, then end your turn without ac_handoff: the person's answers start your next turn. Fails on a question the application already has, and tells you whether the person gave an answer to use or chose to leave the field blank.",
   parameters: QuestionAsk,
   success: Schema.Struct({ asked: Schema.Literal(true) }),
   failure: ToolFailure,
@@ -84,6 +85,11 @@ const answered = (answer: string) =>
 /** A refusal the agent can act on, in words for it. Any other failure, such as a lost run, is a defect. */
 const refusal = (error: unknown) => {
   if (error instanceof AlreadyAsked) return Effect.fail({ message: WAITING });
+  if (error instanceof LeftBlank)
+    return Effect.fail({
+      message:
+        "The person chose to leave this field blank. Do not ask again, type or select anything for it.",
+    });
   if (error instanceof AlreadyAnswered) return Effect.fail({ message: answered(error.answer) });
   if (error instanceof NoSuchSavedAnswer) return Effect.fail({ message: NOT_SAVED });
   return Effect.die(error);

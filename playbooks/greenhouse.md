@@ -37,8 +37,8 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 - **After a choice.** Greenhouse can redraw a list once it holds a choice, so its ref stops working. Read the page again before you act on that list a second time.
 - **Lists ApplyCalm refuses.** A list that `select` still refuses because the page draws it (`drawn_list`) is the person's. Fill the remaining fields and name the list in your handoff summary.
 - **School, degree, discipline.** If the user's exact entry is not offered, do not pick a near match on your own. Ask the user with `ac_ask_user`.
-- **Screening questions.** Answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Leave an optional one empty. Do not guess.
-- **Voluntary demographic questions.** Never guess. Use the user's saved choice if one exists. Otherwise ask.
+- **Screening questions.** For questions outside voluntary disclosures, answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Other optional fields can stay empty. Do not guess.
+- **Voluntary demographic questions.** Never guess. If the person chose to leave it blank, leave the field untouched. Otherwise check `ac_qa_lookup` for a saved answer that fits the question and the form’s language. If none fits, call `ac_ask_user` even for a voluntary disclosure. Set `optionalDemographic` to true only for an optional one. A refusal the form offers is a choice the person can make.
 
 ## Always hand over when
 

@@ -34,8 +34,8 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 - **Pickers.** A picker often reads as "Start typing...", and its question is the text above it. `select` searches in it. Use few words, such as the city alone, and take the option from the refusal when there is one.
 - **School.** Leave this picker for the person and name it in your handoff summary. Ashby runs each school's name, country and website together, so ApplyCalm cannot match one.
 - **Dates.** A date field takes typed text. Read the page again to check what it kept.
-- **Screening questions.** Answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Leave an optional one empty.
-- **Voluntary demographic questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
+- **Screening questions.** For questions outside voluntary disclosures, answer from `ac_profile_get` and `ac_experience_search` first, then from `ac_qa_lookup`. For a required question none of them answers, call `ac_ask_user` with a draft grounded in the profile. Other optional fields can stay empty.
+- **Voluntary demographic questions.** Never guess. If the person chose to leave it blank, leave the field untouched. Otherwise check `ac_qa_lookup` for a saved answer that fits the question and the form’s language. If none fits, call `ac_ask_user` even for a voluntary disclosure. Set `optionalDemographic` to true only for an optional one. A refusal the form offers is a choice the person can make.
 
 ## Always hand over when
 

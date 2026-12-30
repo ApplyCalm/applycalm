@@ -14,6 +14,13 @@ void test("a Yes or No carries the app's own words for it in English and Arabic"
   });
 });
 
+void test("the blank decision carries no answer words", () => {
+  assert.deepEqual(givenAnswer({ application: "3", number: 1, blank: true }), {
+    number: 1,
+    blank: true,
+  });
+});
+
 void test("the person's words go on as they are", () => {
   assert.deepEqual(
     givenAnswer({ application: "3", number: 1, text: "From 1 March", save: false }),

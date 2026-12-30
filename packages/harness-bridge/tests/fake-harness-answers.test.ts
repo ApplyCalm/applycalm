@@ -15,6 +15,16 @@ const pick = (option: unknown) => ({
   arguments: { action: { action: "select", ref: "e4", option } },
 });
 
+void test("a decision to leave a field blank supplies no text and keeps the other answers usable", () => {
+  const answers = [
+    { question: "Gender", blank: true },
+    { question: "Why us?", answer: "Maps." },
+  ];
+  const task = JSON.stringify({ answers });
+  assert.deepEqual(withAnswers(typeText({ answerOf: "Why us?" }), task), typeText("Maps."));
+  assert.throws(() => withAnswers(pick({ answerOf: "Gender" }), task), /no answer to "Gender"/);
+});
+
 void test("a fake act types the person's answer to a question the turn's task holds, as the agent would read it", () => {
   const data = { cv: "resume.pdf", answers: [{ question: "Why us?", answer: "Maps." }] };
   const task = ["Fill the application form.", "The data is one object:", JSON.stringify(data)].join(

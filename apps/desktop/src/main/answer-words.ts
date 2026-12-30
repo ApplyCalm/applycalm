@@ -12,6 +12,7 @@ const WORDS = {
 
 /** The person's answer as storage takes it: their words, or a Yes or No with the words for it. */
 export function givenAnswer(answer: QuestionAnswer): GivenAnswer {
+  if ("blank" in answer) return { number: answer.number, blank: true };
   const { number, save } = answer;
   return "choice" in answer
     ? { number, save, choice: answer.choice, words: WORDS }

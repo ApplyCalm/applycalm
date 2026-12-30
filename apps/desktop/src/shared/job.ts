@@ -2,7 +2,7 @@
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
 import { LanguageCode } from "@applycalm/core/languages";
 import { CallCame, CallDid } from "@applycalm/core/run-calls";
-import { RunEndReason } from "@applycalm/core/run-events";
+import { AnswerEvent, RunEndReason } from "@applycalm/core/run-events";
 import { AgentLineEvent } from "@applycalm/core/plan-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
@@ -79,11 +79,11 @@ export const SiteAnswerSchema = Schema.Struct({
 });
 export type SiteAnswer = typeof SiteAnswerSchema.Type;
 
-const answered = {
+const questionCard = {
   application: ApplicationIdSchema,
   number: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-  save: Schema.Boolean,
 };
+const answered = { ...questionCard, save: Schema.Boolean };
 
 /** The longest answer the person may write on a question card. */
 export const ANSWER_MAX = 4000;
@@ -93,11 +93,9 @@ export const WrittenAnswerSchema = Schema.Struct({
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(ANSWER_MAX)),
 });
 
-/**
- * The person's answer on question card `number`, and whether they asked to save it: their words, or
- * a Yes or No on a held question (Question 79).
- */
+/** Leaving a field blank sends no words or request to save them. */
 export const QuestionAnswerSchema = Schema.Union([
+  Schema.Struct({ ...questionCard, blank: Schema.Literal(true) }),
   WrittenAnswerSchema,
   Schema.Struct({ ...answered, choice: Schema.Literals(["yes", "no"]) }),
 ]);
@@ -357,19 +355,14 @@ export const FeedEventSchema = Schema.Union([
     saveable: Schema.Boolean,
     /** A held question, which the person answers with Yes or No alone (Question 79). */
     yesNo: Schema.optionalKey(Schema.Literal(true)),
+    optionalDemographic: Schema.optionalKey(Schema.Literal(true)),
     /** The saved answer the draft translates, as the person saved it. */
     original: Schema.optionalKey(Schema.Struct({ text: Schema.String, language: Schema.String })),
     /** The form's own options for the field, which the person may pick one of. */
     options: Schema.optionalKey(Schema.Array(Schema.String)),
     ...at,
   }),
-  Schema.Struct({
-    kind: Schema.Literal("answer"),
-    number: Schema.Int,
-    text: Schema.String,
-    saved: Schema.Boolean,
-    ...at,
-  }),
+  AnswerEvent,
   ApprovalEventSchema,
   LookedAtSchema,
   AgentLineEvent,

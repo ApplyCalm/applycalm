@@ -17,17 +17,20 @@ export const questionCard = (event: Asked): FeedItem => ({
   saved: false,
   ...(event.saveable ? {} : { saveable: false as const }),
   ...(event.yesNo === true ? { yesNo: true as const } : {}),
+  ...(event.optionalDemographic ? { optionalDemographic: event.optionalDemographic } : {}),
   ...(event.original === undefined ? {} : { original: event.original }),
   ...(event.options === undefined ? {} : { options: event.options }),
 });
 
 /** The person's answer settles its card: their words, when they sent them, and whether saved. */
 export const answeredCard = (items: readonly FeedItem[], event: Answer): FeedItem[] =>
-  items.map((item) =>
-    item.kind === "question" && item.number === event.number
-      ? { ...item, draft: event.text, sentAt: new Date(event.at), saved: event.saved }
-      : item,
-  );
+  items.map((item) => {
+    if (item.kind !== "question" || item.number !== event.number) return item;
+    const settled = { ...item, sentAt: new Date(event.at), saved: event.saved };
+    return "blank" in event
+      ? { ...settled, draft: "", blank: event.blank }
+      : { ...settled, draft: event.text };
+  });
 
 /** Gives each answered card the files that went with its answer. */
 export const withAnswerFiles = (

@@ -244,12 +244,13 @@ export async function phoneJob(
     retry: await phoneRetry(workspace, view, tab),
     ...(settling && !busy ? { settling } : {}),
     questions: cards.questions.map(
-      ({ number, question, draft, saveable, yesNo, original, options }) => ({
+      ({ number, question, draft, saveable, yesNo, optionalDemographic, original, options }) => ({
         number,
         question,
         draft,
         saveable,
         ...(yesNo ? { yesNo } : {}),
+        ...(optionalDemographic ? { optionalDemographic } : {}),
         ...(original === undefined ? {} : { original }),
         ...(options === undefined ? {} : { options }),
       }),

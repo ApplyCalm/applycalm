@@ -34,6 +34,7 @@ export const QuestionAsk = Schema.Struct({
   fromSaved: Schema.optionalKey(Schema.Int),
   /** False for a question about this job only, whose answer the person may not save. */
   saveable: Schema.optionalKey(Schema.Boolean),
+  optionalDemographic: Schema.optionalKey(Schema.Boolean),
 });
 export type QuestionAsk = typeof QuestionAsk.Type;
 
@@ -43,6 +44,12 @@ export class AlreadyAsked extends Data.TaggedError("AlreadyAsked")<{ readonly nu
 /** The person already answered this question for the application, with `answer`. */
 export class AlreadyAnswered extends Data.TaggedError("AlreadyAnswered")<{
   readonly answer: string;
+}> {}
+
+export class LeftBlank extends Data.TaggedError("LeftBlank")<{ readonly number: number }> {}
+
+export class BlankNotAllowed extends Data.TaggedError("BlankNotAllowed")<{
+  readonly number: number;
 }> {}
 
 /** The agent looked up no saved answer with this id, or the person changed or removed it since. */
@@ -129,16 +136,22 @@ export const askedBy = (application: number) =>
 export const givenAnswers = (application: number) =>
   Effect.map(questionsOf(application), (questions) =>
     questions.flatMap(({ asked, answer }) =>
-      answer === undefined ? [] : [{ question: asked.question, answer: answer.text }],
+      answer === undefined || "blank" in answer
+        ? []
+        : [{ question: asked.question, answer: answer.text }],
     ),
   );
 
-/** The answers as a turn that is sent their files is told them, each with the names of its own. */
+/** Only the fill turn needs to know which fields the person chose to leave alone. */
+export type ToldAnswer =
+  | { readonly question: string; readonly blank: true }
+  | { readonly question: string; readonly answer: string; readonly files?: readonly string[] };
 export const toldAnswers = (application: number) =>
   Effect.gen(function* () {
     const attached = (yield* answerFiles(application)).filter(({ kind }) => knownKind(kind));
-    return (yield* questionsOf(application)).flatMap(({ asked, answer }) => {
+    return (yield* questionsOf(application)).flatMap(({ asked, answer }): ToldAnswer[] => {
       if (answer === undefined) return [];
+      if ("blank" in answer) return [{ question: asked.question, blank: true }];
       const files = attached
         .filter(({ question }) => question === asked.number)
         .map(({ name }) => name);
@@ -185,7 +198,15 @@ const originalOf = (id: number, seen: SeenAnswers) =>
  */
 export const askQuestion = (
   id: number,
-  { question, draft, draftLanguage, options = [], saveable, fromSaved }: QuestionAsk,
+  {
+    question,
+    draft,
+    draftLanguage,
+    options = [],
+    saveable,
+    fromSaved,
+    optionalDemographic,
+  }: QuestionAsk,
   yesNo = false,
   seen: SeenAnswers = new Map(),
 ) =>
@@ -197,22 +218,26 @@ export const askQuestion = (
       const application = yield* applicationOf(id);
       const asked = yield* questionsOf(application);
       const same = asked.find((each) => plainOf(each.asked.question) === plainOf(question));
-      if (same?.answer !== undefined)
+      if (same?.answer !== undefined) {
+        if ("blank" in same.answer) return yield* new LeftBlank({ number: same.asked.number });
         return yield* new AlreadyAnswered({ answer: same.answer.text });
+      }
       if (same !== undefined) return yield* new AlreadyAsked({ number: same.asked.number });
       // A question a newer build saved may be an event this build can't show, so those count
       // too, and the number is no answer's already (Next 339).
       const hidden = (yield* runsOf(application)).reduce((sum, run) => sum + (run.hidden ?? 0), 0);
       const number = asked.length + hidden + 1;
       const original = fromSaved === undefined ? undefined : yield* originalOf(fromSaved, seen);
+      const noDraft = yesNo || (optionalDemographic && original === undefined);
       const event: NewRunEvent = {
         kind: "question",
         number,
         question,
-        draft: yesNo ? "" : (draft ?? ""),
+        draft: noDraft ? "" : (draft ?? ""),
         saveable: saveable ?? true,
         ...(yesNo ? { yesNo } : {}),
-        ...(yesNo || draftLanguage === undefined
+        ...(!yesNo && optionalDemographic ? { optionalDemographic } : {}),
+        ...(noDraft || draftLanguage === undefined
           ? {}
           : { draftLanguage: canonicalCode(draftLanguage) }),
         ...(yesNo || original === undefined ? {} : { original }),
@@ -289,11 +314,7 @@ export interface WrittenAnswer {
   readonly save: boolean;
 }
 
-/**
- * The person's answer to question `number`: words, or a Yes or a No on a card that takes only
- * those, with the words each is kept as, and whether they asked to save it.
- */
-export type GivenAnswer =
+type AnswerWithWords =
   | WrittenAnswer
   | {
       readonly number: number;
@@ -301,6 +322,8 @@ export type GivenAnswer =
       readonly words: ChoiceWords;
       readonly save: boolean;
     };
+
+export type GivenAnswer = AnswerWithWords | { readonly number: number; readonly blank: true };
 
 /** Question `number` of `questions`, while it waits on the person. */
 const waitingOne = (questions: readonly Question[], number: number) => {
@@ -324,7 +347,7 @@ const opensArabic = (text: string): boolean =>
  * opens in, for a question that takes only Yes or No, else the person's own words.
  * Either kind of answer to the other kind of question is refused.
  */
-const answerText = (asked: Asked, given: GivenAnswer) => {
+const answerText = (asked: Asked, given: AnswerWithWords) => {
   const { number } = given;
   if ("choice" in given)
     return asked.yesNo === true
@@ -340,7 +363,7 @@ const answerText = (asked: Asked, given: GivenAnswer) => {
  * words, a draft sent as the agent wrote it is in the language the agent gave with it, and any other
  * words are in the one their letters settle, if any (Next 377).
  */
-const answerLanguage = (application: number, asked: Asked, given: GivenAnswer, text: string) =>
+const answerLanguage = (application: number, asked: Asked, given: AnswerWithWords, text: string) =>
   Effect.map(applicationLanguage(application), (language) => {
     if ("choice" in given) return languageOf(text);
     const { draft, draftLanguage } = asked;
@@ -358,15 +381,23 @@ export const answerQuestion = (application: number, given: GivenAnswer) =>
     const happened = yield* now;
     const answering = Effect.gen(function* () {
       const questions = yield* questionsOf(application);
-      const { number, save } = given;
+      const { number } = given;
       const found = yield* waitingOne(questions, number);
-      const text = yield* answerText(found.asked, given);
-      const saved = save && found.asked.saveable;
-      if (saved) {
-        const language = yield* answerLanguage(application, found.asked, given, text);
-        yield* saveAnswer(found.asked.question, { text, language }, happened);
+      if ("blank" in given) {
+        if (!found.asked.optionalDemographic || found.asked.yesNo)
+          yield* new BlankNotAllowed({ number });
+        yield* append(found.run, [
+          { kind: "answer", number, blank: true, saved: false, at: happened },
+        ]);
+      } else {
+        const text = yield* answerText(found.asked, given);
+        const saved = given.save && found.asked.saveable;
+        if (saved) {
+          const language = yield* answerLanguage(application, found.asked, given, text);
+          yield* saveAnswer(found.asked.question, { text, language }, happened);
+        }
+        yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
       }
-      yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
       if (questions.every((question) => question === found || question.answer !== undefined)) {
         const runs = yield* runsOf(application);
         const latest = runs.at(-1);

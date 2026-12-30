@@ -15,6 +15,7 @@ const Question = Schema.Struct({
   saveable: Schema.Boolean,
   /** The person answers it with Yes or No alone. */
   yesNo: Schema.optionalKey(Schema.Literal(true)),
+  optionalDemographic: Schema.optionalKey(Schema.Literal(true)),
   /** The saved answer the draft translates. */
   original: Schema.optionalKey(Schema.Struct({ text: Schema.String, language: Schema.String })),
   /** The form's own options for the field. */
@@ -192,6 +193,7 @@ export type PastStep =
   | "filled"
   | "attachedCv"
   | "answered"
+  | "leftBlank"
   | "ready";
 
 /** One thing that happened. A phone passes over a `what` it does not know. */

@@ -14,6 +14,17 @@ const site = { address: "https://jobs.example/7", domain: "jobs.example", asked:
 const retry = { searchModel: null };
 const ask = { application, revision: REVISION, dropped: [1] };
 
+void test("a blank choice can only be sent again while the same voluntary question waits", () => {
+  const press: Press = { name: "answerQuestion", input: { application, number: 3, blank: true } };
+  const questions: typeof JOB.questions = JOB.questions.map((one) => ({
+    ...one,
+    optionalDemographic: true,
+  }));
+  assert.ok(stillWaits(press, { ...JOB, questions }));
+  assert.equal(stillWaits(press, JOB), false);
+  assert.equal(stillWaits(press, ANSWERED), false);
+});
+
 const PRESSES: readonly (readonly [Press, typeof JOB, typeof JOB])[] = [
   [ANSWER, JOB, ANSWERED],
   [

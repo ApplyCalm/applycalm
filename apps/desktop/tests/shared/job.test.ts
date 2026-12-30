@@ -9,6 +9,28 @@ import { FeedEventSchema, JobRunSchema, QuestionAnswerSchema } from "../../src/s
 const answer = Schema.decodeUnknownSync(QuestionAnswerSchema);
 const event = Schema.decodeUnknownSync(FeedEventSchema);
 
+void test("a blank decision reaches the app without words or a request to save", () => {
+  const blank = { application: "3", number: 2, blank: true };
+  assert.deepEqual(answer(blank), blank);
+  assert.deepEqual(answer({ ...blank, save: true, text: "Do not send this" }), blank);
+  assert.throws(() => answer({ ...blank, blank: false }));
+  assert.throws(() => answer({ ...blank, number: 0 }));
+  const at = "2026-12-31T01:00:00.000Z";
+  const asked = {
+    kind: "question",
+    number: 2,
+    question: "Status?",
+    draft: "",
+    saveable: true,
+    optionalDemographic: true,
+    at,
+  };
+  const kept = { kind: "answer", number: 2, blank: true, saved: false, at };
+  assert.deepEqual(event(asked), asked);
+  assert.deepEqual(event(kept), kept);
+  assert.throws(() => event({ ...kept, saved: true }));
+});
+
 void test("an answer is the person's words or a Yes or No", () => {
   const words = { application: "3", number: 1, text: "From 1 March", save: false };
   const choice = { application: "3", number: 2, choice: "no", save: true };

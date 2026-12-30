@@ -32,6 +32,7 @@ SuccessFactors asks for an account before its form shows. The form is one long p
 - **Lists.** A field that reads "No Selection" is a list. Use `select` on it, never `type`.
 - **Dates.** A date is one text field in the order its hint shows, such as MM/DD/YYYY.
 - **Jobs and schools.** Each part has an Add button, and shows no field before the first press. Press it once for each entry you have, then read the page again.
+- **Equal opportunity questions.** Never guess. If the person chose to leave it blank, leave the field untouched. Otherwise check `ac_qa_lookup` for a saved answer that fits the question and the form’s language. If none fits, call `ac_ask_user` even for a voluntary disclosure. Set `optionalDemographic` to true only for an optional one. A refusal the form offers is a choice the person can make.
 - **Date of birth.** It can stand among the equal opportunity questions. Leave it to the person and name it in the summary.
 - **Signature.** The form can end with a box that says the answers are true and a field for the person's full name. Leave both to the person and name them in the summary.
 

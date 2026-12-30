@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { boxes, setSending } from "./box-draft.ts";
+import { boxes, reads, setSending } from "./box-draft.ts";
 import { pressOnce } from "./choice-press.ts";
 import { useKept } from "./kept.ts";
 import { useRunActions } from "./run-actions.ts";
@@ -22,19 +22,28 @@ interface Answered {
  */
 export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered) {
   const actions = useRunActions();
-  const [off, setOff] = useState(false);
+  const [pending, setPending] = useState<"answer" | "blank">();
   const pressed = useRef(false);
-  const [{ sending = false }] = useKept(boxes, draftKey);
-  const send = (text: string) => {
-    if (actions === undefined || number === undefined || sending || draft.blocked()) return;
+  const [{ sending: inFlight = false }] = useKept(boxes, draftKey);
+  const sending = pending !== undefined || inFlight;
+  const submit = (text: string | undefined) => {
+    if (actions === undefined || number === undefined || boxes.get(draftKey).sending) return;
+    if (text === undefined ? reads.get(draftKey) > 0 : draft.blocked()) return;
+    const action = text === undefined ? "blank" : "answer";
+    const setOff = (off: boolean) => setPending(off ? action : undefined);
     void pressOnce(pressed, setOff, async () => {
       setSending(draftKey, true);
       try {
-        const { pictures } = boxes.get(draftKey);
-        const refusal = await actions.answerQuestion(number, text.trim(), save, pictures);
-        if (refusal !== undefined) {
-          draft.refuse(refusal);
-          return "refused";
+        if (text === undefined) {
+          await actions.leaveBlank(number);
+          boxes.change(draftKey, (now) => ({ ...now, interrupted: [] }));
+        } else {
+          const { pictures } = boxes.get(draftKey);
+          const refusal = await actions.answerQuestion(number, text.trim(), save, pictures);
+          if (refusal !== undefined) {
+            draft.refuse(refusal);
+            return "refused";
+          }
         }
         draft.take();
         sent();
@@ -45,5 +54,11 @@ export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered)
     });
   };
   const waits = draft.reading || draft.blocked();
-  return { send, sending: off || sending, off: off || sending || waits };
+  return {
+    send: (text: string) => submit(text),
+    leaveBlank: () => submit(undefined),
+    pending,
+    sending,
+    off: sending || waits,
+  };
 }

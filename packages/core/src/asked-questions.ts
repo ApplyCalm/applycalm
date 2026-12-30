@@ -32,8 +32,11 @@ export const askedQuestions = (applications: ReadonlySet<number>) =>
     const names = namesOfJobs(jobs.map((job) => ({ ...job, role: job.roleTitle })));
     const asked = yield* Effect.forEach(jobs, ({ id, language }) =>
       Effect.map(waitingQuestions(id), (questions) =>
-        questions.map(({ number, at, question, draft, original, options, yesNo, saveable }) => {
-          const same = questionKey({ question, options, yesNo, saveable, language }, names);
+        questions.map((card) => {
+          const { number, at, question, draft, original, options, yesNo, saveable } = card;
+          const same = card.optionalDemographic
+            ? undefined
+            : questionKey({ question, options, yesNo, saveable, language }, names);
           return {
             application: id,
             number,

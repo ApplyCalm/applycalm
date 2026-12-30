@@ -57,7 +57,7 @@ type On = Pick<TurnJobProps, "row" | "opens" | "answers">;
 
 /** The answers of the cards, each with a line that says it was kept, as its card goes at once. */
 function answersOn(
-  { answerQuestion, answerChoice, answerApproval }: RunActions,
+  { answerQuestion, answerChoice, leaveBlank, answerApproval }: RunActions,
   { row, answers }: On,
 ) {
   const said = () => answers.note(row, "answered");
@@ -69,6 +69,7 @@ function answersOn(
       return refused;
     },
     answerChoice: (...given) => answerChoice(...given).then(said),
+    leaveBlank: (number) => leaveBlank(number).then(() => answers.note(row, "leftBlank")),
     ...(answerApproval && {
       answerApproval: async (given) => {
         const taken = await answerApproval(given);
