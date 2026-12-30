@@ -8,7 +8,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, sep } from "node:path";
@@ -23,6 +22,7 @@ import { startedSites } from "../forms/server.ts";
 import { atTestEnd } from "./at-test-end.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { exitCode, isOver, windowOpened } from "./launched.ts";
+import { runFolders } from "./run-folders.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
 import { type Cues, type StartOptions, switchesOf } from "./start-options.ts";
 import { writeNew } from "./write-new.ts";
@@ -60,23 +60,9 @@ export async function setPageSize(
 }
 
 const execFileAsync = promisify(execFile);
-const runRoot = join(desktop, "dist", "e2e", `run-${process.pid}`);
-let createdRunRoot = false;
-process.once("exit", (code) => {
-  // Keep failure artifacts for inspection; clean passing runs with retries for lingering handles.
-  if (code === 0 && createdRunRoot) {
-    rmSync(runRoot, { recursive: true, force: true, maxRetries: 3 });
-  }
-});
-
-/** An empty folder of its own under dist/e2e, for one test's app data or pictures. */
-export function freshFolder(name: string): string {
-  const folder = name === "shots" ? join(desktop, "dist", "e2e", name) : join(runRoot, name);
-  if (name !== "shots") createdRunRoot = true;
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder, { recursive: true });
-  return folder;
-}
+const folders = runFolders(join(desktop, "dist", "e2e"), process.pid);
+process.once("exit", folders.finish);
+export const freshFolder = folders.freshFolder;
 
 export interface RunningApp {
   readonly page: Page;
