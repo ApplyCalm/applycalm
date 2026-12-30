@@ -4,7 +4,7 @@ import { siteOf } from "@applycalm/browser-engine/guard/site";
 import { workPages } from "@applycalm/core/work-pages";
 import type { Workspace } from "./workspace.ts";
 
-/** The end of the host of the page at `address`, as `domainOf` of reach.ts has it for a tab. */
+/** The end of the host of the page at `address`, as `domainsOf` of reach.ts has it for a tab. */
 export const domainAt = (address: string): string | undefined =>
   siteOf(address)?.split(/[/:]+/)[1]?.split(".").slice(-2).join(".");
 
