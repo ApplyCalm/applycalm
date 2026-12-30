@@ -2,8 +2,12 @@
 // them where its application is open, and the page Hand back gives.
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
 import type { WebContents } from "electron";
-import type { KeptPages, KeptTabs } from "./kept-tabs.ts";
-import { looksAt, type States } from "./tabs-told.ts";
+import { showsList } from "./find-tabs.ts";
+import { mostKept } from "./kept-limit.ts";
+import type { KeptPages, KeptTabs, TabSets } from "./kept-tabs.ts";
+import { holdsMore, looksAt, looksIn, ownPages, type States } from "./tabs-told.ts";
+import { memoryOf } from "./test-run.ts";
+import { undoing } from "./undo-pages.ts";
 
 interface OnShow {
   readonly tabs: KeptTabs<BrowserTab>;
@@ -53,4 +57,20 @@ export const keptPages = ({ tabs, now, open, onFirst, states }: OnShow): KeptPag
   turnIn: tabs.turnIn,
   turnOver: tabs.turnOver,
   shown: () => now()?.page.id,
+});
+
+type Facts = Omit<TabSets<BrowserTab>, "open" | "close" | "profileOf">;
+
+/** What the tabs kept for later are told by. */
+export const factsOf = (states: States, undoes: (application: number) => boolean): Facts => ({
+  most: mostKept(memoryOf(process.env, APPLYCALM_TEST_BUILD)),
+  alone: (tab) => !holdsMore(states, tab),
+  // A list of jobs stays as a page looked at does, while the applications made from it work, and so
+  // does a page in a tab the person opened.
+  looked: (tab) => showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab),
+  undoing: (tab) => undoing(states, undoes, tab),
+  given: (tab, to) => {
+    tab.closeOtherSources(to);
+    tab.closeOtherOwn(to);
+  },
 });

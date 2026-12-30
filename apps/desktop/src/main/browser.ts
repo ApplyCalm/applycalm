@@ -31,14 +31,13 @@ import { openApplication } from "../shared/open-application.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
 import type { ServedProfiles } from "./browser-profiles-ipc.ts";
-import { keptPages, turnsTab } from "./kept-pages.ts";
+import { factsOf, keptPages, turnsTab } from "./kept-pages.ts";
 import { type KeptPages, type KeptTabs, keptTabs, type Needs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
 import { type FormPageOptions, type FormPages, serveJobPages } from "./form-page-ipc.ts";
 import { type ListTabs, listTabsOf } from "./find-open.ts";
-import { showsList } from "./find-tabs.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas, type Moved } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -52,16 +51,8 @@ import { serveNewTab } from "./new-tab-ipc.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
-import {
-  holdsMore,
-  looksIn,
-  ownOnShow,
-  ownPages,
-  type States,
-  tabTells,
-  type Tells,
-} from "./tabs-told.ts";
-import { undoing, undoPages } from "./undo-pages.ts";
+import { ownOnShow, type States, tabTells, type Tells } from "./tabs-told.ts";
+import { undoPages } from "./undo-pages.ts";
 
 function serveNavigation(
   window: BrowserWindow,
@@ -321,20 +312,6 @@ function madeTab(
   });
   return tab;
 }
-
-/** What the tabs kept for later are told by. */
-const factsOf = (states: States, undoes: BrowserOptions["undoes"]) => ({
-  alone: (tab: BrowserTab) => !holdsMore(states, tab),
-  // A list of jobs stays as a page looked at does, while the applications made from it work, and so
-  // does a page in a tab the person opened.
-  looked: (tab: BrowserTab) =>
-    showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab),
-  undoing: (tab: BrowserTab) => undoing(states, undoes, tab),
-  given: (tab: BrowserTab, to?: number) => {
-    tab.closeOtherSources(to);
-    tab.closeOtherOwn(to);
-  },
-});
 
 /** Runs `follow` as each tab gets its application, until the window closes. */
 const atEachBind = (window: BrowserWindow, follow: () => void) =>

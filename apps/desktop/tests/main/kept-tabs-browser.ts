@@ -2,6 +2,9 @@
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { keptTabs } from "../../src/main/kept-tabs.ts";
 
+/** How many sets it keeps beside those of the turns at work. */
+export const MOST_KEPT = 5;
+
 const pageOf = (id: number) => ({ id, isDestroyed: () => false });
 
 /** Tabs whose pages count up from `first`, where the applications in `waiting` keep theirs. */
@@ -26,6 +29,7 @@ export function browser(first: number) {
   let made = 0;
   const tabs = keptTabs(
     {
+      most: MOST_KEPT,
       open: (profile) => ({ profile, page: pageOf(first + (made += 1) - 1) }),
       close: ({ page }) => {
         closed.push(page.id);

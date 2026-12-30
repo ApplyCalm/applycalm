@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -11,6 +11,7 @@ import {
   iconByFile,
   noticesByFile,
   powerByFile,
+  memoryOf,
   signInLimit,
   systemsStandIn,
   testRun,
@@ -274,4 +275,11 @@ void test("a test's computer tells what the test wrote, and nothing before", () 
   } finally {
     rmSync(folder, { recursive: true });
   }
+});
+
+void test("only a test build plays a computer with other memory", () => {
+  assert.equal(memoryOf({ APPLYCALM_MEMORY: "8000" }, true), 8000);
+  assert.equal(memoryOf({ APPLYCALM_MEMORY: "8000" }, false), totalmem());
+  assert.equal(memoryOf({ APPLYCALM_MEMORY: "much" }, true), totalmem());
+  assert.equal(memoryOf({}, true), totalmem());
 });
