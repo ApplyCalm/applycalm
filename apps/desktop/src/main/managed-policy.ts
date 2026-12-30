@@ -10,6 +10,8 @@ export interface ManagedPolicy {
   readonly supportUrl: string | undefined;
   /** The hosts the agent stays off, each with every host under it. */
   readonly sites: readonly string[];
+  /** The playbooks it reviewed, each by its file's hash. Undefined leaves the agent all of them. */
+  readonly playbooks: readonly { readonly id: string; readonly sha256: string }[] | undefined;
 }
 
 /**
@@ -46,6 +48,12 @@ function hostOf(site: string): string | undefined {
 
 const isHttps = (link: string): boolean => URL.parse(link)?.protocol === "https:";
 
+/** A playbook the organisation reviewed: its id, and the hash of the file as it read it. */
+const ReviewedSchema = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-z0-9-]{1,60}$/)),
+  sha256: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/i)),
+});
+
 const PolicyFileSchema = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   organization: Schema.String.check(
@@ -61,6 +69,7 @@ const PolicyFileSchema = Schema.Struct({
           Schema.String.check(Schema.makeFilter((site: string) => hostOf(site) !== undefined)),
         ).check(Schema.isMaxLength(1000)),
       ),
+      playbooks: Schema.optionalKey(Schema.Array(ReviewedSchema).check(Schema.isMaxLength(1000))),
     }),
   ),
 });
@@ -90,7 +99,12 @@ export async function readPolicy(file: string): Promise<ManagedPolicy | undefine
     const words = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     const { organization, supportUrl, limits } = parseFile(JSON.parse(words));
     const sites = (limits?.sites ?? []).flatMap((site) => hostOf(site) ?? []);
-    return { organization: organization.trim(), supportUrl, sites: [...new Set(sites)].toSorted() };
+    return {
+      organization: organization.trim(),
+      supportUrl,
+      sites: [...new Set(sites)].toSorted(),
+      playbooks: limits?.playbooks?.map(({ id, sha256 }) => ({ id, sha256: sha256.toLowerCase() })),
+    };
   } catch (cause) {
     throw new PolicyUnread(file, cause);
   }

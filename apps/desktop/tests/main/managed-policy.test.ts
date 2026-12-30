@@ -42,6 +42,7 @@ void test("a computer with no file has no policy, and one with a file keeps the 
     supportUrl,
     // As the address of a page spells them, each once.
     sites: ["portal.harbour-university.example", "xn--bcher-kva.example"],
+    playbooks: undefined,
   });
   assert.equal(keptOff("https://portal.harbour-university.example/jobs"), false);
   await keepToPolicy(file);
@@ -50,10 +51,26 @@ void test("a computer with no file has no policy, and one with a file keeps the 
 });
 
 void test("a file that names the organisation alone is one, and a Windows editor's mark costs nothing", async () => {
-  const plain = { organization: SCHOOL.organization, supportUrl: undefined, sites: [] };
+  const plain = {
+    organization: SCHOOL.organization,
+    supportUrl: undefined,
+    sites: [],
+    playbooks: undefined,
+  };
   assert.deepEqual(await read({ ...SCHOOL, organization: ` ${SCHOOL.organization} ` }), plain);
   writeFileSync(file, `\uFEFF${JSON.stringify(SCHOOL)}`);
   assert.deepEqual(await readPolicy(file), plain);
+});
+
+const HASH = "810aaf306da19d1de2cde27f0347ba3e65dbcf6a510422f9e732e9af05e39757";
+
+void test("a file can name the playbooks that were reviewed, and none of them", async () => {
+  // PowerShell's Get-FileHash writes capitals.
+  const playbooks = [{ id: "greenhouse", sha256: HASH.toUpperCase() }];
+  assert.deepEqual((await read({ ...SCHOOL, limits: { playbooks } }))?.playbooks, [
+    { id: "greenhouse", sha256: HASH },
+  ]);
+  assert.deepEqual((await read({ ...SCHOOL, limits: { playbooks: [] } }))?.playbooks, []);
 });
 
 void test("a file that says anything else is refused whole, and the error names it", async () => {
@@ -66,7 +83,19 @@ void test("a file that says anything else is refused whole, and the error names 
     { ...SCHOOL, supportUrl: "http://careers.harbour-university.example/" },
     { ...SCHOOL, supportUrl: "file:///etc/passwd" },
     // A limit of a later version, which this one would not keep.
-    { ...SCHOOL, limits: { sites: [], playbooks: [] } },
+    { ...SCHOOL, limits: { sites: [], providers: [] } },
+    ...[
+      "greenhouse",
+      { id: "greenhouse" },
+      { id: "", sha256: HASH },
+      { id: "greenhouse.md", sha256: HASH },
+      { id: "greenhouse", sha256: HASH.slice(1) },
+      { id: "greenhouse", sha256: HASH, version: 1 },
+    ].map((playbook) => ({ ...SCHOOL, limits: { playbooks: [playbook] } })),
+    {
+      ...SCHOOL,
+      limits: { playbooks: Array.from({ length: 1001 }, () => ({ id: "lever", sha256: HASH })) },
+    },
     { ...SCHOOL, sites: ["portal.example.org"] },
     ...["com", "", ".example.org", "a..example.org", "*.example.org", "https://a.example.org"].map(
       (site) => ({ ...SCHOOL, limits: { sites: [site] } }),

@@ -13,6 +13,7 @@ import {
 // Made-up playbooks: the real Greenhouse one is read in the desktop build's own test.
 const BOARD: Playbook = {
   id: "greenhouse",
+  sha256: "0".repeat(64),
   name: "Greenhouse",
   version: 1,
   status: "draft",

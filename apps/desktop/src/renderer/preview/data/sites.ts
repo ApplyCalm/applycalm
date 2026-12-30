@@ -10,6 +10,11 @@ export const LISTS = ["jobs.example.com"];
 export const POLICY: PolicyShown = {
   organization: "Harbour University Career Service",
   sites: ["portal.harbour-university.example", "talent.example.org"],
+  guides: {
+    used: ["Ashby", "Greenhouse"],
+    changed: ["Lever"],
+    off: ["iCIMS", "Oracle Taleo", "SAP SuccessFactors", "Workday"],
+  },
   help: true,
 };
 

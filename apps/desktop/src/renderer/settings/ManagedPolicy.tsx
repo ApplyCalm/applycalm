@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ContentText } from "@applycalm/ui";
 import { ExternalLink } from "lucide-react";
-import type { PolicyShown } from "../../shared/managed-policy.ts";
+import type { GuidesShown, PolicyShown } from "../../shared/managed-policy.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
@@ -74,7 +74,33 @@ function SiteNames({ sites }: Pick<PolicyShown, "sites">) {
   );
 }
 
-/** The organisation that set up this ApplyCalm, and the sites it keeps the agent off. */
+/** Which of ApplyCalm's guides to job systems the AI reads, by the organisation's review. */
+function GuideNames({ guides }: { readonly guides: GuidesShown }) {
+  const { t } = useTranslation();
+  const groups = [
+    { words: t("settings.policy.guidesUsed"), names: guides.used },
+    { words: t("settings.policy.guidesChanged"), names: guides.changed },
+    { words: t("settings.policy.guidesOff"), names: guides.off },
+  ];
+  return (
+    <dl className="flex flex-col gap-4">
+      {groups
+        .filter(({ names }) => names.length > 0)
+        .map(({ words, names }) => (
+          <div key={words} className="flex flex-wrap gap-x-4 gap-y-1">
+            <dt className="w-full text-small text-ink-muted">{words}</dt>
+            {names.map((name) => (
+              <dd key={name} className="text-body text-ink">
+                <bdi>{name}</bdi>
+              </dd>
+            ))}
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+/** The organisation that set up this ApplyCalm, and the limits it set for the agent. */
 export function Organization({ policy, onHelp }: OrganizationProps) {
   const { t } = useTranslation();
   return (
@@ -92,6 +118,15 @@ export function Organization({ policy, onHelp }: OrganizationProps) {
           description={t("settings.policy.sitesDescription")}
         >
           <SiteNames sites={policy.sites} />
+        </SettingsRow>
+      )}
+      {policy.guides === null ? null : (
+        <SettingsRow
+          heading="h3"
+          title={t("settings.policy.guides")}
+          description={t("settings.policy.guidesDescription")}
+        >
+          <GuideNames guides={policy.guides} />
         </SettingsRow>
       )}
     </SettingsSection>

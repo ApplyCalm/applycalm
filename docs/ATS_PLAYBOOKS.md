@@ -12,7 +12,7 @@ A playbook describes how a system's forms behave. Anyone can fix a form quirk by
 2. The matched playbook's text is given to the agent as guidance.
 3. The playbook's frontmatter also configures the action guard for that system: which buttons the agent may click, and which request submits the application.
 
-Playbooks ship inside each release. The app does not download them at run time.
+Playbooks ship inside each release. The app does not download them at run time. An organisation can limit the agent to the playbooks it reviewed ([MANAGED_POLICY](./MANAGED_POLICY.md)).
 
 **A playbook is guidance and configuration. It is never permission.** The rules in §4 are enforced in code, and no playbook can loosen them.
 

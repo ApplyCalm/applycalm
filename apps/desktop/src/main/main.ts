@@ -1,5 +1,4 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -15,7 +14,7 @@ import {
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { takePiKeys } from "@applycalm/harness-bridge/pi/harness";
-import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playbooks";
+import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { CHANNELS } from "../shared/bridge.ts";
 import { FillTurnSchema } from "../shared/job.ts";
 import type { Language } from "../shared/settings.ts";
@@ -68,6 +67,7 @@ import { environmentRoots } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
 import { readAtStart } from "./read-at-start.ts";
+import { playbooksFor } from "./reviewed-playbooks.ts";
 import { showMenu } from "./show-menu.ts";
 import { serveProviders } from "./helper-catalogs.ts";
 import { serveSettings } from "./settings-change-ipc.ts";
@@ -268,6 +268,8 @@ type RunSetup = Awaited<ReturnType<typeof runSetup>> &
   Omit<ReturnType<typeof serveProviders>, "endVendors"> & {
     readonly held: HeldLines;
     readonly active: ActiveTime;
+    /** Those of `playbooks` the agent and the guard may use. */
+    readonly reviewed: readonly Playbook[];
   };
 
 /**
@@ -285,6 +287,7 @@ function serveJobRuns(
   const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
   const runs = jobRuns({
     ...setup,
+    playbooks: setup.reviewed,
     sendsAsIs: sendsAsIs(files, printCv),
     heldForms: setup.held.formsOf,
     phoneAllowed: async (phone) => phones?.allowed(phone),
@@ -364,7 +367,7 @@ async function start(): Promise<void> {
   protocol.handle(SCHEME, serveFilesOf(RENDERER, CONTENT_SECURITY_POLICY));
   // The build writes the playbooks beside the main process. One that is missing or broken stops
   // the app before its window opens, as a missing CV face stops a print.
-  const playbooks = parsePlaybooks(await readFile(join(here, "playbooks.json"), "utf8"));
+  const { playbooks, reviewed } = await playbooksFor(policy, join(here, "playbooks.json"));
   const window = await openWindow();
   if (fail === "moves") failOnMoves(window.webContents);
   const folder = await folderAtStart(app.getPath("userData"), caught.restoreUndone);
@@ -385,10 +388,10 @@ async function start(): Promise<void> {
   const { held, watches } = formWatches(told, () => runs);
   const asks = await askedByBrowser({ ...told, window, settings, text }, () => runs, caught);
   const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
-  serveSettings(window, loaded, settings, { text, browser, tell, workspace, policy });
+  serveSettings(window, loaded, settings, { text, browser, tell, workspace, policy, playbooks });
   serveProfile(window, last);
   const heard = await runSetup(playbooks, settings);
-  const setup = { ...serveUsage(window, heard, last), ...browser, held, changed, look };
+  const setup = { ...serveUsage(window, heard, last), ...browser, held, changed, look, reviewed };
   serveCodexAccounts(window, { ...setup.providers, workspace }, settings, signIns);
   const imports = await serveCvWays(window, text, { ...setup, ...last, jobs: () => runs });
   serveCvs(window, { ...last, messages: text, faces, drawing: join(here, "pdf-page") });

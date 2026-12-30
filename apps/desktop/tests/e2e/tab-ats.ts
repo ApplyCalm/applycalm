@@ -28,6 +28,7 @@ interface Run {
 
 const DRAFT_GREENHOUSE = {
   id: "greenhouse",
+  sha256: "0".repeat(64),
   name: "Greenhouse",
   version: 1,
   status: "draft" as const,

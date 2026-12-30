@@ -13,6 +13,7 @@ import { findHere, openList, savePerson, scriptTurns, SITE } from "./find-jobs-s
 import { attachmentShot } from "./fit-steps.ts";
 import { untilEnded } from "./fill-steps.ts";
 import { firstTurnCalls, heard, send } from "./job-steps.ts";
+import { reviewed } from "./managed-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { shownWhen } from "./shown.ts";
 
@@ -59,7 +60,10 @@ for (const [language, appearance] of [
         schemaVersion: 1,
         organization: NAMES[language],
         supportUrl: HELP,
-        limits: { sites: ["127.0.0.1", "talent.example.org", ...MORE[language]] },
+        limits: {
+          sites: ["127.0.0.1", "talent.example.org", ...MORE[language]],
+          playbooks: [reviewed("greenhouse"), { id: "lever", sha256: "0".repeat(64) }],
+        },
       });
       const before = forms.requests.length;
       const asked = () => forms.requests.slice(before).map((request) => request.path);
@@ -119,6 +123,16 @@ async function seesSites(page: Page, language: "en" | "ar", picture: string) {
     await part.getByRole("button", { name: /26/u }).click();
   }
   await shown(part.getByText("talent.example.org", { exact: true }));
+  for (const [words, name] of [
+    ["settings.policy.guidesUsed", "Greenhouse"],
+    ["settings.policy.guidesChanged", "Lever"],
+    ["settings.policy.guidesOff", "Workday"],
+  ] as const) {
+    const group = part
+      .locator("dl > div")
+      .filter({ has: page.getByText(say(words), { exact: true }) });
+    await shown(group.getByText(name, { exact: true }));
+  }
   await part.getByRole("button", { name: say("settings.policy.help") }).click();
 }
 

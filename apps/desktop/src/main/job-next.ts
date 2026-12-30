@@ -64,7 +64,7 @@ export interface NextTurns {
   readonly folder: string;
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
-  /** The playbooks the app ships, which a fill turn's agent reads. */
+  /** The playbooks a fill turn's agent may read. */
   readonly playbooks: readonly Playbook[];
   /** The app's language, as Settings holds it when a turn starts: the agent writes to the person in it. */
   readonly appLanguage: () => Language;

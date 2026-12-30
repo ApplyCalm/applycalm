@@ -103,6 +103,7 @@ void test("the daily check asks about each posting once a day, and settles one t
 void test("a posting closed as its system's playbook says settles, and another site's same answer does not", async () => {
   const playbook: Playbook = {
     id: "orchard",
+    sha256: "0".repeat(64),
     name: "Orchard",
     version: 1,
     status: "draft",
