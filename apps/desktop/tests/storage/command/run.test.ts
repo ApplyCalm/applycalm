@@ -64,8 +64,14 @@ void test(
       }),
     );
     assert.equal(await desk.run("show", "1"), 0);
-    assert.match(desk.printed, /You chose to leave this field blank\.\n {3}Gender/);
+    assert.match(desk.printed, /You chose to leave this field blank\n {3}Gender/);
     assert.doesNotMatch(desk.printed, /You answered/);
+    writeFileSync(
+      join(desk.data, "settings.json"),
+      JSON.stringify({ language: "ar", appearance: "system" }),
+    );
+    assert.equal(await desk.run("show", "1"), 0);
+    assert.match(desk.printed, /اخترتَ ترك هذا الحقل فارغًا\n/);
     assert.equal(await desk.run("show", "1", "--json"), 0);
     assert.match(desk.printed, /"what":\s*"leftBlank"/);
     assert.doesNotMatch(desk.printed, /Leave blank|"answer":/);

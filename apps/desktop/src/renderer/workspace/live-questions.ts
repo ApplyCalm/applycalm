@@ -26,7 +26,9 @@ export const questionCard = (event: Asked): FeedItem => ({
 export const answeredCard = (items: readonly FeedItem[], event: Answer): FeedItem[] =>
   items.map((item) => {
     if (item.kind !== "question" || item.number !== event.number) return item;
-    const settled = { ...item, sentAt: new Date(event.at), saved: event.saved };
+    // An older build can miss a blank decision and record a later answer to the same question.
+    const { blank: _previous, ...question } = item;
+    const settled = { ...question, sentAt: new Date(event.at), saved: event.saved };
     return "blank" in event
       ? { ...settled, draft: "", blank: event.blank }
       : { ...settled, draft: event.text };

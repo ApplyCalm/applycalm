@@ -53,7 +53,14 @@ function Answered({ item }: QuestionProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (item.blank)
-    return <p className="mt-2 text-small text-ink-muted">{t("question.leftBlank")}</p>;
+    return (
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 text-small text-ink-muted">
+        {t("question.leftBlank")}
+        {item.sentAt === undefined ? null : (
+          <time dateTime={item.sentAt.toISOString()}>{clock(item.sentAt, locale)}</time>
+        )}
+      </p>
+    );
   return (
     <>
       <div className="mt-3 border-s-2 border-line-strong ps-3">
@@ -162,17 +169,18 @@ function AnswerButtons({ files, text, off, sending, leaveBlank, pending }: Answe
   const why = useOffReason(whyOff(files.draft, text, sending), ANSWER_MAX);
   return (
     <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
-      {files.takes ? <AttachButton {...files.chooser} /> : null}
       {leaveBlank === undefined ? null : (
         <Button
           type="button"
           aria-busy={pending === "blank"}
+          title={files.draft.reading ? t("composer.off.reading") : undefined}
           disabled={sending || files.draft.reading}
           onClick={leaveBlank}
         >
           {pending === "blank" ? t("question.leavingBlank") : t("question.leaveBlank")}
         </Button>
       )}
+      {files.takes ? <AttachButton {...files.chooser} /> : null}
       <Button
         type="submit"
         kind="main"

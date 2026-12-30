@@ -100,6 +100,8 @@ Before trying a build with OpenCode, quit ApplyCalm and back up the entire Apply
 
 An older build cannot read a run that ended with an OpenCode-specific error. It also cannot honor an application's saved OpenCode choice. To keep working on those applications, reopen the folder with a build that supports OpenCode. Switching the default to Codex does not rewrite past runs.
 
+A build from before “Leave blank” can show an optional demographic question again after you left it blank. If you answer it there, a newer build uses that later answer. Keep using the newer build for those applications, or restore a backup from before the update.
+
 A build from before “Edit from here” cannot open a data folder that a newer build has opened. Restore a backup from before the update.
 
 A build from before mentions cannot read a message that mentions another application or an entry of the profile. Open that folder with a build that knows them, or restore a backup from before the update.
