@@ -53,6 +53,9 @@ function runs(id: number): boolean {
   return leave !== undefined && running.has(leave);
 }
 
+/** Whether the minute of the application that left `tab` still runs, whatever it left there. */
+export const leftNow = (tab: Tab): boolean => leftBy(tab) !== undefined && runs(tab.page.id);
+
 const pagesIn = <T extends Tab>(states: States<T>, tab: T) => states.get(tab)?.tabs ?? [];
 
 /** Whether Undo would bring back `one`, a page of the application `left`, with what is there. */
@@ -103,7 +106,8 @@ const isTheirs =
  */
 export function closeLeft<T extends Tab>(browser: LeftBrowser<T>): void {
   if (browser.window.isDestroyed()) return;
-  for (const tab of browser.tabs.all()) {
+  // What a close leads to can close others of them.
+  for (const tab of browser.tabs.all().slice()) {
     looks(browser, tab, isTheirs(tab));
     tab.closeOver(browser.open(), runs);
   }

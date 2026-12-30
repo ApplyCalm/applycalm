@@ -7,7 +7,7 @@ import { mostKept } from "./kept-limit.ts";
 import type { KeptPages, KeptTabs, TabSets } from "./kept-tabs.ts";
 import { holdsMore, looksAt, looksIn, ownPages, type States } from "./tabs-told.ts";
 import { memoryOf } from "./test-run.ts";
-import { undoing } from "./undo-pages.ts";
+import { leftNow, undoing } from "./undo-pages.ts";
 
 interface OnShow {
   readonly tabs: KeptTabs<BrowserTab>;
@@ -69,7 +69,7 @@ export const factsOf = (states: States, undoes: (application: number) => boolean
   // does a page in a tab the person opened.
   looked: (tab) => showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab),
   undoing: (tab) => undoing(states, undoes, tab),
-  held: (tab) => tab.held(),
+  held: (tab) => tab.held() || leftNow(tab),
   given: (tab, to) => {
     tab.closeOtherSources(to);
     tab.closeOtherOwn(to);

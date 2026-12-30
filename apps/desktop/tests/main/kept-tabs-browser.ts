@@ -7,6 +7,18 @@ export const MOST_KEPT = 5;
 
 const pageOf = (id: number) => ({ id, isDestroyed: () => false });
 
+/** The sets that closed, by their first pages, and what the close of one `leads` to at once. */
+function closing() {
+  const closed: number[] = [];
+  const closes: { leads?: () => void } = {};
+  const close = ({ page }: { readonly page: { readonly id: number } }) => {
+    closed.push(page.id);
+    closes.leads?.();
+    tabOwners.forget(page.id);
+  };
+  return { closed, closes, close };
+}
+
 /** Tabs whose pages count up from `first`, where the applications in `waiting` keep theirs. */
 export function browser(first: number) {
   const waiting = new Set<number>();
@@ -19,7 +31,7 @@ export function browser(first: number) {
   const shows = new Map<number, number>();
   /** The browser profile of each application that is not in the first one. */
   const profiles = new Map<number | undefined, string>();
-  const closed: number[] = [];
+  const { closed, closes, close } = closing();
   /** The first pages beside which the person looks at another one. */
   const looked = new Set<number>();
   /** The first pages of the sets whose application Undo can bring back with what was typed. */
@@ -33,10 +45,7 @@ export function browser(first: number) {
     {
       most: MOST_KEPT,
       open: (profile) => ({ profile, page: pageOf(first + (made += 1) - 1) }),
-      close: ({ page }) => {
-        closed.push(page.id);
-        tabOwners.forget(page.id);
-      },
+      close,
       profileOf: (application) => profiles.get(application) ?? "1",
       alone: ({ page }) => !popups.has(page.id),
       looked: ({ page }) => looked.has(page.id),
@@ -74,6 +83,7 @@ export function browser(first: number) {
     shows,
     profiles,
     closed,
+    closes,
   };
   return { ...sets, turn, end };
 }

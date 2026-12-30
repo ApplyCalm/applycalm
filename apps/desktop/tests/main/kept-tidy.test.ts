@@ -54,3 +54,59 @@ void test("tabs on show, those Undo can bring back and those with a form on its 
     end();
   }
 });
+
+void test("a close that leads to another tidy takes no set of a form with it", () => {
+  const { tabs, closed, closes, held, all, end } = leftOver(10_900);
+  try {
+    for (const application of all.slice(0, 8)) tabOwners.leaveOwner(application);
+    // The phone lets its page go as the first set closes.
+    held.add(10_907);
+    closes.leads = () => {
+      held.clear();
+      delete closes.leads;
+      tabs.tidy();
+    };
+    tabs.tidy();
+    assert.deepEqual(closed, [10_900, 10_901, 10_902]);
+    assert.equal(tabs.of(9)?.page.id, 10_908, "the form of the ninth is still there");
+    assert.equal(tabs.all().length, 6);
+  } finally {
+    end();
+  }
+});
+
+void test("a set with a form on its way makes no room for one in another profile", () => {
+  const { tabs, closed, held, waiting, profiles, all, end } = leftOver(11_000);
+  try {
+    waiting.delete(1);
+    held.add(11_000);
+    profiles.set(30, "2");
+    tabs.persons(30);
+    assert.deepEqual(closed, []);
+    waiting.delete(2);
+    profiles.set(31, "3");
+    tabs.persons(31);
+    assert.deepEqual(closed, [11_001]);
+    assert.equal(tabs.of(all.at(-1))?.page.id, 11_008);
+  } finally {
+    end();
+  }
+});
+
+void test("no turn of another application takes tabs whose form is on its way", () => {
+  const { tabs, held, turn, end } = browser(11_100);
+  try {
+    const sends = turn(1);
+    // Its person marked it as applied before the site answered.
+    held.add(sends);
+    tabOwners.leaveOwner(1);
+    assert.equal(tabs.room(2), true);
+    assert.equal(turn(2), 11_101);
+    tabOwners.leaveOwner(2);
+    held.clear();
+    assert.equal(tabs.all().length, 2);
+    assert.ok([sends, 11_101].includes(turn(3)), "the site answered, so both are free");
+  } finally {
+    end();
+  }
+});
