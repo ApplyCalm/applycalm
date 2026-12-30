@@ -38,12 +38,12 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-31 The test for a status change while the site answers now closes its fake agent even when an assertion fails. On the old code the failure had left the test process running until GitHub stopped the job (#704).
+- 2026-12-31 Hand back checks the form again when the turn starts. A page in a popup can change too. A send stays with its application if the tab closes, including a tab opened from the site card (Next 1288).
 - 2026-12-30 When a yes could not bring a copy's CV to the original, the card's line now says to review a CV that waits there first, as the button would replace that one (council, second round).
 - 2026-12-30 The agent can't put a copy's CV in the original while the CV of another copy waits there for the person, as that one and their comments on it would make way (council, first round). The card's line now says that the changes went there to review, and names the button to press when a yes could not be done (design review).
 - 2026-12-30 With "Let the agent look at your other applications" on, the agent can suggest a copy of its application to try another CV, or to use the copy's CV in the original (`ac_thread_copy`). A card says what a yes does, and nothing is made before it. Making a copy starts no agent, and the original keeps its CV until the person approves the changes there.
 - 2026-12-30 A no to an application or a message the agent suggests holds in later turns too, until the person writes to it again. Before, Try again let the agent show the same card once more (CodeRabbit on #703). "Edit from here" takes no message another agent wrote (Gemini on #703).
-- 2026-12-31 The test for a status change while the site answers now closes its fake agent even when an assertion fails. On the old code the failure had left the test process running until GitHub stopped the job (#704).
-- 2026-12-31 Hand back checks the form again when the turn starts. A page in a popup can change too. A send stays with its application if the tab closes, including a tab opened from the site card (Next 1288).
 - 2026-12-30 Hand back now asks while the site is still answering. A new page or embedded form invalidates the old answer. After a restart, Continue filling can reopen the tab and a later unsent form can be filled again. Cancel keeps control on the phone.
 - 2026-12-30 Hand back asks whether an application arrived before it starts another fill on the desktop or phone (Next 1288).
 - 2026-12-30 The journey check reads the launch language directly, from settings or from the first item in a pair. Choosing a model by language no longer gives a test credit for running in Arabic (Next 1299).
