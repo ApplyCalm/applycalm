@@ -284,7 +284,7 @@ void test("a default picked after the person sent a job does not take its first 
       return fakeHarness([], { ended: "failed" });
     });
     const agentOf: JobRunOptions["agentOf"] = (pick) => runAgent(folder, settings, pick);
-    const runs = sharedRuns({ ...options, agentOf }, readerManager(options.tab, options.changed));
+    const runs = sharedRuns({ ...options, agentOf }, readerManager(options.changed));
     const { next } = nextTurnsOf(runs, oneAtATime());
     const turned = Promise.withResolvers<void>();
     // The job's own turn needs the tab, so a turn with no tools stands in for it here.

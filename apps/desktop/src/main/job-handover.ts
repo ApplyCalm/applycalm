@@ -29,12 +29,13 @@ import {
 } from "./run-agent.ts";
 
 /**
- * The tab's one reader at a time, which tells the page as the tab passes between applications. The
- * tab passes on whether or not the page hears of it, as a turn's start and end need it to.
+ * The readers of the applications at work, which tell the page as a tab passes between
+ * applications. The tab passes on whether or not the page hears of it, as a turn's start and end
+ * need it to.
  */
 export function tabReaders(options: JobRunOptions): ReaderManager {
   const changed = (application: number) => refresh(options, application);
-  return readerManager(options.tab, changed, options);
+  return readerManager(changed, options);
 }
 
 /**

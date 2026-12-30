@@ -34,8 +34,13 @@ const CHOICE_TURN = {
 const READ_TURN = {
   calls: [read, handoff("button_needs_human", "I read the form. Choose your start date yourself.")],
 };
-// A turn whose Codex refuses to start, as its setup names a provider the person hasn't confirmed.
-const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
+// The other application is the second one there is, and its turns name it. A turn of it whose Codex
+// refuses to start, as its setup names a provider the person hasn't confirmed.
+const REFUSED_TURN = {
+  application: 2,
+  calls: [],
+  unconfirmedProvider: "https://llm.example.com/v1",
+};
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
 const shots = join(import.meta.dirname, "../../dist/e2e/held-other-start");
@@ -180,7 +185,7 @@ void test(
   async () => {
     const folder = freshFolder(`held-other-stays-en`);
     const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
-    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), { calls: [], ...files }];
+    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), { application: 2, calls: [], ...files }];
     const app = await appWith(`held-other-stays-en`, "en", turns, "light");
     const say = messagesOf("en");
     const before = sent();
@@ -217,7 +222,7 @@ void test(
   async () => {
     const folder = freshFolder("held-other-starting-cue");
     const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
-    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), { calls: [], ...files }];
+    const turns = [...turnsIn("en", FORM, [CHOICE_TURN]), { application: 2, calls: [], ...files }];
     const app = await appWith("held-other-starting", "en", turns);
     const say = messagesOf("en");
     const before = sent();
@@ -246,7 +251,7 @@ void test(
   async () => {
     const folder = freshFolder("held-other-child-cue");
     const files = { startAsked: join(folder, "asked"), startsWhen: join(folder, "start") };
-    const turns = [...turnsIn("en", FORM, [READ_TURN]), { calls: [], ...files }];
+    const turns = [...turnsIn("en", FORM, [READ_TURN]), { application: 2, calls: [], ...files }];
     const app = await appWith("held-other-child", "en", turns);
     const say = messagesOf("en");
     const before = sent();

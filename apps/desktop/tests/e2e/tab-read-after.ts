@@ -17,7 +17,7 @@ import type { WebContents } from "electron";
 import type { TabRun } from "../../src/main/job-browser.ts";
 import type { Current } from "../../src/main/job-run.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
-import { readerManager } from "../../src/main/job-readers.ts";
+import { type ReaderManager, readerManager } from "../../src/main/job-readers.ts";
 import { nextTurnsOf, type TurnScope } from "../../src/main/job-run.ts";
 import { watchHandBack } from "../../src/main/hand-back.ts";
 import { type Runs, sentByPerson, sharedRuns } from "../../src/main/job-tools.ts";
@@ -68,14 +68,15 @@ export function runsOnTab(
   wrap?: (reader: PageReader) => PageReader,
 ) {
   const options = startupOptions(page, folder, openWorkspace(folder));
-  const manager = readerManager(
-    () => page,
-    () => undefined,
-  );
+  const manager = readerManager(() => undefined);
   const readers =
     wrap === undefined
       ? manager
-      : { ...manager, readerFor: async (at: number) => wrap(await manager.readerFor(at)) };
+      : {
+          ...manager,
+          readerFor: async (...turn: Parameters<ReaderManager["readerFor"]>) =>
+            wrap(await manager.readerFor(...turn)),
+        };
   const runs: Runs = sharedRuns({ ...options, harness, changed: () => undefined }, readers);
   return { runs, readers };
 }
@@ -117,7 +118,7 @@ async function fillOnTab(
   const fill = await fillingTurn(next, application, turn.link);
   assert.ok(fill.tools);
   await next.runTurn({ ...fill, tools: toolsOf(runs, application, fill.tools) });
-  await (await readers.readerFor(application)).close();
+  await (await readers.readerFor(application, page, AbortSignal.abort())).close();
   tabOwners.forgetOwner(application);
   const run = (await workspace(runsOf(application))).at(-1);
   const end = run?.events.find((event) => event.kind === "ended")?.reason;
@@ -270,13 +271,13 @@ async function givenBackAgainInLine(page: WebContents, folder: string) {
   const application = await approvedFill(openWorkspace(folder), folder, [ORCHARD]);
   const { runs } = runsOnTab(page, folder, () => fakeHarness([]));
   const kept = {
-    take: () => undefined,
     room: () => true,
     waiting: () => 1,
     holders: () => [application],
     given: () => page,
-    agentTabs: () => [],
-    showsAgents: () => false,
+    turnsTabs: () => [],
+    turnIn: () => undefined,
+    shown: () => undefined,
   };
   const inLine: Runs = { ...runs, options: { ...runs.options, kept } };
   const line = {

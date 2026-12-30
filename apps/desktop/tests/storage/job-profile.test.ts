@@ -37,7 +37,7 @@ const withRuns = (
     const heldForms = (application: number) =>
       application === APPLICATION ? held : new Set<string>();
     const asked = { ...options, heldForms };
-    const readers = readerManager(() => assert.fail("No turn opens a page"), asked.changed, asked);
+    const readers = readerManager(asked.changed, asked);
     const runs = sharedRuns(asked, readers);
     const starting = oneAtATime();
     const way = { sends: false };

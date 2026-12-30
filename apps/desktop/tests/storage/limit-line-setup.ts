@@ -25,13 +25,13 @@ export const LIMIT = { timeout: 20_000 };
 export const CODEX: Settings = { language: "en", appearance: "light" };
 export const CLAUDE: Settings = { ...CODEX, cliModel: "claude/opus" };
 const kept: KeptPages = {
-  take: () => undefined,
   room: () => true,
   waiting: () => 0,
   holders: () => [],
   given: () => undefined,
-  agentTabs: () => [],
-  showsAgents: () => true,
+  turnsTabs: () => [],
+  turnIn: () => undefined,
+  shown: () => undefined,
 };
 
 const freeTab = () => ({ user: undefined, formHeld: false, persons: () => false });

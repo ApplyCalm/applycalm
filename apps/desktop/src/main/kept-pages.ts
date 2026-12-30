@@ -1,6 +1,7 @@
-// The browser's answers to what the runs ask of the tabs: those a turn works in, with the agent's on
-// show as it takes them, and the page Hand back gives.
+// The browser's answers to what the runs ask of the tabs: those a turn works in, on show as it takes
+// them where its application is open, and the page Hand back gives.
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
+import type { WebContents } from "electron";
 import type { KeptPages, KeptTabs } from "./kept-tabs.ts";
 import { looksAt, type States } from "./tabs-told.ts";
 
@@ -9,22 +10,20 @@ interface OnShow {
   readonly states: States;
   readonly now: () => BrowserTab | undefined;
   readonly open: () => number | undefined;
-  /** Shows the tabs the open application has now. */
-  readonly follow: () => void;
   readonly onFirst: (tab: BrowserTab) => boolean;
 }
 
-/** What the runs ask of the tabs. `turned` hears that the agent has others to work in. */
-export const keptPages = (
-  { tabs, now, open, follow, onFirst, states }: OnShow,
-  turned: () => void,
-): KeptPages => ({
-  room: tabs.room,
-  waiting: tabs.waiting,
-  holders: tabs.holders,
-  take: (application) => {
+interface Taking extends Pick<OnShow, "tabs" | "states"> {
+  /** Shows the tabs the open application has now. */
+  readonly follow: () => void;
+}
+
+/** Gives a turn its tabs, and answers with the page of the first. `turned` hears of it. */
+export const turnsTab =
+  ({ tabs, follow, states }: Taking, turned: () => void) =>
+  (application: number): WebContents => {
     const before = tabs.of(application);
-    tabs.take(application);
+    const { page } = tabs.take(application);
     follow();
     // A page the person opened to look at, as from the site card, would hide the one filled.
     const tab = tabs.of(application);
@@ -33,7 +32,14 @@ export const keptPages = (
       one !== before || looksAt(states, one) || states.get(one)?.emptied === true;
     if (tab !== undefined && hides(tab)) tab.show(0);
     turned();
-  },
+    return page;
+  };
+
+/** What the runs ask of the tabs. */
+export const keptPages = ({ tabs, now, open, onFirst, states }: OnShow): KeptPages => ({
+  room: tabs.room,
+  waiting: tabs.waiting,
+  holders: tabs.holders,
   given: (id) => {
     const shows = id === open() ? now() : undefined;
     const own = tabs.onShow(id, shows);
@@ -43,6 +49,7 @@ export const keptPages = (
     // A tab whose page the person closed gives no page, so the turn opens its own.
     return own !== undefined && states.get(own)?.emptied ? undefined : tabs.given(id, shows);
   },
-  agentTabs: tabs.agentTabs,
-  showsAgents: () => now() !== undefined && now() === tabs.made(),
+  turnsTabs: tabs.turnsTabs,
+  turnIn: tabs.turnIn,
+  shown: () => now()?.page.id,
 });

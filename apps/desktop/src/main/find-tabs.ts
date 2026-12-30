@@ -78,7 +78,6 @@ interface Made<P extends Page> {
 
 interface Tabs<T extends ListTab, P extends Page> {
   readonly tabs: {
-    readonly made: () => T | undefined;
     readonly persons: (application: undefined) => T;
   };
   readonly now: () => T | undefined;
@@ -87,8 +86,8 @@ interface Tabs<T extends ListTab, P extends Page> {
   readonly pageOf: (id: number) => P | undefined;
   readonly follow: () => void;
   readonly states: States;
-  /** Whether no turn of the agent's is at work, or the person took the tab. */
-  readonly personDrives: () => boolean;
+  /** Whether no turn of an agent's works in the tab `tabId`, or the person took it. */
+  readonly personDrives: (tabId: number) => boolean;
   readonly profiles: Pick<BrowserProfiles, "of" | "give">;
   /** Watches the page that opened `address` for the person's use of it. */
   readonly uses: (page: P, address: string) => Uses;
@@ -246,7 +245,7 @@ export function findTabs<T extends ListTab, P extends Page>(options: Tabs<T, P>)
       address,
       title,
       profile: tab.profile,
-      agentAtWork: tab === tabs.made() && onFirst(tab) && !personDrives(),
+      agentAtWork: onFirst(tab) && !personDrives(tab.page.id),
       stays: () => stays(tab, page, address),
     };
   };

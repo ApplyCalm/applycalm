@@ -32,18 +32,28 @@ const TYPED = "Porto ".repeat(40).trim();
 interface Host {
   readonly tabs: KeptTabs<BrowserTab>;
   readonly readers: ReaderManager;
+  /** What ends the last turn of each application. */
+  readonly turns: Map<number, AbortController>;
   readonly pointing: PagePointing;
   readonly told: PagePointEvent[];
   /** The application of each form a page tried to send, which was held. */
   readonly held: (number | undefined)[];
 }
 
-/** Gives the agent the tab of `application` with its form open, read by the agent's reader. */
-async function atWork({ tabs, readers }: Host, application: number, address: string) {
-  tabs.take(application);
+/** Starts a turn of `application` in the tabs it takes, with a reader of their first page. */
+async function startsTurn({ tabs, readers, turns }: Host, application: number) {
+  const tab = tabs.take(application);
+  const turn = new AbortController();
+  turns.set(application, turn);
+  const reader = await readers.readerFor(application, tab.page, turn.signal);
+  return { tab, reader };
+}
+
+/** Gives the agent of `application` a tab with its form open, read by its reader. */
+async function atWork(host: Host, application: number, address: string) {
   // A page is of the application that has the tab as it opens, so the tab is its own first.
-  const reader = await readers.readerFor(application);
-  const { page, open, place } = tabs.agents();
+  const { tab, reader } = await startsTurn(host, application);
+  const { page, open, place } = tab;
   place(VIEW);
   const loaded = once(page, "did-finish-load");
   await open(new URL(`${address}?${application}`));
@@ -71,7 +81,9 @@ async function pressesSubmit(page: WebContents) {
 }
 
 /** The agent types in its form while the person points at the other and presses Submit there. */
-async function besideWork({ pointing, readers, told }: Host, filled: WebContents, work: Working) {
+async function besideWork(host: Host, filled: WebContents, work: Working) {
+  const { pointing, readers, told, turns } = host;
+  const { signal } = turns.get(AT_WORK) ?? new AbortController();
   const began = await pointing.begin(ask(FILLED, 1));
   const doing = { types: true };
   const no = await middleOf(work.page, "no");
@@ -101,7 +113,7 @@ async function besideWork({ pointing, readers, told }: Host, filled: WebContents
     ended: told.some(({ kind }) => kind === "ended"),
     whole: (await inPage(work.page, "document.getElementById('city').value")) === TYPED,
     answer: await inPage(work.page, "document.querySelector('[name=work]:checked').value"),
-    sameReader: (await readers.readerFor(AT_WORK)) === work.reader,
+    sameReader: (await readers.readerFor(AT_WORK, work.page, signal)) === work.reader,
     actsBy: await actsBy(work.reader),
     heard: await inPage(filled, "heard"),
     owners: [filled, work.page].map(({ id }) => tabOwners.ownerOf(id)),
@@ -141,19 +153,25 @@ async function ends(host: Host, filled: WebContents, working: WebContents) {
   return { switched, hidden, back, opened, other };
 }
 
-/** The turn of the application the person points in begins, and the pointing goes on. */
-async function turnBegins({ tabs, readers, pointing, told }: Host, before: PageReader) {
-  const session = 4;
-  const began = await pointing.begin(ask(FILLED, session));
-  tabs.take(FILLED);
-  const reader = await readers.readerFor(FILLED);
+/**
+ * The turn of the application the person points in begins, beside the one at work or once `over`,
+ * and the pointing goes on.
+ */
+async function turnBegins(host: Host, before: PageReader, over: boolean) {
+  const { pointing, told, turns } = host;
+  const began = await pointing.begin(ask(FILLED, over ? 5 : 4));
+  await before.snapshot();
+  if (over) turns.get(AT_WORK)?.abort();
+  const { reader } = await startsTurn(host, FILLED);
   await reader.snapshot();
   const from = told.length;
   pointing.pointer()?.step(1);
   while (told.length === from) await new Promise(setImmediate);
   const [said] = told.slice(from);
   pointing.stop();
-  return { began, said: said?.kind, actsBy: [await actsBy(reader), await actsBy(before)] };
+  const acts = [await actsBy(reader), await actsBy(before)];
+  turns.get(FILLED)?.abort();
+  return { began, said: said?.kind, actsBy: acts };
 }
 
 /**
@@ -173,6 +191,7 @@ async function readsAfterTurn({ tabs, readers }: Host, page: WebContents, addres
 
 function hostOn(window: BrowserWindow): Host {
   const [told, held]: [PagePointEvent[], (number | undefined)[]] = [[], []];
+  const turns = new Map<number, AbortController>();
   const open = (profile: string) => {
     const tab: BrowserTab = openTab(window, {
       profile,
@@ -201,16 +220,15 @@ function hostOn(window: BrowserWindow): Host {
       undoing: () => false,
       given: () => undefined,
     },
-    (application) => application === FILLED,
+    {
+      holds: (application) => application === FILLED,
+      works: (application) => turns.get(application)?.signal.aborted === false,
+    },
     () => [],
     () => undefined,
   );
   const kept = { kept: tabs, heldForms: () => new Set<string>() };
-  const readers = readerManager(
-    () => tabs.agents().page,
-    () => undefined,
-    kept,
-  );
+  const readers = readerManager(() => undefined, kept);
   const pointing = pagePointing({
     reads: readers.personReads,
     tell: (event) => void told.push(event),
@@ -218,7 +236,7 @@ function hostOn(window: BrowserWindow): Host {
     now: () => 0,
     turned: () => undefined,
   });
-  return { tabs, readers, pointing, told, held };
+  return { tabs, readers, turns, pointing, told, held };
 }
 
 export async function pointApartOnTab(run: { readonly page: string; readonly result: string }) {
@@ -230,6 +248,7 @@ export async function pointApartOnTab(run: { readonly page: string; readonly res
   const host = hostOn(window);
   const address = run.page.replace("#apart", "");
   const filled = await atWork(host, FILLED, address);
+  host.turns.get(FILLED)?.abort();
   const work = await atWork(host, AT_WORK, address);
   host.tabs.of(AT_WORK)?.place(undefined);
   host.tabs.of(FILLED)?.place(VIEW);
@@ -238,8 +257,9 @@ export async function pointApartOnTab(run: { readonly page: string; readonly res
   const beside = await besideWork(host, filled.page, work);
   const alone = await sendsAlone(host, [filled.page, work.page]);
   const ended = await ends(host, filled.page, work.page);
-  const turn = await turnBegins(host, work.reader);
+  const both = await turnBegins(host, work.reader, false);
+  const turn = await turnBegins(host, work.reader, true);
   const list = await readsAfterTurn(host, filled.page, address);
-  writeFileSync(run.result, JSON.stringify({ beside, alone, ended, turn, list }));
+  writeFileSync(run.result, JSON.stringify({ beside, alone, ended, both, turn, list }));
   window.destroy();
 }

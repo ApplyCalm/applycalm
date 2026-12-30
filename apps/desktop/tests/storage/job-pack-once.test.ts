@@ -24,8 +24,6 @@ const PACK = {
   at: "2026-12-25T09:00:00.000Z",
 } as const;
 
-const noTab = () => assert.fail("No tab may open");
-
 /** An application on a board whose approved CV waits for its pack, its turns and their starts. */
 async function packTurns(
   workspace: Workspace,
@@ -44,7 +42,7 @@ async function packTurns(
     return script(starts);
   });
   const changed = (id: number) => assert.equal(id, application);
-  const readers = readerManager(noTab, () => undefined);
+  const readers = readerManager(() => undefined);
   const { next } = nextTurnsOf(sharedRuns({ ...options, changed }, readers), oneAtATime());
   const last = async () => (await workspace(runsOf(application))).at(-1);
   const keep = async () => {

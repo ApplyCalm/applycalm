@@ -44,7 +44,7 @@ async function setup(workspace: Workspace, folder: string) {
 void test("what is remembered of the tab's applications goes with one only once it is deleted", () =>
   waitingRuns(async ({ options, application, erase }) => {
     const dropped: number[] = [];
-    const readers = readerManager(options.tab, options.changed);
+    const readers = readerManager(options.changed);
     const drop = (id: number) => void dropped.push(id);
     const { remove } = endings(sharedRuns(options, { ...readers, drop }), oneAtATime());
     const refused = remove(application, () => Promise.reject(new Error("The disk is full")));

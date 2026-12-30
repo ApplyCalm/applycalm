@@ -21,13 +21,13 @@ const LIMIT = { timeout: 20_000 };
 
 /** A tab for every application, which no turn of these tests reaches. */
 const kept: KeptPages = {
-  take: () => undefined,
   room: () => true,
   waiting: () => 0,
   holders: () => [],
   given: () => undefined,
-  agentTabs: () => [],
-  showsAgents: () => true,
+  turnsTabs: () => [],
+  turnIn: () => undefined,
+  shown: () => undefined,
 };
 
 /**

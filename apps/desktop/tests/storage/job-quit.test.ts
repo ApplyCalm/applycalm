@@ -16,7 +16,7 @@ import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 void test("a quit between a turn's end and its next step waits for that step", () =>
   inWorkspace(async (workspace, folder) => {
     const { options, application, link } = await setup(workspace, folder, () => fakeHarness([]));
-    const runs = sharedRuns(options, readerManager(options.tab, options.changed));
+    const runs = sharedRuns(options, readerManager(options.changed));
     const starting = oneAtATime();
     const { next } = nextTurnsOf(runs, starting);
     const between = Promise.withResolvers<void>();

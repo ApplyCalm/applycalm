@@ -53,13 +53,10 @@ export async function childWaits(page: WebContents, folder: string) {
 function runsOnTab(page: WebContents, folder: string, workspace: Workspace, harnesses: Harness[]) {
   const told: number[] = [];
   const heard = new Map<number, readonly string[]>();
-  const readers = readerManager(
-    () => page,
-    (application) => {
-      told.push(application);
-      heard.set(application, held.waiting(application));
-    },
-  );
+  const readers = readerManager((application) => {
+    told.push(application);
+    heard.set(application, held.waiting(application));
+  });
   const runs: Runs = sharedRuns(
     {
       ...startupOptions(page, folder, workspace),
@@ -85,7 +82,8 @@ function runsOnTab(page: WebContents, folder: string, workspace: Workspace, harn
     starting.inTurn(() => leaveWork(runs, application, move, () => true));
   const done = async () => {
     const last = readers.currentApplication();
-    if (last !== undefined) await (await readers.readerFor(last)).close();
+    if (last !== undefined)
+      await (await readers.readerFor(last, page, AbortSignal.abort())).close();
   };
   const turn = (application: number, opened: () => void = () => undefined) =>
     next.runTurn({

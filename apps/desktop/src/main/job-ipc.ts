@@ -14,7 +14,7 @@ import { needsHandBack } from "@applycalm/core/page-waits";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
-import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
+import { type BrowserWindow, clipboard, shell } from "electron";
 import { Schema } from "effect";
 import { ApprovalAnswerSchema, StepModePickSchema } from "../shared/approval-answer.ts";
 import { AskedApplicationsSchema } from "../shared/asked-questions.ts";
@@ -123,8 +123,6 @@ export interface JobServices
   readonly files: TailoredFiles & { readonly drawing: string };
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
-  /** The tab the agent's turns drive. */
-  readonly tab: () => WebContents;
   /** The shown tab's latest state, for Save this job (PRD, Journey B step 1). */
   readonly currentTab: () => TabState | null;
   /** The application whose Workspace is open, which that tab's page is of. */

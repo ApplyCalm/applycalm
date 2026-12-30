@@ -39,7 +39,7 @@ function browser(first: number) {
   shows(shown, LIST);
   const persons = () => made.find(({ profile }) => profile === picked) ?? tabIn(picked);
   const tabs = findTabs({
-    tabs: { made: () => made[0], persons },
+    tabs: { persons },
     now: () => shown,
     onFirst: () => true,
     follow: () => (shown = persons()),
@@ -175,7 +175,7 @@ function strip(addresses: readonly string[], onShow: number, opens = true) {
   const work = of("work");
   const { press, uses, watched, watches } = presses();
   const tabs = findTabs({
-    tabs: { made: () => undefined, persons: () => of(picked) },
+    tabs: { persons: () => of(picked) },
     now: () => undefined,
     onFirst: () => false,
     follow: () => undefined,

@@ -29,10 +29,7 @@ export async function agentHasTab(page: WebContents, folder: string) {
   const seen: boolean[] = [];
   const note = () => seen.push(agentHas(page.id));
   let atTask: () => void = note;
-  const readers = readerManager(
-    () => page,
-    () => undefined,
-  );
+  const readers = readerManager(() => undefined);
   const runs: Runs = sharedRuns(
     {
       ...startupOptions(page, folder, workspace),
@@ -67,7 +64,7 @@ export async function agentHasTab(page: WebContents, folder: string) {
     });
     assert.deepEqual(taken, [false, true, false, false], "a fill whose tab became the person's");
   } finally {
-    await (await readers.readerFor(application)).close();
+    await (await readers.readerFor(application, page, AbortSignal.abort())).close();
     tabOwners.forget(page.id);
   }
 }

@@ -17,7 +17,7 @@ import { watchHandBack } from "../../src/main/hand-back.ts";
 import { stopTurn } from "../../src/main/job-cleanup.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { nextTurnsOf } from "../../src/main/job-run.ts";
-import { takeControl } from "../../src/main/job-tools.ts";
+import { takeControl } from "../../src/main/take-control.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK } from "../storage/approved-fill.ts";
@@ -84,7 +84,7 @@ async function fillsOf(page: WebContents, folder: string, address: string, harne
       await started.promise;
     },
     done: async () => {
-      await (await readers.readerFor(application)).close();
+      await (await readers.readerFor(application, page, AbortSignal.abort())).close();
       tabOwners.forgetOwner(application);
     },
   };
@@ -126,7 +126,7 @@ async function readsAfterHandBack(page: WebContents, folder: string, address: st
   let taking: Promise<void> | undefined;
   const hears: Heard = async (reply) => {
     heard.push(Schema.is(Acted)(reply.reply.result) ? "acted" : outcomeOf(reply));
-    taking ??= takeControl(fills.runs);
+    taking ??= takeControl(fills.runs, { tab: page.id });
   };
   const old = () => {
     const ref = /textbox "First name" \[ref=(e\d+)\]/.exec(heard[0] ?? "")?.[1];

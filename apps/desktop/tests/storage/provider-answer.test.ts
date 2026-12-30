@@ -80,7 +80,7 @@ async function asking(launched: () => void = () => undefined) {
   const { agent, options, tasks, workspace } = askingRuns(launched);
   const untitled = { company: null, roleTitle: null, location: null, sourceUrl: LINK };
   const id = await workspace(addApplication({ ...untitled, status: "in_progress" }));
-  const runs = sharedRuns(options, readerManager(options.tab, options.changed));
+  const runs = sharedRuns(options, readerManager(options.changed));
   const { next, retry, stillCurrent } = nextTurnsOf(runs, oneAtATime());
   // The turn a yes starts, which goes on after the press is answered.
   const started = Promise.withResolvers<Promise<unknown>>();

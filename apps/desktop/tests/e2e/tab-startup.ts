@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readdirSync } from "node:fs";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { runsOf } from "@applycalm/core/runs";
@@ -22,7 +23,8 @@ import {
 import type { Current } from "../../src/main/job-run.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { watchHandBack } from "../../src/main/hand-back.ts";
-import { activityOf, type Runs, sharedRuns, takeControl } from "../../src/main/job-tools.ts";
+import { activityOf, type Runs, sharedRuns } from "../../src/main/job-tools.ts";
+import { takeControl } from "../../src/main/take-control.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
@@ -132,7 +134,7 @@ async function duringStart(jobs: JobRuns, application: number, page: WebContents
     await jobs.takeControl(activity);
   }
   if (input === "key") await pressIn(page);
-  if (input === "bar") await jobs.takeControl();
+  if (input === "bar") await jobs.takeControl({ tab: page.id });
   if (input === "held") jobs.givePersonTab(application);
 }
 
@@ -147,7 +149,7 @@ async function beforeSave(
   const waiting = jobs.handBack(application, () => ready.promise);
   const activity = jobs.browserActivity();
   assert.ok(typeof activity === "object");
-  assert.equal(jobs.personDrives(), false);
+  assert.equal(jobs.personDrives(page.id), false);
   assert.equal(jobs.heldFor(page.id), undefined, "a queued fill has no form of its own");
   jobs.givePersonTab(application);
   assert.deepEqual(
@@ -160,7 +162,7 @@ async function beforeSave(
     assert.equal(jobs.activity(application).drives, false, "a later turn supersedes Hand back");
   } else {
     await pressIn(page);
-    assert.equal(jobs.personDrives(), true);
+    assert.equal(jobs.personDrives(page.id), true);
     assert.equal(jobs.browserActivity(), "person");
   }
   assert.equal(current(), false);
@@ -169,13 +171,13 @@ async function beforeSave(
   assert.equal(jobs.browserActivity(), "idle");
 }
 
-async function cancelledBeforeSave(jobs: JobRuns, application: number) {
+async function cancelledBeforeSave(page: WebContents, jobs: JobRuns, application: number) {
   for (const cancel of ["stop", "close", "leave", "take"]) {
     const ready = Promise.withResolvers<undefined>();
     const waiting = jobs.handBack(application, () => ready.promise);
     assert.ok(jobs.activity(application).working);
     if (cancel === "stop") await jobs.stop(application);
-    if (cancel === "take") await jobs.takeControl();
+    if (cancel === "take") await jobs.takeControl({ tab: page.id });
     if (cancel === "close") await jobs.settle(application);
     if (cancel === "leave")
       await jobs.leaveWork(
@@ -251,7 +253,7 @@ async function failedFillClose(page: WebContents, folder: string, workspace: Wor
       changed: (id) => assert.equal(id, application),
       cleanupFailed: (error) => failures.push(error),
     },
-    readerManager(options.tab, () => undefined),
+    readerManager(() => undefined),
   );
   const { next } = nextTurnsOf(runs, oneAtATime());
   const completed = await next.runTurn({
@@ -290,11 +292,17 @@ async function failedHandBackNotice(page: WebContents, folder: string, workspace
   assert.equal(page.listenerCount("before-mouse-event"), mouse);
 }
 
+/** A move from the bar names the tab, so the page is at once the application's that takes it. */
+const takenAtOnce = (page: WebContents) => (application: number) => {
+  tabOwners.bindPrimary(page.id, application);
+  return page;
+};
+
 async function pendingTurns(page: WebContents, folder: string, workspace: Workspace) {
   const application = await workspace(addApplication(startupJob));
   const other = await workspace(addApplication(startupJob));
-  const options = startupOptions(page, folder, workspace);
-  const readers = readerManager(options.tab, () => undefined);
+  const options = { ...startupOptions(page, folder, workspace), tab: takenAtOnce(page) };
+  const readers = readerManager(() => undefined);
   const idleFolders: string[] = [];
   let taking: Promise<void> | undefined;
   let cancel = false;
@@ -306,7 +314,7 @@ async function pendingTurns(page: WebContents, folder: string, workspace: Worksp
         if (!cancel || id !== application) return;
         if (!activityOf(runs, id).working) idleFolders.push(...foldersOf(folder));
         if (runs.driven.get(id)?.run === "starting" && !runs.driven.get(id)?.stopped)
-          taking = takeControl(runs);
+          taking = takeControl(runs, { tab: page.id });
       },
     },
     readers,
@@ -326,7 +334,7 @@ async function pendingTurns(page: WebContents, folder: string, workspace: Worksp
   runs.working.delete(application);
   const save = Promise.withResolvers<undefined>();
   const queued = watchHandBack(runs, application, () => save.promise, { unlessAtWork });
-  await takeControl(runs);
+  await takeControl(runs, { tab: page.id });
   const fresh = await retry(stillCurrent(application)).runTurn(scope);
   save.resolve(undefined);
   await queued;
@@ -353,6 +361,7 @@ export async function takeAtStart(page: WebContents, folder: string) {
   const changes: number[] = [];
   const jobs = jobRuns({
     ...startupOptions(page, folder, workspace),
+    tab: takenAtOnce(page),
     harness: () => {
       launches += 1;
       return fakeHarness([], {}, async (task) => {
@@ -367,7 +376,7 @@ export async function takeAtStart(page: WebContents, folder: string) {
   await failedFillClose(page, folder, workspace);
   await failedHandBackNotice(page, folder, workspace);
   await pendingTurns(page, folder, workspace);
-  await cancelledBeforeSave(jobs, application);
+  await cancelledBeforeSave(page, jobs, application);
   await beforeSave(page, jobs, application);
   await beforeSave(page, jobs, application, () => leaveAtStart(page, jobs, workspace, folder));
   await overlappingStarts(page, jobs, workspace, folder);

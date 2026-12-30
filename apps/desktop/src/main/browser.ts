@@ -1,5 +1,5 @@
 // The main process's side of the built-in browser: the tabs of each application whose page waits for
-// the person, and those the agent works in.
+// the person or whose turn works there.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { childPagesOf } from "@applycalm/browser-engine/child-tabs";
 import type { PlaceDownload } from "@applycalm/browser-engine/downloads";
@@ -31,8 +31,8 @@ import { openApplication } from "../shared/open-application.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
 import type { ServedProfiles } from "./browser-profiles-ipc.ts";
-import { keptPages } from "./kept-pages.ts";
-import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
+import { keptPages, turnsTab } from "./kept-pages.ts";
+import { type KeptPages, type KeptTabs, keptTabs, type Needs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
 import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
@@ -40,7 +40,7 @@ import { type FormPageOptions, type FormPages, serveJobPages } from "./form-page
 import { type ListTabs, listTabsOf } from "./find-open.ts";
 import { showsList } from "./find-tabs.ts";
 import { serveFind } from "./page-find.ts";
-import { agentHas } from "./tab-driver.ts";
+import { agentHas, type Moved } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
 import { type ClosesPages, servePageClose } from "./page-close-ipc.ts";
@@ -172,18 +172,16 @@ function serveKeys(window: BrowserWindow, reads: PersonReads, turned: () => void
 export interface BrowserOptions extends FormPageOptions, NewTabOptions, ClosesPages {
   /** Where each file a page of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
-  /** Whether no turn of the agent's is at work, or the person took the tab, so a form may post. */
-  readonly personDrives: () => boolean;
+  /** Whether no agent's turn works in the tab `tabId`, or the person took it, so a form may post. */
+  readonly personDrives: (tabId: number) => boolean;
   /**
-   * The person moved the first tab from the browser bar, so it is theirs as this is called, and
-   * this answers once the turn that drove it has ended (ARCHITECTURE §4.3). A Reload is named, as
-   * one of a page that crashed leaves the question of the turn the crash ended open.
+   * The person moved a first tab from the browser bar, so it is theirs as this is called, and this
+   * answers once the turn that drove it has ended (ARCHITECTURE §4.3). A Reload is named, as one of
+   * a page that crashed leaves the question of the turn the crash ended open.
    */
-  readonly personMoves: (move?: "reload") => Promise<void>;
-  /** The person moved the first tab of `application` from the browser bar, beside the agent's. */
-  readonly keptTabMoved: (application: number) => void;
-  /** Whether the page of `application` waits for the person, so no other's turn may use its tabs. */
-  readonly holdsPage: (application: number) => boolean;
+  readonly personMoves: (move: Moved) => Promise<void>;
+  /** What each application needs its tabs for. */
+  readonly needs: Needs;
   /** Whether the person archived `application` since the app started, which Undo can take back. */
   readonly undoes: (application: number) => boolean;
   /** The person pressed in a page of `application`, or moved it from the browser bar. */
@@ -211,8 +209,8 @@ export interface BrowserOptions extends FormPageOptions, NewTabOptions, ClosesPa
 }
 
 export interface ServedBrowser extends FormPages {
-  /** The page the agent's turns work on, made when first asked for. */
-  readonly tab: () => WebContents;
+  /** Gives a turn of `application` its tabs, and answers with the page it works on. */
+  readonly tab: (application: number) => WebContents;
   /** The first page of each set of tabs. */
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
@@ -250,7 +248,7 @@ interface OnShow {
   readonly open: () => number | undefined;
   /** Whether an application the page goes to now is open, as soon as it is (open-now.ts). */
   readonly comes: OpenNow["comes"];
-  /** Whether `tab` shows its first page, the only one the agent drives. */
+  /** Whether `tab` shows its first page, the only one an agent drives. */
   readonly onFirst: (tab: BrowserTab) => boolean;
   readonly place: (place: Bounds | undefined) => void;
   /** Shows the tabs the open application has now. */
@@ -303,23 +301,22 @@ type ShowOptions = Omit<BrowserOptions, "personReads"> &
 
 interface Making {
   readonly profile: string;
-  /** The tabs the agent works in, if any yet. */
-  readonly agents: () => BrowserTab | undefined;
   readonly told: Tells;
 }
 
 /** Makes tabs in a browser profile. */
 function madeTab(
   window: BrowserWindow,
-  options: Omit<TabOptions, "profile" | "agentHas" | "onState">,
-  { profile, agents, told }: Making,
+  options: Omit<TabOptions, "profile" | "agentHas" | "onState" | "personDrives"> &
+    Pick<BrowserOptions, "personDrives">,
+  { profile, told }: Making,
 ): BrowserTab {
   const tab: BrowserTab = openTab(window, {
     ...options,
     profile,
     agentHas,
-    // The agent works in its own tabs alone, so a tab a page opens in others is the person's.
-    personDrives: () => tab !== agents() || options.personDrives(),
+    // A turn works in its own tabs alone, so a tab a page opens in others is the person's.
+    personDrives: () => options.personDrives(tab.page.id),
     onState: (state, page) => told(tab, { state, page }),
   });
   return tab;
@@ -349,7 +346,7 @@ const atEachBind = (window: BrowserWindow, follow: () => void) =>
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
-  { look, holdsPage, onSwitch, opens, states, profiles, ...options }: ShowOptions,
+  { look, needs, onSwitch, opens, states, profiles, ...options }: ShowOptions,
   send: Shows,
 ): OnShow {
   const pane = panePlace(window);
@@ -357,7 +354,7 @@ function tabsOnShow(
   let shown: BrowserTab | undefined;
   const make = (profile: string): BrowserTab =>
     startsTab(
-      madeTab(window, options, { profile, agents: () => tabs.made(), told }),
+      madeTab(window, options, { profile, told }),
       // The tab passed to an application shows once the page there is that application's.
       { look: look(), place: pane.last(), moved: () => follow(), changed: options.changed },
     );
@@ -367,7 +364,7 @@ function tabsOnShow(
     send(on);
   });
   const sets = { open: make, close, profileOf: profiles.of, ...factsOf(states, options.undoes) };
-  const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
+  const tabs = keptTabs(sets, needs, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those on show `stay` unless it just came. */
   const follow = (stay = true) => {
     if (window.isDestroyed()) return;
@@ -439,7 +436,7 @@ function looksAll(tabs: readonly BrowserTab[], chosen: Look) {
 }
 
 /**
- * Answers the page's browser calls, and gives the agent's page to a run. The tabs are made when
+ * Answers the page's browser calls, and gives each turn the page it works on. The tabs are made when
  * the first page opens, by the person or by a run.
  */
 export function serveBrowser(
@@ -466,18 +463,16 @@ export function serveBrowser(
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
   });
   const { tabs, now } = onShow;
-  // The bar moves the tab on show. The agent drives only its first one, where a move takes the tab
-  // from it before the page moves, as a click in the page does.
+  // The bar moves the tab on show. A turn drives only a first one, where a move takes the tab from
+  // it before the page moves, as a click in the page does. A fill about to start takes it no more.
   const byPerson: ByPerson = async (move, { named, tab = now() } = {}) => {
     if (tab === undefined) return;
     const first = onShow.onFirst(tab);
-    const agents = first && tab === tabs.made();
     const owner = tabOwners.ownerOf(tab.page.id);
     // A page of their own beside the agent's says nothing of the one they gave back.
     if (owner !== undefined && !ownOnShow(states, tab)) options.personUses(owner);
-    // A fill about to start would take this tab too.
-    if (first && !agents && owner !== undefined) options.keptTabMoved(owner);
-    await Promise.all([agents ? options.personMoves(named) : undefined, move()]);
+    const moved = first ? options.personMoves({ tab: tab.page.id, named }) : undefined;
+    await Promise.all([moved, move()]);
   };
   watchUses(options.personUses);
   const forms = serveNavigation(window, workspace, { ...options, ...onShow, states }, byPerson);
@@ -495,9 +490,9 @@ export function serveBrowser(
   looksSmall = serveFloating(window, liveTabs);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return {
-    tab: () => tabs.agents().page,
+    tab: turnsTab({ ...onShow, states }, options.turned),
     pages: () => tabs.all().map((one) => one.page),
-    kept: keptPages({ ...onShow, states }, options.turned),
+    kept: keptPages({ ...onShow, states }),
     ...forms,
     liveTabs,
     find: listTabsOf({ ...options, ...onShow, states, pageOf: (id) => webContents.fromId(id) }),

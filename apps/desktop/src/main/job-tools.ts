@@ -3,6 +3,7 @@
 // ApplyCalm's tools.
 import { agentDrives, personsFromStart, type TabOwner } from "@applycalm/browser-engine/owner";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { tabWithPerson } from "@applycalm/core/resume";
@@ -19,7 +20,7 @@ import { goingTurns } from "./job-going.ts";
 import { turnHelpers } from "./helper-runs.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type FieldReads, fieldsNow } from "./job-pointed.ts";
-import { forgottenAt, type ReaderManager } from "./job-readers.ts";
+import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { OwnSetup } from "./own-setup.ts";
@@ -29,7 +30,7 @@ import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, knownStop } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
 import { type Asides, asides } from "./side-chats.ts";
-import { agentTakes, endedByCrash, type Moved, takesTurn } from "./tab-driver.ts";
+import { agentTakes } from "./tab-driver.ts";
 import { recordedTurn } from "./tab-recorder.ts";
 import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
 import { forcedEnd } from "./forced-end.ts";
@@ -39,7 +40,7 @@ import { oneReach } from "./turn-reach.ts";
 import { helpersAfterLook, turnLooks } from "./turn-looks.ts";
 import { askedTab, turnSteps } from "./turn-steps.ts";
 import { hears, leaveTab, startsUntold, type Untold } from "./untold-turns.ts";
-import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
+import { type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
 const TOOL_TIMEOUT_SEC = 120;
@@ -49,6 +50,8 @@ export interface Driven {
   run: "waiting" | "starting" | "saving" | "continuing" | number;
   readonly turnId: number;
   readonly owner: TabOwner;
+  /** The page the turn works on, where it took one. */
+  readonly page?: WebContents;
   stopped?: "byPerson" | "tookControl";
   pause?: () => Promise<void>;
   /** Set once a form on its application's line is held on the first tab, before the tab is lent. */
@@ -182,22 +185,6 @@ export interface Made {
   took?: true;
 }
 
-export async function takeControl(runs: Runs, move?: Moved): Promise<void> {
-  // Counted though no turn drives the tab yet, so a fill about to start takes no tab after it.
-  if (typeof move !== "object") barMoved(runs);
-  const turns = [...runs.driven].filter(([id, { owner, turnId }]) => {
-    if (typeof move === "object" && (id !== Number(move.application) || turnId !== move.turnId))
-      return false;
-    if (takesTurn(runs, id, owner, move)) return true;
-    // Theirs since a form was held: the turn goes on, and what its agent began in the tab stops.
-    owner.toPerson();
-    if (endedByCrash(runs, id)) keepPersonsTab(runs, id);
-    if (endedByCrash(runs, id)) refresh(runs.options, id);
-    return false;
-  });
-  await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));
-}
-
 /**
  * The person took the tab the turn of `application` drives, by a click or key in it, by the
  * browser bar or by Take control, so the turn ends. A turn that handed the tab over ends by itself.
@@ -251,12 +238,17 @@ export function cancelledFill(runs: Runs, application: number): Driven {
   return driven;
 }
 
-export function watchFill(runs: Runs, application: number, turnId = (nextFill -= 1)): Driven {
-  runs.options.kept?.take(application);
-  const owner = agentDrives(runs.options.tab(), () => {
+/** Watches the page of `turn`, or the one a fill of `application` takes as this is called. */
+export function watchFill(
+  runs: Runs,
+  application: number,
+  turn: { readonly turnId?: number | undefined; readonly page?: WebContents | undefined } = {},
+): Driven {
+  const { turnId = (nextFill -= 1), page = runs.options.tab(application) } = turn;
+  const owner = agentDrives(page, () => {
     void tookControl(runs, application, driven).catch(runs.options.takeFailed);
   });
-  const driven: Driven = { turnId, owner, run: "waiting" };
+  const driven: Driven = { turnId, owner, page, run: "waiting" };
   runs.driven.set(application, driven);
   try {
     runs.options.changed(application);
@@ -273,8 +265,8 @@ export function watchFill(runs: Runs, application: number, turnId = (nextFill -=
  * page its Send it opens is (§4.4).
  */
 export function givePersonTab(runs: Runs, application?: number, tabId?: number): void {
-  const onFirstTab = tabId !== undefined && tabId === runs.options.tab().id;
-  if (application !== undefined && onFirstTab) keepTab(runs, application);
+  if (application !== undefined && tabId !== undefined && !tabOwners.isChild(tabId))
+    keepTab(runs, application, tabId);
   if (application !== undefined && !runs.driven.has(application)) formHeld(runs, application);
   for (const [id, driven] of runs.driven) {
     if (application !== undefined && application !== id) continue;
@@ -291,9 +283,9 @@ function toPersonOf(runs: Runs, application: number, driven: Driven, form?: "hel
   runs.options.changed(application);
 }
 
-/** Keeps the first tab with `application` after its turn, whether lent to it yet or not. */
-function keepTab(runs: Runs, application: number): void {
-  runs.readers.keep(application);
+/** Keeps the first tab `tabId` with `application` after its turn, whether lent to it yet or not. */
+function keepTab(runs: Runs, application: number, tabId: number): void {
+  runs.readers.keep(application, tabId);
   const driven = runs.driven.get(application);
   if (driven !== undefined) driven.heldOnTab = true;
 }
@@ -334,7 +326,10 @@ export function cancelWaiting(runs: Runs, application: number, notify = runs.opt
  * to answer the page. The turn drove no tab until now, so it keeps the id its Stop names.
  */
 function firstHandedOver(runs: Runs, { application, run }: TurnRun, made: Made): void {
-  const driven = (made.owner ??= watchFill(runs, application, made.fiber?.id));
+  const driven = (made.owner ??= watchFill(runs, application, {
+    turnId: made.fiber?.id,
+    page: made.page,
+  }));
   driven.run = run;
   driven.owner.toPerson();
   keepPersonsTab(runs, application);
@@ -362,13 +357,13 @@ async function toolsOf(
     const isPersons = () => made.owner?.owner.isPersons() === true;
     const handed = () => scope.tools === undefined && isPersons();
     const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
-    reader = forgottenAt(scope.ended, await runs.readers.readerFor(application));
-    const ends = { owner, offWeb, crashed, theirs };
-    const browser = browserRun({ ...options, tab: page }, reader, scope, ends);
+    reader = await runs.readers.readerFor(application, page(), scope.ended);
+    const ends = { owner, page: page(), offWeb, crashed, theirs };
+    const browser = browserRun(options, reader, scope, ends);
     return recordedTurn(options, scope, { page: page(), reader, isPersons }, browser);
   };
   const drive = () => {
-    const driven = (made.owner ??= watchFill(runs, application));
+    const driven = (made.owner ??= watchFill(runs, application, { page: made.page }));
     driven.run = run;
     return fillOwner(runs, application, driven, run);
   };

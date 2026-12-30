@@ -18,6 +18,7 @@ import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
 import { guardPlaybookOf, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { Fiber } from "effect";
+import type { WebContents } from "electron";
 import type { AnyScope, JobRunOptions, TurnScope } from "./job-run.ts";
 import type { Runs } from "./job-tools.ts";
 import type { RunAgent } from "./run-agent.ts";
@@ -48,6 +49,8 @@ function personsTab(cause: unknown): typeof PERSONS_TAB {
 
 /** What the tab's tools ask of the turn they work for. */
 export interface TurnOfTab {
+  /** The page of the tab the turn works on, to its end. */
+  readonly page: WebContents;
   /** Who drives the tab, once the turn drives it. */
   readonly owner: () => TabOwner | undefined;
   /**
@@ -175,7 +178,7 @@ export function browserRun(
   const keptOnWeb = <Result extends SnapshotResult | NavigateResult>(result: Result) =>
     "refused" in result && result.refused === "not_public" && !turn.offWeb() ? PERSONS_TAB : result;
   // What a page said to an earlier turn, maybe of another application, is not this one's to hear.
-  forgetBoxes(options.tab());
+  forgetBoxes(turn.page);
   return {
     // A button the guard refuses leaves a first turn its tab, which only its own handoff gives away.
     handsOver: false,
@@ -183,8 +186,8 @@ export function browserRun(
       atWork();
       if (turn.theirs()) return PERSONS_TAB;
       // A page without its process answers no read. The person's Reload brings this turn's own back.
-      if (options.tab().isCrashed()) {
-        const over = !crashStops(options.tab(), application) || turn.crashed();
+      if (turn.page.isCrashed()) {
+        const over = !crashStops(turn.page, application) || turn.crashed();
         return over ? { refused: "no_page" } : PERSONS_TAB;
       }
       const read = await reader.snapshot(stops());
@@ -208,7 +211,7 @@ export function browserRun(
         stops: stops(),
         ...(filling === undefined ? {} : { filling }),
       });
-      const result = await move(options.tab(), reader, link, target).catch(personsTab);
+      const result = await move(turn.page, reader, link, target).catch(personsTab);
       if (result === PERSONS_TAB) return result;
       atWork();
       if (target.kind === "job-link" && "opened" in result) {

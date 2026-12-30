@@ -47,8 +47,8 @@ async function pressesTakeControl(_: WebContents, jobs: JobRuns) {
   void jobs.takeControl(active);
 }
 
-async function movesTheBar(_: WebContents, jobs: JobRuns) {
-  void jobs.takeControl();
+async function movesTheBar({ id: tab }: WebContents, jobs: JobRuns) {
+  void jobs.takeControl({ tab });
 }
 
 const OTHERS: Readonly<Record<string, Other>> = {

@@ -41,21 +41,16 @@ export const currentWhile = (current: Current, still: () => boolean): Current =>
 export const askedBy = ({ still, phone }: Asker, current: Current): Current =>
   Object.assign(() => still() && current(), { unsent: current.unsent, allowed: still, phone });
 
-/** The tab a move from the browser bar was in: the agent's first one, or that of an application. */
-type MovedTab = number | "agents";
+// How many times the person moved the first tab of each application from the browser bar, in each
+// app's runs.
+const moves = new WeakMap<Pick<Runs, "driven">, Map<number, number>>();
 
-// How many times the person moved each first tab from the browser bar, in each app's runs.
-const moves = new WeakMap<Pick<Runs, "driven">, Map<MovedTab, number>>();
+const movesOf = (runs: Pick<Runs, "driven">, application: number): number =>
+  moves.get(runs)?.get(application) ?? 0;
 
-/** The moves of the tabs a fill of `application` may take: its own and the agent's. */
-const movesOf = (runs: Pick<Runs, "driven">, application: number): number => {
-  const of = moves.get(runs);
-  return (of?.get("agents") ?? 0) + (of?.get(application) ?? 0);
-};
-
-export function barMoved(runs: Pick<Runs, "driven">, tab: MovedTab = "agents"): void {
-  const of = moves.get(runs) ?? new Map<MovedTab, number>();
-  moves.set(runs, of.set(tab, (of.get(tab) ?? 0) + 1));
+export function barMoved(runs: Pick<Runs, "driven">, application: number): void {
+  const of = moves.get(runs) ?? new Map<number, number>();
+  moves.set(runs, of.set(application, (of.get(application) ?? 0) + 1));
 }
 
 // How many of those moves came before each request was made.

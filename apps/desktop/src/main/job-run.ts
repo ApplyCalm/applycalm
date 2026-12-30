@@ -69,8 +69,8 @@ import {
   type Runs,
   sharedRuns,
   stopDriving,
-  takeControl,
 } from "./job-tools.ts";
+import { takeControl } from "./take-control.ts";
 import { type Endings, endings } from "./job-remove.ts";
 import type { Resumed } from "./job-resume.ts";
 import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
@@ -103,8 +103,11 @@ export interface JobRunOptions
   readonly harness: HarnessFor<ConfirmedProvider | undefined>;
   /** The agent a turn runs with: the application's pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
-  /** The tab the agent works in, made when a run first needs it. */
-  readonly tab: () => WebContents;
+  /**
+   * Gives a turn of `application` the tabs it works in to its end, made where none is free, and
+   * answers with the page of the first one.
+   */
+  readonly tab: (application: number) => WebContents;
   /** The tabs kept for the applications whose page waits for the person. One tab without it. */
   readonly kept?: KeptPages;
   /** Tells the page that the application's feed changed. */
@@ -278,8 +281,8 @@ export interface JobRuns
   readonly chooseCv: (application: number, cv: number, language: string) => Promise<void>;
   /** The person's Skip on the fit card. */
   readonly skip: (application: number) => Promise<void>;
-  /** A button names its fill. Browser navigation takes the tab from its current driver. */
-  readonly takeControl: (move?: Moved) => Promise<void>;
+  /** A button names its fill. A move from the browser bar takes its tab from the turn there. */
+  readonly takeControl: (move: Moved) => Promise<void>;
   readonly runForHold: (application: number) => { run: number | undefined; working: boolean };
 }
 

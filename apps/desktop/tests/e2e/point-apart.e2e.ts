@@ -50,7 +50,9 @@ void test(
       // Both pages sent their form by themselves, and each waits for the person instead.
       alone: [1, 2],
       ended: { switched: moved(1), hidden: false, back: true, opened: [], other: moved(3) },
-      // The turn reads with the reader the person points with, and the other tab's reader closed.
+      // The turn reads with the reader the person points with, and the agent at work in the other
+      // tab still acts by its own. Once that one's turn is over, nothing acts by it any more.
+      both: { began: true, said: "over", actsBy: [true, true] },
       turn: { began: true, said: "over", actsBy: [true, false] },
       list: "?list",
     });

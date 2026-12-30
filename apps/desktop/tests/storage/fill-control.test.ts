@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication } from "@applycalm/core/applications";
@@ -19,36 +18,26 @@ import {
   runBegan,
   unsentSince,
 } from "../../src/main/fill-control.ts";
-import { heldTabs, pagesKept } from "../../src/main/held-tabs.ts";
+import { heldTabs } from "../../src/main/held-tabs.ts";
 import { stopByPerson } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import {
   type Driven,
   givePersonTab,
+  type Runs,
   sentByPerson,
   sharedRuns,
-  takeControl,
   tookControl,
 } from "../../src/main/job-tools.ts";
+import { takeControl } from "../../src/main/take-control.ts";
+import type { KeptPages } from "../../src/main/kept-tabs.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
+import { owned } from "./made-owner.ts";
 import { ownCodexOnly } from "./targets.ts";
 
 const unexpected = () => assert.fail("Nothing here opens the tab or fails");
-
-/** A tab the agent drives, with no page behind it. */
-function owned(): TabOwner {
-  const taken = new AbortController();
-  return {
-    agentActs: (act) => act(),
-    agentMay: () => undefined,
-    toPerson: () => taken.abort(),
-    isPersons: () => taken.signal.aborted,
-    taken: taken.signal,
-    stop: () => undefined,
-  };
-}
 
 const folder = testFolder("fill-control");
 const workspace = openWorkspace(folder);
@@ -69,15 +58,20 @@ const options = {
 };
 
 /** A fill at work in a tab the agent drives. */
-async function filling() {
+async function filling(kept?: KeptPages) {
   const job = { company: null, roleTitle: null, location: null };
   const sourceUrl = "https://orchard-lane.example/jobs/1";
   const application = await workspace(addApplication({ ...job, sourceUrl, status: "in_progress" }));
   const run = await workspace(startRun(application, "codex"));
-  const runs = sharedRuns(options, readerManager(options.tab, options.changed));
+  const runs = sharedRuns(
+    kept === undefined ? options : { ...options, kept },
+    readerManager(options.changed),
+  );
   const driven: Driven = { turnId: 1, owner: owned(), run };
   runs.driven.set(application, driven);
-  return { application, run, runs, driven };
+  const tab = 9800 + application;
+  tabOwners.bindPrimary(tab, application);
+  return { application, run, runs, driven, tab };
 }
 
 /** Whose tab the app says it was, after a crash that kept no end of the run. */
@@ -144,12 +138,12 @@ void test("a post that never opened is told of as refused, and one the person's 
 });
 
 void test("a Reload as the harness of a crashed page's turn exits only takes the tab", async () => {
-  const { application, run, runs, driven } = await filling();
+  const { application, run, runs, driven, tab } = await filling();
   const fiber = Effect.runFork(Effect.never);
   runs.working.set(application, fiber);
   fillOwner(runs, application, driven, run);
   runs.stoppedBy.set(fiber, "tabCrashed");
-  await takeControl(runs, "reload");
+  await takeControl(runs, { tab, named: "reload" });
   assert.equal(driven.owner.isPersons(), true);
   // Their answer to the turn's question still goes on with the form.
   assert.equal(runs.control.get(application)?.owner, "agent");
@@ -159,14 +153,15 @@ void test("a Reload as the harness of a crashed page's turn exits only takes the
 
 void test("every other move there, and a Reload in a turn at work, keep the tab theirs", async () => {
   for (const press of ["button", "bar", "after a reload", "at work"] as const) {
-    const { application, run, runs, driven } = await filling();
+    const { application, run, runs, driven, tab } = await filling();
     const fiber = Effect.runFork(Effect.never);
     runs.working.set(application, fiber);
     fillOwner(runs, application, driven, run);
     if (press !== "at work") runs.stoppedBy.set(fiber, "tabCrashed");
-    if (press === "after a reload" || press === "at work") await takeControl(runs, "reload");
+    if (press === "after a reload" || press === "at work")
+      await takeControl(runs, { tab, named: "reload" });
     const fill = { application: String(application), turnId: driven.turnId };
-    if (press !== "at work") await takeControl(runs, press === "button" ? fill : undefined);
+    if (press !== "at work") await takeControl(runs, press === "button" ? fill : { tab });
     assert.equal(runs.control.get(application)?.owner, "person", press);
     assert.equal(await afterCrash(application), "person", press);
   }
@@ -264,32 +259,45 @@ void test("a page the person began a form on by hand stays its application's whi
   }
 });
 
+/** Whether a fill of `application` asked for now, and queued, still starts. */
+function askedFill(runs: Runs, application: number) {
+  const scope = { application, link: "https://orchard-lane.example/jobs/1", turn: unexpected };
+  const unsent = unsentSince(runs, application);
+  const queued = asQueued(runs, { ...scope, unsent, fillSite: unexpected });
+  return () => "unsent" in queued && queued.unsent?.();
+}
+
 void test("their move of the tab a fill is about to take, by the browser bar, starts no fill", async () => {
-  const { application, runs } = await filling();
-  const { keptTabMoved } = pagesKept(runs);
-  const link = "https://orchard-lane.example/jobs/1";
-  const asked = () => {
-    const unsent = unsentSince(runs, application);
-    const queued = asQueued(runs, {
-      application,
-      link,
-      turn: unexpected,
-      unsent,
-      fillSite: unexpected,
-    });
-    return () => "unsent" in queued && queued.unsent?.();
-  };
-  // Another application's kept tab is not the one this fill takes.
-  const beside = asked();
-  keptTabMoved(application + 1);
-  assert.equal(beside(), true);
-  // Its own waits beside the agent's.
-  keptTabMoved(application);
-  assert.equal(beside(), false);
-  // The agent's tab may be the one it takes.
-  const next = asked();
-  await takeControl(runs);
-  assert.equal(next(), false);
+  const { application, runs, tab } = await filling();
+  const other = await filling();
+  const starts = askedFill(runs, application);
+  // Another application's tab is not the one this fill takes.
+  await takeControl(runs, { tab: other.tab });
+  assert.equal(starts(), true);
+  await takeControl(runs, { tab });
+  assert.equal(starts(), false);
+});
+
+void test("their move of a tab a turn took and did not open yet reaches that turn", async () => {
+  const taken: { by?: number } = {};
+  const { application, runs, driven } = await filling({
+    room: () => true,
+    waiting: () => 0,
+    holders: () => [],
+    given: () => undefined,
+    turnsTabs: () => [],
+    turnIn: () => taken.by,
+    shown: () => undefined,
+  });
+  const { tab, application: owner } = await filling();
+  const starts = [application, owner].map((id) => askedFill(runs, id));
+  taken.by = application;
+  await takeControl(runs, { tab });
+  assert.deepEqual([driven.owner.isPersons(), driven.stopped], [true, "tookControl"]);
+  assert.deepEqual(
+    starts.map((one) => one()),
+    [false, false],
+  );
 });
 
 void test("a run that begins once the tab is the person's says so", async () => {

@@ -15,7 +15,8 @@ import { type HeldLines, heldLines } from "../../src/main/held-lines.ts";
 import { forgetTab } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { nextTurnsOf } from "../../src/main/job-run.ts";
-import { givePersonTab, type Runs, sharedRuns, takeControl } from "../../src/main/job-tools.ts";
+import { givePersonTab, type Runs, sharedRuns } from "../../src/main/job-tools.ts";
+import { takeControl } from "../../src/main/take-control.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { formRequest, newJob } from "./tab-held-close.ts";
@@ -25,6 +26,8 @@ import { startupOptions } from "./tab-startup.ts";
 const LINK = "https://orchard.example/jobs/1";
 const SITE = "orchard.example";
 const changed = () => undefined;
+// No turn here is over while its case runs.
+const AT_WORK = new AbortController().signal;
 // A harness that fails before its agent has the task, as an unconfirmed provider stops Codex.
 const failing = () => fakeHarness([], { fails: new Error("Codex stopped before the turn") });
 const STOPPED = /Codex stopped before the turn/;
@@ -68,10 +71,7 @@ function turnsOnTab(
 ) {
   // Each application the tab passes from or to, as the page is told so their Send it can wait.
   const told: number[] = [];
-  const readers = readerManager(
-    () => page,
-    (application) => told.push(application),
-  );
+  const readers = readerManager((application) => told.push(application));
   const runs: Runs = sharedRuns(
     {
       ...startupOptions(page, folder, workspace),
@@ -122,8 +122,12 @@ function holdOn(page: WebContents, held: HeldLines, request: number) {
 }
 
 /** Ends a case: the reader of `application` closes, and the tab is no application's. */
-async function leave(readers: ReturnType<typeof readerManager>, application: number) {
-  await (await readers.readerFor(application)).close();
+async function leave(
+  page: WebContents,
+  readers: ReturnType<typeof readerManager>,
+  application: number,
+) {
+  await (await readers.readerFor(application, page, AT_WORK)).close();
   tabOwners.forgetOwner(application);
 }
 
@@ -139,7 +143,7 @@ async function heldWhileLent(page: WebContents, folder: string) {
     harness: failing,
     line: () => other,
   });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   let form: ReturnType<typeof holdOn> | undefined;
   const started = start(other, {
     beforeOpen: () => {
@@ -150,7 +154,7 @@ async function heldWhileLent(page: WebContents, folder: string) {
   await form?.send(other);
   assert.deepEqual(form?.answers, [false]);
   assert.equal(tabOwners.ownerOf(page.id), other);
-  await leave(readers, other);
+  await leave(page, readers, other);
 }
 
 /**
@@ -166,15 +170,17 @@ async function childHeldWhileLent(page: WebContents, folder: string) {
     harness: failing,
     line: (tabId) => (tabId === page.id ? first : other),
   });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   const form = holdOn(page, held, -6);
   const child = { id: "child-form", tab: page.id + 1, site: SITE };
+  tabOwners.inheritChild(page.id, child.tab);
   await assert.rejects(start(other, { opened: () => held.watch.held(child, undefined) }), STOPPED);
   await form.send(first);
   assert.deepEqual(form.answers, [false]);
   assert.equal(tabOwners.ownerOf(page.id), first);
   held.watch.ended(child, "unsent");
-  await leave(readers, first);
+  tabOwners.forget(child.tab);
+  await leave(page, readers, first);
 }
 
 /** The first application leaves work before the other's turn starts, so the tab stays the other's. */
@@ -186,11 +192,11 @@ async function leftBeforeOtherStarts(page: WebContents, folder: string) {
     harness: failing,
     line: () => other,
   });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   forgetTab(readers, first);
   await assert.rejects(start(other), STOPPED);
   assert.equal(tabOwners.ownerOf(page.id), other);
-  await leave(readers, other);
+  await leave(page, readers, other);
 }
 
 /**
@@ -205,16 +211,16 @@ async function takenAsOtherStarts(page: WebContents, folder: string) {
   const harness = (runs: Runs) =>
     fakeHarness([], {
       starts: async () => {
-        taking = takeControl(runs);
+        taking = takeControl(runs, { tab: page.id });
       },
     });
   const { readers, start } = turnsOnTab(page, workspace, folder, { harness, line: () => other });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   await start(other);
   await taking;
   assert.ok(taking);
   assert.equal(tabOwners.ownerOf(page.id), first);
-  await leave(readers, first);
+  await leave(page, readers, first);
 }
 
 /** How many notes on the runs of `application` say Send it let a form go. */
@@ -236,7 +242,7 @@ async function personsAgain(page: WebContents, folder: string) {
     for (const starts of [other, first]) {
       tabOwners[bind](page.id, first);
       const before = tabOwners.turnOf(page.id);
-      await readers.readerFor(starts);
+      await readers.readerFor(starts, page, AT_WORK);
       assert.equal(tabOwners.turnOf(page.id), starts);
       readers.giveBack(starts);
       const now = () => [tabOwners.ownerOf(page.id), tabOwners.turnOf(page.id)];
@@ -245,7 +251,7 @@ async function personsAgain(page: WebContents, folder: string) {
       readers.returns(first);
       assert.deepEqual(now(), [first, before]);
     }
-  await leave(readers, first);
+  await leave(page, readers, first);
 }
 
 /**
@@ -261,9 +267,9 @@ async function pressedAsOtherOpens(page: WebContents, folder: string) {
     harness: failing,
     line: () => first,
   });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   const form = holdOn(page, held, -7);
-  const opening = readers.readerFor(other);
+  const opening = readers.readerFor(other, page, AT_WORK);
   // Told of both applications as the tab is lent, so the first one's card says why Send it waits.
   assert.deepEqual([told, held.waiting(first)], [[first, first, other], form.ids]);
   await form.send(first);
@@ -273,7 +279,7 @@ async function pressedAsOtherOpens(page: WebContents, folder: string) {
   assert.deepEqual([told.slice(3), held.waiting(first)], [[other, first], []]);
   await form.send(first);
   assert.deepEqual([form.answers, await letGoNotes(workspace, first)], [[false], 1]);
-  await leave(readers, first);
+  await leave(page, readers, first);
 }
 
 /**
@@ -289,7 +295,8 @@ async function lentAsNoteWritten(page: WebContents, folder: string) {
   const writes = { count: 0, opening: Promise.resolve() };
   const lendOnSecond = () => {
     writes.count += 1;
-    if (writes.count === 2) writes.opening = readers.readerFor(other).then(() => undefined);
+    if (writes.count === 2)
+      writes.opening = readers.readerFor(other, page, AT_WORK).then(() => undefined);
   };
   const workspace: Workspace = (effect) => {
     lendOnSecond();
@@ -299,7 +306,7 @@ async function lentAsNoteWritten(page: WebContents, folder: string) {
     harness: failing,
     line: () => first,
   });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   const form = holdOn(page, held, -8);
   await form.send(first);
   await writes.opening;
@@ -307,7 +314,7 @@ async function lentAsNoteWritten(page: WebContents, folder: string) {
   readers.giveBack(other);
   await form.send(first);
   assert.deepEqual([form.answers, await letGoNotes(saved, first)], [[false], 1]);
-  await leave(readers, first);
+  await leave(page, readers, first);
 }
 
 /**
@@ -325,10 +332,10 @@ async function sentBeforeOtherFails(page: WebContents, folder: string) {
     harness: failing,
     line: () => lines.of,
   });
-  await readers.readerFor(other);
+  await readers.readerFor(other, page, AT_WORK);
   const sent = holdOn(page, held, -9);
   await sent.send(other);
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   assert.deepEqual(held.waiting(other), []);
   lines.of = first;
   const form = holdOn(page, held, -10);
@@ -338,7 +345,7 @@ async function sentBeforeOtherFails(page: WebContents, folder: string) {
     [sent.answers, form.answers, tabOwners.ownerOf(page.id)],
     [[false], [false], first],
   );
-  await leave(readers, first);
+  await leave(page, readers, first);
 }
 
 /**
@@ -358,14 +365,14 @@ async function sentDuringOther(page: WebContents, folder: string) {
       }),
     line: () => other,
   });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   await start(other, {
     beforeOpen: () => {
       sending.form = holdOn(page, held, -11);
     },
   });
   assert.deepEqual([sending.form?.answers, tabOwners.ownerOf(page.id)], [[false], other]);
-  await leave(readers, other);
+  await leave(page, readers, other);
 }
 
 /**
@@ -387,11 +394,11 @@ async function sentAsLinkFails(page: WebContents, folder: string) {
       }),
     line: () => other,
   });
-  await readers.readerFor(first);
+  await readers.readerFor(first, page, AT_WORK);
   const opened = () => {
     sending.form = holdOn(page, held, -12);
   };
   await assert.rejects(start(other, { drives: false, opened }), STOPPED);
   assert.deepEqual([sending.form?.answers, tabOwners.ownerOf(page.id)], [[false], other]);
-  await leave(readers, other);
+  await leave(page, readers, other);
 }

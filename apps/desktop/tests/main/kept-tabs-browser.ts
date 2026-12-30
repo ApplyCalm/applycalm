@@ -7,6 +7,8 @@ const pageOf = (id: number) => ({ id, isDestroyed: () => false });
 /** Tabs whose pages count up from `first`, where the applications in `waiting` keep theirs. */
 export function browser(first: number) {
   const waiting = new Set<number>();
+  /** The applications whose turn is under way. */
+  const working = new Set<number>();
   const popups = new Map<number, number[]>();
   /** The application whose page each tab shows. */
   const shows = new Map<number, number>();
@@ -33,19 +35,19 @@ export function browser(first: number) {
       undoing: ({ page }) => undoing.has(page.id),
       given: ({ page }, application) => void given.push([page.id, application]),
     },
-    (application) => waiting.has(application),
+    { holds: (id) => waiting.has(id), works: (id) => working.has(id) },
     ({ id }) => (popups.get(id) ?? []).map(pageOf),
     ({ id }) => shows.get(id),
   );
   /** A turn of `application` starts and binds its page, as its reader does. */
   const turn = (application: number) => {
-    tabs.take(application);
-    const { id } = tabs.agents().page;
+    const { id } = tabs.take(application).page;
     tabOwners.bindPrimary(id, application);
     return id;
   };
   const end = () => {
     for (const { page } of tabs.all()) tabOwners.forget(page.id);
   };
-  return { tabs, waiting, popups, looked, undoing, given, shows, profiles, closed, turn, end };
+  const sets = { tabs, waiting, working, popups, looked, undoing, given, shows, profiles, closed };
+  return { ...sets, turn, end };
 }
