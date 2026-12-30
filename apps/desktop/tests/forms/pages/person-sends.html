@@ -86,7 +86,8 @@
       for (const form of document.forms) form.hidden = form.id !== kind;
       const said = document.getElementById("said");
       const post = (path) => fetch(path, { method: "POST" });
-      if (action !== undefined && kind === "loads") document.forms.loads.action = action;
+      if (action !== undefined && ["loads", "typed-tab"].includes(kind))
+        document.forms.loads.action = action;
 
       // A form that carries its fields in its address, in a shadow root or to a tab of its own.
       const { finds } = document.forms;

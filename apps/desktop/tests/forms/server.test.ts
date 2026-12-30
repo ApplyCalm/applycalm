@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { connect } from "node:net";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { startFormServer } from "./server.ts";
 
 const server = await startFormServer();
@@ -113,4 +116,47 @@ void test("a closed posting answers 410, by its path and query, and every other 
   assert.equal((await fetch(posting)).status, 410);
   assert.equal((await fetch(`${server.pageUrl("employer")}?posting=open`)).status, 200);
   assert.equal((await fetch(server.pageUrl("employer"))).status, 200);
+});
+
+void test("each server leaves its own first form at /sent/second with no answer", async () => {
+  for (const name of ["one server", "another"]) {
+    const own = await startFormServer();
+    const send = async () => {
+      const form = new URL("/sent/second", own.pageUrl("greenhouse"));
+      return (await fetch(form, { method: "POST" })).status;
+    };
+    let ended = "still waits";
+    const first = send().then(
+      (status) => void (ended = String(status)),
+      () => void (ended = "no answer"),
+    );
+    try {
+      while (own.requests.length === 0) {
+        assert.equal(ended, "still waits", name);
+        await setImmediate();
+      }
+      assert.equal(own.requests.length, 1, name);
+      assert.equal(await send(), 200, name);
+      assert.equal(ended, "still waits", name);
+    } finally {
+      await own.close();
+    }
+    await first;
+    assert.equal(ended, "no answer", name);
+  }
+});
+
+void test("a held download whose reader went away ends as it is let go", async () => {
+  const own = await startFormServer();
+  try {
+    const { port } = new URL(own.pageUrl("greenhouse"));
+    const reader = connect(Number(port), "127.0.0.1");
+    reader.write("GET /held.bin HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    await own.heldAsked;
+    reader.end();
+    await once(reader, "close");
+    assert.equal(await own.letHeldGo(), false);
+  } finally {
+    await own.close();
+  }
 });

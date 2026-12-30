@@ -410,28 +410,28 @@ void test("a button that a frame's script presses, as the person adds a note, as
   }),
 );
 
-for (const [name, form, act, end] of [
-  // Its button says only that the form goes on, so the person confirms what the page says.
-  [
-    "a Continue button sends, after the person read on",
-    "continues=/sent/json",
-    click("Continue"),
-    ASKED,
-  ],
-  ["opens a new tab", "typed-tab=/sent/thanks", type("Full name", "Rana Example"), APPLIED],
+// Its button says only that the form goes on, so the person confirms what the page says.
+const CONTINUES = "a Continue button sends, after the person read on";
+for (const [name, kind, to, act, end] of [
+  [CONTINUES, "continues", "/sent/json", click("Continue"), ASKED],
+  ["opens a new tab", "typed-tab", "/sent/thanks", type("Full name", "Rana Example"), APPLIED],
 ] as const)
   void test(`Send it on a held form that ${name} is ${end.status}`, LIMIT, async () => {
-    const held = `${PAGE}#${form}`;
+    const held = `${PAGE}#${kind}=${to}`;
     const fill = { calls: [read, act, handoff("ready_to_submit", DONE)] };
-    const app = await appWith(`sends-${form.split("=")[0]}`, "en", turnsIn("en", held, [fill]));
+    const app = await appWith(`sends-${kind}`, "en", turnsIn("en", held, [fill]));
     try {
       const { page } = app;
       await toFill(page, say, held, "handoff");
       const sendIt = page.getByRole("button", { name: say("feed.sendIt") });
       await shown(sendIt, { timeout: STEP_MS });
       if (end === ASKED) await tabPage(app, held).keyboard.press("PageDown");
+      const before = forms.requests.length;
       await sendIt.click();
       assert.deepEqual(await ending(page), end);
+      const sent = forms.requests.slice(before).filter(({ method }) => method === "POST");
+      const paths = sent.map(({ path }) => path);
+      assert.deepEqual(paths, [to]);
     } finally {
       await app.close();
     }

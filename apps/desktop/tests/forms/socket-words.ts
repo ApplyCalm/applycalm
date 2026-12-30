@@ -35,12 +35,19 @@ export function socketWords(server: Server): readonly string[] {
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
     );
-    socket.once("data", (frame: Buffer) => {
+    let frame = Buffer.alloc(0);
+    const hear = (part: Buffer) => {
+      frame = Buffer.concat([frame, part]);
+      // A message may come in parts: two bytes with its length, the mask's four, and the words.
+      const [, length = 0] = frame;
+      if (frame.length < 6 + (length & 127)) return;
+      socket.off("data", hear);
       said.push(wordsOf(frame));
       // Told, so that a page can wait until its words came.
       const answer = Buffer.from("heard");
       socket.write(Buffer.from([0x81, answer.length, ...answer]));
-    });
+    };
+    socket.on("data", hear);
   });
   // A server that closes counts no socket among its connections.
   const close = server.close.bind(server);

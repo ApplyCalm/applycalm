@@ -59,6 +59,7 @@ const LEFT_BESIDE = {
 const AGAIN = { left: HELD, old: { still: HELD, moving: LEFT } };
 
 const TYPED = {
+  outside: 0,
   name: GOES,
   last: HELD,
   more: HELD,

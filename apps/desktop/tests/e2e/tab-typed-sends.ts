@@ -173,7 +173,12 @@ async function leftAsChanged(tab: Tab) {
 
 /** Types a name in the form of `kind` and ticks its box, which leaves the name first. */
 async function leftIn(tab: Tab, kind: string) {
-  const typed = await types(tab, `${kind} tray name`, "Mira Haddad");
+  // Black sends all its form holds in letters no one can read, which bytes alone can become.
+  const typed = await types(
+    tab,
+    `${kind} tray name`,
+    kind === "Black" ? "ميرا حداد" : "Mira Haddad",
+  );
   // A name the page did not take leaves no field, and the tick alone would look the same.
   if (!("acted" in typed.answer)) return typed;
   return ticks(tab, `${kind} tray agreed`);
@@ -237,13 +242,26 @@ async function leftAsRead(tab: Tab) {
   return { answer, left: await ticks(tab, "Read tray agreed") };
 }
 
+// Presses a key and ticks a box outside every form, and counts what the page failed to hear.
+const OUTSIDE = `(() => {
+  let failed = 0;
+  const fails = () => { failed += 1; };
+  addEventListener("error", fails);
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+  document.querySelector("[name=fresh]").dispatchEvent(new Event("change", { bubbles: true }));
+  removeEventListener("error", fails);
+  return failed;
+})()`;
+
 async function typedIn(tab: Tab) {
+  const outside = await inPage(tab.page, OUTSIDE);
   // No other form of the page has all it requires yet, so the first save is seen as one.
-  const saves = await types(tab, "Baker's name", "Omar Farouk");
+  const saves = await types(tab, "Baker's name", "عمر فاروق");
   const savesLast = await types(tab, "Baker's town", "Orchard Lane");
   const name = await types(tab, "Full name", "Mira Haddad");
   await takeOn(tab, "Shift", (ref) => ({ kind: "select", ref, option: "Dawn shift" }));
   return {
+    outside,
     saves,
     savesLast,
     name,

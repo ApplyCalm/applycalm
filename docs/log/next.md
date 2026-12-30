@@ -1174,3 +1174,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1325. One button that updates ApplyCalm and all the AI tools at once, as T3 Code's update pill does. Each has a button of its own today.
 1326. Settings' About lacks T3 Code's “Copy version” and its Legal part, a privacy policy and the licences of the packages (`docs/t3/settings-providers.md` §18).
 1327. An AppImage update that fails after electron-updater deleted the old file leaves no app to start again. The person then downloads it from the release's page. T3 Code has the same gap.
+
+Numbers 1328 and 1329 are reserved for the change that keeps ApplyCalm running when its window closes.
+
+1330. In `downloads.e2e.ts`, check that Electron received and cancelled the held download after its tab closed. If the reader disconnects during release, `letHeldGo` can return `true` even when the reader received no bytes.

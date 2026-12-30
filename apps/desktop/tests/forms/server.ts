@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { join } from "node:path";
 import { type PageName, PAGES } from "./page-names.ts";
 import { STEPS_WORKER, WHO_ASKS_WORKER } from "./page-workers.ts";
-import { answerSent } from "./sent-answers.ts";
+import { sentAnswers } from "./sent-answers.ts";
 import { socketWords } from "./socket-words.ts";
 import { type TypedWords, typedWords } from "./typed-words.ts";
 import { type WorldPage, worldAnswers } from "./world.ts";
@@ -38,8 +38,8 @@ export interface FormServer {
   readonly closePosting: (address: string) => void;
   /** Gives when a page asked for /held.bin, whose answer waits for `letHeldGo`. */
   readonly heldAsked: Promise<void>;
-  /** Starts the held /held.bin as a file it never ends, and gives when its connection closed. */
-  readonly letHeldGo: () => Promise<void>;
+  /** A reader can leave during the write, so true only means the server started the response. */
+  readonly letHeldGo: () => Promise<boolean>;
   readonly close: () => Promise<void>;
 }
 
@@ -214,21 +214,25 @@ function sendLarge(response: ServerResponse): void {
 
 /** A download whose answer waits for the test, which then starts a file it never ends. */
 function heldDownload() {
-  const asked = Promise.withResolvers<ServerResponse>();
+  const asked = Promise.withResolvers<{ answer: ServerResponse; closed: Promise<void> }>();
   return {
     /** Holds `response` when `path` is /held.bin, and gives whether it is. */
     answers: (path: string, response: ServerResponse): boolean => {
-      if (path === "/held.bin") asked.resolve(response);
-      return path === "/held.bin";
+      if (path !== "/held.bin") return false;
+      // Its reader may go away before the test lets it go.
+      const closed = new Promise<void>((resolve) => response.once("close", () => resolve()));
+      asked.resolve({ answer: response, closed });
+      return true;
     },
     heldAsked: asked.promise.then(() => undefined),
-    letHeldGo: async () => {
-      const answer = await asked.promise;
-      const closed = new Promise<void>((resolve) => answer.once("close", () => resolve()));
+    letHeldGo: async (): Promise<boolean> => {
+      const { answer, closed } = await asked.promise;
+      if (answer.destroyed) return false;
       const attachment = { "content-disposition": 'attachment; filename="held.bin"' };
       answer.writeHead(200, { "content-type": "application/octet-stream", ...attachment });
       answer.write(Buffer.alloc(1000));
       await closed;
+      return true;
     },
   };
 }
@@ -328,7 +332,7 @@ export async function startFormServer(): Promise<FormServer> {
   const parsed: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
   const gone = await movesThenGone();
-  const held = heldDownload();
+  const [held, answerSent] = [heldDownload(), sentAnswers()];
   // Each place gets its address once the servers listen, before any page is asked for.
   const places = { ...sitesAt(0), nowhere: "", advert: "", gone: gone.address };
   const server = createServer((request, response) => {
