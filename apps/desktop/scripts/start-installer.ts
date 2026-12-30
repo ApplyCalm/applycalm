@@ -44,6 +44,7 @@ export function packagesFor({ platform, arch }: Computer, names: readonly string
 
 function copyFromDiskImage(file: string, folder: string): void {
   const mounted = join(folder, "mounted");
+  mkdirSync(mounted);
   run("/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mounted, file);
   try {
     run("/usr/bin/ditto", join(mounted, "ApplyCalm.app"), join(folder, "ApplyCalm.app"));
@@ -128,7 +129,6 @@ function variablesOf(home: string): NodeJS.ProcessEnv {
 async function check(folder: string): Promise<void> {
   for (const name of packagesFor(process, readdirSync(folder))) {
     const unpacked = mkdtempSync(join(tmpdir(), "applycalm-start-"));
-    mkdirSync(join(unpacked, "mounted"));
     try {
       const program = install(resolve(folder, name), unpacked);
       const screen = await startOnce(program, variablesOf(join(unpacked, "home")));

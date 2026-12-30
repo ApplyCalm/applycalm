@@ -4,23 +4,26 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import {
   canReuseTestApp,
   collectWorkspaceDeps,
   inputsHash,
-  inputsUnchanged,
+  putInPlace,
   readCachedDeps,
   rendererBaseInputs,
+  rendererSources,
+  rendererStamp,
   reuseCachedDir,
   stampOf,
+  stateOf,
   syncTestApp,
 } from "../../scripts/build-cache.ts";
 
@@ -59,8 +62,30 @@ void test("workspace export maps invalidate a warm renderer build", () => {
 void test("stampOf changes when packaging config such as fuses or Info.plist changes", () => {
   const base = { electronVersion: "45.4.1", fuses: { runAsNode: false }, lsui: true };
   const changed = { electronVersion: "45.4.1", fuses: { runAsNode: true }, lsui: true };
-  assert.notEqual(stampOf(base), stampOf(changed));
-  assert.equal(stampOf(base), stampOf({ ...base }));
+  assert.notEqual(stampOf(base, []), stampOf(changed, []));
+  assert.equal(stampOf(base, []), stampOf({ ...base }, []));
+});
+
+void test("a new text in a notice or in the command's script packs the test app anew", () => {
+  withTempDir((dir) => {
+    const legal = join(dir, "legal");
+    mkdirSync(legal);
+    writeFileSync(join(legal, "NOTICES.txt"), "one");
+    const before = stampOf({}, [legal]);
+    assert.equal(stampOf({}, [legal]), before);
+    writeFileSync(join(legal, "NOTICES.txt"), "two");
+    assert.notEqual(stampOf({}, [legal]), before);
+  });
+});
+
+void test("an app whose newer copy went before it could take its place stays", () => {
+  withTempDir((dir) => {
+    const app = join(dir, "app");
+    mkdirSync(app);
+    writeFileSync(join(app, "main.js"), "old");
+    assert.throws(() => putInPlace(join(dir, "gone"), app), { code: "ENOENT" });
+    assert.equal(readFileSync(join(app, "main.js"), "utf8"), "old");
+  });
 });
 
 void test("syncTestApp atomically swaps resources/app and invalidates stamp if copy fails", () => {
@@ -134,6 +159,9 @@ void test("collectWorkspaceDeps extracts sorted workspace file paths outside nod
       ],
     };
     assert.deepEqual(collectWorkspaceDeps(output, dir), [kept]);
+    // The page holds a file that went since, so its cache has to know of it.
+    rmSync(kept);
+    assert.deepEqual(collectWorkspaceDeps(output, dir), [kept]);
   });
 });
 
@@ -175,24 +203,73 @@ void test("rendererBaseInputs includes repo assets so SVG edits invalidate the r
   });
 });
 
-void test("inputsUnchanged returns false if a base input or discovered dependency changes during the build", () => {
+void test("a page has a stamp only when nothing it was built from changed since the build began", () => {
   withTempDir((dir) => {
-    const src = join(dir, "src");
-    const dep = join(dir, "dep.ts");
-    mkdirSync(src, { recursive: true });
-    const appFile = join(src, "App.tsx");
+    const [src, packages] = [join(dir, "src"), join(dir, "packages")];
+    for (const folder of [src, packages]) mkdirSync(folder);
+    const [appFile, dep] = [join(src, "App.tsx"), join(packages, "dep.ts")];
     writeFileSync(appFile, "export const v = 1;");
     writeFileSync(dep, "export const d = 1;");
-    const before = inputsHash([src]);
-    const startedMs = statSync(dep).mtimeMs;
-    assert.equal(inputsUnchanged(before, [src], [dep], startedMs + 1), true);
-    assert.equal(inputsUnchanged(before, [src], [dep], startedMs), true);
+    const sources = [src, packages];
+    const before = stateOf(sources);
+    const stamp = (deps: readonly string[] = [dep]) =>
+      rendererStamp({ sources, before }, [src], deps);
+    assert.equal(stamp(), inputsHash([src, dep]));
 
-    writeFileSync(appFile, "export const v = 2;");
-    assert.equal(inputsUnchanged(before, [src], [dep], startedMs), false);
+    // A file nobody compared may have changed as the page was built.
+    const elsewhere = join(dir, "packages-more.ts");
+    writeFileSync(elsewhere, "");
+    assert.equal(stamp([dep, elsewhere]), undefined);
 
+    writeFileSync(dep, "export const d = 2;");
+    assert.equal(stamp(), undefined);
+    // The page may hold the text that stood there in between.
+    writeFileSync(dep, "export const d = 1;");
+    assert.equal(stamp(), undefined);
+    rmSync(dep);
+    assert.equal(stamp(), undefined);
+  });
+});
+
+void test("an older file moved over one the page was built from leaves the page no stamp", () => {
+  withTempDir((dir) => {
+    const [dep, older] = [join(dir, "dep.ts"), join(dir, "..", `${basename(dir)}-older.ts`)];
+    writeFileSync(older, "export const d = 2;");
+    writeFileSync(dep, "export const d = 1;");
+    const build = { sources: [dir], before: stateOf([dir]) };
+    renameSync(older, dep);
+    assert.equal(rendererStamp(build, [], [dep]), undefined);
+  });
+});
+
+void test("every package the page takes a file from is compared, and only its own files make the stamp", () => {
+  withTempDir((repo) => {
+    const desktop = join(repo, "apps", "desktop");
+    const [base, sources] = [rendererBaseInputs(desktop, repo), rendererSources(desktop, repo)];
+    for (const name of ["browser-engine", "core", "harness-bridge"]) {
+      const file = join(repo, "packages", name, "src", "a.ts");
+      mkdirSync(dirname(file), { recursive: true });
+      const [baseHash, before] = [inputsHash(base), inputsHash(sources)];
+      writeFileSync(file, "");
+      assert.equal(inputsHash(base), baseHash);
+      assert.notEqual(inputsHash(sources), before);
+    }
+  });
+});
+
+void test("a save as the stamp is made never gives an older page the stamp of the newer code", () => {
+  withTempDir((dir) => {
+    const [appFile, dep] = [join(dir, "App.tsx"), join(dir, "dep.ts")];
     writeFileSync(appFile, "export const v = 1;");
-    assert.equal(inputsUnchanged(before, [src], [dep], startedMs - 1), false);
-    assert.equal(inputsUnchanged(before, [src], [join(dir, "missing.ts")], startedMs), false);
+    writeFileSync(dep, "export const d = 1;");
+    const build = { sources: [dir], before: stateOf([dir]) };
+    // The person saves the page's code as the build looks at what else the page holds.
+    const deps = Object.defineProperty([dep], 0, {
+      get: () => {
+        writeFileSync(appFile, "export const v = 2;");
+        return dep;
+      },
+    });
+    assert.notEqual(rendererStamp(build, [appFile], deps), inputsHash([appFile, dep]));
   });
 });

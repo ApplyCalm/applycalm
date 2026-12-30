@@ -80,6 +80,6 @@ app.on("web-contents-created", (_event, page) => {
   });
 });
 
-await import(join(import.meta.dirname, "../../dist/app/main.js"));
+await import(join(import.meta.dirname, "../../dist/app-test/main.js"));
 if (app.isReady()) throw new Error("The app was ready before the link came");
 for (const word of process.argv) if (word.startsWith(AT_START)) hand(word.slice(AT_START.length));

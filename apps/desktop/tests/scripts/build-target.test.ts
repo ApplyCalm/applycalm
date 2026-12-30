@@ -30,6 +30,24 @@ void test("Mac test builds and regular builds have separate folders", () => {
   assert.equal(regular.installer, undefined);
   assert.equal(tests.output, "pack-test");
   assert.equal(tests.forTests, true);
+  // Each build empties its stage as it starts, so two at once would pack a mix of both.
+  const stages = [
+    regular,
+    tests,
+    ...["--mac", "--win", "--linux"].map((name) => buildTarget([name])),
+  ];
+  assert.equal(new Set(stages.map(({ stage }) => stage)).size, 5);
+});
+
+void test("the tests that start the main process themselves take it from the test build", () => {
+  const folder = join(import.meta.dirname, "..", "e2e");
+  const named = readdirSync(folder)
+    .filter((name) => name.endsWith(".ts"))
+    .flatMap((name) => [
+      ...readFileSync(join(folder, name), "utf8").matchAll(/dist\/(app[^/"]*)\/main\.js/g),
+    ])
+    .map(([, stage]) => stage);
+  assert.deepEqual([...new Set(named)], [buildTarget(["--test"]).stage]);
 });
 
 void test("an installer never holds the test code, and a build makes one system's installers", () => {

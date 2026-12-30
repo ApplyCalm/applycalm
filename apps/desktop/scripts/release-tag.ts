@@ -21,29 +21,42 @@ export function checkTag(tag: string, manifest: string): void {
 export const outsideHook = (): Record<string, string | undefined> =>
   Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
 
-const gitIn = (repository: string, ...args: string[]) =>
-  spawnSync("git", args, { cwd: repository, env: outsideHook(), encoding: "utf8" });
+/** Runs Git with its words in English. A status outside `answers` is its own failure, and thrown. */
+function ranGit(repository: string, args: readonly string[], answers: readonly number[]) {
+  const env = { ...outsideHook(), LC_ALL: "C" };
+  const run = spawnSync("git", args, { cwd: repository, env, encoding: "utf8" });
+  if (run.error !== undefined) throw run.error;
+  if (run.status === null || !answers.includes(run.status))
+    throw new Error(
+      `git ${args.join(" ")} ended with ${String(run.status ?? run.signal)}: ${run.stderr}`,
+    );
+  return run;
+}
+
+/** What Git prints. */
+const gitSays = (repository: string, ...args: string[]): string =>
+  ranGit(repository, args, [0]).stdout.trimEnd();
+
+/** Whether Git says yes, for the commands that say no with 1. */
+const gitHolds = (repository: string, ...args: string[]): boolean =>
+  ranGit(repository, args, [0, 1]).status === 0;
 
 /** `commit` must be on main, where every change passed the checks and the owner's rules. */
 export function checkOnMain(commit: string, repository: string): void {
-  const args = ["merge-base", "--is-ancestor", commit, "origin/main"];
-  const { status, stderr } = gitIn(repository, ...args);
-  if (status === 0) return;
-  if (status === 1) throw new Error(`The tag's commit ${commit} is not on main.`);
-  throw new Error(`Git could not compare ${commit} with origin/main: ${stderr}`);
+  if (!gitHolds(repository, "merge-base", "--is-ancestor", commit, "origin/main"))
+    throw new Error(`The tag's commit ${commit} is not on main.`);
 }
 
 /** The checkout must be the commit `tag` names, with no file changed or added since. */
 export function checkCheckout(tag: string, repository: string): void {
-  const tagged = gitIn(repository, "rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`);
-  if (tagged.status !== 0) throw new Error(`Git knows no tag ${tag}.`);
-  const head = gitIn(repository, "rev-parse", "HEAD");
-  if (head.status !== 0 || head.stdout !== tagged.stdout)
+  const tagged = `refs/tags/${tag}^{commit}`;
+  if (!gitHolds(repository, "rev-parse", "--verify", "--quiet", tagged))
+    throw new Error(`Git knows no tag ${tag}.`);
+  if (gitSays(repository, "rev-parse", "HEAD") !== gitSays(repository, "rev-parse", tagged))
     throw new Error(`The checkout is not the commit of ${tag}.`);
-  const changed = gitIn(repository, "status", "--porcelain", "--untracked-files=all");
-  if (changed.status !== 0) throw new Error(`Git could not read the checkout: ${changed.stderr}`);
-  if (changed.stdout !== "")
-    throw new Error(`A release holds the files of its tag alone. Changed:\n${changed.stdout}`);
+  const changed = gitSays(repository, "status", "--porcelain", "--untracked-files=all");
+  if (changed !== "")
+    throw new Error(`A release holds the files of its tag alone. Changed:\n${changed}`);
 }
 
 /** The code that starts each AI tool, takes its own tools away and gives it ApplyCalm's. */
@@ -53,9 +66,12 @@ const LOCKDOWN = "packages/harness-bridge/src";
 function checkUnchanged(probed: string, repository: string): void {
   if (!/^[0-9a-f]{7,40}$/.test(probed))
     throw new Error(`A lockdown probe names no commit: "${probed}".`);
-  if (gitIn(repository, "merge-base", "--is-ancestor", probed, "HEAD").status !== 0)
+  if (
+    !gitHolds(repository, "rev-parse", "--verify", "--quiet", `${probed}^{commit}`) ||
+    !gitHolds(repository, "merge-base", "--is-ancestor", probed, "HEAD")
+  )
     throw new Error(`The probed commit ${probed} is not part of this release.`);
-  if (gitIn(repository, "diff", "--quiet", probed, "HEAD", "--", LOCKDOWN).status !== 0)
+  if (!gitHolds(repository, "diff", "--quiet", probed, "HEAD", "--", LOCKDOWN))
     throw new Error(`${LOCKDOWN} changed since the lockdown probe of ${probed}. Run it again.`);
 }
 
