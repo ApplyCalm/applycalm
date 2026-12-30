@@ -2,7 +2,8 @@
 // process starts nothing when Settings names another by then (PROGRESS, Next 361).
 import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/provider";
 import { Schema } from "effect";
-import { type Agent, SentLinkSchema } from "./job.ts";
+import type { Agent } from "./job.ts";
+import { SentJobsSchema } from "./sent-job.ts";
 import { SetupIdSchema } from "./providers.ts";
 import { type SavedSearch, SearchIdSchema } from "./searches.ts";
 import {
@@ -39,7 +40,7 @@ const ToNamedSchema = Schema.Union([ToFallbackSchema, ToPickedSchema]);
 export type ToNamed = typeof ToNamedSchema.Type;
 
 export const StartJobSchema = Schema.Struct({
-  sent: SentLinkSchema,
+  sent: SentJobsSchema,
   to: Schema.Union([ShownAgentSchema, ToFallbackSchema, ToPickedSchema]),
   /** The job search the new application starts in, or null for none. */
   search: Schema.NullOr(SearchIdSchema),

@@ -33,6 +33,7 @@ const CODEX_FULL: Partial<StandIns> = {
     ),
 };
 
+const startsNone = () => assert.fail("no application starts");
 const instead = { ...OWN, accountName: null };
 
 void test("a new application goes to the fallback agent the page named whole, and to no other", () =>
@@ -45,7 +46,11 @@ void test("a new application goes to the fallback agent the page named whole, an
     const job = { sent: "https://orchard-lane.example/jobs/1", search: null };
     const limit = { heard: heardOf("codex") };
     const start = async (settings: Settings, to: Agent, search: string | null = null) => {
-      const services = { ...servicesOf(workspace, settings, limit), runs: { send } };
+      const services = {
+        ...servicesOf(workspace, settings, limit),
+        runs: { send, start: startsNone },
+        actionFailed: assert.ifError,
+      };
       return (await startShown(services, { ...job, search, to: { fallback: to, instead } })).kind;
     };
     assert.equal(await start({ ...CODEX, fallback: GROK }, CLAUDE), "agentChanged");
@@ -60,7 +65,11 @@ void test("a new application goes to the fallback agent the page named whole, an
     assert.equal(await start({ ...WITH_CLAUDE, codexModel: "gpt-made-up" }, CLAUDE), "started");
     assert.deepEqual(sent, [choiceOfShown(CLAUDE)]);
     // The limit is read anew: Codex goes on by now, whatever the page still says.
-    const services = { ...servicesOf(workspace, WITH_CLAUDE), runs: { send } };
+    const services = {
+      ...servicesOf(workspace, WITH_CLAUDE),
+      runs: { send, start: startsNone },
+      actionFailed: assert.ifError,
+    };
     const to = { fallback: CLAUDE, instead };
     assert.deepEqual(await startShown(services, { ...job, to }), { kind: "agentChanged" });
     assert.equal(sent.length, 1);
@@ -130,8 +139,9 @@ void test("nothing stands in for a search whose account was removed as the perso
     assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfShown(CLAUDE));
     const removed = { ...WITH_CLAUDE, codexAccounts: [] };
     await assert.rejects(chosen(removed), /has changed/);
-    const runs = { send: () => assert.fail("no application starts") };
-    const services = { ...servicesOf(workspace, removed, CODEX_FULL), runs };
+    const runs = { send: startsNone, start: startsNone };
+    const shows = servicesOf(workspace, removed, CODEX_FULL);
+    const services = { ...shows, runs, actionFailed: assert.ifError };
     const sent = "https://orchard-lane.example/jobs/1";
     assert.deepEqual(await startShown(services, { ...shown, sent }), { kind: "agentChanged" });
   }));
@@ -147,7 +157,11 @@ void test("the agent picked on a new application's page starts it, in place of i
     await workspace(changeSearchAgent(Number(search), {}, () => choiceOfShown(GROK)));
     const work: Agent = { ...OWN, account: WORK.id };
     const start = async (settings: Settings, picked: Agent) => {
-      const services = { ...servicesOf(workspace, settings), runs: { send } };
+      const services = {
+        ...servicesOf(workspace, settings),
+        runs: { send, start: startsNone },
+        actionFailed: assert.ifError,
+      };
       const job = { sent: "https://orchard-lane.example/jobs/1", search, to: { picked } };
       return (await startShown(services, job)).kind;
     };

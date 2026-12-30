@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { type ReactNode, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
-import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
+import { mostSent, sentJob, startable } from "../../shared/sent-job.ts";
 import { SearchCrumb } from "../applications/SearchCrumb.tsx";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
@@ -22,7 +22,9 @@ import type { SettingsState } from "../use-settings.ts";
 import { OutsideJobCard } from "./OutsideJobCard.tsx";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
-import { DraftOwnerContext, useKept } from "./kept.ts";
+import { boxes } from "./box-draft.ts";
+import { DraftOwnerContext, useDraftKey, useKept } from "./kept.ts";
+import { LinksFound } from "./LinksFound.tsx";
 import { ASKED, menuAsked } from "./menu-ask.ts";
 import { pickSent, usePickedHere } from "./picked-here.ts";
 import { SearchAgentLine } from "./SearchAgentLine.tsx";
@@ -234,12 +236,44 @@ function useSendTo(place: NewPlace, state: SettingsState, { agent, to, again }: 
   return async (text: string) => {
     const dropPick = pickSent(place.search);
     const refused = await starter.current?.send(text, to ?? shownAgentOf(startsWithAgent(agent)));
-    if (refused === undefined) return undefined;
+    // What did not start of a list goes to the same agent once it is sent again.
+    if (refused?.reason !== "agentChanged") return refused;
     dropPick();
     await state.saveWith(async () => (await window.applycalm.getSettings()).settings);
     again();
     return refused;
   };
+}
+
+interface NewBoxProps extends NewPlace {
+  readonly of: NewAgent;
+  readonly state: SettingsState;
+  readonly live: boolean;
+  /** Whether the agent works only from a job link. */
+  readonly links: boolean;
+}
+
+/** The message box, with what it found in a list of links over it. */
+function NewBox({ of, state, live, links, ...place }: NewBoxProps) {
+  const { t } = useTranslation();
+  const [{ text }] = useKept(boxes, useDraftKey());
+  const onSend = useSendTo(place, state, of);
+  const { standIn, waits } = of;
+  // The box sends its words trimmed, so the spaces around them count for nothing.
+  const canSend = (written: string) => !waits && startable(written.trim(), links);
+  return (
+    <>
+      {live ? <LinksFound job={sentJob(text)} /> : null}
+      <Composer
+        working={false}
+        placeholder={links ? t("start.askLink") : t("start.ask")}
+        max={mostSent(text)}
+        notice={standIn && { id: STAND_IN_WORDS, goesTo: goesToWords(t, standIn.fallback) }}
+        // A start that fails gives the words back to the box, with its line.
+        {...(live ? { canSend, onSend, tools: <NewTools of={of} state={state} /> } : {})}
+      />
+    </>
+  );
 }
 
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
@@ -252,7 +286,6 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
   const starts = startsWithAgent(agent);
   const links = onlyLinks(starts);
   const note = <AgentNote live={live} settings={starts} inNotice={standIn !== undefined} />;
-  const onSend = useSendTo({ search, named }, state, of);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <AgentPane>
@@ -278,25 +311,7 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
         )}
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
         <DraftOwnerContext value={live ? "new" : undefined}>
-          <Composer
-            working={false}
-            placeholder={links ? t("start.askLink") : t("start.ask")}
-            max={SENT_MAX}
-            notice={standIn && { id: STAND_IN_WORDS, goesTo: goesToWords(t, standIn.fallback) }}
-            {...(live
-              ? {
-                  // The box sends its words trimmed, so the spaces around them count for nothing.
-                  canSend: (text: string) => {
-                    if (waits) return false;
-                    const job = sentJob(text.trim());
-                    return links ? job.kind === "link" : job.kind !== "none";
-                  },
-                  // A start that fails gives the words back to the box, with its line.
-                  onSend,
-                  tools: <NewTools of={of} state={state} />,
-                }
-              : {})}
-          />
+          <NewBox {...{ search, named, of, state, live, links }} />
         </DraftOwnerContext>
       </AgentPane>
       <StandInContext value={waits ? "reading" : to}>
