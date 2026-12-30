@@ -11,6 +11,8 @@ export interface Box {
 /** One visible text node: its text, its size in px, the element that holds it, and its boxes. */
 export interface TextRun {
   readonly text: string;
+  /** The whole text, of which `text` holds the lines that show. */
+  readonly whole: string;
   readonly size: number;
   readonly owner: number;
   readonly boxes: readonly Box[];
@@ -25,7 +27,8 @@ export interface IconFacts {
   readonly background: string;
   readonly transform: string;
   readonly scale: string;
-  readonly size: number;
+  /** Its width and its height, in whole pixels. */
+  readonly size: readonly number[];
 }
 
 export interface Part {
@@ -40,6 +43,7 @@ export interface Part {
 export interface Structure {
   readonly headings: readonly number[];
   readonly crowded: readonly string[];
+  /** The names of the fields a person sees in each form. */
   readonly forms: readonly (readonly string[])[];
   readonly navigation: number;
   /** The frame's button that shows the sidebar when the window is too narrow for it. */
@@ -56,73 +60,77 @@ export interface Structure {
  * itself by an inset, to leave nothing behind Scroll to end.
  */
 export function textRuns(): TextRun[] {
-  // A hit test passes through an inert part, which still covers what lies under it, as the
-  // sidebar does behind an open dropdown. Each is lifted while the words are read.
+  // A hit test passes through a part that is inert or takes no pointer, which still covers what
+  // lies under it, as the sidebar does behind an open dropdown. Both are lifted for the reading.
   const inert = [...document.querySelectorAll<HTMLElement>("[inert]")];
   for (const part of inert) part.inert = false;
-  try {
-    return readRuns();
-  } finally {
-    for (const part of inert) part.inert = true;
-  }
-  function readRuns(): TextRun[] {
-    const runs: TextRun[] = [];
-    const owners = new Map<Element, number>();
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const owner = node.parentElement;
-      if (text === "" || owner === null || !owner.checkVisibility()) continue;
-      let view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-      for (let box: Element | null = owner; box !== null; box = box.parentElement) {
-        const { overflow, clipPath } = getComputedStyle(box);
-        const inset = /^inset\(([\d.px ]+)\)$/.exec(clipPath)?.[1];
-        if (overflow === "visible" && inset === undefined) continue;
-        const [t = 0, r = t, b = t, l = r] = inset?.split(" ").map(Number.parseFloat) ?? [];
-        const edge = box.getBoundingClientRect();
-        view = {
-          left: Math.max(view.left, edge.left + l),
-          top: Math.max(view.top, edge.top + t),
-          right: Math.min(view.right, edge.right - r),
-          bottom: Math.min(view.bottom, edge.bottom - b),
-        };
-      }
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const boxes = [...range.getClientRects()]
-        .map((r) => ({
-          x: Math.max(r.left, view.left),
-          y: Math.max(r.top, view.top),
-          width: Math.min(r.right, view.right) - Math.max(r.left, view.left),
-          height: Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top),
-        }))
-        .filter((box) => box.width > 0 && box.height > 0);
-      const first = boxes[0];
-      if (first === undefined) continue;
-      // Text under an element with a background of its own, such as a menu, cannot be seen.
-      let at = document.elementFromPoint(first.x + first.width / 2, first.y + first.height / 2);
-      const clear = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
-      while (at !== null && !at.contains(owner) && clear.test(getComputedStyle(at).backgroundColor))
-        at = at.parentElement;
-      if (at !== null && !at.contains(owner)) continue;
-      if (!owners.has(owner)) owners.set(owner, owners.size);
-      runs.push({
-        text,
-        size: Number.parseFloat(getComputedStyle(owner).fontSize),
-        owner: owners.get(owner) ?? -1,
-        boxes,
-        weight: Number.parseFloat(getComputedStyle(owner).fontWeight),
-        heavyAllowed: owner.closest('[data-part="page"], [data-part="agent"] h1') !== null,
-      });
+  document.adoptedStyleSheets.push(new CSSStyleSheet());
+  document.adoptedStyleSheets.at(-1)?.replaceSync("* { pointer-events: auto !important }");
+  const runs: TextRun[] = [];
+  const painted = { visibilityProperty: true, opacityProperty: true };
+  // No fill at all is written as rgba(255, 255, 255, 0) or oklab(1 0 0 / 0).
+  const hides = (at: Element) =>
+    at.checkVisibility(painted) && !/[,/] 0\)$/.test(getComputedStyle(at).backgroundColor);
+  const owners = [...document.querySelectorAll("*")];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
+    if (/\S/.test(node.textContent ?? "") && node.parentElement?.checkVisibility(painted))
+      read(node, node.parentElement);
+  for (const part of inert) part.inert = true;
+  document.adoptedStyleSheets.pop();
+  return runs.filter((run) => run.boxes.length > 0);
+  function read(node: Node, owner: Element): void {
+    let [left, top, right, bottom] = [0, 0, innerWidth, innerHeight];
+    for (let box: Element | null = owner; box !== null; box = box.parentElement) {
+      const { overflow, clipPath } = getComputedStyle(box);
+      const inset = /^inset\(([\d.px ]+)\)$/.exec(clipPath)?.[1];
+      if (overflow === "visible" && inset === undefined) continue;
+      const [t = 0, r = t, b = t, l = r] = inset?.split(" ").map(Number.parseFloat) ?? [];
+      const edge = box.getBoundingClientRect();
+      [left, top] = [Math.max(left, edge.left + l), Math.max(top, edge.top + t)];
+      [right, bottom] = [Math.min(right, edge.right - r), Math.min(bottom, edge.bottom - b)];
     }
-    return runs;
+    const boxes: Box[] = [];
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = [...range.getClientRects()];
+    for (const r of lines) {
+      const [x, y] = [Math.max(r.left, left), Math.max(r.top, top)];
+      const [width, height] = [Math.min(r.right, right) - x, Math.min(r.bottom, bottom) - y];
+      // Text under an element with a background of its own, such as a menu, cannot be seen. Each
+      // line is asked for, as a menu may cover one line of a paragraph and not the next.
+      const parts = document.elementsFromPoint(x + width / 2, y + height / 2);
+      const first = parts.find((at) => at.contains(owner) || hides(at));
+      if (width > 0 && height > 0 && first?.contains(owner) !== false)
+        boxes.push({ x, y, width, height });
+    }
+    const text = node.textContent ?? "";
+    // The words of the lines that show. A line cut at its side keeps them all, as an ellipsis does.
+    const middles = boxes.map((box) => box.y + box.height / 2);
+    const words = [...text.matchAll(/\S+/g)].filter(({ index, 0: word }) => {
+      range.setStart(node, index);
+      range.setEnd(node, index + word.length);
+      const parts = [...range.getClientRects()];
+      return parts.some((r) => middles.some((y) => y > r.top && y < r.bottom));
+    });
+    const { fontSize, fontWeight } = getComputedStyle(owner);
+    runs.push({
+      text: boxes.length === lines.length ? text.trim() : words.join(" "),
+      whole: text.trim(),
+      size: Number.parseFloat(fontSize),
+      owner: owners.indexOf(owner),
+      boxes,
+      weight: Number.parseFloat(fontWeight),
+      heavyAllowed: owner.closest('[data-part="page"], [data-part="agent"] h1') !== null,
+    });
   }
 }
 
-/** Headings, current entries, form labels, the navigation and the places of the marked parts. */
-export function structure(): Structure {
+/** Headings, current entries, the navigation and the places of the marked parts, of what shows. */
+export function structure(): Omit<Structure, "forms"> {
+  const painted = { visibilityProperty: true, opacityProperty: true };
   const headings = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")]
-    .filter((heading) => heading.checkVisibility())
+    .filter((heading) => heading.checkVisibility(painted))
     .map((heading) => Number(heading.tagName.slice(1)));
   // A list that lets several be chosen, as the person's menu, holds several current entries by
   // design, whatever element draws it, and one in each of its groups. A navigation or a menu that
@@ -135,20 +143,13 @@ export function structure(): Structure {
   ].filter((group) => !group.matches(several));
   const current = "[aria-current]:not([aria-current=false]), [aria-selected=true]";
   const crowded = groups
-    .filter((group) => group.checkVisibility() && group.querySelectorAll(current).length > 1)
+    .filter((group) => group.checkVisibility(painted) && group.querySelectorAll(current).length > 1)
     .map((group) => group.getAttribute("aria-label") ?? group.tagName.toLowerCase());
-  const forms = [...document.querySelectorAll("form")]
-    .filter((form) => form.checkVisibility())
-    .map((form) =>
-      [...form.querySelectorAll<HTMLInputElement>("input, select, textarea")].map((field) =>
-        (field.labels?.[0]?.textContent ?? field.getAttribute("aria-label") ?? "").trim(),
-      ),
-    );
   const navigation = [...document.querySelectorAll("nav a, nav button")].filter((link) =>
-    link.checkVisibility(),
+    link.checkVisibility(painted),
   ).length;
   const parts = [...document.querySelectorAll<HTMLElement>("[data-part]")]
-    .filter((element) => element.checkVisibility())
+    .filter((element) => element.checkVisibility(painted))
     .map((element) => {
       const box = element.getBoundingClientRect();
       const rtl = getComputedStyle(element).direction === "rtl";
@@ -167,11 +168,30 @@ export function structure(): Structure {
       };
     });
   const sidebarButton =
-    document.querySelector("[data-part=sidebar-button]")?.checkVisibility() ?? false;
+    document.querySelector("[data-part=sidebar-button]")?.checkVisibility(painted) ?? false;
   const dialog = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].some((shown) =>
-    shown.checkVisibility(),
+    shown.checkVisibility(painted),
   );
-  return { headings, crowded, forms, navigation, sidebarButton, dialog, parts, width: innerWidth };
+  return { headings, crowded, navigation, sidebarButton, dialog, parts, width: innerWidth };
+}
+
+// An explicit accessible name takes precedence over the field’s label.
+export function fieldNames(): string[][] {
+  const there = { visibilityProperty: true };
+  return [...document.querySelectorAll("form")]
+    .filter((form) => form.checkVisibility(there))
+    .map((form) =>
+      [...form.querySelectorAll<HTMLInputElement>("input, select, textarea")]
+        .filter((field) => field.type !== "hidden" && field.checkVisibility(there))
+        .map((field) => {
+          const pointed = (field.getAttribute("aria-labelledby") ?? "")
+            .split(/\s+/)
+            .map((id) => document.getElementById(id)?.textContent ?? "")
+            .join(" ");
+          const names = [pointed, field.ariaLabel, field.labels?.[0]?.textContent];
+          return names.map((name) => name?.trim() ?? "").find((name) => name !== "") ?? "";
+        }),
+    );
 }
 
 /** Chromium can paint a placeholder on the right while the empty caret stays on the left. */
@@ -217,6 +237,42 @@ export function clipped(): string[] {
     found.push(`${element.tagName.toLowerCase()} "${name}"`);
   }
   return found;
+}
+
+// A clamp, mask or scroll area can hide lines on purpose. Check the lines it leaves visible
+// against every outer box that might clip them.
+export function hiddenLines(): string[] {
+  const found = new Set<string>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const words = (node.textContent ?? "").trim();
+    const owner = node.parentElement;
+    const painted = { visibilityProperty: true, opacityProperty: true };
+    if (words === "" || !owner?.checkVisibility(painted)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    let middles = [...range.getClientRects()].map((line) => line.top + line.height / 2);
+    let box: Element | null = owner;
+    while (box !== null && middles.length > 0) {
+      const { overflowY, webkitLineClamp, maskImage, flexWrap, position, display } =
+        getComputedStyle(box);
+      const meant = `${webkitLineClamp} ${maskImage} ${flexWrap}` !== "none none nowrap";
+      const { top, bottom } = box.getBoundingClientRect();
+      // Nothing inline clips what it holds.
+      const clips = overflowY !== "visible" && display !== "inline";
+      const hides = clips && middles.some((middle) => middle < top || middle > bottom);
+      if (hides && !meant && !/auto|scroll/.test(overflowY) && box.clientHeight > 1)
+        found.add(`${box.tagName.toLowerCase()} "${words.slice(0, 40)}"`);
+      // The lines it shows may still be hidden by a box around it.
+      if (hides) middles = middles.filter((middle) => middle >= top && middle <= bottom);
+      // A box placed over the page is cut only by what it is placed in.
+      const placed = /^(absolute|fixed)$/.test(position);
+      const holder: Element | null =
+        placed && box instanceof HTMLElement ? box.offsetParent : box.parentElement;
+      box = holder;
+    }
+  }
+  return [...found];
 }
 
 /**
@@ -291,8 +347,8 @@ export function icons(): IconFacts[] {
         background,
         transform: style.transform,
         scale: style.scale,
-        // The laid-out width: a spinning icon's box grows while it turns.
-        size: Number.parseFloat(style.width),
+        // The laid-out size: a spinning icon's box grows while it turns.
+        size: [style.width, style.height].map((side) => Math.round(Number.parseFloat(side))),
       };
     });
 }
@@ -331,10 +387,20 @@ export function textColours(selectors: readonly string[]): TextColours[] {
   });
 }
 
-/** The boxes of every open menu and popup, and of the browser's page. */
+// A list of choices can cover the browser only when it floats above the page.
 export function popupsAndPage(): { readonly popups: Box[]; readonly page: Box | undefined } {
-  const popups = [...document.querySelectorAll("[role=menu], [role=dialog], [data-overlay]")]
-    .filter((element) => element.checkVisibility())
+  const painted = { visibilityProperty: true, opacityProperty: true };
+  const lists = [...document.querySelectorAll("[role=listbox]")]
+    .filter((list) => list.checkVisibility(painted) && list.closest("[data-part=page]") === null)
+    .flatMap((list) => {
+      let at: Element | null = list;
+      while (at !== null && !/^(absolute|fixed)$/.test(getComputedStyle(at).position))
+        at = at.parentElement;
+      return at === null ? [] : [at];
+    });
+  const named = document.querySelectorAll("[role=menu], [role=dialog], [data-overlay]");
+  const popups = [...new Set([...named, ...lists])]
+    .filter((element) => element.checkVisibility(painted))
     .map((element) => {
       const r = element.getBoundingClientRect();
       return { x: r.x, y: r.y, width: r.width, height: r.height };

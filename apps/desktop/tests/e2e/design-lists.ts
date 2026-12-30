@@ -26,7 +26,6 @@ const ITEM = /^(li|tr)\||^[a-z0-9]+\|(listitem|option|row|tab|treeitem|menuitem\
 const HEADING = /^h[1-6]$/i;
 /** What sets a word apart inside a line of text, as a name in its own direction, and is no part. */
 const MARK = /^(BDI|BR|B|STRONG|EM|I|KBD|CODE|SMALL|TIME|ABBR|MARK)$/;
-const textAlone = (tags: readonly string[]) => tags.every((tag) => MARK.test(tag));
 
 interface Run {
   readonly members: number[];
@@ -46,24 +45,26 @@ export function runsOf(all: readonly Drawn[], members: readonly number[]): numbe
   const runs: Run[] = [];
   for (const index of members) {
     const { head, tags } = partsOf(all[index]?.kind ?? "");
+    // A word set apart in a row's text is no part, so rows that share one alone are no list.
+    const parts = tags.filter((tag) => !MARK.test(tag));
     const headed = HEADING.test(head.split("|")[0] ?? "") || head.split("|")[1] === "heading";
     const run = runs.at(-1);
     const same =
       run?.head === head && run.headed === (headed || tags.some((tag) => HEADING.test(tag)));
     const shares =
       run !== undefined &&
-      ((run.bare && textAlone(tags)) || tags.some((tag) => run.shared.has(tag)));
+      ((run.bare && parts.length === 0) || parts.some((tag) => run.shared.has(tag)));
     if (run !== undefined && same && (ITEM.test(head) || shares)) {
       run.members.push(index);
-      run.shared = new Set(tags.filter((tag) => run.shared.has(tag)));
-      run.bare &&= textAlone(tags);
+      run.shared = new Set(parts.filter((tag) => run.shared.has(tag)));
+      run.bare &&= parts.length === 0;
     } else
       runs.push({
         members: [index],
         head,
         headed: headed || tags.some((tag) => HEADING.test(tag)),
-        shared: new Set(tags),
-        bare: textAlone(tags),
+        shared: new Set(parts),
+        bare: parts.length === 0,
       });
   }
   return runs.map((run) => run.members);

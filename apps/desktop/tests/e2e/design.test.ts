@@ -338,6 +338,21 @@ void test("a corner or a space off the tokens' scale is found", () => {
   ]);
 });
 
+const panel = (corners: readonly number[]): Drawn =>
+  block(-1, 0, 0, {
+    name: "aside",
+    radius: Math.max(...corners),
+    corners,
+    box: { x: 0, y: 0, width: 120, height: 40 },
+  });
+
+void test("a corner a part of a pixel off the scale is found, and one that is only counted so is not", () => {
+  const off = ["aside has corners of 6.4 px, off the scale 0, 4, 6, 10, 14"];
+  assert.deepEqual(scaleFaults([panel([6.4, 6.4, 6.4, 6.4])]), off);
+  assert.deepEqual(scaleFaults([panel([6, 6.4, 6, 6])]), off);
+  assert.deepEqual(scaleFaults([panel([6.00001, 6, 5.99999, 6])]), []);
+});
+
 void test("one corner, or the space between columns, off the scale is found", () => {
   const corner = block(-1, 0, 0, { radius: 6, corners: [6, 7, 6, 6], name: "aside" });
   assert.deepEqual(scaleFaults([corner]), [

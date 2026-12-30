@@ -49,8 +49,11 @@ export function plantSlowFade(): void {
   line.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 180_000, id: "slow fade" });
 }
 
-/** A line whose short fade runs at no speed, so it never ends though it is not paused. */
+/** Two lines that fade in: one within a moment, and one at no speed, which never ends though it is not paused. */
 export function plantStillFade(): void {
+  const short = document.body.appendChild(document.createElement("p"));
+  short.textContent = "Kestrel Maps";
+  short.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 500, id: "short fade" });
   const line = document.body.appendChild(document.createElement("p"));
   line.id = "still";
   line.textContent = "Orchard Lane";
@@ -177,17 +180,13 @@ export function plantFieldOnPage(): void {
     "position: absolute; inset-block-start: 8px; inset-inline-start: 8px; border: 1px solid rgb(200, 200, 200); background: transparent";
 }
 
-/**
- * Six tiles with rounded corners on a light panel. Under the pointer the first fills only on a
- * screen 1 px wide, the second drops a shadow it never had, the third fills as the panel does,
- * and the others fill as a tab does: the fifth by a rule a later one of one class follows, and
- * the sixth by a class whose name holds the word hover, as `wide:hover:` names one.
- */
+// The first three hover styles and the translucent seventh tile leave no visible fill.
+// The rest check the cascade and a class name that contains the word hover.
 export function plantHoverTiles(): void {
   const panel = document.createElement("div");
   panel.id = "tiles";
   panel.style.cssText = "background: rgb(250, 250, 250); padding: 8px";
-  const words = ["Orchard Lane", "Kestrel Maps", "Saffron Pay", "Tallbird", "Wrenfield", "Marlow"];
+  const words = "Orchard,Kestrel,Saffron,Tallbird,Wrenfield,Marlow,Harrow".split(",");
   for (const [at, word] of words.entries()) {
     const tile = panel.appendChild(document.createElement("div"));
     tile.className = at === 5 ? "wide:hover:fill" : `planted-tile-${at}`;
@@ -203,14 +202,15 @@ export function plantHoverTiles(): void {
     ".planted-tile-3:hover { background: rgb(230, 226, 216) }",
     ".planted-tile-4:hover { background: rgb(230, 226, 216) }",
     ".planted-tile-4 { background: transparent }",
+    ".planted-tile-6:hover { background: color-mix(in oklab, rgb(250, 250, 250) 60%, transparent) }",
     ".wide\\:hover\\:fill:hover { background: rgb(230, 226, 216) }",
   ])
     sheet?.insertRule(rule, sheet.cssRules.length);
   (document.querySelector("[data-part=agent]") ?? document.body).prepend(panel);
 }
 
-/** A row whose field has a faint edge that turns dark while the pointer is anywhere on the row. */
-export function plantRowField(): void {
+// Replacing the adopted sheet should still reveal the faint edge when the row appears.
+export function plantRowField(sheets: "own" | "adopted"): void {
   const row = document.createElement("div");
   row.id = "row";
   row.className = "planted-row";
@@ -219,7 +219,10 @@ export function plantRowField(): void {
   const field = row.appendChild(document.createElement("input"));
   field.className = "planted-field";
   field.setAttribute("aria-label", "Kestrel");
-  const sheet = document.styleSheets[0];
+  row.hidden = sheets === "adopted";
+  const adopted = new CSSStyleSheet();
+  if (sheets === "adopted") document.adoptedStyleSheets.push(adopted);
+  const sheet = sheets === "own" ? document.styleSheets[0] : adopted;
   for (const rule of [
     ".planted-field { border: 1px solid rgb(240, 240, 240); background: transparent }",
     ".planted-row:hover .planted-field { border-color: rgb(0, 0, 0) }",

@@ -169,7 +169,7 @@ void test("a field is read at rest while the pointer is on the row around it", L
   const app = await startApp(freshFolder("shown-row"), { language: "en", appearance: "light" });
   try {
     await shown(app.page.locator("[data-screen]"));
-    await app.page.evaluate(plantRowField);
+    await app.page.evaluate(plantRowField, "own" as const);
     await app.page.locator("#row span").hover();
     const edge = await app.page
       .locator("#row input")
@@ -194,7 +194,7 @@ void test(
       await app.page.evaluate(plantHoverTiles);
       await assert.rejects(shown(app.page.locator("#tiles")), (error: unknown) => {
         const flaws = String(error);
-        for (const words of ["Orchard Lane", "Kestrel Maps", "Saffron Pay"])
+        for (const words of ["Orchard", "Kestrel", "Saffron", "Harrow"])
           assert.ok(flaws.includes(`div "${words}" has corners of 10 px`), flaws);
         for (const words of ["Tallbird", "Wrenfield", "Marlow"])
           assert.ok(!flaws.includes(words), flaws);
@@ -276,7 +276,7 @@ void test(
 );
 
 void test("a preview screen that does not show is not drawn", LIMIT, async () => {
-  const app = await startApp(freshFolder("shown-hidden"), { language: "en", appearance: "light" });
+  const app = await startApp(freshFolder("shown-undrawn"), { language: "en", appearance: "light" });
   try {
     await shown(app.page.locator("[data-screen]"));
     await app.page.evaluate(plantHiddenScreen);

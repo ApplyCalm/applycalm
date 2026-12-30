@@ -16,6 +16,7 @@ import type { Structure, TextRun } from "./page-facts.ts";
 const box = { x: 0, y: 0, width: 100, height: 20 };
 const run = (text: string, size = 14, owner = 0, boxes = [box]): TextRun => ({
   text,
+  whole: text,
   size,
   owner,
   boxes,
@@ -36,7 +37,7 @@ const icon = {
   name: "lucide lucide-plus",
   transform: "none",
   scale: "none",
-  size: 16,
+  size: [16, 16],
 };
 
 void test("a weight above 500 is a fault, apart from where the brief allows it", () => {
@@ -73,6 +74,39 @@ void test("a date, a time or a number in the machine's form is a fault, an addre
     "+44 7700 900481",
   ])
     assert.deepEqual(textFaults([run(text)]), [], text);
+});
+
+void test("an address, a file or a phone number excuses its own digits alone", () => {
+  for (const text of [
+    "Applied 2026-11-17 via jobs/7204415",
+    "Maya-Haddad-CV.pdf, saved 15:21:05",
+    "+44 7700 900481, called 2026-11-17",
+    "Call +44 7700 900481 (2026-11-17)",
+    "+44 7700 900481 - 2026-11-17",
+    "+44 7700 900481 15:21:05",
+    "+44 7700 900481 9:21:05",
+    "+44 7700 900481 78000",
+    "Raised by +15000",
+    "+15000 - 20000",
+    "78000 a year, jobs/7204415",
+  ])
+    assert.equal(textFaults([run(text)]).length, 1, text);
+  for (const text of [
+    "Call +44 7700 900481 today",
+    "+1 (555) 010-0142",
+    "+201001234567",
+    "Maya-Haddad-20261117.pdf, from jobs/7204415",
+    "maya.12345@example.com",
+  ])
+    assert.deepEqual(textFaults([run(text)]), [], text);
+});
+
+void test("a number of which a menu hides a part is judged by all of it", () => {
+  const phone = "Call +44 7700 900481 today";
+  assert.deepEqual(textFaults([{ ...run("900481 today"), whole: phone }]), []);
+  const date = { ...run("2026-11-17"), whole: "+44 7700 900481, 2026-11-17" };
+  assert.equal(textFaults([date]).length, 1);
+  assert.deepEqual(textFaults([{ ...run("Applied"), whole: "2026-11-17 Applied" }]), []);
 });
 
 void test("text of one element that lies over another element's text is a fault", () => {
@@ -122,8 +156,11 @@ void test("an icon under 3 to 1, or an unflipped pointing icon in Arabic, is a f
 
 void test("icons in more than one size are a fault", () => {
   const ink = { ...icon, color: "rgb(0, 0, 0)", background: "rgb(255, 255, 255)" };
-  assert.deepEqual(iconFaults([ink, { ...ink, size: 16 }], false), []);
-  assert.equal(iconFaults([ink, { ...ink, size: 14 }], false).length, 1);
+  assert.deepEqual(iconFaults([ink, { ...ink, size: [16, 16] }], false), []);
+  assert.equal(iconFaults([ink, { ...ink, size: [14, 14] }], false).length, 1);
+  assert.deepEqual(iconFaults([ink, { ...ink, size: [16, 14] }], false), [
+    "Icons in 2 sizes: 14, 16 px",
+  ]);
 });
 
 const pane = (start: number, end: number) => [{ part: "browser", start, end, atEnd: false }];
@@ -158,6 +195,26 @@ void test("a part is compared by its start edge in Arabic and English, whatever 
   // At the right of a 960 px page in both languages, so not mirrored.
   assert.equal(mirrorFaults(english, pane(0, 600)).length, 1);
   assert.deepEqual(mirrorFaults(english, []), ["The Arabic page has no browser"]);
+});
+
+const steps = (...starts: readonly number[]) =>
+  starts.map((start) => ({ part: "step", start, end: 400, atEnd: false }));
+
+void test("parts of one name are compared each with its own, and one too few or too many is told", () => {
+  assert.deepEqual(mirrorFaults(steps(32, 32), steps(32, 38)), [
+    "step starts at 38 in Arabic and 32 in English",
+  ]);
+  assert.deepEqual(mirrorFaults(steps(32, 32), steps(38, 32)), [
+    "step starts at 38 in Arabic and 32 in English",
+  ]);
+  assert.deepEqual(mirrorFaults(steps(32, 60), steps(33, 60)), []);
+  assert.deepEqual(mirrorFaults(steps(32, 32), steps(32)), [
+    "step counts 1 in Arabic and 2 in English",
+  ]);
+  assert.deepEqual(mirrorFaults(steps(32), steps(32, 32)), [
+    "step counts 2 in Arabic and 1 in English",
+  ]);
+  assert.deepEqual(mirrorFaults([], steps(32)), ["The English page has no step"]);
 });
 
 // The owner chose the mark on 2026-12-08: a part at its row's end keeps its end edge, and its
