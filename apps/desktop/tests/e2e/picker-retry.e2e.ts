@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
@@ -26,6 +27,15 @@ const shots = join(import.meta.dirname, "../../dist/e2e/picker-retry");
 mkdirSync(shots, { recursive: true });
 const pi = "openai/sample";
 const direct = "mistral/example";
+const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
+
+/** A home whose Codex is signed in and cannot give its models. */
+function homeWithoutModels(home: string): string {
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  writeFileSync(join(home, "test-login"), "chatgpt");
+  writeFileSync(join(home, "no-models"), "");
+  return home;
+}
 
 async function saveFavorites(page: Page) {
   await page.evaluate(
@@ -99,15 +109,21 @@ void test("a folder warning keeps retry available for another account", LIMIT, a
   const [first, second] = ACCOUNTS;
   assert.ok(first && second);
   const data = freshFolder("mixed-accounts");
-  mkdirSync(join(data, "codex-accounts", second.id, "home"), { recursive: true, mode: 0o700 });
-  const app = await startApp(data, {
-    language: "en",
-    appearance: "light",
-    codexAccounts: [
-      { ...first, home },
-      { id: second.id, name: second.name },
-    ],
-  });
+  homeWithoutModels(home);
+  const work = homeWithoutModels(join(data, "codex-accounts", second.id, "home"));
+  const app = await startApp(
+    data,
+    {
+      language: "en",
+      appearance: "light",
+      codexPath,
+      codexAccounts: [
+        { ...first, home },
+        { id: second.id, name: second.name },
+      ],
+    },
+    { CODEX_HOME: homeWithoutModels(freshFolder("mixed-default")) },
+  );
   const { page } = app;
   const say = messagesOf("en");
   try {
@@ -129,8 +145,12 @@ void test("a folder warning keeps retry available for another account", LIMIT, a
     const retry = menu.getByRole("button", { name: say("settings.providers.openCode.retry") });
     assert.equal(await retry.count(), 1);
     chmodSync(home, 0o700);
+    renameSync(join(work, "no-models"), join(work, "plain-model"));
     await retry.click();
-    await shown(menu.getByText(say("composer.modelsFailed")));
+    // Retry reads the second account anew, and only Settings takes the first one's changed folder.
+    const read = menu.locator("[role=option]:not([aria-disabled=true])");
+    await shown(read.filter({ hasText: "Plain" }).filter({ hasText: second.name }));
+    assert.equal(await menu.getByText(say("composer.modelsFailed")).count(), 0);
     assert.equal(await warning.count(), 1);
   } finally {
     chmodSync(home, 0o700);
@@ -162,7 +182,13 @@ void test("holding Enter on Retry cannot switch to OpenCode", LIMIT, async () =>
     const search = menu.getByRole("combobox");
     await search.fill(direct);
     await shown(menu.locator("[data-highlighted]").filter({ hasText: direct }));
+    // No Codex is on this computer, so the way to install it comes before Retry.
+    const install = say("run.fix.install", { name: say("settings.providers.names.codex") });
+    const link = menu.getByRole("link", { name: install });
+    await shown(link);
     await search.press("Tab");
+    assert.ok(await link.evaluate((node) => document.activeElement === node));
+    await page.keyboard.press("Tab");
     const retry = menu.getByRole("button", { name: say("settings.providers.openCode.retry") });
     assert.ok(await retry.evaluate((node) => document.activeElement === node));
     await page.keyboard.down("Enter");
@@ -223,8 +249,8 @@ void test("a full draft leaves room for saved models during retry in ar", LIMIT,
   const folder = freshFolder("full-draft-ar");
   const app = await startApp(
     folder,
-    { language: "ar", appearance: "dark", piInPicker: true, directInPicker: true },
-    { OPENAI_API_KEY: "synthetic" },
+    { language: "ar", appearance: "dark", piInPicker: true, directInPicker: true, codexPath },
+    { OPENAI_API_KEY: "synthetic", CODEX_HOME: homeWithoutModels(freshFolder("full-draft-home")) },
   );
   const { page } = app;
   const say = messagesOf("ar");
