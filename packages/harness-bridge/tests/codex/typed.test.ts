@@ -56,6 +56,49 @@ const OURS = {
   skills: { include_instructions: false, bundled: { enabled: false }, config: [{ name: "a" }] },
 };
 
+const displayed = (table: string) => [...typedSettings(["-c", `display=${table}`])];
+
+void test("a quote inside a string ends it only where TOML says so", () => {
+  assert.deepEqual(displayed(String.raw`{ name = "a 24\" desk", height = 5 }`), [
+    ["display.name", String.raw`"a 24\" desk"`],
+    ["display.height", "5"],
+  ]);
+  assert.deepEqual(displayed(String.raw`{ name = "ends in \\", height = 5 }`), [
+    ["display.name", String.raw`"ends in \\"`],
+    ["display.height", "5"],
+  ]);
+  // Single quotes take a backslash as it stands.
+  assert.deepEqual(displayed(String.raw`{ name = 'C:\', height = 5 }`), [
+    ["display.name", String.raw`'C:\'`],
+    ["display.height", "5"],
+  ]);
+});
+
+void test("a string between three quotes ends at the next three, and holds what stands in it", () => {
+  for (const name of [
+    '"""a 24" desk"""',
+    String.raw`"""a 24\""" desk"""`,
+    '"""ends in a quote""""',
+    "'''it's'''",
+    '"""24", width = 2, x = """',
+    "'''it's, width = 2'''",
+    '""',
+    "''",
+  ])
+    assert.deepEqual(displayed(`{ name = ${name}, height = 5 }`), [
+      ["display.name", name],
+      ["display.height", "5"],
+    ]);
+});
+
+void test("a string between three quotes that never ends holds all that follows", () => {
+  for (const cut of [`"""a 24" desk", height = 5 }`, "'''it's, height = 5 }"])
+    assert.deepEqual(
+      [...typedSettings(["-c", `display={ name = ${cut}`]).keys()],
+      ["display.name"],
+    );
+});
+
 void test("the lockdown keeps every setting the person's arguments leave alone", () => {
   assert.deepEqual(withoutTyped(OURS, typedSettings([])), OURS);
   assert.deepEqual(withoutTyped(OURS, typedSettings(["-c", 'model="made-up"'])), OURS);

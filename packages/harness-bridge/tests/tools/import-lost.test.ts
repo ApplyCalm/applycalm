@@ -168,6 +168,22 @@ void test("a job gives its place to one that has no other, in each file", () => 
     assert.deepEqual(lostFrom(earlier, gives({ [A]: ["a", "b"], [B]: [] }, entries)), []);
 });
 
+void test("a job is found again when only the spaces of its names were put right", () => {
+  const spaced = job("cinema", { org: "Waypost  Cinema ", title: " Head\u00a0analyst" });
+  const tidy = { org: "Waypost Cinema", title: "Head analyst" };
+  const lostAs = (id: string, fields: Partial<ProposedEntry>) =>
+    lostFrom(
+      gives({ [A]: ["cinema"] }, [spaced]),
+      gives({ [A]: [id], [B]: [] }, [job(id, fields)]),
+    );
+  assert.deepEqual(lostAs("revised", tidy), []);
+  assert.deepEqual(lostAs("cinema", tidy), []);
+  // Another employer, another time or a name run into one stays another job.
+  assert.deepEqual(lostAs("revised", { ...tidy, org: "Waypost Films" }), ["cinema"]);
+  assert.deepEqual(lostAs("revised", { ...tidy, org: "WaypostCinema" }), ["cinema"]);
+  assert.deepEqual(lostAs("revised", { ...tidy, startDate: "2015", endDate: "2016" }), ["cinema"]);
+});
+
 void test("a large proposal in many files is compared with little work for each pair", () => {
   let reads = 0;
   const counted = (entry: ProposedEntry) =>
