@@ -842,7 +842,7 @@
       "on": "On",
       "off": "Off",
       "versions": "Check for new versions of ApplyCalm and AI tools",
-      "versionsAbout": "Once a day, ApplyCalm asks GitHub whether a newer ApplyCalm is out. When you open Providers, it asks the public download sites of Codex, Claude Code, OpenCode and Pi for their newest version. The sites see your internet address and nothing else about you.",
+      "versionsAbout": "When it starts and then once a day, ApplyCalm asks GitHub whether a newer ApplyCalm is out. When you open Providers, it asks the public download sites of Codex, Claude Code, OpenCode and Pi for their newest version. The sites see your internet address and nothing else about you.",
       "reset": "Back to Balanced",
       "done": "Done"
     },
@@ -928,30 +928,31 @@
       "version": "Version",
       "updates": "Updates",
       "idle": "Look for a newer version on GitHub.",
-      "nobody": "This copy of {{product}} did not come from an installer, so it looks for no newer version.",
+      "nobody": "This copy of {{product}} did not come from an installer, so it can’t check for updates.",
       "check": "Check for updates",
       "checkAgain": "Check again",
       "checking": "Checking for a newer version…",
       "unanswered": "Could not check for a newer version",
-      "unansweredAbout": "GitHub gave no usable answer. Check your internet connection and try again.",
+      "unansweredAbout": "{{product}} got no usable answer from GitHub, its download site. Check your internet connection and try again.",
       "newest": "{{product}} is up to date",
-      "checked": "Checked: {{when}}",
+      "checked": "Last checked: {{when}}",
       "out": "{{product}} {{version}} is out",
       "outAbout": "You can keep working while it downloads. It installs only when you say so.",
-      "byHand": "This copy can’t install updates itself. Download the new version from its page and install it over this one. Your data stays.",
+      "byHand": "This copy can’t install updates itself. Download the new version and install it over this one. Your profile, CVs and applications stay.",
       "whatsNew": "What’s new",
-      "openPage": "Open its page",
+      "openPage": "Open download page",
       "download": "Download",
       "again": "Try again",
       "downloadFailed": "The download did not finish. Check your internet connection and that the disk has room, then try again.",
-      "installFailed": "{{product}} {{version}} was not installed, so you still have the version above. Try again, or download it from its page.",
+      "installFailed": "{{product}} {{version}} was not installed, so you still have the version above. Try again, or open the download page and install it yourself.",
       "downloading": "Downloading {{product}} {{version}}",
       "downloadingAbout": "You can keep working and close Settings.",
       "ready": "{{product}} {{version}} is ready to install",
-      "readyAbout": "{{product}} closes and starts again with the new version. Your data stays.",
+      "readyAbout": "{{product}} closes and starts again with the new version, which can take a few minutes. If it doesn’t open by itself, open it again. Your profile, CVs and applications stay.",
       "restart": "Restart and install",
       "installing": "Installing {{product}} {{version}}…",
-      "installingAbout": "{{product}} closes and starts again by itself."
+      "installingAbout": "{{product}} closes and starts again by itself. If it doesn’t open, open it again.",
+      "pageFailed": "The page did not open. Type this address in your browser: {{address}}"
     }
   },
   "closing": {
@@ -1102,9 +1103,11 @@
     "find": "Find jobs",
     "update": {
       "out": "Update available",
-      "downloading": "Downloading the update: {{percent}}",
+      "downloading": "Downloading the update",
       "ready": "Update ready to install",
-      "installing": "Installing the update…"
+      "installing": "Installing the update…",
+      "downloadFailed": "Update not downloaded",
+      "installFailed": "Update not installed"
     }
   },
   "line": {
@@ -4240,8 +4243,9 @@
   },
   "updating": {
     "title": "Restart {{product}} to install the update?",
-    "working_one": "The agent is working on {{applications}} application. It stops now and goes on after the restart.",
-    "working_other": "The agent is working on {{applications}} applications. It stops now and goes on after the restart.",
+    "working_one": "The agent is working on {{applications}} application. It will stop, and the pages open there close with what you typed in them. After the restart it goes on, or waits for you to start it again.",
+    "working_other": "The agent is working on {{applications}} applications. It will stop, and the pages open there close with what you typed in them. After the restart it goes on, or waits for you to start it again.",
+    "looking": "The agent is looking for jobs. It will stop, and you start the search again after the restart.",
     "pages_one": "{{applications}} open page waits for you, such as a filled form. It closes, and what is filled in there but not sent is lost.",
     "pages_other": "{{applications}} open pages wait for you, such as filled forms. They close, and what is filled in there but not sent is lost.",
     "reading": "The AI is still reading your CVs. It stops, and you add the files again after the restart.",

@@ -64,7 +64,7 @@ import { shownOrder } from "./search-groups.ts";
 import { useSignedPages } from "./page-signs.ts";
 import { useSearchFolders } from "./use-search-folders.tsx";
 import { isUnread, useVisits } from "./visits.ts";
-import { UpdateLine } from "./UpdateLine.tsx";
+import { UpdateLine, useUpdateWaits } from "./UpdateLine.tsx";
 import { WaitingLine } from "./WaitingLine.tsx";
 
 export type Destination =
@@ -176,8 +176,13 @@ function useSidebarNames(byCard: boolean, asks: string | undefined) {
   const job = useFrameData().outside?.job;
   // On the page with the card there is nothing the sidebar could add.
   const outside = job === undefined || byCard ? undefined : t("notice.outsideJob");
-  const both = outside && asks && t("frame.signs.outsideToo", { outside, asks });
-  const waits = both ?? outside ?? asks;
+  const told = [outside, asks, useUpdateWaits()].filter((words) => words !== undefined);
+  const waits =
+    told.length === 0
+      ? undefined
+      : told.reduce((before, after) =>
+          t("frame.signs.outsideToo", { outside: before, asks: after }),
+        );
   const show = waits === undefined ? t("frame.showSidebar") : t("frame.signs.show", { waits });
   const hide = t("frame.hideSidebar");
   return {

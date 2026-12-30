@@ -122,7 +122,7 @@ const readStarted = (file: string) => (existsSync(file) && readFileSync(file, "u
 
 /** The made-up new version starts no app, so the next start is this one again and says so, once. */
 async function saysNotInstalled({ page }: RunningApp, folder: string, say: Say) {
-  await shown(line(page));
+  await shown(line(page).getByText(say("frame.update.installFailed")));
   await openSettings(page, "about");
   await reads(page, say, "installFailed");
   assert.equal(existsSync(join(folder, "app-update")), false);
@@ -167,6 +167,34 @@ void test(
   },
 );
 
+void test("a site that goes quiet is given up, and can be asked again", LIMIT, async () => {
+  const say = messagesOf("en");
+  const folder = freshFolder("app-update-quiet");
+  const { site, cues, close } = await updateSite(folder, NEXT);
+  after(close);
+  const settings = { language: "en", appearance: "light", toolVersions: false } as const;
+  const { page, close: ends } = await startApp(folder, settings, cues);
+  try {
+    await openSettings(page, "about");
+    site.quiet = "version";
+    await press(page, say, "check");
+    await reads(page, say, "unanswered");
+    site.quiet = "file";
+    await press(page, say, "checkAgain");
+    await reads(page, say, "out");
+    await press(page, say, "download");
+    await reads(page, say, "downloadFailed");
+    await closeSettings(page, say);
+    await shown(line(page).getByText(say("frame.update.downloadFailed")));
+    await line(page).click();
+    site.quiet = undefined;
+    await press(page, say, "again");
+    await reads(page, say, "ready");
+  } finally {
+    await ends();
+  }
+});
+
 void test("a copy of no installer looks for no newer version", LIMIT, async () => {
   const app = await startApp(freshFolder("app-update-none"), {
     language: "en",
@@ -175,7 +203,8 @@ void test("a copy of no installer looks for no newer version", LIMIT, async () =
   try {
     await openSettings(app.page, "about");
     await reads(app.page, messagesOf("en"), "nobody");
-    assert.equal(await about(app.page).getByRole("button").count(), 0);
+    // Its one button leads to the page with the installers.
+    assert.equal(await about(app.page).getByRole("button").count(), 1);
   } finally {
     await app.close();
   }

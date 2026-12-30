@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 An update of ApplyCalm that goes quiet, can't begin or fails now says so and can be tried again, and a copy from the .deb never takes itself for an AppImage. The council and a design review found these.
 - 2026-12-30 ApplyCalm looks for its own newer version once a day, and the person downloads and installs it in Settings' About. A line in the sidebar tells them of it.
 - 2026-12-30 The end-to-end runner tests now check that the parent exited successfully before a child held the output past the deadline. The test for a child in its own process group reads the whole process number before stopping it (audit R006-17 and R006-18).
 - 2026-12-30 The end-to-end runner fails a file that outlives its deadline or leaves a program holding its output. Interrupting a run now prints what the active files have reported. Unit runners report a missing Electron binary, a refused launch or a signal, even when Bun on Linux would return 127 without an error (audit R006-17, R006-18 and R006-29).
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 A form that waits for Send it keeps its tab while another application's turn starts there, also when the person opens a tab beside it. After a change of its browser profile an application opens no page in the tabs of the old one.
 - 2026-12-30 An application's turn has its tabs only while it works. Once it is over, a move, a press or a form there is no longer put down to it. An application never gets a second set of tabs when another one's start fails.
 - 2026-12-30 Each application's turn now keeps the tabs it took and the reader of its page to its end, and no other turn gets them before its agent is gone. A held form, the browser bar, a crash and the live view on the phone ask which turn works in that tab. Still one application is at work at a time, so nothing looks different. This is what several at once need.
-- 2026-12-30 The mutation check reads nested folders, skips quoted text and multiline types, and reports broken runs separately. Coverage counts executable lines missing from empty records, keeps existing floors and rejects incomplete guard reports. Failed runs clean up their temporary copies or report the folder they could not remove (audit P22, R064-01 to -04, -17 to -19, -30, -31 and -59).

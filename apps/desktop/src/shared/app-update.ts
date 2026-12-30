@@ -2,10 +2,24 @@
 // the page asks for. GitHub names the version, so it is checked as data from outside.
 import { Schema } from "effect";
 
+/** Where the versions are, for the person's own browser. */
+export const RELEASES = "https://github.com/ApplyCalm/applycalm/releases";
+
 const Version = Schema.String.check(
   Schema.isPattern(/^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z][0-9A-Za-z.-]{0,39})?$/u),
 );
 export const isVersion = Schema.is(Version);
+
+const numbers = (version: string) => version.split("-", 1).join("").split(".").map(Number);
+
+/** Whether `version` comes after `than`. Two that differ in what follows the numbers count as such. */
+export function isAfter(version: string, than: string): boolean {
+  const old = numbers(than);
+  const apart = numbers(version)
+    .map((number, place) => number - (old[place] ?? 0))
+    .find((difference) => difference !== 0);
+  return apart === undefined ? version !== than : apart > 0;
+}
 
 const StepSchema = Schema.Union([
   /** Nobody asked since the app started. */

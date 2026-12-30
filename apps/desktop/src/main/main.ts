@@ -11,6 +11,7 @@ import {
   session,
   shell,
 } from "electron";
+import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { takePiKeys } from "@applycalm/harness-bridge/pi/harness";
@@ -48,7 +49,7 @@ import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
 import { serveProblems } from "./problem-ipc.ts";
 import { providerAnswers } from "./provider-answers.ts";
-import { serveLeaving } from "./leaving.ts";
+import { type Leaving, serveLeaving } from "./leaving.ts";
 import { type ServedLimits, serveLimits } from "./limits-ipc.ts";
 import { signedInSince } from "./signed-in-since.ts";
 import { startMainI18n } from "./main-i18n.ts";
@@ -365,6 +366,9 @@ const phonesIn = (
     toFront: () => toFront(window),
   });
 
+const leavingIn = (window: BrowserWindow, text: i18n, of: Omit<Leaving, "finds" | "toFront">) =>
+  serveLeaving(window, text, { ...of, finds: () => finds, toFront });
+
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
   const { loaded, policy, settings } = await readAtStart(policyFile, languageRead);
@@ -420,7 +424,7 @@ async function start(): Promise<void> {
   runs = serveJobRuns(window, workspace, { ...setup, ...lists, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
   phones = phonesIn(window, { ...last, settings, text, browser, runs, tell, quitAsks: quit.open });
-  serveLeaving(window, text, { ...last, ...imports, quit, settings, jobs: () => runs, toFront });
+  leavingIn(window, text, { ...last, ...imports, quit, settings, jobs: () => runs });
   const outside = serveOutside(window, { ...last, settings, tell });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit, outside.quit);
   finishForms = held.quit;

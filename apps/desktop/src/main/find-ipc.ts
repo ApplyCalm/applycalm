@@ -102,6 +102,8 @@ export interface ServedFinds {
   readonly newJobs: () => Promise<NeedsYou["newJobs"]>;
   /** Hears that the person may allow a phone no more. */
   readonly phonesChanged: () => void;
+  /** Whether a search is at work. */
+  readonly looks: () => boolean;
   /** Ends the look at work, and starts none after. */
   readonly quit: () => Promise<void>;
 }
@@ -433,6 +435,7 @@ export function serveFinds(
       phones.phonesChanged();
       void services.limits.phonesChanged().catch(failed);
     },
+    looks: () => flow.busy() !== undefined,
     quit: flow.quit,
   };
 }
