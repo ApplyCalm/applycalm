@@ -21,7 +21,7 @@ import { isolated } from "../../src/renderer/format.ts";
 import { until } from "./held-tools.ts";
 import { withoutHome } from "./limit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { detailOf, plant, rowOf } from "./provider-steps.ts";
+import { detailOf, plant, rowOf, select } from "./provider-steps.ts";
 
 after(watchFront());
 const shots = join(import.meta.dirname, "../../dist/e2e/newer-tool");
@@ -247,6 +247,50 @@ void test(
   },
 );
 
+void test(
+  "an account that runs the main program offers Update again once that is another one",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("newer-tool-inherited");
+    const file = claudeIn(folder);
+    writeFileSync(file("go"), "");
+    const older = file("other/.local/share/claude/versions/2.1.0");
+    plant(older, 'echo "2.1.0 (Claude Code)"');
+    const site = await registries();
+    const cue = { APPLYCALM_JOB_SYSTEMS: site.origin };
+    const setups = [{ id: WORK, name: "Work" }];
+    const app = await startApp(folder, { language: "en", appearance: "light", setups }, cue);
+    try {
+      const { page } = app;
+      await openClaude(page);
+      const row = updateRow(page);
+      const update = row.getByRole("button", {
+        name: say("settings.providers.update"),
+        exact: true,
+      });
+      const openWork = async () => {
+        await page.getByRole("link", { name: /Work/ }).click();
+        await shown(detailOf(page).getByRole("heading", { name: /Work/ }));
+      };
+      await openWork();
+      await update.click();
+      await shown(row.getByText(say("settings.providers.updated"), { exact: true }));
+
+      await select(page, say, "claude");
+      const path = detailOf(page).getByLabel(say("settings.providers.pathLabel"));
+      await path.fill(older);
+      await path.press("Enter");
+      await shown(update);
+      await openWork();
+      await shown(update);
+    } finally {
+      site.close();
+      await app.close();
+    }
+  },
+);
+
 void test("a tool ApplyCalm can't update gives the command to run", LIMIT, async () => {
   const say = messagesOf("en");
   const folder = freshFolder("newer-tool-by-hand");
@@ -304,7 +348,9 @@ void test("a check that got no answer says so, and Check again asks again", LIMI
     const name = claudeName(say);
     const failed = { name, status: say("settings.providers.updateFailed") };
     const news = say("settings.providers.changed", failed);
-    await until("the failure for a screen reader", async () => (await heard.innerText()) === news);
+    // The slower tool's own failure can stand under it by now.
+    const lines = async () => (await heard.innerText()).split("\n");
+    await until("the failure for a screen reader", async () => (await lines()).includes(news));
     await until("the slower tool's question", () => registry.asked.includes(OPENCODE));
     assert.deepEqual(registry.asked, [CLAUDE, OPENCODE]);
     registry.site.up = true;

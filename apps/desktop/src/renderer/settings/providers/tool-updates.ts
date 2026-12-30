@@ -15,12 +15,12 @@ interface Started {
   readonly had: string;
   readonly offer: NewerTool;
   /** The path that was saved for the tool, as another one is another installation. */
-  readonly saved: string | undefined;
+  readonly saved: string;
 }
 
-/** A tool as its row shows it, with the path the person saved for it. */
+/** A tool as its row shows it, with the path saved for it, or for its provider where it has none. */
 export interface RowTool extends ShownTool {
-  readonly saved: string | undefined;
+  readonly saved: string;
 }
 
 /** What the page says of one tool's versions, and what its buttons do. */

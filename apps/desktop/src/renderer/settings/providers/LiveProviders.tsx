@@ -8,6 +8,7 @@ import { setupsOf } from "../../../shared/setups.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import { followUp } from "./after-answer.ts";
+import { savedPath } from "./last-answers.ts";
 import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { ProviderNotice } from "./DetailParts.tsx";
 import { useCheckTimes } from "./check-times.ts";
@@ -408,7 +409,7 @@ function CheckedProviders(props: LiveProvidersProps) {
     tool: rowKey(row),
     version: row.version,
     path: row.path,
-    saved: live.setups.of(rowKey(row)).path,
+    saved: savedPath(props.state.settings, rowKey(row)),
   }));
   const newer = useNewerTools(asks ? tools : [], props.visible, live.generation);
   const news = useToolNews(tools, newer, live.actions.onRefresh);
