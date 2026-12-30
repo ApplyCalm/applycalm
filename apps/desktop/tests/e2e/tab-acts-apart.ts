@@ -90,12 +90,14 @@ const actsOn = (page: WebContents) => agentMoves(page, async () => undefined);
 
 /** The person's page opened a tab of another site, that one a third, and the one between closed. */
 async function afterOrphaned(tab: Tab) {
-  const [between, third] = ["localhost", "third.localhost"].map((host) =>
+  const [between, third] = ["localhost", "jobs.orchard.example"].map((host) =>
     tab.run.page.replace("127.0.0.1", host),
   );
   const opened = await openFrom(tab.page, between);
   const last = await openFrom(opened, third);
+  const closed = once(opened, "destroyed");
   opened.close();
+  await closed;
   const end = await after(tab, () => actsOn(last));
   last.close();
   return end;
@@ -131,6 +133,14 @@ async function actsIn(tab: Tab) {
     }),
   };
   await apart.loadURL(elsewhere);
+  // It moves there while the form's page asks the person a question, which they then say OK to.
+  const afterAsked = await after(tab, async () => {
+    await actsOn(apart);
+    const ok = pressOnOk(tab.page, Date.now);
+    await apart.loadURL(tab.run.page);
+    ok();
+  });
+  await apart.loadURL(elsewhere);
   // The page goes away again, once it could have told the form to leave.
   const afterLeft = await after(tab, async () => {
     await actsOn(apart);
@@ -152,7 +162,7 @@ async function actsIn(tab: Tab) {
   for (const each of [near, apart]) each.close();
   const [afterOrphan, afterEmpty] = [await afterOrphaned(tab), await afterBlank(tab)];
   const byWorker = { workerAfterNone, workerAfterNear, workerAfterApart, workerAfterOk };
-  return { ...seen, afterLeft, ...byWorker, afterOrphan, afterEmpty };
+  return { ...seen, afterAsked, afterLeft, ...byWorker, afterOrphan, afterEmpty };
 }
 
 export const actsApartOfTab = (run: Run): Promise<void> => pressesOf(run, actsIn);

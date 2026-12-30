@@ -1,7 +1,7 @@
 // Which pages an act of the agent's may have reached, so it ends the person's press there and in no
 // other tab (ARCHITECTURE §4.4). A change here is the owner's to read line by line (rule 28).
 
-/** A page, or a site one shows, which what was done there can stay behind in and reach a later page. */
+/** A page, or the domain one shows, where what was done can stay behind and reach a later page. */
 type Place<P> = P | string;
 
 /** An act of the agent's that runs now. */
@@ -17,8 +17,8 @@ interface Act<P> {
 export interface Pages<P> {
   /** The pages whose scripts reach each other, `page` among them, or undefined when it cannot be read. */
   readonly groupOf: (page: P) => readonly P[] | undefined;
-  /** The sites `page` shows, whose storage and workers go on when it leaves. */
-  readonly sitesOf: (page: P) => readonly string[];
+  /** The domain `page` shows, whose cookies, storage and workers go on when it leaves. */
+  readonly domainOf: (page: P) => string | undefined;
 }
 
 export interface ActMarks<P> {
@@ -41,25 +41,28 @@ export interface ActMarks<P> {
 /** The count of the last act that may have reached each place, 0 where none did. */
 function marksByPlace<P extends object>() {
   const pages = new WeakMap<P, number>();
-  const sites = new Map<string, number>();
+  const domains = new Map<string, number>();
   const of = (place: Place<P>) =>
-    (typeof place === "string" ? sites.get(place) : pages.get(place)) ?? 0;
+    (typeof place === "string" ? domains.get(place) : pages.get(place)) ?? 0;
   return {
     of,
     /** Raises the mark of `place` to `count`, and never takes a later one back. */
     raise: (place: Place<P>, count: number) => {
       if (count <= of(place)) return;
-      if (typeof place === "string") sites.set(place, count);
+      if (typeof place === "string") domains.set(place, count);
       else pages.set(place, count);
     },
   };
 }
 
 /** Gives the places that `page` and its group are, and those that any page of `from` reaches now. */
-function placesFrom<P extends object>({ groupOf, sitesOf }: Pages<P>) {
+function placesFrom<P extends object>({ groupOf, domainOf }: Pages<P>) {
   const placesOf = (page: P): readonly Place<P>[] | undefined => {
     const group = groupOf(page);
-    return group === undefined ? undefined : [...group, ...group.flatMap(sitesOf)];
+    return group?.flatMap((each): Place<P>[] => {
+      const domain = domainOf(each);
+      return domain === undefined ? [each] : [each, domain];
+    });
   };
   /** A page of `from` can have left the one the act is on, and go on to others by itself. */
   const reachable = (from: ReadonlySet<Place<P>>) => {
@@ -115,12 +118,20 @@ function followed<P extends object>(pages: Pages<P>) {
 /** Follows the acts of the agent's over `pages`. */
 export function actMarks<P extends object>(pages: Pages<P>): ActMarks<P> {
   const { counts, marks, running, placesOf, joins, reaches, ends } = followed(pages);
-  /** What was done to one place of a group may reach each other one from now on. */
+  /**
+   * What was done to one place of a group may reach each other one from now on, also what an act
+   * that runs left on a domain its page is gone from. Gives the places, or undefined as placesOf.
+   */
   const spreads = (page: P) => {
-    for (const act of running) reaches(act);
-    const places = placesOf(page) ?? [page];
+    const read = placesOf(page);
+    const places = read ?? [page];
+    for (const act of running) {
+      reaches(act);
+      if (places.some((place) => act.reached.has(place))) joins(act, places);
+    }
     const latest = Math.max(...places.map(marks.of));
     for (const place of places) marks.raise(place, latest);
+    return read;
   };
   const anywhere = (before: number) => running.size > 0 || counts.now > before;
   return {
@@ -133,20 +144,15 @@ export function actMarks<P extends object>(pages: Pages<P>): ActMarks<P> {
       return () => ends(act);
     },
     runs: (page) => {
-      for (const act of running) reaches(act);
-      const places = placesOf(page);
-      if (places === undefined) return running.size > 0;
-      return [...running].some(
-        (act) => act.everywhere || places.some((place) => act.reached.has(place)),
-      );
+      if (spreads(page) === undefined) return running.size > 0;
+      return [...running].some((act) => act.everywhere || act.reached.has(page));
     },
     since: (page, before) => {
-      if (placesOf(page) === undefined) return anywhere(before);
-      spreads(page);
+      if (spreads(page) === undefined) return anywhere(before);
       return Math.max(marks.of(page), counts.everywhere) > before;
     },
     anywhere,
-    changed: spreads,
+    changed: (page) => void spreads(page),
     carries: (opener, opened) => {
       spreads(opener);
       marks.raise(opened, marks.of(opener));

@@ -40,40 +40,32 @@ function openedBy(page: WebContents, opener: WebContents): boolean {
 /** The site of a frame, also of an empty one, which has that of the page that opened it. */
 const siteIn = ({ origin, url }: WebFrameMain): string | undefined => siteOf(origin) ?? siteOf(url);
 
-/** The end of the host of `site`, as "example.com", which every site of one company has. */
-const endOf = (site: string): string =>
-  (site.split(/[/:]+/)[1] ?? "").split(".").slice(-2).join(".");
-
 /**
- * The sites that `page` and its frames show, each with the company of the page. Two that show one
- * of these can tell each other to send with no window between, and what one leaves there the other
- * finds. Chromium keeps frames apart whose pages are of two companies.
+ * The end of the host `page` shows, as "example.com", which every site of one company has. Two
+ * pages with the same one can tell each other to send with no window between, as by a cookie, and
+ * what one leaves there the other finds. Chromium keeps the storage of a frame apart by the end of
+ * its page's host, so a frame adds none.
  */
-export function sitesOf(page: WebContents): readonly string[] {
-  // A frame whose process crashed stays on its page, and runs nothing.
-  const frames = framesOf(page).filter((frame) => !frame.isDestroyed());
-  const main = frames.find(({ parent }) => parent === null);
-  const company = endOf((main && siteIn(main)) ?? "");
-  return frames.flatMap((frame) => {
-    const site = siteIn(frame);
-    return site === undefined ? [] : [`${company} ${site}`];
-  });
+export function domainOf(page: WebContents): string | undefined {
+  const [main] = framesOf(page);
+  const host = (main && siteIn(main))?.split(/[/:]+/)[1];
+  return host?.split(".").slice(-2).join(".");
 }
 
-function sharesSite(one: WebContents, other: WebContents): boolean {
-  const sites = new Set(sitesOf(other));
-  return sitesOf(one).some((site) => sites.has(site));
+function sharesDomain(one: WebContents, other: WebContents): boolean {
+  const domain = domainOf(one);
+  return domain !== undefined && domain === domainOf(other);
 }
 
 const linked = (one: WebContents, other: WebContents): boolean =>
   familyOf(one) === familyOf(other) ||
   openedBy(one, other) ||
   openedBy(other, one) ||
-  sharesSite(one, other);
+  sharesDomain(one, other);
 
 /**
  * The other pages whose scripts those of `page` can reach: the one that opened it, each one it
- * opened, those opened by one of these, those of its own site, and theirs in turn.
+ * opened, those opened by one of these, those of its own domain, and theirs in turn.
  */
 export function reachedFrom(page: WebContents): readonly WebContents[] {
   const reached = new Set([page]);

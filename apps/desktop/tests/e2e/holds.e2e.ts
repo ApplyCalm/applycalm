@@ -32,7 +32,7 @@ void test(
       drafts: ["PUT /draft", "POST /applications"],
       freezes: { woke: true, kept: "sent" },
       submits: { answer: POSTED, sent: "sent" },
-      frames: { heard: "near", near: true, apart: false },
+      frames: { heard: "near", near: true, bare: true, apart: false },
     });
     const sent = forms.requests.filter(
       ({ method, path }) => method === "POST" && path !== "/parts",

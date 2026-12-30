@@ -4,7 +4,7 @@
 import type { WebContents } from "electron";
 import { actMarks } from "./act-marks.ts";
 import { personActs } from "./agent-press.ts";
-import { groupOf, sitesOf } from "./reach.ts";
+import { domainOf, groupOf } from "./reach.ts";
 import { type HeardInput, isSentAs, type SentInput } from "./sent-input.ts";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
@@ -25,8 +25,8 @@ const actingOn = new WeakMap<WebContents, number>();
 const driven = new WeakMap<WebContents, object>();
 const taking = new WeakSet<object>();
 // An act on one tab can make its page send the form of another one whose scripts it reaches, as one
-// it opened or one of its site. So no press made before the latest act that may reach it counts.
-const acts = actMarks({ groupOf, sitesOf });
+// it opened or one of its domain. So no press made before the latest act that may reach it counts.
+const acts = actMarks({ domainOf, groupOf });
 
 /** A press the phone makes in a page, from when it is sent until Electron told of it or never will. */
 interface Coming {
@@ -228,7 +228,7 @@ export function watchPresses(page: WebContents, now: () => number): void {
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);
-  // What the agent did to a page goes on with it to the site it moves to.
+  // What the agent did to a page goes on with it to the domain it moves to.
   page.on("did-frame-navigate", () => reachChanged(page));
 }
 
@@ -323,10 +323,11 @@ export const pressedAfter = (page: WebContents, since: number): boolean =>
  * and no Hand back or fill turn's start there, nor an act of the agent's that may reach it, came since.
  */
 export function pressOnOk(page: WebContents, now: () => number): () => void {
-  if (!mayPost(page, now())) return () => undefined;
-  const [count, over] = [acts.now(), ended.get(page)];
+  const last = pressed.get(page);
+  if (last === undefined || !mayPost(page, now())) return () => undefined;
+  const over = ended.get(page);
   return () => {
-    if (acted(page, count) || ended.get(page) !== over) return;
+    if (acted(page, last.acts) || ended.get(page) !== over) return;
     pressed.set(page, { at: now(), acts: acts.now() });
   };
 }
