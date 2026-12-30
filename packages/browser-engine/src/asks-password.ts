@@ -5,7 +5,13 @@ import type { Frame, Page } from "playwright-core";
 async function inSight(frame: Frame): Promise<boolean> {
   const parent = frame.parentFrame();
   if (parent === null) return true;
-  return (await (await frame.frameElement()).isVisible()) && inSight(parent);
+  const element = await frame.frameElement();
+  try {
+    if (!(await element.isVisible())) return false;
+  } finally {
+    await element.dispose();
+  }
+  return inSight(parent);
 }
 
 /** Whether `tab` asks for a password, in itself or in a frame, as a read takes the words of both. */

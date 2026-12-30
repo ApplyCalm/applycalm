@@ -19,15 +19,19 @@ export async function documentsOf(tab: Page, refs: Iterable<string>): Promise<Do
     const frame = frameOf(ref);
     if (frame !== undefined && !first.has(frame)) first.set(frame, ref);
   }
-  const found = await Promise.all(
-    Array.from(first, async ([frame, ref]) => {
-      const lookup = await withElement(tab, ref, (element) =>
-        element.evaluateHandle((node) => node.ownerDocument),
-      );
-      return lookup.gone ? [] : [[frame, lookup.value] as const];
-    }),
-  );
-  return new Map(found.flat());
+  const lookups = Array.from(first, async ([frame, ref]) => {
+    const lookup = await withElement(tab, ref, (element) =>
+      element.evaluateHandle((node) => node.ownerDocument),
+    );
+    return lookup.gone ? [] : [[frame, lookup.value] as const];
+  });
+  try {
+    return new Map((await Promise.all(lookups)).flat());
+  } catch (cause) {
+    // One that failed fails them all at once. Each of the others lets its document go as it comes.
+    void Promise.allSettled(lookups.map(async (one) => letDocumentsGo(new Map(await one))));
+    throw cause;
+  }
 }
 
 /** The frames of `documents` that show the same document still. */

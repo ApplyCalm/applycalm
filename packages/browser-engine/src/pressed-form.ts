@@ -148,7 +148,12 @@ const unread = (): null => null;
 async function answersInFrame(frame: Frame): Promise<FormAnswers | null> {
   const read = async () => {
     const root = await frame.$(":root");
-    return root === null ? { names: [], values: [] } : answersOf(root);
+    if (root === null) return { names: [], values: [] };
+    try {
+      return await answersOf(root);
+    } finally {
+      await root.dispose();
+    }
   };
   return Promise.race([read().catch(unread), setTimeout(FRAME_MS, null)]);
 }

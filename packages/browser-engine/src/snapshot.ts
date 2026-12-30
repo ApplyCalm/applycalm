@@ -15,8 +15,7 @@ import {
 } from "./aside.ts";
 import { asksPerson } from "./asks-person.ts";
 import { byAgent } from "./box-owner.ts";
-import { type BoxesRead, type BoxesTold, boxWaits, onceFree, readsBoxes } from "./boxes.ts";
-import { childPagesOf } from "./child-tabs.ts";
+import { type BoxesRead, type BoxesTold, readsBoxes } from "./boxes.ts";
 import type { Seen } from "./elements.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { withFileTypes } from "./file-types.ts";
@@ -29,7 +28,7 @@ import { readLabelled } from "./labelled.ts";
 import { hostOf, hostsRead, type HostsRead } from "./led-hosts.ts";
 import { linksOf } from "./links.ts";
 import { type Found, forgetFound, noneFound } from "./marks.ts";
-import { connectionTo } from "./connection.ts";
+import { boxesOn, connectionTo } from "./connection.ts";
 import { readableFor } from "./page-owners.ts";
 import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
@@ -323,21 +322,29 @@ async function readOnce(
   ]);
   if (asks === true || state.found.theirs.size > 0) boxes?.asksPerson();
   if (tree === undefined || asks === undefined) return undefined;
-  const [links, typed, documents] = await Promise.all([
-    linksOf(tab, tree).catch(moved),
-    withFileTypes(tab, tree).catch(moved),
-    documentsOf(tab, shown.seen.keys()).catch(moved),
-  ]);
-  // The tab may have left its page while it was read.
-  const address = tab.url();
-  const after = refusalAt(address);
-  if (after !== undefined) return { result: { refused: after }, links: new Map() };
-  if (links === undefined || typed === undefined || documents === undefined) return undefined;
-  // The title is read before the frames are checked, so it is the title of the page read.
-  const title = await tab.title().catch(moved);
-  if (title === undefined || changed()) return undefined;
-  const read = { address, title, tree: typed };
-  return { result: { read }, links, seen: shown.seen, documents, boxes };
+  const looked = documentsOf(tab, shown.seen.keys()).catch(moved);
+  let keeps = false;
+  try {
+    const [links, typed, documents] = await Promise.all([
+      linksOf(tab, tree).catch(moved),
+      withFileTypes(tab, tree).catch(moved),
+      looked,
+    ]);
+    // The tab may have left its page while it was read.
+    const address = tab.url();
+    const after = refusalAt(address);
+    if (after !== undefined) return { result: { refused: after }, links: new Map() };
+    if (links === undefined || typed === undefined || documents === undefined) return undefined;
+    // The title is read before the frames are checked, so it is the title of the page read.
+    const title = await tab.title().catch(moved);
+    if (title === undefined || changed()) return undefined;
+    keeps = true;
+    const read = { address, title, tree: typed };
+    return { result: { read }, links, seen: shown.seen, documents, boxes };
+  } finally {
+    // Not waited for, and a lookup that failed has told so above.
+    if (!keeps) void Promise.allSettled([looked.then(letDocumentsGo)]);
+  }
 }
 
 interface Read {
@@ -456,23 +463,14 @@ async function applyRead(
   return told === undefined ? result : { ...result, boxes: told };
 }
 
+/** `result` for a read whose documents nobody keeps, once they are let go. */
+const thrownAway = (found: Read, result?: SnapshotResult) =>
+  letDocumentsGo(found.documents).then(() => result);
+
 /** `result` of a read, or the box as its reason when it waited for one in vain, as `held` says. */
 function unlessBox(held: () => boolean, result: SnapshotResult): SnapshotResult {
   const late = "refused" in result && result.refused === "read_timed_out";
   return late && held() ? { refused: "page_box" } : result;
-}
-
-/** Whether a box that waits for the person holds a read of `page`, and what waits until none does. */
-function boxesOn(
-  page: WebContents,
-  playwright: ReturnType<typeof connectionTo>,
-  application: number | undefined,
-) {
-  // Playwright that connects meets every tab the page opened, and a box in one holds it.
-  const held = () =>
-    boxWaits(page) ||
-    (playwright.current() === undefined && childPagesOf(page, application).some(boxWaits));
-  return { held, free: () => new Promise<void>((gone) => onceFree(held, gone)) };
 }
 
 /**
@@ -513,10 +511,10 @@ export function pageReaderFor(
     if (open === undefined || late.over || closed()) return undefined;
     const reading = state.documents;
     const found = await readStill(open.tab, state, { ...watching, time: late }, READS);
-    if (late.over) return undefined;
+    if (late.over) return thrownAway(found);
     // The tab may have gone back to one while this waited, and the read is of what it shows since.
-    if (isOthers(page, application)) return { refused: "no_page" };
-    if (aside) return letDocumentsGo(found.documents).then(() => found.result);
+    if (isOthers(page, application)) return thrownAway(found, { refused: "no_page" });
+    if (aside) return thrownAway(found, found.result);
     state.commits = frames.commits();
     return applyRead(state, hosts, state.documents === reading, found);
   };

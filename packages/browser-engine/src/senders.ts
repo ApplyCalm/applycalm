@@ -15,12 +15,19 @@ export interface Senders<Page extends object> {
   readonly of: (page: Page, sent: Sent) => Page | undefined;
 }
 
+/** Where a frame was sent, and by which page. */
+interface Note<Page> {
+  readonly url: string;
+  readonly page: Page | undefined;
+}
+
 /** An address without its fragment, which a request leaves out. */
 export const unhashed = (url: string): string => url.split("#", 1)[0] ?? url;
 
 export function sendersOf<Page extends object>(): Senders<Page> {
-  // By the frame's id, so another frame's navigation changes none.
-  const sentInto = new Map<number, { readonly url: string; readonly page: Page | undefined }>();
+  // By the frame's id, so another frame's navigation changes none. A page that is gone takes its
+  // frames' notes along, as a request that asks for no page's form takes none.
+  const sentInto = new WeakMap<Page, Map<number, Note<Page>>>();
   // The addresses that another page sent a frame of this one to, when Electron named no frame, each
   // with how often.
   const unnamed = new WeakMap<Page, Map<string, number>>();
@@ -35,9 +42,11 @@ export function sendersOf<Page extends object>(): Senders<Page> {
   return {
     note: (page, { url, frame }, from) => {
       const id = frame?.frameTreeNodeId;
-      if (id !== undefined && from === page) sentInto.delete(id);
-      else if (id !== undefined) sentInto.set(id, { url: unhashed(url), page: from });
-      else if (from !== page) {
+      if (id !== undefined && from === page) sentInto.get(page)?.delete(id);
+      else if (id !== undefined) {
+        const notes = sentInto.get(page) ?? new Map<number, Note<Page>>();
+        sentInto.set(page, notes.set(id, { url: unhashed(url), page: from }));
+      } else if (from !== page) {
         const notes = unnamed.get(page) ?? new Map<string, number>();
         unnamed.set(page, notes.set(unhashed(url), (notes.get(unhashed(url)) ?? 0) + 1));
       }
@@ -46,9 +55,10 @@ export function sendersOf<Page extends object>(): Senders<Page> {
       const id = frame?.frameTreeNodeId;
       // Taken first, so the note of a request that names no frame either ends with it.
       if (takesUnnamed(page, unhashed(url)) || id === undefined) return undefined;
-      const sent = sentInto.get(id);
+      const notes = sentInto.get(page);
+      const sent = notes?.get(id);
       if (sent === undefined) return page;
-      sentInto.delete(id);
+      notes?.delete(id);
       return sent.url === unhashed(url) ? sent.page : undefined;
     },
   };
