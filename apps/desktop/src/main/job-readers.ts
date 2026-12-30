@@ -201,6 +201,20 @@ const hasFirstTab = (application: number, but: number): boolean =>
     (tab) => tab !== but && !tabOwners.isChild(tab) && !tabOwners.isBeside(tab),
   );
 
+/**
+ * Whether the tab `lent` goes back to the application that had it. It stays once that one's turn
+ * has another, bound yet or not, and what it held here drops, as a start in its place would drop
+ * it. It stays too once only the person has another there, unless a form waits for its Send it.
+ */
+function goesBack({ tab, from }: Lent, { kept, heldForms }: Partial<TurnForms>): boolean {
+  const forms = heldForms?.(from, tab) ?? new Set<string>();
+  if (kept?.turnsTabs(from).some((one) => one !== tab) === true) {
+    dropForms(forms);
+    return false;
+  }
+  return forms.size > 0 || !hasFirstTab(from, tab);
+}
+
 /** The application that last used a first tab. `changed` hears of it as such a tab passes on. */
 function tabUser(changed: (application: number) => void, memory: TabMemory) {
   let user: number | undefined;
@@ -318,8 +332,7 @@ export function readerManager(
     giveBack: (application) => {
       const from = lent.get(application);
       const lends = from !== undefined && tabOwners.ownerOf(from.tab) === application;
-      // One that took another tab since has that one, so this stays where it is.
-      if (lends && !hasFirstTab(from.from, from.tab)) bind(from.from, from.tab, from.persons);
+      if (lends && goesBack(from, beside)) bind(from.from, from.tab, from.persons);
       lent.delete(application);
     },
     forget: (application) => {

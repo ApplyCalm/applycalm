@@ -109,3 +109,34 @@ void test("a page the person opens gets none of the tabs another application's t
     end();
   }
 });
+
+void test("a form an application holds keeps its tabs its own, whoever's turn starts there", () => {
+  const { tabs, working, forms, turn, end } = browser(11_400);
+  try {
+    turn(1);
+    working.add(2);
+    assert.equal(tabs.take(2).page.id, 11_400);
+    // The page sends it on a timer, before the second one's tools open the tab.
+    forms.add(11_400);
+    assert.equal(tabs.persons(1).page.id, 11_400);
+    assert.equal(tabOwners.ownerOf(11_400), 1, "so its Send it still works");
+  } finally {
+    end();
+  }
+});
+
+void test("an application whose profile changed gets no tabs its turn had in the old one", () => {
+  const { tabs, working, profiles, turn, end } = browser(11_500);
+  try {
+    working.add(1);
+    turn(1);
+    // Its turn is over but for its last steps, so it still has them.
+    tabOwners.forgetOwner(1);
+    profiles.set(1, "2");
+    const { page, profile } = tabs.persons(1);
+    assert.deepEqual([page.id, profile], [11_501, "2"]);
+    assert.equal(tabs.take(1).page.id, 11_501);
+  } finally {
+    end();
+  }
+});

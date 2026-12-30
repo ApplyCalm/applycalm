@@ -3,7 +3,7 @@
 // move out of work (ARCHITECTURE §4.4, council on PR 357).
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { holdForm } from "@applycalm/browser-engine/held";
+import { dropForms, holdForm } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -42,6 +42,7 @@ export async function lentTab(page: WebContents, folder: string) {
   await lentAsNoteWritten(page, join(folder, "noting"));
   await personsAgain(page, join(folder, "persons"));
   await staysWithOther(page, join(folder, "stays"));
+  await staysForTurn(page, join(folder, "turn"));
   await sentBeforeOtherFails(page, join(folder, "sent"));
   await sentDuringOther(page, join(folder, "during"));
   await sentAsLinkFails(page, join(folder, "link"));
@@ -274,13 +275,55 @@ async function staysWithOther(page: WebContents, folder: string) {
   readers.giveBack(other);
   const now = () => [page, second].map(({ id }) => tabOwners.ownerOf(id));
   assert.deepEqual(now(), [other, first]);
-  await leave(second, readers, first);
+  // The gone page of one turn hides no other turn's.
   window.destroy();
+  assert.equal(readers.readingOn(page.id)?.application, other);
+  await leave(page, readers, other);
+  tabOwners.forgetOwner(first);
   await lends();
   readers.startEnded(other, true);
   readers.giveBack(other);
   assert.equal(tabOwners.ownerOf(page.id), other);
   await leave(page, readers, other);
+}
+
+/**
+ * A lent tab stays with the other application also when the first one's turn took another one that
+ * it did not bind yet. A form it holds there goes, as a start in its place would drop it, but one
+ * goes back with its tab when only the person has another page of the first one.
+ */
+async function staysForTurn(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const [first, other] = [await workspace(newJob()), await workspace(newJob())];
+  await workspace(startRun(first, "codex"));
+  const { held } = turnsOnTab(page, workspace, folder, { harness: failing, line: () => first });
+  const [turnsNext, personsNext] = [-1, -2];
+  const took: number[] = [];
+  const readers = readerManager(changed, {
+    kept: { turnsTabs: (id) => (id === first ? took : []), turnIn: () => undefined },
+    heldForms: (application, tabId) => held.formsOf(application, tabId),
+  });
+  const fails = async () => {
+    await readers.readerFor(first, page, AT_WORK);
+    const form = holdOn(page, held, -13);
+    await readers.readerFor(other, page, AT_WORK);
+    return form;
+  };
+  try {
+    await fails();
+    took.push(turnsNext);
+    readers.giveBack(other);
+    assert.deepEqual([tabOwners.ownerOf(page.id), held.formsOf(first).size], [other, 0]);
+    took.pop();
+    const form = await fails();
+    tabOwners.bindPersons(personsNext, first);
+    readers.giveBack(other);
+    assert.deepEqual([tabOwners.ownerOf(page.id), [...held.formsOf(first)]], [first, form.ids]);
+  } finally {
+    dropForms();
+    tabOwners.forget(personsNext);
+    await leave(page, readers, first);
+  }
 }
 
 /**

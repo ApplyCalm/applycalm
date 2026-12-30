@@ -24,6 +24,8 @@ export const askedByBrowser = async (
   needs: {
     holds: (application: number) => runs()?.holdsPage(application) ?? false,
     works: (application: number) => runs()?.worksOn(application) ?? false,
+    holdsForm: (application: number, tabId: number) =>
+      runs()?.holdsForm(application, tabId) ?? false,
   },
   goesOn: (application: number) => {
     const { working = false, drives = false } = runs()?.activity(application) ?? {};

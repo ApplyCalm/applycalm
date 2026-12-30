@@ -9,6 +9,8 @@ export function browser(first: number) {
   const waiting = new Set<number>();
   /** The applications whose turn is under way. */
   const working = new Set<number>();
+  /** The first pages that hold a form on their application's own line. */
+  const forms = new Set<number>();
   const popups = new Map<number, number[]>();
   /** The application whose page each tab shows. */
   const shows = new Map<number, number>();
@@ -35,7 +37,11 @@ export function browser(first: number) {
       undoing: ({ page }) => undoing.has(page.id),
       given: ({ page }, application) => void given.push([page.id, application]),
     },
-    { holds: (id) => waiting.has(id), works: (id) => working.has(id) },
+    {
+      holds: (id) => waiting.has(id),
+      works: (id) => working.has(id),
+      holdsForm: (id, tab) => forms.has(tab) && tabOwners.ownerOf(tab) === id,
+    },
     ({ id }) => (popups.get(id) ?? []).map(pageOf),
     ({ id }) => shows.get(id),
   );
@@ -48,6 +54,18 @@ export function browser(first: number) {
   const end = () => {
     for (const { page } of tabs.all()) tabOwners.forget(page.id);
   };
-  const sets = { tabs, waiting, working, popups, looked, undoing, given, shows, profiles, closed };
+  const sets = {
+    tabs,
+    waiting,
+    working,
+    forms,
+    popups,
+    looked,
+    undoing,
+    given,
+    shows,
+    profiles,
+    closed,
+  };
   return { ...sets, turn, end };
 }
