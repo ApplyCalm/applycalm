@@ -75,6 +75,8 @@ interface PagesKept {
    * gone, so no other turn takes the tabs it may still move.
    */
   readonly worksOn: (application: number) => boolean;
+  /** Whether the line of `application` shows a form held on the tab `tabId`. */
+  readonly holdsForm: (application: number, tabId: number) => boolean;
   /** The pane shows the tabs of `application` now, so the page asks again who drives them. */
   readonly tabsSwitched: (application: number) => void;
 }
@@ -114,6 +116,7 @@ export const pagesKept = (runs: Runs): PagesKept => ({
   tabActivity: (tabId) => activityIn(runs, tabId),
   holdsPage: (application) => holdsPage(runs, application),
   worksOn: (application) => worksOn(runs, application),
+  holdsForm: (application, tabId) => runs.options.heldForms(application, tabId).size > 0,
   tabsSwitched: (application) => refresh(runs.options, application),
 });
 

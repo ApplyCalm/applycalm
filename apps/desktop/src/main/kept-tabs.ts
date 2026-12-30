@@ -139,6 +139,8 @@ export interface Needs {
   readonly holds: (application: number) => boolean;
   /** Whether a turn of it is under way, so no other one may take the tabs that turn has. */
   readonly works: (application: number) => boolean;
+  /** Whether its line shows a form held on the tab `tabId`, which it needs that tab to send. */
+  readonly holdsForm: (application: number, tabId: number) => boolean;
 }
 
 type Opened<T extends Tabs> = (page: T["page"]) => readonly Page[];
@@ -197,7 +199,8 @@ function takenSets<T extends Tabs>(works: Needs["works"], opened: Opened<T>) {
  * the most the app keeps, one no page and no turn needs makes way for one in another profile. One
  * with pages opened from it never does, as the person may have typed in them.
  */
-function shelf<T extends Tabs>(sets: TabSets<T>, { holds, works }: Needs, opened: Opened<T>) {
+function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>) {
+  const { holds, works, holdsForm } = needs;
   const tabs: T[] = [];
   const taken = takenSets(works, opened);
   const isFree = (page: Page) => {
@@ -220,6 +223,7 @@ function shelf<T extends Tabs>(sets: TabSets<T>, { holds, works }: Needs, opened
   return {
     tabs,
     taken,
+    holdsForm,
     free,
     spent,
     spares,
@@ -243,7 +247,7 @@ function shelf<T extends Tabs>(sets: TabSets<T>, { holds, works }: Needs, opened
 /** Chooses the tabs of an application's turn: its own, or free ones, until it needs new ones. */
 function choice<T extends Tabs>(
   sets: TabSets<T>,
-  { tabs, taken, free, spares }: ReturnType<typeof shelf<T>>,
+  { tabs, taken, holdsForm, free, spares }: ReturnType<typeof shelf<T>>,
   { fits, of }: ReturnType<typeof tabsOf<T>>,
 ) {
   const mayHave = (one: T, application: number) => free(one) && !taken.inUse(one, application);
@@ -251,14 +255,19 @@ function choice<T extends Tabs>(
     spares(from.filter((one) => mayHave(one, application) && fits(one, application)));
   /**
    * The set of `application`: its own, or the one its turn has and did not bind yet. One another
-   * turn at work took is that turn's from now on, so an application never has two.
+   * turn at work took is that turn's from now on, so an application never has two. One with a form
+   * on its own line stays, as its Send it needs it.
    */
   const ownOf = (application: number) => {
     const bound = of(application);
-    const taker = bound === undefined ? undefined : taken.takenFrom(application, bound);
-    if (bound !== undefined && taker === undefined) return bound;
-    if (bound !== undefined && taker !== undefined) tabOwners.bindPrimary(bound.page.id, taker);
-    return taken.now(application);
+    if (bound !== undefined) {
+      const taker = taken.takenFrom(application, bound);
+      if (taker === undefined || holdsForm(application, bound.page.id)) return bound;
+      tabOwners.bindPrimary(bound.page.id, taker);
+    }
+    const now = taken.now(application);
+    // Its profile can change while its turn's last steps are under way.
+    return now !== undefined && fits(now, application) ? now : undefined;
   };
   const next = (application: number) => {
     const own = ownOf(application);

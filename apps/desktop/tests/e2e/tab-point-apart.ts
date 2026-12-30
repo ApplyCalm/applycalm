@@ -223,6 +223,7 @@ function hostOn(window: BrowserWindow): Host {
     {
       holds: (application) => application === FILLED,
       works: (application) => turns.get(application)?.signal.aborted === false,
+      holdsForm: () => false,
     },
     () => [],
     () => undefined,

@@ -109,7 +109,11 @@ async function tabsOf(first: number, { options }: Awaited<ReturnType<typeof setu
       undoing: () => false,
       given: () => undefined,
     },
-    { holds: (id) => id === FILLED, works: (id) => pagesKept(runs).worksOn(id) },
+    {
+      holds: (id) => id === FILLED,
+      works: (id) => pagesKept(runs).worksOn(id),
+      holdsForm: () => false,
+    },
     ({ id }) => (popups.get(id) ?? []).map((popup) => ({ id: popup, isDestroyed: () => false })),
     () => undefined,
   );
