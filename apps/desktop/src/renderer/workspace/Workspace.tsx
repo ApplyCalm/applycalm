@@ -79,15 +79,19 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
   const opened =
     [...WORKING_ON, ...SETTLED].find((candidate) => candidate.id === openId) ?? FIRST_OPEN;
   // "agentLater" draws "agent" on a Codex that answers the Work account's models on the test's word,
-  // and "agentPicksLater" on an app that takes a pick on the test's word.
+  // and "agentPicksLater" on an app that takes a pick on the test's word. "agentWaits" is the turn
+  // before, when the person has control and picks, so their message box shows Send.
   const later = variant === "agentLater";
   const picksLater = variant === "agentPicksLater";
-  const drawnAs = later || picksLater ? "agent" : variant;
+  const picks = later || picksLater || variant === "agent" || variant === "agentWaits";
+  const drawnAs = picks ? (variant === "agentWaits" ? "took" : "agent") : variant;
   const drawn =
     opened.id === "kestrel" && drawnAs !== undefined
       ? (kestrelRun(drawnAs) ?? kestrelFill(drawnAs))
       : undefined;
   const application = drawn === undefined ? opened : shown(drawn, t);
+  // Each drawn state starts its message box and its pane afresh, with its own words and driver.
+  const drawing = `${application.id}/${variant ?? ""}`;
   // Its row in Working on shows the same state.
   const workingOn = frame.workingOn.map((row) => (row.id === application.id ? application : row));
   return (
@@ -97,8 +101,9 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
           <AgentHeader application={application} />
           <Feed key={application.id} application={application} />
           <Composer
+            key={drawing}
             working={application.agentDriving}
-            {...(drawn !== undefined && drawnAs === "agent"
+            {...(drawn !== undefined && picks
               ? {
                   tools: (
                     <PreviewPicker
@@ -110,8 +115,7 @@ export function Workspace({ route, openId, variant, state }: WorkspaceProps) {
               : {})}
           />
         </AgentPane>
-        {/* Each drawn state of the run starts its pane afresh, with its own driver. */}
-        <BrowserPane key={`${application.id}/${variant ?? ""}`} application={application} />
+        <BrowserPane key={drawing} application={application} />
       </AppFrame>
     </FrameDataContext>
   );

@@ -137,7 +137,7 @@ void test(
     });
     const say = messagesOf("en");
     try {
-      await openScreen(app.page, "workspace/kestrel/agent");
+      await openScreen(app.page, "workspace/kestrel/agentWaits");
       await setPageSize(app.page, { width: 1280, height: 800 });
       const button = app.page.locator("[data-part=agent-picker]");
       await shown(button);

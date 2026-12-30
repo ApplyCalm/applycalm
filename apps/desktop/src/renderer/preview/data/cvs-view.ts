@@ -1,5 +1,5 @@
 // Made-up: the CVs page's data from Maya's CVs, as a preview page draws it. "cv/empty" has no CV,
-// and "cv/unused" opens a CV no application has used yet.
+// and "cv/unused" opens a CV no application has used yet, as its row's own address does.
 import type { TFunction } from "i18next";
 import type { PrintableCv, PrintableEntry } from "@applycalm/resume-engine/print";
 import type { CvToEdit } from "../../../shared/cvs.ts";
@@ -27,6 +27,8 @@ const UNUSED: MadeUpCv = {
     },
   ],
 };
+
+const isUnused = (id: string | undefined): boolean => id === "unused" || id === UNUSED.id;
 
 const BY_LAST_USE = CVS.toSorted((a, b) => b.lastUsed.getTime() - a.lastUsed.getTime());
 
@@ -88,7 +90,7 @@ export function previewCvToEdit(
   id: string | undefined,
   wordsIn: (language: Cv["language"]) => TFunction,
 ): CvToEdit | undefined {
-  const cv = CVS.find((found) => found.id === id);
+  const cv = isUnused(id) ? UNUSED : CVS.find((found) => found.id === id);
   if (cv === undefined) return undefined;
   return {
     id: cv.id,
@@ -116,7 +118,7 @@ export function previewCvsView(
 ): CvsView {
   if (id === "empty") return { cvs: [], open: undefined };
   const used = BY_LAST_USE.map((cv) => itemOf(cv, cv.lastUsed));
-  if (id === "unused")
+  if (isUnused(id))
     return {
       cvs: [...used, itemOf(UNUSED, undefined)],
       open: openOf(UNUSED, undefined, wordsIn("en")),

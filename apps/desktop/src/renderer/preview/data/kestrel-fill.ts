@@ -205,7 +205,8 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
     unread: false,
     application: {
       ...onForm,
-      page: formPage(3),
+      agentDriving: true,
+      page: formPage(4),
       feed: [
         ...onForm.feed,
         { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
