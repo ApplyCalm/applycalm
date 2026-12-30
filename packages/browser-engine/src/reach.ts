@@ -50,16 +50,26 @@ const actedIn = new WeakMap<WebContents, Set<number>>();
 
 // The agent never acts in a CAPTCHA, and employers' pages of all kinds hold one. Its host ends as
 // that of other sites, such as a form or a search of Google's, which would tie all those pages.
-const CAPTCHA = /^https:\/\/(?:www\.google\.com\/recaptcha|challenges\.cloudflare\.com)\//;
+const CAPTCHA =
+  /^https:\/\/(?:(?:www|recaptcha)\.google\.com\/recaptcha|challenges\.cloudflare\.com)\//;
 export const isCaptcha = (address: string): boolean => CAPTCHA.test(address);
 
-/** The agent acts in the frames of `page` at `addresses`, one inside the other. Gives their domains. */
+/** Whether `frame` is a CAPTCHA's, or one that a CAPTCHA made inside its own. */
+const inCaptcha = ({ url, parent }: WebFrameMain): boolean =>
+  isCaptcha(url) || (parent !== null && inCaptcha(parent));
+
+/**
+ * The agent acts in the frames of `page` at `addresses`, one inside the other. Gives their domains.
+ * Playwright and Electron can tell two addresses of one frame, so each frame of such a site counts.
+ */
 export function noteFrames(page: WebContents, addresses: readonly string[]): readonly string[] {
   const noted = actedIn.get(page) ?? new Set();
+  // The page itself can move the focus into its CAPTCHA.
+  const sites = new Set(addresses.filter((each) => !isCaptcha(each)).map(siteOf));
   for (const { url, frameTreeNodeId } of framesOf(page))
-    if (addresses.includes(url)) noted.add(frameTreeNodeId);
+    if (sites.has(siteOf(url))) noted.add(frameTreeNodeId);
   actedIn.set(page, noted);
-  return addresses.map((each) => domainAt(siteOf(each))).filter((each) => each !== undefined);
+  return [...sites].map(domainAt).filter((each) => each !== undefined);
 }
 
 /**
@@ -73,12 +83,16 @@ export function domainsOf(page: WebContents, acted?: Acted): readonly string[] {
   const own = main && domainAt(siteIn(main));
   const noted = actedIn.get(page);
   const framed = (acted === undefined ? [] : inside).flatMap((frame) => {
-    const domain = isCaptcha(frame.url) ? undefined : domainAt(siteIn(frame));
+    const domain = inCaptcha(frame) ? undefined : domainAt(siteIn(frame));
     if (domain === undefined) return [];
     return noted?.has(frame.frameTreeNodeId) || acted?.(domain) ? [domain] : [];
   });
   return [...new Set(own === undefined ? framed : [own, ...framed])];
 }
+
+/** Every open page that shows `domain`, itself or in any frame but a CAPTCHA's. */
+export const holding = (domain: string): readonly WebContents[] =>
+  [...open].filter((each) => domainsOf(each, () => true).includes(domain));
 
 function sharesDomain(one: WebContents, other: WebContents, acted?: Acted): boolean {
   const theirs = domainsOf(other, acted);

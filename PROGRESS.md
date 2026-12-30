@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 The person's Submit in one tab no longer counts when the agent acted in another tab's frame of the same application system and either frame has gone since, or when the agent's Tab key moved into such a frame. A frame that crashes no longer keeps the app from reading the rest of its page.
 - 2026-12-30 The agent's acts count in every tab that shows the application system it acted on, in a frame or in a tab of its own, also once its frame moves on and as it only scrolls to a control. A CAPTCHA's frame ties no pages together. So a form still leaves only by the person's own press there (Next 1303, council).
 - 2026-12-30 The person's press on Submit also ends when the agent acts in a frame of an application system that this page holds too, as two employers' pages can. The two frames share cookies, so one could tell the other to send. A frame the agent never acts in, as a CAPTCHA's, still ties no pages together.
 - 2026-12-30 When a desktop end-to-end file changes, the commit hook now runs the test that keeps functional screenshots out of the visual review folder.
@@ -64,4 +65,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 An organisation can set up ApplyCalm for the people it serves with one settings file. It names the sites the agent stays off: the agent opens, reads and fills nothing there, and the person still can. Settings, Browser says who set it and lists the sites. ApplyCalm does not start on a file it can't use, and says why.
 - 2026-12-30 The checks of a commit read what is there: the hook finds the tests that read a whole folder, start another test or name a file, also one with an Arabic name or one that is gone, paths and messages stay as git keeps them, `Verified:` ends the message, a hook calls a TypeScript file, an empty test or one nothing runs counts for none, and a missing folder of AGENTS.md, a long log and a folder that differs from a file only in case are refused (audit R064-05 to -11, -13 to -16).
 - 2026-12-30 `bun.lock` follows `package.json` to `tar` 8.2.2, and the check `audit` finds nothing.
-- 2026-12-30 `tar`, which the installer builder uses, moves to 8.2.2, because two new advisories made the required check `audit` fail on every pull request. Nothing of it ships in the app. Only `package.json` changes here, and the lockfile follows in a commit of its own.

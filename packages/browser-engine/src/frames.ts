@@ -23,10 +23,13 @@ const LOOK_MS = 100;
 
 /**
  * The frames on `page`, none once it has no main frame to read. A renderer that crashes while its
- * page waits on a navigation leaves the main frame disposed, and reading its frames would throw.
+ * page waits on a navigation leaves the main frame disposed, and reading its frames would throw. A
+ * frame of another site has a process of its own, which can crash alone, and shows nothing then.
  */
 export const framesOf = (page: WebContents): WebFrameMain[] =>
-  page.isDestroyed() || page.mainFrame.isDestroyed() ? [] : page.mainFrame.framesInSubtree;
+  page.isDestroyed() || page.mainFrame.isDestroyed()
+    ? []
+    : page.mainFrame.framesInSubtree.filter((frame) => !frame.isDestroyed());
 
 /**
  * The id of the frame of `page` that runs as `routingId` in the process `processId`, which stays the
