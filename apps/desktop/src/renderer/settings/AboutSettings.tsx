@@ -1,10 +1,15 @@
 // Settings' About: the version that runs, and the app's own update, whose one button follows its
 // step, as T3 Code's row does. The person downloads and installs with a press of their own.
-import { LoaderCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { ExternalLink, LoaderCircle } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
-import type { AppUpdate, AppUpdateBridge, UpdateStep } from "../../shared/app-update.ts";
+import {
+  type AppUpdate,
+  type AppUpdateBridge,
+  RELEASES,
+  type UpdateStep,
+} from "../../shared/app-update.ts";
 import { dayAndClock, isolated, percent } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
@@ -39,12 +44,41 @@ function Check({ actions, again = false }: Pick<AboutProps, "actions"> & { again
   );
 }
 
-/** Opens the page of the newer version, which says what is new and has its files. */
-function Release({ actions, children }: Pick<AboutProps, "actions"> & { children: ReactNode }) {
+interface ReleaseRowProps extends Pick<AboutProps, "actions"> {
+  readonly title: string;
+  readonly description?: string;
+  /** The words of the button that opens the page. */
+  readonly opens: string;
+  /** What went wrong before, in words. */
+  readonly trouble?: string;
+  /** The row's main button, after the one that opens the page. */
+  readonly children?: ReactNode;
+}
+
+/** A row with a button to the page on GitHub, which says what is new and has the files. */
+function ReleaseRow({ actions, opens, trouble, children, ...row }: ReleaseRowProps) {
+  const { t } = useTranslation();
+  const [unopened, setUnopened] = useState(false);
+  const open = async () => {
+    setUnopened(false);
+    setUnopened(!(await actions.openAppRelease()));
+  };
+  const says = unopened ? t("settings.about.pageFailed", { address: isolated(RELEASES) }) : trouble;
   return (
-    <Button size="small" onClick={() => void actions.openAppRelease()}>
-      {children}
-    </Button>
+    <SettingsRow
+      {...row}
+      heading="h3"
+      control={
+        <>
+          <Button size="small" icon={ExternalLink} onClick={() => void open()}>
+            {opens}
+          </Button>
+          {children}
+        </>
+      }
+    >
+      {says === undefined ? null : <p className="text-small text-danger">{says}</p>}
+    </SettingsRow>
   );
 }
 
@@ -59,7 +93,7 @@ function Looked({ step, actions }: StepProps<"idle" | "checking" | "unanswered" 
       <SettingsRow
         heading="h3"
         title={t("settings.about.unanswered")}
-        description={t("settings.about.unansweredAbout")}
+        description={t("settings.about.unansweredAbout", { product: t("product") })}
         control={<Check actions={actions} again />}
       />
     );
@@ -87,41 +121,35 @@ function Looked({ step, actions }: StepProps<"idle" | "checking" | "unanswered" 
 function Out({ step, actions, itself }: StepProps<"out"> & { readonly itself: boolean }) {
   const { t } = useTranslation();
   const words = { product: t("product"), version: isolated(step.version) };
-  if (!itself)
+  const title = t("settings.about.out", words);
+  const page = t("settings.about.openPage");
+  if (!itself) {
+    const description = t("settings.about.byHand");
+    return <ReleaseRow actions={actions} title={title} description={description} opens={page} />;
+  }
+  if (step.failed === undefined)
     return (
-      <SettingsRow
-        heading="h3"
-        title={t("settings.about.out", words)}
-        description={t("settings.about.byHand")}
-        control={<Release actions={actions}>{t("settings.about.openPage")}</Release>}
-      />
+      <ReleaseRow
+        actions={actions}
+        title={title}
+        description={t("settings.about.outAbout")}
+        opens={t("settings.about.whatsNew")}
+      >
+        <Button size="small" kind="main" onClick={() => void actions.downloadAppUpdate()}>
+          {t("settings.about.download")}
+        </Button>
+      </ReleaseRow>
     );
+  const trouble =
+    step.failed === "download"
+      ? t("settings.about.downloadFailed")
+      : t("settings.about.installFailed", words);
   return (
-    <SettingsRow
-      heading="h3"
-      title={t("settings.about.out", words)}
-      description={t("settings.about.outAbout")}
-      control={
-        <>
-          <Release actions={actions}>
-            {step.failed === "install"
-              ? t("settings.about.openPage")
-              : t("settings.about.whatsNew")}
-          </Release>
-          <Button size="small" kind="main" onClick={() => void actions.downloadAppUpdate()}>
-            {step.failed === undefined ? t("settings.about.download") : t("settings.about.again")}
-          </Button>
-        </>
-      }
-    >
-      {step.failed === undefined ? null : (
-        <p role="alert" className="text-small text-danger">
-          {step.failed === "download"
-            ? t("settings.about.downloadFailed")
-            : t("settings.about.installFailed", words)}
-        </p>
-      )}
-    </SettingsRow>
+    <ReleaseRow actions={actions} title={title} opens={page} trouble={trouble}>
+      <Button size="small" kind="main" onClick={() => void actions.downloadAppUpdate()}>
+        {t("settings.about.again")}
+      </Button>
+    </ReleaseRow>
   );
 }
 
@@ -139,7 +167,11 @@ function OnItsWay({ step, actions }: StepProps<"downloading" | "ready" | "instal
         control={
           <>
             {busy}
-            <span data-part="update-percent" className="text-small text-ink-muted tabular-nums">
+            <span
+              data-part="update-percent"
+              aria-live="off"
+              className="text-small text-ink-muted tabular-nums"
+            >
               {percent(step.percent / 100, locale)}
             </span>
           </>
@@ -156,19 +188,16 @@ function OnItsWay({ step, actions }: StepProps<"downloading" | "ready" | "instal
       />
     );
   return (
-    <SettingsRow
-      heading="h3"
+    <ReleaseRow
+      actions={actions}
       title={t("settings.about.ready", words)}
       description={t("settings.about.readyAbout", words)}
-      control={
-        <>
-          <Release actions={actions}>{t("settings.about.whatsNew")}</Release>
-          <Button size="small" kind="main" onClick={() => void actions.restartToUpdate()}>
-            {t("settings.about.restart")}
-          </Button>
-        </>
-      }
-    />
+      opens={t("settings.about.whatsNew")}
+    >
+      <Button size="small" kind="main" onClick={() => void actions.restartToUpdate()}>
+        {t("settings.about.restart")}
+      </Button>
+    </ReleaseRow>
   );
 }
 
@@ -176,10 +205,11 @@ function UpdateStepRow({ update: { step, installs }, actions }: AboutProps) {
   const { t } = useTranslation();
   if (installs === "nobody")
     return (
-      <SettingsRow
-        heading="h3"
+      <ReleaseRow
+        actions={actions}
         title={t("settings.about.updates")}
         description={t("settings.about.nobody", { product: t("product") })}
+        opens={t("settings.about.openPage")}
       />
     );
   if (step.kind === "out") return <Out step={step} actions={actions} itself={installs === "app"} />;

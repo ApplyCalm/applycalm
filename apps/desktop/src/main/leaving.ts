@@ -7,7 +7,7 @@ import { askBeforeQuit } from "./cv-import-quit.ts";
 import type { QuitAsk } from "./quit-ask.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
-interface Leaving extends Omit<UpdateServed, "settings" | "toFront"> {
+export interface Leaving extends Omit<UpdateServed, "settings" | "toFront"> {
   readonly quit: QuitAsk;
   readonly settings: Pick<SettingsKeeper, "current">;
   readonly toFront: (window: BrowserWindow) => void;

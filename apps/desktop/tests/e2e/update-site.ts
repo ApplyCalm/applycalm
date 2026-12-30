@@ -14,11 +14,13 @@ interface Site {
   version: string | undefined;
   /** Whether the file is another one than the site says. */
   broken: boolean;
+  /** What the site begins to answer and then says nothing more of. */
+  quiet: "version" | "file" | undefined;
 }
 
 /** The site, and the variables that send the app of `folder` to it. */
 export async function updateSite(folder: string, version?: string) {
-  const site: Site = { version, broken: false };
+  const site: Site = { version, broken: false, quiet: undefined };
   const [app, started] = [join(folder, "ApplyCalm.AppImage"), join(folder, "started")];
   writeFileSync(app, "The version before");
   const next = Buffer.from(`#!/bin/sh\necho "$APPIMAGE_SILENT_INSTALL" > '${started}'\n`);
@@ -31,7 +33,12 @@ export async function updateSite(folder: string, version?: string) {
       response.writeHead(503).end();
       return;
     }
-    if (url.startsWith("/latest-mac.yml")) {
+    const names = url.startsWith("/latest-mac.yml");
+    if (site.quiet === (names ? "version" : "file")) {
+      response.writeHead(200, { "content-length": next.length }).write(next.subarray(0, 5));
+      return;
+    }
+    if (names) {
       const files = [{ url: file, sha512, size: next.length }];
       response.end(JSON.stringify({ version: site.version, files, path: file, sha512 }));
       return;
@@ -61,6 +68,9 @@ export async function updateSite(folder: string, version?: string) {
     heard,
     started,
     cues: { APPLYCALM_UPDATE_FEED: feed, APPIMAGE: app },
-    close: () => server.close(),
+    close: () => {
+      server.close();
+      server.closeAllConnections();
+    },
   };
 }

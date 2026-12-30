@@ -1,6 +1,6 @@
 // The steps of the app's own update (ARCHITECTURE §9), as T3 Code's updateMachine.ts has them. The
 // person presses to download and to install. Only the look for a newer version goes by itself.
-import type { AppUpdate, UpdateStep } from "../shared/app-update.ts";
+import { type AppUpdate, isAfter, type UpdateStep } from "../shared/app-update.ts";
 import type { UpdateNote } from "./update-note.ts";
 
 /** What asks for the versions and brings one, which is electron-updater in the app. */
@@ -73,19 +73,25 @@ type Standing = ReturnType<typeof standing>;
 
 function looks({ at, go, ask, answered }: Standing, installs: AppUpdate["installs"]) {
   const free = () => installs !== "nobody" && waits(at());
+  const look = async (): Promise<boolean> => {
+    if (!free()) return true;
+    try {
+      answered(await ask());
+      return true;
+    } catch {
+      // Nobody asked, so nobody hears of it. The next look comes sooner instead.
+      return false;
+    }
+  };
   return {
-    look: async (): Promise<boolean> => {
-      if (!free()) return true;
-      try {
-        answered(await ask());
-        return true;
-      } catch {
-        // Nobody asked, so nobody hears of it. The next look comes sooner instead.
-        return false;
-      }
-    },
+    look,
     check: async () => {
       if (!free() || at().kind === "checking") return;
+      // The version the app knows of stays in reach, also when no answer comes.
+      if (at().kind === "out") {
+        await look();
+        return;
+      }
       go({ kind: "checking" });
       try {
         answered(await ask());
@@ -134,7 +140,7 @@ export function ownUpdate(options: UpdateOptions): OwnUpdate {
     },
     started: async () => {
       const meant = await note.take();
-      if (meant !== undefined && meant !== current)
+      if (meant !== undefined && isAfter(meant, current))
         go({ kind: "out", version: meant, failed: "install" });
     },
     restart: async () => {
@@ -146,6 +152,8 @@ export function ownUpdate(options: UpdateOptions): OwnUpdate {
         await note.keep(had.version);
         go({ kind: "installing", version: had.version });
         leave();
+      } catch {
+        go({ kind: "out", version: had.version, failed: "install" });
       } finally {
         leaving = false;
       }
@@ -157,18 +165,18 @@ const HOUR_MS = 60 * 60_000;
 const LOOKS_A_DAY = 24;
 
 /**
- * Looks once a day, and each hour until an answer comes. `may` is asked before each look, so a
- * switch the person turned off or a locked screen puts it off to the next hour. Gives one hour's
- * turn, for the timer that calls it.
+ * Looks once a day, and each hour until an answer comes. `may` is asked before each look, so it
+ * starts within the hour once the person turns the switch on. Gives one hour's turn, for the timer
+ * that calls it.
  */
-export function dailyLook(look: () => Promise<boolean>, may: () => Promise<boolean>) {
+export function dailyLook(look: () => Promise<boolean>, may: () => boolean) {
   let left = 0;
   return async (): Promise<void> => {
     if (left > 0) {
       left -= 1;
       return;
     }
-    if (!(await may())) return;
+    if (!may()) return;
     if (await look()) left = LOOKS_A_DAY - 1;
   };
 }

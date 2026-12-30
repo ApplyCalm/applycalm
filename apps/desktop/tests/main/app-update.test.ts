@@ -7,7 +7,9 @@ import { after, before, test } from "node:test";
 import { dailyLook, ownUpdate, type UpdateOptions } from "../../src/main/app-update.ts";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { updateAsk } from "../../src/main/update-ask.ts";
+import { stallWatch, within } from "../../src/main/update-limits.ts";
 import { updateNote } from "../../src/main/update-note.ts";
+import { inAppImage, whoInstalls } from "../../src/main/update-place.ts";
 import { parseAppUpdate, type UpdateStep } from "../../src/shared/app-update.ts";
 
 let folder = "";
@@ -179,6 +181,60 @@ void test("a note that a crash cut short says nothing and goes", async () => {
   assert.ok(!(await readdir(folder)).includes("cut"));
 });
 
+void test("a check without an answer keeps the version the app knows of, and one with it what failed", async () => {
+  const { played, steps, update } = app();
+  await update.check();
+  played.download = fails;
+  await update.download();
+  const failed = { kind: "out", version: "1.1.0", failed: "download" };
+  steps.length = 0;
+  await update.check();
+  played.newest = fails;
+  await update.check();
+  assert.deepEqual([update.view().step, steps], [failed, []]);
+  played.newest = async () => "1.2.0";
+  await update.check();
+  assert.deepEqual(update.view().step, { kind: "out", version: "1.2.0" });
+});
+
+void test("a restart that cannot begin says that the version was not installed", async () => {
+  const { played, update } = app({ agreed: fails });
+  await update.check();
+  await update.download();
+  await update.restart();
+  assert.deepEqual(update.view().step, { kind: "out", version: "1.1.0", failed: "install" });
+  assert.equal(played.left, 0);
+});
+
+void test("a note of a version older than this one says nothing", async () => {
+  const { note, update } = app({ current: "1.10.0" });
+  await note.keep("1.9.0");
+  await update.started();
+  assert.deepEqual(update.view().step, { kind: "idle" });
+});
+
+void test("work that never ends fails in time, and one that moves is left alone", async () => {
+  await assert.rejects(within(5, new Promise(() => undefined)), /No answer/u);
+  assert.equal(await within(60_000, Promise.resolve("here")), "here");
+  const stopped = Promise.withResolvers<string>();
+  const watch = stallWatch(5, () => stopped.resolve("stopped"));
+  watch.moved();
+  assert.equal(await stopped.promise, "stopped");
+  watch.end();
+});
+
+void test("only a copy that runs out of its AppImage replaces it", () => {
+  const env = { APPIMAGE: "/home/p/Editor.AppImage", APPDIR: "/tmp/.mount_Editor" };
+  const inside = "/tmp/.mount_Editor/applycalm";
+  assert.equal(inAppImage(env, inside), true);
+  assert.equal(inAppImage(env, "/tmp/.mount_Editor2/applycalm"), false);
+  assert.equal(inAppImage({ APPDIR: env.APPDIR }, inside), false);
+  const linux = (execPath: string) => whoInstalls("app", { platform: "linux", env, execPath });
+  assert.deepEqual([linux(inside), linux("/opt/ApplyCalm/applycalm")], ["app", "person"]);
+  assert.equal(whoInstalls("app", { platform: "win32", env: {}, execPath: "" }), "app");
+  assert.equal(whoInstalls("nobody", { platform: "linux", env, execPath: inside }), "nobody");
+});
+
 void test("a copy the person updates finds a version and downloads none, and one of no installer asks nobody", async () => {
   const byHand = app({ installs: "person" });
   await byHand.update.check();
@@ -198,7 +254,7 @@ void test("the app looks once a day, and each hour while no answer comes or it m
       did.push("look");
       return state.answers;
     },
-    async () => state.may,
+    () => state.may,
   );
   await hour();
   await hour();
@@ -216,11 +272,14 @@ void test("the app looks once a day, and each hour while no answer comes or it m
 
 void test("the question names each thing a restart ends, in the person's language and digits", async () => {
   const [en, ar] = [await startMainI18n("en"), await startMainI18n("ar")];
-  const nothing = { working: 0, pages: 0, loses: undefined };
+  const nothing = { working: 0, looks: false, pages: 0, loses: undefined };
   assert.equal(updateAsk(en, { language: "en" }, nothing), undefined);
-  const all = { working: 1, pages: 3, loses: "review" } as const;
+  const all = { working: 1, looks: true, pages: 3, loses: "review" } as const;
   const box = updateAsk(en, { language: "en" }, all);
-  assert.match(box?.detail ?? "", /1 application\..+3 open pages.+your CVs isn’t saved/su);
+  assert.match(
+    box?.detail ?? "",
+    /1 application\..+looking for jobs.+3 open pages.+your CVs isn’t saved/su,
+  );
   assert.deepEqual([box?.defaultId, box?.cancelId], [0, 0]);
   const arabic = updateAsk(ar, { language: "ar", digits: "arab" }, { ...nothing, pages: 3 });
   assert.match(arabic?.detail ?? "", /^٣ صفحات/u);
