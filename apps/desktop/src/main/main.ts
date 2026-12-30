@@ -40,6 +40,7 @@ import { errorLog } from "./error-log.ts";
 import { failedToStart } from "./failed-start.ts";
 import { formWatches } from "./form-watches.ts";
 import { hearing } from "./heard-limits.ts";
+import { byTimer, lineRests } from "./line-rests.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { heldJournal } from "./held-journal.ts";
 import { desktopCodexEnv } from "./import-harness.ts";
@@ -299,6 +300,7 @@ function serveJobRuns(
     takeFailed: caught.takeFailed,
     underWay: pageWork,
     pageUsed: (application) => void limits?.used(application),
+    lineRests: lineRests({ ...setup, workspace, failed: caught.actionFailed, later: byTimer }),
   });
   postings = watchPostings({ ...setup, workspace, settle: runs.settle });
   const served = { ...setup, runs, watch: postings, workspace, folder, files };

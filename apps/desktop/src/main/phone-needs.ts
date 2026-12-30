@@ -62,9 +62,12 @@ function lineOf(
   { running, entries }: WaitingLine,
   names: ReadonlyMap<string, Named>,
 ): Pick<NeedsYou, "line"> {
-  const named = entries.flatMap(({ application, ...entry }) => {
+  const named = entries.flatMap(({ application, rests, ...entry }) => {
     const name = names.get(application);
-    return name === undefined ? [] : [{ ...name, ...entry }];
+    if (name === undefined) return [];
+    // A phone says "your AI", as in its other words of a limit, so no account's name goes there.
+    const limit = rests && { rests: { at: rests.at, told: rests.told } };
+    return [{ ...name, ...entry, ...limit }];
   });
   if (named.length === 0) return {};
   const works = running === null ? undefined : names.get(running);

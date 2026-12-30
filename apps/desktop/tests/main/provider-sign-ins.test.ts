@@ -74,8 +74,8 @@ function computer(name: string, tool: CliProvider, limits: Limits = {}) {
       pages.push(page);
       heard?.();
     },
-    signInChanged: async (provider) => {
-      changed.push(provider);
+    signInChanged: async (provider, _account, out) => {
+      changed.push(out === undefined ? provider : `${provider} ${out}`);
     },
     ...limits,
   });
@@ -321,7 +321,7 @@ void test("signing out is refused while the tool works, and is checked with the 
   assert.equal(await signIns.signOut("claude"), "failed");
   rmSync(join(root, "out", "bin", "keep-account"));
   assert.equal(await signIns.signOut("claude"), "signedOut");
-  assert.equal(changed.length, 3);
+  assert.deepEqual(changed, ["claude", "claude signedOut", "claude signedOut"]);
   assert.match(read("calls"), /\["claude","auth","logout"\]/u);
   pages.length = 0;
   const again = signIns.run({ provider: "claude" });

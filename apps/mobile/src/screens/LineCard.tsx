@@ -11,7 +11,8 @@ import { Rows } from "../parts/Rows.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { ApplicationRow, useAfterInitial } from "./ApplicationRow.tsx";
-import { type Line, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
+import { type Line, limitsIn, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
+import { LimitNote } from "./LimitNote.tsx";
 import { reasonOf, WAITS } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";
 import { WorkingRow } from "./WorkingRow.tsx";
@@ -45,6 +46,7 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
   const inset = useAfterInitial();
   const [open, setOpen] = useState<string>();
   const rows = lineRows(line);
+  const limits = limitsIn(line);
   // The one the sheet is about can start or leave meanwhile.
   const still = stillOpen(line, open);
   if (still !== open) setOpen(still);
@@ -58,6 +60,11 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
             <Words size="small" tone="inkMuted">
               {t("needs.noRoom")}
             </Words>
+          </View>
+        )}
+        {limits.length === 0 ? null : (
+          <View style={{ padding: SPACE.l }}>
+            <LimitNote limits={limits} />
           </View>
         )}
         <View>

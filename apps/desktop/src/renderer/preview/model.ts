@@ -453,7 +453,7 @@ export interface Tab {
 }
 
 /** The agent works on an application now, or what one in the waiting line waits for. */
-export type AgentNow = "works" | Pick<LineEntry, "why" | "room">;
+export type AgentNow = "works" | Pick<LineEntry, "why" | "room" | "rests">;
 
 /** What a row of the Applications list shows. Every application in progress is one too. */
 export interface Listed extends Kin {

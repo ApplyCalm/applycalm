@@ -122,18 +122,31 @@ function refusedWords(t: TFunction, refused: string): Ended {
 }
 
 /** When the usage limit resets, and what the person does then. */
-function limitWords(t: TFunction, { resetsAt, next }: Limit, { now, language }: Now): string {
-  if (resetsAt === null) return [t("finds.limit.unknown"), thenWords(t, next)].join(" ");
-  const at = Date.parse(resetsAt);
-  if (at <= now) return [t("finds.limit.over"), goWords(t, next)].join(" ");
+function limitWords(t: TFunction, { resetsAt, next }: Limit, now: Now): string {
+  const resets = resetWords(t, resetsAt, now);
+  if (resetsAt === null) return [resets, thenWords(t, next)].join(" ");
+  if (Date.parse(resetsAt) <= now.now) return [resets, goWords(t, next)].join(" ");
+  return [t("finds.kept"), resets, thenWords(t, next)].join(" ");
+}
+
+/** When a usage limit resets, or that nobody said so, which null stands for. */
+export function resetWords(t: TFunction, resetsAt: string | null, { now, language }: Now): string {
+  if (resetsAt === null) return t("finds.limit.unknown");
+  if (Date.parse(resetsAt) <= now) return t("finds.limit.over");
+  const { date, time } = timeOf(resetsAt, { now, language });
+  return date === undefined
+    ? t("finds.limit.today", { time })
+    : t("finds.limit.on", { date, time });
+}
+
+/** `when` as the phone writes it, with its date where that is not today. */
+export function timeOf(when: string, { now, language }: Now) {
+  const at = Date.parse(when);
   const as = (style: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(LOCALE[language], style).format(at);
   const time = as({ hour: "numeric", minute: "2-digit" });
-  const resets =
-    dayNumber(at) === dayNumber(now)
-      ? t("finds.limit.today", { time })
-      : t("finds.limit.on", { date: as({ day: "numeric", month: "long" }), time });
-  return [t("finds.kept"), resets, thenWords(t, next)].join(" ");
+  const today = dayNumber(at) === dayNumber(now);
+  return { date: today ? undefined : as({ day: "numeric", month: "long" }), time };
 }
 
 interface Limit extends Pick<PhoneLook, "resetsAt"> {

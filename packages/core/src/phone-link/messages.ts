@@ -108,6 +108,11 @@ const Line = Schema.Struct({
       why: Schema.Literals(["turn", "forms", "restart"]),
       /** Whether there is room for its page, so the person can start it now. */
       room: Schema.Boolean,
+      /**
+       * The AI account that is to work on it is at its usage limit, so it waits until `at`: the
+       * reset where the agent `told` one, and a new try otherwise. An older computer leaves it out.
+       */
+      rests: Schema.optionalKey(Schema.Struct({ at: Schema.String, told: Schema.Boolean })),
     }),
   ),
 });

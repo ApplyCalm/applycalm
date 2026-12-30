@@ -6,6 +6,7 @@ import { Marked } from "../../parts/Marked.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { useLink } from "../../use.ts";
+import { LimitNote } from "../LimitNote.tsx";
 import { type LineRow, lineRows } from "../line-rows.ts";
 import { reasonOf, stopsOf, WAITS } from "../line-words.ts";
 import type { CardOf } from "./card.ts";
@@ -28,6 +29,9 @@ export function InLineCard({ job: { application }, open, off }: CardOf) {
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
         <Marked {...WAITS} size="body" text={row ? reasonOf(t, row) : t("line.waits")} />
         {row?.room === false ? <Words tone="inkMuted">{t("needs.noRoom")}</Words> : null}
+        {row?.says.kind === "waitsForLimit" && row.rests ? (
+          <LimitNote limits={[row.rests]} />
+        ) : null}
         {stops === undefined ? null : <Words tone="inkMuted">{stops}</Words>}
         <View style={{ gap: SPACE.m }}>
           <Button

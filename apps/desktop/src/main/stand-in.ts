@@ -121,19 +121,56 @@ async function spending({ providers, settings }: StandIns, agent: RunAgent) {
 const spends = (accounts: readonly (string | null)[], agent: RunAgent) => (used: LimitedAgent) =>
   accounts.some((account) => sameLimit(used, { ...namedAgent(agent), account }));
 
-/** When the limit of `agent`'s account resets, or nothing while the app knows of none it reached. */
-async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string | undefined> {
-  const { workspace, heard, signedInSince } = services;
+/** Which runs spend the limit of `agent`, and what its accounts told of it. */
+async function limitsOf(services: StandIns, agent: RunAgent) {
   const accounts = await spending(services, agent);
-  const last = await workspace(lastLimitEnd(spends(accounts, agent)));
-  const known = heard().filter(
-    ({ provider, account }) => provider === harnessOf(agent) && accounts.includes(account),
-  );
+  const known = services
+    .heard()
+    .filter(({ provider, account }) => provider === harnessOf(agent) && accounts.includes(account));
+  return {
+    known,
+    counts: spends(accounts, agent),
+    // Setups of one sign-in pay together, though each tells of its limits by itself.
+    paid: (since: string) => known.some(({ paidAt }) => paidAt !== undefined && paidAt > since),
+  };
+}
+
+/**
+ * When the last run on `agent`'s account that says how it stands ended, where that was at a limit
+ * in the last `within` milliseconds, with no word of when it resets.
+ */
+export async function reachedUntimed(
+  services: StandIns,
+  agent: RunAgent,
+  within: number,
+): Promise<string | undefined> {
+  const { workspace, signedInSince } = services;
+  const { counts, paid } = await limitsOf(services, agent);
+  const last = await workspace(lastLimitEnd(counts, within));
+  if (!last?.atLimit || last.resetsAt !== null || paid(last.endedAt)) return undefined;
+  // A try while a limit with a time stood met that same limit, and it is over once that is.
+  const told = await workspace(lastLimitEnd(counts));
+  const same = told?.resetsAt && Date.parse(told.resetsAt) > Date.parse(last.endedAt);
+  // One that a sign-in or a payment ended since was another limit.
+  if (same && !paid(told.endedAt) && (await signedInSince?.(agent, told.endedAt)) !== true)
+    return undefined;
+  return (await signedInSince?.(agent, last.endedAt)) === true ? undefined : last.endedAt;
+}
+
+/**
+ * When the limit of `agent`'s account resets, or nothing while the app knows of none it reached. It
+ * counts as reached for `margin` milliseconds after its reset too.
+ */
+export async function reachedUntil(
+  services: StandIns,
+  agent: RunAgent,
+  margin = 0,
+): Promise<string | undefined> {
+  const { workspace, signedInSince } = services;
+  const { known, counts, paid } = await limitsOf(services, agent);
+  const last = await workspace(lastLimitEnd(counts));
   // Usage paid for on top goes on past a full limit, as a run that worked after it was told does.
-  const worked = (since: string) => last?.resetsAt === null && last.startedAt > since;
-  // Setups of one sign-in pay together, though each tells of its limits by itself.
-  const paid = (since: string) =>
-    known.some(({ paidAt }) => paidAt !== undefined && paidAt > since);
+  const worked = (since: string) => last?.atLimit === false && last.startedAt > since;
   const full = (one: LimitWindow & { readonly heardAt: string }) =>
     one.usedPercent >= 100 && !one.goesOn && !worked(one.heardAt) && !paid(one.heardAt);
   const told = known
@@ -146,7 +183,7 @@ async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string
   const now = await workspace(Clock.currentTimeMillis);
   const standing = await Promise.all(
     told.map(async ({ resetsAt, at }) => {
-      if (resetsAt === undefined || new Date(resetsAt).getTime() <= now) return [];
+      if (resetsAt === undefined || new Date(resetsAt).getTime() + margin <= now) return [];
       return (await signedInSince?.(agent, at)) === true ? [] : [resetsAt];
     }),
   );

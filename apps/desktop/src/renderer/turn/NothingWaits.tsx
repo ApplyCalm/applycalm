@@ -9,6 +9,7 @@ import { FIND_ROUTE } from "../find/find-route.ts";
 import { count } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { useLineWords } from "../frame/line-words.ts";
+import { LineRests } from "../frame/LineRests.tsx";
 import { RoomHolders } from "../frame/RoomHolders.tsx";
 import { GoalLine } from "../goal/GoalLine.tsx";
 import { useLocale } from "../i18n.ts";
@@ -41,8 +42,8 @@ function Works({ id }: { readonly id: string }) {
 }
 
 /**
- * Those in the line. After a restart they stand still until the person's Continue, and without room
- * for one more page until the person closes one of those named.
+ * Those in the line. After a restart they stand still until the person's Continue, at a usage limit
+ * until its reset, and without room for one more page until the person closes one of those named.
  */
 function InLine() {
   const { t } = useTranslation();
@@ -63,6 +64,7 @@ function InLine() {
           </Button>
         </>
       ) : null}
+      <LineRests />
       {noRoomIn(line) ? (
         <div>
           <p className="text-small text-pretty text-ink-muted">{noRoom}</p>

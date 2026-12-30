@@ -21,6 +21,7 @@ import { isLoop, isMissing, isNotFolder, isRefused, isTooLongPath } from "./file
 import { oneAtATime, type OneAtATime } from "./one-at-a-time.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { takesFiles } from "./takes-files.ts";
+import { withoutSignIn } from "./without-sign-in.ts";
 
 const accountsFolder = (data: string) => join(data, "codex-accounts");
 
@@ -471,10 +472,8 @@ export function withoutAccount(settings: Settings, id: string): Settings {
   const left = fallback?.account === id ? others : levelled;
   const { codexAccount: _previous, ...rest } = left;
   const kept = settings.codexAccount === id ? rest : left;
-  const { [id]: _time, ...signedIn } = settings.signedIn ?? {};
   return {
-    ...kept,
-    ...(settings.signedIn === undefined ? {} : { signedIn }),
+    ...withoutSignIn(kept, id),
     codexAccounts: accountsOf(kept).filter((account) => account.id !== id),
   };
 }

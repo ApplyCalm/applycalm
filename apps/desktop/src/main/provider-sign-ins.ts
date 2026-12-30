@@ -165,7 +165,7 @@ async function signOut(
       signal: AbortSignal.any([giveUp, AbortSignal.timeout(SIGN_OUT_MS)]),
     }),
   );
-  await services.signInChanged(provider, account);
+  await services.signInChanged(provider, account, "signedOut");
   if (services.closed.aborted) return "failed";
   const { state } = await accountNow(services, { provider, account }, tools);
   return state === "signedOut" ? "signedOut" : "failed";

@@ -236,6 +236,7 @@ void test("a removed setup goes with its values, its sign-in time and what Setti
     agentSetup: id,
     fallback: { cli: "claude", account: id, model: cliModel, effort: null, serviceTier: null },
     signedIn: { [id]: "2026-12-25T10:00:00.000Z", codex: "2026-12-24T10:00:00.000Z" },
+    signedOut: [id, "codex"],
   }));
   const left = await removeSetup(services, id);
   deepEqual(setupsOf(left, "claude"), [{ id: stays, name: "Side", tool: { variables: [LOCKED] } }]);
@@ -245,6 +246,7 @@ void test("a removed setup goes with its values, its sign-in time and what Setti
     "new applications go on with the provider's own setup",
   );
   deepEqual(left.signedIn, { codex: "2026-12-24T10:00:00.000Z" });
+  deepEqual(left.signedOut, ["codex"]);
   deepEqual(services.secrets.of(id), {});
   equal(services.tools.for(stays).typed("claude").variables[LOCKED.name], "made-up");
   deepEqual(gone, [id]);

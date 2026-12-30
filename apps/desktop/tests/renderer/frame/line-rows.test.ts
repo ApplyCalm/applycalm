@@ -4,10 +4,12 @@ import { test } from "node:test";
 import {
   lineRows,
   byLink,
+  restingAccounts,
   runningName,
   unreadJobs,
   workingRows,
 } from "../../../src/renderer/frame/line-rows.ts";
+import type { LineRest } from "../../../src/shared/waiting-line.ts";
 
 const jobs = [
   { id: "1", role: "Baker", company: "Nimbus Bakery" },
@@ -50,6 +52,59 @@ void test("the next one says which it starts after, and those behind it their pl
   );
   assert.equal(runningName(line, known, "2"), "Nimbus Bakery");
   assert.equal(runningName({ running: null, entries: [] }, known, "2"), undefined);
+});
+
+const rests = (cli: "claude" | undefined, at = "2026-12-30T15:00:00.000Z"): LineRest => ({
+  agent: {
+    account: null,
+    model: null,
+    effort: null,
+    serviceTier: null,
+    accountName: null,
+    ...(cli === undefined ? {} : { cli }),
+  },
+  at,
+  told: true,
+});
+
+void test("the next to start is the first whose agent has some of its limit left", () => {
+  const entries = [{ ...entry("2"), rests: rests("claude") }, entry("3"), entry("4")];
+  assert.deepEqual(
+    lineRows({ running: "1", entries }, known).map(({ after, place, rests: limit }) => [
+      after,
+      place,
+      limit !== undefined,
+    ]),
+    [
+      [undefined, undefined, true],
+      ["Nimbus Bakery", undefined, false],
+      [undefined, 3, false],
+    ],
+  );
+});
+
+void test("each account at its limit is told once, by the first that waits for it", () => {
+  const at = "2026-12-30T18:00:00.000Z";
+  const entries = [
+    { ...entry("2"), rests: rests(undefined, at) },
+    { ...entry("3"), rests: rests("claude") },
+    { ...entry("4"), rests: rests(undefined, at) },
+    entry("5"),
+    // One with no room for its page waits for that first.
+    { ...entry("6", "forms", false), rests: rests("claude") },
+  ];
+  assert.deepEqual(
+    restingAccounts({ entries }).map(({ id, rests: { agent, at: until } }) => [
+      id,
+      agent.cli,
+      until,
+    ]),
+    [
+      ["2", undefined, at],
+      ["3", "claude", "2026-12-30T15:00:00.000Z"],
+    ],
+  );
+  assert.deepEqual(restingAccounts({ entries: [entry("5")] }), []);
 });
 
 void test("the one at work goes by its role where no company tells the two apart", () => {

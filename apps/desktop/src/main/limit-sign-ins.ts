@@ -2,6 +2,7 @@
 // others then, and no yes the person gave for the account before is for it (T3_FEATURES §2).
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { AgentUsed } from "@applycalm/core/run-events";
+import type { AccountLimits } from "../shared/limits.ts";
 import type { Settings } from "../shared/settings.ts";
 import { onSameSignIn } from "./codex-sessions.ts";
 import type { HeardLimits } from "./heard-limits.ts";
@@ -12,10 +13,14 @@ import type { OwnTools } from "./own-tools.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { signInKey } from "./signed-in-since.ts";
 
-/** Tells that someone signed in to or out of `provider`'s setup `account`, its own for null. */
+/**
+ * Tells that someone signed in to or out of `provider`'s setup `account`, its own for null. After a
+ * sign-out, as `out` says, nobody is signed in to it.
+ */
 export type SignInChanged = (
   provider: "codex" | CliProvider,
   account?: string | null,
+  out?: "signedOut",
 ) => Promise<void>;
 
 const providerOf = ({ cli, pi, openCode }: AgentUsed) =>
@@ -30,8 +35,20 @@ export interface SignInAccounts extends Pick<HeardLimits, "forgetsLimits"> {
   };
 }
 
+/** What Settings shows of the limits `heard`: those told of since the last sign-in or sign-out. */
+export const shownLimits = (
+  heard: readonly AccountLimits[],
+  { signedIn }: Settings,
+): readonly AccountLimits[] =>
+  heard.flatMap(({ paidAt, ...one }) => {
+    const since = signedIn?.[signInKey(one.provider, one.account)] ?? "";
+    const windows = one.windows.filter(({ heardAt }) => heardAt > since);
+    const paid = paidAt !== undefined && paidAt > since ? { paidAt } : {};
+    return windows.length === 0 && !("paidAt" in paid) ? [] : [{ ...one, windows, ...paid }];
+  });
+
 /**
- * Forgets the limits of the account that was there and ends each yes given for it, also in a turn
+ * Forgets the limits of the account that was there once someone signs in, and ends each yes given for it, also in a turn
  * that took one and whose agent has no task yet. Past runs still tell of a limit after a restart,
  * so the time is kept for each of the accounts too (signed-in-since.ts).
  */
@@ -40,13 +57,14 @@ export const signInChanged =
     { settings, editSettings, runs, providers, forgetsLimits }: SignInAccounts,
     watch: Pick<LimitWatch, "signInChanged">,
   ): SignInChanged =>
-  async (provider, account = null) => {
+  async (provider, account = null, out) => {
     const place = { ...providers, settings };
     const accounts =
       provider === "codex"
         ? await onSameSignIn(place, account)
         : onSameTool(place, provider, account);
-    forgetsLimits(provider, accounts);
+    // The line still waits for them once nobody is signed in (line-rests.ts).
+    if (out === undefined) forgetsLimits(provider, accounts);
     const ofAccount = (used: AgentUsed) =>
       providerOf(used) === provider && accounts.includes(used.account);
     try {
@@ -54,7 +72,15 @@ export const signInChanged =
     } finally {
       runs.accountChanged(ofAccount);
       const at = new Date().toISOString();
-      const times = Object.fromEntries(accounts.map((id) => [signInKey(provider, id), at]));
-      await editSettings((now) => ({ ...now, signedIn: { ...now.signedIn, ...times } }));
+      const keys = accounts.map((id) => signInKey(provider, id));
+      const times = Object.fromEntries(keys.map((key) => [key, at]));
+      await editSettings((now) => ({
+        ...now,
+        signedIn: { ...now.signedIn, ...times },
+        signedOut: [
+          ...(now.signedOut ?? []).filter((key) => !keys.includes(key)),
+          ...(out === undefined ? [] : keys),
+        ],
+      }));
     }
   };

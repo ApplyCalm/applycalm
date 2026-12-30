@@ -8,7 +8,7 @@ type AtWork = NonNullable<NeedsYou["atWork"]>;
 
 /** What a row says that its application waits for. */
 export type Says =
-  | { readonly kind: "waits" | "waitsForRoom" | "notStarted" }
+  | { readonly kind: "waits" | "waitsForRoom" | "waitsForLimit" | "notStarted" }
   | { readonly kind: "startsAfter"; readonly name: string }
   | { readonly kind: "place"; readonly place: number; readonly total: number };
 
@@ -36,10 +36,11 @@ function runningName({ running }: Line, { company }: Entry): string | undefined 
 export function lineRows(line: Line): LineRow[] {
   const { entries, running } = line;
   // An entry kept from before a restart starts nothing until the person asks.
-  const next = entries.findIndex(({ why }) => why !== "restart");
+  const next = entries.findIndex(({ why, rests }) => why !== "restart" && !rests);
   const says = (entry: Entry, at: number): Says => {
     if (entry.why === "restart") return { kind: "notStarted" };
     if (entry.why === "forms" || !entry.room) return { kind: "waitsForRoom" };
+    if (entry.rests !== undefined) return { kind: "waitsForLimit" };
     if (at !== next) return { kind: "place", place: at + 1, total: entries.length };
     const name = runningName(line, entry);
     return name === undefined ? { kind: "waits" } : { kind: "startsAfter", name };
@@ -60,6 +61,17 @@ export function lineRows(line: Line): LineRow[] {
 /** Whether any of the line waits for the person's Continue, as after a restart. */
 export const waitsUntilContinue = ({ entries }: Line): boolean =>
   entries.some(({ why }) => why === "restart");
+
+export type Rests = NonNullable<Entry["rests"]>;
+
+/** The usage limits that some of the line wait for, each time once, in the order of the line. */
+export function limitsIn({ entries }: Line): Rests[] {
+  const found: Rests[] = [];
+  for (const { rests, room } of entries)
+    if (rests && room && !found.some(({ at, told }) => at === rests.at && told === rests.told))
+      found.push(rests);
+  return found;
+}
 
 /** The applications at work that the line does not name already. */
 export const atWorkBeside = (atWork: AtWork | undefined, line: Line | undefined): AtWork =>

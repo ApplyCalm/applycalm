@@ -1,6 +1,17 @@
 // The line of applications that wait for the agent, as the page draws it and moves it.
 import { Schema } from "effect";
-import { ApplicationIdSchema } from "./job.ts";
+import { ApplicationIdSchema, NamedAgentSchema } from "./job.ts";
+
+/** The usage limit an entry waits for. */
+const LineRestSchema = Schema.Struct({
+  /** Whose limit it is. */
+  agent: NamedAgentSchema,
+  /** When the line goes on. */
+  at: Schema.String,
+  /** Whether the agent said that it resets then. Otherwise the line only tries it again. */
+  told: Schema.Boolean,
+});
+export type LineRest = typeof LineRestSchema.Type;
 
 const LineEntrySchema = Schema.Struct({
   application: ApplicationIdSchema,
@@ -11,6 +22,8 @@ const LineEntrySchema = Schema.Struct({
   why: Schema.Literals(["turn", "forms", "restart"]),
   /** Whether there is room for its page, so the person can start it now. */
   room: Schema.Boolean,
+  /** The AI account that is to work on it is at its usage limit, so it starts after the reset. */
+  rests: Schema.optionalKey(LineRestSchema),
 });
 export type LineEntry = typeof LineEntrySchema.Type;
 

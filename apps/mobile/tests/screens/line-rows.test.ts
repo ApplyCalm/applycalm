@@ -6,6 +6,7 @@ import ar from "../../locales/ar/app.json" with { type: "json" };
 import en from "../../locales/en/app.json" with { type: "json" };
 import {
   atWorkBeside,
+  limitsIn,
   lineRows,
   stillOpen,
   waitsUntilContinue,
@@ -75,6 +76,26 @@ void test("one that waits after a restart or for room says so, and so does one t
     line(BOOKS, { ...MAPS, why: "restart", room: true }, { ...BAKERY, ...turn }),
   );
   assert.equal(rows[1]?.says.kind, "startsAfter");
+});
+
+void test("one whose AI is at its usage limit says so, and the next to start is one that can", () => {
+  const later = { at: "2026-12-30T18:00:00.000Z", told: true };
+  const sooner = { at: "2026-12-30T15:00:00.000Z", told: false };
+  const waits = line(
+    BOOKS,
+    { ...MAPS, ...turn, rests: later },
+    { ...BAKERY, ...turn },
+    { ...NEW, ...turn, rests: sooner },
+    { ...MAPS, application: "9", ...turn, rests: later },
+  );
+  assert.deepEqual(
+    lineRows(waits).map(({ says }) => says.kind),
+    ["waitsForLimit", "startsAfter", "waitsForLimit", "waitsForLimit"],
+  );
+  assert.deepEqual(limitsIn(waits), [later, sooner]);
+  // One with no room for its page says that alone.
+  const full = { ...MAPS, why: "forms", room: false, rests: later } as const;
+  assert.deepEqual(limitsIn(line(BOOKS, full, { ...BAKERY, ...turn })), []);
 });
 
 void test("the line waits for Continue while one of its entries is from before a restart", () => {

@@ -66,6 +66,29 @@ void test("the newest run of an agent that met its limit or did its work is read
     assert.deepEqual(seen, [undefined, [null, RESET], ["claude/opus", null]]);
   }));
 
+void test("an end at a limit with no time is read only by who asks for it", () =>
+  inFolder(async (folder) => {
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const id = yield* addApplication(job);
+        const both = Effect.gen(function* () {
+          const untimed = yield* lastLimitEnd(isCodex, 60_000);
+          return [untimed?.atLimit, untimed?.resetsAt, (yield* lastLimitEnd(isCodex))?.resetsAt];
+        });
+        yield* ran(id, codex, limit(RESET));
+        yield* ran(id, codex, limit());
+        const met = yield* both;
+        yield* ran(id, codex);
+        return [met, yield* both];
+      }),
+    );
+    assert.deepEqual(seen, [
+      [true, null, RESET],
+      [false, null, null],
+    ]);
+  }));
+
 void test("a download that came after the end leaves the limit the run met", () =>
   inFolder(async (folder) => {
     const [end, runs] = await run(
