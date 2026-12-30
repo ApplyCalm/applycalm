@@ -26,6 +26,7 @@ import { hears, listen } from "./helper-steps.ts";
 import { type Heard, standInSystems } from "./job-scout-steps.ts";
 import { firstTurnCalls, heard, runsShown, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -88,11 +89,23 @@ async function bothLines({ page, say, language, lists }: Shown): Promise<void> {
   }
 }
 
+/** The two choices of the first line: the button for each, and what the line says once taken. */
+const choices = (say: Say, language: "en" | "ar") => {
+  const usual = { days: daysLong(7, language) };
+  const planned = { days: daysLong(DAYS, language) };
+  return {
+    usual: { name: say("feed.planUsual", usual), says: say("feed.planBack", usual) },
+    planned: { name: say("feed.planAgain", planned), says: say("feed.plan", planned) },
+  };
+};
+
 /** The person's press on Follow asks for the employer's list, and the button leads there then. */
 async function followed({ page, say, lists }: Shown): Promise<void> {
   await button(page, say("employers.followThis")).click();
   await shown(button(page, say("employers.showFollowed")));
-  assert.equal(lists().length, 1);
+  await shown(linesOf(page).getByText(say("feed.followTipDone")));
+  // The list is read after the follow is kept, so the page can be told first.
+  await until("read of the employer's list", () => (lists().length === 1 ? true : undefined));
 }
 
 for (const [language, appearance, undone] of [
@@ -119,13 +132,20 @@ for (const [language, appearance, undone] of [
         await bothLines(now);
         assert.equal(heard(userData, "ac_schedule_task").length, 4);
         await followed(now);
+        const { usual, planned } = choices(say, language);
         if (undone) {
-          await button(page, say("feed.planUsual")).click();
-          await shown(linesOf(page).getByText(say("feed.planBack")));
-          await shown(button(page, say("feed.planUsual")), { state: "hidden" });
-          await linesOf(page).first().scrollIntoViewIfNeeded();
-          await attachmentShot(page, join(shots, `${language}-usual.png`));
+          await button(page, usual.name).click();
+          await shown(linesOf(page).getByText(usual.says));
+          await hears(page, usual.says);
+          // The same button leads back, and the keyboard is still on it.
+          await button(page, planned.name).press("Enter");
+          await shown(linesOf(page).getByText(planned.says));
+          await button(page, usual.name).press("Enter");
+          await shown(linesOf(page).getByText(usual.says));
         }
+        await setPageSize(page, SIZES.wide);
+        await linesOf(page).first().scrollIntoViewIfNeeded();
+        await attachmentShot(page, join(shots, `${language}-chosen.png`));
         assert.deepEqual(await reminders(page), []);
         const id = shownId(page);
         await page.evaluate(
@@ -133,6 +153,8 @@ for (const [language, appearance, undone] of [
           id,
         );
         assert.deepEqual(await reminders(page), [dayAfter(new Date(), undone ? 7 : DAYS)]);
+        const sent = say("feed.planned", { days: daysLong(DAYS, language) });
+        await shown(linesOf(page).getByText(undone ? say("feed.planTookUsual") : sent));
       } finally {
         await app.close();
       }

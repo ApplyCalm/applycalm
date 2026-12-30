@@ -186,7 +186,6 @@ export function mergeSettings(current: Settings, change: SettingsChange): Settin
   const notices = change.notices ?? current.notices;
   const keepAwake = change.keepAwake ?? current.keepAwake;
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
-  const followUpAfterDays = change.followUpAfterDays ?? current.followUpAfterDays;
   const weeklyGoal = change.weeklyGoal ?? current.weeklyGoal;
   const { toldItStays, signedIn, signedOut, tools } = current;
   const fallback = change.fallback === undefined ? current.fallback : change.fallback;
@@ -207,7 +206,6 @@ export function mergeSettings(current: Settings, change: SettingsChange): Settin
     ...(notices === undefined ? {} : { notices }),
     ...(keepAwake === undefined ? {} : { keepAwake }),
     ...(settleAfterDays === undefined ? {} : { settleAfterDays }),
-    ...(followUpAfterDays === undefined ? {} : { followUpAfterDays }),
     ...(weeklyGoal === undefined ? {} : { weeklyGoal }),
     ...keptListening(current),
     ...(toldItStays === undefined ? {} : { toldItStays }),

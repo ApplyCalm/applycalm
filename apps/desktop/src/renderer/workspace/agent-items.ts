@@ -14,10 +14,10 @@ export interface FollowUpPlanItem {
   readonly at: Date;
   /** How many days after the person sent the application. */
   readonly days: number;
-  /** The person went back to their usual day. */
+  /** The person took the days in Settings instead. */
   readonly usual?: true;
-  /** The application whose usual day a press can still bring back, while it is not sent. */
-  readonly undo?: string;
+  /** The application, while it is not sent and a press can still change the days. */
+  readonly open?: string;
 }
 
 /** The agent says that the employer of `application` can be followed. */

@@ -73,8 +73,10 @@ export async function moved(
   const latest = () => (moves.get(id) ?? 0) === mine && asker.still();
   const move = async () => {
     if (!pages) counts();
-    const day = await services.workspace(firstReminder(services.settings(), id));
-    const moving = Effect.tap(placeOf(id), () => moveApplication(id, to, day));
+    // Read with the move, so the person's change of the days comes before both or is refused.
+    const moving = Effect.flatMap(firstReminder(services.settings(), id), (day) =>
+      Effect.tap(placeOf(id), () => moveApplication(id, to, day)),
+    );
     const place = await services.workspace(moving);
     if (to !== "archived") services.runs.archivedFrom.delete(id);
     else if (place.status !== to) services.runs.archivedFrom.set(id, place);

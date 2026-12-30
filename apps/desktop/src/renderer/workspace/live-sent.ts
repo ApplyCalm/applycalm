@@ -43,15 +43,19 @@ export function sentLine(sent: Sent, view: JobView): FeedItem {
   return { kind: "applied", ...line, ...back };
 }
 
-/** The line of a follow-up an agent planned, with its way back while the person can still take it. */
+/** The line of a follow-up an agent planned, which the person can change until the form was sent. */
 export function planLine(
   plan: Extract<FeedEvent, { kind: "followUpPlan" }>,
   view: JobView,
 ): FeedItem {
-  const line = { kind: "followUpPlan" as const, at: new Date(plan.at), days: plan.days };
-  if (plan.usual === true) return { ...line, usual: true };
   const { id, status } = view.application;
-  return atWork(status) ? { ...line, undo: id } : line;
+  return {
+    kind: "followUpPlan",
+    at: new Date(plan.at),
+    days: plan.days,
+    ...(plan.usual === true ? { usual: true } : {}),
+    ...(atWork(status) ? { open: id } : {}),
+  };
 }
 
 // The statuses of an application that went out. An archived one may never have.

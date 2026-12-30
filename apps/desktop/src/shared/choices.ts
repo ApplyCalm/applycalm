@@ -16,6 +16,8 @@ export const SEND_KEYS = ["enter", "modEnterForLines", "modEnter"] as const;
 export const WHILE_WORKING = ["now", "queue"] as const;
 /** How many applications the agent may work on side by side. */
 export const AGENTS_AT_ONCE = [1, 2, 3, 4, 5] as const;
+/** The days after an application was sent on which the person hears to follow up. 0 is never. */
+export const FOLLOW_UP_DAYS = [0, 7, 14, 21] as const;
 /** What a screen reader hears of the open application by itself, as T3 Code's setting. */
 export const ANNOUNCEMENTS = ["status", "messages", "everything"] as const;
 
@@ -31,6 +33,7 @@ export const choiceFields = {
   askBeforeArchive: Schema.optionalKey(Schema.Boolean),
   askBeforeForget: Schema.optionalKey(Schema.Boolean),
   agentsAtOnce: Schema.optionalKey(Schema.Literals(AGENTS_AT_ONCE)),
+  followUpAfterDays: Schema.optionalKey(Schema.Literals(FOLLOW_UP_DAYS)),
   /** The mode of an application the person picked none for. */
   stepMode: Schema.optionalKey(StepMode),
   /** Whether the agent may look at the person's other applications (ARCHITECTURE §3.6). */
@@ -64,6 +67,7 @@ export const DEFAULT_CHOICES: Choices = {
   askBeforeArchive: true,
   askBeforeForget: true,
   agentsAtOnce: 2,
+  followUpAfterDays: 7,
   stepMode: "fill",
   looksAtOthers: false,
   recordTab: false,
