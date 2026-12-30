@@ -35,7 +35,7 @@
   },
   "overrides": {
     "css-select": "7.0.0",
-    "tar": "8.1.12"
+    "tar": "8.2.2"
   },
   "packageManager": "bun@1.4.5"
 }
