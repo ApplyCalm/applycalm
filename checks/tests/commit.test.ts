@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { findCommitFaults, type Commit } from "../commit.ts";
-import { readList } from "../lib.ts";
+import { gitIn, readList, withoutRepository } from "../lib.ts";
+
+/** Each run starts Bun and git, which pass Bun's 5 seconds on a busy machine. */
+const SLOW = { timeout: 60_000 };
 
 const judge = ["checks/", ".github/", ".oxlintrc.json"];
 const verified = "Add the profile form\n\nVerified: bun run check passed, 41 tests.";
@@ -77,4 +83,67 @@ void test("the root package.json, whose scripts pick the checks, is judged, and 
     findCommitFaults(commit(files), listed).map((one) => one.check);
   assert.deepEqual(judged(["package.json", app, "PROGRESS.md"]), ["judge"]);
   assert.deepEqual(judged(["apps/desktop/package.json", app, "PROGRESS.md"]), []);
+});
+
+void test("words after the Verified line are a fault, but the line may run on and trailers may follow", () => {
+  const files = ["packages/core/profile.ts", "PROGRESS.md"];
+  const checks = (message: string) => checksOf(commit(files, message));
+  assert.deepEqual(checks(`${verified}\n\nThe form also has a new button.\n`), ["verified-line"]);
+  assert.deepEqual(checks(`${verified}\n`), []);
+  assert.deepEqual(checks(`${verified}\nThe two new ones failed first.`), []);
+  assert.deepEqual(checks(`${verified}\n\nCo-Authored-By: Rana <rana@example.com>\n`), []);
+  assert.deepEqual(checks(`${verified}\n\nFixes: #12\nSigned-off-by: Rana\n`), []);
+  assert.deepEqual(checks(`${verified}\n\nFollow-up: a new button.\n`), ["verified-line"]);
+});
+
+void test("the hook and the range read a path and a message as git keeps them", SLOW, () => {
+  const root = mkdtempSync(join(tmpdir(), "applycalm-commit-"));
+  try {
+    const place = (path: string, text: string) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    };
+    const run = (...args: string[]) =>
+      spawnSync("bun", [join(import.meta.dirname, "../run-commit.ts"), ...args], {
+        cwd: root,
+        encoding: "utf8",
+        env: withoutRepository(),
+      });
+    const save = (message: string) => {
+      gitIn(root, ["add", "--all"]);
+      const who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+      gitIn(root, [...who, "commit", "--quiet", "--no-verify", "-m", message]);
+    };
+    gitIn(root, ["init", "--quiet"]);
+    gitIn(root, ["config", "user.name", "Test"]);
+    place("checks/judge-paths.txt", "checks/\n");
+    save("Start");
+    // Git writes a letter outside ASCII as a number and puts quotes around the path.
+    place("notes/جمع.md", "Words");
+    place(".git/MESSAGE", "Reword the notes\n");
+    gitIn(root, ["add", "notes"]);
+    const hook = run("--message", ".git/MESSAGE");
+    assert.equal(hook.status, 0, hook.stderr);
+    save("Reword the notes");
+    const range = run("--range", "HEAD~1..HEAD");
+    assert.equal(range.status, 0, range.stderr);
+    place("app.ts", "");
+    place("PROGRESS.md", "");
+    place(".git/MESSAGE", `${verified}\n\n# A comment\nMore words.\n`);
+    gitIn(root, ["add", "app.ts", "PROGRESS.md"]);
+    assert.match(run("--message", ".git/MESSAGE").stderr, /\[verified-line\]/);
+    // `git commit -v` puts the change under this line, and takes both away after the hook.
+    const cut = "# ------------------------ >8 ------------------------";
+    place(
+      ".git/MESSAGE",
+      `${verified}\n\n${cut}\n# Do not modify.\ndiff --git a/app.ts b/app.ts\n`,
+    );
+    const shown = run("--message", ".git/MESSAGE");
+    assert.equal(shown.status, 0, shown.stderr);
+    // Git keeps what stands after any other such line, so the check reads it too.
+    place(".git/MESSAGE", `${verified}\n\n# - >8 -\nMore words.\n`);
+    assert.match(run("--message", ".git/MESSAGE").stderr, /\[verified-line\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

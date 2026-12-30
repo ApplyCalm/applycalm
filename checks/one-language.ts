@@ -17,18 +17,36 @@ export function findLanguageFaults(
     }));
 }
 
-/** A git hook is a shell file by git's own rule, so it holds one command that calls a script. */
-export function findHookFaults(file: string, text: string): Finding[] {
+/** One call of Bun with nothing chained to it, and the file or the script of package.json it runs. */
+const CALL = /^(?:exec )?bun (?:run )?([^\s;&|<>()`]+)(?: [^;&|<>()`]*)?$/;
+
+function callsTypeScript(command: string, scripts: ReadonlyMap<string, string>): boolean {
+  const named = CALL.exec(command)?.[1] ?? "";
+  const script = scripts.get(named);
+  const file = script === undefined ? named : CALL.exec(script)?.[1];
+  return file?.endsWith(".ts") === true;
+}
+
+/** A git hook is a shell file by git's own rule, so it holds one line that calls a TypeScript file. */
+export function findHookFaults(
+  file: string,
+  text: string,
+  scripts: ReadonlyMap<string, string>,
+): Finding[] {
   const commands = text
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
-  if (commands.length <= 1) return [];
+  const [command = ""] = commands;
+  if (commands.length === 1 && callsTypeScript(command, scripts)) return [];
   return [
     {
       check: "one-language",
       file,
-      message: `This hook holds ${commands.length} commands.`,
+      message:
+        commands.length === 1
+          ? "This hook calls no TypeScript file."
+          : `This hook holds ${commands.length} commands.`,
       fix: "Keep one line that calls a TypeScript file in `checks/`, and move the rest into that file.",
     },
   ];

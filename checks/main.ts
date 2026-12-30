@@ -23,10 +23,14 @@ import { entriesOf, findUnusedDependencies, findUnusedExports, installedPeers } 
 
 const read = (path: string): string => readFileSync(path, "utf8");
 
-function scriptNames(): string[] {
+/** The scripts of the root package.json, with the command of each. */
+function scriptsOf(): ReadonlyMap<string, string> {
   const manifest: unknown = JSON.parse(read("package.json"));
-  if (typeof manifest !== "object" || manifest === null || !("scripts" in manifest)) return [];
-  return Object.keys(manifest.scripts ?? {});
+  if (typeof manifest !== "object" || manifest === null || !("scripts" in manifest))
+    return new Map();
+  return new Map(
+    Object.entries(manifest.scripts ?? {}).map(([name, command]) => [name, String(command)]),
+  );
 }
 
 function findMissingListEntries(listPath: string, entries: readonly string[]): Finding[] {
@@ -44,6 +48,7 @@ const files = repositoryFiles().filter((file) => existsSync(file));
 const approved = readList("approved-dependencies.txt");
 const skipList = readList("checks/skip-list.txt");
 const judgePaths = readList("checks/judge-paths.txt");
+const scripts = scriptsOf();
 
 const findings: Finding[] = [
   ...files
@@ -53,7 +58,7 @@ const findings: Finding[] = [
   ...findNameFaults(files),
   ...files
     .filter((file) => file.startsWith(".githooks/"))
-    .flatMap((file) => findHookFaults(file, read(file))),
+    .flatMap((file) => findHookFaults(file, read(file), scripts)),
   ...findProgressFaults(read("PROGRESS.md")),
   ...findMessageFaults(
     files.filter(isMessageFile).map((path) => ({ path, text: read(path) })),
@@ -69,7 +74,7 @@ const findings: Finding[] = [
     files.filter((file) => file.endsWith(".e2e.ts")).map((path) => ({ path, text: read(path) })),
     JOURNEYS,
   ),
-  ...findAgentsFileFaults(read("AGENTS.md"), files, scriptNames()),
+  ...findAgentsFileFaults(read("AGENTS.md"), files, [...scripts.keys()]),
   ...findMigrationFaults(
     files.filter((file) => file.startsWith(MIGRATIONS)).map((path) => ({ path, text: read(path) })),
     changedFromMain(),

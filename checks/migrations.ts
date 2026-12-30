@@ -1,6 +1,6 @@
 // A migration only adds (CHECKS.md, "Migrations only add"): a person's workspace holds their data,
 // and an app that drops, renames or rewrites what an older copy made can lose it.
-import { git, lines, type Finding } from "./lib.ts";
+import { changedFiles, git, type Finding } from "./lib.ts";
 
 export const MIGRATIONS = "packages/core/src/migrations/";
 
@@ -188,9 +188,7 @@ export function findMigrationFaults(
 
 /** Each migration this working tree adds, changes or removes from what `origin/main` holds. */
 export function changedFromMain(): Changed[] {
-  const diff = git(["diff", "--no-renames", "--name-status", "origin/main", "--", MIGRATIONS]);
-  return lines(diff).map((line) => {
-    const [status = "", path = ""] = line.split("\t");
-    return { status, path };
-  });
+  return changedFiles(
+    git(["diff", "--no-renames", "--name-status", "-z", "origin/main", "--", MIGRATIONS]),
+  );
 }

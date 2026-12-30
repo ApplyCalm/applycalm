@@ -3,7 +3,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, join, relative, sep } from "node:path";
-import { checkCores, git, lines } from "./lib.ts";
+import { checkCores, git, listedPaths } from "./lib.ts";
 import { ELECTRON_TESTS, unitTasks } from "./run-bun-unit.ts";
 import { planOf, report, runAll, runInOwnTemp, type Task } from "./run-parallel.ts";
 
@@ -14,7 +14,8 @@ const TEST = /\.test\.tsx?$/;
 /** `check:repo` runs these with their coverage. */
 const GUARD = "packages/browser-engine/tests/guard/";
 /** A file a test names in its text, less the steps up to it, which it reads or starts by its path. */
-const NAMED = /["'`/](?:\.{1,2}\/)*((?:[\w@.-]+\/)*[\w@-][\w@.-]*\.\w+)["'`]/g;
+const NAMED =
+  /["'`/](?:\.{1,2}\/)*((?:[\p{L}\p{M}\p{N}_@.-]+\/)*[\p{L}\p{N}_@-][\p{L}\p{M}\p{N}_@. -]*\.\w+)["'`]/gu;
 const FROM_HERE = /new URL\([^;]{0,200}?import\.meta\.url,?\s*\)/g;
 const NAMES = /^(?:checks|.*\/(?:scripts|tests))\//;
 const SOURCES = /^(apps|packages)\/[^/]+\/src\//;
@@ -22,10 +23,13 @@ const SOURCES = /^(apps|packages)\/[^/]+\/src\//;
 export const READERS: ReadonlyMap<string, RegExp> = new Map([
   ["apps/desktop/tests/forms/server.test.ts", /^apps\/desktop\/tests\/forms\/pages\//],
   ["apps/desktop/tests/main/electron-security.test.ts", SOURCES],
+  ["apps/desktop/tests/renderer/third-language.test.ts", /^apps\/desktop\/locales\//],
   ["apps/desktop/tests/scripts/beside-main.test.ts", /^apps\/desktop\/packaging\/tray\//],
   ["apps/desktop/tests/scripts/guard-suite.test.ts", /^apps\/desktop\/tests\/e2e\//],
   ["apps/desktop/tests/scripts/pack-config.test.ts", /^apps\/desktop\/packaging\/icons\//],
   ["apps/desktop/tests/scripts/playbooks.test.ts", /^playbooks\//],
+  ["apps/mobile/tests/engine.test.ts", /^apps\/mobile\/src\//],
+  ["checks/tests/mutate-guard.test.ts", /^packages\/browser-engine\/(?:src|tests)\/guard\//],
   ["packages/browser-engine/tests/browser-profiles.test.ts", SOURCES],
   ["packages/browser-engine/tests/pictures.test.ts", SOURCES],
   ["packages/browser-engine/tests/remote-press.test.ts", SOURCES],
@@ -34,6 +38,11 @@ export const READERS: ReadonlyMap<string, RegExp> = new Map([
     "packages/harness-bridge/tests/codex/replay.ts",
     /^packages\/harness-bridge\/tests\/fixtures\/codex\//,
   ],
+]);
+
+/** The tests that another test starts, with that one, as the name of a test is no link by itself. */
+const STARTED: ReadonlyMap<string, string> = new Map([
+  ["checks/tests/red-check.test.ts", "checks/tests/git-elsewhere.test.ts"],
 ]);
 
 export type Imports = ReadonlyMap<string, readonly string[]>;
@@ -90,9 +99,37 @@ export function linkedTests(imports: Imports, changed: readonly string[]): strin
   }
   const readers = [...READERS].filter(([, reads]) => changed.some((path) => reads.test(path)));
   const linked = new Set([...changed, ...readers.map(([test]) => test)]);
+  for (const [test, starter] of STARTED) users.set(test, [...(users.get(test) ?? []), starter]);
   // A set also gives what is added while it is read, so this follows every link once.
   for (const file of linked) for (const user of users.get(file) ?? []) linked.add(user);
   return tests.filter((test) => linked.has(test));
+}
+
+/**
+ * What the commit holds, or without one all that changed since the last, and the tests linked to it
+ * in the repository in `root`. `run` is git there.
+ */
+export function changedTests(
+  root: string,
+  run = git,
+): { readonly changed: readonly string[]; readonly tests: readonly string[] } {
+  const untracked = listedPaths(run(["ls-files", "--others", "--exclude-standard", "-z"]));
+  const gone = new Set(listedPaths(run(["ls-files", "--deleted", "-z"])));
+  const files = [...listedPaths(run(["ls-files", "-z"])), ...untracked].filter(
+    (file) => !gone.has(file),
+  );
+  // A file with a new name is one that went and one that came.
+  const diff = (of: string) => listedPaths(run(["diff", "--name-only", "--no-renames", "-z", of]));
+  const staged = diff("--cached");
+  const changed = staged.length > 0 ? staged : [...diff("HEAD"), ...untracked];
+  // A test may still name a file that is gone.
+  const named = [...new Set([...files, ...changed])];
+  const imports = importsOf(
+    root,
+    named,
+    files.filter((file) => SOURCE.test(file)),
+  );
+  return { changed, tests: linkedTests(imports, changed) };
 }
 
 const onElectron = (file: string) => ELECTRON_TESTS.some((prefix) => file.startsWith(prefix));
@@ -131,14 +168,8 @@ async function main(): Promise<void> {
   const quick = plan.tasks.filter(({ name }) => name !== "test");
   const first = await runAll(quick, undefined, plan.limit);
   if (first.some(({ code }) => code !== 0)) return report(first);
-  const untracked = lines(git(["ls-files", "--others", "--exclude-standard"]));
-  const gone = new Set(lines(git(["ls-files", "--deleted"])));
-  const files = [...lines(git(["ls-files"])), ...untracked].filter((file) => !gone.has(file));
-  // What the commit holds, or without one, everything that changed since the last.
-  const staged = lines(git(["diff", "--name-only", "--cached"]));
-  const changed =
-    staged.length > 0 ? staged : [...lines(git(["diff", "--name-only", "HEAD"])), ...untracked];
-  const tests = linkedTests(importsOf(root, files), changed).filter((t) => !t.startsWith(GUARD));
+  const { changed, tests: linked } = changedTests(root);
+  const tests = linked.filter((test) => !test.startsWith(GUARD));
   const electron: unknown = createRequire(join(root, "packages/core/package.json"))("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
   console.log(`${tests.length} test files are linked to the ${changed.length} changed files.`);

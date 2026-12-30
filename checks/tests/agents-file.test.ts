@@ -28,3 +28,9 @@ void test("a skill name, a placeholder and a commit line are not read as paths",
   const text = "Use `pstack:unslop`. Write `Verified: <what you ran>`. Search with `--rtl`.";
   assert.deepEqual(messagesOf(text), []);
 });
+
+void test("a folder that does not exist is a fault", () => {
+  assert.deepEqual(messagesOf("Look in `checks/` and `docs/log/`. Keep every `kept/…` branch."), [
+    "It names the folder `docs/log/`, which does not exist.",
+  ]);
+});

@@ -10,9 +10,11 @@ function fault(message: string, fix: string): Finding {
 }
 
 function logDates(text: string): string[] {
-  const log = text.split("## Log")[1] ?? "";
+  // Its heading stands on a line of its own. Words elsewhere may name it.
+  const lines = text.split("\n");
+  const at = lines.findIndex((line) => line.trimEnd() === "## Log");
   const dates: string[] = [];
-  for (const line of log.split("\n")) {
+  for (const line of at === -1 ? [] : lines.slice(at + 1)) {
     const date = logLine.exec(line)?.[1];
     if (date) dates.push(date);
   }

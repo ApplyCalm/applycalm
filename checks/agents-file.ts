@@ -2,6 +2,7 @@ import type { Finding } from "./lib.ts";
 
 const inlineCode = /`([^`\n]+)`/g;
 const fileName = /^[\w.@/-]+\.(md|ts|tsx|json|jsonc|toml|txt|yml|yaml)$/;
+const folderName = /^(?:[\w.@-]+\/)+$/;
 const scriptCommand = /^bun run ([\w:-]+)$/;
 
 /** Every path and every `bun run` command that AGENTS.md names must exist. */
@@ -22,12 +23,12 @@ export function findAgentsFileFaults(
         fix: "Correct the command in AGENTS.md, or add the script to package.json.",
       });
     }
-    const isFolder = code.endsWith("/") && files.some((file) => file.startsWith(code));
-    if (fileName.test(code) && !files.includes(code) && !isFolder) {
+    const missingFolder = folderName.test(code) && !files.some((file) => file.startsWith(code));
+    if (missingFolder || (fileName.test(code) && !files.includes(code))) {
       findings.push({
         check: "agents-file",
         file: "AGENTS.md",
-        message: `It names the file \`${code}\`, which does not exist.`,
+        message: `It names the ${missingFolder ? "folder" : "file"} \`${code}\`, which does not exist.`,
         fix: "Correct the path in AGENTS.md, or remove the sentence that names it.",
       });
     }

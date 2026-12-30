@@ -11,7 +11,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { importsOf, linkedTests, READERS, testTasks } from "../check-changed.ts";
+import { changedTests, importsOf, linkedTests, READERS, testTasks } from "../check-changed.ts";
+import { gitIn } from "../lib.ts";
 
 const FILES = {
   "packages/a/src/base.ts": "export const base = 1;",
@@ -32,6 +33,12 @@ const FILES = {
   "packages/a/tests/reads.test.ts":
     'void [join(here, "../src/look.css"), join(here, "program.ts"), `${here}/shape.txt`];',
   "packages/a/tests/shape.txt": "",
+  "packages/a/tests/names.test.ts":
+    'void ["./شكل.txt", "./شكل واحد.txt", "./two words.txt", "./كتب/café.txt"];',
+  "packages/a/tests/شكل.txt": "",
+  "packages/a/tests/شكل واحد.txt": "",
+  "packages/a/tests/two words.txt": "",
+  "packages/a/tests/كتب/café.txt": "",
 };
 
 void test("a change runs its own tests and those of what imports it, and no others", () => {
@@ -51,8 +58,10 @@ void test("a change runs its own tests and those of what imports it, and no othe
     assert.deepEqual(linked("docs/ROADMAP.md"), []);
     for (const read of ["src/look.css", "src/started.ts", "tests/shape.txt"])
       assert.deepEqual(linked(`packages/a/${read}`), ["reads.test.ts"], read);
+    for (const read of ["شكل.txt", "شكل واحد.txt", "two words.txt", "كتب/café.txt"])
+      assert.deepEqual(linked(`packages/a/tests/${read}`), ["names.test.ts"], read);
     assert.deepEqual(linked("packages/a/src/helper.ts"), ["starts.test.ts"]);
-    assert.equal(linked("package.json").length, 5, "a changed package can change every test");
+    assert.equal(linked("package.json").length, 6, "a changed package can change every test");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -86,6 +95,23 @@ void test("a change in a folder a test reads whole runs that test", () => {
   assert.deepEqual(linkedTests(every, ["playbooks/greenhouse.md"]), [
     "apps/desktop/tests/scripts/playbooks.test.ts",
   ]);
+  assert.deepEqual(linkedTests(every, ["apps/mobile/src/when.ts"]), [
+    "apps/desktop/tests/main/electron-security.test.ts",
+    "apps/mobile/tests/engine.test.ts",
+    "packages/browser-engine/tests/browser-profiles.test.ts",
+    "packages/browser-engine/tests/pictures.test.ts",
+    "packages/browser-engine/tests/remote-press.test.ts",
+  ]);
+  assert.deepEqual(linkedTests(every, ["apps/desktop/locales/fr/app.json"]), [
+    "apps/desktop/tests/renderer/third-language.test.ts",
+  ]);
+  for (const file of ["src/guard/words.ts", "tests/guard/words.test.ts"])
+    assert.ok(
+      linkedTests(every, [`packages/browser-engine/${file}`]).includes(
+        "checks/tests/mutate-guard.test.ts",
+      ),
+      file,
+    );
   const security = "apps/desktop/tests/main/electron-security.test.ts";
   assert.ok(linkedTests(every, ["packages/browser-engine/src/site-tab.ts"]).includes(security));
 });
@@ -99,4 +125,41 @@ void test("each test runs on the program its package uses", () => {
       ["el", "packages/core/tests/a.test.ts"],
     ],
   );
+});
+
+void test("a change of a test, or of what it uses, runs the test that starts it", () => {
+  const imports = new Map([
+    ["checks/red-check.ts", []],
+    ["checks/tests/red-check.test.ts", ["checks/red-check.ts"]],
+    ["checks/tests/git-elsewhere.test.ts", []],
+  ]);
+  const both = ["checks/tests/git-elsewhere.test.ts", "checks/tests/red-check.test.ts"];
+  assert.deepEqual(linkedTests(imports, ["checks/tests/red-check.test.ts"]), both);
+  assert.deepEqual(linkedTests(imports, ["checks/red-check.ts"]), both);
+});
+
+void test("a file that is gone or has a new name still runs the test that names it", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-gone-")));
+  try {
+    const run = (args: readonly string[]) => gitIn(root, args);
+    mkdirSync(join(root, "packages/a/tests"), { recursive: true });
+    const reader = "packages/a/tests/reads.test.ts";
+    const read = "packages/a/tests/shape.txt";
+    writeFileSync(join(root, reader), 'void "./shape.txt";');
+    writeFileSync(join(root, read), "One and the same text, long enough to be known again.");
+    run(["init", "--quiet"]);
+    run(["add", "--all"]);
+    const who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+    run([...who, "commit", "--quiet", "-m", "Start"]);
+    assert.deepEqual(changedTests(root, run), { changed: [], tests: [] });
+    run(["mv", read, "packages/a/tests/شكل.txt"]);
+    const changed = [read, "packages/a/tests/شكل.txt"];
+    assert.deepEqual(changedTests(root, run), { changed, tests: [reader] });
+    // The same before the change is staged.
+    run(["reset", "--quiet"]);
+    const found = changedTests(root, run);
+    assert.deepEqual([found.changed.toSorted(), found.tests], [changed, [reader]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
