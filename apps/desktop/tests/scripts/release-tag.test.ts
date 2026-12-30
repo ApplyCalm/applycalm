@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -81,9 +81,30 @@ void test("a check that Git could not answer says what Git said", () => {
     // A folder that holds no repository, as when its files were copied without it.
     rmSync(join(folder, ".git"), { recursive: true });
     writeFileSync(join(folder, ".git"), "gitdir: gone\n");
-    assert.throws(() => checkCheckout("v1.2.3", folder), /not a git repository/);
-    assert.throws(() => checkProbe("v1.2.3", guide, folder), /not a git repository/);
-    assert.throws(() => checkCheckout("v1.2.3", join(folder, "gone")), /ENOENT/);
+    // Git versions describe a broken gitfile differently. Compare with this Git's full reply.
+    const failure = (ref: string, cwd = folder) => {
+      const revision = `${ref}^{commit}`;
+      const run = spawnSync("git", ["rev-parse", "--verify", "--quiet", revision], {
+        cwd,
+        env: { ...outsideHook(), LC_ALL: "C" },
+        encoding: "utf8",
+      });
+      // For a missing working directory Bun can report ENOENT or a child exit of 127.
+      if (cwd !== folder && run.error !== undefined) {
+        assert.ok("code" in run.error);
+        assert.equal(run.error.code, "ENOENT");
+        return { code: "ENOENT", message: run.error.message };
+      }
+      assert.equal(run.status, cwd === folder ? 128 : 127);
+      if (cwd === folder) assert.match(run.stderr, /\S/);
+      return {
+        message: `git rev-parse --verify --quiet ${revision} ended with ${String(run.status)}: ${run.stderr}`,
+      };
+    };
+    assert.throws(() => checkCheckout("v1.2.3", folder), failure("refs/tags/v1.2.3"));
+    assert.throws(() => checkProbe("v1.2.3", guide, folder), failure(probed));
+    const missing = join(folder, "gone");
+    assert.throws(() => checkCheckout("v1.2.3", missing), failure("refs/tags/v1.2.3", missing));
   } finally {
     rmSync(folder, { recursive: true });
   }
