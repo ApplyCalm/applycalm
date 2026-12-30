@@ -3,14 +3,15 @@
 // employer's address before anything is typed.
 import { Button, CheckboxField, Dialog, Icon } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { LoaderCircle, Play, RotateCcw } from "lucide-react";
+import { LoaderCircle, Play } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FoundJob, StartChosen } from "../../shared/find-jobs.ts";
+import type { ChosenStarted, FoundJob, StartChosen } from "../../shared/find-jobs.ts";
 import { shownAgentOf, type StartsWith } from "../../shared/shown-agent.ts";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { latestReads } from "../latest.ts";
+import { type LatestReads, latestReads } from "../latest.ts";
+import { ReadFailed } from "../ReadFailed.tsx";
 import { recipientOf } from "./recipient.ts";
 import { jobCvs, type OfferedCv, type Picks } from "./start-cvs.ts";
 import { AdjustChoice, NoCvYet, StartCvs } from "./StartCvs.tsx";
@@ -40,19 +41,28 @@ async function readCvs(): Promise<CvsRead> {
 /** The person's CVs, and their pick for each job where they made one. */
 function useCvs(search: string, jobs: readonly FoundJob[]) {
   const [read, setRead] = useState<CvsRead>();
+  // What is on show can be out of date until the read under way ends.
+  const [reading, setReading] = useState(true);
   const [picks, setPicks] = useState<Picks>(new Map());
-  const reads = useRef(latestReads<CvsRead>(setRead));
-  const again = useCallback(() => void reads.current.read(readCvs), []);
+  const reads = useRef<LatestReads<CvsRead>>(undefined);
+  const again = useCallback(async () => {
+    setReading(true);
+    await reads.current?.read(readCvs);
+  }, []);
   useEffect(() => {
-    const latest = latestReads<CvsRead>(setRead);
+    const latest = latestReads<CvsRead>((now) => {
+      setRead(now);
+      setReading(false);
+    });
     reads.current = latest;
-    again();
+    void latest.read(readCvs);
     return () => latest.stop();
-  }, [again]);
+  }, []);
   const cvs = read && "cvs" in read ? read.cvs : undefined;
   return {
     search,
     cvs,
+    reading,
     failed: read !== undefined && "failed" in read,
     again,
     chosen: jobCvs(jobs, cvs ?? [], picks),
@@ -62,12 +72,17 @@ function useCvs(search: string, jobs: readonly FoundJob[]) {
 
 /** Why a press ended early, and how many applications this dialog had started by then. */
 interface Trouble {
-  readonly kind: "failed" | "cvGone" | "agentChanged";
+  readonly kind: Exclude<ChosenStarted["kind"], "started">;
   readonly made: number;
 }
 
+interface StartHears extends Pick<StartDialogProps, "onStarted"> {
+  /** A CV they chose is gone, so the list of them is old. */
+  readonly onCvGone: () => void;
+}
+
 /** The press that starts the chosen jobs, once at a time. */
-function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"]) {
+function useStart(chosen: StartChosen, { onStarted, onCvGone }: StartHears) {
   const [starting, setStarting] = useState(false);
   const [trouble, setTrouble] = useState<Trouble>();
   // Those of a press that ended early count with the next one's.
@@ -77,8 +92,12 @@ function useStart(chosen: StartChosen, onStarted: StartDialogProps["onStarted"])
     setTrouble(undefined);
     try {
       const result = await window.applycalm.startChosen(chosen);
-      if (result.kind === "started") return onStarted(made + result.count);
-      setTrouble({ kind: result.kind, made: made + result.count });
+      const all = made + result.count;
+      // One can fail once the last job has started, and then nothing is left to press Start for.
+      const none = result.kind === "failed" && all >= chosen.jobs.length;
+      if (result.kind === "started" || none) return onStarted(all);
+      setTrouble({ kind: result.kind, made: all });
+      if (result.kind === "cvGone") onCvGone();
     } catch (error) {
       window.reportError(error);
       setTrouble({ kind: "failed", made });
@@ -105,9 +124,12 @@ function useTroubleWords(trouble: Trouble | undefined) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (trouble === undefined) return null;
-  if (trouble.kind === "failed") return t("findJobs.start.failed");
   const { kind, made } = trouble;
   const n = count(made, locale);
+  if (kind === "failed")
+    return made === 0
+      ? t("findJobs.start.failed")
+      : t("findJobs.start.failedMidway", { count: made, n });
   if (kind === "cvGone")
     return made === 0
       ? t("findJobs.start.cvGone")
@@ -125,16 +147,13 @@ function StartTrouble({ trouble }: { readonly trouble: Trouble | undefined }) {
   );
 }
 
-/** The CVs could not be read, so none can be shown to say yes to. */
-function CvsUnread({ again }: { readonly again: () => void }) {
+function CvsReading() {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="flex flex-col items-start gap-2">
-      <p className="text-small text-danger">{t("findJobs.start.cvsFailed")}</p>
-      <Button size="small" icon={RotateCcw} onClick={again}>
-        {t("findJobs.tryAgain")}
-      </Button>
-    </div>
+    <p role="status" className="flex items-center gap-2 text-small text-ink-muted">
+      <Turning />
+      {t("findJobs.start.cvsLoading")}
+    </p>
   );
 }
 
@@ -149,19 +168,20 @@ interface CvPartProps {
 /** The CV of each job, or what to do without one. */
 function CvPart({ read, many, adjust, disabled, onAdjust }: CvPartProps) {
   const { t } = useTranslation();
-  const { search, cvs, failed, again, chosen, pick } = read;
-  if (failed) return <CvsUnread again={again} />;
-  if (cvs === undefined)
+  const { search, cvs, reading, failed, again, chosen, pick } = read;
+  if (failed)
     return (
-      <p role="status" className="flex items-center gap-2 text-small text-ink-muted">
-        <Turning />
-        {t("findJobs.start.cvsLoading")}
-      </p>
+      <>
+        <ReadFailed small words={t("findJobs.start.cvsFailed")} again={again} />
+        {reading ? <CvsReading /> : null}
+      </>
     );
+  if (cvs === undefined) return <CvsReading />;
   if (cvs.length === 0) return <NoCvYet search={search} />;
   return (
     <>
-      <StartCvs chosen={chosen} cvs={cvs} disabled={disabled} onPick={pick} />
+      <StartCvs chosen={chosen} cvs={cvs} disabled={disabled || reading} onPick={pick} />
+      {reading ? <CvsReading /> : null}
       <AdjustChoice many={many} adjust={adjust} disabled={disabled} onChange={onAdjust} />
     </>
   );
@@ -170,7 +190,7 @@ function CvPart({ read, many, adjust, disabled, onAdjust }: CvPartProps) {
 interface AnswersProps {
   readonly cancel: RefObject<HTMLButtonElement | null>;
   readonly starting: boolean;
-  /** Whether each job has a CV to go with. */
+  /** Whether each job has a CV to go with, as the CVs are now. */
   readonly ready: boolean;
   readonly onClose: () => void;
   readonly onStart: () => void;
@@ -204,7 +224,6 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
   const [adjust, setAdjust] = useState(true);
   const [goOn, setGoOn] = useState(true);
   const read = useCvs(search, jobs);
-  const { again } = read;
   const rows = read.chosen;
   const ask = {
     search,
@@ -213,10 +232,10 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
     goOn,
     to: shownAgentOf(agent),
   };
-  const { starting, trouble, start } = useStart(ask, onStarted);
-  useEffect(() => {
-    if (trouble?.kind === "cvGone") again();
-  }, [trouble, again]);
+  const { starting, trouble, start } = useStart(ask, {
+    onStarted,
+    onCvGone: () => void read.again(),
+  });
   const many = jobs.length;
   return (
     <Dialog
@@ -232,7 +251,7 @@ export function StartDialog({ search, jobs, agent, onClose, onStarted }: StartDi
         <Answers
           cancel={cancel}
           starting={starting}
-          ready={rows.length > 0}
+          ready={rows.length > 0 && !read.reading}
           onClose={onClose}
           onStart={() => void start()}
         />

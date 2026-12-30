@@ -2184,6 +2184,8 @@
       "yes": "Start",
       "starting": "Starting…",
       "failed": "Could not start. Try again.",
+      "failedMidway_one": "{{n}} application had started before something failed. Press Start again for the rest.",
+      "failedMidway_other": "{{n}} applications had started before something failed. Press Start again for the rest.",
       "agentChanged": "The AI these go to has changed. Check it above, then press Start again.",
       "agentChangedMidway_one": "{{n}} application had started when the AI these go to changed. Check the AI above, then press Start again for the rest.",
       "agentChangedMidway_other": "{{n}} applications had started when the AI these go to changed. Check the AI above, then press Start again for the rest."

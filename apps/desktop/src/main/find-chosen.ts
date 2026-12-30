@@ -20,12 +20,15 @@ export interface ChosenOptions extends Pick<StandIns, "workspace" | "settings" |
   readonly goOnAt: (application: number, run: number, still?: () => boolean) => Promise<boolean>;
   /** Tells the page that an application is new. */
   readonly changed: (application: number) => void;
+  /** Hears an error of a yes that had started some of its jobs by then. */
+  readonly failed: (error: unknown) => void;
 }
 
 export interface Chosen {
   /**
    * Starts each chosen job no application stands on yet, and answers how many that were. It ends
-   * at once where they would go to another AI than the person was told, or a CV of theirs is gone.
+   * at once where they would go to another AI than the person was told, a CV of theirs is gone, or
+   * one fails after others started.
    * Those a phone chose stand in the line as its own, and none starts once it is not allowed.
    */
   readonly start: (chosen: StartChosen, asker?: Asker) => Promise<ChosenStarted>;
@@ -48,6 +51,27 @@ const startsOne =
     }
   };
 
+interface Made {
+  count: number;
+}
+
+/** What `starts` came to. Where one fails after others started, it says how many had. */
+async function orFailed(
+  { failed }: Pick<ChosenOptions, "failed">,
+  { phone }: Asker,
+  starts: (made: Made) => Promise<ChosenStarted>,
+): Promise<ChosenStarted> {
+  const made = { count: 0 };
+  try {
+    return await starts(made);
+  } catch (error) {
+    // A phone knows no such answer, and reads the search again after any press.
+    if (made.count === 0 || phone !== undefined) throw error;
+    failed(error);
+    return { kind: "failed", count: made.count };
+  }
+}
+
 export function startsChosen(options: ChosenOptions): Chosen {
   const { workspace, goOnAt, changed } = options;
   const startOne = startsOne(options.start);
@@ -56,7 +80,7 @@ export function startsChosen(options: ChosenOptions): Chosen {
   const looks = oneAtATime();
   /** Whether the phone that chose an application is still allowed, for those of this run of the app. */
   const phones = new Map<number, () => boolean>();
-  const startAll = async (chosen: StartChosen, asker: Asker): Promise<ChosenStarted> => {
+  const begin = async (chosen: StartChosen, asker: Asker, made: Made): Promise<ChosenStarted> => {
     const { search, jobs, adjust, goOn, to } = chosen;
     const cvOf = new Map(jobs.map(({ job, cv }) => [Number(job), Number(cv)]));
     const cvs = (await workspace(listCvs)).map(({ id }) => id);
@@ -64,7 +88,6 @@ export function startsChosen(options: ChosenOptions): Chosen {
     const { profile } = await workspace(lookOf(Number(search)));
     const { phone, still } = asker;
     const by = phone === undefined ? {} : { by: { phone, allowed: still } };
-    let count = 0;
     for (const { id, address, title, gap } of await workspace(
       toStart(Number(search), [...cvOf.keys()]),
     )) {
@@ -73,7 +96,7 @@ export function startsChosen(options: ChosenOptions): Chosen {
       // Two rows can be of one job, and one started on the employers' page meanwhile is started.
       if ((await workspace(toStart(Number(search), [id]))).length === 0) continue;
       const agent = await agentIn(options, search);
-      if (!stillShown(agent, to)) return { kind: "agentChanged", count };
+      if (!stillShown(agent, to)) return { kind: "agentChanged", count: made.count };
       checkStill(asker);
       const started = await startOne(address, {
         ...by,
@@ -84,13 +107,13 @@ export function startsChosen(options: ChosenOptions): Chosen {
         profile: profile ?? undefined,
         yes: { cv, adjust, gap: gap?.text ?? null, goOn },
       });
-      if (started.kind === "cvGone") return { kind: "cvGone", count };
+      if (started.kind === "cvGone") return { kind: "cvGone", count: made.count };
       if (started.kind !== "started") continue;
+      made.count += 1;
       if (phone !== undefined) phones.set(started.application, still);
       changed(started.application);
-      count += 1;
     }
-    return { kind: "started", count };
+    return { kind: "started", count: made.count };
   };
   const goesOn = async (application: number) => {
     // Taken before anything is asked, so a start of the app that knows of no phone finds it over.
@@ -101,7 +124,9 @@ export function startsChosen(options: ChosenOptions): Chosen {
   };
   return {
     start: (chosen, asker = THE_PAGE) =>
-      queueOf(starts, asker).inTurn(() => startAll(chosen, asker)),
+      queueOf(starts, asker).inTurn(() =>
+        orFailed(options, asker, (made) => begin(chosen, asker, made)),
+      ),
     settled: starts.idle,
     jobChanged: async (application) => {
       if (application !== undefined) await looks.inTurn(() => goesOn(application));

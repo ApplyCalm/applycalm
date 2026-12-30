@@ -89,6 +89,18 @@ const asksIn =
     to: CODEX,
   });
 
+/** What a test changes of the world of a list. */
+const nowOf = () => ({
+  goesOn: true,
+  agent: runAgent("", SETTINGS, undefined),
+  /** Runs as each application is about to be added. */
+  starting: async (): Promise<void> => undefined,
+  /** Runs as each application started. */
+  started: (): void => undefined,
+  /** Runs as the page is told of each. */
+  telling: (): void => undefined,
+});
+
 async function listOn() {
   const workspace = openWorkspace(join(tempFolder("chosen"), "data"));
   const search = await readInto(workspace);
@@ -97,16 +109,10 @@ async function listOn() {
   /** The browser profile and the phone each application started with. */
   const began: (readonly [string | undefined, number | undefined])[] = [];
   const told: number[] = [];
+  const failures: unknown[] = [];
   const waits: (readonly [number, number])[] = [];
   const changes: Promise<void>[] = [];
-  const now = {
-    goesOn: true,
-    agent: runAgent("", SETTINGS, undefined),
-    /** Runs as each application is about to be added. */
-    starting: async (): Promise<void> => undefined,
-    /** Runs as each application started. */
-    started: (): void => undefined,
-  };
+  const now = nowOf();
   const options: ChosenOptions = {
     workspace,
     start: async (address: string, { roleTitle = null, search: into = null, ...as }: StartsAs) => {
@@ -130,7 +136,11 @@ async function listOn() {
       changes.push(chosen.jobChanged(application));
       return now.goesOn;
     },
-    changed: (application) => told.push(application),
+    changed: (application) => {
+      told.push(application);
+      now.telling();
+    },
+    failed: (error) => failures.push(error),
   };
   const chosen = startsChosen(options);
   const ask = asksIn(search, jobs, cvs);
@@ -143,6 +153,7 @@ async function listOn() {
     ask,
     sent,
     told,
+    failures,
     waits,
     changes,
     now,
@@ -231,6 +242,38 @@ void test("a yes whose CV goes on the way says how many had started", async () =
       [isNamed, false],
     );
   }
+});
+
+void test("a yes that fails on the way says how many had started, and its error is heard", async () => {
+  const { chosen, ask, sent, failures, now } = await listOn();
+  const locked = new Error("database is locked");
+  now.starting = () => (sent.length === 2 ? Promise.reject(locked) : Promise.resolve());
+  assert.deepEqual(await chosen.start(ask([0, 1, 2])), { kind: "failed", count: 1 });
+  assert.deepEqual(failures, [locked]);
+  now.starting = () => Promise.resolve();
+  assert.deepEqual(await chosen.start(ask([0, 1, 2])), count(2));
+  assert.deepEqual(sent, [at(1), at(2), at(2), at(3)]);
+});
+
+void test("a job counts as started though the page could not be told of it", async () => {
+  const { chosen, ask, failures, now } = await listOn();
+  const gone = new Error("Object has been destroyed");
+  now.telling = () => {
+    throw gone;
+  };
+  assert.deepEqual(await chosen.start(ask([0, 1])), { kind: "failed", count: 1 });
+  assert.deepEqual(failures, [gone]);
+});
+
+void test("a yes that fails before any started, or from a phone, fails as a whole", async () => {
+  const { chosen, ask, sent, failures, now } = await listOn();
+  const locked = new Error("database is locked");
+  now.starting = () => Promise.reject(locked);
+  await assert.rejects(chosen.start(ask([0, 1])), locked);
+  now.starting = () => (sent.length === 3 ? Promise.reject(locked) : Promise.resolve());
+  const phone = phoneAsker(() => true, 4);
+  await assert.rejects(chosen.start(ask([0, 1]), phone), locked);
+  assert.deepEqual(failures, []);
 });
 
 void test("a yes for one AI starts nothing with another", async () => {

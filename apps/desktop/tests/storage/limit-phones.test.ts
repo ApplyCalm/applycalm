@@ -118,6 +118,7 @@ function opened(run: Workspace, state: Shared) {
     agentOf: () => AGENT,
     goOnAt: watch.wait,
     changed: (application) => state.began.push(application),
+    failed: (error) => state.failures.push(error),
     start: async (address, { roleTitle = null, search = null, yes }) => {
       assert.ok(yes);
       const job = { company: null, roleTitle, location: null, sourceUrl: address } as const;

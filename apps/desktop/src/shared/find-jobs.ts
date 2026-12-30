@@ -336,6 +336,8 @@ const ChosenStartedSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("agentChanged"), count: Schema.Int }),
   /** A CV they chose is gone, so no more than `count` were started. */
   Schema.Struct({ kind: Schema.Literal("cvGone"), count: Schema.Int }),
+  /** One failed after `count` others were started. */
+  Schema.Struct({ kind: Schema.Literal("failed"), count: Schema.Int }),
 ]);
 export type ChosenStarted = typeof ChosenStartedSchema.Type;
 export const parseChosenStarted = Schema.decodeUnknownSync(ChosenStartedSchema);
