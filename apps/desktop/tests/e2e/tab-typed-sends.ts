@@ -304,6 +304,7 @@ export const typedLoadsOfTab = (run: Run) =>
   pressesOf(run, async (tab) => ({
     same: await types(tab, "Weekly hours", "40"),
     other: await types(tab, "Hourly rate", "40"),
+    moved: await types(tab, "Day rate", "40"),
     sameFramed: await types(tab, "Shift hours", "40"),
     otherFramed: await types(tab, "Shift code", "40"),
   }));

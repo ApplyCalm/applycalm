@@ -91,6 +91,6 @@ void test(
     const answer = { handoff: "button_needs_human", pagePosted: true };
     const same = { answer, held: 1 };
     const other = { answer: { ...answer, rewritten: true }, held: 1 };
-    assert.deepEqual(saw, { same, other, sameFramed: same, otherFramed: other });
+    assert.deepEqual(saw, { same, other, moved: other, sameFramed: same, otherFramed: other });
   },
 );
