@@ -103,7 +103,10 @@ interface ActiveRun {
   readonly child: ChildProcess;
   readonly name: string;
   readonly chunks: Buffer[];
-  readonly closed: Promise<void>;
+  /** Ends the run before its time is over. */
+  readonly stop: () => void;
+  /** Settles once `runFile` is done with it. */
+  readonly over: Promise<void>;
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -173,103 +176,121 @@ function groupAlive(run: ActiveRun): boolean {
   }
 }
 
-async function waitGroupsGone(runs: readonly ActiveRun[], limitMs: number): Promise<boolean> {
+async function waitGroupGone(run: ActiveRun, limitMs: number): Promise<boolean> {
   const deadline = Date.now() + limitMs;
-  while (runs.some(groupAlive)) {
+  while (groupAlive(run)) {
     if (Date.now() >= deadline) return false;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   return true;
 }
 
-async function sweepGroup(run: ActiveRun): Promise<void> {
+/** Stops every program of `run` that is left, and answers whether all of them went. */
+async function sweepGroup(run: ActiveRun): Promise<boolean> {
+  if (!groupAlive(run)) return true;
   signalGroup(run.child.pid, run.child, "SIGTERM");
-  if (await waitGroupsGone([run], STOP_GRACE_MS)) return;
+  if (await waitGroupGone(run, STOP_GRACE_MS)) return true;
   signalGroup(run.child.pid, run.child, "SIGKILL");
-  await waitGroupsGone([run], STOP_GRACE_MS);
+  return waitGroupGone(run, STOP_GRACE_MS);
 }
 
-async function stopActive(active: Set<ActiveRun>, printPartial: boolean): Promise<void> {
-  const runs = [...active];
-  for (const run of runs) {
-    if (printPartial) {
-      const partial = Buffer.concat(run.chunks).toString("utf8");
-      process.stdout.write(`\n[STOPPED] ${run.name}\n${partial}`);
-    }
-    signalGroup(run.child.pid, run.child, "SIGTERM");
+const textOf = (chunks: readonly Buffer[]) => Buffer.concat(chunks).toString("utf8");
+
+/** Stops `active` and says what each had come to: at once, as the runner may be killed next. */
+async function stopActive(active: ReadonlySet<ActiveRun>, printPartial: boolean): Promise<void> {
+  const stopOne = async (run: ActiveRun): Promise<void> => {
+    const printed = run.chunks.length;
+    if (printPartial) process.stdout.write(`\n[STOPPED] ${run.name}\n${textOf(run.chunks)}`);
+    run.stop();
+    await run.over;
+    if (printPartial) process.stdout.write(textOf(run.chunks.slice(printed)));
+  };
+  await Promise.all([...active].map(stopOne));
+}
+
+/** Whether `done` came within `limitMs`. It throws what `done` throws. */
+async function cameIn(done: Promise<unknown>, limitMs: number): Promise<boolean> {
+  const { promise: over, resolve } = Promise.withResolvers<false>();
+  const timer = setTimeout(resolve, limitMs, false);
+  try {
+    return await Promise.race([done.then(() => true), over]);
+  } finally {
+    clearTimeout(timer);
   }
-  if (runs.length === 0) return;
-  const allClosed = Promise.all(runs.map((run) => run.closed));
-  const gone = await waitGroupsGone(runs, STOP_GRACE_MS);
-  if (!gone) {
-    for (const run of runs) signalGroup(run.child.pid, run.child, "SIGKILL");
-    await waitGroupsGone(runs, STOP_GRACE_MS);
-  }
-  await allClosed;
 }
 
-/** Stops `run` once `limitMs` have passed, with a line that says so. Answers how to call it off. */
-function stopAtLimit(run: ActiveRun, limitMs: number, inherit: boolean): () => void {
-  const timer = setTimeout(() => {
-    const note = `\n${run.name} was still running after ${String(limitMs / 1000)} s, and was stopped.\n`;
-    if (inherit) process.stdout.write(note);
-    else run.chunks.push(Buffer.from(note));
-    // The close of the file that follows ends its run, as at any other end.
-    void sweepGroup(run);
-  }, limitMs);
-  return () => clearTimeout(timer);
+interface FileEnd {
+  readonly code: number | null;
+  readonly signal: NodeJS.Signals | null;
+  /** Its time was over before it ended. */
+  readonly late: boolean;
+  /** A program it started is still there. */
+  readonly left: boolean;
 }
 
-export function runFile(
+/** What a file's run counts as: 0 only when it ended well, in time, and left nothing behind. */
+export function codeOf({ code, signal, late, left }: FileEnd): number {
+  const own = code ?? (signal !== null ? exitCodeForSignal(signal) : 1);
+  return own === 0 && (late || left) ? 1 : own;
+}
+
+/**
+ * Stops what `run` left behind, and answers whether something is there still. A program that made a
+ * group of its own is out of reach, and shows by the output it holds: that is let go.
+ */
+async function leavesAny(run: ActiveRun, closed: Promise<unknown>): Promise<boolean> {
+  const swept = await sweepGroup(run);
+  if (swept && (await cameIn(closed, STOP_GRACE_MS))) return false;
+  for (const output of [run.child.stdout, run.child.stderr]) output?.destroy();
+  run.child.unref();
+  return true;
+}
+
+export async function runFile(
   electron: string,
-  entry: FileEntry,
+  { name, file, limitMs }: FileEntry,
   active: Set<ActiveRun>,
   inherit: boolean,
 ): Promise<FileResult> {
   const started = Date.now();
-  return new Promise((resolve, reject) => {
-    const child = spawn(electron, ["--test", entry.file], {
-      detached: process.platform !== "win32",
-      stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-    });
-    const chunks: Buffer[] = [];
-    const { promise: closed, resolve: markClosed } = Promise.withResolvers<void>();
-    const tracked: ActiveRun = { child, name: entry.name, chunks, closed };
-    active.add(tracked);
-    const inTime = stopAtLimit(tracked, entry.limitMs, inherit);
-    child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
-    child.stderr?.on("data", (chunk: Buffer) => chunks.push(chunk));
-    child.once("error", (error) => {
-      inTime();
-      active.delete(tracked);
-      markClosed();
-      reject(error);
-    });
-    child.once("close", (code, signal) => {
-      inTime();
-      const done = async (): Promise<void> => {
-        try {
-          if (groupAlive(tracked)) await sweepGroup(tracked);
-          active.delete(tracked);
-          markClosed();
-          resolve({
-            name: entry.name,
-            code: code ?? (signal !== null ? exitCodeForSignal(signal) : 1),
-            signal,
-            output: Buffer.concat(chunks).toString("utf8"),
-            ms: Date.now() - started,
-          });
-        } catch (error) {
-          active.delete(tracked);
-          markClosed();
-          reject(error instanceof Error ? error : new Error(String(error)));
-        }
-      };
-      // Sweep any grandchild Electron process left behind if the worker exited abruptly.
-      void done();
-    });
+  const child = spawn(electron, ["--test", file], {
+    detached: process.platform !== "win32",
+    stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
   });
+  const chunks: Buffer[] = [];
+  const say = (note: string) => {
+    if (inherit) process.stdout.write(note);
+    else chunks.push(Buffer.from(note));
+  };
+  child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
+  child.stderr?.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const closed = new Promise<void>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", () => resolve());
+  });
+  const { promise: stopped, resolve: stop } = Promise.withResolvers<void>();
+  const { promise: over, resolve: markOver } = Promise.withResolvers<void>();
+  const run: ActiveRun = { child, name, chunks, stop, over };
+  active.add(run);
+  try {
+    const late = !(await cameIn(Promise.race([closed, stopped]), limitMs));
+    if (late) say(`\n${name} was still running after ${limitMs / 1000} s, and was stopped.\n`);
+    // Also sweeps any grandchild Electron process left behind if the worker exited abruptly.
+    const left = await leavesAny(run, closed);
+    if (left) say(`\n${name} left a program that could not be stopped.\n`);
+    const { exitCode, signalCode: signal } = child;
+    return {
+      name,
+      code: codeOf({ code: exitCode, signal, late, left }),
+      signal,
+      output: textOf(chunks),
+      ms: Date.now() - started,
+    };
+  } finally {
+    active.delete(run);
+    markOver();
+  }
 }
 
 function takeNext(
