@@ -1,0 +1,24 @@
+// A tap on the lock screen that shows the list of what waits.
+import { deepEqual, equal } from "node:assert/strict";
+import { test } from "node:test";
+import { toList } from "../../src/screens/to-list.ts";
+
+const stack = (...names: readonly string[]) => ({
+  key: "stack",
+  routes: names.map((name) => ({ key: name, name })),
+});
+
+void test("it closes what lies over the list, which keeps its own answers", () => {
+  deepEqual(toList(stack("tabs", "application", "live")), {
+    type: "POP_TO",
+    payload: { name: "tabs", params: { screen: "needsYouTab" } },
+    target: "stack",
+  });
+});
+
+void test("it leaves a page alone that holds what the person has not saved", () => {
+  for (const page of ["prepareJobs", "cvEdit", "profileForm"]) {
+    equal(toList(stack("tabs", page)), undefined);
+    equal(toList(stack("tabs", page, "application")), undefined);
+  }
+});

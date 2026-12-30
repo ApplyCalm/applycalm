@@ -8,7 +8,7 @@ function slowPage() {
   const opened: string[] = [];
   const now = { shown: ["8"], here: "live 7", holds: 0 };
   const settled: (() => void)[] = [];
-  const press = goesOver({
+  const press = goesOver<string>({
     settles: () =>
       new Promise<void>((done) => {
         settled.push(done);

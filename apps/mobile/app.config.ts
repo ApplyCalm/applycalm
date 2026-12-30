@@ -6,6 +6,7 @@ import {
   withMainApplication,
 } from "expo/config-plugins";
 import { LANGUAGES } from "./src/languages.ts";
+import { SCHEME } from "./src/lock-screen/address.ts";
 import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
 import { withCheckedSockets, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";
@@ -69,6 +70,8 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: ID,
     supportsTablet: true,
+    // What a tap on the lock screen opens the app with. Android has no such status.
+    scheme: SCHEME,
     infoPlist: {
       ...SYSTEM_WORDS[0]?.words,
       CFBundleAllowMixedLocalizations: true,
@@ -95,6 +98,8 @@ const config: ExpoConfig = {
     ["expo-secure-store", { faceIDPermission: false }],
     ["expo-localization", { supportedLocales: [...LANGUAGES] }],
     ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
+    // The lock screen's status is drawn by a part of the iPhone app with a name of its own.
+    ["expo-widgets", { bundleIdentifier: `${ID}.widgets`, groupIdentifier: `group.${ID}` }],
   ],
 };
 

@@ -115,6 +115,8 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 
 `docs/CHECKS.md` lists the check each of these rules has.
 
+**ApplyCalm works without our server.** The code here is public. The phone connects to the computer directly, on the same network, or through Tailscale when the person sets it up. ApplyCalm's own server is private code in a repository of its own, and a person can choose it in place of that set-up. Never make a feature that works without it need it. Never make a build, a test or CI need it or its repository. Send it nothing before the person turned it on. Keep the direct way and Tailscale working beside it. Only its API contract is public. Its code, keys and addresses stay out of this repository. It is built with Effect, asks for no account and never uses Clerk. The owner chose this on 2026-12-31. By eye.
+
 23. **Take every word a person reads from a message file.** No interface text in code. Build no key from strings. Use start and end in layout, never left and right ([ARCHITECTURE §12](./docs/ARCHITECTURE.md)).
 24. **Offer light, dark and follow-the-system from the first screen.** The control shows the current choice and offers all three by name. Every colour has a light value and a dark value.
 25. **Build screens from tokens and shared components.** No raw colour or pixel value in a screen. No platform control where a shared component exists. One icon set. Follow `docs/DESIGN.md` before you build or change a screen.

@@ -22,6 +22,8 @@ import {
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { barOptions } from "./bar-options.ts";
 import { isRightToLeft, type Language } from "./languages.ts";
+import type { Tap } from "./lock-screen/address.ts";
+import { useLockScreen } from "./lock-screen/use-lock-screen.ts";
 import { fitsDirection, turnFor } from "./native/direction.ts";
 import { usePhoneLanguage } from "./native/this-phone.ts";
 import { Cover } from "./parts/Cover.tsx";
@@ -50,6 +52,7 @@ import { titleOf } from "./screens/profile/form-words.ts";
 import { goesOver } from "./screens/goes-over.ts";
 import { settingsPages } from "./screens/settings/pages.ts";
 import { toApplication } from "./screens/to-application.ts";
+import { toList } from "./screens/to-list.ts";
 import { Unreadable } from "./screens/Unreadable.tsx";
 import { Welcome } from "./screens/Welcome.tsx";
 import type { Screens } from "./screens.ts";
@@ -62,17 +65,25 @@ const Stack = createNativeStackNavigator<Screens>();
 const NAME = "ApplyCalm";
 const navigation = createNavigationContainerRef<Screens>();
 const moved = () => newNeeds.at(navigation.getCurrentRoute());
-/** It lies over the screen the person is at, which keeps what they typed there. */
-const openOver = goesOver({
+const over = {
   settles: () => Promise.all([...beforeLeaving].map((sends) => sends())),
-  shows: (application) => newNeeds.shown().some((need) => need.application === application),
   here: () => navigation.getCurrentRoute()?.key,
   hold: newNeeds.hold,
-  opens: (application) => {
+  opens: ({ application }: Tap) => {
     const stack = navigation.getRootState();
-    if (stack !== undefined) navigation.dispatch(toApplication(application)(stack));
+    if (stack === undefined) return;
+    const goes = application === undefined ? toList(stack) : toApplication(application)(stack);
+    if (goes !== undefined) navigation.dispatch(goes);
   },
+};
+/** It lies over the screen the person is at, which keeps what they typed there. */
+const openOver = goesOver({
+  ...over,
+  shows: ({ application }) => newNeeds.shown().some((need) => need.application === application),
 });
+/** What the person tapped on the lock screen, which stays there whatever happens here. */
+const openTapped = goesOver({ ...over, shows: () => true });
+const opensTapped = (tap: Tap) => void openTapped(tap);
 /** Which screen it is among those of its name. Without it a late answer or a way back could turn the
  * screen of one application into that of another. */
 const ofApplication = ({ params }: { readonly params: Screens["application"] }) =>
@@ -218,6 +229,7 @@ function Shown({ language }: { readonly language: Language }) {
   const dark = useColorScheme() === "dark";
   const paired = useLink().state === "paired";
   useConnection();
+  useLockScreen({ language, t: words.t, opens: opensTapped });
   return (
     <I18nextProvider i18n={words}>
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
@@ -237,7 +249,7 @@ function Shown({ language }: { readonly language: Language }) {
           <Navigator />
         </KeyboardAvoidingView>
       </NavigationContainer>
-      <NewNeed onOpen={openOver} />
+      <NewNeed onOpen={(application) => openOver({ application })} />
       {paired ? <Cover /> : null}
     </I18nextProvider>
   );

@@ -1,0 +1,22 @@
+// The address a tap on the lock screen opens the app with. Any other app or page can use it too, so
+// it says which screen to show and can do nothing there.
+
+/** What the app's own addresses begin with. app.config.ts tells the iPhone. */
+export const SCHEME = "applycalm";
+
+const LIST = `${SCHEME}://needs`;
+
+/** What a tap shows: one application, or the list of all where it names none. */
+export interface Tap {
+  readonly application: string | undefined;
+}
+
+export const addressOf = (application?: string): string =>
+  application === undefined ? LIST : `${SCHEME}://application/${application}`;
+
+/** What `address` shows, where it is one of the app's own. */
+export function tapAt(address: string | null | undefined): Tap | undefined {
+  if (address === LIST) return { application: undefined };
+  const application = /^applycalm:\/\/application\/(\d{1,9})$/.exec(address ?? "")?.[1];
+  return application === undefined ? undefined : { application };
+}

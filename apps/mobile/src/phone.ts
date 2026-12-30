@@ -13,6 +13,8 @@ import { PhoneLink } from "./link/phone-link.ts";
 import { phoneCrypto, sha256Of } from "./native/phone-crypto.ts";
 import { LivePage } from "./live/live-page.ts";
 import { LiveTabs } from "./live/tabs.ts";
+import { LockScreen } from "./lock-screen/lock-screen.ts";
+import { iPhone } from "./native/live-activity.ts";
 import { MyProfile } from "./profile/my-profile.ts";
 import { ProfileDesk } from "./profile/profile-desk.ts";
 import { Landing } from "./parts/landing.ts";
@@ -42,6 +44,9 @@ export const profileDesk = new ProfileDesk(link, myProfile.tells);
 export const lookList = new LookList(link);
 export const lookDesk = new LookDesk(link, clock);
 export const linePresses = new LinePresses(link);
+/** An iPhone alone has such a status. */
+export const lockScreen =
+  iPhone === undefined ? undefined : new LockScreen({ link, clock, phone: iPhone, now: Date.now });
 export const newNeeds = new NewNeeds(link, clock);
 /** A card that came up over a screen, which itself goes on taking presses. */
 export const cardLanding = new Landing(clock);

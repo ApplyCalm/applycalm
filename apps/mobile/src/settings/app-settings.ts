@@ -1,4 +1,5 @@
-// The person's choices on this phone: the language and light or dark. They stay on the phone.
+// The person's choices on this phone: the language, light or dark and what the lock screen shows.
+// They stay on the phone.
 import { Option, Schema } from "effect";
 import { LANGUAGES } from "../languages.ts";
 import type { SafeBox } from "../link/kept.ts";
@@ -6,6 +7,8 @@ import type { SafeBox } from "../link/kept.ts";
 const Choices = Schema.Struct({
   language: Schema.Literals(["system", ...LANGUAGES]),
   appearance: Schema.Literals(["system", "light", "dark"]),
+  /** Whether an iPhone's lock screen shows what works and what waits. Left out until it is chosen. */
+  lockScreen: Schema.optionalKey(Schema.Boolean),
 });
 export type Choices = typeof Choices.Type;
 export type Appearance = Choices["appearance"];
@@ -14,11 +17,13 @@ const Written = Schema.fromJsonString(Choices);
 const decode = Schema.decodeUnknownOption(Written);
 
 const FIRST: Choices = { language: "system", appearance: "system" };
+/** What holds once they are lost. The person may have turned off the lock screen, which names employers. */
+const LOST: Choices = { ...FIRST, lockScreen: false };
 
 export interface SettingsView {
   /** Undefined until the phone read them. */
   readonly choices: Choices | undefined;
-  /** What was kept could not be read, so these are the first choices again, and Settings says so. */
+  /** What was kept could not be read, so the person chooses again, and Settings says so. */
   readonly unread: boolean;
 }
 
@@ -46,7 +51,7 @@ export class AppSettings {
       this.#show({ choices: FIRST, unread: false });
     else {
       const kept = decode(read.status === "fulfilled" ? read.value : undefined);
-      const choices = Option.getOrElse(kept, () => FIRST);
+      const choices = Option.getOrElse(kept, () => LOST);
       this.#show({ choices, unread: Option.isNone(kept) });
     }
   }
