@@ -2,6 +2,7 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import type { LinkView } from "../../src/link/phone-link.ts";
+import { isolated } from "../../src/isolated.ts";
 import type { Content } from "../../src/lock-screen/content.ts";
 import { LASTS_MS, LockScreen, OLD_MS } from "../../src/lock-screen/lock-screen.ts";
 import { wordsIn } from "../../src/words.ts";
@@ -14,6 +15,8 @@ class TestPhone {
   readonly told: string[] = [];
   /** What stands there, as one from before the app started does too. */
   shown: string | undefined;
+  /** One the system ended itself, which can stay there for hours and takes no more words. */
+  left: string | undefined;
   oldAt = 0;
   off = false;
   fails = false;
@@ -27,17 +30,25 @@ class TestPhone {
     },
     end: async () => {
       if (this.fails) throw new Error("The phone is busy.");
+      if (this.shown === undefined && this.left === undefined) return;
       this.told.push("end");
       this.shown = undefined;
+      this.left = undefined;
     },
   };
 
+  /** The system ends one after eight hours. */
+  readonly expires = () => {
+    this.left = this.shown;
+    this.shown = undefined;
+  };
+
   readonly start = async ({ heading }: Content, old: Date) => {
-    if (this.off) return false;
+    if (this.off) return undefined;
     this.told.push(`start ${heading}`);
     this.shown = heading;
     this.oldAt = old.getTime();
-    return true;
+    return this.#status;
   };
   readonly running = async () => (this.shown === undefined ? [] : [this.#status]);
 }
@@ -47,7 +58,7 @@ const spoken = (language: "en" | "ar") => ({
   t: wordsIn(language).t,
   says: () => "says",
 });
-const ONE = "1 application needs you";
+const ONE = `Needs you: ${isolated("Harbour Lane Books")}`;
 const TWO = "2 applications need you";
 
 const paired = (applications: readonly string[], old = false): LinkView => ({
@@ -134,13 +145,57 @@ void test("one the person swiped away stays away until all of it is over", async
   deepEqual(phone.told, [`start ${ONE}`, `start ${ONE}`]);
 });
 
-void test("the system takes one away after eight hours, and the next word brings another", async () => {
+void test("one that was swiped away stays away for longer than one lasts", async () => {
   const { phone, says, time } = here();
   await says(paired(["1"]));
   phone.shown = undefined;
-  time.now += LASTS_MS;
   await says(paired(["1", "2"]));
-  deepEqual(phone.told, [`start ${ONE}`, `start ${TWO}`]);
+  time.now += LASTS_MS;
+  await says(paired(["1"]));
+  deepEqual(phone.told, [`start ${ONE}`]);
+});
+
+void test("another takes the place of one that the system ended after eight hours", async () => {
+  const { phone, says, time } = here();
+  await says(paired(["1"]));
+  time.now += LASTS_MS;
+  phone.expires();
+  await says(paired(["1", "2"]));
+  deepEqual(phone.told, [`start ${ONE}`, "end", `start ${TWO}`]);
+  equal(phone.left, undefined);
+});
+
+void test("turned off, it goes too where the system ended it and left it there", async () => {
+  const { phone, screen, says } = here();
+  await says(paired(["1"]));
+  phone.expires();
+  screen.wanted(false);
+  await screen.settled();
+  deepEqual([phone.told, phone.left], [[`start ${ONE}`, "end"], undefined]);
+});
+
+void test("one from before the app started that is gone brings another", async () => {
+  const phone = new TestPhone();
+  phone.shown = ONE;
+  const { says } = here(phone);
+  await says(paired(["1", "2"]));
+  phone.expires();
+  await says(paired(["1"]));
+  deepEqual(phone.told, [`update ${TWO}`, `start ${ONE}`]);
+});
+
+void test("other words for an old list do not make it look new", async () => {
+  const { phone, screen, says, time } = here();
+  await says(paired(["1"]));
+  time.now += 60_000;
+  await says(paired(["1"], true));
+  const lost = 1000 + 60_000;
+  equal(phone.oldAt, lost + OLD_MS);
+  time.now += OLD_MS;
+  screen.speaks(spoken("ar"));
+  await screen.settled();
+  equal(phone.told.length, 3);
+  equal(phone.oldAt, lost + OLD_MS);
 });
 
 void test("an old list starts nothing", async () => {
@@ -195,7 +250,7 @@ void test("another language rewrites it", async () => {
   await says(paired(["1"]));
   screen.speaks(spoken("ar"));
   await screen.settled();
-  deepEqual(phone.told, [`start ${ONE}`, "update طلب واحد بانتظارك"]);
+  deepEqual(phone.told, [`start ${ONE}`, `update بانتظارك: ${isolated("Harbour Lane Books")}`]);
 });
 
 void test("a status that takes no word is told again soon, also that it has to go", async () => {

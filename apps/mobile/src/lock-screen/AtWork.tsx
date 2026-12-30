@@ -1,6 +1,7 @@
 // The status as the lock screen and the place beside the camera draw it.
 import { HStack, Image, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityHidden,
   accessibilityLabel,
   buttonStyle,
   font,
@@ -35,8 +36,8 @@ function AtWork(content: Drawn, { isStale = false }: LiveActivityEnvironment) {
   const large = font({ textStyle: "headline" });
   const icon = needs ? "exclamationmark.circle.fill" : "briefcase.fill";
   // Without a text style of its own an icon has one size, also beside larger letters.
-  const sign = [font({ textStyle: "title2" }), tone(needs), accessibilityLabel(heading)];
-  const symbol = <Image systemName={icon} modifiers={sign} />;
+  const sign = [font({ textStyle: "title2" }), tone(needs)];
+  const symbol = <Image systemName={icon} modifiers={[...sign, accessibilityLabel(heading)]} />;
   const line = (address: string, ...parts: readonly ReactElement[]) => (
     <Link destination={address} modifiers={[buttonStyle("plain")]}>
       <HStack spacing={space.s}>{fromRight ? parts.toReversed() : parts}</HStack>
@@ -44,25 +45,27 @@ function AtWork(content: Drawn, { isStale = false }: LiveActivityEnvironment) {
   );
   const top = line(
     opens,
-    symbol,
-    <Text modifiers={[large, lineLimit(1)]}>{heading}</Text>,
+    <Image systemName={icon} modifiers={[...sign, accessibilityHidden()]} />,
+    <Text modifiers={[large, lineLimit(1), ...(isStale ? [quiet] : [])]}>{heading}</Text>,
     <Spacer />,
   );
   const list = rows.map(({ address, name, says, needs: waits }) => {
-    const what = [small, tone(waits), lineLimit(1), layoutPriority(1)];
-    const who = [small, lineLimit(1)];
+    const who = [small, lineLimit(1), layoutPriority(1)];
+    const what = [small, tone(waits), lineLimit(1)];
     return line(
       address,
       <Text modifiers={who}>{name}</Text>,
       <Spacer />,
-      <Text modifiers={what}>{says}</Text>,
+      says === undefined ? <Spacer /> : <Text modifiers={what}>{says}</Text>,
     );
   });
-  const note = (left?: string) => {
-    const last = isStale ? old : left;
-    if (last === undefined) return [];
-    return [line(opens, <Text modifiers={[small, quiet]}>{last}</Text>, <Spacer />)];
-  };
+  const note = (text?: string) =>
+    text === undefined
+      ? []
+      : [line(opens, <Text modifiers={[small, quiet]}>{text}</Text>, <Spacer />)];
+  // An old one says so first, and no longer how many more there are.
+  const told = (shown: readonly ReactElement[], left?: string) =>
+    isStale ? [...note(old), ...shown] : [...shown, ...note(left)];
   const stack = (edge: Parameters<typeof padding>[0], lines: readonly ReactElement[]) => (
     <VStack spacing={space.s} modifiers={[padding(edge)]}>
       {lines}
@@ -71,12 +74,12 @@ function AtWork(content: Drawn, { isStale = false }: LiveActivityEnvironment) {
   // The round corners of the opened place beside the camera cut what stands at its edge.
   const edge = { horizontal: space.s, bottom: space.s };
   return {
-    banner: stack({ all: space.l }, [top, ...list, ...note(more)]),
+    banner: stack({ all: space.l }, [top, ...told(list, more)]),
     compactLeading: symbol,
     compactTrailing: <Text modifiers={[tone(needs), large]}>{count}</Text>,
     minimal: symbol,
     expandedCenter: stack({ horizontal: space.s }, [top]),
-    expandedBottom: stack(edge, [...list.slice(0, opened.rows), ...note(opened.more)]),
+    expandedBottom: stack(edge, told(list.slice(0, opened.rows), opened.more)),
   };
 }
 
