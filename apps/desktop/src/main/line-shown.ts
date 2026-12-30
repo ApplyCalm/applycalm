@@ -28,15 +28,16 @@ export const startsItself = ({ why, rests }: LineEntry): boolean =>
 
 /** The line as the page shows it. */
 export async function lineShown(
-  { kept, rests }: Pick<LineOptions, "kept" | "rests">,
+  { kept, rests, quitting }: Pick<LineOptions, "kept" | "rests" | "quitting">,
   { chains, asked, ...entries }: Shown,
 ): Promise<WaitingLine> {
   const line = await entries.line();
   const resting = await restsIn(rests, asked, line);
-  const running = [...chains.keys()][0];
+  // A delete holds the line for its application, on which nobody works any more.
+  const running = [...chains.keys()].filter((application) => !quitting.deleted.has(application));
   const why = (application: number): LineEntry["why"] => {
     if (!asked.has(application)) return "restart";
-    return running === undefined && !kept.room(application) ? "forms" : "turn";
+    return running.length === 0 && !kept.room(application) ? "forms" : "turn";
   };
   const waits = line
     .filter(({ application }) => !chains.has(application))
@@ -52,7 +53,7 @@ export async function lineShown(
   // Which one to finish matters only to one that finds no room.
   const holders = waits.every(({ room }) => room) ? [] : kept.holders(running);
   return {
-    running: running === undefined ? null : String(running),
+    running: running.map(String),
     pages: kept.waiting(running),
     ...(holders.length === 0 ? {} : { holders: holders.map(String) }),
     entries: waits,

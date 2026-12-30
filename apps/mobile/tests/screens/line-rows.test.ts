@@ -6,6 +6,7 @@ import ar from "../../locales/ar/app.json" with { type: "json" };
 import en from "../../locales/en/app.json" with { type: "json" };
 import {
   atWorkBeside,
+  atWorkIn,
   limitsIn,
   lineRows,
   stillOpen,
@@ -38,6 +39,15 @@ void test("the next to start names the one at work, and the others say their pla
       { kind: "place", place: 2, total: 2 },
     ],
   );
+});
+
+void test("beside several at work the next to start names none, and stops none", () => {
+  const several = { ...line(BOOKS, { ...MAPS, ...turn }), alsoRunning: [BAKERY] };
+  const [row] = lineRows(several);
+  assert.deepEqual([row?.says, row?.stops], [{ kind: "waits" }, undefined]);
+  assert.deepEqual(atWorkIn(several), [BOOKS, BAKERY]);
+  const working = [BOOKS, BAKERY, NEW].map((one) => ({ ...one, working: true as const }));
+  assert.deepEqual(atWorkBeside(working, several), [{ ...NEW, working: true }]);
 });
 
 void test("a step names the entry it goes before, and each end has one step alone", () => {

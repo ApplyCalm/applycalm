@@ -108,7 +108,7 @@ async function shownRunning(page: Page, id: string): Promise<void> {
   const row = page.locator(`[data-part=sidebar] nav[aria-labelledby] a[href$='workspace/${id}']`);
   await shown(row, { timeout: STEP_MS });
   const { running } = await page.evaluate(() => window.applycalm.getLine());
-  assert.equal(running, id);
+  assert.deepEqual(running, [id]);
 }
 
 void test(

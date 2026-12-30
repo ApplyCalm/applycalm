@@ -36,7 +36,7 @@ async function starts(page: Page, say: Say, link: string): Promise<string> {
 const atWork = (page: Page, application: string) =>
   until("it at work", async () => {
     const { running } = await page.evaluate(() => window.applycalm.getLine());
-    return running === application ? true : undefined;
+    return running.includes(application) ? true : undefined;
   });
 
 void test(
@@ -88,7 +88,7 @@ void test(
       });
       await rows([cedar]);
       const line = await page.evaluate(() => window.applycalm.getLine());
-      assert.deepEqual([line.running, line.entries.length], [dune, 1]);
+      assert.deepEqual([line.running, line.entries.length], [[dune], 1]);
     } finally {
       mine.link.back();
       await app.close();

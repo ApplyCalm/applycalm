@@ -50,7 +50,7 @@ void test("a phone's Continue starts nothing once the phone is removed", LIMIT, 
       const before = await app.count(waited);
       await again.access.remove(phone);
       await app.release();
-      await app.until(async () => (await app.line.view()).running === null);
+      await app.until(async () => (await app.line.view()).running.length === 0);
       assert.equal(await app.count(waited), before);
       // It waits for the person's own Continue again, as before the phone pressed it.
       assert.equal(await whyOf(app, waited), "restart");
@@ -153,7 +153,7 @@ void test("the person's own Continue starts what a removed phone left in the lin
     // The turn it was to take over from works on.
     assert.equal(app.jobs.working(app.first), true);
     await app.release();
-    await app.until(async () => (await app.line.view()).running === null);
+    await app.until(async () => (await app.line.view()).running.length === 0);
     assert.equal(await app.count(waited), before);
     await app.line.goOn();
     await app.began(waited, before);

@@ -28,8 +28,8 @@ const LineEntrySchema = Schema.Struct({
 export type LineEntry = typeof LineEntrySchema.Type;
 
 const WaitingLineSchema = Schema.Struct({
-  /** The application the agent works on. */
-  running: Schema.NullOr(ApplicationIdSchema),
+  /** The applications the agent works on, the one that started first at the front. */
+  running: Schema.Array(ApplicationIdSchema),
   /** How many open pages wait for the person, which is why one more may have no room. */
   pages: Schema.Number,
   /** The applications whose pages those are, once one that waits has no room. */

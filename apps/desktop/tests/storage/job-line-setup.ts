@@ -32,7 +32,7 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
   const failures: unknown[] = [];
   const refused: number[] = [];
   const full = new Set<number>();
-  const quitting = { now: false };
+  const quitting = { now: false, deleted: new Set<number>() };
   const turn = async (application: number) => {
     const run = await workspace(startRun(application, "codex"));
     const over = Promise.withResolvers<void>();
@@ -45,7 +45,7 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
     // Six pages wait, that of the one at work among them.
     kept: {
       room: (application) => !full.has(application),
-      waiting: (running) => (running === undefined ? 6 : 5),
+      waiting: (running) => (running.length === 0 ? 6 : 5),
       holders: () => [41, 42],
     },
     changed: () => undefined,

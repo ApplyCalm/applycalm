@@ -49,7 +49,11 @@ const FROM_COMPUTER: readonly FromComputer[] = [
   {
     type: "needsYou",
     waiting: [],
-    line: { running: LEDGER, entries: [{ ...NEW, why: "forms", room: false }] },
+    line: {
+      running: LEDGER,
+      alsoRunning: [NEW],
+      entries: [{ ...NEW, why: "forms", room: false }],
+    },
     atWork: [{ ...LEDGER, working: true }, NEW],
   },
   { type: "jobChanged", application: "42" },

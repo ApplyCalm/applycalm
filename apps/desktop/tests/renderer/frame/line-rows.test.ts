@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  aloneAtWork,
   lineRows,
   byLink,
   restingAccounts,
@@ -40,7 +41,7 @@ const entry = (application: string, why: "turn" | "forms" | "restart" = "turn", 
 });
 
 void test("the next one says which it starts after, and those behind it their place", () => {
-  const line = { running: "1", entries: [entry("2"), entry("3"), entry("4"), entry("9")] };
+  const line = { running: ["1"], entries: [entry("2"), entry("3"), entry("4"), entry("9")] };
   assert.deepEqual(
     lineRows(line, known).map(({ role, after, place }) => [role, after, place]),
     [
@@ -51,7 +52,7 @@ void test("the next one says which it starts after, and those behind it their pl
     ],
   );
   assert.equal(runningName(line, known, "2"), "Nimbus Bakery");
-  assert.equal(runningName({ running: null, entries: [] }, known, "2"), undefined);
+  assert.equal(runningName({ running: [], entries: [] }, known, "2"), undefined);
 });
 
 const rests = (cli: "claude" | undefined, at = "2026-12-30T15:00:00.000Z"): LineRest => ({
@@ -70,7 +71,7 @@ const rests = (cli: "claude" | undefined, at = "2026-12-30T15:00:00.000Z"): Line
 void test("the next to start is the first whose agent has some of its limit left", () => {
   const entries = [{ ...entry("2"), rests: rests("claude") }, entry("3"), entry("4")];
   assert.deepEqual(
-    lineRows({ running: "1", entries }, known).map(({ after, place, rests: limit }) => [
+    lineRows({ running: ["1"], entries }, known).map(({ after, place, rests: limit }) => [
       after,
       place,
       limit !== undefined,
@@ -113,13 +114,19 @@ void test("the one at work goes by its role where no company tells the two apart
     { id: "2", role: "Driver", company: "Nimbus Bakery" },
     { id: "3", role: "Mapmaker", company: "" },
   ];
-  const at = (running: string) =>
+  const at = (...running: string[]) =>
     lineRows({ running, entries: [entry("2")] }, { jobs: two, unread })[0]?.after;
   assert.deepEqual([at("1"), at("3")], ["Baker", "Mapmaker"]);
+  // Nobody knows which of several is over first, or which one a start stops.
+  assert.equal(at("1", "3"), undefined);
+  assert.deepEqual(
+    [[], ["1"], ["1", "3"]].map((running) => aloneAtWork({ running })),
+    [undefined, "1", undefined],
+  );
 });
 
 void test("Working on leaves out those in the line, and names an unread job by its link", () => {
-  const line = { running: "1", entries: [entry("2"), entry("6", "restart")] };
+  const line = { running: ["1"], entries: [entry("2"), entry("6", "restart")] };
   const names = (now: typeof line | undefined) =>
     workingRows(jobs, now, unread).map(({ id, role }) => [id, role]);
   assert.deepEqual(names(line), [
@@ -134,7 +141,7 @@ void test("Working on leaves out those in the line, and names an unread job by i
 
 void test("none waits for an application that starts nothing until the person asks", () => {
   const line = {
-    running: "1",
+    running: ["1"],
     entries: [entry("2", "restart"), entry("3"), entry("4", "forms", false)],
   };
   assert.deepEqual(
@@ -148,7 +155,7 @@ void test("none waits for an application that starts nothing until the person as
 });
 
 void test("a step up or down goes one place, and none leads past an end", () => {
-  const rows = lineRows({ running: null, entries: [entry("1"), entry("2"), entry("3")] }, known);
+  const rows = lineRows({ running: [], entries: [entry("1"), entry("2"), entry("3")] }, known);
   assert.deepEqual(
     rows.map(({ up, down }) => [up, down]),
     [
@@ -160,7 +167,7 @@ void test("a step up or down goes one place, and none leads past an end", () => 
 });
 
 void test("an application whose job the agent has not read goes by its link", () => {
-  const line = { running: "5", entries: [entry("6"), entry("5"), entry("2")] };
+  const line = { running: ["5"], entries: [entry("6"), entry("5"), entry("2")] };
   assert.deepEqual(
     lineRows(line, known).map(({ role, after }) => [role, after]),
     [
@@ -172,7 +179,7 @@ void test("an application whose job the agent has not read goes by its link", ()
 });
 
 void test("one the person named goes by their name everywhere", () => {
-  const line = { running: "7", entries: [entry("2"), entry("7")] };
+  const line = { running: ["7"], entries: [entry("2"), entry("7")] };
   assert.deepEqual(
     lineRows(line, known).map(({ role, after }) => [role, after]),
     [

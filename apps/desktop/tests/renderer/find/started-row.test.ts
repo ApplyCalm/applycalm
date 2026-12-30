@@ -13,7 +13,7 @@ const at = (id: string, given: Partial<Listed> = {}): Listed => ({
   ...given,
 });
 const line = {
-  running: "1",
+  running: ["1"],
   pages: 0,
   entries: [{ application: "2", why: "turn" as const, room: true }],
 };

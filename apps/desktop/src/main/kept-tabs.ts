@@ -14,10 +14,10 @@ export interface KeptPages {
    * some no page waits for the person in.
    */
   readonly room: (application: number) => boolean;
-  /** How many tabs hold a page that waits for the person, besides that of the one `running`. */
-  readonly waiting: (running: number | undefined) => number;
+  /** How many tabs hold a page that waits for the person, besides those of the ones `running`. */
+  readonly waiting: (running: readonly number[]) => number;
   /** The applications whose page those tabs hold, by their ids. */
-  readonly holders: (running: number | undefined) => readonly number[];
+  readonly holders: (running: readonly number[]) => readonly number[];
   /**
    * The page the person gives back with Hand back of `application`: the first one of the tabs the
    * pane shows with it open, which its turn then works in. None while the pane shows no tab.
@@ -227,6 +227,12 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
     free,
     spent,
     spares,
+    /** The sets that wait for the person beside those of the applications `running`. */
+    heldBeside: (running: readonly number[]) =>
+      tabs.filter((one) => {
+        const owner = ownerOf(one);
+        return !free(one) && (owner === undefined || !running.includes(owner));
+      }),
     /** Makes a set for `application`, in the place of one that is `spent` once there are enough. */
     add: (application: number | undefined, mayDrop: (one: T) => boolean = () => true) => {
       const goes = (one: T) =>
@@ -300,12 +306,10 @@ export function keptTabs<T extends Tabs>(
   whose: Whose<T>,
 ): KeptTabs<T> {
   const shelved = shelf(sets, needs, opened);
-  const { tabs, taken, free, spent, add, leave } = shelved;
+  const { tabs, taken, free, spent, heldBeside, add, leave } = shelved;
   const found = tabsOf(tabs, whose, sets.profileOf);
   const { fits, of, onShow, given } = found;
   const { fitting, next, personsOwn } = choice(sets, shelved, found);
-  const heldBeside = (running: number | undefined) =>
-    tabs.filter((one) => !free(one) && ownerOf(one) !== running);
   const persons = (application: number | undefined, shows?: T) => {
     const own = application === undefined ? undefined : personsOwn(application);
     if (own !== undefined) return own;

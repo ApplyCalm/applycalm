@@ -102,7 +102,7 @@ export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
     quiet: () =>
       until(async () => {
         const { running, entries } = await line.view();
-        return running === null && entries.length === 0;
+        return running.length === 0 && entries.length === 0;
       }),
   };
 }

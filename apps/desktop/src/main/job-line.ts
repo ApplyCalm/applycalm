@@ -30,7 +30,8 @@ export interface LineOptions {
   /** Tells the page to read the line again. */
   readonly changed: (application: number) => void;
   readonly failed: (error: unknown) => void;
-  readonly quitting: { readonly now: boolean };
+  /** Whether the app quits, and the applications the person deleted. */
+  readonly quitting: { readonly now: boolean; readonly deleted: ReadonlySet<number> };
   /** The latest run of an application that began since the app started. */
   readonly latestRun: (application: number) => unknown;
   /**
@@ -387,10 +388,10 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
       // One step at a time, so no request joins between the read and what it takes out.
       const shown = await steps.inTurn(() => lineShown(options, entries));
       // The step that was to start the next can have failed with the workspace.
-      const stands = shown.running === null && shown.entries.some(startsItself);
+      const stands = shown.running.length === 0 && shown.entries.some(startsItself);
       if (stands) void next().catch(failed);
       // A pick on a page can have changed what it waits for, and that step sets the timer.
-      else if (shown.running === null)
+      else if (shown.running.length === 0)
         rests?.wake(
           shown.entries.flatMap((one) => one.rests ?? []),
           next,

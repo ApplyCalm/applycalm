@@ -93,6 +93,12 @@ void test("the agent can be at work with no line, and an application at work can
   );
 });
 
+void test("each application the agent works on says so", () => {
+  const line = { ...NOW.line, alsoRunning: [named("1")] };
+  const says = joined([listed("1"), listed("3")], { waiting: [], line }).map((one) => one.says);
+  assert.deepEqual(says, [{ kind: "working" }, { kind: "working" }]);
+});
+
 void test("each choice shows its own rows, and Archived stays out of All", () => {
   assert.equal(numbers(chosenRows(rows(), "all", "")), "1,2,3,4,5,7,8");
   assert.equal(numbers(chosenRows(rows(), "needsYou", "")), "1,2");

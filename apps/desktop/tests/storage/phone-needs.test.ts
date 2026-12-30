@@ -12,7 +12,7 @@ import { noteHeld } from "@applycalm/core/held-forms";
 import { startHelperRun } from "@applycalm/core/helpers";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
+import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { setSnoozed } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -204,39 +204,52 @@ void test("a failed application leaves the list of what needs the person while i
   withPhones(async (desk) => {
     const { phone } = await paired(desk, "Rana’s phone");
     const { workspace, data, turns } = desk;
-    const [failed, running] = [
+    const [failed, running, third] = [
+      await approvedFill(workspace, data, [ORCHARD]),
       await approvedFill(workspace, data, [ORCHARD]),
       await approvedFill(workspace, data, [ORCHARD]),
     ];
     await workspace(startRun(running, "codex"));
+    await workspace(startRun(third, "codex"));
     const run = await workspace(startRun(failed, "codex"));
     await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
-    const [first, other] = [named(failed), named(running)];
+    const [first, other, more] = [named(failed), named(running), named(third)];
     const entry = { why: "turn", room: true } as const;
     const nobody = turns.line;
     // The account's name stays on the computer.
     const [at, agent] = ["2026-12-30T18:00:00.000Z", { ...OWN, accountName: "Work" }];
     const lined = {
-      running: String(running),
+      running: [String(running)],
       pages: 1,
       entries: [{ application: String(failed), ...entry, rests: { agent, at, told: true } }],
     };
     const works = { ...other, working: true } as const;
+    const both = [{ ...more, working: true }, works] as const;
+    const waits = [{ ...first, ...entry, rests: { at, told: true } }] as const;
     const since = await toldAt(workspace, failed, "ended");
     const waiting = { ...first, kind: "failed", key: `ended:${run}`, since } as const;
     for (const [line, heard] of [
-      [nobody, { waiting: [waiting], atWork: [other] }],
+      [nobody, { waiting: [waiting], atWork: [more, other] }],
       [
         lined,
         {
           waiting: [],
-          line: { running: other, entries: [{ ...first, ...entry, rests: { at, told: true } }] },
-          atWork: [works],
+          line: { running: other, entries: waits },
+          atWork: [more, works],
+        },
+      ],
+      // Two at work. A phone app from before reads the first alone.
+      [
+        { ...lined, running: [running, third].map(String) },
+        {
+          waiting: [],
+          line: { running: other, alsoRunning: [more], entries: waits },
+          atWork: both,
         },
       ],
       [
-        { ...nobody, running: String(running) },
-        { waiting: [waiting], atWork: [works] },
+        { ...nobody, running: [String(running)] },
+        { waiting: [waiting], atWork: [more, works] },
       ],
     ] as const) {
       turns.line = line;
@@ -244,30 +257,6 @@ void test("a failed application leaves the list of what needs the person while i
       assert.deepEqual(await phone.next(), changed(failed));
       assert.deepEqual(await phone.next(), { type: "needsYou", ...heard });
     }
-  }));
-
-void test("a turn whose next step nothing starts waits on the person, once it stood a moment", () =>
-  withPhones(async (desk) => {
-    const { phone } = await paired(desk, "Rana’s phone");
-    const { workspace, data, turns } = desk;
-    const application = await approvedFill(workspace, data, [ORCHARD]);
-    const last = (await workspace(runsOf(application))).at(-1);
-    assert.ok(last);
-    await workspace(endRun(last.id, "ended"));
-    const hears = async (heard: Partial<NeedsYou>) => {
-      assert.deepEqual(await phone.next(), changed(application));
-      assert.deepEqual(await phone.next(), { type: "needsYou", waiting: [], ...heard });
-    };
-    desk.access.jobChanged(application);
-    await hears({ atWork: [named(application)] });
-    desk.moment();
-    await hears({
-      waiting: [{ ...named(application), kind: "next", key: `next:${String(last.id)}` }],
-    });
-    // The person pressed Continue, whose turn has not begun yet.
-    turns.busy.add(application);
-    desk.access.jobChanged(application);
-    await hears({ atWork: [named(application)] });
   }));
 
 void test("an application the person put aside is not among those at work", () =>

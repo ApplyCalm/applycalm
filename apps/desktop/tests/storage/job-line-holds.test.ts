@@ -113,6 +113,22 @@ void test("a turn that starts as the page reads the line keeps its status", LIMI
   }),
 );
 
+void test("an application the person deletes is not among those at work", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    const { line, started, quitting, ask, nth } = lineOf(workspace);
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(second);
+    quitting.deleted.add(third);
+    const over = line.holds(third);
+    // Beside two at work the page would not say that a start of the second stops the first.
+    assert.deepEqual((await line.view()).running, [String(first)]);
+    over();
+    started[0]?.end();
+  }),
+);
+
 void test("a delete that fails leaves an application in the line as it was", LIMIT, (t) =>
   inWorkspace(async (workspace) => {
     const [first, second, third] = await three(workspace);

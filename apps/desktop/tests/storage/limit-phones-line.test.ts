@@ -65,7 +65,7 @@ async function desk(signal: AbortSignal) {
       ),
     over: async () => {
       await at.until(() => !jobs.goingOn(application));
-      await at.until(async () => (await jobs.line?.view())?.running === null);
+      await at.until(async () => (await jobs.line?.view())?.running.length === 0);
     },
   };
 }

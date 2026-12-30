@@ -178,7 +178,7 @@ function linedApp(workspace: Workspace) {
     kept: { room: () => true, waiting: () => 0, holders: () => [] },
     changed: () => undefined,
     failed: takeFailed,
-    quitting: { now: false },
+    quitting: { now: false, deleted: new Set() },
     latestRun: () => undefined,
     refused: async () => undefined,
     start: async ({ application }) => {

@@ -11,7 +11,14 @@ import { Rows } from "../parts/Rows.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { ApplicationRow, useAfterInitial } from "./ApplicationRow.tsx";
-import { type Line, limitsIn, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
+import {
+  atWorkIn,
+  type Line,
+  limitsIn,
+  lineRows,
+  stillOpen,
+  waitsUntilContinue,
+} from "./line-rows.ts";
 import { LimitNote } from "./LimitNote.tsx";
 import { reasonOf, WAITS } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";
@@ -40,7 +47,7 @@ function AfterRestart({ off, onPress }: Pick<LineCardProps, "off" | "onPress">) 
   );
 }
 
-/** The applications that wait for the agent, the next to start first, under the one it works on. */
+/** The applications that wait for the agent, the next to start first, under those it works on. */
 export function LineCard({ line, off, onPress }: LineCardProps) {
   const { t } = useTranslation();
   const inset = useAfterInitial();
@@ -69,7 +76,9 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
         )}
         <View>
           <Rows inset={inset}>
-            {line.running === null ? null : <WorkingRow of={line.running} working />}
+            {atWorkIn(line).map((one) => (
+              <WorkingRow key={one.application} of={one} working />
+            ))}
             {rows.map((row) => (
               <ApplicationRow
                 key={row.application}

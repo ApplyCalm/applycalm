@@ -56,7 +56,7 @@ async function besideAnother(name: string, form: string, fills: readonly object[
     await send(page, say, OTHER);
     const working = await until("the other application at work", async () => {
       const { running } = await lineOf(page);
-      return running !== null && running !== application ? running : undefined;
+      return running.find((id) => id !== application);
     });
     await until("its page on show", async () =>
       (await onShow(page)) === OTHER ? true : undefined,
@@ -70,7 +70,7 @@ async function besideAnother(name: string, form: string, fills: readonly object[
 
 /** The computer still shows the other application, whose agent goes on. */
 async function goesOn(page: Page, working: string) {
-  assert.equal((await lineOf(page)).running, working);
+  assert.deepEqual((await lineOf(page)).running, [working]);
   assert.equal(await page.evaluate(() => location.hash), `#workspace/${working}`);
   assert.equal(await onShow(page), OTHER);
 }

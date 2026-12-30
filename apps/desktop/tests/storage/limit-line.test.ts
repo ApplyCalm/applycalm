@@ -41,7 +41,7 @@ void test("a default agent changed while it waits in the line starts nothing", L
   at.release();
   await going;
   await at.until(() => !at.jobs.goingOn(at.application));
-  await at.until(async () => (await at.jobs.line?.view())?.running === null);
+  await at.until(async () => (await at.jobs.line?.view())?.running.length === 0);
   assert.equal(at.state.turns, 1);
   await at.leftToPerson();
 });
@@ -102,7 +102,7 @@ void test("the page can call it off until its turn in the line has a run", LIMIT
   at.release();
   await going;
   await at.until(() => offered !== undefined || at.state.turns === 2);
-  await at.until(async () => (await at.jobs.line?.view())?.running === null);
+  await at.until(async () => (await at.jobs.line?.view())?.running.length === 0);
   assert.notEqual(offered, undefined, "the page offers to call it off");
   assert.equal(at.state.turns, 1);
   assert.equal(await at.began(), false);
@@ -124,7 +124,7 @@ void test("a restart keeps whom the yes in the line is for", LIMIT, async (t) =>
   assert.equal(entry?.why, "restart");
   await line.goOn();
   await at.until(async () => (await at.workspace(limitYesOf(at.application))) === undefined);
-  await at.until(async () => (await line.view()).running === null);
+  await at.until(async () => (await line.view()).running.length === 0);
   assert.equal(at.state.turns, 1);
   await at.leftToPerson();
 });

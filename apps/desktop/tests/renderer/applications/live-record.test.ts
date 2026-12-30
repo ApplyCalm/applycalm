@@ -222,7 +222,7 @@ void test("a row the agent works on says the step and the status the sidebar has
   const stopped = { waiting: "stopped", status: "needsYou" } as const;
   const workingOn = rows.map((row) => ({ ...row, ...stopped }));
   const steps = (...entries: Parameters<typeof entry>[0][]) =>
-    withSteps(rows, workingOn, { running: null, entries: entries.map((id) => entry(id)) }).map(
+    withSteps(rows, workingOn, { running: [], entries: entries.map((id) => entry(id)) }).map(
       ({ waiting, status }) => [waiting, status],
     );
   assert.deepEqual(steps(), [
@@ -241,7 +241,7 @@ void test("a row says that the agent works on it, or what it waits for as the si
   const ids = ["1", "2", "3", "4", "5"];
   const rows = ids.map((id) => listedOf({ ...ROW, id, status }, "New application"));
   const entries = [entry("2"), entry("3", "restart"), entry("4", "forms", false)];
-  const line = { running: "1", entries };
+  const line = { running: ["1"], entries };
   const agents = withSteps(rows, [], line).map(({ agent }) => agent);
   assert.deepEqual(agents, [
     "works",
@@ -250,6 +250,8 @@ void test("a row says that the agent works on it, or what it waits for as the si
     { why: "forms", room: false },
     undefined,
   ]);
+  const two = withSteps(rows, [], { running: ["1", "5"], entries: [] }).map(({ agent }) => agent);
+  assert.deepEqual(two, ["works", undefined, undefined, undefined, "works"]);
   // What the person must do stays on the row while the agent works on beside it.
   const asked = rows.map((row) => ({ ...row, waiting: "helper" as const }));
   assert.equal(withSteps(rows, asked, line)[0]?.waiting, "helper");
@@ -260,7 +262,7 @@ void test("a row says that the agent works on it, or what it waits for as the si
 
 void test("in the waiting line a helper's work and its question win over the wait for a turn", () => {
   const row = listedOf({ ...ROW, status: "inProgress" }, "New application");
-  const waits = { running: null, entries: [entry(row.id)] };
+  const waits = { running: [], entries: [entry(row.id)] };
   const shown = (more: Partial<typeof row>) => {
     const [one] = withSteps([row], [{ ...row, ...more }], waits);
     return [one?.waiting, one?.status, one?.agent];
@@ -276,13 +278,16 @@ void test("in the waiting line a helper's work and its question win over the wai
 });
 
 const listed = (id: string, more: { agentAsks?: true; helped?: true } = {}) => ({ id, ...more });
-const line = (running: string | null) => ({ running, entries: [] });
+const line = (...running: string[]) => ({ running, entries: [] });
 
 void test("the application at work is one the page lists that does not stand still for an answer", () => {
   assert.equal(atWorkNow(undefined, []), undefined);
-  assert.equal(atWorkNow(line(null), [listed("1")]), undefined);
+  assert.equal(atWorkNow(line(), [listed("1")]), undefined);
   assert.equal(atWorkNow(line("1"), [listed("2"), listed("1")]), "1");
   assert.equal(atWorkNow(line("1"), [listed("1", { agentAsks: true })]), undefined);
+  // Of several it is the first one the page lists that works.
+  const several = [listed("1", { agentAsks: true }), listed("3"), listed("2")];
+  assert.equal(atWorkNow(line("1", "2", "3"), several), "3");
   // One the person deleted a moment ago can still be at work in the line, and opens nothing.
   assert.equal(atWorkNow(line("9"), [listed("1")]), undefined);
   // A helper works on beside a line with no turn, or with one that waits for an answer.

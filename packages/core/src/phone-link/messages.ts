@@ -99,8 +99,10 @@ const Named = Schema.Struct({
 
 /** The applications that wait for the agent, as `WaitingLineSchema` has them for the page. */
 const Line = Schema.Struct({
-  /** The one the agent works on. */
+  /** The one the agent works on, or the first of several. */
   running: Schema.NullOr(Named),
+  /** The others it works on beside that one. A computer from before leaves them out. */
+  alsoRunning: Schema.optionalKey(Schema.Array(Named)),
   /** The next to start first. */
   entries: Schema.Array(
     Schema.Struct({

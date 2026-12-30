@@ -8,7 +8,7 @@ import { at, run, view } from "../workspace/fill-view.ts";
 
 const row = (id: string): ListedApplication => ({ ...view([]).application, id });
 const rows = [row("1"), row("2"), row("3")];
-const empty: WaitingLine = { running: null, pages: 0, entries: [] };
+const empty: WaitingLine = { running: [], pages: 0, entries: [] };
 const lists = (applications = rows, line: WaitingLine | null = empty) =>
   Promise.resolve({ rows: applications, threads: [], searches: [], ...(line && { line }) });
 
@@ -106,7 +106,7 @@ void test("a change to the line, a removed job or a copy cannot leave a stale ne
   await read(lists());
   take();
   const line: WaitingLine = {
-    running: "1",
+    running: ["1"],
     pages: 1,
     entries: [{ application: "2", why: "turn", room: true }],
   };
@@ -171,7 +171,7 @@ void test("the browser and next step move with the agent and the waiting line", 
   jobs.set("1", async () => ({ ...before, waitsInLine: true }));
   jobs.set("2", async () => ({ ...view([], { working: true }), application: row("2") }));
   const line: WaitingLine = {
-    running: "2",
+    running: ["2"],
     pages: 1,
     entries: [{ application: "1", why: "turn", room: true }],
   };

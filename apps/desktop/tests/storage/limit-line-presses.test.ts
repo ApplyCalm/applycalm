@@ -35,7 +35,7 @@ for (const [how, where, asker] of [
     assert.deepEqual(await at.workspace(waitingLine), []);
     at.release();
     await going;
-    await at.until(async () => (await line.view()).running === null);
+    await at.until(async () => (await line.view()).running.length === 0);
     assert.equal(await at.began(), false);
     assert.equal(at.state.turns, 1);
     assert.deepEqual(await at.workspace(listThreadStates), aside);
@@ -52,7 +52,7 @@ void test("a form sent as a phone's Start now is kept starts nothing", LIMIT, as
   assert.equal(line.atWork(at.application), false);
   at.release();
   await going;
-  await at.until(async () => (await line.view()).running === null);
+  await at.until(async () => (await line.view()).running.length === 0);
   assert.equal(at.afterRead.save, undefined);
   assert.equal(at.state.turns, 1);
   assert.equal(await at.began(), false);
@@ -72,7 +72,7 @@ void test("a phone's Start now that could not be kept wakes nothing", LIMIT, asy
   await assert.rejects(pressed, /The disk is full/);
   await line.next();
   const { running, entries } = await line.view();
-  assert.equal(running, null);
+  assert.deepEqual(running, []);
   assert.deepEqual(
     entries.map(({ why }) => why),
     ["restart"],
