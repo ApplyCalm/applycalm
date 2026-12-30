@@ -4,7 +4,15 @@ import type { i18n } from "i18next";
 import { menuTemplate, pasteInline } from "./menu.ts";
 
 const inline = (): void => pasteInline(webContents.getFocusedWebContents());
+let update: (() => void) | undefined;
 
 export function showMenu(text: i18n): void {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(text.t, process.platform, inline)));
+  const template = menuTemplate(text.t, process.platform, { inline, update });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** From now on the menu offers to look for a newer version, which calls `ask`. */
+export function menuUpdates(text: i18n, ask: () => void): void {
+  update = ask;
+  showMenu(text);
 }

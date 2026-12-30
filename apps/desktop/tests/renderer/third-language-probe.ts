@@ -30,7 +30,9 @@ function wordsUnder(node: unknown, path: string): [string, string][] {
 }
 
 const menus = (["darwin", "win32"] as const)
-  .flatMap((platform) => menuTemplate(inMain.t, platform, () => undefined))
+  .flatMap((platform) =>
+    menuTemplate(inMain.t, platform, { inline: () => undefined, update: () => undefined }),
+  )
   .flatMap((item) => [item, ...(Array.isArray(item.submenu) ? item.submenu : [])])
   .filter((item) => item.type !== "separator")
   .map(({ label }) => label ?? null);

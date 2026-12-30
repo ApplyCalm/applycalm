@@ -64,6 +64,7 @@ import { shownOrder } from "./search-groups.ts";
 import { useSignedPages } from "./page-signs.ts";
 import { useSearchFolders } from "./use-search-folders.tsx";
 import { isUnread, useVisits } from "./visits.ts";
+import { UpdateLine } from "./UpdateLine.tsx";
 import { WaitingLine } from "./WaitingLine.tsx";
 
 export type Destination =
@@ -377,8 +378,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const settled = useSettled();
   const listed = shownOrder(workingOn.rows, workingOn.folders, openId);
   useAppKeys({ base, rows: listed, openId });
-  const search = useSidebarSearchWords();
-  const foot = { undo: useUndo(), said: useCopiedId() };
+  const rest = { search: useSidebarSearchWords(), undo: useUndo(), said: useCopiedId() };
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
@@ -388,9 +388,9 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       waiting={<WaitingLine {...line} onPick={onPick} />}
       settled={settled}
       newApplication={newApplication}
-      search={search}
+      update={<UpdateLine onPick={onPick} />}
       person={<Person state={state} />}
-      {...foot}
+      {...rest}
       onPick={onPick}
     />
   );

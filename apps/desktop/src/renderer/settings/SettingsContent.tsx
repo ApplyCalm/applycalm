@@ -29,6 +29,8 @@ interface SettingsContentProps {
   readonly data: ReactNode;
   /** Advanced, whose choice the preview leaves unsaved. */
   readonly advanced: ReactNode;
+  /** About, whose update the preview makes up. */
+  readonly about: ReactNode;
 }
 
 /** General, which says that a choice was not saved once, where the person made it. */
@@ -70,6 +72,7 @@ export function SettingsContent(props: SettingsContentProps) {
       {part("outside", props.outside)}
       {part("data", props.data)}
       {part("advanced", props.advanced)}
+      {part("about", props.about)}
       {/* Last, as its choices are in the page while hidden, and General's are found by their place. */}
       {part("usage", props.usage)}
     </>

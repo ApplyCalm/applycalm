@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Configuration } from "electron-builder";
 import { buildTarget } from "../../scripts/build-target.ts";
-import { packConfig } from "../../scripts/pack-config.ts";
+import { packConfig, updatesOf } from "../../scripts/pack-config.ts";
 import type { Signing } from "../../scripts/signing.ts";
 import { LINK_SCHEME } from "../../src/shared/job-link.ts";
 
@@ -36,6 +36,22 @@ void test("an app a person installs has its icon, its category and one archive",
   assert.equal(config.asar, true);
   assert.equal(config.mac.category, "public.app-category.productivity");
   assert.ok(existsSync(config.mac.icon), `${config.mac.icon} is missing`);
+});
+
+void test("an installer looks for a newer version among this repository's releases", () => {
+  const { publish } = configOf("--win");
+  assert.deepEqual(publish, { provider: "github", owner: "ApplyCalm", repo: "applycalm" });
+});
+
+const brings = (signed: boolean, ...args: string[]) => updatesOf(buildTarget(args), { signed });
+
+void test("an app replaces itself, but for an unsigned Mac app and a copy of no installer", () => {
+  assert.deepEqual(
+    [brings(true, "--mac"), brings(false, "--win"), brings(false, "--linux")],
+    ["app", "app", "app"],
+  );
+  assert.equal(brings(false, "--mac"), "person");
+  assert.deepEqual([brings(false), brings(false, "--test")], ["nobody", "nobody"]);
 });
 
 void test("an unsigned Mac build picks no identity from the keychain of whoever builds it", () => {

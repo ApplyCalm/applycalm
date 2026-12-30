@@ -20,9 +20,10 @@ import { CommandDismissed, CoveredContext, useCommandCover } from "./frame/cover
 import { FindRequest, findRequests } from "./frame/find-request.ts";
 import { UndoVoice } from "./frame/UndoVoice.tsx";
 import { FloatingTab } from "./frame/FloatingTab.tsx";
-import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
+import { FIRST_RUN, FrameDataContext, useFrameData } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import type { JobFailure } from "./frame/save-failure.ts";
+import { useAppUpdate } from "./frame/use-app-update.ts";
 import { useErrors } from "./frame/use-errors.ts";
 import { useJobLink } from "./frame/use-job-link.ts";
 import { useOutsideJob } from "./frame/use-outside-job.ts";
@@ -35,6 +36,7 @@ import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { ReportContext, useReporting } from "./report/report-context.ts";
 import { ReportDialog } from "./report/ReportDialog.tsx";
+import { AboutSettings } from "./settings/AboutSettings.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { LiveOrganization } from "./settings/ManagedPolicy.tsx";
@@ -100,6 +102,11 @@ interface LiveSettingsProps extends Omit<PageProps, "state"> {
   readonly back: string;
 }
 
+function LiveAbout() {
+  const { update } = useFrameData();
+  return update === undefined ? null : <AboutSettings update={update} actions={window.applycalm} />;
+}
+
 /** Settings over the page that opened it. */
 function LiveSettings({ route, stateOf, setAside, back }: LiveSettingsProps) {
   const { id, rest } = providerInRoute(route);
@@ -153,6 +160,7 @@ function LiveSettings({ route, stateOf, setAside, back }: LiveSettingsProps) {
             testCollector={window.applycalm.testCollector}
           />
         }
+        about={<LiveAbout />}
       />
     </SettingsWindow>
   );
@@ -245,13 +253,14 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const jobLink = useJobLink(page, covered);
   const outside = useOutsideJob();
   const cvImport = useImportStatus();
+  const update = useAppUpdate();
   const [failures, setFailures] = useState<readonly JobFailure[]>([]);
   const [failedSearch, setFailedSearch] = useState<string>();
   const notSaved = {
     jobFailures: { failures, set: setFailures },
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
-  const waits = { errors, jobLink, outside, cvImport };
+  const waits = { errors, jobLink, outside, cvImport, update };
   return (
     <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...notSaved }}>
       <OpenedAgain value={again}>{children}</OpenedAgain>

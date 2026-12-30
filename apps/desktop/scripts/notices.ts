@@ -17,12 +17,16 @@ const LEGAL_FILE = /^(licen[cs]e|copying|notice|third.?party.?notices)(\.|$)/i;
 // A development tool whose own text ends up in the app: Tailwind's base styles.
 const BUNDLED_TOOLS = ["tailwindcss"];
 
+// These name the MIT licence and their author in the manifest alone, so they get MIT's own words.
+const NAMED_ALONE = ["lazy-val"];
+
 const readManifest = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
       name: Schema.String,
       version: Schema.String,
       license: Schema.optional(Schema.String),
+      author: Schema.optional(Schema.Unknown),
       dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     }),
   ),
@@ -47,6 +51,13 @@ function packageFolder(from: string, name: string): string {
   return packageFolder(parent, name);
 }
 
+/** The MIT licence of what `author` made, in the words of this project's own. */
+function mitOf(author: string): string {
+  const own = readFileSync(join(desktop, "../../LICENSE"), "utf8");
+  const terms = own.slice(own.indexOf("Permission is hereby granted")).trim();
+  return `MIT License\n\nCopyright (c) ${author}\n\n${terms}`;
+}
+
 /** The licence a package ships as a file, or as the last section of its README. */
 function licenceText(folder: string, name: string): string {
   const texts = readdirSync(folder)
@@ -57,8 +68,11 @@ function licenceText(folder: string, name: string): string {
   const readme = readdirSync(folder).find((file) => /^readme\.md$/i.test(file));
   const text = readme === undefined ? "" : readFileSync(join(folder, readme), "utf8");
   const section = /^#+ licen[cs]e\s*$([\s\S]+)/im.exec(text)?.[1]?.trim();
-  if (section === undefined || section === "") throw new Error(`${name} ships no licence text.`);
-  return section;
+  if (section !== undefined && section !== "") return section;
+  const { license, author } = manifestOf(folder);
+  if (NAMED_ALONE.includes(name) && license === "MIT" && typeof author === "string")
+    return mitOf(author);
+  throw new Error(`${name} ships no licence text.`);
 }
 
 /** Each package from outside this project that `root` or a package under it depends on. */

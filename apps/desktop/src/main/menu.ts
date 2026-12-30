@@ -7,12 +7,23 @@ import { isAppAddress } from "./app-address.ts";
 
 type Translate = i18n["t"];
 
-function appMenu(t: Translate): MenuItemConstructorOptions {
+/** What the items without a role do. */
+export interface MenuPresses {
+  readonly inline: () => void;
+  /** Looks for a newer version. A build that brings none has no such item. */
+  readonly update: (() => void) | undefined;
+}
+
+const updateItem = (t: Translate, update: MenuPresses["update"]): MenuItemConstructorOptions[] =>
+  update === undefined ? [] : [{ label: t("menu.checkForUpdates"), click: update }];
+
+function appMenu(t: Translate, update: MenuPresses["update"]): MenuItemConstructorOptions {
   const product = t("product");
   return {
     label: product,
     submenu: [
       { role: "about", label: t("menu.about", { product }) },
+      ...updateItem(t, update),
       { type: "separator" },
       { role: "services", label: t("menu.services") },
       { type: "separator" },
@@ -25,10 +36,13 @@ function appMenu(t: Translate): MenuItemConstructorOptions {
   };
 }
 
-function fileMenu(t: Translate): MenuItemConstructorOptions {
+function fileMenu(t: Translate, update: MenuPresses["update"]): MenuItemConstructorOptions {
   return {
     label: t("menu.file"),
-    submenu: [{ role: "quit", label: t("menu.quit", { product: t("product") }) }],
+    submenu: [
+      ...updateItem(t, update),
+      { role: "quit", label: t("menu.quit", { product: t("product") }) },
+    ],
   };
 }
 
@@ -110,11 +124,11 @@ function windowMenu(t: Translate, mac: boolean): MenuItemConstructorOptions {
 export function menuTemplate(
   t: Translate,
   platform: NodeJS.Platform,
-  inline: () => void,
+  { inline, update }: MenuPresses,
 ): MenuItemConstructorOptions[] {
   const mac = platform === "darwin";
   return [
-    mac ? appMenu(t) : fileMenu(t),
+    mac ? appMenu(t, update) : fileMenu(t, update),
     editMenu(t, mac, inline),
     viewMenu(t),
     windowMenu(t, mac),

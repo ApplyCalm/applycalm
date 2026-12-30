@@ -7,13 +7,7 @@ import {
   parseOutsideAnswered,
   parseOutsideJob,
 } from "../shared/outside-agents.ts";
-import { done } from "./send.ts";
-
-const hears = (channel: string) => (listener: () => void) => {
-  const receive = () => listener();
-  ipcRenderer.on(channel, receive);
-  return () => ipcRenderer.off(channel, receive);
-};
+import { done, hears } from "./send.ts";
 
 export const outsideBridge: OutsideAgentsBridge = {
   getOutsideAgents: async () => parseOutsideAgents(await ipcRenderer.invoke(OUTSIDE_CHANNELS.get)),

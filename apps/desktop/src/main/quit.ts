@@ -16,6 +16,13 @@ export function quitAtOnce(): void {
   app.quit();
 }
 
+let leave = (): void => app.quit();
+/** Quits as `quitAtOnce` does, and calls `last` in place of the exit once every stop has ended. */
+export function quitInto(last: () => void): void {
+  leave = last;
+  quitAtOnce();
+}
+
 /**
  * The browser can still hear from a site as turns stop. Save those answers before exit. Gives the
  * question a quit asks first, which `about` names the work for.
@@ -33,7 +40,7 @@ export function quitAfter(
     since = performance.now();
     void finish(endAll(stops)).finally(() => {
       phase = "allowed";
-      app.quit();
+      leave();
     });
   });
   // While a stop hangs, a repeated Quit or signal is the person's way out.

@@ -68,6 +68,11 @@ void test("the app's licences cover its photo decoder, its fonts and its browser
     const notices = read("THIRD-PARTY-NOTICES.txt");
     for (const name of ["heic-to 1.6.7", "@fontsource/ibm-plex-sans ", "playwright-core "])
       assert.ok(notices.includes(`\n${name}`), name);
+    // Part of electron-updater, and its package holds no licence file.
+    assert.match(
+      notices,
+      /\nlazy-val .+\(MIT\)\s+MIT License\s+Copyright \(c\) Vladimir.+\s+Permission/,
+    );
     assert.match(read("LGPL-3.0.txt"), /GNU LESSER GENERAL PUBLIC LICENSE\s+Version 3/);
     assert.match(read("GPL-3.0.txt"), /GNU GENERAL PUBLIC LICENSE\s+Version 3/);
     assert.match(read("LICENSE.txt"), /MIT License/);

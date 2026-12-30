@@ -1,3 +1,4 @@
+import type { AppUpdateBridge } from "../shared/app-update.ts";
 import type { ApplyCalmBridge } from "../shared/bridge.ts";
 import type { FindBridge } from "../shared/find-jobs.ts";
 import type { FloatingBridge } from "../shared/floating-tab.ts";
@@ -40,6 +41,7 @@ declare global {
       FloatingBridge &
       RecordingBridge &
       OutsideAgentsBridge &
+      AppUpdateBridge &
       StashCalls &
       MentionCalls &
       SideChatCalls &

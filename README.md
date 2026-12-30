@@ -50,6 +50,8 @@ There is nothing to download yet. The first builds will appear under this reposi
 
 **Other Linux systems.** Make the AppImage executable with `chmod +x`, then open it. Some systems, such as Ubuntu 24.04, block the sandbox that keeps web pages apart from your files. The AppImage then says so and closes. On Debian and Ubuntu, use the `.deb` instead. The **Open in ApplyCalm** bookmark works with the AppImage only after a tool such as AppImageLauncher adds the app to your menu.
 
+**Later versions.** Once a day ApplyCalm looks for a newer version, and a line in the sidebar tells you when one is out. In Settings, under About, you download and install it with a press. A Mac app that is not signed and the `.deb` package open the download page instead, and you install the new version over the old one.
+
 `SHA256SUMS.txt` on the same page lists each file's checksum. [PRIVACY.md](./docs/PRIVACY.md) says what ApplyCalm keeps on your computer and how to delete it.
 
 ## For developers

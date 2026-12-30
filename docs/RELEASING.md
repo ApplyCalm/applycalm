@@ -6,18 +6,19 @@ ApplyCalm can be released today without any account. The installers are then uns
 
 ## What a release holds
 
-| File                                         | For                                            |
-| :------------------------------------------- | :--------------------------------------------- |
-| `ApplyCalm-<version>-mac-arm64.dmg`          | A Mac with Apple silicon, macOS 13 or later    |
-| `ApplyCalm-<version>-mac-x64.dmg`            | A Mac with an Intel processor                  |
-| The two `.zip` files for Mac                 | The same apps, without a disk image            |
-| `ApplyCalm-<version>-windows-x64.exe`        | Windows 10 or later                            |
-| `ApplyCalm-<version>-linux-amd64.deb`        | Debian and Ubuntu                              |
-| `…-linux-x86_64.AppImage`                    | Other Linux systems                            |
-| `SHA256SUMS.txt`                             | Checking a download                            |
-| The sources of heic-to, libheif and libde265 | The licence of the photo decoder asks for them |
+| File                                               | For                                                        |
+| :------------------------------------------------- | :--------------------------------------------------------- |
+| `ApplyCalm-<version>-mac-arm64.dmg`                | A Mac with Apple silicon, macOS 13 or later                |
+| `ApplyCalm-<version>-mac-x64.dmg`                  | A Mac with an Intel processor                              |
+| The two `.zip` files for Mac                       | The same apps, without a disk image                        |
+| `ApplyCalm-<version>-windows-x64.exe`              | Windows 10 or later                                        |
+| `ApplyCalm-<version>-linux-amd64.deb`              | Debian and Ubuntu                                          |
+| `…-linux-x86_64.AppImage`                          | Other Linux systems                                        |
+| `latest.yml`, `latest-mac.yml`, `latest-linux.yml` | The app's own update, which reads the newest version there |
+| `SHA256SUMS.txt`                                   | Checking a download                                        |
+| The sources of heic-to, libheif and libde265       | The licence of the photo decoder asks for them             |
 
-The app has no updater. People download each new version themselves.
+Once a day the app looks for a newer release. A signed Mac app, the Windows installer and an AppImage then update themselves at a press ([ARCHITECTURE §9](./ARCHITECTURE.md)). People with an unsigned Mac app or the `.deb` download the new version themselves. The app finds only a published release that is not marked as a pre-release, so leave that box empty. Anyone who can publish a release here can change the app on other people's computers, so keep two-factor sign-in on for every account that can.
 
 ## Make a release
 
@@ -25,7 +26,7 @@ The app has no updater. People download each new version themselves.
 2. Open a pull request that sets the new version in `apps/desktop/package.json` and adds the probe's results to the table below. Merge it.
 3. Tag that commit on `main` with `v` and the version, such as `v0.1.0`, and push the tag.
 4. On a Mac with Apple silicon, with Docker running, clone the repository into a new folder, check out the tag, run `bun install` and then `bun run release:check v0.1.0`. It stops at once when a file differs from the tag, when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it packs all the installers, opens the Linux ones and the unsigned Mac ones, and runs the guard release suite. Its last line names what it packed and did not open. When all of that passed, the files are in `apps/desktop/dist/release`. Macs with a mouse draw wide scrollbars, which some tests measure, so first set **Show scroll bars** to **When scrolling** in System Settings.
-5. Get a Windows installer that somebody has opened. On a computer with Windows, try the one from `apps/desktop/dist/release`. Without one, or to have it signed, open **Actions** on GitHub, choose **Windows**, pick the tag and press **Run workflow**. It builds an installer of its own and opens the app. Put the `.exe` from that run's artifacts in `apps/desktop/dist/release` in place of the one your Mac packed. Then, in that folder, delete `SHA256SUMS.txt` and run `shasum -a 256 * > SHA256SUMS.txt`.
+5. Get a Windows installer that somebody has opened. On a computer with Windows, try the one from `apps/desktop/dist/release`. Without one, or to have it signed, open **Actions** on GitHub, choose **Windows**, pick the tag and press **Run workflow**. It builds an installer of its own and opens the app. Put the `.exe` and the `latest.yml` from that run's artifacts in `apps/desktop/dist/release` in place of the ones your Mac packed. The two belong together: `latest.yml` holds the checksum of its installer, and with another one no Windows app can update. Then, in that folder, delete `SHA256SUMS.txt` and run `shasum -a 256 * > SHA256SUMS.txt`.
 6. Make the draft with `gh release create v0.1.0 --draft --verify-tag --generate-notes --title "ApplyCalm v0.1.0" apps/desktop/dist/release/*`.
 7. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it. Try a signed one in another macOS account, as in [Set the secrets](#set-the-secrets).
 8. Press **Publish release**. Nobody else sees the draft before that.

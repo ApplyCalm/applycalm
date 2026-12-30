@@ -95,6 +95,8 @@ interface SidebarProps {
   };
   /** The search over every application, at the top. A preview page draws none. */
   readonly search?: SidebarSearch | undefined;
+  /** What tells of a newer version of the app, over the foot of the sidebar. */
+  readonly update?: ReactNode;
   /** The person's menu, at the foot of the sidebar. */
   readonly person: ReactNode;
   /** The last change that can be undone, beside the person's menu while it can. */
@@ -369,6 +371,7 @@ export function Sidebar(props: SidebarProps) {
           )}
         </>
       )}
+      {props.update}
       <div
         data-notice={notice ? "" : undefined}
         className="group/foot flex items-center border-t border-line p-2"

@@ -16,7 +16,7 @@ function items(template: readonly MenuItemConstructorOptions[]): MenuItemConstru
 
 async function menuIn(language: "en" | "ar", platform: NodeJS.Platform) {
   const text = await startMainI18n(language);
-  return items(menuTemplate(text.t, platform, () => undefined));
+  return items(menuTemplate(text.t, platform, { inline, update }));
 }
 
 void test("every menu item has a label from the message files, in each language", async () => {
@@ -80,4 +80,20 @@ void test("the item gives the app's page the key before the paste, as a press of
 void test("an employer's page gets the paste and no key, and no page at all gets nothing", () => {
   assert.deepEqual(pastedInto("https://jobs.example.com/apply"), ["paste"]);
   assert.doesNotThrow(() => pasteInline(null));
+});
+
+const inline = () => undefined;
+const update = () => undefined;
+
+void test("the menu looks for a newer version, and has no such item where nothing brings one", async () => {
+  const text = await startMainI18n("en");
+  for (const platform of PLATFORMS) {
+    const [first] = menuTemplate(text.t, platform, { inline, update });
+    const named = items(first === undefined ? [] : [first]).find(
+      ({ label }) => label === "Check for Updates…",
+    );
+    assert.equal(named?.click, update, platform);
+    const without = items(menuTemplate(text.t, platform, { inline, update: undefined }));
+    assert.ok(!without.some(({ label }) => label === "Check for Updates…"), platform);
+  }
 });

@@ -4,6 +4,7 @@ import {
   ChartColumn,
   Globe,
   HardDrive,
+  Info,
   Keyboard,
   Plug,
   Settings2,
@@ -23,6 +24,7 @@ export const SECTIONS = [
   "outside",
   "data",
   "advanced",
+  "about",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 
@@ -53,6 +55,7 @@ const LOOK: Readonly<Record<Section, Pick<NavigationItem, "icon" | "hue">>> = {
   outside: { icon: Plug, hue: "indigo" },
   data: { icon: HardDrive, hue: "teal" },
   advanced: { icon: Wrench, hue: "pink" },
+  about: { icon: Info, hue: "sky" },
 };
 
 /** The list of sections, each with its icon, name and address under `base`. */
@@ -67,6 +70,7 @@ export function sectionItems(t: TFunction, base: string): NavigationItem[] {
     outside: t("settings.outside.title"),
     data: t("settings.data.nav"),
     advanced: t("settings.advanced.title"),
+    about: t("settings.about.nav"),
   };
   return SECTIONS.map((id) => ({
     id,
