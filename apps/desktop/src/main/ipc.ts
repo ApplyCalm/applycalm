@@ -2,6 +2,7 @@
 // the list of phone-calls.ts serve a phone too, through the same schema and function.
 import { type BrowserWindow, ipcMain, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { Option, Schema } from "effect";
+import { CHANNELS } from "../shared/bridge.ts";
 import type { Asker } from "./asker.ts";
 import { checkedHandler, isAppPage, type Sender } from "./checked-handler.ts";
 import { phoneCalls } from "./phone-calls.ts";
@@ -52,11 +53,14 @@ export function handle<T, R>(
       appTraces.timed(step, "app", () => handler(isAppPage(senderOf(window, event)), raw)),
     ),
   );
-  phoneCalls.serve(channel, (raw, phone) =>
-    untilOver(
-      work,
-      appTraces.timed(step, "phone", () => handler(true, raw, phone)),
-    ),
+  phoneCalls.serve(
+    channel,
+    (raw, phone) =>
+      untilOver(
+        work,
+        appTraces.timed(step, "phone", () => handler(true, raw, phone)),
+      ),
+    channel === CHANNELS.handBack ? "afterAnswer" : "now",
   );
 }
 

@@ -15,6 +15,8 @@ export type Told =
   | "took"
   /** The page changed under the tap, so it did not go in. */
   | "missed"
+  /** The form or its answer changed after the phone asked to give it back. */
+  | "formChanged"
   | "unheard"
   | "takeFirst"
   /** Someone else holds the tab now. */
@@ -63,6 +65,7 @@ export interface PageShown {
   readonly locked: Said<"control">["locked"];
   readonly told: Told | undefined;
   readonly asking: Asked | undefined;
+  readonly question: string | undefined;
   /** What the phone's own field holds, or undefined while the keyboard is closed. */
   readonly typing: string | undefined;
   /** Whether that is a password, which no keyboard may learn. */
@@ -85,6 +88,7 @@ export const NOTHING: PageShown = {
   locked: null,
   told: undefined,
   asking: undefined,
+  question: undefined,
   typing: undefined,
   secret: false,
   list: undefined,
@@ -94,5 +98,5 @@ export const NOTHING: PageShown = {
 /** What is known of one tab alone. */
 const { drawn, coming, old, yours, locked, told, asking, typing, secret, list, box, answering } =
   NOTHING;
-const done = { told, asking, typing, secret, list, box, answering };
+const done = { told, asking, question: undefined, typing, secret, list, box, answering };
 export const NEW_TAB = { drawn, coming, old, yours, locked, ...done };

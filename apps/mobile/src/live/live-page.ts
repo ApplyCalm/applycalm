@@ -1,6 +1,12 @@
 // One application's page on the phone, as it is on the computer now: its newest picture, who holds
 // the tab, and what became of what the person did. Nothing of it stays once it leaves the screen.
-import type { Became, Picture } from "@applycalm/core/phone-link/live-tab";
+import {
+  type Became,
+  type HandBackChoice,
+  HandBackResult,
+  type Picture,
+} from "@applycalm/core/phone-link/live-tab";
+import { Schema } from "effect";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
 import type { Clock } from "../link/clock.ts";
 import type { PhoneLink } from "../link/phone-link.ts";
@@ -38,6 +44,7 @@ const TOLD: { readonly [became in Became]?: Told } = {
 
 /** What a button does to the page before the person, and to no other. */
 const ON_PAGE: ReadonlySet<Asked> = new Set(["reload", "goBack", "goForward"]);
+const isHandBack = Schema.is(HandBackResult);
 
 export class LivePage {
   static #frames = 0;
@@ -154,7 +161,10 @@ export class LivePage {
     else {
       this.fingers.shows(next.picture);
       // The person tapped a field of the page before, and this one may be another site's.
-      if (this.#document() !== next.picture.document) this.#stops(this.#typing.ends());
+      if (this.#document() !== next.picture.document) {
+        this.#stops(this.#typing.ends());
+        if (this.#shown.question) this.#shows({ question: undefined, told: "formChanged" });
+      }
       this.#shows({ drawn: next, coming: undefined, old: false });
     }
     this.#tools.link.tell({ type: "seen", picture: next.picture.number });
@@ -192,28 +202,46 @@ export class LivePage {
 
   readonly takeControl = () => this.#asks("takeControl");
   readonly handBack = () => this.#asks("handBack");
+  readonly answerHandBack = async (
+    answer: HandBackChoice["answer"],
+    question = this.#shown.question,
+  ) => {
+    if (question === undefined || this.#shown.question !== question || !this.#shown.yours) return;
+    await this.#asks("handBack", "", { answer, question });
+  };
   readonly goBack = () => this.#asks("goBack");
   readonly goForward = () => this.#asks("goForward");
   readonly reload = () => this.#asks("reload");
   /** The person's Send it, for the form the computer holds as `form`. */
   readonly sendsForm = (form: string) => this.#asks("sendHeldForm", form);
 
-  async #asks(name: Asked, form = ""): Promise<void> {
+  async #asks(name: Asked, form = "", choice?: HandBackChoice): Promise<void> {
     const { tab, asking: other } = this.#shown;
     if (tab === undefined || other !== undefined || this.#watching !== tab.id) return;
     this.fingers.halt();
     this.#typing.closes();
-    this.#shows({ asking: name, told: undefined });
+    this.#shows({ asking: name, told: undefined, question: undefined });
     const round = this.#round;
     const on = this.#document();
     await this.#settles();
     if (round !== this.#round) return;
     if (ON_PAGE.has(name) && on !== this.#document()) return this.#shows({ asking: undefined });
+    if (choice && (!this.#shown.yours || on !== this.#document()))
+      return this.#shows({ asking: undefined, told: "formChanged" });
     const { id, application } = tab;
-    const own = name === "handBack" ? { tab: id, application } : { tab: id };
+    const own =
+      name === "handBack" ? { tab: id, application, ...(choice && { choice }) } : { tab: id };
     const input = name === "sendHeldForm" ? { application, form } : own;
-    const { state } = await this.#tools.link.ask(name, input);
+    const reply = await this.#tools.link.ask(name, input);
     if (round !== this.#round) return;
+    const { state } = reply;
+    if (name === "handBack" && state === "done" && reply.value !== undefined) {
+      if (!isHandBack(reply.value)) return this.#shows({ asking: undefined, told: "unsure" });
+      if (reply.value === "changed" || on !== this.#document())
+        return this.#shows({ asking: undefined, told: "formChanged" });
+      const question = this.#shown.yours ? reply.value.question : undefined;
+      return this.#shows({ asking: undefined, question });
+    }
     const failed = state === "refused" ? "refused" : "unsure";
     const done = name === "sendHeldForm" ? ({ told: "formSent" } as const) : {};
     this.#shows({ asking: undefined, ...(state === "done" ? done : { told: failed }) });
@@ -358,7 +386,7 @@ export class LivePage {
     const lost = !now && this.#typing.ends();
     if (!now) {
       this.fingers.halt();
-      this.#shows({ list: undefined });
+      this.#shows({ list: undefined, question: undefined });
     }
     this.#newer ||= taken || lost;
     const stays = line === "took" || line === "cut";

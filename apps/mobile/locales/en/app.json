@@ -402,6 +402,11 @@
     "personDriving": "You have control",
     "takeControl": "Take control",
     "handBack": "Hand back",
+    "didItArrive": "Did your application arrive?",
+    "beforeFilling": "Check the page or your email before you continue. “It arrived” moves this application to Applied.",
+    "continueFilling": "Continue filling",
+    "itArrived": "It arrived",
+    "formChanged": "The form changed. Check the page before handing it back.",
     "noPage": "No page open"
   },
   "live": {

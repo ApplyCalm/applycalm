@@ -1,6 +1,7 @@
 // The presses on a form whose page is gone that ask something of its application: to fill it again,
 // to ask about its site once more, and to say that one sent did not arrive. form-page-ipc.ts opens
 // its page.
+import { HandBack } from "@applycalm/core/phone-link/live-tab";
 import { noteNotArrived } from "@applycalm/core/sent-forms";
 import { askSiteAgain } from "@applycalm/core/site-again";
 import type { BrowserWindow } from "electron";
@@ -10,8 +11,9 @@ import { ApplicationIdSchema, type SiteAnswer } from "../shared/job.ts";
 import type { FormPress } from "../shared/sent-form.ts";
 import type { Asker } from "./asker.ts";
 import { handle } from "./ipc.ts";
-import { filledAgain, type HandBackServices } from "./job-hand-back.ts";
-import type { Ordered } from "./job-ipc.ts";
+import { filledAgain, handedBack, type HandBackServices } from "./job-hand-back.ts";
+import type { JobServices, Ordered } from "./job-ipc.ts";
+import type { requestOrder } from "./job-request-order.ts";
 
 export interface GoneFormServices extends HandBackServices {
   /** Opens the form's page, as its button does. */
@@ -39,11 +41,15 @@ export async function afterSiteAnswer(
   if (way === "fillAgain") await filledAgain(services, application, ordered, asker);
 }
 
-export function serveGoneForm(
+export function serveFormActions(
   window: BrowserWindow,
-  services: GoneFormServices,
-  ordered: Ordered,
+  services: JobServices,
+  order: ReturnType<typeof requestOrder>,
 ): void {
+  const { ordered } = order;
+  handle(window, CHANNELS.handBack, HandBack, (input, asker) =>
+    handedBack(services, input, order, asker).catch(asker.failed(services.actionFailed)),
+  );
   handle(window, CHANNELS.fillAgain, ApplicationIdSchema, (id, asker) =>
     // The card may show a form that a later press or a page still open has changed since.
     filledAgain(services, id, ordered, asker).finally(() => services.changed(Number(id))),

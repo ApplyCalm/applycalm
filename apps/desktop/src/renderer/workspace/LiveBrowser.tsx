@@ -9,7 +9,8 @@ import { FindHereButton, FindHereRow } from "../find/FindHere.tsx";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import type { Control } from "./browser-control.ts";
 import { DrivingMark, NoPage, TOOLBAR } from "./BrowserPane.tsx";
-import { EmptyPane, type EmptyPaneProps, HandBack, LINE } from "./EmptyPane.tsx";
+import { EmptyPane, type EmptyPaneProps, LINE } from "./EmptyPane.tsx";
+import { HandBack } from "./HandBack.tsx";
 import type { JobPages } from "./next-page.ts";
 import { isFirst, refillsAt } from "./hand-back-place.ts";
 import { HistoryButtons } from "./HistoryButtons.tsx";
@@ -201,25 +202,20 @@ function Placed({ more, tab, onTrouble }: PlacedProps) {
 }
 
 /** The button that gives the tab to the person, or back to the agent. */
-function ControlButton({ control }: { readonly control: Control | undefined }) {
+function ControlButton({
+  control,
+  onTrouble,
+}: {
+  readonly control: Control | undefined;
+  readonly onTrouble: () => void;
+}) {
   const { t } = useTranslation();
   if (control === undefined) return null;
   // A held Space must not activate a replacement button when the turn changes.
-  if ("handBack" in control) {
-    const { handBack } = control;
+  if ("handBack" in control)
     return (
-      <Button
-        key={`back-${handBack}`}
-        size="small"
-        onClick={(event) => {
-          // A double click on Take control can land here on its second press.
-          if (event.detail < 2) void window.applycalm.handBack(handBack);
-        }}
-      >
-        {t("browser.handBack")}
-      </Button>
+      <HandBack key={control.handBack} application={control.handBack} small onTrouble={onTrouble} />
     );
-  }
   const { application, turnId } = control;
   return (
     <Button
@@ -304,7 +300,7 @@ function Acts({ application, list, state, tabs, drives, ...rest }: ActsProps) {
     <>
       {outage ? <ActivityNotice /> : null}
       <LiveMark {...{ tabs, reads }} agent={list === undefined ? agent : null} waits={asks} />
-      <ControlButton control={fills === undefined ? control : undefined} />
+      <ControlButton control={fills === undefined ? control : undefined} onTrouble={onTrouble} />
       <FindHereButton state={state} list={list} crowded={application !== undefined} />
       <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
       {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}

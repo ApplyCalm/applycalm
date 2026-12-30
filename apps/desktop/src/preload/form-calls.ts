@@ -1,5 +1,6 @@
 // The preload script's calls for the form of an application: its picture, its tab on show, its page opened again
 // once the browser holds it no more, and the fill the person asks for then.
+import { parseHandBack } from "@applycalm/core/phone-link/live-tab";
 import { ipcRenderer } from "electron";
 import { type ApplyCalmBridge, CHANNELS } from "../shared/bridge.ts";
 import { parsePictureAddress } from "../shared/job-pictures.ts";
@@ -11,6 +12,7 @@ type Calls = Pick<
   ApplyCalmBridge,
   | "formPicture"
   | "reviewForm"
+  | "handBack"
   | "openForm"
   | "openJobPage"
   | "fillAgain"
@@ -21,6 +23,7 @@ type Calls = Pick<
 export const formCalls: Calls = {
   formPicture: async (ask) =>
     parsePictureAddress(await ipcRenderer.invoke(CHANNELS.formPicture, ask)),
+  handBack: async (input) => parseHandBack(await ipcRenderer.invoke(CHANNELS.handBack, input)),
   reviewForm: (application) => answeredTrue(CHANNELS.reviewForm, application),
   openForm: async (application) =>
     parseFormPress(await ipcRenderer.invoke(CHANNELS.openForm, application)),

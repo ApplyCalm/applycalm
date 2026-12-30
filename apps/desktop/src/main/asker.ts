@@ -12,6 +12,12 @@ export interface Asker {
   readonly failed: (report: (error: unknown) => void) => (error: unknown) => void;
   /** Whether it may send a form of the tab `tab` now. A phone may of the one it holds alone. */
   readonly holds: (tab: number) => boolean;
+  /** The phone keeps the tab while Hand back asks if the form arrived. */
+  readonly giving?: {
+    readonly tab: number;
+    readonly connection: object;
+    readonly release: () => void;
+  };
   /** What came of a file over the phone's connection. The app's own page sends none. */
   readonly parts?: FileParts;
 }

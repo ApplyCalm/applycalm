@@ -5,7 +5,10 @@ import { fillAgain, handBack } from "@applycalm/core/fill";
 import { forkHold } from "@applycalm/core/fork-hold";
 import { runsOf } from "@applycalm/core/runs";
 import type { FormPress } from "../shared/sent-form.ts";
-import type { Asker } from "./asker.ts";
+import type { HandBack, HandBackResult } from "@applycalm/core/phone-link/live-tab";
+import { type Asker, checkStill } from "./asker.ts";
+import { atHandBack, askAfterSend, pageAtPress } from "./after-send.ts";
+import { moved, type requestOrder } from "./job-request-order.ts";
 import { formGone, standingSite } from "./form-page.ts";
 import type { JobServices, Ordered } from "./job-ipc.ts";
 import type { Current } from "./job-run.ts";
@@ -14,24 +17,50 @@ export type HandBackServices = Pick<JobServices, "workspace" | "changed" | "form
   readonly runs: Pick<JobServices["runs"], "handBack">;
 };
 
-/** The person's Hand back. It counts at once, and only the next fill waits for earlier messages. */
-export function handedBack(
-  services: HandBackServices,
-  application: string,
-  ordered: Ordered,
+/** The question comes before the person gives up the tab or any held form. */
+export async function handedBack(
+  services: Pick<
+    JobServices,
+    "runs" | "workspace" | "formTab" | "held" | "settings" | "actionFailed" | "changed"
+  >,
+  input: HandBack,
+  order: ReturnType<typeof requestOrder>,
   asker: Asker,
-) {
+): Promise<HandBackResult> {
+  const { application, choice } = typeof input === "string" ? { application: input } : input;
   const id = Number(application);
-  return services.runs.handBack(id, () => {
-    const saved = services.workspace(handBack(id)).then(() => services.changed(id));
-    const next = async (current: Current) => {
+  const current = order.requested(id, asker);
+  const samePage = pageAtPress(services, id);
+  const press = { application: id, current, samePage };
+  const { runs, held, workspace } = services;
+  const sent = await held.betweenNotes(() => workspace(atHandBack(id)));
+  checkStill(asker);
+  if (asker.giving && !asker.holds(asker.giving.tab)) return "changed";
+  const answer = askAfterSend({ runs, asker }, press, sent, choice);
+  if (answer === "cancel") return undefined;
+  if (answer === "changed" || typeof answer === "object") return answer;
+  if (!current.unsent() || !samePage()) return "changed";
+  if (answer === "applied") {
+    const { giving } = asker;
+    const by = giving ? { ...asker, still: () => asker.still() && asker.holds(giving.tab) } : asker;
+    const kept = await moved(services, runs.moves, { application, status: "applied" }, by);
+    if (!kept) return "changed";
+    if (asker.giving && asker.holds(asker.giving.tab)) asker.giving.release();
+    return undefined;
+  }
+  asker.giving?.release();
+  const afterSend = sent === undefined ? undefined : { sent, samePage };
+  await runs.handBack(id, () => {
+    const saved = workspace(handBack(id)).then(() => services.changed(id));
+    const next = async () => {
       await saved;
-      if (!current()) return undefined;
-      return { link: await services.workspace(sourceUrlOf(id)), current };
+      if (!current() || !current.unsent()) return undefined;
+      return { link: await workspace(sourceUrlOf(id)), current, afterSend };
     };
-    const ready = ordered(application, next, asker);
+    const ready = order.ordered(application, next, asker);
     return Promise.all([saved, ready]).then(([, request]) => request);
   });
+  return undefined;
 }
 
 /**

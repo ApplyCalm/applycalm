@@ -1,4 +1,5 @@
 // What the preload script gives the page, and the IPC channels behind it.
+import type { HandBack, HandBackResult } from "@applycalm/core/phone-link/live-tab";
 import type { FormCalls } from "./sent-form.ts";
 import type { ApprovalCalls } from "./approval-answer.ts";
 import type { CvAsk, CvSwitches } from "./cv-ask.ts";
@@ -413,8 +414,8 @@ export interface ApplyCalmBridge
   /** The changes off now, once the person sent comments that no turn has answered. */
   readonly keepCvSwitches: (switches: CvSwitches) => Promise<void>;
   readonly getBrowserActivity: () => Promise<BrowserActivity>;
-  /** The person's Hand back: the application is in progress again, and the fill goes on. */
-  readonly handBack: (application: string) => Promise<void>;
+  /** Asks before resuming a fill if the employer may already have the application. */
+  readonly handBack: (input: HandBack) => Promise<HandBackResult>;
   /** The person's Send it on the line of a form the guard held, which sends it once. */
   readonly sendHeldForm: (send: HeldSend) => Promise<void>;
   /** Keeps the person's answer on a question card, and goes on with the fill once none waits. */

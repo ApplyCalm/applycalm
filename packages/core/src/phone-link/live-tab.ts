@@ -82,8 +82,31 @@ export type FromWatcher = (typeof FromWatcher)[number]["Type"];
 
 /** The input of the calls `takeControl`, `goBack`, `goForward` and `reload`. */
 export const OnTab = Schema.Struct({ tab: Id });
-/** The input of `handBack`: the application the person gives back, and the tab they hold of it. */
-export const OnTabOfJob = Schema.Struct({ tab: Id, application: Application });
+const Question = Schema.String.check(Schema.isBetweenLength(1, 80));
+export const HandBackChoice = Schema.Struct({
+  question: Question,
+  answer: Schema.Literals(["fill", "applied", "cancel"]),
+});
+export type HandBackChoice = typeof HandBackChoice.Type;
+
+/** An ordinary Hand back names the application alone. Only an answer names a question. */
+export const HandBack = Schema.Union([
+  Application,
+  Schema.Struct({ application: Application, choice: HandBackChoice }),
+]);
+export type HandBack = typeof HandBack.Type;
+export const HandBackResult = Schema.UndefinedOr(
+  Schema.Union([Schema.Struct({ question: Question }), Schema.Literal("changed")]),
+);
+export type HandBackResult = typeof HandBackResult.Type;
+export const parseHandBack = Schema.decodeUnknownSync(HandBackResult);
+
+/** A phone also names the tab it holds. */
+export const OnTabOfJob = Schema.Struct({
+  tab: Id,
+  application: Application,
+  choice: Schema.optionalKey(HandBackChoice),
+});
 
 /** Why no phone may touch the tab now: the agent's own setup, or the person points at a field. */
 const Locked = Schema.Literals(["ownSetup", "pointing"]);

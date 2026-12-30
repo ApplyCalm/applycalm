@@ -48,8 +48,7 @@ import { serveForks } from "./fork-ipc.ts";
 import { serveHelpers } from "./helper-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import type { FormPages } from "./form-page-ipc.ts";
-import { afterSiteAnswer, serveGoneForm } from "./gone-form-ipc.ts";
-import { handedBack } from "./job-hand-back.ts";
+import { afterSiteAnswer, serveFormActions } from "./gone-form-ipc.ts";
 import { serveLine } from "./line-ipc.ts";
 import { reported } from "./line-calls.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
@@ -278,9 +277,6 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       asker.failed(cardFailed(choice.application)),
     ),
   );
-  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id, asker) =>
-    handedBack(services, id, ordered, asker).catch(asker.failed(services.actionFailed)),
-  );
   handle(window, CHANNELS.sendHeldForm, HeldSendSchema, (send, asker) =>
     sentIt(services, send, asker).catch(asker.failed(services.actionFailed)),
   );
@@ -321,7 +317,8 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs } = services;
   const [answering, savingTab] = [oneAtATime(), oneAtATime()];
-  const { ordered, stop } = requestOrder(runs, runs.moves);
+  const order = requestOrder(runs, runs.moves);
+  const { ordered, stop } = order;
   phoneCalls.serveTab((application) => ({
     ...tabNow(services, application),
     tabOf: services.held.tabOf,
@@ -347,7 +344,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   window.webContents.on("render-process-gone", runs.pageGone);
   window.once("closed", runs.pageGone);
   serveJobActions(window, services, ordered);
-  serveGoneForm(window, services, ordered);
+  serveFormActions(window, services, order);
   const goesOn = (id: number, current: Current) => againUnlessAtWork(services, id, current);
   serveTailored(window, services, ordered, goesOn);
   serveForks(window, services, ordered, goesOn);

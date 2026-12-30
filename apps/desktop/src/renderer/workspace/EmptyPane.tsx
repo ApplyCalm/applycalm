@@ -1,6 +1,6 @@
 // What the browser pane says while its tab has no page, and the button that opens the next one: the
 // job's, or its form's (DESIGN.md, the browser pane).
-import { Button } from "@applycalm/ui";
+import { HandBack } from "./HandBack.tsx";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { JobPagePress } from "../../shared/sent-form.ts";
@@ -16,21 +16,6 @@ export const LINE = "max-w-80 px-4 text-center text-small text-balance";
 function useWaits(application: string | undefined): boolean {
   const { line } = useFrameData();
   return line?.entries.some((one) => one.application === application) ?? false;
-}
-
-interface HandBackProps {
-  readonly application: string;
-  readonly onTrouble: () => void;
-}
-
-/** The button the pane's words name, which has the agent work on in the first tab. */
-export function HandBack({ application, onTrouble }: HandBackProps) {
-  const { t } = useTranslation();
-  return (
-    <Button onClick={() => void window.applycalm.handBack(application).catch(onTrouble)}>
-      {t("browser.handBack")}
-    </Button>
-  );
 }
 
 /** Opens the job's page in the tab on show. */
