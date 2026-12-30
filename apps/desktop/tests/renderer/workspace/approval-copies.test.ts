@@ -66,7 +66,7 @@ void test("a CV suggested for the original names that one, and says what came of
     `${asked} Its changes went there for you to review`,
     `${asked} You did not use it there`,
     `${asked} Not answered, so it was not used there`,
-    `${asked} You said yes, but the original could not take it then. Look at its CV there first. To try again, press “Use this CV in the original” here.`,
+    `${asked} You said yes, but the original could not take it then. If a CV waits for you there, review that one first. To try again, press “Use this CV in the original” here.`,
   ]);
   assert.deepEqual(said("ar", [{ ...over("cvBack"), answer: "allowed" }]), [
     "اقترح الوكيل استخدام هذه السيرة في الطلب الأصلي. انتقلت تغييراتها إلى هناك لتراجعها",

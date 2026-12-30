@@ -2037,7 +2037,7 @@
     "usedThere": "Its changes went there for you to review",
     "notUsedThere": "You did not use it there",
     "unansweredCvBack": "Not answered, so it was not used there",
-    "cvBackFailed": "You said yes, but the original could not take it then. Look at its CV there first. To try again, press “Use this CV in the original” here.",
+    "cvBackFailed": "You said yes, but the original could not take it then. If a CV waits for you there, review that one first. To try again, press “Use this CV in the original” here.",
     "allowed": "You allowed it",
     "refused": "You did not allow it",
     "refusedSteps": "You did not allow it, so nothing changed. Write to the agent if you want something else.",
