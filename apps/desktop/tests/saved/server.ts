@@ -21,6 +21,8 @@ export interface Sent {
   readonly method: string;
   readonly address: string;
   readonly body: string;
+  /** When the server was asked. */
+  readonly at: number;
 }
 
 export interface SavedServer {
@@ -214,11 +216,12 @@ const answerJson = (answer: ServerResponse, body: string): void =>
 
 /** Answers what the page of Ashby asks, or gives false for an application and for any other page. */
 async function answeredAshby(
-  { address, body }: Sent,
+  given: Sent,
   answer: ServerResponse,
   { ashby, missed, stored }: Pick<Taken, "missed" | "stored"> & { ashby: AshbyServer },
   options: SavedOptions,
 ): Promise<boolean> {
+  const { address, body } = given;
   const form = await formCopy(formReadOf(address, body), options);
   if (form !== undefined) {
     ashby.opened(form.body.toString("utf8"));
@@ -227,10 +230,10 @@ async function answeredAshby(
   }
   const asked = askedOfAshby(address, body);
   if (asked === undefined) return false;
-  const given = ashby.answerTo(asked);
-  if (given !== undefined) {
-    if (given.saves) stored.push({ method: "POST", address, body });
-    answerJson(answer, given.body);
+  const reply = ashby.answerTo(asked);
+  if (reply !== undefined) {
+    if (reply.saves) stored.push(given);
+    answerJson(answer, reply.body);
     return true;
   }
   if (!isRead(asked)) return false;
@@ -256,7 +259,7 @@ export async function startSavedServer(options: SavedOptions): Promise<SavedServ
       return;
     }
     if (method !== "GET") {
-      const given = { method, address, body: await bodyOf(asked) };
+      const given = { method, address, at: Date.now(), body: await bodyOf(asked) };
       const taking = { ashby, missed, stored };
       if (method === "POST" && (await answeredAshby(given, answer, taking, options))) return;
       const taken = storedBy(address);

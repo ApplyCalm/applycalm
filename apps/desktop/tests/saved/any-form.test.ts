@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { writtenFor } from "./any-answers.ts";
-import { cvControlsIn } from "./any-cv.ts";
+import { cvControlsIn, readKeepsCv } from "./any-cv.ts";
+import { holdsAny } from "./any-holds.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
-import { asksTheSame, holdsAny } from "./fill-any.ts";
+import { asksTheSame, foundAgain, placesIn } from "./fill-any.ts";
 
 const tree = (...lines: readonly string[]) => ["- form:", ...lines.map((one) => `  ${one}`)];
 const read = (...lines: readonly string[]) => anyQuestionsIn(tree(...lines).join("\n"));
@@ -195,6 +196,152 @@ void test("an amount may show its thousands apart, but not as a fraction in a nu
   assert.equal(holdsAny(text, "1405-06-01", "1405/06/11"), false);
 });
 
+/** What the first question of three reads shows: before its answer, just after it, and at the end. */
+interface Reads {
+  readonly before?: readonly string[];
+  readonly once?: readonly string[];
+}
+
+/** Whether the first question of `last` holds `asked`, when its field says `shows`. */
+function holdsIn(asked: string, shows: string, last: readonly string[], reads: Reads = {}) {
+  const { before = last, once = last } = reads;
+  const [[was], [answered], [now]] = [read(...before), read(...once), read(...last)];
+  assert.ok(was !== undefined && answered !== undefined && now !== undefined);
+  return holdsAny(now, asked, shows, { was, once: answered });
+}
+
+void test("an answer that only the words of the question hold is no answer", () => {
+  assert.equal(holdsIn("4000", "", ['- textbox "Salary 4000" [ref=e1]']), false);
+  assert.equal(holdsIn("4000", "", ["- text: Salary 4000", "- textbox [ref=e1]"]), false);
+  assert.equal(
+    holdsIn("Dublin", "", ['- combobox "City" [ref=e1]', "- paragraph: We are in Dublin"]),
+    false,
+  );
+  assert.equal(
+    holdsIn("Dublin", "", [
+      "- text: Work in Dublin?",
+      '- button "Work in Dublin? Select One" [ref=e1]',
+    ]),
+    false,
+  );
+  const starred = ["- text: Work in Dublin?*", '- button "Work in Dublin? Select One Required"'];
+  const [asks, field = ""] = starred;
+  assert.equal(holdsIn("Dublin", "", [asks ?? "", `${field} [ref=e1]`]), false);
+});
+
+const yes = (state: string) => [`- radio "Yes"${state} [ref=e1]`, '- radio "No" [ref=e2]'];
+
+void test("a choice counts once it is ticked, by its own name", () => {
+  assert.equal(holdsIn("Yes", "", yes("")), false);
+  assert.equal(holdsIn("Yes", "", yes(" [checked]")), true);
+  assert.equal(holdsIn("Yes", "Yes", yes(" [checked]")), true);
+  assert.equal(holdsIn("No", "", yes(" [checked]")), false);
+  assert.equal(holdsIn("Yes", "Yes", yes(" [checked=mixed]")), false);
+  assert.equal(holdsIn("Yes", "", ['- radio "Yes ✓" [checked] [ref=e1]']), true);
+  assert.equal(holdsIn("C", "", ['- checkbox "C++" [checked] [ref=e1]']), false);
+  const other = ['- radio "Male" [ref=e1]', '- radio "Female" [checked] [ref=e2]'];
+  assert.equal(holdsIn("Male", "Female", other), false);
+  assert.equal(holdsIn("", "", ["- checkbox [checked] [ref=e1]", "- text: I agree"]), true);
+  assert.equal(holdsIn("", "", ["- checkbox [ref=e1]", "- text: Shown as [checked]"]), false);
+});
+
+const open = (state: string) => [
+  '- combobox "City" [ref=e1]:',
+  `  - option "Dublin"${state} [ref=e2]`,
+  '  - option "Cork" [ref=e3]',
+];
+
+void test("a list counts what it shows as picked, and none of what it only offers", () => {
+  assert.equal(holdsIn("Dublin", "", open("")), false);
+  assert.equal(holdsIn("Dublin", "", open(" [selected]")), true);
+  assert.equal(holdsIn("Dublin", "", ['- combobox "City" [ref=e1]: Dublin']), true);
+  const drawn = ["- text: Degree", '- button "Degree Bachelor Required" [ref=e1]'];
+  const waits = ["- text: Degree", '- button "Degree Select One Required" [ref=e1]'];
+  assert.equal(holdsIn("Bachelor", "", drawn, { before: waits }), true);
+  const nameless = ['- button "Select One Required" [ref=e1]'];
+  assert.equal(
+    holdsIn("Bachelor", "", ['- button "Bachelor Required" [ref=e1]'], { before: nameless }),
+    true,
+  );
+});
+
+void test("what a list says inside an offered choice, or as a hint, is no pick", () => {
+  const child = [
+    '- combobox "City" [ref=e1]',
+    '- option "Dublin" [ref=e2]:',
+    "  - generic: Dublin",
+    '- option "Item [selected]" [ref=e3]',
+  ];
+  const closed = ['- combobox "City" [ref=e1]'];
+  assert.equal(holdsIn("Dublin", "", child, { before: closed }), false);
+  assert.equal(holdsIn("Item [selected]", "", child, { before: closed }), false);
+  const hint = ['- combobox "City" [ref=e1]: e.g. Dublin'];
+  assert.equal(holdsIn("Dublin", "", hint), false);
+  assert.equal(
+    holdsIn("Dublin", "", ['- combobox "City" [ref=e1]: Dublin'], { before: hint }),
+    true,
+  );
+});
+
+const shift = '- combobox "Shift" [ref=e1]';
+const CHIP = "- generic: 10am to 6pm";
+
+void test("a choice the page draws beside its list counts when the answer brought it", () => {
+  const before = [shift];
+  const chip = [CHIP, '- button "Remove 10am to 6pm" [ref=e2]'];
+  const holdsShift = (last: readonly string[], reads?: Reads) =>
+    holdsIn("10am to 6pm", "", last, reads);
+  assert.equal(holdsShift([...chip, shift], { before }), true);
+  assert.equal(holdsShift([shift, ...chip], { before }), true);
+  assert.equal(holdsShift([shift, '- button "10am to 6pm" [ref=e2]'], { before }), true);
+  assert.equal(holdsShift([...chip, shift]), false);
+  assert.equal(holdsShift([shift, CHIP, CHIP], { before: [shift, CHIP] }), true);
+  assert.equal(holdsShift([shift, '- option "10am to 6pm" [ref=e3]'], { before }), false);
+  assert.equal(holdsShift(before, { before, once: [shift, ...chip] }), false);
+  const salary = '- textbox "Salary" [ref=e1]';
+  assert.equal(holdsIn("4000", "", [salary, "- generic: '40.00'"], { before: [salary] }), false);
+});
+
+const country = (on: string, ...beside: readonly string[]) => [
+  '- combobox "Country" [ref=e1]:',
+  `  - option "Select one"${on === "" ? " [selected]" : ""}`,
+  `  - option "Ireland"${on}`,
+  ...beside,
+  '- textbox "Name" [ref=e3]',
+];
+
+void test("a choice named beside a list that stood on it goes with the list's own", () => {
+  const recent = '- button "Ireland" [ref=e2]';
+  const once = country(" [selected]", recent);
+  const reads = { before: country(""), once };
+  assert.equal(holdsIn("Ireland", "", country("", recent), reads), false);
+  assert.equal(holdsIn("Ireland", "", once, reads), true);
+});
+
+const site = (on: string) => [
+  "- text: Work in Dublin? (required)",
+  `- button "Work in Dublin? ${on} Required" [ref=e1]`,
+];
+const city = (on: string) => [
+  "- text: City *",
+  `- button "City (e.g. Dublin) ${on} Required" [ref=e1]`,
+];
+
+void test("a list button's question and hint are no part of its answer", () => {
+  for (const list of [site, city]) {
+    const reads = { before: list("Select One") };
+    assert.equal(holdsIn("Dublin", "", list("Select One"), reads), false);
+    assert.equal(holdsIn("Dublin", "", list("Dublin"), reads), true);
+  }
+});
+
+void test("a list that was emptied does not take the choice drawn for the next one", () => {
+  const second = '- combobox "Night shift" [ref=e2]';
+  const reads = { before: [shift, second], once: [CHIP, shift, second] };
+  assert.equal(holdsIn("10am to 6pm", "", [shift, CHIP, second], reads), false);
+  assert.equal(holdsIn("10am to 6pm", "", [CHIP, shift, CHIP, second], reads), true);
+});
+
 void test("a step that asks the same words in another kind of field is a new step", () => {
   const typed = read('- textbox "Location" [ref=e1]');
   const listed = read('- combobox "Location" [ref=e2]');
@@ -258,4 +405,36 @@ void test("a page that requires only what it marks leaves the rest to choice", (
 void test("a question about nationality in Japanese gets no country", () => {
   assert.equal(writtenFor("国籍"), "Irish");
   assert.equal(writtenFor("国"), "Ireland");
+});
+
+void test("a field that went leaves its answer to no other one of its name", () => {
+  const [work, home] = ['- textbox "Email" [ref=e1]', '- textbox "Email" [ref=e2]'];
+  const rows = placesIn(tree(work, home).join("\n"));
+  const refsIn = (...lines: readonly string[]) =>
+    foundAgain(rows, tree(...lines).join("\n")).map((place) => place?.one.controls[0].ref);
+  assert.deepEqual(refsIn(work, home), ["e1", "e2"]);
+  assert.deepEqual(refsIn(home), [undefined, "e2"]);
+  assert.deepEqual(refsIn('- textbox "Email" [ref=e8]', '- textbox "Email" [ref=e9]'), [
+    "e8",
+    "e9",
+  ]);
+  // The second was not answered yet, and is no first one drawn anew.
+  assert.deepEqual(foundAgain(rows.slice(0, 1), tree(home).join("\n")), [undefined]);
+  // One drawn above them moves both, and is a question of its own.
+  const [next] = foundAgain(rows, tree('- textbox "Email" [ref=e7]', work, home).join("\n"));
+  assert.equal(next?.key, "Email textbox 1");
+  assert.equal(next.one.controls[0].ref, "e1");
+});
+
+void test("a CV that went counts only where the page names it or a dialog covers the form", () => {
+  const name = '- textbox "First name" [ref=e1]';
+  const before = tree(name, "- text: Resume/CV", '- button "Attach" [ref=e2]').join("\n");
+  const [control] = cvControlsIn(before);
+  assert.ok(control !== undefined);
+  const keeps = (...lines: readonly string[]) =>
+    readKeepsCv(tree(...lines).join("\n"), { tree: before, given: { control, nth: 0 } });
+  assert.equal(keeps(name, "- text: Resume/CV", "- text: cv.pdf"), true);
+  assert.equal(keeps('- dialog "Read from your CV" [ref=e5]'), true);
+  assert.equal(keeps(name, "- text: We cannot read it", '- button "Try again" [ref=e3]'), false);
+  assert.equal(keeps(name, "- text: Resume/CV", '- button "Attach" [ref=e2]'), undefined);
 });

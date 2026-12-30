@@ -7,11 +7,12 @@ import { elementLinesOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { takenOf, writtenFor } from "./any-answers.ts";
 import { attachAnyCv } from "./any-cv.ts";
+import { asksItself, holdsAny, isChoice } from "./any-holds.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
 import { NEXT_ABROAD } from "./any-words.ts";
-import { actOf, type FieldScore, type FillScope, treeOf } from "./fill.ts";
+import { actOf, hasActed, type FieldScore, type FillScope, treeOf } from "./fill.ts";
 import type { Person, PersonPress } from "./person.ts";
-import { shownBy } from "./questions.ts";
+import { shownBy, valueOf } from "./questions.ts";
 
 /** The button to a next step the guard gave to the person, with its answer. */
 interface Stopped {
@@ -41,17 +42,51 @@ const MOST_QUESTIONS = 200;
 // A number most sliders can show.
 const SLID = "20";
 
+/** What asks `one`, less the choice that a button which asks for itself has in its name. */
+const askedBy = (one: AnyQuestion) =>
+  `${asksItself(one) ? "" : one.label} ${one.controls[0].seen.role}`;
+
 /** The questions of `tree` by a key that a later read of the same step gives again. */
 function keyed(tree: string): ReadonlyMap<string, AnyQuestion> {
   const seen = new Map<string, number>();
   return new Map(
     anyQuestionsIn(tree).map((one) => {
-      const label = `${one.label} ${one.controls[0].seen.role}`;
+      const label = askedBy(one);
       const before = seen.get(label) ?? 0;
       seen.set(label, before + 1);
       return [`${label} ${before}`, one];
     }),
   );
+}
+
+const refOf = (one: AnyQuestion) => one.controls[0].ref;
+
+/** A question in one read of its step: its key there, and the refs of all that the read showed. */
+export interface Place {
+  readonly key: string;
+  readonly one: AnyQuestion;
+  readonly refs: ReadonlySet<string>;
+}
+
+/** The questions of `tree`, each at its place. */
+export function placesIn(tree: string): readonly Place[] {
+  const found = [...keyed(tree)];
+  const refs = new Set(found.map(([, one]) => refOf(one)));
+  return found.map(([key, one]) => ({ key, one, refs }));
+}
+
+/**
+ * Each of `places` as a later read shows it: the same field, or else one drawn anew at its key. One
+ * that the read before showed too is another field, which moved up as the first one went.
+ */
+export function foundAgain(places: readonly Place[], tree: string): readonly (Place | undefined)[] {
+  const now = placesIn(tree);
+  const byRef = new Map(now.map((place) => [refOf(place.one), place]));
+  return places.map(({ key, one, refs }) => {
+    const same = byRef.get(refOf(one));
+    if (same !== undefined && askedBy(same.one) === askedBy(one)) return same;
+    return now.find((place) => place.key === key && !refs.has(refOf(place.one)));
+  });
 }
 
 /** What a date's field takes: a date field of the browser takes the first alone. */
@@ -113,57 +148,109 @@ async function answered(scope: FillScope, question: AnyQuestion): Promise<Done> 
   const [{ ref, seen }] = controls;
   if (seen.role === "slider") return slid(scope, ref);
   if (["combobox", "listbox", "button"].includes(seen.role)) return chosen(scope, question);
-  if (!["radio", "checkbox", "switch"].includes(seen.role)) return typed(scope, question);
+  if (!isChoice(seen)) return typed(scope, question);
   const asked = takenOf(controls.map((one) => one.seen.name)) ?? seen.name;
   const choice = controls.find((one) => one.seen.name.trim() === asked) ?? controls[0];
   const act: Act = { kind: "check", ref: choice.ref, checked: true };
   return { asked, answer: await actOf(scope, act) };
 }
 
-const digits = (words: string) => words.replaceAll(/\D/g, "");
+/** A question of the step that was answered, and what it then showed. */
+interface Row {
+  /** Where the last read that showed it had it. */
+  readonly place: Place;
+  /** The question before it was answered. */
+  readonly was: AnyQuestion;
+  /** The question just after it was answered. */
+  readonly once: AnyQuestion;
+  readonly done: Done;
+  /** Whether the button that sends was still off, so it waits for something else than this box. */
+  readonly waits: boolean;
+  readonly score: FieldScore;
+}
 
-/** Whether `question` shows the answer it was given, with what a page adds to a phone number. */
-export function holdsAny(question: AnyQuestion, asked: string, shows: string): boolean {
-  if (asked === "") return question.shows.includes("[checked]");
-  // A calendar writes the day it was asked for with marks of its own.
-  if (/^\d{4}-\d\d-\d\d$/.test(asked) && digits(shows) === digits(asked)) return true;
-  if (/^0\d{8,}$/.test(asked)) return digits(shows).endsWith(asked.slice(1));
-  // A page can part the thousands of an amount, but a number field holds 4.000 as four.
-  const number = /^\d+$/.test(asked);
-  const parts = number && question.controls[0].seen.role !== "spinbutton";
-  const plain = parts ? shows.replaceAll(/(?<=\d)[,.](?=\d{3}(?!\d))/g, "") : shows;
-  // 14,000 is not 4000, and neither is 4000.50.
-  const holds = (words: string) =>
-    number
-      ? new RegExp(`(?<!\\d|\\d[.,])${asked}(?!\\d|[.,]0*[1-9])`).test(words)
-      : words.includes(asked);
-  return holds(plain) || holds(question.shows);
+/** `question` with each part-ticked box that is ticked too, as a group's page can draw its one pick. */
+async function settled(scope: FillScope, question: AnyQuestion): Promise<AnyQuestion> {
+  const { shown } = question;
+  const ticked = [...shown.ticked];
+  for (const { ref, seen } of shown.mixed)
+    if ((await valueOf(scope.reader, ref)) === true) ticked.push(seen.name.trim());
+  return { ...question, shown: { ...shown, ticked } };
+}
+
+type Given = Pick<Row, "place" | "was" | "once" | "done">;
+
+/** What `question` shows of the answer it was given. */
+async function rowOf(
+  scope: FillScope,
+  { place, was, once, done }: Given,
+  { question, waits }: { readonly question: AnyQuestion | undefined; readonly waits: boolean },
+): Promise<Row> {
+  const { asked, answer } = done;
+  const shows = question === undefined ? "" : await shownBy(scope.reader, question);
+  const filled =
+    hasActed(answer) &&
+    question !== undefined &&
+    !waits &&
+    holdsAny(await settled(scope, question), asked, shows, { was, once });
+  const [label, role] = [was.label, was.controls[0].seen.role];
+  return { place, was, once, done, waits, score: { label, role, asked, shows, filled, answer } };
 }
 
 /** Fills one step of the form, and gives what each of its questions shows at the end. */
-async function fillStep(scope: AnyScope): Promise<FieldScore[]> {
-  const done = new Map<string, Done>();
-  let next: readonly [string, AnyQuestion] | undefined;
+async function fillStep(scope: AnyScope): Promise<Row[]> {
+  let given: readonly Given[] = [];
   const { unmarked, theirs } = scope.person;
   const asks = (one: AnyQuestion) =>
     (one.required || one.held || unmarked) && !theirs.includes(one.label);
-  const find = async () =>
-    [...keyed(await treeOf(scope.reader))].find(([key, one]) => asks(one) && !done.has(key));
-  while (done.size < MOST_QUESTIONS && (next = await find()) !== undefined)
-    done.set(next[0], await answered(scope, next[1]));
-  const last = keyed(await treeOf(scope.reader));
-  const scores: FieldScore[] = [];
-  for (const [key, { asked, answer }] of done) {
-    const question = last.get(key);
-    const shows = question === undefined ? "" : await shownBy(scope.reader, question);
-    const acted = typeof answer !== "string" && "acted" in answer;
-    // The button is still off, so it waited for something else than this box.
-    const waits = question?.held === true && !question.required;
-    const filled = acted && question !== undefined && !waits && holdsAny(question, asked, shows);
-    const [label, role] = [question?.label ?? key, question?.controls[0].seen.role ?? ""];
-    scores.push({ label, role, asked, shows, filled, answer });
+  let tree = await treeOf(scope.reader);
+  let found: readonly (Place | undefined)[] = [];
+  const find = () => {
+    const answeredRefs = new Set(found.map((place) => place && refOf(place.one)));
+    return placesIn(tree).find(({ one }) => asks(one) && !answeredRefs.has(refOf(one)));
+  };
+  for (let next = find(); next !== undefined && given.length < MOST_QUESTIONS; next = find()) {
+    const was = next.one;
+    const done = await answered(scope, was);
+    tree = await treeOf(scope.reader);
+    found = foundAgain([...given.map(({ place }) => place), next], tree);
+    const once = found.at(-1)?.one ?? was;
+    given = [...given, { place: next, was, once, done }].map((one, at) => ({
+      ...one,
+      place: found[at] ?? one.place,
+    }));
   }
-  return scores;
+  const rows: Row[] = [];
+  for (const [at, one] of given.entries()) {
+    const question = found[at]?.one;
+    const waits = question?.held === true && !question.required;
+    rows.push(await rowOf(scope, one, { question, waits }));
+  }
+  return rows;
+}
+
+/**
+ * Reads the step again once the CV is on it. A page can empty a field as it takes the file, and can
+ * turn on the button a box waited for. Fields a dialog covers by then keep what they showed before,
+ * and one that went from among the others holds nothing.
+ */
+async function afterCv(scope: FillScope, rows: readonly Row[]): Promise<Row[]> {
+  const tree = await treeOf(scope.reader);
+  const now = foundAgain(
+    rows.map(({ place }) => place),
+    tree,
+  );
+  // A dialog can ask for an email too, so one that is found by its key alone is no sign of the form.
+  const refs = new Set(placesIn(tree).map(({ one }) => refOf(one)));
+  const covered = !rows.some(({ place }) => refs.has(refOf(place.one)));
+  if (covered && now.includes(undefined)) return [...rows];
+  const again: Row[] = [];
+  for (const [at, row] of rows.entries()) {
+    const question = now[at]?.one;
+    const waits = row.waits && question?.held === true;
+    again.push(await rowOf(scope, row, { question, waits }));
+  }
+  return again;
 }
 
 const buttonsIn = (tree: string, named: RegExp) =>
@@ -180,7 +267,7 @@ async function addEach(scope: FillScope): Promise<FieldScore[]> {
   for (let at = buttonsIn(await treeOf(scope.reader), ADD).length - 1; at >= 0; at -= 1) {
     const { ref = "", name = "" } = buttonsIn(await treeOf(scope.reader), ADD)[at] ?? {};
     const answer = await actOf(scope, { kind: "click", ref });
-    if (!("acted" in answer))
+    if (!hasActed(answer))
       refused.push({ label: name, role: "button", asked: "", shows: "", filled: false, answer });
   }
   return refused;
@@ -215,18 +302,6 @@ async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
     : { label: next.name, answer };
 }
 
-/** Counts a box that waited for the CV, when the CV turned on the button that sends. */
-async function withCv(scope: FillScope, scores: readonly FieldScore[]): Promise<FieldScore[]> {
-  if (!scores.some(waitsForCv)) return [...scores];
-  const now = anyQuestionsIn(await treeOf(scope.reader));
-  const isOn = ({ label }: FieldScore) =>
-    now.some((one) => one.label === label && !one.held && one.shows.includes("[checked]"));
-  return scores.map((one) => (waitsForCv(one) && isOn(one) ? { ...one, filled: true } : one));
-}
-
-const waitsForCv = ({ role, filled, answer }: FieldScore) =>
-  role === "checkbox" && !filled && typeof answer !== "string" && "acted" in answer;
-
 /** Fills the form step by step, until it has no next one or the next one is the person's. */
 export async function fillAny(scope: AnyScope): Promise<AnyFill> {
   const scores: FieldScore[] = [];
@@ -235,11 +310,14 @@ export async function fillAny(scope: AnyScope): Promise<AnyFill> {
   let attached = false;
   for (let step = 0; step < MOST_STEPS; step += 1) {
     if (adds) scores.push(...(await addEach(scope)));
-    const filled = await fillStep(scope);
+    const rows = await fillStep(scope);
     // The CV comes last: a page can answer it with a dialog over the rest of the form.
-    const cv: FieldScore | undefined = attached ? undefined : await attachAnyCv(scope);
+    const cv: Awaited<ReturnType<typeof attachAnyCv>> = attached
+      ? undefined
+      : await attachAnyCv(scope);
     attached ||= cv !== undefined;
-    scores.push(...(cv === undefined ? filled : [...(await withCv(scope, filled)), cv]));
+    const last = cv === undefined ? rows : await afterCv(scope, rows);
+    scores.push(...last.map(({ score }) => score), ...(cv === undefined ? [] : [await cv()]));
     const went = await goOn(scope);
     if (went === "went") continue;
     const persons = left.shift();

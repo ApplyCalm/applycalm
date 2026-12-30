@@ -7,7 +7,16 @@ import { withElement } from "@applycalm/browser-engine/links";
 import { partsOf } from "@applycalm/browser-engine/read-line";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor } from "./answers.ts";
-import { actOf, type FieldScore, type FillScope, showsCv, treeOf } from "./fill.ts";
+import {
+  actOf,
+  hasActed,
+  type FieldScore,
+  type FillScope,
+  namesCvAnew,
+  namesOfCv,
+  showsCv,
+  treeOf,
+} from "./fill.ts";
 
 export interface Question {
   readonly label: string;
@@ -15,6 +24,8 @@ export interface Question {
   readonly controls: readonly (ElementLine & { readonly ref: string })[];
   /** What a drop-down of the question offers besides the option it stands on. */
   readonly options: readonly string[];
+  /** Its lines that name cv.pdf, as those under a file field that took it. */
+  readonly names: readonly string[];
 }
 
 const ROLES = new Set(["textbox", "combobox", "radio", "checkbox", "button"]);
@@ -32,6 +43,7 @@ export function questionFrom(
   const words = lines.slice(start, mark).map((line) => partsOf(line)?.tail.replace(/^: ?/, ""));
   const inside = found.filter(({ index }) => index > mark && index < end);
   return {
+    names: namesOfCv(lines.slice(start, end)),
     label: words.filter(Boolean).join(" "),
     controls: inside.flatMap((one) =>
       one.ref !== undefined && ROLES.has(one.seen.role) ? [{ ...one, ref: one.ref }] : [],
@@ -42,6 +54,25 @@ export function questionFrom(
   };
 }
 
+/** What the element at `ref` holds: its text, its list's choice, or whether it is ticked. */
+export async function valueOf(reader: PageReader, ref: string): Promise<string | true> {
+  const one = await reader.inRead((tab) =>
+    withElement(tab, ref, (element) =>
+      element.evaluate((node) => {
+        if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.textContent ?? "";
+        if (node instanceof HTMLTextAreaElement) return node.value;
+        if (!(node instanceof HTMLInputElement))
+          return node instanceof Element && node.getAttribute("aria-pressed") === "true"
+            ? true
+            : "";
+        return node.type === "radio" || node.type === "checkbox" ? node.checked : node.value;
+      }),
+    ),
+  );
+  const shows = one === undefined || one.gone ? "" : one.value;
+  return typeof shows === "string" ? shows.trim() : shows || "";
+}
+
 /** What the fields of `question` show a person: a text, a list's choice or the choices ticked. */
 export async function shownBy(
   reader: PageReader,
@@ -49,22 +80,8 @@ export async function shownBy(
 ): Promise<string> {
   const shown: string[] = [];
   for (const { ref, seen } of controls) {
-    const one = await reader.inRead((tab) =>
-      withElement(tab, ref, (element) =>
-        element.evaluate((node) => {
-          if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.textContent ?? "";
-          if (node instanceof HTMLTextAreaElement) return node.value;
-          if (!(node instanceof HTMLInputElement))
-            return node instanceof Element && node.getAttribute("aria-pressed") === "true"
-              ? true
-              : "";
-          return node.type === "radio" || node.type === "checkbox" ? node.checked : node.value;
-        }),
-      ),
-    );
-    const shows = one === undefined || one.gone ? "" : one.value;
-    if (shows === true) shown.push(seen.name);
-    if (typeof shows === "string" && shows.trim() !== "") shown.push(shows.trim());
+    const value = await valueOf(reader, ref);
+    if (value !== "") shown.push(value === true ? seen.name : value);
   }
   return shown.join(", ");
 }
@@ -83,6 +100,8 @@ export interface FormWays {
 }
 
 interface Done {
+  /** What named the CV in the question before its answer. */
+  readonly names: readonly string[];
   readonly label: string;
   readonly role: string;
   readonly asked: string;
@@ -102,39 +121,54 @@ async function answered(
   { stepFor }: FormWays,
 ): Promise<Done> {
   const step = stepFor(question);
-  const about = { label: question.label, role: question.controls[0]?.seen.role ?? "" };
+  const { label, names } = question;
+  const about = { names, label, role: question.controls[0]?.seen.role ?? "" };
   if (step === undefined) return { ...about, asked: "", answer: "no_option_known" };
+  const before = namesOfCv((await treeOf(scope.reader)).split("\n"));
   const answer: ActResult = await actOf(scope, step.act);
   // Lever reads the CV and writes what it found into the fields nobody has touched yet.
-  if (step.act.kind === "upload") await showsCv(scope.reader);
+  if (step.act.kind === "upload") await showsCv(scope.reader, before);
   const instead = offeredInstead(step, answer);
   return instead === undefined
     ? { ...about, asked: step.asked, answer }
     : { ...about, asked: instead.asked, answer: await actOf(scope, instead.act) };
 }
 
+/** What the question shows of the file it was given: its own field has it, or it names it since. */
+async function fileIn(scope: FillScope, question: Question, { names }: Done): Promise<string> {
+  const has =
+    (await shownBy(scope.reader, question)).includes("cv.pdf") ||
+    namesCvAnew(question.names, names);
+  return has ? "cv.pdf" : "";
+}
+
 /** Answers each required question once, reading the page afresh before each, as the agent does. */
 export async function fillEach(scope: FillScope, ways: FormWays): Promise<FieldScore[]> {
   const { questionsIn } = ways;
   const done: Done[] = [];
-  for (const [at, { label }] of questionsIn(await treeOf(scope.reader)).entries()) {
+  const asked = questionsIn(await treeOf(scope.reader));
+  // A page that is still loading, or a new kind of form, asks nothing this can read.
+  if (asked.length === 0) throw new Error("The form shows no question to fill");
+  for (const [at, { label }] of asked.entries()) {
     const question = questionsIn(await treeOf(scope.reader))[at];
     if (question?.label !== label) throw new Error(`The question ${label} moved on the form`);
     done.push(await answered(scope, question, ways));
   }
-  const tree = await treeOf(scope.reader);
   const scores: FieldScore[] = [];
-  const last = questionsIn(tree);
+  const last = questionsIn(await treeOf(scope.reader));
   for (const [at, one] of done.entries()) {
     const question = last[at];
     if (question?.label !== one.label || last.length !== done.length)
       throw new Error(`The form changed its questions after ${one.label} was answered`);
-    const file = tree.includes("cv.pdf") ? "cv.pdf" : "";
-    const shows = one.asked === "cv.pdf" ? file : await shownBy(scope.reader, question);
+    const shows =
+      one.asked === "cv.pdf"
+        ? await fileIn(scope, question, one)
+        : await shownBy(scope.reader, question);
     // A file the form shows already is no answer to a question whose own act was refused.
-    const acted = typeof one.answer !== "string" && "acted" in one.answer;
-    const filled = acted && one.asked !== "" && holds(one.label, one.asked.trim(), shows);
-    scores.push({ ...one, shows, filled });
+    const filled =
+      hasActed(one.answer) && one.asked !== "" && holds(one.label, one.asked.trim(), shows);
+    const { names: _names, ...told } = one;
+    scores.push({ ...told, shows, filled });
   }
   return scores;
 }
