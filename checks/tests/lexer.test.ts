@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blankComments, tokenize } from "../lexer.ts";
+import { blankComments, blankStrings, tokenize } from "../lexer.ts";
 
 const texts = (source: string) => tokenize(source).map(({ text }) => text);
 
@@ -61,4 +61,44 @@ void test("comments become blanks, and a comment's marks inside a string stay", 
     blankComments("`a ${b /* } `c` */ + `${d // e }\n}`} // f` // g"),
     "`a ${b             + `${d       \n}`} // f`     ",
   );
+});
+
+void test("a quote with no partner on its line opens no string, so the next line is read", () => {
+  const code = `<p>Don't</p>;\ntest.skip("x");`;
+  assert.equal(blankStrings(code), `<p>Don't</p>;\ntest.skip(" ");`);
+  assert.equal(blankStrings('a("b\\\nc");\nd();'), 'a("  \n ");\nd();');
+});
+
+void test("a slash after a tag, or after a name that is no keyword, starts no pattern", () => {
+  for (const code of [
+    "<div><Picker<Provider> />{t(key)}</div>",
+    "<span>{a}</span> / <span>{t(key)}</span>",
+    "<p>{a}</p><p>{t(key)}</p>",
+    "a.in / t(key) + a.of / b",
+  ])
+    assert.equal(blankStrings(code), code);
+  assert.equal(blankStrings("const f = () => /t(k)/u;"), "const f = () =>        ;");
+});
+
+void test("the address of a page in a tag's text starts no comment", () => {
+  const code = '<a>https://example.com</a> <b className="ml-2" />';
+  assert.equal(blankComments(`${code} // Why.`), `${code}        `);
+});
+
+void test("a tag's attribute runs to its next quote, over lines and past a backslash", () => {
+  assert.equal(blankStrings(`<a title="C:\\" b={t("x")} />`), `<a title="   " b={t(" ")} />`);
+  assert.equal(
+    blankStrings(`<a title='one\ntwo "' />;\nb("c");`),
+    `<a title='   \n     ' />;\nb(" ");`,
+  );
+  assert.equal(blankStrings('const a = "b\\"c";'), 'const a = "    ";');
+});
+
+void test("a colon before two slashes starts no address when a space follows them", () => {
+  assert.equal(blankComments("default:// note /*\na();"), `default:${" ".repeat(10)}\na();`);
+});
+
+void test("an attribute that holds only = makes no arrow of the > after it", () => {
+  const code = '<Tag op="=">/{t(key)}/</Tag>';
+  assert.equal(blankStrings(code), '<Tag op=" ">/{t(key)}/</Tag>');
 });

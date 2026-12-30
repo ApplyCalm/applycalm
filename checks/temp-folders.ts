@@ -7,7 +7,7 @@ const removes = /\brm(?:Sync)?\s*\(/;
 /** A test file that makes a folder in the computer's temp folder removes one too (Next 1047). */
 export function findTempFolderFaults(files: readonly TextFile[]): Finding[] {
   return files.flatMap(({ path, text }) => {
-    const code = withoutComments(text);
+    const code = withoutComments(path, text);
     const made = makes.exec(code);
     if (made === null || removes.test(code)) return [];
     return [

@@ -75,6 +75,18 @@ void test("a statement after an escaped backtick in a sql template is still read
   ]);
 });
 
+void test("a statement in a comment of several lines runs nothing, and one after it does", () => {
+  const note = "  /*\n  sql`DROP TABLE notes`\n  and more\n  */\n";
+  const after = (code: string) =>
+    messagesOf(
+      `${migration()}\nexport const late = Effect.gen(function* () {\n${note}${code}\n});`,
+    );
+  assert.deepEqual(after("  yield* sql`SELECT 1`;"), []);
+  assert.deepEqual(after("  yield* sql`DROP TABLE legacy`;"), [
+    `${PATH}: It runs DROP: "DROP TABLE legacy".`,
+  ]);
+});
+
 void test("a sql template inside another's ${…} is read too, past an escaped backtick", () => {
   const nested = `  yield* sql\`SELECT 1 -- \\\`note\\\`\n    WHERE 1 = \${(yield* sql\`DROP TABLE legacy\`).length}\`;`;
   const text = `${migration()}\nexport const late = Effect.gen(function* () {\n${nested}\n});`;
@@ -159,4 +171,25 @@ void test("a sql template the reader cannot see the end of is reported", () => {
   assert.deepEqual(messagesOf(text), [
     `${PATH}: A sql template of it runs to the end of the file, so what it runs cannot be read.`,
   ]);
+});
+
+void test("a sql template in a comment of the code runs nothing", () => {
+  const notes = "// As sql`DROP TABLE notes` would.\n/* sql`ALTER TABLE a RENAME TO b` */";
+  assert.deepEqual(messagesOf(`${notes}\n${migration("SELECT 1")}`), []);
+  assert.equal(messagesOf(`${notes}\n${migration("DROP TABLE notes")}`).length, 1);
+});
+
+void test("a pattern in the code hides no statement after it", () => {
+  const read = `if (enabled) /[/*]/.exec(name);\n${migration("DROP TABLE notes")}`;
+  assert.equal(messagesOf(read).length, 1);
+});
+
+void test("a comment that ends before the sql on its line hides no statement", () => {
+  for (const line of [
+    "/* old */ yield* sql`DROP TABLE notes`;",
+    "/* An old\n * table. */ yield* sql`DROP TABLE notes`;",
+    "/* An old table.\n */ yield* sql`DROP TABLE notes`;",
+    "const steps = {\n  *up() { yield* sql`DROP TABLE notes`; } };",
+  ])
+    assert.equal(messagesOf(line).length, 1, line);
 });

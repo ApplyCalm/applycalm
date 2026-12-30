@@ -20,7 +20,8 @@ const sideProperties = [
   /(?:text-align|float|clear)\s*:\s*(?:left|right)\b/,
 ];
 // Four values give top, right, bottom and left, so a different right and left names a side.
-const fourValues = /(?:^|[\s;{])(?:margin|padding|inset)\s*:\s*(\S+)\s+(\S+)\s+(\S+)\s+([^\s;]+)/;
+const fourValues =
+  /(?:^|[\s;{])(?:margin|padding|inset)\s*:\s*([^\s;{}]+)\s+([^\s;{}]+)\s+([^\s;{}]+)\s+([^\s;{}!]+)/g;
 const stringLiteral = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g;
 const sideStyleName =
   /\b(?:(?:margin|padding|border|scrollMargin|scrollPadding|inset)(?:Left|Right)\w*|border(?:Top|Bottom)(?:Left|Right)Radius)\b/g;
@@ -35,8 +36,7 @@ interface Found {
 }
 
 function cssFaults(line: string): string[] {
-  const values = fourValues.exec(line);
-  const asymmetric = values !== null && values[2] !== values[4];
+  const asymmetric = [...line.matchAll(fourValues)].some((values) => values[2] !== values[4]);
   return asymmetric || sideProperties.some((pattern) => pattern.test(line)) ? [line.trim()] : [];
 }
 
@@ -59,7 +59,7 @@ function codeFaults(text: string): Found[] {
 }
 
 function faultsIn(path: string, text: string): Array<{ line: number; found: string }> {
-  const code = withoutToolDescriptions(path, withoutComments(text));
+  const code = withoutToolDescriptions(path, withoutComments(path, text));
   if (path.endsWith(".css")) {
     return code
       .split("\n")

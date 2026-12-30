@@ -122,11 +122,24 @@ function inner(reading: Reading): string {
   return "…";
 }
 
+/**
+ * Whether the code at `at` stands in a comment that a line starts with and that has not ended there,
+ * so it runs nothing. A line that starts with a star is one of a comment too.
+ */
+function inNote(text: string, at: number): boolean {
+  const before = text.slice(0, at);
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  if (/^\s*(?:\/\/|\*(?=\s)(?!.*\*\/))/.test(line)) return true;
+  const open = [...before.matchAll(/^[^\S\n]*\/\*/gm)].at(-1);
+  return open !== undefined && !before.includes("*/", open.index + open[0].length);
+}
+
 /** Each SQL statement of a migration's `sql` templates, as written, nested ones first. */
 function statements(text: string): Reading {
   const reading: Reading = { text, at: 0, statements: [], unended: false };
   const start = /\bsql\s*`/g;
   for (let found = start.exec(text); found !== null; found = start.exec(text)) {
+    if (inNote(text, found.index)) continue;
     reading.at = start.lastIndex;
     reading.statements.push(template(reading));
     start.lastIndex = reading.at;
@@ -136,7 +149,9 @@ function statements(text: string): Reading {
 
 /** Each statement as main's check read it: a `sql` template up to its next backtick. */
 const plainStatements = (text: string): string[] =>
-  [...text.matchAll(/\bsql\s*`([^`]*)`/g)].map((match) => match[1] ?? "");
+  [...text.matchAll(/\bsql\s*`([^`]*)`/g)].flatMap(({ 1: statement = "", index }) =>
+    inNote(text, index) ? [] : [statement],
+  );
 
 // A word in quotes or in a comment is data or a note, not what the statement runs.
 const QUOTED_OR_NOTE = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g;

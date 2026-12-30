@@ -93,3 +93,40 @@ void test("the same description anywhere else, or a label in the tool server, is
   assert.equal(findScreenTextFaults([elsewhere]).length, 1);
   assert.equal(findScreenTextFaults([label]).length, 1);
 });
+
+void test("words inside a template's ${…} are a fault, and names there are not", () => {
+  const written = 'title={`${open ? "Open" : "Close"}`}';
+  assert.deepEqual(messagesOf(`<Thing ${written} />`), [
+    `Line 1 writes words into an attribute a person reads: ${written}`,
+  ]);
+  assert.deepEqual(messagesOf('<Thing title={`${count} / ${t("menu.open")}`} />'), []);
+});
+
+void test("words in a template inside another are a fault in an attribute too", () => {
+  const written = 'title={`${open ? `Open ${amount}` : ""}`}';
+  assert.deepEqual(messagesOf(`<Thing ${written} id="a" />`), [
+    `Line 1 writes words into an attribute a person reads: ${written}`,
+  ]);
+  const deep = 'title={names.map((one) => ({ of: { it: "Open" } }))}';
+  assert.equal(messagesOf(`<Thing ${deep} />`).length, 1);
+  assert.deepEqual(messagesOf('<Thing title={`${open ? `${amount}` : ""}`} id="Open" />'), []);
+  // A tag in it has attributes of its own, and those a person reads are read by themselves.
+  const tag =
+    '<b className="flex" dir={rtl ? "rtl" : "ltr"} title="Open">{on === "yes" && t("a.b")}</b>';
+  assert.deepEqual(messagesOf(`<Thing label={${tag}} />`), [
+    'Line 1 writes words into an attribute a person reads: title="Open"',
+  ]);
+});
+
+void test("words in a template inside another are a fault in a property too", () => {
+  const written = 'title: `${open ? `Open ${name}` : ""}`';
+  assert.deepEqual(messagesOf(`const item = { ${written}, id: 1 };`), [
+    `Line 1 writes words a person reads into the code: ${written}`,
+  ]);
+  assert.deepEqual(messagesOf('const item = { title: `${t("a.b")} ${count}`, id: "Id" };'), []);
+});
+
+void test("words in an attribute over two lines, or before a backslash, are a fault", () => {
+  assert.equal(messagesOf('<Thing title="Open\n  the menu" />').length, 1);
+  assert.equal(messagesOf('<Thing title="Open\\" id="a" />').length, 1);
+});

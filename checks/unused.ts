@@ -2,7 +2,7 @@
 // dependency is named by the package that lists it.
 import { existsSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
-import { blankComments, tokenize, type Token } from "./lexer.ts";
+import { blankComments, matchingToken, partsOf, tokenize, type Token } from "./lexer.ts";
 import { matchesAny, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
@@ -63,6 +63,81 @@ function takenBy(tokens: readonly Token[]): Taken[] {
   });
 }
 
+const BRACKET = /^[([{]$/;
+const CLOSING = /^[)\]}]$/;
+
+/** The names the pattern that opens at `open` binds, as `a`, `c` and `d` in `{ a, b: c, ...d }`. */
+function boundIn(tokens: readonly Token[], open: number): string[] {
+  return partsOf(tokens, open).flatMap((part) => {
+    const keyEnd = part[0]?.text === "[" ? matchingToken(part, 0, "[", "]") + 1 : 1;
+    const isKeyed = tokens[open]?.text === "{" && part[keyEnd]?.text === ":";
+    const bound = part.slice(isKeyed ? keyEnd + 1 : 0).filter(({ text }) => text !== ".");
+    if (/^[[{]$/.test(bound[0]?.text ?? "")) return boundIn(bound, 0);
+    return bound[0]?.kind === "word" ? [bound[0].text] : [];
+  });
+}
+
+/** What can stand after a type's `>`, and after no comparison: `(`, `|`, `[]` or `=>`, say. */
+const AFTER_TYPES = /^(?:[(;,)\]}[|&{]|=>)$/;
+
+/** The mark after the one at `at`, with `=>` whole. */
+function markAfter(tokens: readonly Token[], at: number): string {
+  const { kind, text } = tokens[at + 1] ?? { kind: "punct", text: ";" };
+  return kind === "punct" ? text + (text === "=" ? (tokens[at + 2]?.text ?? "") : "") : "";
+}
+
+/** Whether the `<` at `at` opens an arrow function's own types, as in `= <T = A>(a: T) =>`. */
+const opensDefaults = (tokens: readonly Token[], at: number): boolean =>
+  /^(?:=|async)$/.test(tokens[at - 1]?.text ?? "");
+
+/**
+ * The end of the types that the `<` at `at` opens, as in `new Map<A, B>()` or `(a): Map<A, B> =>`,
+ * or `at` itself for a comparison.
+ */
+function typesEnd(tokens: readonly Token[], at: number): number {
+  let depth = 0;
+  for (let i = at; i < tokens.length; i += 1) {
+    const { kind, text } = tokens[i] ?? { kind: "punct", text: ";" };
+    if (kind !== "punct") continue;
+    const isArrow = tokens[i + 1]?.text === ">";
+    // In `a < 1, b = c > (d)` the `=` begins another value, and only a default holds one in a type.
+    if (text === ";" || (text === "=" && !isArrow && !opensDefaults(tokens, at))) break;
+    if (text === "<") depth += 1;
+    if (text === ">" && tokens[i - 1]?.text !== "=") depth -= 1;
+    if (depth === 0) return AFTER_TYPES.test(markAfter(tokens, i)) ? i : at;
+  }
+  return at;
+}
+
+/** Where the name at `at`, with its type and its value, ends: a comma, a semicolon or a bracket. */
+function declaratorEnd(tokens: readonly Token[], at: number): number {
+  let depth = 0;
+  // After a pattern `at` is the colon itself.
+  let isType = tokens[at]?.text === ":" || tokens[at + 1]?.text === ":";
+  for (let i = at; i < tokens.length; i += 1) {
+    const { kind, text } = tokens[i] ?? { kind: "punct", text: ";" };
+    if (kind !== "punct") continue;
+    if (depth === 0 && (text === "," || text === ";")) return i;
+    const opens = BRACKET.test(text) || (isType && text === "<");
+    const closes = CLOSING.test(text) || (isType && text === ">" && tokens[i - 1]?.text !== "=");
+    if (!isType && text === "<") i = typesEnd(tokens, i);
+    else if (depth === 0 && text === "=" && tokens[i + 1]?.text !== ">") isType = false;
+    depth += opens ? 1 : closes ? -1 : 0;
+    if (depth < 0) return i;
+  }
+  return tokens.length;
+}
+
+/** Every name the `const` or `let` before `at` declares, as `a` and `b` in `const a = 1, b = 2`. */
+function declaredAt(tokens: readonly Token[], at: number): string[] {
+  const { kind = "punct", text = "" } = tokens[at] ?? {};
+  const isPattern = kind === "punct" && /^[[{]$/.test(text);
+  const names = isPattern ? boundIn(tokens, at) : kind === "word" ? [text] : [];
+  const last = isPattern ? matchingToken(tokens, at, text, text === "[" ? "]" : "}") : at;
+  const end = declaratorEnd(tokens, isPattern ? last + 1 : last);
+  return tokens[end]?.text === "," ? [...names, ...declaredAt(tokens, end + 1)] : names;
+}
+
 /** The names `tokens` exports, apart from those of an `export *`, which its source answers for. */
 function exportsOf(tokens: readonly Token[]): string[] {
   return tokens.flatMap((token, at) => {
@@ -72,8 +147,10 @@ function exportsOf(tokens: readonly Token[]): string[] {
     if (tokens[next]?.text === "{") return namesIn(tokens, next, "outer").names;
     if (tokens[next]?.text === "default") return ["default"];
     while (BEFORE_NAME.has(tokens[next]?.text ?? "")) next += 1;
-    if (!DECLARED.has(tokens[next]?.text ?? "")) return [];
+    const declares = tokens[next]?.text ?? "";
+    if (!DECLARED.has(declares)) return [];
     next += 1;
+    if (declares === "const" || declares === "let") return declaredAt(tokens, next);
     if (tokens[next]?.text === "*") next += 1;
     return tokens[next]?.kind === "word" ? [tokens[next]?.text ?? ""] : [];
   });
@@ -87,7 +164,9 @@ export function entriesOf(manifests: readonly TextFile[]): Map<string, string> {
     if (typeof manifest !== "object" || manifest === null) continue;
     if (!("name" in manifest) || typeof manifest.name !== "string") continue;
     const exported = "exports" in manifest ? manifest.exports : undefined;
-    for (const [entry, file] of Object.entries(exported ?? {})) {
+    // One path in place of a list is the package's own entry.
+    const listed = typeof exported === "string" ? { ".": exported } : (exported ?? {});
+    for (const [entry, file] of Object.entries(listed)) {
       const name = posix.join(manifest.name, entry);
       if (typeof file === "string") entries.set(name, posix.join(posix.dirname(path), file));
     }
@@ -98,11 +177,13 @@ export function entriesOf(manifests: readonly TextFile[]): Map<string, string> {
 const isOwn = (path: string): boolean =>
   /^(?:apps|packages)\/[^/]+\/src\/.*(?<!\.d)\.tsx?$/.test(path);
 
+interface Read {
+  readonly path: string;
+  readonly tokens: readonly Token[];
+}
+
 /** Everything the files take from one another, as `<path>:<name>`. */
-function takenAnywhere(
-  read: readonly { readonly path: string; readonly tokens: readonly Token[] }[],
-  entries: ReadonlyMap<string, string>,
-): Set<string> {
+function takenAnywhere(read: readonly Read[], entries: ReadonlyMap<string, string>): Set<string> {
   const used = new Set<string>();
   for (const { path, tokens } of read) {
     for (const { from, names } of takenBy(tokens)) {
@@ -110,16 +191,24 @@ function takenAnywhere(
       const own = plain.startsWith(".") ? posix.join(posix.dirname(path), plain) : undefined;
       for (const name of names) used.add(`${own ?? entries.get(plain)}:${name}`);
     }
-    // The build starts a file by its path, as "src/pi/prompt.ts", and takes all of it.
-    // The address of an import says which names it takes, so it counts above alone.
-    for (const [at, { kind, text }] of tokens.entries()) {
-      const isImport = /^(?:from|import)$/.test(tokens[at - 1]?.text ?? "");
-      if (kind === "string" && !isImport && /[\w-]\.tsx?$/.test(text))
-        used.add(posix.basename(text));
-    }
   }
   return used;
 }
+
+/**
+ * The paths the files name in a string, as the build starts "src/pi/prompt.ts", without the dots
+ * and the `${…}` before them. The address of an import counts in `takenAnywhere` alone.
+ */
+const pathsNamed = (read: readonly Read[]): string[] =>
+  read.flatMap(({ tokens }) =>
+    tokens.flatMap(({ kind, text }, at) =>
+      kind === "string" &&
+      /[\w-]\.tsx?$/.test(text) &&
+      !/^(?:from|import)$/.test(tokens[at - 1]?.text ?? "")
+        ? [text.replace(/^.*\}/s, "").replace(/^[./]+/, "")]
+        : [],
+    ),
+  );
 
 /**
  * The words of `text` that can use a name, read as text, since a name can stand inside a template,
@@ -140,12 +229,13 @@ export function findUnusedExports(
 ): Finding[] {
   const read = files.map((file) => ({ ...file, tokens: tokenize(file.text) }));
   const used = takenAnywhere(read, entries);
+  const started = pathsNamed(read);
   return read.flatMap(({ path, text, tokens }) => {
     if (!isOwn(path) || used.has(`${path}:${ALL}`)) return [];
     const words = wordsOf(text);
     const uses = (name: string) => words.filter((word) => word === name).length;
     const spare = (name: string) =>
-      name === "default" ? !used.has(posix.basename(path)) : uses(name) < 2;
+      name === "default" ? !started.some((end) => `/${path}`.endsWith(`/${end}`)) : uses(name) < 2;
     return exportsOf(tokens)
       .filter((name) => !used.has(`${path}:${name}`) && spare(name))
       .map((name) => ({

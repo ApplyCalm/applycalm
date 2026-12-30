@@ -138,3 +138,69 @@ void test("a dependency no file names is refused, unless another one asks for it
     ['Nothing in the package names "planted".'],
   );
 });
+
+void test("a path names the file it ends with, and none of the same name elsewhere", () => {
+  const text = "export default () => {};";
+  const files = [
+    file("packages/core/src/pi/prompt.ts", text),
+    file("packages/ui/src/prompt.ts", text),
+  ];
+  const named = (path: string) =>
+    unused(...files, file("apps/desktop/scripts/build.ts", `const entry = ${path};`));
+  const spare = 'packages/ui/src/prompt.ts Nothing uses "default".';
+  for (const path of [
+    '"packages/core/src/pi/prompt.ts"',
+    '"../../../packages/core/src/pi/prompt.ts"',
+    '"src/pi/prompt.ts"',
+    "`${root}/src/pi/prompt.ts`",
+  ])
+    assert.deepEqual(named(path), [spare], path);
+  assert.deepEqual(named('"prompt.ts"'), []);
+});
+
+void test("a package whose exports are one path has that file for its entry", () => {
+  const text = JSON.stringify({ name: "@applycalm/ui", exports: "./src/index.ts" });
+  assert.deepEqual(
+    [...entriesOf([{ path: "packages/ui/package.json", text }])],
+    [["@applycalm/ui", "packages/ui/src/index.ts"]],
+  );
+});
+
+const namesOf = (line: string) =>
+  unused(file("packages/core/src/a.ts", line)).map((fault) => /"(.*)"/.exec(fault)?.[1]);
+
+void test("each name one declaration exports is read", () => {
+  assert.deepEqual(
+    namesOf("export const a = f(1, b2), b: Map<string, number> = new Map(), c = 2;"),
+    ["a", "b", "c"],
+  );
+  assert.deepEqual(namesOf("export const [a, , b = other] = f(), c = 1;"), ["a", "b", "c"]);
+  assert.deepEqual(namesOf("export const { a, b: c, ...d } = f();"), ["a", "c", "d"]);
+  assert.deepEqual(namesOf("export const f = <A, B = string>(a: A, b = 1) => a;\nconst z = 1;"), [
+    "f",
+  ]);
+});
+
+void test("a default, a key and a comparison add no name, and hide none after them", () => {
+  assert.deepEqual(namesOf("export const { port = config.fallback, a: { b = c } } = f();"), [
+    "port",
+    "b",
+  ]);
+  assert.deepEqual(namesOf("export const [a = f(1, spare)] = items;"), ["a"]);
+  assert.deepEqual(namesOf("export const { [KEY]: value } = f();"), ["value"]);
+  assert.deepEqual(namesOf("export const small = (n: number) => n < 10, b = 1;"), ["small", "b"]);
+  assert.deepEqual(namesOf("export const a = new Map<string, b2>(), c: Record<d, e> = {};"), [
+    "a",
+    "c",
+  ]);
+  assert.deepEqual(namesOf("export let a = 1, b;"), ["a", "b"]);
+  assert.deepEqual(namesOf("export const f = (c: A): Map<B, string> => c, g = 1;"), ["f", "g"]);
+});
+
+void test("a comma inside a type parts no names, wherever the type stands", () => {
+  assert.deepEqual(namesOf("export const { a }: Record<string, b2> = f(), c = 1;"), ["a", "c"]);
+  for (const type of ["Map<B, b2> | undefined", "Map<B, b2>[]", "Map<B, b2> & C"])
+    assert.deepEqual(namesOf(`export const f = (c: A): ${type} => c, g = 1;`), ["f", "g"], type);
+  assert.deepEqual(namesOf("export const a = {} satisfies Record<string, b2>, b = 1;"), ["a", "b"]);
+  assert.deepEqual(namesOf("export const a = n < 1, b = m > (n);"), ["a", "b"]);
+});

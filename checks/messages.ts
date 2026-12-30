@@ -1,4 +1,4 @@
-import { tokenize, type Token } from "./lexer.ts";
+import { blankStrings, tokenize, type Token } from "./lexer.ts";
 import { withoutComments, type Finding } from "./lib.ts";
 
 /** A file by its path in the repository, with its text. */
@@ -115,13 +115,19 @@ function compare(source: Catalog, other: Catalog): Finding[] {
   ];
 }
 
+/** Each call `pattern` finds in the code itself, and none that a string only writes. */
+function callsIn(path: string, text: string, pattern: RegExp) {
+  const code = withoutComments(path, text);
+  const bare = blankStrings(code);
+  return [...code.matchAll(pattern)].filter(({ index }) => bare[index] === "t");
+}
+
 /** Every key the code names whole, as `namespace:key`, and a fault for each key built at run time. */
 function usedKeys(sources: readonly TextFile[], findings: Finding[]): Set<string> {
   const used = new Set<string>();
   for (const file of sources) {
-    const code = withoutComments(file.text);
-    const quoted = [...code.matchAll(quotedCall)].map((call) => call[2] ?? "");
-    if ([...code.matchAll(anyCall)].length > quoted.length) {
+    const quoted = callsIn(file.path, file.text, quotedCall).map((call) => call[2] ?? "");
+    if (callsIn(file.path, file.text, anyCall).length > quoted.length) {
       findings.push(
         fault(
           file.path,
@@ -156,8 +162,8 @@ function countlessCalls(sources: readonly TextFile[], english: readonly Catalog[
     english.flatMap((one) => [...one.plurals].map((key) => `${one.namespace}:${key}`)),
   );
   return sources.flatMap(({ path, text }) => {
-    const code = withoutComments(text);
-    return [...code.matchAll(quotedCall)].flatMap((call) => {
+    const code = withoutComments(path, text);
+    return callsIn(path, text, quotedCall).flatMap((call) => {
       const key = call[2] ?? "";
       const name = key.includes(":") ? key : `${DEFAULT_NAMESPACE}:${key}`;
       // The match ends on the comma before the options, or on the bracket of a call with none.
@@ -268,7 +274,9 @@ export function findMessageFaults(
   const findings: Finding[] = [];
   const catalogs = messages.flatMap((file) => readCatalog(file, findings) ?? []);
   const present = new Set(messages.map((file) => file.path));
-  const apps = new Set(catalogs.map((catalog) => catalog.app));
+  // An app that calls `t` has messages, also before it has a file of them.
+  const calling = sources.map(({ path }) => sourcePath.exec(path)?.[1] ?? "");
+  const apps = new Set([...catalogs.map((catalog) => catalog.app), ...calling]);
   for (const app of apps) {
     const english = catalogs.filter((c) => c.app === app && c.language === SOURCE_LANGUAGE);
     findings.push(...missingFiles(app, english, present));

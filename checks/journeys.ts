@@ -2,7 +2,7 @@
 // Arabic. The screens come from the app's own source, and apps/desktop/tests/e2e/journeys.ts names
 // the test of each.
 import type { Journey } from "../apps/desktop/tests/e2e/journeys.ts";
-import { blankComments, matchingToken, tokenize, type Token } from "./lexer.ts";
+import { blankComments, matchingToken, partsOf, tokenize, type Token } from "./lexer.ts";
 import type { Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
@@ -94,20 +94,53 @@ function bodyEnd(tokens: readonly Token[], at: number): number {
 }
 
 interface Loop {
-  /** The first name it gives each turn, as `language` in `[language, file]`. */
+  /** A name it gives each turn, as `language` in `[language, file]`. */
   readonly name: string;
-  /** Every string of the list it runs over. */
+  /** What that name takes from the list it runs over, where the list writes it. */
   readonly strings: readonly string[];
   readonly from: number;
   readonly to: number;
 }
 
-/** The strings of the list written at `at`, or none when code after it could change the list. */
-function stringsOf(tokens: readonly Token[], at: number): string[] {
+/** The items of the list written at `at`, or none when code after it could change the list. */
+function itemsOf(tokens: readonly Token[], at: number): Token[][] {
   if (!isCode(tokens[at], "[")) return [];
   const end = matchingToken(tokens, at, "[", "]");
   if (![")", ";", "as", "satisfies"].some((after) => isCode(tokens[end + 1], after))) return [];
-  return tokens.slice(at, end).flatMap(({ kind, text }) => (kind === "string" ? [text] : []));
+  return partsOf(tokens, at);
+}
+
+/** The string an item is, if it is one. */
+const own = (item: readonly Token[] | undefined): string[] =>
+  item?.[0]?.kind === "string" ? [item[0].text] : [];
+
+/** The string the object `item` gives `key`. */
+const givenTo = (item: readonly Token[], key: string | undefined): string[] =>
+  own(
+    partsOf(item, 0)
+      .find(([first]) => first?.text === key)
+      ?.slice(2),
+  );
+
+/** The names a loop binds, each with the string it takes from an item. */
+function bindingsOf(binding: readonly Token[]) {
+  if (isCode(binding[0], "["))
+    return partsOf(binding, 0).map((part, at) => ({
+      name: part[0]?.text ?? "",
+      take: (item: readonly Token[]) => own(partsOf(item, 0)[at]),
+    }));
+  if (isCode(binding[0], "{"))
+    return partsOf(binding, 0).map((part) => ({
+      name: part[isCode(part[1], ":") ? 2 : 0]?.text ?? "",
+      take: (item: readonly Token[]) => givenTo(item, part[0]?.text),
+    }));
+  // One handed on whole gives its language first in a pair, as `appWith` of new-tab-steps.ts takes
+  // it, or by name.
+  const take = (item: readonly Token[]) => {
+    if (isCode(item[0], "[")) return own(partsOf(item, 0)[0]);
+    return isCode(item[0], "{") ? givenTo(item, "language") : own(item);
+  };
+  return [{ name: binding[0]?.text ?? "", take }];
 }
 
 function loopsIn(tokens: readonly Token[]): Loop[] {
@@ -115,15 +148,19 @@ function loopsIn(tokens: readonly Token[]): Loop[] {
     if (!isCode(token, "for") || !isCode(tokens[at + 1], "(")) return [];
     const end = endOf(tokens, at + 1);
     const of = tokens.findIndex((one, i) => i > at && i < end && isCode(one, "of"));
-    const name = tokens.slice(at + 3, of).find(({ kind }) => kind === "word")?.text;
-    if (of === -1 || name === undefined) return [];
+    if (of === -1) return [];
     const named = tokens.findIndex(
       (one, i) => isCode(one, "const") && tokens[i + 1]?.text === tokens[of + 1]?.text,
     );
     const isNamed = tokens[of + 1]?.kind === "word" && named !== -1 && of + 2 === end;
     const value = tokens.findIndex((one, i) => i > named && isCode(one, "="));
-    const strings = stringsOf(tokens, (isNamed ? value : of) + 1);
-    return [{ name, strings, from: end, to: bodyEnd(tokens, end + 1) }];
+    const items = itemsOf(tokens, (isNamed ? value : of) + 1);
+    return bindingsOf(tokens.slice(at + 3, of)).map(({ name, take }) => ({
+      name,
+      strings: items.flatMap(take),
+      from: end,
+      to: bodyEnd(tokens, end + 1),
+    }));
   });
 }
 
@@ -143,11 +180,17 @@ function testOf(tokens: readonly Token[], title: string): Test | undefined {
     kind === "word" && i > at && i < end && isCode(tokens[i + 1], "(") ? [{ text, i }] : [],
   );
   const starts = calls.filter(({ text }) => STARTS.has(text));
-  // The name before a colon is a property's own, as in `{ language: "en" }`.
-  const takes = (from: number, name: string) =>
-    tokens
-      .slice(from, endOf(tokens, from + 1))
-      .some((one, i) => isCode(one, name) && !isCode(tokens[from + i + 1], ":"));
+  // Each of STARTS takes the language in its second argument, where the name before a colon is a
+  // property's own, as in `{ language: "en" }`, and any other property than that one takes another.
+  const takes = (from: number, name: string) => {
+    const second = partsOf(tokens, from + 1)[1] ?? [];
+    return second.some(
+      (one, i) =>
+        isCode(one, name) &&
+        !isCode(second[i + 1], ":") &&
+        (!isCode(second[i - 1], ":") || second[i - 2]?.text === "language"),
+    );
+  };
   return {
     opensPreview:
       calls.some(({ text }) => text === "openScreen") ||

@@ -115,6 +115,19 @@ void test("an address a screen reads for itself needs a journey, and an unknown 
   ]);
 });
 
+const startWith = (settings: string) =>
+  loop('["en", "ar"] as const', `await startApp(folder, ${settings});`);
+
+void test("a language that another option of the app takes does not start the app in it", () => {
+  const other = '{ language: "en", codexModel: language, appearance: "light" }';
+  assert.match(
+    messages(SOURCES, testFile(startWith(other)), JOURNEYS)[1] ?? "",
+    /does not run in "ar"/,
+  );
+  for (const settings of ['{ language: language, appearance: "light" }', "{ ...base, language }"])
+    assert.deepEqual(messages(SOURCES, testFile(startWith(settings)), JOURNEYS), [], settings);
+});
+
 void test("a title no test has, and a test of a preview page, are refused", () => {
   const journeys = { ...JOURNEYS, cv: { file: "a.e2e.ts", title: "gone" } };
   assert.deepEqual(messages(SOURCES, BOTH, journeys), [
@@ -162,4 +175,50 @@ void test("a loop inside the test, one of pairs, and one over other loops count"
   assert.deepEqual(plain(within), []);
   const pairs = `for (const [language, file] of [["en", "a"], ["ar", "b"]] as const)\n  for (const open of [true, false])\n    void test("it works", async () => { ${start} });`;
   assert.deepEqual(plain(pairs), []);
+});
+
+const eachTurn = (binding: string, list: string, start: string) =>
+  plain(`for (const ${binding} of ${list})\n  void test("it works", async () => { ${start} });`);
+
+const runsInBoth = (binding: string, list: string, start: string) =>
+  assert.deepEqual(eachTurn(binding, list, start), [], `${binding} ${start}`);
+const runsInOne = (binding: string, list: string, start: string) =>
+  assert.match(eachTurn(binding, list, start)[0] ?? "", /does not run in/, `${binding} ${start}`);
+
+void test("only the language a start takes counts, and only from its own place in a pair", () => {
+  // The first argument names a folder.
+  runsInOne("language", '["en", "ar"]', 'await appWith(language, "en", turns);');
+  runsInOne("[language, file]", '[["en", "ar"]]', "await appWith(file, language, turns);");
+  runsInOne(
+    "{ language, file }",
+    '[{ language: "en", file: "ar" }]',
+    "await appWith(file, language);",
+  );
+  runsInBoth(
+    "[file, language]",
+    '[["a", "en"], ["b", "ar"]]',
+    "await appWith(file, language, turns);",
+  );
+  runsInBoth("look", '[["en", "light"], ["ar", "dark"]]', 'await appWith("a", look, turns);');
+  runsInBoth(
+    "{ language, file }",
+    '[{ file: "a", language: "en" }, { file: "b", language: "ar" }]',
+    "await startApp(freshFolder(`a, ${file}`), { language });",
+  );
+});
+
+void test("a place left empty counts, and so does a whole object's own language", () => {
+  runsInOne("[, file]", '[["en", "a"], ["ar", "b"]]', 'await appWith("f", file, turns);');
+  runsInBoth("[, language]", '[["a", "en"], ["b", "ar"]]', 'await appWith("f", language, turns);');
+  runsInBoth("look", '[{ language: "en" }, { language: "ar" }]', "await startApp(folder, look);");
+  runsInOne(
+    "look",
+    '[{ language: "en", other: "ar" }, { other: "ar" }]',
+    "await startApp(folder, look);",
+  );
+  runsInBoth(
+    '{ language = "en" }',
+    '[{ language: "en" }, { language: "ar" }]',
+    "await startApp(folder, { language });",
+  );
 });
