@@ -15,13 +15,16 @@ const OF_A_FILE =
 const plainly = (line: string) =>
   line.replaceAll(/\p{M}/gu, "").replaceAll(/\b(no|without( any)?) errors?\b/giu, "");
 
+/** A line of a read without its ref, its state and its depth, which change on their own. */
+export const bareOf = (line: string): string => line.replaceAll(/ \[[^\]"]*\]/g, "").trim();
+
 const FIELD = /^\s*- '?(textbox|combobox|checkbox|radio|spinbutton|listbox|slider|switch)\b/;
 const OTHER_FILE = /[\w)-]\.(pdf|docx?|odt|rtf|txt|png|jpe?g)\b/i;
 const ONE_FILE = /^\s*- '?(listitem|group)\b/;
 const indent = (line: string) => line.search(/\S/);
 
 /** The lines under the one at `start`, with it. */
-function under(lines: readonly string[], start: number): readonly string[] {
+export function under(lines: readonly string[], start: number): readonly string[] {
   const depth = indent(lines[start] ?? "");
   const after = lines.findIndex((line, at) => at > start && indent(line) <= depth);
   return lines.slice(start, after === -1 ? lines.length : after);
@@ -45,11 +48,61 @@ function aroundFile(lines: readonly string[], at: number): readonly string[] {
   return around;
 }
 
+// A page can keep a file whose answers it could not read, or which it cannot show.
+const ONLY_READS = /\b(extract|pars(e|ed|ing)|auto-?(read|fill)|preview|display)\b/iu;
+const NOT_TAKEN =
+  /\b(not|n['’]t|cannot|unable to|fail(ed|s)? to)( be)? (upload|attach|accept)|\bupload(ing)?( has| was)? failed|\b(rejected|refused)\b/iu;
+
+const SENTENCES = /(?<=[.!?؟;]["”]?)\s+|\s+[-–—]\s+|,?\s+but\s+/iu;
+
+/** What `line` says of the file itself: less each part that only tells of reading it. */
+const ofTheFile = (line: string): string =>
+  line
+    .split(SENTENCES)
+    .filter((part) => !ONLY_READS.test(part) || NOT_TAKEN.test(part))
+    .join(" ");
+
+const saysOf = (line: string): string => plainly(ofTheFile(line));
+
+/** How many of `lines` say what `line` does. */
+const copiesIn = (lines: readonly string[], line: string): number =>
+  lines.filter((one) => bareOf(one) === bareOf(line)).length;
+
+/**
+ * The lines that say the file at `at` was not taken, less their refs and depth: those around it,
+ * and those anywhere that name cv.pdf. What the page already said `before` the file is a hint.
+ */
+export function failuresBy(
+  lines: readonly string[],
+  at: number,
+  before: readonly string[] = [],
+): readonly string[] {
+  const near = aroundFile(lines, at).filter((line) => FAILED.test(saysOf(line)));
+  const named = lines.filter(
+    (line) => line.includes("cv.pdf") && (FAILED.test(saysOf(line)) || REFUSED.test(saysOf(line))),
+  );
+  return [...new Set([...near, ...named])]
+    .filter((line) => OF_A_FILE.test(saysOf(line)))
+    .filter((line) => copiesIn(lines, line) > copiesIn(before, line))
+    .map(bareOf);
+}
+
+/** Whether the `lines` of a dialog over the form say that the file was not taken. */
+export const dialogRefuses = (lines: readonly string[]): boolean =>
+  lines
+    .map(saysOf)
+    .some((line) => OF_A_FILE.test(line) && (FAILED.test(line) || REFUSED.test(line)));
+
 /** Whether the line at `at`, which names cv.pdf, or a line around the file says it was not taken. */
-export function saysCvFailed(lines: readonly string[], at: number): boolean {
-  const own = plainly(lines[at] ?? "");
+export function saysCvFailed(
+  lines: readonly string[],
+  at: number,
+  before: readonly string[],
+): boolean {
+  const line = lines[at] ?? "";
+  const rest = ofTheFile(line);
+  // A line that names the file only as it says that it could not be read is no sign of it.
+  const own = plainly(rest.includes("cv.pdf") ? rest : line);
   if (FAILED.test(own) || REFUSED.test(own)) return true;
-  return aroundFile(lines, at)
-    .map(plainly)
-    .some((line) => FAILED.test(line) && OF_A_FILE.test(line));
+  return failuresBy(lines, at, before).length > 0;
 }

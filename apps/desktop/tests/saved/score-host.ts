@@ -7,6 +7,7 @@ import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { app, BrowserWindow, type WebContents } from "electron";
 import type { FieldScore, FillScope } from "./fill.ts";
 import type { AnyFill } from "./fill-any.ts";
+import { inTime } from "./in-time.ts";
 import { parsePerson, personPressIn, type PersonPress } from "./person.ts";
 
 const fail = (cause: unknown): void => {
@@ -95,22 +96,20 @@ async function keep(reader: PageReader, name: string): Promise<void> {
 async function drawn(reader: PageReader): Promise<boolean> {
   // The tab is given to nobody before its first read.
   await (await import("./fill.ts")).treeOf(reader);
+  // The caller says when nothing came, and the page is kept as it is by then.
   const usable = await reader.inRead((tab) =>
-    tab
-      .getByRole("textbox")
-      .or(tab.getByRole("combobox"))
-      .or(tab.getByRole("radio"))
-      .or(tab.getByRole("checkbox"))
-      .or(tab.getByRole("button"))
-      .or(tab.getByRole("link"))
-      .filter({ visible: true })
-      .first()
-      .waitFor({ timeout: QUIET_MS })
-      .then(
-        () => true,
-        // The caller says so, and the page is kept as it is by then.
-        () => false,
-      ),
+    inTime(
+      tab
+        .getByRole("textbox")
+        .or(tab.getByRole("combobox"))
+        .or(tab.getByRole("radio"))
+        .or(tab.getByRole("checkbox"))
+        .or(tab.getByRole("button"))
+        .or(tab.getByRole("link"))
+        .filter({ visible: true })
+        .first()
+        .waitFor({ timeout: QUIET_MS }),
+    ),
   );
   return usable === true;
 }
@@ -118,12 +117,9 @@ async function drawn(reader: PageReader): Promise<boolean> {
 /** Lets the page ask for all it needs, and keeps what it shows with nothing filled. */
 async function look(reader: PageReader): Promise<void> {
   if (!(await drawn(reader))) console.log("The page showed nothing to use");
+  // A page that never stops asking is kept as it is by then.
   const quiet = await reader.inRead((tab) =>
-    tab.waitForLoadState("networkidle", { timeout: QUIET_MS }).then(
-      () => true,
-      // A page that never stops asking is kept as it is by then.
-      () => false,
-    ),
+    inTime(tab.waitForLoadState("networkidle", { timeout: QUIET_MS })),
   );
   if (quiet !== true) console.log("The page still asked for files when its picture was taken");
   await keep(reader, "page");
