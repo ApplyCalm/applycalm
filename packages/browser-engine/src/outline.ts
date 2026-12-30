@@ -133,10 +133,13 @@ export function outlineOn(page: WebContents, colour: Colour): Outline {
     stop: async () => {
       over = true;
       if (drawings.get(page) === own) drawings.delete(page);
-      await drawing.run(async () => {
-        if (drawing.isOn()) await drawing.turnOff();
-      });
-      drawing.letGo();
+      try {
+        await drawing.run(async () => {
+          if (drawing.isOn()) await drawing.turnOff();
+        });
+      } finally {
+        drawing.letGo();
+      }
     },
   };
 }

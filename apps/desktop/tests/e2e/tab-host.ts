@@ -172,6 +172,8 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run?.startsWith("typed-")) return typedRun(run, { page, result });
       if (run === "frame-sites")
         return (await import("./tab-frame-sites.ts")).frameSitesOfTab({ page, result });
+      if (run === "handles")
+        return (await import("./tab-handles.ts")).handlesOfTab({ page, result });
       if (run === "late-frames")
         return (await import("./tab-late-frames.ts")).lateFramesOfTab({ page, result });
       if (run === "acts") return (await import("./tab-acts.ts")).actsOfTab({ page, result });

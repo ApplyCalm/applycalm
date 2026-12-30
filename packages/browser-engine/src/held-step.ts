@@ -165,8 +165,8 @@ function followTyped(page: WebContents): void {
 }
 
 async function typedIn(field: ElementHandle): Promise<TypedIn | undefined> {
-  const kept = (await field.evaluateHandle((node) => node)).asElement();
   const browser = (await field.ownerFrame())?.page().context().browser();
+  const kept = (await field.evaluateHandle((node) => node)).asElement();
   return kept === null
     ? undefined
     : { field: kept, connected: () => browser?.isConnected() === true };
@@ -316,25 +316,39 @@ export async function typedChange<A>(
   const [last, read] = [await wholeLast(page, field), await formRead(field, text)];
   const own = wholeOf(read);
   const typed = await typedIn(field);
+  // The typing may go on after the hold has ended, so it lets the field go itself once it begins.
+  let begun = false;
+  let keeps = false;
   followTyped(page);
   const holds = () =>
     typedOn.set(page, new Set([...(typedOn.get(page) ?? []), ...(read?.own ?? [])]));
   // A field that took no text leaves the focus where it was.
   const types = async () => {
+    begun = true;
     try {
       const done = await change();
-      if (typed !== undefined) await keepTyped(page, typed);
+      if (typed !== undefined) {
+        keeps = true;
+        await keepTyped(page, typed);
+      }
       holds();
       return done;
     } catch (cause) {
       if (await mayHold(field, text)) holds();
       throw cause;
+    } finally {
+      if (!keeps) await typed?.field.dispose();
     }
   };
   const file = either(last, own);
-  if (file !== undefined) return heldChange(field, working, types, async () => wholeOn(page, file));
-  working.stillAtWork();
-  return asAgent(page, types);
+  try {
+    if (file !== undefined)
+      return await heldChange(field, working, types, async () => wholeOn(page, file));
+    working.stillAtWork();
+    return await asAgent(page, types);
+  } finally {
+    if (!begun) await typed?.field.dispose();
+  }
 }
 
 /**

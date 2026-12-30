@@ -2,7 +2,8 @@
 // read, and again after anything ended it.
 import type { WebContents } from "electron";
 import type { Browser, Page } from "playwright-core";
-import { childrenOf } from "./child-tabs.ts";
+import { boxWaits, onceFree } from "./boxes.ts";
+import { childPagesOf, childrenOf } from "./child-tabs.ts";
 import { openRelay, relayTabOf } from "./relay.ts";
 
 interface Connection {
@@ -75,4 +76,17 @@ export function connectionTo(page: WebContents, limit: number, application?: num
       await opened?.browser.close();
     },
   };
+}
+
+/** Whether a box that waits for the person holds a read of `page`, and what waits until none does. */
+export function boxesOn(
+  page: WebContents,
+  playwright: ReturnType<typeof connectionTo>,
+  application: number | undefined,
+) {
+  // Playwright that connects meets every tab the page opened, and a box in one holds it.
+  const held = () =>
+    boxWaits(page) ||
+    (playwright.current() === undefined && childPagesOf(page, application).some(boxWaits));
+  return { held, free: () => new Promise<void>((gone) => onceFree(held, gone)) };
 }

@@ -8,6 +8,7 @@ import type { Seen } from "./elements.ts";
 import type { Element as Control } from "./guard/act.ts";
 import { isPersonsField, type OddWords } from "./guard/odd.ts";
 import { tells } from "./guard/meaning.ts";
+import { allOf } from "./labelled-found.ts";
 import { BATCH, withElement } from "./links.ts";
 import { type Now, nowOn } from "./list-captions.ts";
 import { listOnLabel } from "./lists-label.ts";
@@ -279,10 +280,17 @@ export async function followMarks(
   if (missing().length === 0) return;
   // A ref one mark has may name the element of another too, as of a button that pauses.
   const news = fields.filter(([ref]) => !marked.compared.has(ref));
-  for (let start = 0; start < news.length; start += BATCH) {
-    const gone = missing();
-    const batch = news.slice(start, start + BATCH);
-    await Promise.all(batch.map((at) => followElement(tab, found, gone, at)));
+  const had = marked.marks;
+  try {
+    for (let start = 0; start < news.length; start += BATCH) {
+      const gone = missing();
+      const batch = news.slice(start, start + BATCH);
+      await allOf(batch.map((at) => followElement(tab, found, gone, at)));
+    }
+  } finally {
+    // Only now, as each element of a batch is compared with all the marks at once.
+    const over = had.filter((one) => !marked.marks.includes(one));
+    await Promise.all(over.map(({ element }) => element.dispose()));
   }
   const captions = missing().filter(({ answers }) => answers !== undefined);
   if (captions.length > MOST_AWAY) await forgetOldest(found, captions);

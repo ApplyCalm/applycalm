@@ -80,6 +80,7 @@ export type HostRun =
   | "file-covers"
   | "file-sends"
   | "frame-sites"
+  | "handles"
   | "late-frames"
   | TypedRun
   | "acts"
@@ -210,6 +211,10 @@ export const sendKeysInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's reads of a page that takes no press for a moment, on `address`. */
 export const settlesInHost = (folder: string, address: string) =>
   runHost(folder, address, "settles");
+
+/** Runs tab-host.ts's steps that repeat on the page at `address`, and gives what each left held. */
+export const handlesInHost = (folder: string, address: string) =>
+  runHost(folder, address, "handles");
 
 /** Runs tab-host.ts's searches of the page at `address` while the agent has the tab. */
 export const findInHost = (folder: string, address: string) => runHost(folder, address, "find");

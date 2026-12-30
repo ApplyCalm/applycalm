@@ -214,6 +214,12 @@ export async function inFrame(page: WebContents, { id, session }: Frame, call: C
   return resultOf(await send(page, { method: "Runtime.callFunctionOn", params, session, limit }));
 }
 
+/** Lets go of what a call gave to hold in `frame`. One that is gone has let go of it already. */
+function letGo(page: WebContents, { session }: Frame, objectId: string): void {
+  const command = { method: "Runtime.releaseObject", params: { objectId }, session };
+  void Promise.allSettled([send(page, command)]);
+}
+
 const DRAWN =
   "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))";
 
@@ -254,6 +260,7 @@ export async function listens(page: WebContents, frame: Frame, types: readonly s
   const params = { promiseObjectId: objectId, returnByValue: true };
   const command = { method: "Runtime.awaitPromise", params, session, limit: HEAR_MS };
   const heard = Promise.allSettled([send(page, command)]);
+  void heard.then(() => letGo(page, frame, objectId));
   return async (): Promise<boolean> => {
     const [answer] = await heard;
     return answer.status === "fulfilled" && resultOf(answer.value).value === true;
@@ -391,7 +398,8 @@ export async function focusedFrame(page: WebContents): Promise<Frame> {
     const call: Call = { script: FOCUSED_FRAME, gives: "handle" };
     const { objectId } = await inFrame(page, frame, call);
     if (objectId === undefined) return frame;
-    const held = await heldBy(page, frame, { objectId });
+    const looked = heldBy(page, frame, { objectId });
+    const held = await looked.finally(() => letGo(page, frame, objectId));
     if (held === undefined) return frame;
     frame = held;
   }
