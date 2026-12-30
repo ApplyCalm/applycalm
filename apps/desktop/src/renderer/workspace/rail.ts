@@ -43,6 +43,8 @@ const MARKS = {
   maybeSent: false,
   lookedAt: false,
   toolProblem: false,
+  followUpPlan: false,
+  followTip: false,
   suggested: false,
 } as const satisfies Record<FeedItem["kind"], boolean>;
 

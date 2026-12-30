@@ -48,10 +48,11 @@ void test("a day keeps its date in another time zone, and comes due in the morni
   assert.equal(isDue(day, new Date("2026-12-31T07:00:00.000Z")), false);
 });
 
-void test("only a real day or none is taken from the page", () => {
+void test("only a real day, the usual one or none is taken from the page", () => {
   const application = "7";
   assert.deepEqual(parseFollowUpInput({ application, day: null }), { application, day: null });
-  assert.equal(parseFollowUpInput({ application, day: "2026-12-31" }).day, "2026-12-31");
+  for (const day of ["2026-12-31", "usual"])
+    assert.equal(parseFollowUpInput({ application, day }).day, day);
   for (const day of ["2026-02-30", "tomorrow", undefined, 5])
     assert.throws(() => parseFollowUpInput({ application, day }));
   assert.throws(() => parseFollowUpInput({ application: "../7", day: null }));

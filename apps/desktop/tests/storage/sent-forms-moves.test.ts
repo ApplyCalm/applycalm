@@ -5,20 +5,22 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { planFollowUp } from "@applycalm/core/agent-plans";
 import { addApplication, statusOf } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { listFollowUps } from "@applycalm/core/follow-ups";
-import { runsOf } from "@applycalm/core/runs";
+import { runsOf, startRun } from "@applycalm/core/runs";
 import { placeOf } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
-import { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { archiveUndone, moved } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Status } from "../../src/shared/applications.ts";
+import { dayAfter } from "../../src/shared/follow-ups.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
@@ -138,6 +140,19 @@ void test("an application the person marks as applied gets a reminder, which the
   assert.equal(reminder?.application, application);
   await choose("interview");
   assert.deepEqual(await workspace(listFollowUps), []);
+  await jobs.quit();
+});
+
+void test("an application the person marks as applied keeps the day its agent planned", async () => {
+  const { workspace, application, jobs, choose } = await atWork(725);
+  await workspace(
+    Effect.gen(function* () {
+      yield* planFollowUp(yield* startRun(application, "codex"), 30);
+    }),
+  );
+  await choose("applied");
+  const [reminder] = await workspace(listFollowUps);
+  assert.equal(reminder?.dueOn, dayAfter(new Date(), 30));
   await jobs.quit();
 });
 

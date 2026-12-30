@@ -73,7 +73,7 @@ export async function moved(
   const latest = () => (moves.get(id) ?? 0) === mine && asker.still();
   const move = async () => {
     if (!pages) counts();
-    const day = await services.workspace(firstReminder(services.settings()));
+    const day = await services.workspace(firstReminder(services.settings(), id));
     const moving = Effect.tap(placeOf(id), () => moveApplication(id, to, day));
     const place = await services.workspace(moving);
     if (to !== "archived") services.runs.archivedFrom.delete(id);

@@ -385,7 +385,8 @@ async function toolsOf(
     });
   }
   const fields: FieldReads["fields"] = (stops) => fieldsNow(reader, stops);
-  return scope.tools({ run, cwd: scope.cwd, ...reach, steps, fields, ...looks });
+  const plans = options.plans?.(application);
+  return scope.tools({ run, cwd: scope.cwd, ...reach, steps, fields, ...looks, plans });
 }
 
 type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent" | "allowed">)) & Partial<Confirmed>;

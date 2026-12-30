@@ -137,6 +137,22 @@ const stateOf = (employer: { readonly followed: boolean } | undefined): FollowSt
   return employer.followed ? "followed" : "open";
 };
 
+/** The employer an application is with, by its job link or its form, and whether it is followed. */
+const employersOf = (workspace: Workspace, stands: ReturnType<typeof standsAt>) => {
+  const employerAt = employerIn(workspace, stands);
+  return {
+    employerAt,
+    employerOf: async (application: number) =>
+      employerAt(await workspace(ownAddresses(application))),
+  };
+};
+
+/** Whether the employer of an application can be followed, or is. */
+export const followStateIn = (workspace: Workspace, standIn: string | undefined) => {
+  const { employerOf } = employersOf(workspace, standsAt(standIn));
+  return async (application: number) => stateOf(await employerOf(application));
+};
+
 /** Starts an application on a new job, once however often it is pressed. */
 function startsFound(
   { workspace, start, changed }: JobScoutOptions,
@@ -163,10 +179,7 @@ function startsFound(
 export function jobScout(options: JobScoutOptions): JobScout {
   const { workspace, changed, failed } = options;
   const stands = standsAt(options.standIn);
-  const employerAt = employerIn(workspace, stands);
-  /** The employer an application is with, by its job link or its form. */
-  const employerOf = async (application: number) =>
-    employerAt(await workspace(ownAddresses(application)));
+  const { employerAt, employerOf } = employersOf(workspace, stands);
   const rounds = oneAtATime();
   const at = (board: Board) => stands.to(feedOf(board));
   // When each list of an employer no longer followed may be asked for again, so following it once
@@ -189,7 +202,7 @@ export function jobScout(options: JobScoutOptions): JobScout {
       await follow({ ...board, name: nameOf(board), words });
       return true;
     },
-    followState: async (application) => stateOf(await employerOf(application)),
+    followState: followStateIn(workspace, options.standIn),
     followFrom: async (application) => {
       const employer = await employerOf(application);
       if (employer === undefined) return;

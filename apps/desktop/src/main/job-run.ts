@@ -22,6 +22,7 @@ import { addRunEvent } from "@applycalm/core/runs";
 import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
+import type { PlanCalls } from "@applycalm/harness-bridge/tools/schedule";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
@@ -133,6 +134,8 @@ export interface TurnTools extends FieldReads, TurnLooks {
   readonly cwd: string;
   /** The tab's tools for the turn, which act and record nothing once the turn has ended. */
   readonly browser: () => Promise<TabRun>;
+  /** What `ac_schedule_task` asks the app about, where the turn has it. */
+  readonly plans?: PlanCalls | undefined;
   /** Asks the person before each act of `work` that changes the page, where they chose that. */
   readonly steps: (work: StepWork) => AskedSteps;
   /**

@@ -69,7 +69,7 @@ async function moves(options: SentOptions, { application, site, since, latest }:
   const { workspace } = options;
   const move = async () => {
     const noted = await workspace(
-      Effect.flatMap(firstReminder(options.settings()), (day) =>
+      Effect.flatMap(firstReminder(options.settings(), application), (day) =>
         appliedByItself(application, site, since, day),
       ),
     );

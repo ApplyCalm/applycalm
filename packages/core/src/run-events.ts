@@ -4,8 +4,8 @@ import { Schema } from "effect";
 import { CvAsksAgain } from "./cv-asks-again.ts";
 import { ForkedEvent } from "./fork-event.ts";
 import { LookedAt } from "./looked-at.ts";
+import { AgentLineEvent } from "./plan-events.ts";
 import { CallCame, CallDid } from "./run-calls.ts";
-import { ToolProblemEvent } from "./tool-problem.ts";
 
 /** A step of the agent's that the feed names. A search turn's is the posting it found (§5). */
 export const RunStep = Schema.Literals([
@@ -281,7 +281,7 @@ export const NewRunEvent = Schema.Union([
   Schema.Struct({ ...AgentUsed.fields, ...at }),
   Schema.Struct({ ...Call.fields, ...at }),
   Schema.Struct({ ...LookedAt.fields, ...at }),
-  ToolProblemEvent,
+  AgentLineEvent,
   /** The address the agent is about to fill, and the host the person confirms or not. */
   Schema.Struct({
     kind: Schema.Literal("site"),

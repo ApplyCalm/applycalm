@@ -5,6 +5,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { Target } from "@applycalm/browser-engine/guard/navigate";
 import type { AfterLook } from "@applycalm/harness-bridge/tools/browser";
 import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
+import type { PlanCalls } from "@applycalm/harness-bridge/tools/schedule";
 import type { ThreadCalls } from "@applycalm/harness-bridge/tools/threads";
 import type { Language } from "../shared/settings.ts";
 import type { TurnRun } from "./job-browser.ts";
@@ -16,6 +17,8 @@ import { AWAY_MS, holdOf } from "./turn-steps.ts";
 export interface SettingsRead {
   /** Whether the person lets the agent look at their other applications. No tool without it. */
   readonly looksAtOthers?: () => boolean;
+  /** What `ac_schedule_task` asks for a turn of `application`. No tool without it. */
+  readonly plans?: (application: number) => PlanCalls;
   /** The app's language, which the agent writes to the person in. */
   readonly appLanguage: () => Language;
 }

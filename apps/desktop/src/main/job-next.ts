@@ -346,7 +346,7 @@ async function fitAfter(
     fitTurn(job, { ...(await toldAfterSiteTo(next, application, stops)), ...picked });
   const tools = (made: TurnTools) =>
     startFitTools(
-      { folder: next.folder, run: made.run, threads: made.threads },
+      { folder: next.folder, run: made.run, threads: made.threads, plans: made.plans },
       () => next.changed(application),
       made.helpers(),
     );

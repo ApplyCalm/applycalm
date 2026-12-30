@@ -58,6 +58,7 @@ import { type JobRuns, jobRuns } from "./job-run.ts";
 import { watchPostings } from "./background.ts";
 import { serveScout } from "./scout-ipc.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
+import { agentPlans } from "./agent-plans.ts";
 import { sendsAsIs } from "./cv-as-is.ts";
 import { type ServedFinds, serveFinds } from "./find-ipc.ts";
 import { printCv } from "./print-cv.ts";
@@ -290,6 +291,7 @@ function serveJobRuns(
     ...setup,
     playbooks: setup.reviewed,
     sendsAsIs: sendsAsIs(files, printCv),
+    plans: agentPlans(workspace, setup.settings),
     heldForms: setup.held.formsOf,
     phoneAllowed: async (phone) => phones?.allowed(phone),
     workspace,

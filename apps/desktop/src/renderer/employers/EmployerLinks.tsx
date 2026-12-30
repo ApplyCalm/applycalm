@@ -86,8 +86,14 @@ function FollowTrouble({ words }: { readonly words: string }) {
   );
 }
 
+interface FollowProps {
+  readonly application: string;
+  /** How the button looks: plain in a row of others, bordered where it stands alone. */
+  readonly kind?: "plain" | "quiet";
+}
+
 /** Follows the employer of an application whose job is on a system with a public job list. */
-export function FollowEmployer({ application }: { readonly application: string }) {
+export function FollowEmployer({ application, kind = "plain" }: FollowProps) {
   const { t } = useTranslation();
   const { state, reading, failed: unread, again } = useFollowState(application);
   const words = t("employers.readFailed");
@@ -122,7 +128,7 @@ export function FollowEmployer({ application }: { readonly application: string }
           />
         ) : null}
         <Button
-          kind="plain"
+          kind={kind}
           size="small"
           aria-busy={reading}
           aria-disabled={reading}

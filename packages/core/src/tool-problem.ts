@@ -19,6 +19,7 @@ export const ProblemTool = Schema.Literals([
   "ac_resume_list",
   "ac_resume_propose",
   "ac_route_propose",
+  "ac_schedule_task",
   "ac_send_to_user",
   "ac_site_confirm",
   "ac_task_status",

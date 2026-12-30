@@ -43,6 +43,7 @@ import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { AppliedByItself, MaybeSent, SentSaid } from "./SentForm.tsx";
 import { LookedAt } from "./LookedAt.tsx";
 import { Suggested } from "./Suggested.tsx";
+import { AgentPlan } from "./PlanLines.tsx";
 import { ToolProblemLine } from "./ToolProblemLine.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
@@ -184,6 +185,7 @@ function Item({ item, run, join }: EntryProps) {
   if (item.kind === "signIn") return <SignIn item={item} />;
   if (item.kind === "lookedAt") return <LookedAt item={item} />;
   if (item.kind === "toolProblem") return <ToolProblemLine item={item} />;
+  if (item.kind === "followUpPlan" || item.kind === "followTip") return <AgentPlan item={item} />;
   if (item.kind === "suggested") return <Suggested item={item} />;
   if (item.kind === "hidden") return <Hidden item={item} />;
   if (item.kind === "cleared") return <Cleared item={item} />;

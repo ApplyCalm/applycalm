@@ -11,7 +11,7 @@ import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { SuggestedItem } from "../workspace/suggested-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
-import type { LookedItem, ToolProblemItem } from "../workspace/agent-items.ts";
+import type { AgentLineItem } from "../workspace/agent-items.ts";
 import type { LimitEnd } from "../workspace/limit-end.ts";
 import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 import type { ReadyItem } from "./ready-item.ts";
@@ -302,8 +302,7 @@ export type FeedItem =
       /** The number of an "Edit from here", whose line ends what it set aside. */
       readonly rewind?: number;
     }
-  | LookedItem
-  | ToolProblemItem
+  | AgentLineItem
   | SuggestedItem
   | ForkedItem
   | CopyMadeItem

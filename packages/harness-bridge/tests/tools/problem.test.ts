@@ -100,7 +100,8 @@ const THREADS = {
 void test("the first, the fit and the fill turn have the tool, and it can name each of their other tools", () =>
   withFill(async ({ folder, application, run }) => {
     const scope = { folder, application, run };
-    const looks = { ...scope, threads: THREADS };
+    const plans = { reminds: () => true, following: unused };
+    const looks = { ...scope, threads: THREADS, plans };
     const calls = { handedOver: nothing, asked: nothing };
     const names = new Set<string>();
     for (const start of [

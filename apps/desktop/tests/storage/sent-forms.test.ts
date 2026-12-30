@@ -5,10 +5,12 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { SendEnd } from "@applycalm/browser-engine/send-watch";
+import { planFollowUp } from "@applycalm/core/agent-plans";
 import { statusOf } from "@applycalm/core/applications";
 import { listFollowUps } from "@applycalm/core/follow-ups";
-import { runsOf } from "@applycalm/core/runs";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { keptRecord, moveApplication } from "@applycalm/core/tracking";
+import { Effect } from "effect";
 import { otherPosting, sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
@@ -20,12 +22,22 @@ const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
 const SITE = "apply.orchard-lane.example";
 const runs = testFolder("sent-forms");
 
+/** What Settings says, and how many days an agent planned the follow-up for, if one did. */
+type Choices = Partial<Settings> & { readonly planned?: number };
 type Moves = readonly Parameters<typeof moveApplication>[1][];
 
 const notesOf = async (workspace: Workspace, application: number) =>
   (await workspace(runsOf(application)))
     .flatMap((run) => run.events)
     .flatMap(({ kind }) => (kind === "applied" || kind === "maybeSent" ? [kind] : []));
+
+/** Has the agent of the application's last run plan its follow-up, in a turn of its own. */
+const plansFollowUp = (application: number, days: number) =>
+  Effect.gen(function* () {
+    const run = yield* startRun(application, "codex");
+    yield* planFollowUp(run, days);
+    yield* endRun(run, "ended");
+  });
 
 // A refresh must see the saved status and reminder as soon as the renderer hears of a change.
 async function onRefresh(workspace: Workspace, id: number, stopped: number) {
@@ -45,7 +57,7 @@ async function after(
   end: Partial<SendEnd>,
   before: Moves = [],
   meanwhile: Moves = [],
-  choices: Partial<Settings> = {},
+  { planned, ...choices }: Choices = {},
 ) {
   const folder = mkdtempSync(join(runs, "sent-forms-"));
   const workspace = openWorkspace(folder);
@@ -54,6 +66,7 @@ async function after(
     for (const one of to) await workspace(moveApplication(application, one));
   };
   await chooses(before);
+  if (planned !== undefined) await workspace(plansFollowUp(application, planned));
   const left: number[] = [];
   const underWay = new Set<Promise<unknown>>();
   const changes: ReturnType<typeof onRefresh>[] = [];
@@ -108,7 +121,7 @@ void test("a form its page said arrived moves the application, stops its turn an
 });
 
 /** The days of the reminders a form that arrived leaves, with these choices in Settings. */
-async function remindersWith(choices: Partial<Settings>) {
+async function remindersWith(choices: Choices) {
   const { reminders } = await after({}, [], [], choices);
   return reminders;
 }
@@ -117,6 +130,12 @@ void test("the reminder of a form that arrived comes after the days the person c
   t.mock.timers.enable({ apis: ["Date"], now: SENT_AT });
   assert.deepEqual(await remindersWith({ followUpAfterDays: 14 }), ["2027-01-09"]);
   assert.deepEqual(await remindersWith({ followUpAfterDays: 0 }), []);
+});
+
+void test("the days an agent planned take the place of the usual ones, and never bring back reminders that are off", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: SENT_AT });
+  assert.deepEqual(await remindersWith({ followUpAfterDays: 14, planned: 21 }), ["2027-01-16"]);
+  assert.deepEqual(await remindersWith({ followUpAfterDays: 0, planned: 21 }), []);
 });
 
 void test("a form of an application the person moved out of work moves nothing and stops nothing", async () => {

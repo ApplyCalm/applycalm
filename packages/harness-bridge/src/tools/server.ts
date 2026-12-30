@@ -35,6 +35,7 @@ import { profileHandlers, ProfileToolkit } from "./profile.ts";
 import { questionHandlers, QuestionToolkit } from "./questions.ts";
 import { resumeHandlers, ResumeToolkit } from "./resume.ts";
 import { routeHandlers, RouteToolkit } from "./route.ts";
+import { type PlanCalls, scheduleRegistration } from "./schedule.ts";
 import { type TailorRun, tailorHandlers, TailorToolkit } from "./tailor.ts";
 import { type ThreadCalls, threadHandlers, ThreadToolkit } from "./threads.ts";
 
@@ -243,7 +244,11 @@ export interface RunScope {
 }
 
 /** A turn that may look at the person's other applications, once the person switched that on. */
-type Looks = { readonly threads?: ThreadCalls | undefined };
+type Looks = {
+  readonly threads?: ThreadCalls | undefined;
+  /** What `ac_schedule_task` asks the app about. A turn without it has no such tool. */
+  readonly plans?: PlanCalls | undefined;
+};
 
 /** What a turn without the tab works on. */
 type TurnScope = Pick<RunScope, "folder" | "run"> & Looks;
@@ -262,6 +267,12 @@ const withThreads = <Out, Needs>(
         core,
         McpServer.toolkit(ThreadToolkit).pipe(Layer.provide(threadHandlers(run, threads))),
       );
+
+/** `core` with `ac_schedule_task`, when the app gives the turn what it asks about. */
+const withPlans = <Out, Needs>(
+  core: Layer.Layer<Out, never, Needs>,
+  { run, plans }: Pick<TurnScope, "run" | "plans">,
+) => (plans === undefined ? core : Layer.mergeAll(core, scheduleRegistration(run, plans)));
 
 /**
  * The first turn's tools that work on the workspace: the job, the route, the site, a note to the
@@ -303,7 +314,9 @@ export const fitTools = (scope: TurnScope, helpers?: HelperRunner) => {
   );
   const merged =
     helpers === undefined ? core : Layer.mergeAll(core, delegateRegistration(run, helpers));
-  return withThreads(merged, scope).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  return withThreads(withPlans(merged, scope), scope).pipe(
+    Layer.provide(Layer.orDie(storageLayer(folder))),
+  );
 };
 
 /** Every tool of one fit turn, on one server, with no browser, job or route tools. */
@@ -358,7 +371,9 @@ export const fillTools = (
     McpServer.toolkit(PlaybookToolkit).pipe(Layer.provide(playbookHandlers(playbooks))),
     problemRegistration(run),
   );
-  return withThreads(core, scope).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  return withThreads(withPlans(core, scope), scope).pipe(
+    Layer.provide(Layer.orDie(storageLayer(folder))),
+  );
 };
 
 /** Every tool of one fill turn, on one server: `fillTools`, and the browser tools on its tab. */
