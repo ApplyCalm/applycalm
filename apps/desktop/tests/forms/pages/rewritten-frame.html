@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shifts - Orchard Lane</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <p>
+        <label>Shift hours <input name="shift" /></label>
+      </p>
+      <p>
+        <label>Shift code <input name="code" /></label>
+      </p>
+    </form>
+    <script>
+      const form = document.querySelector("form");
+      // Sends its form as either is typed in, and empties the code first.
+      form.addEventListener("input", ({ target }) => {
+        if (target.name === "code") target.value = "";
+        form.requestSubmit();
+      });
+    </script>
+  </body>
+</html>

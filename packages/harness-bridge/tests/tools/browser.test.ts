@@ -379,6 +379,21 @@ void test("an act tells that its box shows another text, and how the agent sets 
   assert.match(description ?? "", /An answer without it is no proof that the box kept your text/);
 });
 
+// The form is the person's by then, so the agent types no more in the box and names it to them.
+void test("an act whose page sends its form tells of a box that shows another text", async () => {
+  const posted = { handoff: "button_needs_human", pagePosted: true } as const;
+  const Failed = Schema.decodeUnknownSync(Schema.Struct({ message: Schema.String }));
+  const plain = Failed((await heard(NEXT, { act: async () => posted })).told).message;
+  const { isError, told } = await heard(NEXT, {
+    act: async () => ({ ...posted, rewritten: true }),
+  });
+  assert.equal(isError, true);
+  const { message } = Failed(told);
+  assert.ok(message.endsWith(` ${plain}`));
+  assert.match(message, /^The box does not show your text as you typed it, or ApplyCalm could not/);
+  assert.match(message, /Name the box and what belongs in it to the person too/);
+});
+
 // The app asks the person about the frame's site on a card, and their answer starts the next turn,
 // so the agent hands nothing over and asks nothing of the frame's fields.
 void test("an act in a frame the person is asked about ends the turn without a handoff", async () => {

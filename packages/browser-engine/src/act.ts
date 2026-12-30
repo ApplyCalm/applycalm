@@ -36,6 +36,7 @@ import { foundTheirs, mark } from "./marks.ts";
 import { wordsAtButton } from "./opens-list.ts";
 import { chosenIn, type OptionAt, opensDrawnList } from "./options.ts";
 import { PersonsTab } from "./owner.ts";
+import { type PagePosted, postedAnswer } from "./page-posted.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
@@ -102,11 +103,8 @@ type ActAnswer =
     }
   /** The person was just asked about such a frame's site, as a fill turn does (job-fill.ts). */
   | { readonly handoff: "site_not_confirmed"; readonly frameAsked: true }
-  /**
-   * The act happened, and its page then sent its form, which the tab refused. `kept` is false when
-   * the page does not show the answer the act was to give, or leaves before it can be read.
-   */
-  | { readonly handoff: "button_needs_human"; readonly pagePosted: true; readonly kept?: false }
+  /** The act happened, and its page then sent its form, which the tab refused. */
+  | PagePosted
   /** Playwright's words for why the act did not happen, such as a field that never showed. */
   | { readonly failed: string };
 
@@ -231,7 +229,7 @@ async function perform(
   else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
   else await typedChange(element, act.text, working, change);
   if (act.kind !== "type" || !READ_BACK.has(control.tag.toLowerCase())) return ACTED;
-  if (await showsTyped(element, state.number ?? act.text, state.stops)) return ACTED;
+  if (await showsTyped(element, state.number ?? act.text, state)) return ACTED;
   // A slider writes a number in one way, so another one is another answer.
   return state.number === undefined ? REWRITTEN : { refused: "answer_not_kept" };
 }
@@ -453,9 +451,6 @@ function withBox(page: WebContents, answer: ActResult): ActResult {
   return boxCame(page) ? { ...answer, openedBox: true } : answer;
 }
 
-/** What an act whose page tried to send a form answers: the form is the person's (§4.4). */
-const PAGE_POSTED = { handoff: "button_needs_human", pagePosted: true } as const;
-
 /** Waits for the end of the agent's last press on `page`, or says why no act may follow it. */
 const afterPress = (page: WebContents, { ended, mayDrive }: ActScope) =>
   pressOver(page, { ended, stillAtWork: () => stillAtWork(ended, mayDrive) }).then(
@@ -487,7 +482,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       if ("refused" in answer && UNPICKED.has(answer.refused)) return answer;
       const stopped = workerStopped(page);
       if (postsRefused(page) === posted && !stopped) return answer;
-      return "acted" in answer ? PAGE_POSTED : { ...PAGE_POSTED, kept: false };
+      return postedAnswer("acted" in answer ? answer : undefined);
     };
     if (act.kind === "scroll")
       return withBox(

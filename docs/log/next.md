@@ -596,7 +596,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 ## Browser profiles
 
-610. Settings, General says at its end that a choice about follow-up reminders, settled applications, the language or the look was not saved, out of sight of the press. Say it under the row, as a goal for the week does.
+610. Done.
 611. Name in the Remove dialog of a browser profile also the sites that kept something without a cookie.
 612. Give the two questions of a change of browser profile an Arabic picture: the one about a page that answers a form, and the one that closes other tabs beside another application's page.
 613. Make the waits of `phone-live.e2e.ts` and `phone-calls.e2e.ts` that give `shownWhen` an async test ask again from Node. A promise counts as a yes there, so they pass at once. Add a check that refuses an async test in `shownWhen` and `waitForFunction`.
@@ -798,7 +798,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 
 ## Tests
 
-876. Give the speed test "many marks inside a hint" (`packages/browser-engine/tests/answer-words.test.ts`) more room, or measure it another way. In a coverage run on GitHub it once took 71.1 ms of processor time where 68 was allowed (#528).
+876. Give the speed test "many marks inside a hint" (`packages/browser-engine/tests/answer-words.test.ts`) more room, or measure it another way. In a coverage run on GitHub it once took 71.1 ms of processor time where 68 was allowed (#528). Two tests of `elements-under.test.ts` there, on long pages of bare numbers and of one field, once took 1 and 3 percent more than their limit too (#656).
 877. Test that a CV approval undoes its work when the record can't be written. The two tests named for it, in `cv-approval.test.ts` and `cv-approval-own.test.ts`, stop before anything is written (council on #528).
 878. Make the `ac_qa_lookup` tests that read a slow question hold on a slow computer (`person-only.test.ts` and `person-reader.test.ts`). Two failed once on GitHub, and one on `main` before them, when the lookup passed the 5 s the app gives it. It takes about 1.1 s on the owner's computer.
 879. Read a Latin "i" in the options of a list the page draws itself as the guard reads it in a field's words. `combobox-safety.ts` calls such an option odd, so the agent cannot choose an ordinary one such as "Ваше мiсто". `first-option.ts` does the same with the options of a list with no name after a birth date, so a list of countries stays the person's (council on #529).
@@ -1042,7 +1042,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1193. Pick a day also in a calendar whose month changes by arrows alone, as flatpickr before 4.6 draws it, in one that opens only as its box or a button beside it is pressed, and in one the page draws inside the label of its box, as react-datepicker does in a label around it, whose words then read as the box's name. The agent leaves all three to the person since 2026-12-29. A picked day whose page goes to another address by itself is told as not kept, as `untilLeft` in `held-step.ts` ends before the day is read back.
 1194. Close a calendar that stays open once its read-only date box is left again, as one does that closes only on a press outside it (`open-box.ts`). It can lie over a button the agent presses next, which then fails and goes to the person. A box that gives the focus away as it gets it, to its calendar or to nothing, is told to the agent as one a notice keeps the keyboard from, which could name the calendar. No saved form shows either yet. A page can also give its box the focus back as it is left, and the agent hears `read_only` all the same. A calendar that still stands open after the person picked their birth date in it may show the agent the year, the month and the marked day (`hideValues` in `values-page.ts`).
 1195. Say what happened when a form that waits stopped the typing itself. The agent hears "The act is done" then, and "the answer you ticked or chose" (`PAGE_POSTED`, `POSTED_HANDED_OVER` and `NOT_KEPT` in `browser.ts`), though no text went in. They are words of a tool, so a task of their own.
-1196. Tell the agent that a box shows another text also when the page tried to send its form as the box was typed in. `handed` in `act.ts` answers `PAGE_POSTED` then, and the flag `rewritten` is lost.
+1196. Done.
 1197. Close a file chooser that comes late. A page that opens one up to five seconds after a press on Next, once ApplyCalm no longer listens for it, could still show the computer's file dialog. The comment on `withNoDialog` in `step.ts` is also wrong: Playwright tells the page nothing when nobody answers a chooser. `leaveClosed` keeps the choosers' handles too.
 1198. Judge the text next to an upload button, as "Passport copy" in a paragraph above "Choose file". The guard reads the button's name, the names of the groups around it and the field's own words, but no plain text beside it.
 1199. Start no hold on a tab the person has just taken. `heldChange` in `held-step.ts` starts the hold and reads the page before it looks at who has the tab, so a press of the person's in that moment leaves a hold of up to 15 seconds on their page. It holds only what carries the form, or what a pick may send.
@@ -1136,4 +1136,5 @@ The numbers from 1164 to 1169 are left for other branches.
 1287. Test the phone's timer at midnight and the Yes that waits for the computer, once the phone's tests can draw a screen.
 1288. Ask before a new fill when the person hands back a tab whose form may have been sent, as `handedBack` checks only that the tab waits for them.
 1289. Say one thing about optional equal opportunity questions in the playbooks: some bullets say to ask, while an optional field may stay empty.
+1290. Settings, General says at its end that a choice about follow-up reminders, settled applications, the language or the look was not saved, out of sight of the press. Say it under the row, as a goal for the week does.
 1290. Add a check that refuses a message file which holds one key twice in a group. JSON keeps the last one, so a screen shows the wrong words (found on `settings.providers.updating`).
