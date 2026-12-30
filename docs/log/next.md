@@ -1167,3 +1167,6 @@ The numbers from 1164 to 1169 are left for other branches.
 1318. A phone hears the whole list of tabs at each change of a title on any kept page (`phone-guests.ts`). Send only what changed.
 1319. A page handed back whose application then waits in the line may close to make room, as `holdsPage` is false for it (`givesLater` in `hand-back.ts`). Keep it open until its turn.
 1320. Clearing a browser profile closes its pages one by one, with up to 5 seconds for each (`clearedPages` in `job-page-close.ts`). Close them side by side.
+1321. After the person sends an application, the line of a planned follow-up still names its day when reminders were turned off in between.
+1322. The offer to follow an employer reads the followed ones again only as they change or as the line comes on show, and `followFrom` says nothing when the application has no employer.
+1323. A tip to follow that shows nothing leaves an empty row in the feed, with a double gap (`FollowTip`).
