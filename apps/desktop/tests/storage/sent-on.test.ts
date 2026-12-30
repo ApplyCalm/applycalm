@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
+import { endTurn } from "@applycalm/core/approvals";
 import { deleteApplication } from "@applycalm/core/delete";
 import { listKin } from "@applycalm/core/forks";
 import { keepSteered } from "@applycalm/core/message-steer";
-import { keepMessage, messagesOf } from "@applycalm/core/messages";
+import { keepMessage, messagesOf, takeMessages } from "@applycalm/core/messages";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { renameApplication } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -155,6 +156,34 @@ void test(
       await steers();
       assert.deepEqual(await at.answered({ to, text: NOTICE }, true), { status: "queued" });
     }),
+);
+
+void test("a no holds in the next turn too, until the person writes there again", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const at = await realTurn(workspace, folder);
+    const { to, application, live, options } = at;
+    saidNo(await at.answered({ to, text: NOTICE }, false), /said no/);
+    /** The messages of the next turn, which reads what the person wrote meanwhile. */
+    const nextTurn = async (before: number) => {
+      await workspace(endTurn(before, "ended"));
+      const run = await workspace(startRun(application, "codex"));
+      await workspace(takeMessages(application));
+      const turn = { application, run, ended: new AbortController().signal };
+      const waits = { holdMs: 10_000, awayMs: 10_000, gate: { taken: false } };
+      const queue = turnMessages({ options, approvals: live }, turn, waits);
+      return { run, send: () => queue({ to, text: NOTICE }, new AbortController().signal) };
+    };
+    const second = await nextTurn(at.run);
+    saidNo(await second.send(), /said no/);
+    assert.deepEqual(live.waitingApprovals(application), []);
+    await workspace(keepMessage(application, "Tell the other one after all."));
+    const third = await nextTurn(second.run);
+    const shown = at.nextCard();
+    const came = third.send();
+    await shown;
+    await live.answerApproval(application, { run: third.run, number: 1, allowed: true });
+    assert.deepEqual(await came, { status: "queued" });
+  }),
 );
 
 void test(
