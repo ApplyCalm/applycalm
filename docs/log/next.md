@@ -1186,6 +1186,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1337. The test "a file that ended well and left a program at work past its time fails" (`apps/desktop/tests/scripts/e2e.test.ts`) gives its program half a second to end. On a busy Mac it takes longer and the test fails.
 1338. The test "a key that makes every shared secret zero is refused" (`packages/core/tests/phone-link/noise.test.ts`) fails on a Node with OpenSSL 4.1, such as Homebrew's 26.15.1, also on main. OpenSSL gives that refusal another code there (`ERR_OSSL_FAILED_DURING_DERIVATION`), which `isZeroSecret` in `node-crypto.ts` does not know. The key is still refused, but as an unexpected error. The app runs on Electron's own library, so check which code it gives before the fix.
 1339. A quit does not wait until an answer to an approval card is kept, as `CHANNELS.answerApproval` is not in `KEEPS` (`apps/desktop/src/main/under-way.ts`). A yes pressed just before a quit can be lost, with the application it adds or the message it sends (council on the queue tool).
+1340. A phone shows a card on which the agent suggests an application, a message, a copy or a CV with the general words of a permission, as `phone-needs.ts` does not pass on that it is a suggestion (council on the copy tool).
 
 The numbers from 1340 to 1349 are left for other branches.
 

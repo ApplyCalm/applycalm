@@ -1,11 +1,17 @@
 // A copy of its application the agent suggests, to try another CV, or the CV of a copy for use in
 // the original (ARCHITECTURE §3.6). Each has a card, and a yes does what the person's own press does
 // (fork-steps.ts). Nothing is copied or brought back before that.
-import { cvBackTo, type NoCopy, type NoCvBack, noCopyNow } from "@applycalm/core/agent-copies";
+import {
+  cvBackTo,
+  type NoCopy,
+  type NoCvBack,
+  noCopyNow,
+  NotForOriginal,
+  useInOriginal,
+} from "@applycalm/core/agent-copies";
 import { AT_WORK, listApplications, statusOf } from "@applycalm/core/applications";
 import { type NoYes, noBefore } from "@applycalm/core/approval-no";
 import { answerApproval, answerWith } from "@applycalm/core/approvals";
-import { bringBack, BringBackRefused } from "@applycalm/core/bring-back";
 import { forkWith, listKin } from "@applycalm/core/forks";
 import { personsWordsInto } from "@applycalm/core/message-steer";
 import { applicationIds } from "@applycalm/core/other-applications";
@@ -53,6 +59,8 @@ const NO_CV_BACK: Record<NoCvBack, string> = {
   none: "There is no original to use this CV in: this application is no copy, its original was deleted, or it has no tailored CV yet. Tell the person so.",
   unapproved:
     "The person has not approved the CV of this copy yet. Ask them to approve it here first. After that it can go to the original.",
+  reviewing:
+    "The original application holds the CV of a copy that the person still reviews there. Tell them that this CV can go there once they approved that one or kept the CV they had.",
   sent: "The original application was sent, or may have been, so its CV can't change. Tell the person so.",
   archived: "The original application is out of work, so its CV can't change. Tell the person so.",
   closed:
@@ -117,8 +125,8 @@ async function bringsBack(turn: Turn, scope: Scope, awayMs: number): Promise<Cam
   const asking = approvals.askingToMake({ ...scope, onSite });
   const ask = { kind: "cvBack" as const, to, company, role };
   const how = await asking(ask, AbortSignal.timeout(awayMs), async (number) => {
-    if (busy(turn, to)) throw new BringBackRefused({ reason: "working" });
-    return workspace(answerWith(run, number, bringBack(application)));
+    if (busy(turn, to)) throw new NotForOriginal({ reason: "working" });
+    return workspace(answerWith(run, number, useInOriginal(application)));
   });
   if ("ended" in how) return { came: no(ENDED.use_in_original[how.ended]), yes: false };
   refresh(options, how.made);

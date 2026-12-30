@@ -46,7 +46,7 @@ void test("a copy the agent suggested is named once it is made, and every other 
     "The agent suggested a copy to try another CV. You made it",
     "The agent suggested a copy to try another CV. You did not make it",
     "The agent suggested a copy to try another CV. Not answered, so no copy was made",
-    "The agent suggested a copy to try another CV. You said yes, but ApplyCalm could not make it",
+    "The agent suggested a copy to try another CV. You said yes, but ApplyCalm could not make it. To try again, press “Try another CV” in this application’s menu.",
   ]);
   assert.deepEqual(said("ar", items.slice(1, 3)), [
     "اقترح الوكيل نسخة لتجربة سيرة أخرى. أنشأتها",
@@ -63,13 +63,13 @@ void test("a CV suggested for the original names that one, and says what came of
   const asked =
     "The agent suggested using this CV in the original application: Designer at Harbor Grid.";
   assert.deepEqual(said("en", items), [
-    `${asked} You used it there`,
+    `${asked} Its changes went there for you to review`,
     `${asked} You did not use it there`,
     `${asked} Not answered, so it was not used there`,
-    `${asked} You said yes, but ApplyCalm could not use it there`,
+    `${asked} You said yes, but the original could not take it then. Look at its CV there first. To try again, press “Use this CV in the original” here.`,
   ]);
   assert.deepEqual(said("ar", [{ ...over("cvBack"), answer: "allowed" }]), [
-    "اقترح الوكيل استخدام هذه السيرة في الطلب الأصلي. استخدمتها هناك",
+    "اقترح الوكيل استخدام هذه السيرة في الطلب الأصلي. انتقلت تغييراتها إلى هناك لتراجعها",
   ]);
 });
 

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { isolated } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -69,10 +69,10 @@ const turnsIn = (language: Look["language"]) => [
 
 const feedOf = (page: Page) => page.locator("[data-part=feed]");
 
-/** A picture at each size of the window. */
+/** A picture at each size of the window, with `middle` in the middle of what scrolls. */
 const shotsOf =
   (page: Page, { language, appearance }: Look) =>
-  async (name: string) => {
+  async (name: string, middle?: Locator) => {
     for (const [size, end] of [
       [NARROW, "-narrow"],
       [WIDE, ""],
@@ -83,6 +83,7 @@ const shotsOf =
         ({ width, height }) => innerWidth === width && innerHeight === height,
         size,
       );
+      await middle?.evaluate((one) => one.scrollIntoView({ block: "center" }));
       await attachmentShot(page, join(SHOTS, `${name}-${language}-${appearance}${end}.png`));
     }
   };
@@ -91,7 +92,7 @@ interface Journey {
   readonly page: Page;
   readonly say: Say;
   readonly userData: string;
-  readonly shot: (name: string) => Promise<void>;
+  readonly shot: (name: string, middle?: Locator) => Promise<void>;
   /** The names of the application and of its copy, as the feed links to them. */
   readonly names: { readonly original: string; readonly copy: string };
 }
@@ -111,8 +112,7 @@ async function saysYesToCopy({ page, say, userData, shot, names }: Journey, orig
   await shown(feedOf(page).getByText(say("approval.copied"), { exact: true }));
   assert.deepEqual(await keptAnswers(page), ["allowed"]);
   assert.equal(await page.locator("[data-part=copy-made]").count(), 0, "one line says it");
-  await link.evaluate((one) => one.scrollIntoView({ block: "center" }));
-  await shot("copy-made");
+  await shot("copy-made", link);
   await link.click();
   await shown(page.locator("[data-part=forked]"), { timeout: STEP_MS });
   assert.notEqual(shownId(page), original);
@@ -142,16 +142,14 @@ async function saysYesToCv({ page, say, shot, names }: Journey, original: string
 
   const done = feedOf(page).getByText(say("approval.usedThere"), { exact: true });
   await shown(done, { timeout: STEP_MS });
-  await done.evaluate((one) => one.scrollIntoView({ block: "center" }));
-  await shot("cv-used");
+  await shot("cv-used", done);
   await feedOf(page).getByRole("link", { name: names.original, exact: true }).last().click();
   const brought = page.locator("[data-part=cv-brought]");
   await shown(brought, { timeout: STEP_MS });
   assert.equal(shownId(page), original);
   await shown(cvCard(page, say).getByText(SUMMARY));
   await shown(cvCard(page, say).getByRole("button", { name: say("workspace.approveCv") }));
-  await brought.evaluate((one) => one.scrollIntoView({ block: "center" }));
-  await shot("original");
+  await shot("original", brought);
 }
 
 const LOOKS = [
