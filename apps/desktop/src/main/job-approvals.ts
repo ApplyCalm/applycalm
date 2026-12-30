@@ -9,8 +9,8 @@ import {
   askApproval,
   yesNotHeard,
 } from "@applycalm/core/approvals";
+import { NotForOriginal } from "@applycalm/core/agent-copies";
 import { NotAtWork, type sendOn } from "@applycalm/core/agent-messages";
-import { BringBackRefused } from "@applycalm/core/bring-back";
 import { NotForkable } from "@applycalm/core/forks";
 import { addProposed } from "@applycalm/core/other-applications";
 import type { AgentUsed, ApprovalAnswer } from "@applycalm/core/run-events";
@@ -268,7 +268,7 @@ async function told<A>(
 
 /** Whether the person changed what a yes was for before they gave it, which is no failure. */
 const overtakenBy = (error: unknown): boolean =>
-  [NotAtWork, NotForkable, BringBackRefused].some((known) => error instanceof known);
+  [NotAtWork, NotForkable, NotForOriginal].some((known) => error instanceof known);
 
 /** Shows a request whose yes `make` keeps, together with what it makes, under the request's number. */
 async function making<A>(

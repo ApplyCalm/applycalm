@@ -1,9 +1,9 @@
 // Whether an agent may suggest a copy of its own application, or to use the CV of a copy in the
 // original (ARCHITECTURE §3.6). The person's yes then does what their own press does (forks.ts,
 // bring-back.ts), which look again themselves.
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { bringBackOf, type NoBringBack } from "./bring-back.ts";
+import { bringBack, bringBackOf, broughtTo, type NoBringBack } from "./bring-back.ts";
 import { forkable } from "./forks.ts";
 import { cvStep } from "./page-waits.ts";
 import { runsOf } from "./runs.ts";
@@ -23,8 +23,16 @@ export const noCopyNow = (id: number) =>
     return row?.closed === 1 ? ("closed" as const) : ("early" as const);
   });
 
-/** Why the CV of an application can't go to an original: there is none, or no yes to the CV yet. */
-export type NoCvBack = NoBringBack | "none" | "unapproved";
+/**
+ * Why the CV of an application can't go to an original: there is none, no yes to the CV yet, or the
+ * original holds the CV of a copy its person still reviews.
+ */
+export type NoCvBack = NoBringBack | "none" | "unapproved" | "reviewing";
+
+/** The CV of a copy can't go to the original on an agent's suggestion, for `reason`. */
+export class NotForOriginal extends Data.TaggedError("NotForOriginal")<{
+  readonly reason: NoCvBack;
+}> {}
 
 /**
  * The original the CV of the copy `id` can go to, or why it can't. The person approves the CV in
@@ -36,5 +44,16 @@ export const cvBackTo = (id: number) =>
     if (found === undefined) return { refused: "none" } as const;
     if (cvStep(yield* runsOf(id)) !== "approved") return { refused: "unapproved" } as const;
     const { origin, refused } = found;
-    return refused === undefined ? { to: origin.id } : { refused };
+    if (refused !== undefined) return { refused };
+    // That CV would make way, and the person's comments on it with it (bring-back.ts).
+    const reviewed = yield* broughtTo(origin.id, yield* runsOf(origin.id));
+    return reviewed === undefined ? { to: origin.id } : ({ refused: "reviewing" } as const);
+  });
+
+/** Puts the CV of the copy `id` before the person in the original, while `cvBackTo` allows it. */
+export const useInOriginal = (id: number) =>
+  Effect.gen(function* () {
+    const { refused } = yield* cvBackTo(id);
+    if (refused !== undefined) return yield* new NotForOriginal({ reason: refused });
+    return yield* bringBack(id);
   });

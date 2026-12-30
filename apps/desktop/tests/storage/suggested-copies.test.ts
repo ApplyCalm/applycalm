@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { endTurn } from "@applycalm/core/approvals";
+import { bringBack, broughtTo } from "@applycalm/core/bring-back";
 import { familyOf } from "@applycalm/core/fork-hold";
 import { forkApplication } from "@applycalm/core/forks";
 import { keepSteered } from "@applycalm/core/message-steer";
@@ -182,6 +183,22 @@ void test("a yes that comes after the original went to work changes nothing ther
     saidNo(came, /could not use this CV/);
     assert.equal(await workspace(waitingTailoring(first)), undefined);
     assert.deepEqual(at.failed, [], "the person did that, so it is no failure");
+  }),
+);
+
+void test("a yes takes the place of no CV that came to the original meanwhile", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const { first, at } = await approvedCopy(workspace, folder);
+    const other = await workspace(forkApplication(folder, first));
+    await workspace(approveTailoring(other, [], "resume.pdf"));
+    const came = await at.answered("use_in_original", true, async () => {
+      await workspace(bringBack(other));
+    });
+    saidNo(came, /could not use this CV/);
+    const waits = await workspace(broughtTo(first, await workspace(runsOf(first))));
+    assert.equal(waits?.fork, other);
+    assert.deepEqual(at.failed, []);
+    saidNo(await at.send("use_in_original"), /could not use this CV/);
   }),
 );
 

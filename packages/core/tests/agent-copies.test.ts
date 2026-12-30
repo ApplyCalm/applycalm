@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { cvBackTo, noCopyNow } from "../src/agent-copies.ts";
+import { cvBackTo, noCopyNow, NotForOriginal, useInOriginal } from "../src/agent-copies.ts";
 import { addApplication, listApplications } from "../src/applications.ts";
 import { answerApproval, answerWith, askApproval } from "../src/approvals.ts";
 import { attentionOf } from "../src/attention.ts";
-import { bringBack } from "../src/bring-back.ts";
+import { bringBack, keepOwnCv } from "../src/bring-back.ts";
 import { forkWith } from "../src/forks.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { runsOf, startRun } from "../src/runs.ts";
@@ -57,6 +57,22 @@ void test("a CV goes to the original once approved in its copy, and says why not
     assert.deepEqual(await inStore(folder, cvBackTo(made)), { refused: "working" });
     await inStore(folder, moveApplication(id, "archived"));
     assert.deepEqual(await inStore(folder, cvBackTo(made)), { refused: "archived" });
+  }));
+
+void test("a CV that waits for the person in the original makes no way for an agent's suggestion", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    const first = await readyFork(folder, id);
+    const second = await readyFork(folder, id);
+    await atTime(folder, LATER, bringBack(first));
+    const before = await kinds(folder, id);
+    assert.deepEqual(await inStore(folder, cvBackTo(second)), { refused: "reviewing" });
+    const refusal = await failure(folder, useInOriginal(second));
+    assert.ok(refusal instanceof NotForOriginal);
+    assert.equal(refusal.reason, "reviewing");
+    assert.deepEqual(await kinds(folder, id), before);
+    await atTime(folder, LATER, keepOwnCv(id));
+    assert.equal(await atTime(folder, LATER, useInOriginal(second)), id);
   }));
 
 void test("a yes to a copy is kept with the copy, or neither is", () =>
