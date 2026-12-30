@@ -556,6 +556,11 @@
       "sites": "Sites the AI stays off",
       "sitesDescription": "The AI reads and fills nothing on these sites. A name such as example.org also covers jobs.example.org. You can still open these sites and apply there yourself.",
       "showAll": "Show all {{number}} sites",
+      "guides": "Guides for filling forms",
+      "guidesDescription": "Many employers take applications through a system such as Workday. ApplyCalm has guides that help the AI with some of these forms, and your organization decides which it can use. The AI can still fill a form without a guide. You don’t need to do anything.",
+      "guidesUsed": "Guides the AI can use",
+      "guidesChanged": "Guides the AI can’t use, because they differ from the version your organization reviewed",
+      "guidesOff": "Guides your organization left out",
       "loadFailed": "ApplyCalm could not read what your organization set."
     },
     "sites": {

@@ -109,7 +109,7 @@ export interface JobRunOptions
   readonly kept?: KeptPages;
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
-  /** The playbooks the app ships, which a fill turn's agent reads (ATS_PLAYBOOKS §1). */
+  /** The playbooks a fill turn's agent may read (ATS_PLAYBOOKS §1). */
   readonly playbooks: readonly Playbook[];
   /** The forms on `application`'s line, on the tab `tabId` if given, which leaving work drops. */
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;

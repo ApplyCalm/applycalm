@@ -1,6 +1,7 @@
 // Reads the repository's playbooks into the list a build keeps beside its main process, as
 // `playbooks.json`, which the main process reads (ATS_PLAYBOOKS §2). Bun reads each playbook's
 // YAML front matter here, at build time, since shipped code never calls Bun (AGENTS.md, rule 27).
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +25,8 @@ export function readPlaybook(text: string, file: string): Playbook {
     throw new Error(`${file} has no front matter between two lines of ---`);
   try {
     const front = readFront(Bun.YAML.parse(markdown.slice(FENCE.length, end + 1)));
-    return { ...front, guidance: markdown.slice(end + 1 + FENCE.length).trim() };
+    const sha256 = createHash("sha256").update(markdown).digest("hex");
+    return { ...front, guidance: markdown.slice(end + 1 + FENCE.length).trim(), sha256 };
   } catch (error) {
     throw new Error(`${file} is not a playbook ApplyCalm can ship`, { cause: error });
   }

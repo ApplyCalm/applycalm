@@ -1,6 +1,7 @@
 // The build's reading of the repository's playbooks into the list the main process reads
 // (ATS_PLAYBOOKS §2). Bun reads the YAML, so these tests run under `bun test`.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +29,7 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
   const ashby = shipped.find((playbook) => playbook.id === "ashby");
   assert.ok(greenhouse !== undefined && lever !== undefined && ashby !== undefined);
 
-  const { guidance, ...facts } = greenhouse;
+  const { guidance, sha256: _, ...facts } = greenhouse;
   assert.deepEqual(facts, {
     id: "greenhouse",
     name: "Greenhouse",
@@ -201,6 +202,14 @@ void test("each shipped playbook says what a closed posting answers", () => {
   // Where a posting closed since 2024 moved to on 2026-12-22, and one that is open.
   assert.ok(matchesAddress(redirect, "https://job-boards.greenhouse.io/kestrel?error=true"));
   assert.ok(!matchesAddress(redirect, "https://job-boards.greenhouse.io/kestrel/jobs/4012"));
+});
+
+void test("a playbook carries the hash an administrator reads of its file", () => {
+  // As `shasum -a 256 playbooks/greenhouse.md` prints it.
+  for (const { id, sha256 } of readPlaybooks()) {
+    const file = join(import.meta.dirname, "../../../../playbooks", `${id}.md`);
+    assert.equal(sha256, createHash("sha256").update(readFileSync(file)).digest("hex"), id);
+  }
 });
 
 void test("a playbook's text after its front matter is its guidance", () => {

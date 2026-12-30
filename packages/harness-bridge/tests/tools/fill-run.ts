@@ -35,6 +35,7 @@ const KESTREL = {
 /** A made-up playbook of the fill turn's server, matched on Greenhouse's boards. */
 export const PLAYBOOK: Playbook = {
   id: "greenhouse",
+  sha256: "0".repeat(64),
   name: "Greenhouse",
   version: 1,
   status: "draft",

@@ -1,3 +1,4 @@
+import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { app, type BrowserWindow, nativeTheme } from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
@@ -37,6 +38,7 @@ export function serveSettings(
     tell,
     workspace,
     policy,
+    playbooks,
   }: {
     readonly text: i18n;
     readonly browser: ServedBrowser;
@@ -44,9 +46,11 @@ export function serveSettings(
     readonly workspace: Workspace;
     /** What an organisation set for this computer, which no change here touches. */
     readonly policy: ManagedPolicy | undefined;
+    /** Every playbook the app ships, which the policy may keep from the agent. */
+    readonly playbooks: readonly Playbook[];
   },
 ): void {
-  servePolicy(window, policy);
+  servePolicy(window, policy, playbooks);
   sendTraces(settings.current());
   handle(window, TEST_COLLECTOR, CollectorAddress, (address) => testCollector(address));
   handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({

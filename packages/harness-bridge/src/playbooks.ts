@@ -61,6 +61,8 @@ export const PlaybookFront = Schema.Struct(frontFields).check(testedPatternsScop
 export const PlaybookSchema = Schema.Struct({
   ...frontFields,
   guidance: Schema.String,
+  /** Of the whole file, front matter too, by which an organisation names the text it reviewed. */
+  sha256: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
 }).check(testedPatternsScoped);
 export type Playbook = typeof PlaybookSchema.Type;
 
