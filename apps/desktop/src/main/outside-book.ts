@@ -13,7 +13,8 @@ import {
   type OutsideJob,
 } from "../shared/outside-agents.ts";
 import { type KeptProposal, marksOf, newProposal, type OutsideKept } from "./outside-file.ts";
-import { linked, within } from "./proposed-jobs.ts";
+import { within } from "./one-card.ts";
+import { linked } from "./proposed-jobs.ts";
 import type { Workspace } from "./workspace.ts";
 
 const HOUR_MS = 60 * 60_000;

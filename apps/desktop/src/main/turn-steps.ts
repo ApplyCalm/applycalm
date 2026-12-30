@@ -2,7 +2,7 @@
 // mode is read, whose card it is, and what ends it as a no.
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
-import { steeredInto } from "@applycalm/core/message-steer";
+import { personsWordsInto } from "@applycalm/core/message-steer";
 import { confirmedSite } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
 import { askedStep } from "./asked-step.ts";
@@ -56,7 +56,7 @@ export function turnSteps(
     return (await asking({ kind: "steps", steps: shown, ...why }, over, stands)).ended;
   };
   const asks = async () => looked() || (await byMode());
-  const words = () => workspace(steeredInto(run));
+  const words = () => workspace(personsWordsInto(run));
   const unheard = actUnheard(options, scope);
   const waits = { gatherMs: GATHER_MS, holdMs: holdOf(scope.agent), awayMs: AWAY_MS };
   return (work) => askedSteps(work, { asks, ask, words, unheard, ...waits });

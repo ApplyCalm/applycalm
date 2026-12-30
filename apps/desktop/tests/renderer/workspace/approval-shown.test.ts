@@ -15,6 +15,13 @@ const step = {
   value: "sam@example.com",
 } as const;
 const proposed = { kind: "application", company: "Harbor Grid", role: "Designer" } as const;
+const message: Judged = {
+  kind: "message",
+  to: 9,
+  company: null,
+  role: null,
+  text: "Two months.",
+};
 const file = { change: "add", path: "/run/a", diff: "+a" } as const;
 
 void test("a request a card shows whole leaves nothing out", () => {
@@ -51,6 +58,9 @@ void test("a cut in any part of a request leaves something out, until there is r
     { ...proposed, company: PATH },
     { ...proposed, role: PATH },
     { ...proposed, link: LONG },
+    { ...message, text: LONG },
+    { ...message, company: PATH },
+    { ...message, role: PATH },
     { ...server, message: LONG },
     { ...server, sends: LONG },
     { ...server, toolGets: LONG },

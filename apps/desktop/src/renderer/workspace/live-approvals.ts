@@ -8,7 +8,7 @@ type Answered = Extract<FeedEvent, { readonly kind: "approvalAnswer" }>;
 
 /** The card of request `asked` of run `run`, with what it asks for while it waits. */
 export function approvalCard(asked: Asked, run: number, { approvals = [] }: JobView): FeedItem {
-  const { number, asks, server, job } = asked;
+  const { number, asks, server, job, named } = asked;
   const waiting = approvals.find((one) => one.run === run && one.number === number);
   return {
     kind: "approval",
@@ -17,6 +17,7 @@ export function approvalCard(asked: Asked, run: number, { approvals = [] }: JobV
     asks,
     ...(server === undefined ? {} : { server }),
     ...(job === undefined ? {} : { job }),
+    ...(named === undefined ? {} : { to: named }),
     ...(waiting === undefined ? {} : { waiting }),
   };
 }

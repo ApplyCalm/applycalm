@@ -13,13 +13,13 @@ import { SqlClient } from "effect/sql";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { type AddEnded, approvals } from "../../src/main/job-approvals.ts";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
+import { within } from "../../src/main/one-card.ts";
 import {
   linksIn,
   MOST_PROPOSED,
   type Proposing,
   proposals,
   turnProposals,
-  within,
 } from "../../src/main/proposed-jobs.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";

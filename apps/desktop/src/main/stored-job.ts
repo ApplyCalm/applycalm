@@ -15,7 +15,7 @@ import { runsOf, type StoredRun } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
 import { Effect } from "effect";
 import { cvsOfJob } from "./job-cvs.ts";
-import { withLookedNames } from "./looked-names.ts";
+import { withLookedNames, withWriters } from "./looked-names.ts";
 
 /** What of `waits` no card of the application may ask, so its row and its header say it (Next 886). */
 function standsFor(waits: Attention | undefined, runs: readonly StoredRun[], cvs: number) {
@@ -38,7 +38,7 @@ export const storedJob = (id: number) =>
     const runs = kept.map((run) => ({ ...run, events: withLookedNames(run.events, all) }));
     const due = yield* dueTurn(id);
     const left = yield* leftOver(id);
-    const messages = yield* shownMessages(id);
+    const messages = withWriters(yield* shownMessages(id), all);
     const picked = yield* agentChoiceOf(id);
     const mode = yield* stepModeOf(id);
     const suggested = yield* suggestedAt(id);

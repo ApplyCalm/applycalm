@@ -11,6 +11,7 @@ import type { Language } from "../shared/settings.ts";
 import type { TurnRun } from "./job-browser.ts";
 import type { Runs } from "./job-tools.ts";
 import { turnProposals } from "./proposed-jobs.ts";
+import { turnMessages } from "./sent-on.ts";
 import { threadWaits } from "./thread-waits.ts";
 import { AWAY_MS, holdOf } from "./turn-steps.ts";
 
@@ -57,6 +58,7 @@ export function turnLooks(
       return first && onTab();
     },
     propose: turnProposals(runs, scope, looked, waits),
+    queue: turnMessages(runs, scope, waits),
     wait: threadWaits(runs, scope, allowed),
   };
   return { threads, looked };

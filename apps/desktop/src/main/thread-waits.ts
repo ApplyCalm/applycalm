@@ -11,7 +11,7 @@ import type { ThreadCalls, ThreadWork } from "@applycalm/harness-bridge/tools/th
 import { Effect } from "effect";
 import type { TurnRun } from "./job-browser.ts";
 import { activityOf, type Runs } from "./job-tools.ts";
-import { within } from "./proposed-jobs.ts";
+import { within } from "./one-card.ts";
 
 type Waited = Pick<Runs, "working" | "driven" | "going" | "line"> & {
   readonly options: Pick<Runs["options"], "workspace">;

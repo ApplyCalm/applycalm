@@ -2,6 +2,7 @@
 import { Mentions } from "@applycalm/core/mentions";
 import { PointedFields } from "@applycalm/core/message-fields";
 import { Schema } from "effect";
+import { LookedApplication } from "./looked-at.ts";
 
 /** Files the person sent, by number and name. A picture's bytes are asked for one by one. */
 const FileSchema = Schema.Struct({ id: Schema.Int, name: Schema.String });
@@ -26,6 +27,12 @@ export const ShownMessageSchema = Schema.Struct({
   sentAt: Schema.String,
   ...ShownFilesSchema.fields,
   ...MessageNames,
+  /**
+   * The application whose agent wrote it, which the person sent on, or 0 once that one is deleted.
+   * None for the person's own. `writer` has its names while the person still has it.
+   */
+  by: Schema.optionalKey(Schema.Int),
+  writer: Schema.optionalKey(LookedApplication),
   /** The number a queued one is changed or taken back by, while no turn has read it. */
   queued: Schema.optionalKey(Schema.Int),
   /** The run that read it. */
@@ -64,3 +71,6 @@ export const clearFields = {
   /** Whether anything was said since, which /clear keeps from the next turn. */
   canClear: Schema.optionalKey(Schema.Boolean),
 };
+
+/** The application whose agent wrote a message, or one the person deleted since. */
+export type Writer = LookedApplication | "deleted";

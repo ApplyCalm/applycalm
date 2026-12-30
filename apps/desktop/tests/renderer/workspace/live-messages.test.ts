@@ -390,3 +390,16 @@ void test("a message keeps what it mentions in the feed", () => {
   const last = feedOf([run([])], [wrote("Say it as there.", 5, { queued: 3, mentions })]).at(-1);
   assert.deepEqual(last?.kind === "person" ? last.mentions : undefined, mentions);
 });
+
+void test("a message another agent wrote says whose it is, and joins none of the person's", () => {
+  const writer = { id: 4, company: "Harbor Grid", role: "Designer" };
+  const messages = [
+    wrote("Shorter, please.", 5, { run: 2 }),
+    wrote("The notice period is two months.", 6, { run: 2, by: 4, writer }),
+    wrote("It was one.", 7, { run: 2, by: 0 }),
+  ];
+  const feed = feedOf([run([]), later(2, 42)], messages);
+  const whose = feed.flatMap((item) => (item.kind === "person" ? [item.agentOf] : []));
+  assert.deepEqual(whose.slice(-3), [undefined, writer, "deleted"]);
+  assert.equal(joinsOf(feed.slice(-4, -1)).size, 0);
+});

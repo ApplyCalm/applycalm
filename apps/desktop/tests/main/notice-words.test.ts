@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
-import { followUpWords, noticeWords, severalWords } from "../../src/main/notice-words.ts";
+import {
+  besideKind,
+  followUpWords,
+  noticeWords,
+  severalWords,
+} from "../../src/main/notice-words.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const said = async (many: number, choices: Pick<Settings, "language" | "digits">) => {
@@ -77,5 +82,16 @@ void test("a new application the agent suggests is told of as no permission", as
     const title = (waits: { suggestion?: true }) =>
       noticeWords(t, { kind: "approval", ...waits }, { role: null, company: null }).title;
     assert.deepEqual([title({}), title({ suggestion: true })], [permission, suggestion]);
+  }
+});
+
+void test("a message the agent wants to send another application is told of as that", async () => {
+  for (const [language, words] of [
+    ["en", "The agent wants to send a message to another application"],
+    ["ar", "يريد الوكيل إرسال رسالة إلى طلب آخر"],
+  ] as const) {
+    const { t } = await startMainI18n(language);
+    const waits = { kind: "approval", ...besideKind({ suggestion: true, toSend: true }) } as const;
+    assert.equal(noticeWords(t, waits, { role: null, company: null }).title, words);
   }
 });

@@ -20,10 +20,11 @@ import { planWords } from "./plan-words.ts";
 import { problemWords } from "./problem-words.ts";
 import { joined, shortened, type Voice, voiceOn } from "./voice.ts";
 
-/** A card that waits: its heading, and the job of one that suggests an application. */
+/** A card that waits: its heading, and the application of one that suggests one or writes to it. */
 function askWords(t: TFunction, ask: HarnessAsk, locale: Locale): string {
   const title = approvalTitle(t, ask, locale);
-  return ask.kind === "application" ? joined([title, applicationName(t, ask)]) : title;
+  const names = ask.kind === "application" || ask.kind === "message";
+  return names ? joined([title, applicationName(t, ask)]) : title;
 }
 
 /** A look at the person's other applications, and whether each step in the page asks from now on. */

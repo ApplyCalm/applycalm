@@ -82,7 +82,8 @@ export const HandoverBrief = Schema.Struct({
   openQuestions: Schema.Array(Schema.String),
   recentMessages: Schema.Array(
     Schema.Struct({
-      who: Schema.Literals(["user", "agent"]),
+      // The person sent on what the agent of another application wrote.
+      who: Schema.Literals(["user", "agent", "otherAgent"]),
       text: Schema.String,
     }),
   ),

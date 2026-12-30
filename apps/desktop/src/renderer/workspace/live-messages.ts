@@ -180,7 +180,7 @@ export function personItem(
   steering: readonly number[] = [],
 ): Extract<FeedItem, { kind: "person" }> {
   const { text, sentAt, pictures, documents, otherFiles, fields, mentions } = message;
-  const { queued, steered } = message;
+  const { queued, steered, by, writer = "deleted" } = message;
   const onItsWay = queued !== undefined && steering.includes(queued);
   return {
     kind: "person",
@@ -195,6 +195,7 @@ export function personItem(
       ? {}
       : { queued: { message: queued, sentAt, ...(onItsWay ? { steering: true } : {}) } }),
     ...(steered === undefined ? {} : { steered: true }),
+    ...(by === undefined ? {} : { agentOf: writer }),
   };
 }
 

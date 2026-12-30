@@ -25,6 +25,7 @@ export const ProblemTool = Schema.Literals([
   "ac_task_status",
   "ac_thread_launch",
   "ac_thread_list",
+  "ac_thread_queue",
   "ac_thread_read",
   "ac_thread_search",
   "ac_thread_wait",

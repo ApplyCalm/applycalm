@@ -19,6 +19,7 @@
     "./recordings": "./src/recordings.ts",
     "./next-step": "./src/next-step.ts",
     "./agent-plans": "./src/agent-plans.ts",
+    "./agent-messages": "./src/agent-messages.ts",
     "./plan-events": "./src/plan-events.ts",
     "./note-problem": "./src/note-problem.ts",
     "./tool-problem": "./src/tool-problem.ts",

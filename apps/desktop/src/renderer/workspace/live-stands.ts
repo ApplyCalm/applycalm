@@ -5,14 +5,15 @@ import { lastWord } from "@applycalm/core/page-waits";
 import type { JobView } from "../../shared/job.ts";
 import type { Application, Waiting } from "../preview/model.ts";
 
-/** What the agent's first request waits for: an answer, a look at its suggestion, or a yes or a no. */
+/** What the agent's first request waits for: an answer, a look at what it suggests, or a yes or a no. */
 export function approvalWaits({
   approvals = [],
 }: JobView): Pick<Application, "waiting" | "agentAsks"> {
   const kind = approvals[0]?.ask.kind;
   if (kind === undefined) return {};
   if (kind === "questions") return { waiting: "question", agentAsks: true };
-  return { waiting: kind === "application" ? "suggestion" : "approval", agentAsks: true };
+  const suggests = kind === "application" || kind === "message";
+  return { waiting: suggests ? "suggestion" : "approval", agentAsks: true };
 }
 
 /** Whether a turn is due that only Continue starts, as the last one ended with words alone. */

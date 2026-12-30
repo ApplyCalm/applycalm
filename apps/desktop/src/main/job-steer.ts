@@ -1,7 +1,7 @@
 // The person's message sent into the turn at work, as T3 Code steers one (docs/T3_FEATURES.md §3).
 // It is a queued message first, and stays one until the agent shows it has the words, so an error,
 // a stop, a quit or a turn that ends in the same moment leaves it for the next turn.
-import { keepSteered, wordsSaid, wordsToSteer } from "@applycalm/core/message-steer";
+import { isAgents, keepSteered, wordsSaid, wordsToSteer } from "@applycalm/core/message-steer";
 import type { QueuedMessage } from "@applycalm/core/messages";
 import type { Steer } from "@applycalm/harness-bridge/steer";
 import { steerTask } from "@applycalm/harness-bridge/tools/job-task";
@@ -82,7 +82,7 @@ async function sendInto(
   const text = await options.workspace(wordsToSteer(application, of));
   if (text === undefined) return false;
   const said = await options.workspace(wordsSaid(application, run));
-  const at = await steer(steerTask(text));
+  const at = await steer(steerTask(text, await options.workspace(isAgents(of))));
   if (at === undefined) return false;
   return options.workspace(keepSteered(application, { ...of, text, run, said, at }));
 }

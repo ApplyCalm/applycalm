@@ -52,8 +52,10 @@ export interface Attention {
   readonly otherSite?: true;
   /** What stands ready in place of a filled-in form: the email's draft, or the CV and answers. */
   readonly made?: "email" | "pack";
-  /** The request is about a new application the agent suggested, so its words ask for no permission. */
+  /** The request is about something the agent suggested, so its words ask for no permission. */
   readonly suggestion?: true;
+  /** What it suggested is a message for the agent of another application. */
+  readonly toSend?: true;
   /**
    * The page of the filled form closed with the app, so the next step is to have it filled again, or
    * first to confirm its site again, whose yes the person took back.
@@ -272,6 +274,7 @@ function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
     key,
     request: true,
   } as const;
+  if (asks === "message") return { ...waits, suggestion: true, toSend: true };
   return asks === "application" ? { ...waits, suggestion: true } : waits;
 }
 

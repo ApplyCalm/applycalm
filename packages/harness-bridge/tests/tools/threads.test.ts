@@ -27,6 +27,7 @@ import { Answers, job, lookEvents, other, Rows, runs, scene } from "./thread-sce
 const THREAD_TOOLS = [
   "ac_thread_launch",
   "ac_thread_list",
+  "ac_thread_queue",
   "ac_thread_read",
   "ac_thread_search",
   "ac_thread_wait",
@@ -38,6 +39,7 @@ const THREADS: ThreadCalls = {
   allowed: async () => true,
   looked: () => false,
   propose: async () => ({ status: "waitsForYes" }),
+  queue: async () => ({ status: "waitsForYes" }),
   wait: async () => ({ work: "idle", timedOut: false }),
 };
 

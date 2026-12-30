@@ -7,9 +7,6 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound, sourceUrlOf } from "@applycalm/core/applications";
 import { waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
-import type { Written } from "@applycalm/core/message-fields";
-import { lastQueued } from "@applycalm/core/message-steer";
-import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { needsHandBack } from "@applycalm/core/page-waits";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
 import type { TabState } from "@applycalm/browser-engine/tab";
@@ -20,8 +17,6 @@ import { ApprovalAnswerSchema, StepModePickSchema } from "../shared/approval-ans
 import { AskedApplicationsSchema } from "../shared/asked-questions.ts";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
-  type AgentMessage,
-  AgentMessageSchema,
   AgentPickSchema,
   ApplicationIdSchema,
   type CvChoice,
@@ -34,16 +29,9 @@ import {
 } from "../shared/job.ts";
 import { NewAgentPickSchema } from "../shared/new-agent.ts";
 import { StopJobSchema } from "../shared/stop-job.ts";
-import { QueuedEditSchema, QueuedMessageSchema } from "../shared/job-queued.ts";
 import { SaveTabJobSchema, StartJobSchema } from "../shared/shown-agent.ts";
 import { searchNumber } from "../shared/searches.ts";
-import {
-  DocumentAskSchema,
-  FormPictureAskSchema,
-  PictureAskSchema,
-  PicturedAnswerSchema,
-  PicturedMessageSchema,
-} from "../shared/job-pictures.ts";
+import { PicturedAnswerSchema } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
 import { askedOf } from "./asked-questions.ts";
 import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
@@ -53,7 +41,6 @@ import type { ToolKey } from "../shared/providers.ts";
 import type { Settings } from "../shared/settings.ts";
 import { recordOf } from "./applications-view.ts";
 import type { CopiesApplication } from "./browser-profiles.ts";
-import { handovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { sentIt } from "./held-send.ts";
@@ -67,11 +54,7 @@ import { serveLine } from "./line-ipc.ts";
 import { reported } from "./line-calls.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
 import { serveSavedCv, serveTailored } from "./job-cv-ipc.ts";
-import { jobDocument } from "./job-document.ts";
 import { openEmailDraft } from "./job-pack.ts";
-import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
-import { serveAside } from "./job-aside-ipc.ts";
-import { editQueued, removeQueued } from "./job-queued.ts";
 import type { Current, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
@@ -82,13 +65,13 @@ import { leavingTab, phoneTries, tabNow } from "./phone-retry.ts";
 import { LinkSent, phoneStarts } from "./phone-start.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
-import { untilOver, workOf } from "./under-way.ts";
 import { serveRecordings } from "./recordings-ipc.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { chosenFallback, type StandIns } from "./stand-in.ts";
 import { serveSearches } from "./searches-ipc.ts";
 import type { DefaultServices } from "./default-agent.ts";
+import { againUnlessAtWork, serveMessages } from "./message-ipc.ts";
 import { serveMentions } from "./mention-ipc.ts";
 import { serveSideChat } from "./side-chat-ipc.ts";
 import { serveStash } from "./stash-ipc.ts";
@@ -163,98 +146,7 @@ async function again(
     services.runs.goOn(id, application.sourceUrl, confirmed, current).catch(services.actionFailed);
 }
 
-/**
- * The turn the person's word made due, as `again` starts it, unless a turn of the application is
- * at work as it would start, so two words sent at once start one turn (council on #212). It counts
- * as going on from here, so an approval sent right after waits for it.
- */
-function againUnlessAtWork(services: JobServices, id: number, current: Current): void {
-  services.runs
-    .goOnUnlessAtWork(id, services.workspace(sourceUrlOf(id)), current)
-    .catch(services.actionFailed);
-}
-
 export type Ordered = ReturnType<typeof requestOrder>["ordered"];
-
-/**
- * What follows a message the person wrote to the agent, once it is kept. While no turn works, the
- * turn the application is due starts and reads it, as Try again does. A fill starts nothing, since
- * the tab is the person's until their Hand back (ARCHITECTURE §4.3), and while a card waits on the person no turn is due:
- * the next turn reads the message then (Questions 19). A search starts nothing either: it reads
- * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08). Only a
- * search that never began starts, as after a quit before it, since no Try again shows then.
- */
-function afterMessage(services: JobServices, id: number, current: Current): Promise<void> {
-  services.changed(id);
-  if (!current() || services.runs.working(id)) return Promise.resolve();
-  const link = async () =>
-    (await services.workspace(startsOnMessage(id)))
-      ? services.workspace(sourceUrlOf(id))
-      : undefined;
-  return services.runs.goOnUnlessAtWork(id, link(), current);
-}
-
-/**
- * Keeps a message from the box, and answers once it is kept: the turn it starts by `afterMessage`'s
- * rule goes on after the answer, as a message's pictures do, so a failure there is not the send's.
- */
-async function messaged(
-  services: JobServices,
-  { application, text, steer, fields, mentions, handed }: AgentMessage & Pick<Written, "handed">,
-  current: Current,
-) {
-  const id = Number(application);
-  const starts = await services.workspace(
-    keepMessageStarts(id, { text, fields, mentions, handed }),
-  );
-  services.changed(id);
-  if (starts && current() && !services.runs.working(id)) againUnlessAtWork(services, id, current);
-  if (steer !== true) return;
-  const queued = await services.workspace(lastQueued(id, text));
-  if (queued !== undefined) services.runs.steer(id, queued);
-}
-
-function serveMessages(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
-  const said = (message: AgentMessage) =>
-    ordered(message.application, (current) => messaged(services, message, current));
-  handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, said);
-  // A message from the command line tool goes the same way, and a failure of it shows here. One
-  // whose turn comes after the tool said that it did not arrive is not kept.
-  handovers.serve(({ application, text, handed }, inTime) => {
-    const keeping = ordered(application, async (current) => {
-      if (inTime()) await messaged(services, { application, text, handed }, current);
-    });
-    untilOver(workOf(CHANNELS.sendJobMessage), keeping).catch(services.actionFailed);
-  });
-  // A message whose pictures are refused is no message at all, and nothing follows it.
-  handle(window, CHANNELS.sendJobPictures, PicturedMessageSchema, (message) =>
-    ordered(message.application, (current) =>
-      keptThen(services.workspace, services.files.folder, message, (id) =>
-        afterMessage(services, id, current),
-      ),
-    ),
-  );
-  handle(window, CHANNELS.editJobMessage, QueuedEditSchema, (edit) => editQueued(services, edit));
-  handle(window, CHANNELS.removeJobMessage, QueuedMessageSchema, (of) =>
-    removeQueued(services, of),
-  );
-  handle(window, CHANNELS.steerJobMessage, QueuedMessageSchema, ({ application, ...of }) =>
-    services.runs.steer(Number(application), of),
-  );
-  serveAside(window, services, ordered);
-  handle(window, CHANNELS.jobDocument, DocumentAskSchema, (ask) =>
-    jobDocument(services.workspace, services.files.folder, ask, (text) =>
-      clipboard.writeText(text),
-    ),
-  );
-  // A picture goes to the app's own page alone, and only one of the application it names.
-  handle(window, CHANNELS.jobPicture, PictureAskSchema, (ask) =>
-    pictureAddress(services.workspace, services.files.folder, ask),
-  );
-  handle(window, CHANNELS.formPicture, FormPictureAskSchema, (ask) =>
-    formPictureAddress(services.files.folder, ask),
-  );
-}
 
 /**
  * Save the answer even when the person took the tab. If the asking turn is still working,

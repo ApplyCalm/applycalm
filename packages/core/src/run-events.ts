@@ -254,6 +254,8 @@ export const ApprovalKind = Schema.Literals([
   "steps",
   // A new application the agent proposes, which ApplyCalm asks about itself too.
   "application",
+  // A message it wrote for the agent of another application.
+  "message",
 ]);
 export type ApprovalKind = typeof ApprovalKind.Type;
 
@@ -264,7 +266,7 @@ export type SuggestedJob = typeof SuggestedJob.Type;
 /**
  * The person's yes or no to a request, or that its turn ended or took it back before either. A yes
  * is `overtaken` when the files or the page had changed since, or when the application it was to
- * add could not be kept, and the agent heard no.
+ * add or the message it was to send could not be kept, and the agent heard no.
  */
 export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered", "overtaken"]);
 export type ApprovalAnswer = typeof ApprovalAnswer.Type;
@@ -458,6 +460,8 @@ export const NewRunEvent = Schema.Union([
     asks: ApprovalKind,
     server: Schema.optionalKey(Schema.String),
     job: Schema.optionalKey(SuggestedJob),
+    /** The application a message it wrote is for. The words are kept only there, once sent. */
+    to: Schema.optionalKey(Schema.Int),
     ...at,
   }),
   /** How request `number` of the run ended. */

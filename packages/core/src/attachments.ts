@@ -23,7 +23,7 @@ import {
 import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
-import { fromColumn, type Written } from "./message-fields.ts";
+import { fromColumn, type Written, writtenBy } from "./message-fields.ts";
 import { isKept, isPersons, ShownRead, shownColumns, shownRead } from "./message-reads.ts";
 import { keepMessage, type QueuedMessage, MessageRow, readerOf, takeMessages } from "./messages.ts";
 import {
@@ -400,7 +400,7 @@ export const shownMessages = (application: number) =>
       Request: Schema.Int,
       Result: Sent,
       execute: (key) => sql`
-        SELECT id, text, sent_at AS sentAt, fields, ${shownColumns(sql)}
+        SELECT id, text, sent_at AS sentAt, fields, written_by AS by, ${shownColumns(sql)}
         FROM messages WHERE application_id = ${key} AND ${isPersons(sql)} ORDER BY id
       `,
     });
@@ -417,6 +417,7 @@ export const shownMessages = (application: number) =>
     return (yield* sent(application)).map(({ id: message, text, sentAt, ...read }) => ({
       text,
       sentAt,
+      ...writtenBy(read.by),
       ...fromColumn(read.fields),
       ...shownFiles(files.filter((file) => file.message === message)),
       ...shownRead(message, read),
