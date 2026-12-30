@@ -223,6 +223,12 @@ export class LivePage {
     return this.#shown.drawn?.picture.document;
   }
 
+  /** The person goes to another screen, once the page has what they typed. */
+  readonly settles = (): Promise<void> => {
+    this.#typing.closes();
+    return this.#settles();
+  };
+
   /** Waits until the page has all the person typed, or for a while. */
   #settles(): Promise<void> {
     return new Promise((done) => {

@@ -1,6 +1,11 @@
 // The app's frame: the person's language and look, the connection while the app is in front, and
 // which screens there are.
-import { DarkTheme, DefaultTheme, NavigationContainer } from "@react-navigation/native";
+import {
+  createNavigationContainerRef,
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import type { TFunction } from "i18next";
 import { useEffect, useMemo } from "react";
@@ -20,7 +25,7 @@ import { isRightToLeft, type Language } from "./languages.ts";
 import { fitsDirection, turnFor } from "./native/direction.ts";
 import { usePhoneLanguage } from "./native/this-phone.ts";
 import { Cover } from "./parts/Cover.tsx";
-import { link, settings } from "./phone.ts";
+import { beforeLeaving, link, newNeeds, settings } from "./phone.ts";
 import { Application } from "./screens/Application.tsx";
 import { Connect } from "./screens/Connect.tsx";
 import { Cv } from "./screens/Cv.tsx";
@@ -34,6 +39,7 @@ import { groupOf } from "./screens/group.ts";
 import { FoundJobs } from "./screens/FoundJobs.tsx";
 import { Languages } from "./screens/Languages.tsx";
 import { Live } from "./screens/Live.tsx";
+import { NewNeed } from "./screens/NewNeed.tsx";
 import { PrepareJobs } from "./screens/PrepareJobs.tsx";
 import { Searches } from "./screens/Searches.tsx";
 import { SettingsPage } from "./screens/Settings.tsx";
@@ -42,6 +48,7 @@ import { ProfileCurrency } from "./screens/ProfileCurrency.tsx";
 import { ProfileForm } from "./screens/ProfileForm.tsx";
 import { titleOf } from "./screens/profile/form-words.ts";
 import { settingsPages } from "./screens/settings/pages.ts";
+import { toApplication } from "./screens/to-application.ts";
 import { Unreadable } from "./screens/Unreadable.tsx";
 import { Welcome } from "./screens/Welcome.tsx";
 import type { Screens } from "./screens.ts";
@@ -52,6 +59,14 @@ import { wordsIn } from "./words.ts";
 
 const Stack = createNativeStackNavigator<Screens>();
 const NAME = "ApplyCalm";
+const navigation = createNavigationContainerRef<Screens>();
+const moved = () => newNeeds.at(navigation.getCurrentRoute());
+/** It lies over the screen the person is at, which keeps what they typed there. */
+const openOver = async (application: string) => {
+  await Promise.all([...beforeLeaving].map((sends) => sends()));
+  const stack = navigation.getRootState();
+  if (stack !== undefined) navigation.dispatch(toApplication(application)(stack));
+};
 
 /** One of the person's CVs, its pages, and its form with what the form opens. */
 const cvScreens = (t: TFunction) => (
@@ -161,9 +176,17 @@ function Navigator() {
 /** Keeps the connection while the app is in front. */
 function useConnection(): void {
   useEffect(() => {
+    let counts: (() => void) | undefined;
     const watching = AppState.addEventListener("change", (state) => {
-      if (state === "active") link.front();
-      if (state === "background") link.back();
+      if (state === "active") {
+        link.front();
+        counts?.();
+        counts = undefined;
+      }
+      if (state === "background") {
+        link.back();
+        counts ??= newNeeds.hold();
+      }
     });
     // Android can build the screen again in an app that ran on, and tells nobody that came late.
     if (AppState.currentState === "background") link.back();
@@ -182,6 +205,9 @@ function Shown({ language }: { readonly language: Language }) {
     <I18nextProvider i18n={words}>
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
       <NavigationContainer
+        ref={navigation}
+        onReady={moved}
+        onStateChange={moved}
         direction={isRightToLeft(language) ? "rtl" : "ltr"}
         theme={dark ? DarkTheme : DefaultTheme}
       >
@@ -194,6 +220,7 @@ function Shown({ language }: { readonly language: Language }) {
           <Navigator />
         </KeyboardAvoidingView>
       </NavigationContainer>
+      <NewNeed onOpen={(application) => void openOver(application)} />
       {paired ? <Cover /> : null}
     </I18nextProvider>
   );

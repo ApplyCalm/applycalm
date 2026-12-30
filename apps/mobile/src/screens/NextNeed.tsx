@@ -1,9 +1,10 @@
+import { useIsFocused } from "@react-navigation/native";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Card } from "../parts/Card.tsx";
-import { landing } from "../phone.ts";
+import { landing, newNeeds } from "../phone.ts";
 import { useLink } from "../use.ts";
 import { NeedRow } from "./NeedRow.tsx";
 import { needAfter } from "./next-need.ts";
@@ -25,6 +26,11 @@ export function NextNeed({ after, onOpen }: NextNeedProps) {
   useEffect(() => {
     if (application !== undefined) landing.landed();
   }, [application]);
+  const focused = useIsFocused();
+  useEffect(
+    () => (application === undefined || !focused ? undefined : newNeeds.offers(application)),
+    [application, focused],
+  );
   if (next === undefined) return null;
   return (
     <View onStartShouldSetResponderCapture={landing.holds}>

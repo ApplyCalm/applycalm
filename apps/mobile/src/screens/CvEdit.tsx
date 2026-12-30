@@ -96,10 +96,10 @@ export function CvEdit({ route, navigation }: NativeStackScreenProps<Screens, "c
   const over = draft === undefined;
   const focused = useIsFocused();
   useEffect(() => {
-    if (!over) return;
+    if (!over || !focused) return;
     // The person removed the CV here, so they go back to the others.
     if (end === "removed") navigation.popToTop();
-    else if (focused) navigation.goBack();
+    else navigation.goBack();
   }, [over, end, focused, navigation]);
   useEffect(() => open.drop, [open]);
   const toProfile = useToProfile(open, () => navigation.navigate("profile"));

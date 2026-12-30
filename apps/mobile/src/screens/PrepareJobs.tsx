@@ -1,5 +1,6 @@
 // The one yes to every ticked job, as the desktop's dialog asks it (screen 3 of the approved design):
 // which CV goes with each, whether the agent adjusts it, going on after a limit, and who gets what.
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { PhoneFound, PhoneLook } from "@applycalm/core/phone-link/find-jobs";
 import type { TFunction } from "i18next";
@@ -232,10 +233,11 @@ export function PrepareJobs({ route, navigation }: NativeStackScreenProps<Screen
   const connection = view.state === "paired" ? view.connection : "away";
   const { rows, trouble } = useCvs();
   const { look, ticks, told } = now;
+  const focused = useIsFocused();
   const isOver = told?.kind === "started" || told?.kind === "haveNow" || now.trouble === "gone";
   useEffect(() => {
-    if (isOver && navigation.isFocused()) navigation.goBack();
-  }, [isOver, navigation]);
+    if (isOver && focused) navigation.goBack();
+  }, [isOver, focused, navigation]);
   // A CV that is gone leaves the choice, and another one takes its place.
   const isCvGone = told?.kind === "cvGone";
   useEffect(() => {

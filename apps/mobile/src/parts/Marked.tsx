@@ -16,11 +16,13 @@ interface MarkedProps extends Mark {
   readonly size?: "small" | "body";
   /** How something stands, which its words say in the icon's colour and in a strong weight. */
   readonly state?: boolean;
+  /** How far the words grow with the phone's text size. */
+  readonly most?: number;
 }
 
 /** A line behind the icon that says the same. */
 export function Marked(props: MarkedProps) {
-  const { icon, tone, full = false, text, size = "small", state = false } = props;
+  const { icon, tone, full = false, text, size = "small", state = false, most } = props;
   const beside = useBeside();
   return (
     <View style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.s }}>
@@ -28,6 +30,7 @@ export function Marked(props: MarkedProps) {
       <Words
         size={size}
         fills={beside === "row"}
+        maxFontSizeMultiplier={most}
         {...(state ? { tone, weight: "strong" as const } : {})}
       >
         {text}
