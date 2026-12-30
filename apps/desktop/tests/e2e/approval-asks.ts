@@ -159,3 +159,46 @@ export const QUESTIONS: FakeAsk = {
     ],
   },
 };
+
+/** What Claude Code asks with the person's own setup, whole, as 2.1.358 sends it. */
+const claude = (name: string, input: object, more: object = {}): FakeAsk => ({
+  method: "can_use_tool",
+  params: {
+    subtype: "can_use_tool",
+    tool_name: name,
+    tool_use_id: `use-${name}`,
+    input,
+    ...more,
+  },
+});
+const TONE = "Which tone should the letter have?";
+export const CLAUDES = [
+  claude("Bash", {
+    command: "python3 tidy.py --keep letters",
+    description: "Give each letter a name",
+  }),
+  claude("Write", {
+    file_path: "/Users/made-up/letters/index.md",
+    content: "final.md\nold.md\n",
+  }),
+  claude("WebFetch", { url: "https://books.example.com/list?page=2", prompt: "Read the titles" }),
+  claude(
+    "mcp__made-up-notes__delete_note",
+    { note: 7 },
+    { mcp_server: { name: "made-up-notes", source: "user" } },
+  ),
+  claude("Skill", { skill: "tidy-letters" }, { title: "Use the skill tidy-letters" }),
+  claude("AskUserQuestion", {
+    questions: [
+      {
+        question: TONE,
+        header: "Tone",
+        multiSelect: true,
+        options: [
+          { label: "Warm", description: "As the first letter" },
+          { label: "Plain", description: "Short sentences" },
+        ],
+      },
+    ],
+  }),
+] as const;

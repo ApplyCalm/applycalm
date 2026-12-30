@@ -77,10 +77,12 @@ function Server({ ask }: { readonly ask: Ask<"server"> }) {
   const { t } = useTranslation();
   return (
     <>
-      <Line label={t("approval.tool")} text={ask.server} />
-      <Text label={t("approval.message")} text={ask.message} words />
+      {ask.builtIn ? null : <Line label={t("approval.tool")} text={ask.server} />}
+      <Line label={ask.builtIn ? t("approval.itsTool") : t("approval.action")} text={ask.tool} />
+      <Text label={t("approval.message")} text={ask.message || undefined} words />
       <Text label={t("approval.toolGets")} text={ask.toolGets} />
       <Text label={t("approval.sends")} text={ask.sends} />
+      {ask.lasts ? <p className="mt-3 text-body text-pretty">{t("approval.skillLasts")}</p> : null}
     </>
   );
 }
@@ -204,7 +206,9 @@ function YesOrNo({ waiting, ask, outside }: YesOrNoProps) {
   const room = useMemo(() => roomAt(presses), [presses]);
   const partly = useMemo(() => leavesOut(ask, room), [ask, room]);
   const many = ask.kind === "steps" && ask.steps.length > 1;
+  const lasts = ask.kind === "server" && ask.lasts === true;
   const allows: Partial<Record<Judged["kind"], string>> = {
+    ...(lasts ? { server: t("approval.allowWork") } : {}),
     permissions: t("approval.allowWork"),
     application: t("approval.addApplication"),
     steps: many ? t("approval.allowAllSteps") : t("approval.allowSteps"),

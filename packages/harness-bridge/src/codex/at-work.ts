@@ -35,7 +35,7 @@ const readItem = Schema.decodeUnknownOption(
 );
 
 /** Every line of `text` after `mark`, as a diff marks a line that comes or goes. */
-const marked = (mark: string, text: string) =>
+export const marked = (mark: string, text: string) =>
   text === ""
     ? ""
     : text

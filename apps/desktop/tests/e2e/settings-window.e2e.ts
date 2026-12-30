@@ -167,13 +167,19 @@ void test("the preview's Advanced draws its warning when its address names it", 
     const { page } = app;
     await openScreen(page, "settings/advanced/warning");
     const warning = page.locator("[data-part=own-setup-warning]");
-    const confirm = warning.getByRole("button", { name: say("settings.advanced.confirm") });
+    const confirm = warning.getByRole("button", {
+      name: say("settings.advanced.confirm", { name: "Codex" }),
+    });
     await shown(confirm);
     // A move between the two addresses, as a hash, draws each as it opens alone.
     await page.evaluate(() => {
       location.hash = "preview/settings/advanced";
     });
-    await shown(page.getByRole("button", { name: say("settings.advanced.turnOn") }));
+    await shown(
+      page
+        .getByRole("group", { name: "Codex", exact: true })
+        .getByRole("button", { name: say("settings.advanced.turnOn", { name: "Codex" }) }),
+    );
     await shown(warning, { state: "hidden" });
     await page.evaluate(() => {
       location.hash = "preview/settings/advanced/warning";
@@ -190,9 +196,14 @@ void test("the preview's Advanced saves nothing when its warning is confirmed", 
   try {
     const { page } = app;
     await openScreen(page, "settings/advanced");
-    await page.getByRole("button", { name: say("settings.advanced.turnOn") }).click();
+    await page
+      .getByRole("group", { name: "Codex", exact: true })
+      .getByRole("button", { name: say("settings.advanced.turnOn", { name: "Codex" }) })
+      .click();
     const warning = page.locator("[data-part=own-setup-warning]");
-    await warning.getByRole("button", { name: say("settings.advanced.confirm") }).click();
+    await warning
+      .getByRole("button", { name: say("settings.advanced.confirm", { name: "Codex" }) })
+      .click();
     await shown(warning, { state: "hidden" });
     // An empty change waits its turn behind any change the preview sent, so it reads after them.
     const kept = await page.evaluate(() => window.applycalm.changeSettings({}));

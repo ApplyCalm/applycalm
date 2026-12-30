@@ -252,6 +252,21 @@ void test("a turn's tool starts with what was set as the turn began, whatever is
   }
 });
 
+void test("a Claude Code turn starts without the lockdown only when it is told the setup is the person's own", async () => {
+  for (const ownSetup of [false, true]) {
+    const { bin, services } = computer(`own-setup-${ownSetup}`, "claude");
+    const harness = importHarness(undefined, {}, { cli: (id) => cliSetup(id, services) });
+    const made = harness(undefined, ownSetup, { cliModel: "claude/asks" });
+    writeFileSync(join(bin, "asks"), "[]");
+    const cwd = mkdtempSync(join(root, "turn-"));
+    await Effect.runPromise(Effect.result(made.runTurn({ ...TURN, cwd })));
+    assert.equal(
+      readFileSync(join(bin, "calls"), "utf8").includes("--strict-mcp-config"),
+      !ownSetup,
+    );
+  }
+});
+
 void test("a run whose tool has typed settings counts as one with the person's own tools", async () => {
   const agent = runAgent(root, { ...PLAIN, cliModel: "claude/sample" }, undefined);
   const asked = async (typed: boolean) => {

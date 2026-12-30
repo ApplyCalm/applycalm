@@ -22,7 +22,7 @@ import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { approvals } from "../../src/main/job-approvals.ts";
 import { lastSteps } from "../../src/main/job-cleanup.ts";
 import { onEmployerSite, ownSetupsOf, turnSetup } from "../../src/main/own-setup.ts";
-import { runAgent } from "../../src/main/run-agent.ts";
+import { type HarnessId, runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { toolsOf } from "../main/tools-of.ts";
@@ -190,14 +190,17 @@ const typedIn = (set: { readonly typed?: boolean }) =>
 async function turnsWith(
   workspace: Workspace,
   folder: string,
-  set: { readonly on: boolean; readonly typed?: boolean },
+  set: { readonly on: boolean; readonly typed?: boolean; readonly tool?: HarnessId },
 ) {
   const link = "https://orchard.example/jobs/1";
   const { application, run } = await workspace(
     confirmed(folder, link, "https://careers.orchard.example/form"),
   );
   const made = await setup(workspace, folder, () => fakeHarness([]));
-  const choices = { ownSetup: () => set.on, toolsNow: typedIn(set).now };
+  const choices = {
+    ownSetup: (tool: HarnessId) => set.on && tool === (set.tool ?? "codex"),
+    toolsNow: typedIn(set).now,
+  };
   const options = { ...made.options, ...choices, changed: () => undefined };
   const runs = {
     ownSetups: new Set<number>(),
@@ -255,6 +258,25 @@ void test("a turn counts from before its agent starts until its last step, also 
     assert.equal(ownSetupWorks(), true);
     for (const step of lastSteps(runs, scope, run, {})) await step();
     assert.equal(ownSetupWorks(), false);
+  }));
+
+void test("Claude Code runs with the person's setup by a yes of its own, and never by that for Codex", () =>
+  inWorkspace(async (workspace, folder) => {
+    const settings = { language: "en", appearance: "light", cliModel: "claude/sample" } as const;
+    const agent = runAgent(folder, settings, undefined);
+    for (const tool of ["codex", "claude"] as const) {
+      const { runs, first, scope, held, noted } = await turnsWith(workspace, folder, {
+        on: true,
+        tool,
+      });
+      const claude = { ...held, agent };
+      assert.deepEqual(await setupIn(runs, first, claude), LOCKED);
+      const { ownSetup, asks } = await turnSetup(runs, scope, claude);
+      const theirs = tool === "claude";
+      assert.deepEqual([ownSetup, typeof asks], [theirs, theirs ? "function" : "undefined"]);
+      assert.equal(ownSetupsOf(runs).ownSetupWorks(), theirs);
+      assert.equal(await noted(), theirs ? 1 : 0);
+    }
   }));
 
 void test("a turn picked for a removed account never counts what is typed for its provider's own tool", () =>

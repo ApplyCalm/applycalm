@@ -158,11 +158,20 @@ function filledIn(requested: unknown) {
   return { content: Object.fromEntries(content), sends: lines.join("\n") };
 }
 
+/** What a form asks, and the yes that sends it. */
+interface FormAsk extends CodexAsk {
+  readonly allow: (answers?: Readonly<Record<string, string>>) => {
+    readonly action: "accept";
+    readonly content: Readonly<Record<string, Filled["value"]>>;
+    readonly _meta: null;
+  };
+}
+
 /**
  * What a form of the person's own server asks, or nothing when a no stands: a form of ApplyCalm's
  * own server, and one with a field that a yes alone leaves empty, or whose value could last.
  */
-export function readElicitation(params: unknown): CodexAsk | undefined {
+export function readElicitation(params: unknown): FormAsk | undefined {
   if (isApplyCalms(params)) return undefined;
   const form = Option.getOrUndefined(readForm(params));
   const filled = form && filledIn(form.requestedSchema);

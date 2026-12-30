@@ -1,9 +1,13 @@
-// The requests a scripted turn makes before its calls, in Codex's own shapes, answered as a real
-// Codex's are: by the person in a run with their own setup, and by the lockdown in any other.
+// The requests a scripted turn makes before its calls, in Codex's or Claude Code's own shapes,
+// answered as theirs are: by the person in a run with their own setup, and by a no in any other.
 import { Effect, Schema } from "effect";
 import type { AskPerson } from "./asks.ts";
+import { answerClaude } from "./cli/claude-asks.ts";
 import { ownSetupAnswers } from "./codex/approvals.ts";
 import type { McpReply } from "./mcp-client.ts";
+
+/** The kinds of request Claude Code makes. Their `params` are the whole request it sends. */
+const CLAUDES = ["can_use_tool", "elicitation"];
 
 /** One request, and the item Codex says it `starts` before it asks, as a change of files. */
 export const FakeAskSchema = Schema.Struct({
@@ -21,6 +25,8 @@ export type FakeAsk = typeof FakeAskSchema.Type;
 
 /** Who hears what was answered, under the request's method, and what waits for a file to exist. */
 interface Around {
+  /** The folder of the turn, where Claude Code runs its commands. */
+  readonly cwd: string;
   readonly heard?: ((reply: { tool: string; reply: McpReply }) => Promise<void>) | undefined;
   readonly cued?: ((file: string, signal: AbortSignal) => Promise<void>) | undefined;
 }
@@ -39,11 +45,11 @@ export async function makeAsks(
   asks: readonly FakeAsk[],
   person: AskPerson | undefined,
   signal: AbortSignal,
-  { heard, cued }: Around = {},
+  { cwd, heard, cued }: Around,
 ): Promise<void> {
   const codex = ownSetupAnswers(person);
-  const make = async (id: number, { method, params }: FakeAsk) => {
-    const reply = await Effect.runPromise(
+  const codexHears = (id: number, { method, params }: FakeAsk) =>
+    Effect.runPromise(
       Effect.match(codex.answer(method, params, id), {
         onSuccess: (result) => ({ result }),
         // JSON-RPC's own code for a request the client does not take.
@@ -51,6 +57,11 @@ export async function makeAsks(
       }),
       { signal },
     );
+  const make = async (id: number, ask: FakeAsk) => {
+    const { method, params } = ask;
+    const reply = CLAUDES.includes(method)
+      ? { result: await answerClaude(params, { cwd, person }, signal) }
+      : await codexHears(id, ask);
     await heard?.({ tool: method, reply });
   };
   let waiting: Promise<void>[] = [];
