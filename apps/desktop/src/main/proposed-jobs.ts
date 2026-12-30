@@ -2,6 +2,7 @@
 // nothing is made before the person's yes. The yes adds it to their list and starts nothing.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
+import { type NoYes, noBefore } from "@applycalm/core/approval-no";
 import { personsWordsInto } from "@applycalm/core/message-steer";
 import { messagesOf } from "@applycalm/core/messages";
 import type { ProposedJob } from "@applycalm/core/other-applications";
@@ -46,6 +47,8 @@ export interface Proposing {
   readonly links: () => Promise<ReadonlySet<string>>;
   /** How many messages the person sent into the turn. A new one can change their mind. */
   readonly words: () => Promise<number>;
+  /** How the person's no to the job in an earlier turn came about, while it holds. */
+  readonly noBefore: (job: ProposedJob) => Promise<NoYes | undefined>;
   /** Whether the agent looked at another application in this turn. */
   readonly looked: () => boolean;
   /** How long one call waits for the person. */
@@ -83,7 +86,11 @@ export function proposals(proposing: Proposing): ThreadCalls["propose"] {
         ? { came: { status: "added", threadId: how.added }, yes: true }
         : { came: no(WORDS[how.ended]), yes: false };
     },
-    refuses: async (job) => ((await theirs(job)) ? undefined : no(NOT_THEIRS)),
+    refuses: async (job) => {
+      const before = await proposing.noBefore(job);
+      if (before !== undefined) return no(WORDS[before]);
+      return (await theirs(job)) ? undefined : no(NOT_THEIRS);
+    },
     same,
     closes: same,
     words: proposing.words,
@@ -129,6 +136,9 @@ export function turnProposals(
       return linksIn(sent.flatMap(({ text, by }) => (by === undefined ? [text] : [])));
     },
     words: () => workspace(personsWordsInto(run)),
+    // A run keeps the names alone, so an earlier no covers each link to a job with those names.
+    noBefore: ({ company, role }) =>
+      workspace(noBefore(run, ({ job }) => job?.company === company && job.role === role)),
     looked,
     holdMs,
     gate,

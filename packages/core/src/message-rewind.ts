@@ -25,8 +25,8 @@ const busy = (application: number, runs: readonly StoredRun[]) =>
 
 /**
  * Keeps the person's message `of` about `application`, and all that was said after it, from every
- * later turn, and says whether it did. Only a message a turn read, and no clear took, can be
- * edited from. One that is still queued stands after it in the feed, so it goes too.
+ * later turn, and says whether it did. Only a message of theirs that a turn read, and no clear took,
+ * can be edited from. One that is still queued stands after it in the feed, so it goes too.
  */
 export const rewindTo = (application: number, of: QueuedMessage) =>
   Effect.gen(function* () {
@@ -39,7 +39,7 @@ export const rewindTo = (application: number, of: QueuedMessage) =>
         SELECT read_run AS run, COALESCE(steered_nth, 0) AS nth, COALESCE(steered_words, 0) AS words
         FROM messages
         WHERE id = ${of.message} AND application_id = ${application}
-          AND sent_at = ${of.sentAt} AND read_run >= 0 AND clear_id IS NULL
+          AND sent_at = ${of.sentAt} AND read_run >= 0 AND clear_id IS NULL AND written_by IS NULL
       `;
       if (from === undefined) return false;
       const last = runs.at(-1);

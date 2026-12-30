@@ -12,6 +12,7 @@ import { attentionOf } from "../src/attention.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { dueTurn } from "../src/fit.ts";
 import { clearWords } from "../src/message-clear.ts";
+import { rewindTo } from "../src/message-rewind.ts";
 import { searchWords } from "../src/message-reads.ts";
 import { isAgents, keepSteered, personsWordsInto, steeredInto } from "../src/message-steer.ts";
 import {
@@ -19,6 +20,7 @@ import {
   messagesOf,
   queuedMessages,
   startFromWords,
+  takeMessages,
   toldMessages,
 } from "../src/messages.ts";
 import { recentWords } from "../src/recent-words.ts";
@@ -158,4 +160,20 @@ void test("a delete of either application tells the other one, and the words sta
     const [kept] = await inStore(folder, messagesOf(from));
     assert.equal(kept?.by, 0);
     assert.deepEqual(await gone(to), [from]);
+  }));
+
+void test("the person edits from their own message, and not from one another agent wrote", () =>
+  inFolder(async (folder) => {
+    const { from, to } = await two(folder);
+    const own = await atTime(folder, NOW, keepMessage(to, OWN));
+    const agents = await atTime(folder, NOW + 1, keepMessage(to, { text: NOTICE, by: from }));
+    const run = await atTime(folder, NOW + 2, startRun(to, "codex"));
+    await atTime(folder, NOW + 2, takeMessages(to));
+    await atTime(folder, NOW + 3, endRun(run, "ended"));
+    const rewinds = (message: number, at: number) =>
+      atTime(folder, NOW + MINUTE, rewindTo(to, { message, sentAt: iso(at) }));
+    assert.equal(await rewinds(agents, NOW + 1), false);
+    assert.deepEqual((await inStore(folder, toldMessages(to))).messages, [OWN, NOTICE]);
+    assert.equal(await rewinds(own, NOW), true);
+    assert.deepEqual((await inStore(folder, toldMessages(to))).messages, []);
   }));

@@ -43,6 +43,7 @@
     "./asked-link": "./src/asked-link.ts",
     "./attention-since": "./src/attention-since.ts",
     "./approvals": "./src/approvals.ts",
+    "./approval-no": "./src/approval-no.ts",
     "./record-job": "./src/record-job.ts",
     "./run-events": "./src/run-events.ts",
     "./run-calls": "./src/run-calls.ts",

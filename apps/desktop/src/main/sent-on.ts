@@ -3,6 +3,7 @@
 // goes the way of one they send there themselves, marked as another agent's.
 import { sendOn } from "@applycalm/core/agent-messages";
 import { AT_WORK, listApplications, statusOf } from "@applycalm/core/applications";
+import { noBefore } from "@applycalm/core/approval-no";
 import { canWait } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
 import { personsWordsInto } from "@applycalm/core/message-steer";
@@ -62,7 +63,13 @@ export function turnMessages(
         ? { came: { status: "queued" }, yes: true }
         : { came: no(WORDS[how]), yes: false };
     },
-    refuses: async ({ to }) => ((await workspace(canWait(to))) ? undefined : no(NOT_AT_WORK)),
+    refuses: async ({ to }) => {
+      const before = await workspace(
+        noBefore(run, (asked) => asked.asks === "message" && asked.to === to),
+      );
+      if (before !== undefined) return no(WORDS[before]);
+      return (await workspace(canWait(to))) ? undefined : no(NOT_AT_WORK);
+    },
     same: (one, other) => one.to === other.to && one.text === other.text,
     // The agent can put it in other words, and the person answered whether to write there at all.
     closes: (one, other) => one.to === other.to,

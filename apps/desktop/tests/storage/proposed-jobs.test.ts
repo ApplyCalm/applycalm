@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addedIn, applicationProfiles } from "@applycalm/core/application-profiles";
 import { listApplications } from "@applycalm/core/applications";
+import { endTurn } from "@applycalm/core/approvals";
 import { dueTurn } from "@applycalm/core/fit";
-import { keepMessage, messagesOf } from "@applycalm/core/messages";
+import { keepMessage, messagesOf, takeMessages } from "@applycalm/core/messages";
 import type { ProposedJob } from "@applycalm/core/other-applications";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { Effect } from "effect";
@@ -46,6 +47,7 @@ function turn(answers: readonly AddEnded[], part: Partial<Proposing> = {}) {
     },
     links: async () => linksIn([`Add this one too: ${LINK}.`]),
     words: async () => said.words,
+    noBefore: async () => undefined,
     looked: () => said.looked,
     holdMs: 10_000,
     gate: { taken: false },
@@ -196,7 +198,8 @@ async function realTurn(workspace: Workspace, folder: string) {
     () => true,
     { holdMs: 10_000, awayMs: 10_000, gate: { taken: false } },
   );
-  return { application, run, live, card: card.promise, changed, failed, propose, ended };
+  const at = { application, run, live, card: card.promise, changed, failed, propose, ended };
+  return { ...at, options: running };
 }
 
 void test(
@@ -282,4 +285,38 @@ void test("the turn's end takes the card back and adds nothing", LIMIT, () =>
     assert.deepEqual(live.waitingApprovals(application), []);
     assert.equal((await workspace(listApplications)).length, 1);
   }),
+);
+
+void test(
+  "a no holds in the next turn, with another link too, until the person writes again",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const at = await realTurn(workspace, folder);
+      const { application, run, live, options } = at;
+      await workspace(keepMessage(application, `Line this one up: ${LINK}`));
+      const came = at.propose({ ...GRID, link: LINK }, still());
+      await at.card;
+      await live.answerApproval(application, { run, number: 1, allowed: false });
+      const first = await came;
+      assert.ok(first.status === "no");
+      const nextTurn = async (before: number) => {
+        await workspace(endTurn(before, "ended"));
+        const next = await workspace(startRun(application, "codex"));
+        await workspace(takeMessages(application));
+        const turned = { application, run: next, ended: new AbortController().signal };
+        const waits = { holdMs: 1, awayMs: 10_000, gate: { taken: false } };
+        const propose = turnProposals({ options, approvals: live }, turned, () => false, waits);
+        return { next, propose };
+      };
+      const second = await nextTurn(run);
+      for (const link of [LINK, "https://harbor-grid.example/jobs/8"])
+        assert.deepEqual(await second.propose({ ...GRID, link }, still()), first);
+      assert.deepEqual(await second.propose({ ...GRID, role: "Engineer" }, still()), {
+        status: "waitsForYes",
+      });
+      await workspace(keepMessage(application, "Line the designer job up after all."));
+      const third = await nextTurn(second.next);
+      assert.deepEqual(await third.propose(GRID, still()), { status: "waitsForYes" });
+    }),
 );
