@@ -41,7 +41,7 @@ import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import type { ActAt, EngineRefusal, NumbersRefusal, TypesRefusal, YesRefusal } from "./refusals.ts";
-import { showsTyped } from "./shows-typed.ts";
+import { placeOf, READ_BACK, showsTyped } from "./shows-typed.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
 import { stillNamed } from "./still-named.ts";
@@ -113,8 +113,6 @@ export type ActResult = ActAnswer & { readonly openedBox?: true };
 
 const ACTED: ActResult = { acted: true };
 const REWRITTEN: ActResult = { acted: true, rewritten: true };
-// What a text is read back from. Another box says what it shows to the next read alone.
-const READ_BACK = new Set(["input", "textarea"]);
 // How long an act waits for its element to show and be ready, before it fails.
 const ACT_MS = 5000;
 // A scroll moves the page this far, most of a screen of the tab.
@@ -217,6 +215,7 @@ async function perform(
     const stays = LEAVES.has(act.key) ? undefined : element;
     return leftChange(working, () => asAgent(state.page, press), stays);
   }
+  const was = act.kind === "type" ? await placeOf(element) : undefined;
   const change = async () => {
     if (act.kind === "type") await element.fill(state.number ?? act.text, timeout);
     else if (act.kind === "check") await element.setChecked(act.checked, timeout);
@@ -229,7 +228,7 @@ async function perform(
   else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
   else await typedChange(element, act.text, working, change);
   if (act.kind !== "type" || !READ_BACK.has(control.tag.toLowerCase())) return ACTED;
-  if (await showsTyped(element, state.number ?? act.text, state)) return ACTED;
+  if (await showsTyped(element, state.number ?? act.text, { ...state, was })) return ACTED;
   // A slider writes a number in one way, so another one is another answer.
   return state.number === undefined ? REWRITTEN : { refused: "answer_not_kept" };
 }

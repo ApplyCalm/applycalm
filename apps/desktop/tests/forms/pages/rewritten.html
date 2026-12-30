@@ -47,6 +47,14 @@
           <label>Weekly hours <input name="hours" /></label>
         </p>
       </form>
+      <form method="post" action="/applications" id="pay">
+        <p>
+          <label>Day rate <input name="day" /></label>
+        </p>
+        <p>
+          <label>Night rate <input name="night" value="40" /></label>
+        </p>
+      </form>
       <iframe src="/rewritten-frame" title="Shifts"></iframe>
     </main>
     <script>
@@ -93,6 +101,12 @@
       // Writes the amount its own way and sends its form in the same moment.
       field("rate").addEventListener("input", ({ target }) => {
         target.value = money.format(Number(target.value.replaceAll(/\D/g, "")) / 100);
+        target.form.requestSubmit();
+      });
+      // Empties the box, goes to one that holds the same answer and sends the form.
+      field("day").addEventListener("input", ({ target }) => {
+        target.value = "";
+        field("night").focus();
         target.form.requestSubmit();
       });
       // Sends its form too, and leaves the text as it was typed.
