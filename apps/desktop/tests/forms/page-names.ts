@@ -101,6 +101,7 @@ export const PAGES = {
   "job-list": { action: "/applications" },
   holds: { action: "/applications" },
   "acts-apart": { action: "/applications" },
+  "acts-apart-inside": {},
   "hold-gaps": { action: "/applications" },
   languages: { action: "/applications" },
   "language-steps": { action: "/applications" },

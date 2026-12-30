@@ -12,13 +12,13 @@ function pages() {
   const pairs = new Set<string>();
   const unread = new Set<string>();
   const failing = new Set<string>();
-  const domains = new Map<string, string>();
+  const domains = new Map<string, readonly string[]>();
   const named = (name: string) => {
     const page = all.find((one) => one.name === name);
     assert.ok(page);
     return page;
   };
-  const domainOf = ({ name }: { readonly name: string }) => domains.get(name);
+  const domainsOf = ({ name }: { readonly name: string }) => domains.get(name) ?? [];
   const groupOf = (page: { readonly name: string }) => {
     if (failing.has(page.name)) throw new Error("The frame is gone");
     if (unread.has(page.name)) return undefined;
@@ -27,7 +27,7 @@ function pages() {
       for (const each of all) if (pairs.has(pair(from.name, each.name))) group.add(each);
     return [...group];
   };
-  const marks = actMarks({ domainOf, groupOf });
+  const marks = actMarks({ domainsOf, groupOf });
   return {
     marks,
     form: named("form"),
@@ -37,7 +37,7 @@ function pages() {
     cuts: (one: string, other: string) => void pairs.delete(pair(one, other)),
     goes: (name: string) => void unread.add(name),
     fails: (name: string) => void failing.add(name),
-    shows: (name: string, domain: string) => void domains.set(name, domain),
+    shows: (name: string, ...shown: readonly string[]) => void domains.set(name, shown),
   };
 }
 
@@ -238,4 +238,19 @@ void test("a page that comes to a domain the act touched and leaves it is reache
   }
   ends();
   assert.deepEqual([marks.runs(form), marks.since(form, before)], [false, true]);
+});
+
+void test("an act that comes to a frame leaves its mark for each page that holds one of that domain", () => {
+  const { marks, form, agents, shows } = pages();
+  shows("agents", "orchard.example");
+  shows("form", "baker.example", "system.example");
+  const ends = marks.starts(agents);
+  const before = marks.now();
+  assert.equal(marks.runs(form), false);
+  shows("agents", "orchard.example", "system.example");
+  marks.changed(agents);
+  assert.equal(marks.runs(form), true);
+  ends();
+  assert.equal(marks.since(form, before), true);
+  assert.equal(marks.since(form, marks.now()), false, "a press after the act");
 });

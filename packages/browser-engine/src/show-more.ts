@@ -8,7 +8,7 @@ import { talksBySocket } from "./agent-press.ts";
 import { boxCame } from "./boxes.ts";
 import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
-import { addressOf } from "./frame-site.ts";
+import { addressOf, framesAround } from "./frame-site.ts";
 import { type Act, pressedByBrowser } from "./guard/act.ts";
 import { decideMore, type MoreContext, type MoreControl, type MoreRefusal } from "./guard/more.ts";
 import { onConfirmedSite } from "./guard/site.ts";
@@ -18,7 +18,7 @@ import { moreOnPage } from "./more-page.ts";
 import { LOAD_LIMIT_MS, type NavigateResult, navigateWithin } from "./navigate.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
-import { agentMoves } from "./presses.ts";
+import { actsInFrames, agentMoves } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import type { PageReader } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
@@ -143,6 +143,7 @@ async function pressMore(
     turn.pressed += 1;
     return { opens: decision.address };
   }
+  actsInFrames(page, framesAround(frame));
   // Playwright waits until a press would reach the control. The guard then judges it once more.
   if (!ready) {
     await element.hover({ trial: true, timeout: PRESS_MS, signal: turn.stops });

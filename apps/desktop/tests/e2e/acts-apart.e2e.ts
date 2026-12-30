@@ -28,13 +28,15 @@ void test(
       workerAfterNear: "stopped",
       workerAfterApart: "stopped",
       workerAfterOk: "sent",
+      afterAround: "sent",
+      afterInside: "held",
       afterOrphan: "held",
       afterEmpty: "held",
     });
     const sent = forms.requests.filter(({ method }) => method === "POST");
     assert.deepEqual(
       sent.map(({ path }) => path),
-      ["/applications", "/applications", "/applications", "/applications", "/applications"],
+      Array.from({ length: 6 }, () => "/applications"),
     );
   },
 );

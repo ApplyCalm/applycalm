@@ -4,7 +4,7 @@
 import type { WebContents } from "electron";
 import { actMarks } from "./act-marks.ts";
 import { personActs } from "./agent-press.ts";
-import { domainOf, groupOf } from "./reach.ts";
+import { domainsOf, groupOf, noteFrames } from "./reach.ts";
 import { type HeardInput, isSentAs, type SentInput } from "./sent-input.ts";
 
 /** How long a press counts for what the page then sends, as Chromium counts a press. */
@@ -26,7 +26,7 @@ const driven = new WeakMap<WebContents, object>();
 const taking = new WeakSet<object>();
 // An act on one tab can make its page send the form of another one whose scripts it reaches, as one
 // it opened or one of its domain. So no press made before the latest act that may reach it counts.
-const acts = actMarks({ domainOf, groupOf });
+const acts = actMarks({ domainsOf, groupOf });
 
 /** A press the phone makes in a page, from when it is sent until Electron told of it or never will. */
 interface Coming {
@@ -86,6 +86,13 @@ export const agentActing = (page: WebContents): boolean => acts.runs(page);
 
 /** What `page` and its frames show changed, so what the agent did there may reach other pages. */
 export const reachChanged = (page: WebContents): void => acts.changed(page);
+
+/** The agent acts on `page` in the frames at `addresses` from now on, so what it does stays there too. */
+export function actsInFrames(page: WebContents, addresses: readonly string[]): void {
+  if (addresses.length === 0) return;
+  noteFrames(addresses);
+  reachChanged(page);
+}
 
 /** Whether an act of the agent's runs on `page` now. */
 export const agentActsOn = (page: WebContents): boolean => (actingOn.get(page) ?? 0) > 0;

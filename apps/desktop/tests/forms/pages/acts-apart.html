@@ -22,6 +22,15 @@
         window.ready();
       });
       window.sends = () => form.submit();
+      // Shows a frame of the application system at `address`, as the page of any employer may.
+      window.holds = (address) =>
+        new Promise((done) => {
+          const frame = document.createElement("iframe");
+          frame.title = "Questions";
+          frame.addEventListener("load", () => done(true), { once: true });
+          frame.src = address;
+          document.body.append(frame);
+        });
       window.answered = () =>
         new Promise((done) => {
           document.querySelector("iframe").addEventListener("load", () => done("sent"), {
