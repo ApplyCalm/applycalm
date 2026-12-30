@@ -28,8 +28,9 @@ export function NextNeed({ after, onOpen }: NextNeedProps) {
   }, [application]);
   const focused = useIsFocused();
   useEffect(
-    () => (application === undefined || !focused ? undefined : newNeeds.offers(application)),
-    [application, focused],
+    () =>
+      focused ? newNeeds.offers((waiting) => needAfter(waiting, after)?.application) : undefined,
+    [after, focused],
   );
   if (next === undefined) return null;
   return (

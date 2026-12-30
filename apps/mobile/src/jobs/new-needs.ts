@@ -18,6 +18,9 @@ interface Place {
 /** The first page of the first tab. The navigator names what is around it until its pages are drawn. */
 const LIST: readonly string[] = ["tabs", "needsYouTab", "needsYou"];
 
+/** The application a card offers of what waits, so that it is known before the card is drawn. */
+type Offer = (waiting: readonly Need[]) => string | undefined;
+
 const idOf = ({ application, key }: Need): string => `${application} ${key}`;
 
 /** Whether the person has it before them at `place`. */
@@ -31,13 +34,13 @@ export class NewNeeds {
   readonly #link: Pick<PhoneLink, "view" | "listen">;
   readonly #clock: Clock;
   readonly #listeners = new Set<() => void>();
-  /** All that waited since the app started. Undefined until the computer said it. One can go behind
-   * another of its application for a while, and is no news when it is back. */
+  /** What waited since its application began to wait. Undefined until the computer said it. One can
+   * go behind another of its application for a while, and is no news when it is back. */
   #known: Set<string> | undefined;
   #shown: readonly Need[] = [];
   #place: Place | undefined;
-  /** The applications a card on the screen offers already. */
-  #offered: readonly string[] = [];
+  /** What each card on the screen offers already, of what waits. */
+  #offered: readonly Offer[] = [];
   #holds = 0;
   #stop: () => void = () => undefined;
   #left: (() => void) | undefined;
@@ -65,12 +68,12 @@ export class NewNeeds {
     this.#show(this.#shown.filter((need) => !this.#said(need)));
   };
 
-  /** A card on the screen offers `application`, until what this gives is called. */
-  readonly offers = (application: string): (() => void) => {
-    this.#offered = [...this.#offered, application];
+  /** A card on the screen offers the application `offer` gives, until what this gives is called. */
+  readonly offers = (offer: Offer): (() => void) => {
+    this.#offered = [...this.#offered, offer];
     this.#show(this.#shown.filter((need) => !this.#said(need)));
     return () => {
-      this.#offered = this.#offered.toSpliced(this.#offered.indexOf(application), 1);
+      this.#offered = this.#offered.toSpliced(this.#offered.indexOf(offer), 1);
     };
   };
 
@@ -88,7 +91,12 @@ export class NewNeeds {
   };
 
   #said(need: Need): boolean {
-    return saidAt(this.#place, need) || this.#offered.includes(need.application);
+    const view = this.#link.view();
+    const waiting = view.state === "paired" ? (view.waiting ?? []) : [];
+    return (
+      saidAt(this.#place, need) ||
+      this.#offered.some((offer) => offer(waiting) === need.application)
+    );
   }
 
   #read(): void {
@@ -101,7 +109,8 @@ export class NewNeeds {
     const { waiting, old } = view;
     if (waiting === undefined || old) return;
     const known = this.#known;
-    this.#known = new Set([...(known ?? []), ...waiting.map(idOf)]);
+    const wait = (id: string) => waiting.some((need) => id.startsWith(`${need.application} `));
+    this.#known = new Set([...[...(known ?? [])].filter(wait), ...waiting.map(idOf)]);
     const standing = this.#shown.flatMap(
       (before) => waiting.find((need) => idOf(need) === idOf(before)) ?? [],
     );

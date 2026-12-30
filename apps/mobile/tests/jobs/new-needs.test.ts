@@ -170,11 +170,25 @@ void test("one that was behind another of its application is no news when it is 
   assert.deepEqual(named(), []);
 });
 
-void test("what a card on the screen offers already is not told as well", () => {
+void test("one that waits again once its application waited for nothing is told again", () => {
   const { says, news, named } = atLive();
   says(paired([need("8")]));
-  const goes = news.offers("8");
+  news.close();
+  says(paired([]));
+  says(paired([need("8")]));
+  assert.deepEqual(named(), ["8"]);
+});
+
+void test("what a card on the screen offers already is not told as well, not for a moment", () => {
+  const { says, news, named } = atLive();
+  let told = 0;
+  news.listen(() => {
+    told += 1;
+  });
+  const goes = news.offers((waiting) => waiting[0]?.application);
+  says(paired([need("8")]));
   assert.deepEqual(named(), []);
+  assert.equal(told, 0);
   says(paired([need("8", "ready 2"), need("9")]));
   assert.deepEqual(named(), ["9"]);
   goes();

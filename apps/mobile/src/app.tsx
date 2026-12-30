@@ -47,6 +47,7 @@ import { Profile } from "./screens/Profile.tsx";
 import { ProfileCurrency } from "./screens/ProfileCurrency.tsx";
 import { ProfileForm } from "./screens/ProfileForm.tsx";
 import { titleOf } from "./screens/profile/form-words.ts";
+import { goesOver } from "./screens/goes-over.ts";
 import { settingsPages } from "./screens/settings/pages.ts";
 import { toApplication } from "./screens/to-application.ts";
 import { Unreadable } from "./screens/Unreadable.tsx";
@@ -62,11 +63,20 @@ const NAME = "ApplyCalm";
 const navigation = createNavigationContainerRef<Screens>();
 const moved = () => newNeeds.at(navigation.getCurrentRoute());
 /** It lies over the screen the person is at, which keeps what they typed there. */
-const openOver = async (application: string) => {
-  await Promise.all([...beforeLeaving].map((sends) => sends()));
-  const stack = navigation.getRootState();
-  if (stack !== undefined) navigation.dispatch(toApplication(application)(stack));
-};
+const openOver = goesOver({
+  settles: () => Promise.all([...beforeLeaving].map((sends) => sends())),
+  shows: (application) => newNeeds.shown().some((need) => need.application === application),
+  here: () => navigation.getCurrentRoute()?.key,
+  hold: newNeeds.hold,
+  opens: (application) => {
+    const stack = navigation.getRootState();
+    if (stack !== undefined) navigation.dispatch(toApplication(application)(stack));
+  },
+});
+/** Which screen it is among those of its name. Without it a late answer or a way back could turn the
+ * screen of one application into that of another. */
+const ofApplication = ({ params }: { readonly params: Screens["application"] }) =>
+  params.application;
 
 /** One of the person's CVs, its pages, and its form with what the form opens. */
 const cvScreens = (t: TFunction) => (
@@ -114,7 +124,12 @@ const searchScreens = (t: TFunction) => (
 const pairedScreens = (t: TFunction) => (
   <>
     <Stack.Screen name="tabs" component={TabbedScreens} options={{ headerShown: false }} />
-    <Stack.Screen name="application" component={Application} options={{ title: t("job.title") }} />
+    <Stack.Screen
+      name="application"
+      component={Application}
+      getId={ofApplication}
+      options={{ title: t("job.title") }}
+    />
     <Stack.Screen name="languages" component={Languages} options={{ title: t("fit.language") }} />
     <Stack.Screen name="cvPages" component={CvPages} options={{ title: t("sentFile.made") }} />
     {searchScreens(t)}
@@ -123,6 +138,7 @@ const pairedScreens = (t: TFunction) => (
     <Stack.Screen
       name="live"
       component={Live}
+      getId={ofApplication}
       // A drag along the page scrolls it. The way back starts at the edge of the screen alone.
       options={{ title: t("live.title"), fullScreenGestureEnabled: false }}
     />
@@ -176,23 +192,24 @@ function Navigator() {
 /** Keeps the connection while the app is in front. */
 function useConnection(): void {
   useEffect(() => {
-    let counts: (() => void) | undefined;
+    // The cover hides the card as soon as the app is not in front, so its time stands still.
+    let counts = AppState.currentState === "background" ? newNeeds.hold() : undefined;
     const watching = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         link.front();
         counts?.();
         counts = undefined;
-      }
-      if (state === "background") {
-        link.back();
-        counts ??= newNeeds.hold();
-      }
+      } else counts ??= newNeeds.hold();
+      if (state === "background") link.back();
     });
     // Android can build the screen again in an app that ran on, and tells nobody that came late.
     if (AppState.currentState === "background") link.back();
     else link.front();
     void link.start();
-    return () => watching.remove();
+    return () => {
+      watching.remove();
+      counts?.();
+    };
   }, []);
 }
 
@@ -220,7 +237,7 @@ function Shown({ language }: { readonly language: Language }) {
           <Navigator />
         </KeyboardAvoidingView>
       </NavigationContainer>
-      <NewNeed onOpen={(application) => void openOver(application)} />
+      <NewNeed onOpen={openOver} />
       {paired ? <Cover /> : null}
     </I18nextProvider>
   );
