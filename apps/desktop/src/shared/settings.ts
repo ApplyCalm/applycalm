@@ -216,6 +216,13 @@ export type FollowUpDays = typeof FollowUpDaysSchema.Type;
 /** Omitted, the reminder comes after a week. */
 const followingUp = { followUpAfterDays: Schema.optionalKey(FollowUpDaysSchema) };
 
+/** How many applications the person wants to send in a week, with 0 for no goal. */
+export const WEEKLY_GOALS = [0, 3, 5, 10] as const;
+export const WeeklyGoalSchema = Schema.Literals(WEEKLY_GOALS);
+export type WeeklyGoal = typeof WeeklyGoalSchema.Type;
+/** Omitted, there is no goal. */
+const aiming = { weeklyGoal: Schema.optionalKey(WeeklyGoalSchema) };
+
 /**
  * The agent an application's next turns run with (T3_FEATURES row 68): a setup the person added,
  * null for the provider's own, and its model, effort and speed, each null for the provider's own.
@@ -265,6 +272,7 @@ export const SettingsSchema = Schema.Struct({
   ...whileWorking,
   ...settling,
   ...followingUp,
+  ...aiming,
   ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
@@ -351,6 +359,7 @@ export const SettingsChangeSchema = Schema.Struct({
   ...whileWorking,
   ...settling,
   ...followingUp,
+  ...aiming,
   ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
@@ -398,6 +407,9 @@ export const keepsAwake = (settings: Settings): boolean => settings.keepAwake ??
 export const settleDaysOf = (settings: Settings): SettleDays => settings.settleAfterDays ?? 7;
 /** The days until a sent application's reminder, as chosen or by default. */
 export const followUpDaysOf = (settings: Settings): FollowUpDays => settings.followUpAfterDays ?? 7;
+
+/** How many applications a week the person aims for, or 0. */
+export const weeklyGoalOf = (settings: Settings): WeeklyGoal => settings.weeklyGoal ?? 0;
 
 /** Throws when the value is not a whole, known set of settings. */
 export const parseSettings = Schema.decodeUnknownSync(SettingsSchema);

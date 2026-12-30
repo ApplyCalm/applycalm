@@ -20,6 +20,7 @@ import {
   type Settings,
   SettingsChangeSchema,
   settleDaysOf,
+  weeklyGoalOf,
 } from "../../src/shared/settings.ts";
 import { readSettings, settingsKeeper, writeSettings } from "../../src/main/settings-store.ts";
 import { keptMode } from "../../../../packages/core/tests/kept-mode.ts";
@@ -211,11 +212,13 @@ void test("how the app tells of what waits, and the computer's sleep, are saved 
   assert.equal(keepsAwake(first), true);
   assert.equal(settleDaysOf(first), 7);
   assert.equal(followUpDaysOf(first), 7);
+  assert.equal(weeklyGoalOf(first), 0);
   const keeper = settingsKeeper(file, first);
   await keeper.change({ notices: "off" });
   await keeper.change({ keepAwake: false });
   await keeper.change({ settleAfterDays: 0 });
   await keeper.change({ followUpAfterDays: 0 });
+  await keeper.change({ weeklyGoal: 5 });
   await keeper.change({ digits: "arab" });
   await keeper.change({ activity: "detailed" });
   await keeper.change({ browserLook: "dark" });
@@ -232,6 +235,7 @@ void test("how the app tells of what waits, and the computer's sleep, are saved 
   assert.equal(keepsAwake(saved), false);
   assert.equal(settleDaysOf(saved), 0);
   assert.equal(followUpDaysOf(saved), 0);
+  assert.equal(weeklyGoalOf(saved), 5);
 });
 
 void test("each provider's menu models are saved beside the others', and showing all drops them", async () => {

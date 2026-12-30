@@ -6,6 +6,7 @@ import {
 } from "@applycalm/core/applications";
 import { listFollowUps } from "@applycalm/core/follow-ups";
 import { listKin } from "@applycalm/core/forks";
+import { sentTimes } from "@applycalm/core/sent-times";
 import { keptRecord } from "@applycalm/core/tracking";
 import { workedOn } from "@applycalm/core/workers";
 import { Effect } from "effect";
@@ -44,15 +45,18 @@ const kinOf = (kin: Kin | undefined) => ({
   ...(kin?.fork ? { fork: true as const } : {}),
 });
 
-/** Every application, the one changed last first, each with the day of its follow-up reminder. */
+/** Every application, the one changed last first, each with when it was sent and the day of its reminder. */
 export const listListedApplications = Effect.gen(function* () {
   const applications = yield* listApplications;
   const days = new Map((yield* listFollowUps).map((kept) => [kept.application, kept.dueOn]));
   const kin = yield* listKin;
+  const sent = yield* sentTimes;
   return applications.map((application): ListedApplication => {
     const followUpOn = days.get(application.id);
+    const sentAt = sent.get(application.id);
     return {
       ...listedOf(application),
+      ...(sentAt === undefined ? {} : { sentAt }),
       ...(followUpOn === undefined ? {} : { followUpOn }),
       ...kinOf(kin.get(application.id)),
     };
