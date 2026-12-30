@@ -111,8 +111,12 @@ export function resetIn(words: string, now: Date): string | undefined {
   if (Number(hour) < 1 || Number(hour) > 12 || Number(minute) > 59) return undefined;
   const hours = (Number(hour) % 12) + (half?.toUpperCase() === "PM" ? 12 : 0);
   const at = new Date(now);
-  if (month !== undefined)
-    at.setFullYear(Number(year), MONTHS.indexOf(month.toLowerCase()), Number(day));
+  if (month !== undefined) {
+    const named = MONTHS.indexOf(month.toLowerCase());
+    at.setFullYear(Number(year), named, Number(day));
+    // A date that no calendar has moves on to one that it does have.
+    if (at.getMonth() !== named || at.getDate() !== Number(day)) return undefined;
+  }
   at.setHours(hours, Number(minute) + 1, 0, 0);
   if (month === undefined && at <= now) at.setDate(at.getDate() + 1);
   return at.toISOString();

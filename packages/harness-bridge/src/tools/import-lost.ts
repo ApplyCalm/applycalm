@@ -20,8 +20,13 @@ function timesFit(one: Dated, other: Dated): boolean {
   return only === null || dates.length === 0 || dates.some((date) => datesFit(only, date));
 }
 
+/** `name` with one space for each run of them. The AI can put right the spaces of a file. */
+const spaced = (name: string): string => name.trim().replaceAll(/\s+/g, " ");
+
 const sameNames = (one: ProposedEntry, other: ProposedEntry): boolean =>
-  one.type === other.type && alike(one.org, other.org) && alike(one.title, other.title);
+  one.type === other.type &&
+  alike(spaced(one.org), spaced(other.org)) &&
+  alike(spaced(one.title), spaced(other.title));
 
 /** Whether the two have one kind, place, title and time, whatever their ids. */
 const matches = (one: ProposedEntry, other: ProposedEntry): boolean =>

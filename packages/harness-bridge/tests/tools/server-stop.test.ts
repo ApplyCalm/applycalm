@@ -1,6 +1,7 @@
 // The stop of a tool server whose store is still opening, as a turn that ends at once makes it.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { Server } from "node:net";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -58,6 +59,36 @@ void test("a stop ends and tells why when the store could not open", () =>
     await assert.rejects(server.stop(), /Failed to open database/);
     await assert.rejects(fetch(server.url), TypeError);
   }));
+
+void test("tools that get no port of the computer say so, and what they opened is closed", async (t) => {
+  t.mock.method(Server.prototype, "listen", function (this: Server) {
+    setImmediate(() => this.emit("error", new Error("No port is free")));
+    return this;
+  });
+  let open = false;
+  const store = Effect.acquireRelease(
+    Effect.sync(() => void (open = true)),
+    () => Effect.sync(() => void (open = false)),
+  );
+  await assert.rejects(serveTools(Layer.effectDiscard(store)), /No port is free/);
+  assert.equal(open, false);
+});
+
+void test("tools that get no port and whose store cannot open either say both", async (t) => {
+  t.mock.method(Server.prototype, "listen", function (this: Server) {
+    setImmediate(() => this.emit("error", new Error("No port is free")));
+    return this;
+  });
+  const store = Layer.effectDiscard(Effect.die(new Error("The store is locked")));
+  await assert.rejects(serveTools(store), (error) => {
+    assert.ok(error instanceof AggregateError);
+    const [first, second] = error.errors.map(String);
+    assert.match(first ?? "", /No port is free/);
+    assert.match(second ?? "", /The store is locked/);
+    assert.equal(error.cause, error.errors[0]);
+    return true;
+  });
+});
 
 void test("a stop gives up on tools that do not open in 8 seconds, however often it is asked, and what opens later is closed", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

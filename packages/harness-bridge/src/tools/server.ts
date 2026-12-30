@@ -139,11 +139,23 @@ function stopOf(
   return () => (stopping ??= stop());
 }
 
+/** The free loopback port `server` listens on, once the computer has given it one. */
+function listening(server: Server): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      server.off("error", reject);
+      const address = server.address();
+      resolve(typeof address === "object" && address !== null ? address.port : 0);
+    });
+  });
+}
+
 /**
  * Serves `registrations` on a free loopback port, refusing a request without the new token. Once
  * it has sent each answer, it calls `answered`, so the app can show what a call changed at once.
  */
-export function serveTools(
+export async function serveTools(
   registrations: Registrations,
   answered?: () => void,
 ): Promise<ToolServer> {
@@ -180,20 +192,22 @@ export function serveTools(
         });
     });
   });
-  return new Promise((resolve) => {
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      resolve({
-        url: `http://127.0.0.1:${port}/mcp`,
-        authorization,
-        onCall: (heard) => {
-          hears = heard;
-        },
-        stop: stopOf(server, tools),
-      });
+  const stop = stopOf(server, tools);
+  const port = await listening(server).catch(async (error: unknown) => {
+    const [stopped] = await Promise.allSettled([stop()]);
+    if (stopped.status === "fulfilled") throw error;
+    throw new AggregateError([error, stopped.reason], "The tools got no port, nor stopped whole", {
+      cause: error,
     });
   });
+  return {
+    url: `http://127.0.0.1:${port}/mcp`,
+    authorization,
+    onCall: (heard) => {
+      hears = heard;
+    },
+    stop,
+  };
 }
 
 /** The tool of one import, which takes the agent's proposal for the files `run` names. */

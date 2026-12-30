@@ -1,5 +1,6 @@
 // What the reader of the questions answers, and that the app keeps working while it reads.
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import { test } from "node:test";
 import { Effect, ManagedRuntime, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -74,6 +75,14 @@ void test("reads their caller stops end the reader, so the next read waits for n
   const since = process.cpuUsage();
   assert.equal(await refusalOf({ question: "Notice period" }), undefined);
   assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
+});
+
+void test("a read that ended leaves nothing behind on its caller's signal", async () => {
+  const { signal } = new AbortController();
+  for (const question of ["Notice period", "Expected salary"]) {
+    await savedForAgent([{ question }], signal);
+    assert.equal(getEventListeners(signal, "abort").length, 0);
+  }
 });
 
 void test("a read its caller stops fails alone, and a new reader reads the reads behind it", async () => {

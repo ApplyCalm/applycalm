@@ -56,7 +56,14 @@ void test("Codex's words name the time in the computer's own zone, a minute late
   // A time already past today is tomorrow's.
   assert.equal(resetIn("or try again at 12:05 AM.", now), at(2026, 10, 11, 0, 6));
   assert.equal(resetIn("Try again at Nov 21st, 2026 12:00 PM.", now), at(2026, 10, 21, 12, 1));
-  for (const none of ["Try again later.", "Try again at noon.", "Try again at 25:99 PM."])
+  for (const none of [
+    "Try again later.",
+    "Try again at noon.",
+    "Try again at 25:99 PM.",
+    "Try again at Feb 30th, 2027 4:25 PM.",
+    "Try again at Xyz 5th, 2027 4:25 PM.",
+    "Try again at Jan 0th, 2027 4:25 PM.",
+  ])
     assert.equal(resetIn(none, now), undefined, none);
 });
 
