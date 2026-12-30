@@ -14,7 +14,7 @@ import { workingOnRows } from "./working-on.ts";
 
 export type Working = Pick<
   FrameData,
-  "workingOn" | "settled" | "now" | "threads" | "searches" | "line" | "unread"
+  "workingOn" | "settled" | "sent" | "now" | "threads" | "searches" | "line" | "unread"
 >;
 
 interface Lists extends Pick<Working, "line"> {
@@ -111,6 +111,7 @@ async function readWorking(
     frame: {
       workingOn,
       settled: settled.map((row) => listedOf(row, untitled)),
+      sent: rows.flatMap(({ sentAt }) => (sentAt === undefined ? [] : [sentAt])),
       now: new Date(),
       threads,
       searches,

@@ -596,7 +596,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 ## Browser profiles
 
-610. Done.
+610. Say under their own rows of Settings, General that a choice about follow-up reminders, settled applications, the language or the look was not saved. The line stands at the end of General now, out of sight of the press, as a goal for the week and Background activity no longer do.
 611. Name in the Remove dialog of a browser profile also the sites that kept something without a cookie.
 612. Give the two questions of a change of browser profile an Arabic picture: the one about a page that answers a form, and the one that closes other tabs beside another application's page.
 613. Make the waits of `phone-live.e2e.ts` and `phone-calls.e2e.ts` that give `shownWhen` an async test ask again from Node. A promise counts as a yes there, so they pass at once. Add a check that refuses an async test in `shownWhen` and `waitForFunction`.

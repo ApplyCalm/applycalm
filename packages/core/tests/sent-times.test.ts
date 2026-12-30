@@ -1,0 +1,48 @@
+// Which applications count as sent, and since when, for the goal of a week.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addApplication } from "../src/applications.ts";
+import { sentTimes } from "../src/sent-times.ts";
+import { moveApplication } from "../src/tracking.ts";
+import { atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { inFolder } from "./folder.ts";
+
+type Status = Parameters<typeof moveApplication>[1];
+
+/** The time that counts for an application that went through `moves`, a minute apart. */
+async function countedAfter(...moves: readonly Status[]): Promise<string | undefined> {
+  let counted: string | undefined;
+  await inFolder(async (folder) => {
+    const id = await inStore(
+      folder,
+      addApplication({
+        company: "Kestrel Maps",
+        roleTitle: "Map editor",
+        location: null,
+        sourceUrl: null,
+        status: "in_progress",
+      }),
+    );
+    for (const [index, status] of moves.entries())
+      await atTime(folder, NOW + (index + 1) * MINUTE, moveApplication(id, status));
+    const sent = await inStore(folder, sentTimes);
+    assert.ok(sent.size < 2);
+    counted = sent.get(id);
+  });
+  return counted;
+}
+
+void test("an application counts from the time it was sent, whatever came after", async () => {
+  const at = iso(NOW + MINUTE);
+  assert.equal(await countedAfter("applied"), at);
+  assert.equal(await countedAfter("applied", "interview", "offer"), at);
+  assert.equal(await countedAfter("applied", "archived"), at);
+  assert.equal(await countedAfter("applied", "in_progress", "applied"), iso(NOW + 3 * MINUTE));
+});
+
+void test("one that was never sent, or that the person took back, does not count", async () => {
+  assert.equal(await countedAfter(), undefined);
+  assert.equal(await countedAfter("archived"), undefined);
+  assert.equal(await countedAfter("applied", "in_progress"), undefined);
+  assert.equal(await countedAfter("applied", "in_progress", "archived"), undefined);
+});

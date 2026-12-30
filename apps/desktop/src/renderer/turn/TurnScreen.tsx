@@ -20,6 +20,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { useWaitingNow } from "../frame/use-waiting-now.ts";
 import { type TurnKind, waitingBySection, type WaitingJob } from "../frame/waiting-now.ts";
+import { GoalLine } from "../goal/GoalLine.tsx";
 import { useLocale } from "../i18n.ts";
 import { ReadFailed } from "../ReadFailed.tsx";
 import type { SettingsState } from "../use-settings.ts";
@@ -132,14 +133,17 @@ function Body({ place, waiting, answers, shared, ticking, opens, state }: BodyPr
     return (
       <>
         {said}
-        <NothingWaits heading={heading} />
+        <NothingWaits heading={heading} settings={state.settings} />
       </>
     );
   const words = headWords(t, shown, rows);
   const common = { rows, opens, state, answers };
   return (
     <>
-      <HowMany many={waiting.length} />
+      <div className="flex flex-col gap-1">
+        <HowMany many={waiting.length} />
+        <GoalLine settings={state.settings} />
+      </div>
       <TurnTabs sections={sections} shown={shown} onPick={pick} />
       {said}
       <div>

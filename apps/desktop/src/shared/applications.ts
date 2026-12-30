@@ -31,6 +31,8 @@ export const ListedApplicationSchema = Schema.Struct({
   changedAt: Schema.String,
   /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
   postingClosedAt: Schema.NullOr(Schema.String),
+  /** When it was sent. Left out while it was not, and once the person took it back to work. */
+  sentAt: Schema.optionalKey(Schema.String),
   /** The day of its follow-up reminder. Left out when it has none. */
   followUpOn: Schema.optionalKey(CalendarDay),
   /** Whether the person can fork it now (docs/T3_FEATURES.md §2). */

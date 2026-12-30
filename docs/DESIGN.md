@@ -212,6 +212,12 @@ A notification leads to the application it tells of, also when the person went o
 
 These lead here: the sidebar's count, "See all that waits" beside the first group of the Applications list that needs the person, or beside "Pinned" when all of those are pinned, a line on a search's page in Find jobs, a notification while more than one application waits, and "Go to the next step" after a form was sent. When a single application waits, the count, the line, the notification and "Go to the next step" open that application, and the list has no link.
 
+### A goal for the week
+
+General holds "Applications to send each week": Off, 3, 5 or 10. It is off until the person chooses one, and it stands for the whole search. The row names the day the count starts again, which follows the calendar of the app's language: Sunday in English and Saturday in Arabic.
+
+With a goal, Find jobs and Your turn show one line, "Goal for this week: 2 of 5 applications sent", behind a target icon. Once it is reached the icon is in `success` and the line says so with the number sent. What counts is each application that was sent since the week began, also one that has moved on to an interview since. One the person took back to work does not count. The line has no button, no colour of warning and no word on a goal that was missed, and a new week starts from nothing. The goal starts no agent, no search and no notification. The agent that built it chose this under the owner's standing word of 2026-12-08.
+
 ### An open application
 
 The agent pane, from the top:

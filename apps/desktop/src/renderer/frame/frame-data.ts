@@ -22,6 +22,8 @@ export interface FrameData {
   readonly readAgain?: () => Promise<void>;
   /** The applications at rest, which Settled holds under Working on. A preview page has none. */
   readonly settled?: readonly Listed[];
+  /** When each application that was sent went out. A preview page has none. */
+  readonly sent?: readonly string[];
   readonly threads?: readonly ThreadState[];
   /** The applications that wait for the one at work. A preview page has none. */
   readonly line?: WaitingLine;

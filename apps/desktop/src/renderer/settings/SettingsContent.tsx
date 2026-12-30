@@ -8,6 +8,7 @@ import type { Section } from "./sections.ts";
 import { FollowUpAfter } from "./FollowUpAfter.tsx";
 import { SettleAfter } from "./SettleAfter.tsx";
 import { ShortcutsSettings } from "./ShortcutsSettings.tsx";
+import { WeeklyGoal } from "./WeeklyGoal.tsx";
 import { WhileWorking } from "./WhileWorking.tsx";
 
 interface SettingsContentProps {
@@ -38,6 +39,7 @@ function General({ stateOf }: Pick<SettingsContentProps, "stateOf">) {
       <GeneralSettings state={rest} />
       <SettleAfter state={rest} />
       <FollowUpAfter state={rest} />
+      <WeeklyGoal state={stateOf("goal")} />
       <BackgroundActivity state={stateOf("background")} />
       <WhileWorking state={rest} />
     </>

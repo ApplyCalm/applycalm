@@ -4,10 +4,12 @@ import { Button, Icon, PAGE_ICON, PageHeader } from "@applycalm/ui";
 import { Globe, Link, type LucideIcon, UserRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { Settings } from "../../shared/settings.ts";
 import { useImportPick } from "../cv-import/ImportAgent.tsx";
 import { Notice } from "../cv-import/RunNotice.tsx";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { SaveNotice } from "../frame/SaveNotice.tsx";
+import { GoalLine } from "../goal/GoalLine.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { PageLink } from "../workspace/PageLink.tsx";
 import { searchesWeb } from "./can-search.ts";
@@ -77,6 +79,21 @@ function NoWork() {
   );
 }
 
+interface StandingProps {
+  readonly settings: Settings;
+  readonly noWork: boolean;
+}
+
+/** Where the person stands: without work in their profile, and with their goal for the week. */
+function Standing({ settings, noWork }: StandingProps) {
+  return (
+    <>
+      {noWork ? <NoWork /> : null}
+      <GoalLine settings={settings} />
+    </>
+  );
+}
+
 export function FindScreen({
   route,
   state,
@@ -118,7 +135,7 @@ export function FindScreen({
         ) : null}
         <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-6">
-            {sought.noWork ? <NoWork /> : null}
+            <Standing settings={state.settings} noWork={sought.noWork} />
             <div className="flex flex-col gap-3">
               <StartBox
                 sought={sought}

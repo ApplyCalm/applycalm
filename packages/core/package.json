@@ -86,6 +86,7 @@
     "./downloads": "./src/downloads.ts",
     "./held-forms": "./src/held-forms.ts",
     "./sent-forms": "./src/sent-forms.ts",
+    "./sent-times": "./src/sent-times.ts",
     "./active-time": "./src/active-time.ts",
     "./usage": "./src/usage.ts",
     "./private-file": "./src/private-file.ts",

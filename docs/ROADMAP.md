@@ -167,7 +167,7 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 - [ ] Optional status tracking from the user's inbox. Not started.
 - [x] More CV templates. Compact and Modern stand beside Classic, and each CV keeps the one the user picks.
 - [ ] Add profiles for more agents from the ACP registry. OpenCode, Antigravity and Kiro use ACP today. Still missing: other agents of the registry.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P5**, as the owner chose on 2026-12-01. Not started, apart from the parts that other phases built.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P5**, as the owner chose on 2026-12-01. Built: a goal for the week. Not started otherwise, apart from the parts that other phases built.
 
 ---
 

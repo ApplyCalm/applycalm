@@ -3,12 +3,14 @@ import { Button, Icon } from "@applycalm/ui";
 import { AppWindow, Briefcase, CircleCheck, Play, SearchCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { Settings } from "../../shared/settings.ts";
 import { atWorkNow } from "../applications/live-record.ts";
 import { FIND_ROUTE } from "../find/find-route.ts";
 import { count } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { useLineWords } from "../frame/line-words.ts";
 import { RoomHolders } from "../frame/RoomHolders.tsx";
+import { GoalLine } from "../goal/GoalLine.tsx";
 import { useLocale } from "../i18n.ts";
 import { CARD } from "../workspace/Cards.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
@@ -71,7 +73,12 @@ function InLine() {
   );
 }
 
-export function NothingWaits({ heading }: { readonly heading: (words: string) => ReactNode }) {
+interface NothingWaitsProps {
+  readonly heading: (words: string) => ReactNode;
+  readonly settings: Settings;
+}
+
+export function NothingWaits({ heading, settings }: NothingWaitsProps) {
   const { t } = useTranslation();
   const { line, workingOn } = useFrameData();
   const at = atWorkNow(line, workingOn);
@@ -85,6 +92,7 @@ export function NothingWaits({ heading }: { readonly heading: (words: string) =>
       {at === undefined ? null : <Works id={at} />}
       <InLine />
       {idle ? <p className="text-body text-pretty text-ink-muted">{t("turn.empty.idle")}</p> : null}
+      <GoalLine settings={settings} />
       <div className="flex flex-wrap gap-2">
         <PageLink
           icon={SearchCheck}
