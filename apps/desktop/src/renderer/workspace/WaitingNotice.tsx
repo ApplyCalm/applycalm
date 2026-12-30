@@ -8,25 +8,29 @@ import { type LineRow, lineRows } from "../frame/line-rows.ts";
 import { useLineJobs, useLineWords } from "../frame/line-words.ts";
 import { RoomHolders } from "../frame/RoomHolders.tsx";
 
-/** The one reason it waits, and below it what Start now does to the application at work. */
+/** The one reason it waits, and below it its place and what Start now does to the one at work. */
 function Reason({ row }: { readonly row: LineRow }) {
   const { t } = useTranslation();
   const words = useLineWords();
   const stops = words.stops(row);
-  const waits = row.why === "restart" ? t("line.startsWhenPressed") : words.reason(row);
+  const starts = row.rests === undefined ? words.reason(row) : words.limit(row.rests);
+  const waits = row.why === "restart" ? t("line.startsWhenPressed") : starts;
   // A sentence takes the width, and the buttons then stand below it.
-  const long = !row.room || row.why === "restart";
+  const rests = row.room && row.rests !== undefined;
+  const long = !row.room || row.why === "restart" || rests;
+  const place = rests ? words.place(row.id) : undefined;
   return (
     <div className={`flex flex-1 items-start gap-2 ${long ? "basis-full" : "basis-52"}`}>
       {/* Words of two lines leave the icon level with the first. */}
       <span className="flex h-8 shrink-0 items-center">
         <Icon icon={Clock} />
       </span>
-      <div className="min-w-0 flex-1 py-1.5 leading-5 text-pretty">
+      <div className="min-w-0 flex-1 py-1.5 pe-2 leading-5 text-pretty">
         <p role="status" className="text-ink">
           {row.room ? waits : words.noRoom}
         </p>
         {row.room ? null : <RoomHolders className="mt-1" />}
+        {place === undefined ? null : <p>{place}</p>}
         {stops === undefined ? null : <p>{stops}</p>}
       </div>
     </div>

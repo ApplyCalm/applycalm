@@ -49,6 +49,8 @@ interface Limited {
   readonly resetsAt: Date | undefined;
   /** The form the second turn asks about. */
   readonly form: string;
+  /** The turns in place of those two, for more than one application. */
+  readonly turns?: readonly [object, ...object[]];
   /** The posting a search finds, where the application starts from words and searches first. */
   readonly finds?: string;
   /** The agent whose account is at its limit, where it is not Codex. */
@@ -77,21 +79,22 @@ function turnsOf({ resetsAt, form, finds }: Pick<Limited, "resetsAt" | "form" | 
 /** A Codex signed in with ChatGPT whose first turn ends at the usage limit and whose second goes on. */
 export function limitedCodex(
   name: string,
-  { language, appearance, cliModel, shared, ...of }: Limited,
+  { language, appearance, cliModel, shared, turns, ...of }: Limited,
 ) {
   const userData = freshFolder(`limit-${name}`);
   const home = realpathSync(freshFolder(`limit-home-${name}`));
   writeFileSync(join(home, "test-login"), "chatgpt");
   writeFileSync(join(home, "plain-model"), "");
   const { first, later } = turnsOf(of);
+  const [own, ...after] = turns ?? [first, ...later];
   const picked = {
     ...(cliModel === undefined ? {} : { cliModel }),
     ...(shared === undefined ? {} : { codexAccounts: [{ ...shared, home }] }),
   };
   const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
   const main = join(import.meta.dirname, "limit-main.ts");
-  const startWith = (turns: readonly object[]) => {
-    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+  const startWith = (script: readonly object[]) => {
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: script })}\n`);
     return startApp(
       userData,
       { language, appearance, codexPath, ...picked },
@@ -101,9 +104,9 @@ export function limitedCodex(
   return {
     userData,
     home,
-    start: () => startWith([first, ...later]),
+    start: () => startWith([own, ...after]),
     /** Starts the app again. A script runs from its top at each start, so only the second turn is left. */
-    restart: () => startWith(later),
+    restart: () => startWith(after),
   };
 }
 

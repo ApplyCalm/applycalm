@@ -181,7 +181,7 @@ export async function signOutOf(
             },
             home,
           );
-          await services.signInChanged("codex", account);
+          await services.signInChanged("codex", account, "signedOut");
           if (signal.aborted) return { kind: "failed" };
           // A fresh process checks the saved login without waiting for unrelated model catalogs.
           const checked = await overviewOf(services, account, { signal, home, signingOut: true });

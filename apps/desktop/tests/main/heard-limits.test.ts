@@ -12,7 +12,8 @@ import { Effect } from "effect";
 import { heardLimits, hearing } from "../../src/main/heard-limits.ts";
 import { fakeTurns, importHarness, type PickedCodex } from "../../src/main/import-harness.ts";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
-import { signInChanged } from "../../src/main/limit-sign-ins.ts";
+import { AFTER_RESET_MS } from "../../src/main/limit-watch.ts";
+import { shownLimits, signInChanged } from "../../src/main/limit-sign-ins.ts";
 import { type UsageState, watchUsage } from "../../src/renderer/settings/usage/use-usage.ts";
 import { sameLimit } from "../../src/shared/limits.ts";
 import type { Settings } from "../../src/shared/settings.ts";
@@ -38,6 +39,8 @@ const telling = (windows: readonly LimitWindow[]): Harness<unknown> => {
   return { runTurn: run, runSearch: run };
 };
 const tellsWeek: JobRunOptions["harness"] = () => telling([WEEK]);
+// One with no reset stands however late it is.
+const tellsFull: JobRunOptions["harness"] = () => telling([{ minutes: 300, usedPercent: 100 }]);
 const used = (account: string | null, by: Pick<AgentUsed, "cli" | "pi" | "openCode"> = {}) => ({
   account,
   accountName: null,
@@ -117,7 +120,11 @@ void test("a limit is forgotten once it reset, and one of a removed account is n
   const heard = heardLimits(() => now);
   heard.hears({ provider: "claude", home: undefined }, [FIVE_HOURS, WEEK]);
   heard.hears({ provider: "codex", home: "/made-up/gone" }, [WEEK]);
-  now += 3 * HOUR;
+  const minutes = () => heard.listed(DATA, SETTINGS)[0]?.windows.map((one) => one.minutes);
+  // The vendor's clock can be a little behind this one.
+  now += 2 * HOUR + AFTER_RESET_MS - 1;
+  assert.deepEqual(minutes(), [300, 10_080]);
+  now += HOUR;
   assert.deepEqual(heard.listed(DATA, SETTINGS), [
     { provider: "claude", account: null, windows: [{ ...WEEK, heardAt: at(0) }] },
   ]);
@@ -155,6 +162,7 @@ void test("a new sign-in forgets the limits of the account it took the place of 
   assert.deepEqual(left(), ["codex"]);
   // Codex can keep its sign-in in the system's keyring, where no file tells of it.
   assert.deepEqual(Object.keys(saved.signedIn ?? {}), ["claude", "work"]);
+  assert.deepEqual(saved.signedOut, []);
   const agents = [
     used(null),
     used("work"),
@@ -170,6 +178,45 @@ void test("a new sign-in forgets the limits of the account it took the place of 
       [false, true, false, false, false],
     ],
   );
+  // The line waits on while nobody is signed in (line-rests.ts).
+  await changed("codex", "work", "signedOut");
+  await changed("claude", null, "signedOut");
+  assert.deepEqual(saved.signedOut, ["work", "claude"]);
+  await changed("codex", "work");
+  assert.deepEqual(saved.signedOut, ["claude"]);
+});
+
+void test("after a sign-out the line knows the limits still, and Settings shows them no more", async () => {
+  const data = tempFolder("sign-out");
+  const providers = {
+    data,
+    searchRoots: { pathDirs: [], home: data, appDirs: [], platform: "darwin" },
+    tools: toolsOf({ CODEX_HOME: join(data, "main") }),
+  } as const;
+  const setup = { harness: tellsFull, providers, settings: () => SETTINGS };
+  let now = NOON;
+  const app = hearing(setup, () => now);
+  const turn = () =>
+    Effect.runPromise(app.harness(undefined, false, { home: undefined }).runSearch(SEARCH));
+  await turn();
+  let saved = SETTINGS;
+  const changed = signInChanged(
+    {
+      ...app,
+      runs: { accountChanged: () => undefined },
+      editSettings: async (apply) => (saved = await apply(saved)),
+    },
+    { signInChanged: async () => undefined },
+  );
+  await changed("codex", null, "signedOut");
+  const windows = () => app.heard().flatMap((one) => one.windows.length);
+  assert.deepEqual([windows(), shownLimits(app.heard(), saved)], [[1], []]);
+  // Someone signed in to Codex outside the app, and its next run tells of their account.
+  now = Date.now() + HOUR;
+  await turn();
+  assert.equal(shownLimits(app.heard(), saved).length, 1);
+  await changed("codex");
+  assert.deepEqual(windows(), []);
 });
 
 void test("two agents share a limit when they use one account, whatever its model", () => {

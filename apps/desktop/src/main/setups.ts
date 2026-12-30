@@ -17,6 +17,7 @@ import {
 } from "./codex-accounts.ts";
 import type { KnownStore } from "./known-providers.ts";
 import { saveTool, type ToolSetupServices } from "./tool-setup.ts";
+import { withoutSignIn } from "./without-sign-in.ts";
 
 export interface SetupServices extends ToolSetupServices {
   readonly known: Pick<KnownStore, "accountGone">;
@@ -126,15 +127,18 @@ export function changeLook(settings: Settings, look: SetupLook): Settings {
  * application or a job search set to it keeps its pick, and its run ends and asks (run-agent.ts).
  */
 function withoutSetup(settings: Settings, id: string): Settings {
-  const { setups = [], agentSetup, fallback, signedIn, ...rest } = withoutLevelsOf(settings, id);
+  const {
+    setups = [],
+    agentSetup,
+    fallback,
+    ...rest
+  } = withoutSignIn(withoutLevelsOf(settings, id), id);
   const left = setups.filter((setup) => setup.id !== id);
-  const { [id]: _time, ...times } = signedIn ?? {};
   return {
     ...rest,
     ...(left.length === 0 ? {} : { setups: left }),
     ...(agentSetup === undefined || agentSetup === id ? {} : { agentSetup }),
     ...(fallback === undefined || fallback.account === id ? {} : { fallback }),
-    ...(signedIn === undefined ? {} : { signedIn: times }),
   };
 }
 

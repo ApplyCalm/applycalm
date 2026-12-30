@@ -293,6 +293,8 @@ export const SettingsSchema = Schema.Struct({
   ),
   /** When the person last signed in to or out of each tool or Codex account here (signed-in-since.ts). */
   signedIn: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  /** Those of them they signed out of last. */
+  signedOut: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The step of the set-up the person is at. Left out once they finished or left it. */
   setup: Schema.optionalKey(Schema.Literals(SETUP_STEPS)),
   language: LanguageSchema,

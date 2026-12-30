@@ -73,7 +73,9 @@ export function agentOn(
 ): AgentNow | undefined {
   if (line?.running === id || helped) return "works";
   const entry = line?.entries.find(({ application }) => application === id);
-  return entry && { why: entry.why, room: entry.room };
+  if (entry === undefined) return undefined;
+  const { why, room, rests } = entry;
+  return { why, room, ...(rests === undefined ? {} : { rests }) };
 }
 
 /**

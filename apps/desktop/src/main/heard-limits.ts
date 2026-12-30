@@ -8,6 +8,7 @@ import { accountUse, runAccount } from "./codex-accounts.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import type { YesPhones } from "./limit-stands.ts";
+import { AFTER_RESET_MS } from "./limit-watch.ts";
 import type { HarnessId } from "./run-agent.ts";
 
 /**
@@ -46,8 +47,9 @@ export function heardLimits(now: () => number = Date.now) {
   let heard: Told[] = [];
   const of = ({ provider, home }: Teller) =>
     heard.find(({ by }) => by.provider === provider && by.home === home);
+  // The few seconds after a reset count too, as the line waits for them (line-rests.ts).
   const stands = ({ resetsAt }: LimitWindow) =>
-    resetsAt === undefined || new Date(resetsAt).getTime() > now();
+    resetsAt === undefined || new Date(resetsAt).getTime() + AFTER_RESET_MS > now();
   return {
     /** Keeps the limits `by` told of. A tool can tell of one at a time, so the others stay. */
     hears: (by: Teller, windows: readonly LimitWindow[]): void => {

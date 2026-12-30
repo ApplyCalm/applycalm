@@ -12,7 +12,12 @@ import {
 import type { HeardLimits } from "./heard-limits.ts";
 import { handle } from "./ipc.ts";
 import type { JobServices } from "./job-ipc.ts";
-import { type SignInAccounts, type SignInChanged, signInChanged } from "./limit-sign-ins.ts";
+import {
+  type SignInAccounts,
+  type SignInChanged,
+  shownLimits,
+  signInChanged,
+} from "./limit-sign-ins.ts";
 import { type LimitWatch, limitWatch } from "./limit-watch.ts";
 import { tabNow } from "./phone-retry.ts";
 import { fallbackShares, goOnWith, standInOf } from "./stand-in.ts";
@@ -42,7 +47,9 @@ export function serveLimits(window: BrowserWindow, services: LimitServices): Ser
       return () => clearTimeout(timer);
     },
   });
-  handle(window, LIMIT_CHANNELS.get, Schema.Undefined, heard);
+  handle(window, LIMIT_CHANNELS.get, Schema.Undefined, () =>
+    shownLimits(heard(), services.settings()),
+  );
   handle(window, LIMIT_CHANNELS.wait, LimitAskSchema, ({ application, run }) =>
     watch.wait(Number(application), run),
   );
@@ -55,13 +62,19 @@ export function serveLimits(window: BrowserWindow, services: LimitServices): Ser
     return kept;
   });
   handle(window, LIMIT_CHANNELS.fallbackShares, Schema.Undefined, () => fallbackShares(services));
+  // What waits in the line rests at a limit too, and the page reads it again after each look.
+  const lineLooks = () => void runs.line?.next().catch(services.failed);
   // A timer stands still while the computer sleeps, and the reset may have come by then.
-  powerMonitor.on("resume", () => void watch.look());
+  powerMonitor.on("resume", () => {
+    void watch.look();
+    lineLooks();
+  });
   const signedIn = signInChanged(services, watch);
   return {
     ...watch,
     signInChanged: async (...of) => {
       await signedIn(...of);
+      lineLooks();
       if (!window.isDestroyed()) window.webContents.send(LIMIT_CHANNELS.changed);
     },
   };

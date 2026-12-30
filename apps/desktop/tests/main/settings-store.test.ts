@@ -382,6 +382,7 @@ void test("Phone access, Outside agents and their ports stay through a change of
     codexAccount: OTHER_ACCOUNT,
     ownCodex: { colour: "blue", showDetails: true },
     signedIn: { claude: "2026-12-03T11:00:00.000Z" },
+    signedOut: ["claude"],
   } as const;
   await settingsKeeper(file, start).change({ appearance: "dark" });
   assert.deepEqual((await readSettings(file, ["en"])).settings, { ...start, appearance: "dark" });

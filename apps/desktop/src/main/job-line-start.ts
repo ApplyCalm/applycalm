@@ -13,11 +13,14 @@ import { firstTurnWith } from "./job-start.ts";
 import type { Runs } from "./job-tools.ts";
 import { resumed } from "./job-resume.ts";
 import { whileYesHolds } from "./limit-stands.ts";
+import type { LineRests } from "./line-rests.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { askedInLine } from "./phone-line.ts";
 
-/** Who else hears of the person's presses in the pages of the applications. */
-export interface PageUses {
+/** What the line needs beside the runs, and who else hears of the person's presses in a page. */
+export interface LineAsks {
+  /** Which applications in the line wait for a usage limit. Without it none does. */
+  readonly lineRests?: LineRests;
   /** Hears that the person pressed in a page of `application`, or sent its form. */
   readonly pageUsed?: (application: number) => void;
 }
@@ -105,12 +108,13 @@ function entryStarts(
  */
 export function linedTurns(runs: Runs, starting: OneAtATime) {
   const { options, quitting } = runs;
-  const { workspace, kept, changed, takeFailed: failed } = options;
+  const { workspace, kept, lineRests: rests, changed, takeFailed: failed } = options;
   const line: JobLine | undefined =
     kept &&
     jobLine({
       workspace,
       kept,
+      rests,
       changed,
       failed,
       quitting,

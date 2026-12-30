@@ -1,11 +1,12 @@
 // The rows of the waiting line: what each application waits for, and where a step takes it.
 import type { ListedApplication } from "../../shared/applications.ts";
 import type { ThreadState } from "../../shared/threads.ts";
-import type { LineEntry, WaitingLine } from "../../shared/waiting-line.ts";
+import { sameLimit } from "../../shared/limits.ts";
+import type { LineEntry, LineRest, WaitingLine } from "../../shared/waiting-line.ts";
 import type { Listed } from "../preview/model.ts";
 import { movedBefore } from "./search-groups.ts";
 
-export interface LineRow extends Pick<LineEntry, "why" | "room"> {
+export interface LineRow extends Pick<LineEntry, "why" | "room" | "rests"> {
   readonly id: string;
   readonly role: string;
   /** For the next to start, the application at work, once that one has a name. */
@@ -99,8 +100,8 @@ export function workingRows<A extends Pick<Listed, "id" | "role">>(
 export function lineRows(line: Line, known: LineJobs): LineRow[] {
   const ids = line.entries.map(({ application }) => ({ id: application }));
   // An entry kept from before a restart starts nothing until the person asks.
-  const next = line.entries.find(({ why }) => why !== "restart")?.application;
-  return line.entries.map(({ application: id, why, room }, at) => {
+  const next = line.entries.find(({ why, rests }) => why !== "restart" && !rests)?.application;
+  return line.entries.map(({ application: id, why, room, rests }, at) => {
     const after = id === next && why === "turn" ? runningName(line, known, id) : undefined;
     return {
       id,
@@ -108,9 +109,21 @@ export function lineRows(line: Line, known: LineJobs): LineRow[] {
       why,
       room,
       ...(after === undefined ? {} : { after }),
-      ...(id !== next && why === "turn" ? { place: at + 1 } : {}),
+      ...(rests === undefined ? {} : { rests }),
+      ...(id !== next && why === "turn" && !rests ? { place: at + 1 } : {}),
       up: movedBefore(ids, id, "up"),
       down: movedBefore(ids, id, "down"),
     };
   });
+}
+
+/** The first application that waits for each account at its usage limit, with that limit. */
+export function restingAccounts({
+  entries,
+}: Pick<Line, "entries">): { readonly id: string; readonly rests: LineRest }[] {
+  const found: { readonly id: string; readonly rests: LineRest }[] = [];
+  for (const { application: id, room, rests } of entries)
+    if (rests && room && !found.some((one) => sameLimit(one.rests.agent, rests.agent)))
+      found.push({ id, rests });
+  return found;
 }

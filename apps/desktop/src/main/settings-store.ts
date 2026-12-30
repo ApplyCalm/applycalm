@@ -188,7 +188,7 @@ export function mergeSettings(current: Settings, change: SettingsChange): Settin
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const followUpAfterDays = change.followUpAfterDays ?? current.followUpAfterDays;
   const weeklyGoal = change.weeklyGoal ?? current.weeklyGoal;
-  const { toldItStays, signedIn, tools } = current;
+  const { toldItStays, signedIn, signedOut, tools } = current;
   const fallback = change.fallback === undefined ? current.fallback : change.fallback;
   const menuModels = withMenuModels(current.menuModels, change.menuModels);
   const offMenu = offMenuAfter(current, change);
@@ -212,6 +212,7 @@ export function mergeSettings(current: Settings, change: SettingsChange): Settin
     ...keptListening(current),
     ...(toldItStays === undefined ? {} : { toldItStays }),
     ...(signedIn === undefined ? {} : { signedIn }),
+    ...(signedOut === undefined ? {} : { signedOut }),
     ...keptSetups(resetsCodex(change) ? withoutSetup(current, "codex") : current),
     ...(offMenu.length > 0 ? { offMenu } : {}),
     ...(tools === undefined ? {} : { tools }),

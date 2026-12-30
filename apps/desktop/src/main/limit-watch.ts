@@ -17,7 +17,7 @@ import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 // A vendor's clock and the computer's own differ by a few seconds.
-const AFTER_RESET_MS = 5000;
+export const AFTER_RESET_MS = 5000;
 // How long after a failed look it runs once more. Each failure after it waits twice as long.
 const AGAIN_MS = 5000;
 const LONGEST_AGAIN_MS = 10 * 60 * 1000;

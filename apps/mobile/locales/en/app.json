@@ -102,6 +102,12 @@
     "done": "Done",
     "change": "Options for {{role}}",
     "noRoom": "ApplyCalm has as many pages open as it can.",
+    "limit": "Your AI reached its usage limit, so the applications that use it wait.",
+    "limitTry": {
+      "today": "It didn’t say when the limit resets. ApplyCalm tries the first one again today at {{time}}.",
+      "on": "It didn’t say when the limit resets. ApplyCalm tries the first one again on {{date}} at {{time}}."
+    },
+    "keepOpen": "Keep ApplyCalm open on your computer.",
     "readyGroup": "Ready to submit",
     "emailMade": "Your email is ready",
     "packMade": "Your CV and answers are ready",
@@ -253,6 +259,7 @@
     "startsAfter": "Starts after {{name}}",
     "placeOf": "Place {{place}} of {{total}} in the line",
     "waitsForRoom": "Waits for room",
+    "waitsForLimit": "Waits for the limit to reset",
     "notStarted": "Not started yet",
     "afterRestart": "The applications marked “Not started yet” wait until you press Continue.",
     "goOn": "Continue",

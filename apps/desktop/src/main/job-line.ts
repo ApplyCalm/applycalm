@@ -12,17 +12,21 @@ import {
   type Waiting,
   waitingLine,
 } from "@applycalm/core/waiting-line";
-import type { LineEntry, WaitingLine } from "../shared/waiting-line.ts";
+import type { WaitingLine } from "../shared/waiting-line.ts";
 import { type Asker, checkStill, Refused, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import type { LineRests } from "./line-rests.ts";
+import { lineShown, restsIn, startsItself } from "./line-shown.ts";
 import type { Recipient } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface LineOptions {
   readonly workspace: Workspace;
   readonly kept: Pick<KeptPages, "room" | "waiting" | "holders">;
+  /** Which entries wait for a usage limit. Without it none does. */
+  readonly rests?: LineRests | undefined;
   /** Tells the page to read the line again. */
   readonly changed: (application: number) => void;
   readonly failed: (error: unknown) => void;
@@ -310,7 +314,7 @@ function lineChains({ chains, asked, left, unstarted }: Entries, free: () => voi
 
 /** Starts the turns of the entries, one chain of turns at a time. */
 function lineTurns(options: LineOptions, entries: Entries) {
-  const { kept, changed, quitting } = options;
+  const { kept, rests, changed, quitting } = options;
   const { chains, asked, unstarted } = entries;
   const steps = oneAtATime();
   const { count, enter, leave } = lineChains(entries, () => void next().catch(options.failed));
@@ -340,11 +344,16 @@ function lineTurns(options: LineOptions, entries: Entries) {
     steps.inTurn(async () => {
       if (quitting.now || chains.size > 0) return;
       const line = await entries.line();
+      const resting = await restsIn(rests, asked, line);
       // A Hand back or a delete can have taken the line meanwhile, and its end asks for the next.
       if (quitting.now || chains.size > 0) return;
-      const one = line.find(({ application }) => asked.has(application) && kept.room(application));
-      if (one !== undefined) begin(one);
-      else if (line[0] !== undefined) changed(line[0].application);
+      const one = line.find(
+        ({ application }) =>
+          asked.has(application) && kept.room(application) && !resting.has(application),
+      );
+      if (one !== undefined) return begin(one);
+      rests?.wake(resting.values(), next);
+      if (line[0] !== undefined) changed(line[0].application);
     });
   const up: LineUp = async (application, asks, turns) => {
     const alone = entries.aloneSince(application);
@@ -370,42 +379,22 @@ function lineTurns(options: LineOptions, entries: Entries) {
 }
 type Turns = ReturnType<typeof lineTurns>;
 
-/** The line as the page shows it. */
-async function lineShown({ kept }: LineOptions, entries: Entries): Promise<WaitingLine> {
-  const { chains, asked } = entries;
-  const line = await entries.line();
-  const running = [...chains.keys()][0];
-  const why = (application: number): LineEntry["why"] => {
-    if (!asked.has(application)) return "restart";
-    return running === undefined && !kept.room(application) ? "forms" : "turn";
-  };
-  const waits = line
-    .filter(({ application }) => !chains.has(application))
-    .map(({ application }) => ({
-      application: String(application),
-      why: why(application),
-      room: kept.room(application),
-    }));
-  // Which one to finish matters only to one that finds no room.
-  const holders = waits.every(({ room }) => room) ? [] : kept.holders(running);
-  return {
-    running: running === undefined ? null : String(running),
-    pages: kept.waiting(running),
-    ...(holders.length === 0 ? {} : { holders: holders.map(String) }),
-    entries: waits,
-  };
-}
-
 function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next }: Turns) {
-  const { workspace, kept, changed, failed } = options;
+  const { workspace, kept, rests, changed, failed } = options;
   const { chains, asked } = entries;
   const calls: LineCalls = {
     view: async () => {
       // One step at a time, so no request joins between the read and what it takes out.
       const shown = await steps.inTurn(() => lineShown(options, entries));
       // The step that was to start the next can have failed with the workspace.
-      const stands = shown.running === null && shown.entries.some(({ why }) => why === "turn");
+      const stands = shown.running === null && shown.entries.some(startsItself);
       if (stands) void next().catch(failed);
+      // A pick on a page can have changed what it waits for, and that step sets the timer.
+      else if (shown.running === null)
+        rests?.wake(
+          shown.entries.flatMap((one) => one.rests ?? []),
+          next,
+        );
       return shown;
     },
     move: async (application, before, asker = THE_PAGE) => {

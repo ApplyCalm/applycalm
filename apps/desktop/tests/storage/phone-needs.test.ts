@@ -24,6 +24,7 @@ import { approvedFill, JOB, ORCHARD } from "./approved-fill.ts";
 import { setup } from "./job-run-setup.ts";
 import { asking, type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
 import { toldAt } from "./phone-view.ts";
+import { OWN } from "./stand-in-setup.ts";
 
 const WHY = "Why do you want to work at Orchard Lane?";
 
@@ -213,10 +214,12 @@ void test("a failed application leaves the list of what needs the person while i
     const [first, other] = [named(failed), named(running)];
     const entry = { why: "turn", room: true } as const;
     const nobody = turns.line;
+    // The account's name stays on the computer.
+    const [at, agent] = ["2026-12-30T18:00:00.000Z", { ...OWN, accountName: "Work" }];
     const lined = {
       running: String(running),
       pages: 1,
-      entries: [{ application: String(failed), ...entry }],
+      entries: [{ application: String(failed), ...entry, rests: { agent, at, told: true } }],
     };
     const works = { ...other, working: true } as const;
     const since = await toldAt(workspace, failed, "ended");
@@ -227,7 +230,7 @@ void test("a failed application leaves the list of what needs the person while i
         lined,
         {
           waiting: [],
-          line: { running: other, entries: [{ ...first, ...entry }] },
+          line: { running: other, entries: [{ ...first, ...entry, rests: { at, told: true } }] },
           atWork: [works],
         },
       ],

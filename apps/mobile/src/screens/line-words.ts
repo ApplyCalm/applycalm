@@ -11,6 +11,7 @@ export const WAITS: Mark = { icon: Clock, tone: "inkMuted" };
 export function reasonOf(t: TFunction, { says }: Pick<LineRow, "says">): string {
   if (says.kind === "notStarted") return t("line.notStarted");
   if (says.kind === "waitsForRoom") return t("line.waitsForRoom");
+  if (says.kind === "waitsForLimit") return t("line.waitsForLimit");
   if (says.kind === "startsAfter") return t("line.startsAfter", { name: isolated(says.name) });
   if (says.kind === "place")
     return t("line.placeOf", { place: String(says.place), total: String(says.total) });

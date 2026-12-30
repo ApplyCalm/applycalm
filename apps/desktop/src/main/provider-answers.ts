@@ -23,8 +23,8 @@ export function providerAnswers(place: Place, { failed, quitting, signInChanged 
     piCatalog: piCatalog(known),
     cliCatalog: catalog,
     signInChanged: async (...of: Parameters<ServedLimits["signInChanged"]>) => {
-      known.signInChanged(...of);
       const [provider, account = null] = of;
+      known.signInChanged(provider, account);
       // A list still on its way is of the account that was there.
       if (isCliProvider(provider))
         for (const id of onSameHome(place, provider, account)) catalog.forget(id ?? provider);

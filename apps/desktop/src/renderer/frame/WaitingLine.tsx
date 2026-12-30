@@ -16,6 +16,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
 import { type LineRow, lineRows } from "./line-rows.ts";
+import { LineRests } from "./LineRests.tsx";
 import { RoomHolders } from "./RoomHolders.tsx";
 import { useLineJobs, useLineWords } from "./line-words.ts";
 import { useFade } from "./use-fade.ts";
@@ -229,6 +230,8 @@ function Line({
         onScroll={(event) => measureEdges(event.currentTarget)}
         className="working-list min-h-0 overflow-y-auto [scrollbar-width:none]"
       >
+        {/* Over the rows, since a long line would hide it below them. */}
+        <LineRests className="px-2 pb-2" except={strip} />
         <ol className="flex flex-col divide-y divide-line">
           {rows.map((row) => (
             <Row key={row.id} row={row} open={row.id === openId} steps={steps} {...picks} />
