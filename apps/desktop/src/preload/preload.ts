@@ -374,7 +374,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     return () => ipcRenderer.off(CHANNELS.jobChanged, receive);
   },
   onOpenApplication: (listener) => {
-    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
+    const receive = (_event: IpcRendererEvent, raw: unknown) =>
+      listener(raw === null ? null : parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.openApplication, receive);
     return () => ipcRenderer.off(CHANNELS.openApplication, receive);
   },

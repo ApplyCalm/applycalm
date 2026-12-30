@@ -1,5 +1,5 @@
 // The desktop notifications (T3_FEATURES): one tells of a card that waits, its press opens the
-// application from any page, and Settings turns them off. A hidden run writes each to a file, so
+// application from any page, several that wait share one, and Settings turns them off. A hidden run writes each to a file, so
 // none shows on the owner's screen.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
+import { appWith } from "./fit-steps.ts";
 import {
   assertNoErrorsLogged,
   fakeHarnessFile,
@@ -22,6 +23,7 @@ import {
 import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { told, untilTold } from "./notice-steps.ts";
+import { HARBOUR, QUARRY, seedQuestions, TALLBIRD, turnPage } from "./turn-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -99,5 +101,43 @@ const savedSettings = (userData: string): unknown =>
     assertNoErrorsLogged(userData);
   });
 }
+
+void test(
+  "several that wait share one notification, whose press opens Your turn",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await appWith("notices-several", "en", [TURN]);
+    const { page, userData } = app;
+    try {
+      const { harbour, quarry, tallbird } = await seedQuestions(userData);
+      // The app hears of what another connection wrote once something of the application changes.
+      for (const [id, { role }] of [
+        [harbour, HARBOUR],
+        [quarry, QUARRY],
+        [tallbird, TALLBIRD],
+      ] as const)
+        await page.evaluate((input) => window.applycalm.renameApplication(input), {
+          application: String(id),
+          name: role,
+        });
+      await untilTold(userData, 2);
+      const about = say("notice.about", { role: HARBOUR.role, company: HARBOUR.company });
+      const several = say("frame.signs.needYou_other", { applications: "3" });
+      assert.deepEqual(told(userData), [
+        { title: say("notice.question"), body: about, sound: false },
+        { title: several, body: say("notice.several"), sound: false },
+      ]);
+      await openSettings(page, "general");
+      writeFileSync(join(userData, "notice-press"), "several");
+      await shownWhen(page, ({ hash }) => location.hash === hash, { hash: "#applications/turn" });
+      await shown(turnPage(page), { timeout: STEP_MS });
+      await shown(page.getByRole("heading", { name: say("turn.title"), exact: true }));
+    } finally {
+      await app.close();
+    }
+    assertNoErrorsLogged(userData);
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

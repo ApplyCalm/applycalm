@@ -527,6 +527,9 @@ export interface ApplyCalmBridge
   readonly removeSavedAnswer: (id: string) => Promise<void>;
   /** Calls `listener` with each application whose feed changed, and returns the way to stop. */
   readonly onJobChanged: (listener: (application: string) => void) => () => void;
-  /** Calls `listener` with the application of a notification the person pressed. */
-  readonly onOpenApplication: (listener: (application: string) => void) => () => void;
+  /**
+   * Calls `listener` with the application of a notification the person pressed, or null for one
+   * about several.
+   */
+  readonly onOpenApplication: (listener: (application: string | null) => void) => () => void;
 }

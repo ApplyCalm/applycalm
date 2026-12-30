@@ -1,14 +1,15 @@
 // Desktop notifications (T3_FEATURES), as T3 Code's ThreadNotificationCoordinator tells of a
 // thread: once for each thing an application waits on the person for, and never for what already
-// waited as the app started. A press opens the application.
-import { listApplications } from "@applycalm/core/applications";
+// waited as the app started. A press opens the application, or Your turn for several that began to
+// wait within a short time (told-together.ts).
 import { type Attention, attentionOf } from "@applycalm/core/attention";
 import { waitsOrNext } from "@applycalm/core/next-step";
 import { wake } from "@applycalm/core/settle";
 import { Effect } from "effect";
 import type { NoticeMode } from "../shared/settings.ts";
 import type { WaitsNow } from "./waits-now.ts";
-import { type Beside, besideKind } from "./notice-words.ts";
+import type { Beside } from "./notice-words.ts";
+import { toldTogether } from "./told-together.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface Banner {
@@ -22,8 +23,13 @@ export interface NoticeOptions extends Again {
   /** Whether the person has the app's window in front, where the page itself shows what waits. */
   readonly inFront: () => boolean;
   readonly banner: (told: Told, press: () => void) => Banner;
+  /** Draws one notification about `many` applications. */
+  readonly several: (many: number, sound: boolean, press: () => void) => Banner;
   readonly beep: () => void;
-  readonly open: (application: number) => void;
+  /** Opens the application of the notification pressed, or Your turn when it was about several. */
+  readonly open: (application: number | undefined) => void;
+  /** Runs `then` once others that begin to wait no longer share the last notification. */
+  readonly together: (then: () => void) => void;
   /** Tells the page that `application` came back from its snooze or from Settled. */
   readonly woke: (application: number) => void;
 }
@@ -96,57 +102,38 @@ const oldNews = (application: number) =>
 export function notices(options: NoticeOptions): Notices {
   const { workspace } = options;
   const told = new Map<number, Set<string>>();
-  // Each banner with the key of the wait it tells of.
-  const banners = new Map<number, Banner & { readonly key: string }>();
   // Reads are answered in the order of the changes, so an older one never tells of a card answered since.
   let last: Promise<void> = Promise.resolve();
-  const close = (application: number) => {
-    banners.get(application)?.close();
-    banners.delete(application);
-  };
   const count = (application: number, key: string) =>
-    told.set(application, (told.get(application) ?? new Set<string>()).add(key));
-  const tell = async (application: number, waits: Attention) => {
-    const { kind, key } = waits;
-    const mode = options.mode();
-    const sound = mode === "sound" || mode === "both";
-    close(application);
-    if (options.inFront() || mode === "sound") {
-      if (sound) options.beep();
-      return;
-    }
-    if (mode === "off") return;
-    const press = () => {
-      close(application);
-      options.open(application);
-    };
-    const named = (await workspace(listApplications)).find(({ id }) => id === application);
-    const { roleTitle: role = null, company = null } = named ?? {};
-    const about = { role, company, ...besideKind(waits) };
-    const { close: shut } = options.banner({ application, kind, sound, ...about }, press);
-    banners.set(application, { key, close: shut });
+    void told.set(application, (told.get(application) ?? new Set<string>()).add(key));
+  const inTurn = (step: () => Promise<void>, stopped: (error: unknown) => void) => {
+    last = last.then(step).catch(stopped);
+    return last;
   };
+  const banners = toldTogether({
+    ...options,
+    counted: count,
+    together: (then) => {
+      const again = () => options.later(() => inTurn(then, options.failed));
+      options.together(() => void inTurn(then, again));
+    },
+  });
   const look = async (application: number) => {
     const waits = await options.waits(application);
     if (waits === undefined || waits.page === "taken") {
-      close(application);
+      banners.now(application);
       return;
     }
     if (told.get(application)?.has(waits.key) === true) {
       // It waits on something older again, so a banner of what is answered goes.
-      if (banners.get(application)?.key !== waits.key) close(application);
+      banners.now(application, waits.key);
       return;
     }
     // What it waited on before it was put aside never wakes it, as T3 Code's sidebar has it.
     if (await workspace(wake(application))) options.woke(application);
-    await tell(application, waits);
-    // Counted last, so a check that failed on the way tells of it the next time.
-    count(application, waits.key);
+    await banners.tell(application, waits);
   };
-  const check: Check = (application, stopped) => {
-    last = last.then(() => look(application)).catch(stopped);
-    return last;
-  };
+  const check: Check = (application, stopped) => inTurn(() => look(application), stopped);
   return {
     prime: async (applications) => {
       for (const application of applications) {
