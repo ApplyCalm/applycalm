@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-30 The Windows build that GitHub signs keeps latest.yml beside the installer, by which an installed app finds its next version.
 - 2026-12-30 An update that goes quiet is now really ended, so a late answer can't damage the next download, and a copy from the .deb finds newer versions again. The second council round found both.
 - 2026-12-30 An update of ApplyCalm that goes quiet, can't begin or fails now says so and can be tried again, and a copy from the .deb never takes itself for an AppImage. The council and a design review found these.
 - 2026-12-30 ApplyCalm looks for its own newer version once a day, and the person downloads and installs it in Settings' About. A line in the sidebar tells them of it.
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 The person's press on Submit counts while the agent works in a tab that cannot reach the form. Until now any act of the agent's in any tab ended it. An act still ends it in its own page, in those of the same site and in those that opened each other, also once its page moved on, and everywhere when the page cannot be read. What a site's worker sends goes on the person's press only when the agent did nothing in any tab since.
 - 2026-12-30 The saved-form scorer now distinguishes a note about stars from a requirement on every field. It keeps unanswered questions, checks the right upload field and drops credit for a refused CV or a form replaced by an error. It preserves the reason for a refused date and reports unexpected wait failures (audit R052-09 to R052-13, R052-15 to R052-17, R052-35, R052-36 and R052-38).
 - 2026-12-30 A form that waits for Send it keeps its tab while another application's turn starts there, also when the person opens a tab beside it. After a change of its browser profile an application opens no page in the tabs of the old one.
-- 2026-12-30 An application's turn has its tabs only while it works. Once it is over, a move, a press or a form there is no longer put down to it. An application never gets a second set of tabs when another one's start fails.
