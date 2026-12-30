@@ -149,6 +149,8 @@ function isAsOn(tail: string): boolean {
 const LONGEST = 120;
 // What a page puts at the end of a required field's name.
 const END = /[\s*✱:：]/u;
+// The agent may write any space when it says what a field asks.
+const SPACE = /\s/u;
 const IN_BRACKETS = /^([^()[\]（）［］]+)[([（［]([^()[\]（）［］]+)[)\]）］]$/u;
 
 /** `text` without the marks at its end, looked at once each, as a page may put any number there. */
@@ -165,7 +167,7 @@ function* partsOf(text: string): Generator<readonly [head: string, tail: string]
   if (/[()[\]（）［］]/u.test(text)) return;
   const isRun = UNSPACED.test(text);
   for (let at = 1; at < text.length; at += 1)
-    if (isRun || text.charAt(at) === " ") yield [text.slice(0, at), text.slice(at)];
+    if (isRun || SPACE.test(text.charAt(at))) yield [text.slice(0, at), text.slice(at)];
 }
 
 /** The name `text` asks for, as "Full name" is of "Full name (as on ID card)", or nothing for any other text. */

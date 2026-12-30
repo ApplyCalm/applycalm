@@ -77,6 +77,8 @@ void test("a name as on an ID is filled once the agent says what it asks, and no
     field(name),
     field(name, { placeholder: name }),
     field(name, { placeholder: name, beside: "Nama Lengkap" }),
+    // A no-break space, should a page's own words keep one.
+    field("Nama\u00A0Sesuai KTP"),
     // A Latin "I" in a Cyrillic word.
     field("ПIБ (as on ID card)", { placeholder: "ПIБ (as on ID card)" }),
     field("ПIБ (as on ID card)", { placeholder: "ПІБ (as on ID card)" }),
@@ -87,6 +89,7 @@ void test("a name as on an ID is filled once the agent says what it asks, and no
       "full name as on ID card",
       "full name as on photo ID",
       "full name as on passport",
+      "full name\u00A0as on ID card",
     ])
       assert.equal(verdictOf(typed(means), box), "allow", means);
     for (const means of ["ID card number", "address as on ID card", "date of birth"])

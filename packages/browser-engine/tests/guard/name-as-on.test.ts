@@ -50,6 +50,24 @@ void test("a name as it is on an ID is the agent's, in each language and with or
   assert.deepEqual(agents(AS_ON_ID), AS_ON_ID);
 });
 
+void test("any space between a name and as on an ID reads as one, and lets nothing else in", () => {
+  // A no-break space, a narrow one, a wide one, a tab and a line's end.
+  for (const space of ["\u00A0", "\u202F", "\u3000", "\t", "\n"]) {
+    const spaced = (names: readonly string[]) => names.map((name) => name.replaceAll(" ", space));
+    const names = spaced(["Nama Sesuai KTP", "Full name as shown on your ID card"]);
+    assert.deepEqual(agents(names), names);
+    const theirs = ["Alamat Sesuai KTP", "Birth name as on ID card", "Name as on ID card number"];
+    assert.deepEqual(agents(spaced(theirs)), []);
+    // A placeholder that names the box is the same words, so what stands around it still counts.
+    const [named = "", long = ""] = spaced(["Nama Sesuai KTP", "Nama lengkap sesuai dengan KTP"]);
+    assert.equal(isPersonsField(box(named, { placeholder: named })), false);
+    const area = { tag: "textarea", placeholder: long };
+    assert.equal(isPersonsField(box(long, area)), false);
+    assert.equal(isPersonsField(box(long, { ...area, beside: "Nomor" })), true);
+    assert.equal(isPersonsField(box(long, { ...area, groups: ["Nomor"] })), true);
+  }
+});
+
 void test("anything but a name as it is on an ID stays the person's", () => {
   assert.deepEqual(
     agents([
