@@ -26,7 +26,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { boxReads } from "./draft-steps.ts";
+import { boxOf, boxReads } from "./draft-steps.ts";
 import { firstTurnCalls, JOB, runsShown, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { linkTo, noticeOf, nothingStarted, OTHER } from "./open-link-steps.ts";
@@ -80,6 +80,12 @@ void test("a link and a message from the tool go the way of the app's own box", 
     const waiting = tool(userData, ["start", "-", "--wait"], `${LINK}\n`);
     await boxReads(page, LINK);
     await nothingStarted(page, userData);
+    const duplicate = await tool(userData, ["start", LINK, "--wait"]);
+    assert.equal(duplicate.code, 4, duplicate.said);
+    assert.match(duplicate.said, /another command is already waiting for this link/i);
+    assert.equal(duplicate.printed, "");
+    assert.equal(await noticeOf(page).count(), 0);
+    await boxReads(page, LINK);
     assert.deepEqual(await listed(userData), []);
     await page.getByRole("button", { name: say("composer.send"), exact: true }).click();
     await siteCard(page, say, FORM);
@@ -109,6 +115,39 @@ void test("a link and a message from the tool go the way of the app's own box", 
     const closed = await tool(userData, ["send", "1", "Is anyone there?"]);
     assert.equal(closed.code, 4);
     assert.match(closed.said, /is not open, so the message was not sent/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("Ctrl+C lets a new command wait for the same link (ar-dark)", LIMIT, async () => {
+  const userData = freshFolder("command-line-interrupted");
+  const app = await startApp(userData, { language: "ar", appearance: "dark" });
+  const arabic = messagesOf("ar");
+  const waitAndInterrupt = async () => {
+    const child = spawn(SCRIPT, ["start", LINK, "--wait"], {
+      env: backgroundEnv(userData, {}),
+      timeout: STEP_MS * 2,
+    });
+    const closed = new Promise<void>((done) => child.once("close", () => done()));
+    try {
+      await boxReads(app.page, LINK);
+      const duplicate = await tool(userData, ["start", "-", "--wait"], LINK);
+      assert.equal(duplicate.code, 4, duplicate.said);
+      assert.ok(duplicate.said.includes(arabic("commandLine.alreadyWaiting")), duplicate.said);
+      assert.equal(duplicate.printed, "");
+      assert.equal(await noticeOf(app.page).count(), 0);
+      await nothingStarted(app.page, userData);
+    } finally {
+      child.kill("SIGINT");
+      await closed;
+    }
+  };
+  try {
+    await waitAndInterrupt();
+    await boxOf(app.page, arabic).fill("");
+    await boxReads(app.page, "");
+    await waitAndInterrupt();
   } finally {
     await app.close();
   }

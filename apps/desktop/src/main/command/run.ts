@@ -27,6 +27,7 @@ import {
 } from "./lines.ts";
 import { asJson, inLine } from "./plain.ts";
 import { POLL_MS, type Seen, seen } from "./quiet.ts";
+import { reserveWait } from "./run-wait.ts";
 import { isEnd, type Stage, startedFrom } from "./stage.ts";
 import { type Command, type Handover, readMessage, readWords, type WrongText } from "./words.ts";
 
@@ -169,14 +170,20 @@ async function start(run: Run, words: string, wait: boolean): Promise<number> {
   if (job.kind !== "link" || link === undefined || readJobLink(link).kind !== "address")
     throw new NotDone(t("commandLine.notLink"));
   await readOnceOpen(run, Effect.void);
-  const since = new Date(run.now()).toISOString();
-  await run.open(link);
-  await say(run, t("commandLine.opened", { product: t("product") }));
-  if (!wait) return CODES.ready;
-  await say(run, t("commandLine.waiting"));
-  const id = await started(run, job.link, since);
-  await say(run, t("commandLine.started", { number: id }));
-  return ended(run, id);
+  const release = wait ? reserveWait(run.data, job.link) : undefined;
+  if (wait && release === undefined) throw new NotDone(t("commandLine.alreadyWaiting"));
+  try {
+    const since = new Date(run.now()).toISOString();
+    await run.open(link);
+    await say(run, t("commandLine.opened", { product: t("product") }));
+    if (!wait) return CODES.ready;
+    await say(run, t("commandLine.waiting"));
+    const id = await started(run, job.link, since);
+    await say(run, t("commandLine.started", { number: id }));
+    return await ended(run, id);
+  } finally {
+    release?.();
+  }
 }
 
 function wrongText({ t }: Speech, wrong: WrongText): NotDone {

@@ -1,6 +1,7 @@
 // How long `start --wait` of the command line tool waits, on a real workspace with a stand-in clock.
 // Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deleteApplication } from "@applycalm/core/delete";
@@ -45,6 +46,112 @@ void test("start --wait ends with a code for how the application came out", soon
     "The work on this application was stopped",
   ]);
 });
+
+for (const phase of ["before", "after"] as const) {
+  void test(
+    `a second wait for the same link is refused ${phase} the first learns its number`,
+    soon,
+    async () => {
+      const home = `same-link-${phase}`;
+      const first = new Desk(home);
+      const second = new Desk(home);
+      if (phase === "after") second.systemLanguages[0] = "ar";
+      second.given = " https://JOBS.orchard-lane.example:443/12\n";
+      let code: number | undefined;
+      // The application is there before the second read, so either command could pick it up.
+      const create = () => first.store(adding("Baker"));
+      if (phase === "after") first.meanwhile.push(create);
+      first.meanwhile.push(async () => {
+        if (phase === "before") await create();
+        await first.store(Effect.flatMap(startRun(1, "codex"), ready));
+        code = await second.run("start", "-", "--wait");
+      });
+      assert.equal(await first.run("start", LINK, "--wait"), 0, first.said);
+      assert.match(first.said, /Application 1 started/);
+      assert.deepEqual([code, second.opened, second.printed], [4, [], ""], second.said);
+      const message =
+        phase === "before"
+          ? /another command is already waiting for this link/i
+          : /أمر آخر ينتظر هذا الرابط/;
+      assert.match(second.said, message);
+      assert.ok(!second.said.includes(LINK));
+    },
+  );
+}
+
+function addReady(desk: Desk, link: string, role = "Baker") {
+  return desk.store(
+    Effect.gen(function* () {
+      const id = yield* adding(role, link);
+      yield* ready(yield* startRun(id, "codex"));
+    }),
+  );
+}
+
+void test(
+  "a wait leaves other links, data folders and starts without a wait alone",
+  soon,
+  async () => {
+    const first = new Desk("links");
+    const other = new Desk("links");
+    const plain = new Desk("links");
+    const apart = new Desk("different-data");
+    const secondLink = `${LINK}?role=2`;
+    const codes: number[] = [];
+    other.meanwhile = [() => addReady(other, secondLink)];
+    apart.meanwhile = [() => addReady(apart, LINK)];
+    first.meanwhile = [
+      async () => {
+        codes.push(await other.run("start", secondLink, "--wait"));
+        codes.push(await plain.run("start", LINK));
+        codes.push(await apart.run("start", LINK, "--wait"));
+        await addReady(first, LINK);
+      },
+    ];
+    assert.equal(await first.run("start", LINK, "--wait"), 0, first.said);
+    assert.deepEqual(codes, [0, 0, 0]);
+    assert.equal(plain.opened.length, 1);
+    assert.match(other.said, /Application 1 started/);
+    assert.match(first.said, /Application 2 started/);
+    assert.match(apart.said, /Application 1 started/);
+  },
+);
+
+class FailedOpen extends Desk {
+  override readonly open = async () => {
+    throw new Error("Could not start the test app");
+  };
+}
+
+void test(
+  "the same link can be waited on after a failed open and after a completed wait",
+  soon,
+  async () => {
+    const fail = new FailedOpen("again");
+    assert.equal(await fail.run("start", LINK, "--wait"), 4);
+    assert.match(fail.said, /Could not start the test app/);
+    const waits = join(fail.data, "command-waits");
+    assert.deepEqual(await readdir(waits), ["index"]);
+    const first = waitingDesk("again", [startRun(1, "codex"), ready(1)]);
+    first.meanwhile.unshift(async () => {
+      const files = await readdir(waits);
+      assert.equal(files.length, 2);
+      for (const name of files) {
+        assert.match(name, /^(?:index|[a-f0-9]{64})$/);
+        assert.equal((await stat(join(waits, name))).size, 0);
+      }
+    });
+    assert.equal(await first.run("start", LINK, "--wait"), 0, first.said);
+    const later = new Desk("again");
+    const home = join(later.data, "workspace");
+    await later.store(deleteApplication(home, 1, join(later.data, "aside")));
+    later.meanwhile = [() => addReady(later, LINK, "Cook")];
+    assert.equal(await later.run("start", LINK, "--wait"), 0, later.said);
+    assert.match(later.printed, /Cook, Orchard Lane/);
+    assert.deepEqual(await readdir(waits), ["index"]);
+    assert.equal((await stat(join(waits, "index"))).size, 0);
+  },
+);
 
 /** A desk whose person starts `LINK`, after which `steps` happen a second apart. */
 function waitingDesk(
