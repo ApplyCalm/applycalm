@@ -2,6 +2,7 @@
 // what a Stop that comes first leaves behind. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { statusOf } from "@applycalm/core/applications";
 import { handOff } from "@applycalm/core/fill";
 import { dueTurn } from "@applycalm/core/fit";
@@ -273,6 +274,7 @@ void test("a Stop while Hand back waits for a held note still prevents a new tur
       release.resolve();
       await Promise.all([writing, returning]);
       assert.equal(line.waits(id), false);
+      assert.equal(await desk.workspace(statusOf(id)), "needs_you");
     } finally {
       release.resolve();
       await close();
@@ -381,7 +383,33 @@ void test("a phone answer cannot undo Continue filling on the desktop while the 
       assert.equal(await handedBack(services, { application, choice }, order, phone), "changed");
       assert.equal(await desk.workspace(statusOf(id)), "in_progress");
       assert.equal(line.waits(id), true);
+      let held = true;
+      const giving = {
+        ...phone.giving,
+        release: () => {
+          held = false;
+        },
+      };
+      const fresh = await handedBack(services, application, order, { ...phone, giving });
+      assert.equal(fresh, undefined);
+      assert.equal(held, false);
+      assert.equal(line.waits(id), true);
     } finally {
+      await close();
+    }
+  }));
+
+void test("a tab bound while the first page is missing retires the earlier question", (t) =>
+  withPhones(async (desk) => {
+    const { id, ask, give, close } = await afterSend(desk, t.signal);
+    try {
+      await desk.workspace(noteMaybeSent(id, SITE));
+      const question = await ask();
+      tabOwners.bindPersons(tab, id);
+      assert.equal(await give({ question, answer: "applied" }), "changed");
+      assert.equal(await desk.workspace(statusOf(id)), "needs_you");
+    } finally {
+      tabOwners.forget(tab);
       await close();
     }
   }));

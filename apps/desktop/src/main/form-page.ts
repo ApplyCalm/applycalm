@@ -16,6 +16,8 @@ import type { Workspace } from "./workspace.ts";
 /** What the browser has in the first tab of an application, where its form is. */
 export interface FormTab {
   readonly address: string;
+  /** A reload or a new document in a frame can replace the form at the same address. */
+  readonly visit?: readonly [number, number];
   /** Whether the page did not load. */
   readonly failed: boolean;
   /** Whether a fill of the application worked there last. */

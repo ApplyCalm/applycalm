@@ -119,11 +119,11 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
     changed: () => settled.resolve(),
     failed: settled.reject,
   });
-  watch.begins(tab + 1)?.(END);
+  const saved = watch.begins(tab + 1)?.(END);
   await waits.promise;
   await choose("needsYou");
   saving.resolve();
-  await Promise.all([before, settled.promise]);
+  await Promise.all([before, saved, settled.promise]);
   assert.equal(jobs.working(application), true, "the turn goes on");
   assert.equal(tabOwners.ownerOf(tab + 1), application);
   assert.equal(await workspace(statusOf(application)), "needs_you");

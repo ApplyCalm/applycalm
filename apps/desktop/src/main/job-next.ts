@@ -486,9 +486,14 @@ async function dueFrom(
   if (
     handedBack &&
     due === "fill" &&
-    !(await sameSend(next.workspace, application, next.asks?.afterSend))
-  )
+    !(await sameSend(next.workspace, application, next.asks?.afterSend, true))
+  ) {
+    if (next.asks?.stands?.() !== false) {
+      await next.workspace(changeStatus(application, "needs_you", ["in_progress"]));
+      next.changed(application);
+    }
     return;
+  }
   if (due === "search") return searchThenJob(next, application);
   if (link === null) return;
   if (due === "job") {

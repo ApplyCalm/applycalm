@@ -153,8 +153,15 @@ async function onItsWay(name: string) {
   const tell = watch.begins(3);
   const toldAfter = async (end: Partial<SendEnd>) => {
     const site = new URL(ORCHARD).hostname;
-    tell?.({ outcome: "unclear", site, from: [ORCHARD], shownAt: [], held: [], ...end });
-    await allOver(underWay);
+    const saved = tell?.({
+      outcome: "unclear",
+      site,
+      from: [ORCHARD],
+      shownAt: [],
+      held: [],
+      ...end,
+    });
+    await Promise.all([saved, allOver(underWay)]);
     assert.deepEqual(failed, []);
     return (await workspace(familyView(made, () => false)))?.notice?.sent ?? [];
   };

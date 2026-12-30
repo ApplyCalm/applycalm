@@ -36,10 +36,19 @@ export async function handedBack(
   const sent = await held.betweenNotes(() => workspace(atHandBack(id)));
   checkStill(asker);
   if (asker.giving && !asker.holds(asker.giving.tab)) return "changed";
+  // A fresh press can still give the phone's tab back while a desktop turn is waiting.
+  if (asker.giving && !choice && (runs.working(id) || runs.line?.waits(id))) {
+    asker.giving.release();
+    return undefined;
+  }
   const answer = askAfterSend({ runs, asker }, press, sent, choice);
   if (answer === "cancel") return undefined;
   if (answer === "changed" || typeof answer === "object") return answer;
-  if (!current.unsent() || !samePage()) return "changed";
+  // An ordinary return drops the still-held form even when Stop follows it immediately.
+  if (!current.unsent() || !samePage() || (!current() && held.open(id).length === 0)) {
+    if (!choice && sent === undefined) asker.giving?.release();
+    return "changed";
+  }
   if (answer === "applied") {
     const { giving } = asker;
     const by = giving ? { ...asker, still: () => asker.still() && asker.holds(giving.tab) } : asker;

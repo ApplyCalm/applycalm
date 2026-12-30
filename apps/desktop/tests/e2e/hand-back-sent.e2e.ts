@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { HandBackChoice } from "@applycalm/core/phone-link/live-tab";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { browserBar, handoff, read, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
-import { endings } from "./job-steps.ts";
+import { endings, shownId } from "./job-steps.ts";
+import { startsAgain, toForm } from "./gone-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { until } from "./until.ts";
 
@@ -82,5 +84,151 @@ for (const language of ["en", "ar"] as const)
         await app.close();
       }
     });
+
+const say = messagesOf("en");
+
+async function sent(name: string, address = form) {
+  const app = await appWith(name, "en", turnsIn("en", address, [pause, finish]));
+  const { page } = app;
+  try {
+    await toFill(page, say, address, "handoff");
+    await untilEnded(page, "ended");
+    const tab = tabPage(app, address);
+    await tab.getByRole("button", { name: "Submit application" }).click();
+    if (address === form)
+      await shown(page.locator('[data-part="sent-form"]').last(), { timeout: STEP_MS });
+    return { app, page, tab, id: shownId(page), before: await endings(page) };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+const answer = (page: Page, application: string, choice: HandBackChoice) =>
+  page.evaluate((input) => window.applycalm.handBack(input), { application, choice });
+
+const questionFor = async (page: Page, id: string) => {
+  const reply = await page.evaluate((application) => window.applycalm.handBack(application), id);
+  assert.ok(reply && typeof reply === "object", "Hand back must ask first");
+  return reply.question;
+};
+
+void test(
+  "a form still on its way asks before a fill, before the feed has an answer",
+  LIMIT,
+  async () => {
+    const waiting = forms.pageUrl("person-sends") + "#script=/silent";
+    const { app, page, id, before, tab } = await sent("hand-back-on-its-way", waiting);
+    try {
+      await shown(tab.getByText("Sending your application"), { timeout: STEP_MS });
+      assert.equal(await page.locator('[data-part="sent-form"]').count(), 0);
+      const question = await questionFor(page, id);
+      await answer(page, id, { question, answer: "cancel" });
+      assert.deepEqual(await endings(page), before);
+      assert.equal(await status(page), "needsYou");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a site answered but the page has yet to say whether the form arrived",
+  LIMIT,
+  async () => {
+    const waiting = forms.pageUrl("person-sends") + "#loads=/sent/error";
+    const { app, page, id, before, tab } = await sent("hand-back-after-answer", waiting);
+    try {
+      await shown(tab.getByText("Please correct the errors below."), { timeout: STEP_MS });
+      assert.equal(await page.locator('[data-part="sent-form"]').count(), 0);
+      const question = await questionFor(page, id);
+      await shown(page.locator('[data-part="sent-form"]').last(), { timeout: STEP_MS });
+      assert.equal(await answer(page, id, { question, answer: "fill" }), "changed");
+      assert.deepEqual(await endings(page), before);
+      assert.equal(await status(page), "needsYou");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test("a new document at the same address cannot inherit It arrived", LIMIT, async () => {
+  const { app, page, id, before, tab } = await sent("hand-back-same-address");
+  try {
+    const question = await questionFor(page, id);
+    await tab.reload();
+    const reply = await answer(page, id, { question, answer: "applied" });
+    assert.equal(reply, "changed");
+    assert.deepEqual(await endings(page), before);
+    assert.equal(await status(page), "needsYou");
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a replacement inside an embedded form cannot inherit the answer", LIMIT, async () => {
+  const address = forms.pageUrl("person-sends") + "#frame-tells";
+  const app = await appWith("hand-back-new-frame", "en", turnsIn("en", address, [pause, finish]));
+  const { page } = app;
+  try {
+    await toFill(page, say, address, "handoff");
+    await untilEnded(page, "ended");
+    const id = shownId(page);
+    const tab = tabPage(app, address);
+    const frame = tab.frame({ url: /#script=\/sent\/json$/ });
+    assert.ok(frame);
+    const before = posts();
+    await frame.goto(forms.pageUrl("person-sends") + "?step=1#script=/sent/broken");
+    await frame.getByRole("button", { name: "Submit application" }).click();
+    await shown(page.locator('[data-part="sent-form"]').last(), { timeout: STEP_MS });
+    assert.equal(posts(), before + 1);
+    const question = await questionFor(page, id);
+    await frame.goto(forms.pageUrl("person-sends") + "?step=2#loads");
+    assert.equal(await answer(page, id, { question, answer: "applied" }), "changed");
+    assert.equal(await status(page), "needsYou");
+  } finally {
+    await app.close();
+  }
+});
+
+const reopened = { calls: [toForm, ...finish.calls] };
+
+void test("Continue filling can open a tab after a restart", LIMIT, async () => {
+  const { app, id, before } = await sent("hand-back-no-tab");
+  await app.close();
+  const again = await startsAgain(app.userData, ["en", "light"], id, [reopened]);
+  try {
+    const { dialog } = await asks(again.page, say);
+    await dialog.getByRole("button", { name: say("browser.continueFilling") }).click();
+    await untilEnded(again.page, "ended", before.length + 1);
+    await shown(again.page.getByText(next), { timeout: STEP_MS });
+  } finally {
+    await again.close();
+  }
+});
+
+void test("Fill the form again still works for a later unsent ready form", LIMIT, async () => {
+  const { app, id, before, page } = await sent("hand-back-ready-again");
+  try {
+    const question = await questionFor(page, id);
+    await answer(page, id, { question, answer: "fill" });
+    await untilEnded(page, "ended", before.length + 1);
+    assert.equal(await status(page), "ready");
+  } finally {
+    await app.close();
+  }
+  const again = await startsAgain(app.userData, ["en", "light"], id, [reopened]);
+  try {
+    const fill = again.page
+      .getByRole("button", { name: say("ready.fillAgain"), exact: true })
+      .first();
+    await shown(fill, { timeout: STEP_MS });
+    await fill.click();
+    await untilEnded(again.page, "ended", before.length + 2);
+    assert.equal(await status(again.page), "ready");
+  } finally {
+    await again.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

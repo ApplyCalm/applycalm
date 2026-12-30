@@ -2,7 +2,9 @@
 // as one on any other site, and one started from words runs its search first.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addApplication, recordJob } from "@applycalm/core/applications";
+import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
+import { noteMaybeSent } from "@applycalm/core/sent-forms";
+import { addApplication, recordJob, statusOf } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { handOff } from "@applycalm/core/fill";
 import { noteHeld } from "@applycalm/core/held-forms";
@@ -369,4 +371,27 @@ void test("a press while the application's search is at work, or once its page i
     // A press that read the application before the page was kept, and came after.
     await searchThenJob(next, application);
     assert.deepEqual(ran, [SEARCH, `${POSTING} ${data}`]);
+  }));
+
+const refused = async () => assert.fail("This form needs an answer first.");
+
+void test("a send noted before a direct Hand back starts leaves the form with the person", () =>
+  inFolder("hand-back-start", async (folder) => {
+    const workspace = openWorkspace(folder);
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(noteMaybeSent(application, new URL(ORCHARD).hostname));
+    assert.equal(await workspace(statusOf(application)), "in_progress");
+    const changes: number[] = [];
+    const next: NextTurns = {
+      workspace,
+      folder,
+      changed: (id) => void changes.push(id),
+      playbooks: [],
+      appLanguage: () => "en",
+      runTurn: refused,
+      runIfIdle: refused,
+    };
+    await goOn(next, application, LINK, true);
+    assert.equal(await workspace(statusOf(application)), "needs_you");
+    assert.deepEqual(changes, [application]);
   }));

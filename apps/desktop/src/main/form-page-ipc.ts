@@ -3,8 +3,10 @@
 // which starts a fill as Hand back does (job-hand-back.ts).
 import { personsUses } from "@applycalm/browser-engine/box-owner";
 import { failedLoadOf } from "@applycalm/browser-engine/failed-load";
+import { frameWatchOf } from "@applycalm/browser-engine/frames";
 import { LOAD_LIMIT_MS } from "@applycalm/browser-engine/navigate";
 import type { BrowserTab } from "@applycalm/browser-engine/tab";
+import { visitOf } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { BrowserWindow, WebContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -53,6 +55,7 @@ function tabOf({ tabs }: Pick<Tabs, "tabs">, application: number): FormTab | und
   const asked = tabOwners.askedOn(page.id);
   return {
     address: page.getURL(),
+    visit: [visitOf(page), frameWatchOf(page).commits()],
     failed: failedLoadOf(page)() !== undefined,
     held: tabOwners.filledFor(page.id) === application,
     used: tabOwners.usedIn(page.id),
