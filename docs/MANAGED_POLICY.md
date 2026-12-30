@@ -51,7 +51,7 @@ Without `limits.playbooks` the AI may read all of them. With it, the AI reads th
 
 1. Open the `playbooks` folder of this repository at the tag of the release you install, and download the file you want to review, such as `greenhouse.md`. Take the raw file. Copied text can differ in its last line.
 2. Read it.
-3. Take the file's SHA-256 hash. On macOS and Linux, run `shasum -a 256 greenhouse.md`. In PowerShell, run `Get-FileHash greenhouse.md`. Capitals and small letters both work.
+3. Take the file's SHA-256 hash. On macOS, run `shasum -a 256 greenhouse.md`. On Linux, run `sha256sum greenhouse.md`. In PowerShell, run `Get-FileHash greenhouse.md`. Capitals and small letters both work.
 4. Add an entry to `limits.playbooks`. The `id` is the one at the top of the file, and the `sha256` is the hash.
 
 When a new release changes a playbook, the AI stops reading it until you add the hash of the new text. Don't go by the `version` in the file, which can stay the same when the text changes. If your computers run different releases, list a playbook once for each text you reviewed.
