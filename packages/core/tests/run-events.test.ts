@@ -203,6 +203,23 @@ void test("a question takes a number of its own after one this build can't show"
     );
   }));
 
+void test("a hidden question with a gap in its number cannot lend its answer to a new question", () =>
+  inFolder(async (folder) => {
+    const { application, id } = await savedBy(folder, [
+      ASKED,
+      ANSWERED,
+      { ...LATER_QUESTION, number: 3 },
+      { ...ANSWERED, number: 3, text: "Next month" },
+    ]);
+    const number = await inStore(folder, askQuestion(id, { question: "Preferred office?" }));
+    const waiting = await inStore(folder, waitingQuestions(application));
+    assert.deepEqual(
+      waiting.map((item) => item.number),
+      [number],
+    );
+    assert.equal(number, 4);
+  }));
+
 void test("a run keeps a call the agent made by name and end alone, and a word of neither is refused", () =>
   inFolder(async (folder) => {
     const { application, id } = await savedBy(folder, []);
