@@ -134,13 +134,16 @@ function bindingsOf(binding: readonly Token[]) {
       name: part[isCode(part[1], ":") ? 2 : 0]?.text ?? "",
       take: (item: readonly Token[]) => givenTo(item, part[0]?.text),
     }));
-  // One handed on whole gives its language first in a pair, as `appWith` of new-tab-steps.ts takes
-  // it, or by name.
-  const take = (item: readonly Token[]) => {
-    if (isCode(item[0], "[")) return own(partsOf(item, 0)[0]);
-    return isCode(item[0], "{") ? givenTo(item, "language") : own(item);
-  };
-  return [{ name: binding[0]?.text ?? "", take }];
+  const name = binding[0]?.text ?? "";
+  const first = (item: readonly Token[]) => (isCode(item[0], "[") ? own(partsOf(item, 0)[0]) : []);
+  const language = (item: readonly Token[]) =>
+    isCode(item[0], "{") ? givenTo(item, "language") : [];
+  // A test can pass the whole setting or take just its language.
+  return [
+    { name, take: (item: readonly Token[]) => [...own(item), ...first(item), ...language(item)] },
+    { name: `${name}.language`, take: language },
+    { name: `${name}[0]`, take: first },
+  ];
 }
 
 function loopsIn(tokens: readonly Token[]): Loop[] {
@@ -170,6 +173,40 @@ interface Test {
   readonly languages: readonly string[];
 }
 
+function unwrapped(tokens: readonly Token[]): readonly Token[] {
+  let value = tokens;
+  while (value.length > 1) {
+    if (isCode(value[0], "(") && endOf(value, 0) === value.length - 1) value = value.slice(1, -1);
+    else if (isCode(value.at(-2), "as") && isCode(value.at(-1), "const"))
+      value = value.slice(0, -2);
+    else break;
+  }
+  return value;
+}
+
+function languageName(value: readonly Token[]): string | undefined {
+  const [name, access, key, end] = value;
+  if (name?.kind !== "word") return undefined;
+  if (value.length === 1) return name.text;
+  if (value.length === 3 && isCode(access, ".") && isCode(key, "language"))
+    return `${name.text}.language`;
+  if (value.length !== 4 || !isCode(access, "[") || !isCode(end, "]")) return undefined;
+  if (key?.kind === "string" && key.text === "language") return `${name.text}.language`;
+  return isCode(key, "0") ? `${name.text}[0]` : undefined;
+}
+
+/** A later index or operator can replace the pair or object the call starts with. */
+function launchLanguage(second: readonly Token[]): string | undefined {
+  const value = unwrapped(second);
+  if (isCode(value[0], "{") && matchingToken(value, 0, "{", "}") === value.length - 1) {
+    const field = partsOf(value, 0).findLast(([key]) => key?.text === "language") ?? [];
+    return languageName(unwrapped(isCode(field[1], ":") ? field.slice(2) : field));
+  }
+  if (isCode(value[0], "[") && matchingToken(value, 0, "[", "]") === value.length - 1)
+    return languageName(unwrapped(partsOf(value, 0)[0] ?? []));
+  return languageName(value);
+}
+
 function testOf(tokens: readonly Token[], title: string): Test | undefined {
   const at = tokens.findIndex(
     ({ kind, text }, i) => kind === "string" && text === title && isCode(tokens[i - 2], "test"),
@@ -179,24 +216,17 @@ function testOf(tokens: readonly Token[], title: string): Test | undefined {
   const calls = tokens.flatMap(({ kind, text }, i) =>
     kind === "word" && i > at && i < end && isCode(tokens[i + 1], "(") ? [{ text, i }] : [],
   );
-  const starts = calls.filter(({ text }) => STARTS.has(text));
-  // Each of STARTS takes the language in its second argument, where the name before a colon is a
-  // property's own, as in `{ language: "en" }`, and any other property than that one takes another.
-  const takes = (from: number, name: string) => {
-    const second = partsOf(tokens, from + 1)[1] ?? [];
-    return second.some(
-      (one, i) =>
-        isCode(one, name) &&
-        !isCode(second[i + 1], ":") &&
-        (!isCode(second[i - 1], ":") || second[i - 2]?.text === "language"),
-    );
-  };
+  const starts = calls
+    .filter(({ text }) => STARTS.has(text))
+    .map(({ i }) => ({ i, language: launchLanguage(partsOf(tokens, i + 1)[1] ?? []) }));
   return {
     opensPreview:
       calls.some(({ text }) => text === "openScreen") ||
       tokens.slice(at, end).some(({ kind, text }) => kind === "string" && /#preview\//.test(text)),
     languages: loopsIn(tokens)
-      .filter(({ name, from, to }) => starts.some(({ i }) => i > from && i < to && takes(i, name)))
+      .filter(({ name, from, to }) =>
+        starts.some(({ i, language }) => i > from && i < to && language === name),
+      )
       .flatMap(({ strings }) => strings),
   };
 }

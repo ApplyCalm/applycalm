@@ -207,6 +207,72 @@ void test("only the language a start takes counts, and only from its own place i
   );
 });
 
+void test("a model chosen by language does not set the launch language", () => {
+  const languages = '["en", "ar"]';
+  for (const model of ["models[language]", '"fixture-" + language', "choose(models, language)"]) {
+    const fixed = `await startApp(folder, { language: "en", codexModel: ${model} });`;
+    assert.ok(
+      eachTurn("language", languages, fixed).includes(
+        'The journey of "cv" does not run in "ar": it works',
+      ),
+      fixed,
+    );
+    const byLanguage = `await startApp(folder, { ...base, codexModel: ${model}, language });`;
+    runsInBoth("language", languages, byLanguage);
+  }
+});
+
+void test("only the language field or the first item of a pair selects the language", () => {
+  const languages = '["en", "ar"]';
+  runsInOne(
+    "locale",
+    languages,
+    'await startOnSettings(folder, { language: "en", other: { language: locale } });',
+  );
+  runsInBoth(
+    "locale",
+    languages,
+    "await startOnSettings(folder, { language: locale, ...picked });",
+  );
+  runsInOne("locale", languages, 'await appWith(folder, ["en", modes[locale]], turns);');
+  runsInBoth("locale", languages, 'await appWith(folder, [locale, "light"], turns);');
+});
+
+void test("an object’s language can be passed on its own or in the launch settings", () => {
+  const looks = '[{ language: "en" }, { language: "ar" }] as const';
+  runsInBoth(
+    "look",
+    looks,
+    'await startApp(folder, { language: look.language, appearance: "light" });',
+  );
+  runsInBoth("look", looks, 'await appWith(folder, (look["language"]), turns);');
+  runsInOne("look", looks, "await startApp(folder, { language: look.model });");
+  runsInOne("look", looks, "await appWith(folder, look[0], turns);");
+});
+
+void test("the first item of a pair can supply the language directly", () => {
+  const looks = '[["en", "light"], ["ar", "dark"]] as const';
+  runsInBoth("look", looks, "await appWith(folder, look[0], turns);");
+  runsInBoth("look", looks, "await startApp(folder, { language: (look[0]) });");
+  runsInOne("look", looks, "await appWith(folder, look[1], turns);");
+  runsInOne("look", looks, "await appWith(folder, look.language, turns);");
+  runsInOne("look", '["en", "ar"]', "await appWith(folder, look[0], turns);");
+});
+
+void test("the whole launch argument matters when an expression starts with a pair or settings", () => {
+  const list = '["en", "ar"]';
+  runsInOne("language", list, 'await appWith(folder, [language, "en"][1], turns);');
+  runsInOne("language", list, 'await startApp(folder, { language } && { language: "en" });');
+  runsInBoth("language", list, 'await appWith(folder, ([language, "light"] as const), turns);');
+  runsInBoth("language", list, "await startApp(folder, ({ language }));");
+});
+
+void test("the last explicit language is the one the app receives", () => {
+  const list = '["en", "ar"]';
+  runsInOne("language", list, 'await startApp(folder, { language, "language": "en" });');
+  runsInBoth("language", list, 'await startApp(folder, { language: "en", language });');
+});
+
 void test("a place left empty counts, and so does a whole object's own language", () => {
   runsInOne("[, file]", '[["en", "a"], ["ar", "b"]]', 'await appWith("f", file, turns);');
   runsInBoth("[, language]", '[["a", "en"], ["b", "ar"]]', 'await appWith("f", language, turns);');
