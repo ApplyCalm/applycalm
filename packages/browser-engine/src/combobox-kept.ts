@@ -197,30 +197,107 @@ const wordsOf = (words: string) =>
     .split(/\s+/)
     .map((word) => word.replaceAll(/^[(),;،؛]+|[(),;،؛]+$/g, ""));
 
-/** Whether `text` is a short form of `words`, as "+99" is of "Testland (+99)". */
-function shortens(text: string, words: string): boolean {
-  const [part, whole] = [wordsOf(text), wordsOf(words)];
+/** Whether `text` is a short form of the words in `whole`, as "+99" is of "Testland (+99)". */
+function shortens(text: string, whole: readonly string[]): boolean {
+  const part = wordsOf(text);
   return (
     text.length > 1 &&
     whole.some((_, at) => part.every((word, next) => word !== "" && word === whole[at + next]))
   );
 }
 
-/** `text`, and each part of it when it lists several, as "Spade, Rake" does. */
-const partsOf = (one: string): readonly string[] => {
-  const text = composed(one);
-  const parts = text.split(/\s*[,;،؛、，；]\s*/);
-  return parts.length > 1 ? [text, ...parts] : [text];
-};
+// A longer text than this, which a page can put in a field, lists no picks.
+const LONGEST_LISTED = 5000;
+const SEPARATOR = /\s*([,;،؛、，；])\s*/;
+/** The parts of `text`, each with the mark that follows it after it. */
+const piecesOf = (text: string): readonly string[] => composed(text).split(SEPARATOR);
+
+interface Written {
+  readonly texts: ReadonlySet<string>;
+  /** The words of each, in the order of the list. */
+  readonly words: readonly (readonly string[])[];
+  /** Those that have a comma or such a mark of their own, as "Harbour, West", in pieces. */
+  readonly joined: ReadonlySet<string>;
+}
+
+const inOne = (pieces: readonly string[]): string => pieces.map(plain).join("\n");
+
+// A list can hold thousands of options, and a pick asks about them each time it reads the field.
+const writings = new WeakMap<readonly string[], Written>();
+
+/** How the options of `every` are written. */
+function writtenIn(every: readonly string[]): Written {
+  const known = writings.get(every);
+  if (known !== undefined) return known;
+  const options = every.map(composed);
+  const joined = options
+    .map(piecesOf)
+    .filter((pieces) => pieces.length > 1 && !pieces.includes(""))
+    .map(inOne);
+  const made = {
+    texts: new Set(options.map(plain)),
+    words: options.map(wordsOf),
+    joined: new Set(joined),
+  };
+  writings.set(every, made);
+  return made;
+}
+
+/** Each place where `all` has `one`. */
+function* placesOf(one: string, all: string): Generator<number> {
+  for (let at = all.indexOf(one); at >= 0; at = all.indexOf(one, at + 1)) yield at;
+}
+
+/** Where in `pieces` the parts stand of any option of `every` but `words`, with its own marks. */
+function takenIn(pieces: readonly string[], words: string, every: readonly string[]) {
+  const { texts, joined } = writtenIn(every);
+  const [own, all] = [inOne(piecesOf(words)), inOne(pieces)];
+  const seen = all.split("\n");
+  const pieceAt = seen.flatMap((piece, at) => Array.from(`${piece}\n`, () => at));
+  // What stands beside the field can run on from it, as in "Harbour, WestRequired". A part that is
+  // an option by itself, as "Western" is, holds no other one.
+  const ends = (at: number, whole: boolean) =>
+    whole || !(seen[at] === plain(words) || texts.has(seen[at] ?? ""));
+  const spanOf = (from: number, to: number): readonly number[] => {
+    const [first, last] = [pieceAt[from] ?? 0, pieceAt[to - 1] ?? 0];
+    const stands =
+      ends(first, from === 0 || all[from - 1] === "\n") &&
+      ends(last, to === all.length || all[to] === "\n");
+    return stands ? Array.from({ length: last - first + 1 }, (_, at) => first + at) : [];
+  };
+  const taken = new Set<number>();
+  for (const option of joined)
+    for (const from of option === own ? [] : placesOf(option, all))
+      for (const at of spanOf(from, from + option.length)) taken.add(at);
+  return taken;
+}
+
+/**
+ * `text`, and each part of it when it lists several, as "Spade, Rake" does. The parts of another
+ * option of `every` than `words`, written with the same marks, are that option and no other one.
+ */
+function partsOf(text: string, words: string, every: readonly string[]): readonly string[] {
+  const pieces = text.length > LONGEST_LISTED ? [] : piecesOf(text);
+  if (pieces.length < 2) return [composed(text)];
+  const taken = takenIn(pieces, words, every);
+  return [composed(text), ...pieces.filter((_, at) => at % 2 === 0 && !taken.has(at))];
+}
 
 /**
  * Whether the field already holds the option, so a press could only take it out: the option says it
  * is chosen, and the field showed its words at `start`. A list may call the option its keys stand on
  * chosen, so neither that alone nor words the agent typed prove it.
  */
-export const holdsPick = (words: string, { chosen }: Answer, start?: Answer): boolean => {
+export const holdsPick = (
+  words: string,
+  { chosen }: Answer,
+  start?: Answer,
+  every: readonly string[] = [],
+): boolean => {
+  if (words === "" || !chosen) return false;
   const shown = start === undefined ? [] : [...start.texts, start.value];
-  return words !== "" && chosen && shown.flatMap(partsOf).includes(composed(words));
+  const parts = shown.flatMap((one) => partsOf(one, words, every));
+  return parts.includes(composed(words));
 };
 
 /** Whether a press took out an option its list had chosen, as the field showed no words of it. */
@@ -232,8 +309,15 @@ const newTexts = (was: Answer, now: Answer) => {
   return [...now.texts, ...now.named].map(composed).filter((one) => !before.includes(one));
 };
 
-/** What tells whether an answer shows the option of `words`, one of `offered`, against `was`. */
-function shownBy(words: string, was: Answer, offered: readonly string[]) {
+/**
+ * What tells whether an answer shows the option of `words`, one of `offered`, against `was`. `every`
+ * holds the words of the whole list, of which `offered` may be the first ones.
+ */
+function shownBy(
+  words: string,
+  was: Answer,
+  { offered, every }: { readonly offered: readonly string[]; readonly every: readonly string[] },
+) {
   const others = offered.map(composed).filter((one) => one !== composed(words));
   const alike = !others.some((one) => lettersOf(one) === lettersOf(words));
   // A page may join an option's parts with a comma that the option itself does not write.
@@ -241,7 +325,8 @@ function shownBy(words: string, was: Answer, offered: readonly string[]) {
     words !== "" &&
     (composed(one).toLowerCase() === composed(words).toLowerCase() ||
       (alike && lettersOf(one) !== "" && lettersOf(one) === lettersOf(words)));
-  const times = (texts: readonly string[]) => texts.flatMap(partsOf).filter(same).length;
+  const times = (texts: readonly string[]) =>
+    texts.flatMap((one) => partsOf(one, words, every)).filter(same).length;
   const beside = (now: Answer) =>
     times(now.texts) > times(was.texts) || times(now.named) > times(was.named);
   return {
@@ -262,23 +347,28 @@ interface Reads {
  * Whether the field shows the option of `words` as its answer: it shows the words now and did not
  * before the press, or shows them with its list closed, or the option says it is chosen since, or
  * the field shows a short form of them. What is short for another option of `offered` too, as "+1" is
- * of two countries, proves neither, and an option with no words is known only by what it says.
+ * of two countries, proves neither, and what are the words of any other option proves only that one,
+ * as "React" is no pick of "React Native". Where a press can take an option out and leave another,
+ * the short form of any other one proves none. An option with no words is known only by what it says.
  */
-export function showsPick(words: string, { was, now }: Reads, offered: readonly string[]): boolean {
+export function showsPick(
+  words: string,
+  { was, now }: Reads,
+  offered: readonly string[],
+  every: readonly string[] = offered,
+): boolean {
   if (now.chosen && !was.chosen) return true;
-  const { others, newly, shows } = shownBy(words, was, offered);
+  const { newly, shows } = shownBy(words, was, { offered, every });
   if (newly(now) || (!now.open && shows(now))) return true;
   const [had, holds] = [composed(was.value), composed(now.value)];
   const fresh = [...newTexts(was, now), ...(holds === had ? [] : [holds])];
   // The same option written with other brackets is no other one.
-  const written = wordsOf(words).join(" ");
-  const unlike = others.filter((other) => wordsOf(other).join(" ") !== written);
-  return fresh.some(
-    (one) =>
-      shortens(one, words) &&
-      !others.includes(one) &&
-      !unlike.some((other) => shortens(one, other)),
-  );
+  const own = wordsOf(words);
+  const others = writtenIn(now.several ? every : offered).words;
+  const isOther = (one: string) =>
+    (plain(one) !== plain(words) && writtenIn(every).texts.has(plain(one))) ||
+    others.some((other) => other.join(" ") !== own.join(" ") && shortens(one, other));
+  return fresh.some((one) => shortens(one, own) && !isOther(one));
 }
 
 /** Whether the field, which showed the pick as `now`, shows it no more once its list was closed. */
@@ -286,11 +376,15 @@ export function lostPick(
   words: string,
   { was, now, end }: Reads & { readonly end: Answer },
   offered: readonly string[],
+  every: readonly string[] = offered,
 ): boolean {
-  const { newly } = shownBy(words, was, offered);
+  const { newly } = shownBy(words, was, { offered, every });
   if (newly(now)) return !newly(end);
-  const shows = (one: Answer) => showsPick(words, { was, now: { ...one, chosen: false } }, offered);
+  const shows = (one: Answer, all = every) =>
+    showsPick(words, { was, now: { ...one, chosen: false } }, offered, all);
   if (shows(now)) return !shows(end);
+  // The option told of the pick, and what the field showed may be short for it.
+  if (shows(now, offered)) return !shows(end, offered);
   // Only the option told of the pick, and its list may be gone, so what else came must have stayed.
   // A list may say it of the option its keys stand on, so with nothing shown it proves no pick.
   const came = newTexts(was, now);
@@ -306,7 +400,10 @@ export function lostPick(
 export function typedStays(words: string, { was, now }: Reads, typed: string): boolean {
   if (composed(now.value) !== composed(typed.replace(/\s+/g, " ").trim())) return false;
   if (now.several) return newTexts(was, now).length > 0;
-  return composed(now.value) !== composed(words) && shownBy(words, was, []).beside(now);
+  return (
+    composed(now.value) !== composed(words) &&
+    shownBy(words, was, { offered: [], every: [] }).beside(now)
+  );
 }
 
 /** Whether both show the same answer, so nothing of a pick that did not hold is left. */
@@ -379,6 +476,7 @@ type Kept = {
   readonly page: WebContents;
   readonly was: Answer;
   readonly offered: readonly string[];
+  readonly every: readonly string[];
 } & Working & {
     /** Presses the option again, by the mouse's button once the page heard nothing of the click. */
     readonly press: (by: Press) => Promise<boolean>;
@@ -387,7 +485,11 @@ type Kept = {
 /** A pick the field shows, with the words that proved it and those of the options beside it. */
 export interface Picked extends Reads {
   readonly asked: Read;
-  readonly proof: { readonly words: string; readonly others: readonly string[] };
+  readonly proof: {
+    readonly words: string;
+    readonly others: readonly string[];
+    readonly every: readonly string[];
+  };
 }
 
 /**
@@ -400,14 +502,16 @@ export async function keptPick(
   { was, offered, press, ...state }: Kept,
 ): Promise<{ readonly picked?: Picked; readonly now: Answer }> {
   const { words, whole } = asked;
-  const others = offered.filter((one) => one !== words);
+  const besides = (all: readonly string[]) => all.filter((one) => one !== words);
+  const [others, every] = [besides(offered), besides(state.every)];
   const pressed = Date.now();
   let deadline = pressed + KEEP_MS;
   let tried = false;
   for (;;) {
     const now = await answerNow(element, asked);
-    const by = [words, whole].find((one) => showsPick(one, { was, now }, others));
-    if (by !== undefined) return { picked: { asked, was, now, proof: { words: by, others } }, now };
+    const by = [words, whole].find((one) => showsPick(one, { was, now }, others, every));
+    if (by !== undefined)
+      return { picked: { asked, was, now, proof: { words: by, others, every } }, now };
     if (Date.now() >= deadline || personsNow(state)) return { now };
     // A page that still asks its site for something heard the click.
     const quiet =

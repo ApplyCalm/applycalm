@@ -37,10 +37,14 @@ const PICKS = [
   [select("Crops", "Beans"), ACTED],
   // The field shows only how many are chosen, and this one stays among them.
   [select("Skills", "Sorting"), ACTED],
+  // The press takes it out, and the field then shows the other one, whose words it begins with.
+  [select("Tools", "React Native"), ACTED],
+  [select("Towns", "Cambridge (US)"), ACTED],
   // The page drew its list again as another element, so its words, and those typed, are no answer.
   [select("Shed", "North shed"), NOT_KEPT],
   [select("Gate", "North gate"), NOT_KEPT],
   [select("Lane", "Mill lane"), NOT_KEPT],
+  [select("Pier", "Harbour"), { refused: "field_changed" }],
   [select("Street", "High street"), ACTED],
   // Its words stand in a shadow root.
   [select("What next", "Submit application"), { refused: "drawn_list" }],
@@ -60,6 +64,8 @@ void test("a pick ends as its field shows it, with its list closed", LIMIT, asyn
   assert.deepEqual(kept, {
     crops: ["Beans"],
     skills: ["Pruning", "Sorting"],
+    tools: ["React", "React Native"],
+    towns: ["Cambridge (UK)", "Cambridge (US)"],
     depot: "South depot",
     values: {
       crate: "Oak crate",
@@ -69,9 +75,12 @@ void test("a pick ends as its field shows it, with its list closed", LIMIT, asyn
       depot: "",
       crops: "",
       skills: "",
+      tools: "",
+      towns: "",
       shed: "",
       gate: "",
       lane: "Old lane",
+      pier: "",
       street: "High street",
       "what-next": "Wait here",
     },

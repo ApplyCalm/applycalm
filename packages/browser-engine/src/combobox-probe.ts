@@ -26,7 +26,11 @@ export interface Offered {
   readonly options: readonly string[];
   readonly more: boolean;
 }
-export const NOTHING_OFFERED: Offered = { options: [], more: false };
+/** The same with the words of every option, by which ApplyCalm reads a pick back. No answer has them. */
+export interface Listed extends Offered {
+  readonly every: readonly string[];
+}
+export const NOTHING_OFFERED: Listed = { options: [], more: false, every: [] };
 
 export interface ProbeResult {
   readonly picked?: JSHandle<ReturnType<typeof pickOptionElement>>;
@@ -196,13 +200,14 @@ export async function offeredIn(
   element: ElementHandle,
   before: JSHandle<Before>,
   { control, stillAtWork }: { readonly control: Control } & Pick<WaitState, "stillAtWork">,
-): Promise<Offered> {
+): Promise<Listed> {
   const boxes = await resolveCandidateBoxes(element, before);
   const shown = await boxes.evaluateHandle(readShownOptions, before);
   try {
-    const { count, more } = await shown.evaluate((read) => ({
+    const { count, more, every } = await shown.evaluate((read) => ({
       count: read.options.length,
       more: read.more,
+      every: read.every,
     }));
     const safe = new Set<number>();
     for (let index = 0; index < count; index += 1) {
@@ -221,7 +226,11 @@ export async function offeredIn(
     const now = await boxes.evaluateHandle(readShownOptions, before);
     const words = await now.evaluate(unchangedIn, shown);
     await now.dispose();
-    return { options: words.flatMap((said, at) => (safe.has(at) ? (said ?? []) : [])), more };
+    return {
+      options: words.flatMap((said, at) => (safe.has(at) ? (said ?? []) : [])),
+      more,
+      every,
+    };
   } finally {
     await Promise.all([shown.dispose(), boxes.dispose()]);
   }
