@@ -3,12 +3,13 @@
 import { once } from "node:events";
 import { agentPressed, personActs } from "@applycalm/browser-engine/agent-press";
 import { dropForms } from "@applycalm/browser-engine/held";
-import { agentMoves } from "@applycalm/browser-engine/presses";
+import { agentMoves, pressOnOk } from "@applycalm/browser-engine/presses";
 import { openPages } from "@applycalm/browser-engine/reach";
 import type { WebContents } from "electron";
 import {
   inPage,
   openApart,
+  openFrom,
   personSubmits,
   pressesOf,
   type Run,
@@ -38,24 +39,30 @@ async function presses(page: WebContents) {
   await heard;
 }
 
-/** The person submits while an act of the agent's runs on `other`. */
-const during = (tab: Tab, other: WebContents) =>
-  endOf(tab, async () => {
-    const act = Promise.withResolvers<void>();
-    const acting = agentMoves(other, () => act.promise);
-    await presses(tab.page);
-    // The act lasts until the page had time to send its form.
-    await inPage(tab.page, "new Promise((done) => setTimeout(done, 200))");
-    act.resolve();
-    await acting;
-  });
+/** The person submits while an act of the agent's runs on `other`, until the form left or waits. */
+async function during(tab: Tab, other: WebContents) {
+  const act = Promise.withResolvers<void>();
+  const acting = agentMoves(other, () => act.promise);
+  const end = await endOf(tab, () => presses(tab.page));
+  act.resolve();
+  await acting;
+  return end;
+}
+
+/** The person's press on Submit, which the page hears and only gets its form ready on. */
+async function readies(page: WebContents) {
+  await inPage(
+    page,
+    "window.later = true; window.readied = new Promise((done) => { window.ready = done; }); null",
+  );
+  await presses(page);
+  await inPage(page, "window.readied");
+}
 
 /** The person presses, `acts` follows, and only then the page sends its form. */
 async function after(tab: Tab, acts: () => Promise<unknown>) {
   const { page } = tab;
-  await inPage(page, "window.later = true");
-  await presses(page);
-  await inPage(page, "new Promise((done) => setTimeout(done, 50))");
+  await readies(page);
   await acts();
   const end = await endOf(tab, () => inPage(page, "window.sends(); null"));
   await inPage(page, "window.later = false");
@@ -65,9 +72,7 @@ async function after(tab: Tab, acts: () => Promise<unknown>) {
 /** The person presses, `acts` follows, and then the site's worker sends for the page. */
 async function byWorkerAfter(tab: Tab, acts: () => Promise<unknown>) {
   const { page } = tab;
-  await inPage(page, "window.later = true");
-  await presses(page);
-  await inPage(page, "new Promise((done) => setTimeout(done, 50))");
+  await readies(page);
   await acts();
   const end = await inPage(page, SENDS_BY_WORKER);
   await inPage(page, "window.later = false");
@@ -82,6 +87,29 @@ const agentPresses = (page: WebContents) =>
   agentMoves(page, async () => agentPressed(page, Date.now()));
 
 const actsOn = (page: WebContents) => agentMoves(page, async () => undefined);
+
+/** The person's page opened a tab of another site, that one a third, and the one between closed. */
+async function afterOrphaned(tab: Tab) {
+  const [between, third] = ["localhost", "third.localhost"].map((host) =>
+    tab.run.page.replace("127.0.0.1", host),
+  );
+  const opened = await openFrom(tab.page, between);
+  const last = await openFrom(opened, third);
+  opened.close();
+  const end = await after(tab, () => actsOn(last));
+  last.close();
+  return end;
+}
+
+/** A page of the form's site opened an empty one, which keeps that site, and went elsewhere. */
+async function afterBlank(tab: Tab) {
+  const near = await openApart(tab, tab.run.page);
+  const empty = await openFrom(near, "about:blank");
+  await near.loadURL(tab.run.page.replace("127.0.0.1", "localhost"));
+  const end = await after(tab, () => actsOn(empty));
+  for (const each of [near, empty]) each.close();
+  return end;
+}
 
 async function actsIn(tab: Tab) {
   // A page that was never read draws nothing in a hidden window, and so takes no input.
@@ -115,8 +143,16 @@ async function actsIn(tab: Tab) {
   const workerAfterNone = await byWorkerAfter(tab, async () => undefined);
   const workerAfterNear = await byWorkerAfter(tab, () => agentPresses(near));
   const workerAfterApart = await byWorkerAfter(tab, () => agentPresses(apart));
+  // The person's OK to a question the page asked before the act is a press after it.
+  const workerAfterOk = await byWorkerAfter(tab, async () => {
+    const ok = pressOnOk(tab.page, Date.now);
+    await agentPresses(apart);
+    ok();
+  });
   for (const each of [near, apart]) each.close();
-  return { ...seen, afterLeft, workerAfterNone, workerAfterNear, workerAfterApart };
+  const [afterOrphan, afterEmpty] = [await afterOrphaned(tab), await afterBlank(tab)];
+  const byWorker = { workerAfterNone, workerAfterNear, workerAfterApart, workerAfterOk };
+  return { ...seen, afterLeft, ...byWorker, afterOrphan, afterEmpty };
 }
 
 export const actsApartOfTab = (run: Run): Promise<void> => pressesOf(run, actsIn);

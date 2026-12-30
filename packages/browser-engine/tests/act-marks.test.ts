@@ -11,19 +11,26 @@ function pages() {
   const all = ["form", "between", "agents", "other"].map((name) => ({ name }));
   const pairs = new Set<string>();
   const unread = new Set<string>();
+  const failing = new Set<string>();
+  const sites = new Map<string, string>();
   const named = (name: string) => {
     const page = all.find((one) => one.name === name);
     assert.ok(page);
     return page;
   };
+  const sitesOf = ({ name }: { readonly name: string }) => {
+    const site = sites.get(name);
+    return site === undefined ? [] : [site];
+  };
   const groupOf = (page: { readonly name: string }) => {
+    if (failing.has(page.name)) throw new Error("The frame is gone");
     if (unread.has(page.name)) return undefined;
     const group = new Set([page]);
     for (const from of group)
       for (const each of all) if (pairs.has(pair(from.name, each.name))) group.add(each);
     return [...group];
   };
-  const marks = actMarks(groupOf);
+  const marks = actMarks({ groupOf, sitesOf });
   return {
     marks,
     form: named("form"),
@@ -32,6 +39,8 @@ function pages() {
     links: (one: string, other: string) => void pairs.add(pair(one, other)),
     cuts: (one: string, other: string) => void pairs.delete(pair(one, other)),
     goes: (name: string) => void unread.add(name),
+    fails: (name: string) => void failing.add(name),
+    shows: (name: string, site: string) => void sites.set(name, site),
   };
 }
 
@@ -154,4 +163,63 @@ void test("what no page owns counts an act on any page", () => {
   ends();
   assert.equal(marks.anywhere(before), true);
   assert.equal(marks.anywhere(marks.now()), false);
+});
+
+void test("a page that an act passed on goes on to others while the act still runs", () => {
+  const { marks, form, between, agents, links, cuts } = pages();
+  links("between", "agents");
+  const ends = marks.starts(agents);
+  cuts("between", "agents");
+  const before = marks.now();
+  links("form", "between");
+  marks.changed(between);
+  assert.equal(marks.runs(form), true);
+  assert.equal(marks.since(form, before), true);
+  ends();
+  assert.equal(marks.runs(form), false);
+});
+
+void test("a tab the agent's page opened during the act ends a press noted beside it", () => {
+  const { marks, form, between, agents, links } = pages();
+  const ends = marks.starts(agents);
+  const before = marks.now();
+  marks.carries(agents, between);
+  links("form", "between");
+  marks.changed(between);
+  assert.equal(marks.since(form, before), true, "before the act is over");
+  ends();
+});
+
+void test("a page that comes to a site the agent acted on finds what the act left there", () => {
+  const { marks, form, agents, shows } = pages();
+  const before = marks.now();
+  shows("agents", "orchard.example");
+  marks.starts(agents)();
+  shows("agents", "elsewhere.example");
+  assert.equal(marks.since(form, before), false);
+  shows("form", "orchard.example");
+  assert.equal(marks.since(form, before), true);
+  assert.equal(marks.since(form, marks.now()), false, "a press after the act");
+});
+
+void test("a page that cannot be read itself counts an act on any page", () => {
+  const { marks, form, agents, goes } = pages();
+  const before = marks.now();
+  const ends = marks.starts(agents);
+  goes("form");
+  assert.equal(marks.runs(form), true);
+  ends();
+  assert.deepEqual([marks.runs(form), marks.since(form, before)], [false, true]);
+});
+
+void test("an act whose page fails to be read as it ends is over, and counts for every page", () => {
+  const { marks, form, agents, fails } = pages();
+  const before = marks.now();
+  const ends = marks.starts(agents);
+  fails("agents");
+  assert.throws(ends, /The frame is gone/);
+  assert.equal(marks.runs(form), false);
+  assert.equal(marks.since(form, before), true);
+  assert.throws(() => marks.starts(agents), /The frame is gone/);
+  assert.equal(marks.runs(form), false, "one that never began runs for ever nowhere");
 });

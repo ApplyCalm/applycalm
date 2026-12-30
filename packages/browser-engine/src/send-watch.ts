@@ -16,7 +16,7 @@ import {
 } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
 import { hostOf, keepPresses, pressLands, type Said } from "./press-said.ts";
-import { agentActing, carryPress, MODIFIERS } from "./presses.ts";
+import { agentActing, carryActs, carryPress, MODIFIERS } from "./presses.ts";
 import {
   carryLook,
   forgetLook,
@@ -173,6 +173,7 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
  */
 export function carrySend(opener: WebContents, page: WebContents, carries: boolean): void {
   carryForm(opener, page);
+  carryActs(opener, page);
   if (!carries) return lookAtOpener(opener, page);
   carryPress(opener, page);
   carryLook(opener, page);

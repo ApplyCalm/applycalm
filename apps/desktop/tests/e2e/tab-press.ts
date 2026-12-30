@@ -137,16 +137,19 @@ export const WORKS =
 export const SENDS_BY_WORKER =
   'fetch("/applications?by=worker", { method: "POST" }).then(() => "sent", () => "stopped")';
 
-/** Opens `address` in a tab that no script of `tab` can reach. */
-export async function openApart(tab: Tab, address: string): Promise<WebContents> {
+/** Has a script of `page` open `address` in a tab, as `how` says. */
+export async function openFrom(page: WebContents, address = "", how = ""): Promise<WebContents> {
   const opened = new Promise<WebContents>((done) => {
     app.once("web-contents-created", (_event, made) =>
       made.once("did-finish-load", () => done(made)),
     );
   });
-  await inPage(tab.page, `open(${JSON.stringify(address)}, "", "noopener"); null`);
+  await inPage(page, `open(${JSON.stringify(address)}, "", ${JSON.stringify(how)}); null`);
   return opened;
 }
+
+/** Opens `address` in a tab that no script of `tab` can reach. */
+export const openApart = (tab: Tab, address: string) => openFrom(tab.page, address, "noopener");
 
 /**
  * Runs `body` on the run's page in a tab of its own, and writes what it saw. `more` says who hears

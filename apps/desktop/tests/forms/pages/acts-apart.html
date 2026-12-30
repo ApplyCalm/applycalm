@@ -17,7 +17,9 @@
       const form = document.getElementById("form");
       // With `later` the press only readies the form, which leaves when the page is told.
       form.addEventListener("submit", (event) => {
-        if (window.later) event.preventDefault();
+        if (!window.later) return;
+        event.preventDefault();
+        window.ready();
       });
       window.sends = () => form.submit();
       window.answered = () =>
