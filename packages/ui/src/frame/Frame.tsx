@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { IconButton } from "../Button.tsx";
+import { focusShowButton, useKeptFocus } from "./kept-focus.ts";
 
 interface FrameState {
   readonly hideOverlay: () => void;
@@ -179,6 +180,7 @@ export function Frame({ screen, sidebar, names, dock, isToggle, notice, children
   if (wide && over) setOver(false);
   const hideOverlay = useStable(() => setOver(false));
   const overlay = useOverlay(over, hideOverlay);
+  useKeptFocus({ docked, overlay }, wide, dock.open);
   // A hidden part takes no focus, so the focus moves to the button that brings it back.
   const hideDock = () => {
     const holding = docked.current?.contains(document.activeElement) === true;
@@ -228,10 +230,6 @@ export function Frame({ screen, sidebar, names, dock, isToggle, notice, children
       </div>
     </FrameContext>
   );
-}
-
-function focusShowButton(): void {
-  document.querySelector<HTMLElement>("[data-part=sidebar-button]")?.focus();
 }
 
 /** A call that keeps its identity across renders and always runs the latest `run`. */

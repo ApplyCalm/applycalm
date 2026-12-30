@@ -1138,3 +1138,4 @@ The numbers from 1164 to 1169 are left for other branches.
 1289. Say one thing about optional equal opportunity questions in the playbooks: some bullets say to ask, while an optional field may stay empty.
 1290. Add a check that refuses a message file which holds one key twice in a group. JSON keeps the last one, so a screen shows the wrong words (found on `settings.providers.updating`).
 1291. Settings, General says at its end that a choice about follow-up reminders, settled applications, the language or the look was not saved, out of sight of the press. Say it under the row, as a goal for the week does.
+1292. Keep the focus as the sidebar opens and closes without a resize: Escape, mod+B and the hide button of the sidebar over the panes leave it on nothing, and so does the button that shows the docked one. Settings closed after the window narrowed, and the person menu open while it widens, lose it too.
