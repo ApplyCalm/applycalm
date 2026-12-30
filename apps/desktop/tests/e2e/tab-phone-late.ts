@@ -205,7 +205,7 @@ const meanwhile = (opening: Opening) =>
         personHandsBack(page);
         return true;
       }),
-      "a step of the agent's": await after(() => agentMoves(async () => true)),
+      "a step of the agent's": await after(() => agentMoves(page, async () => true)),
     };
   });
 

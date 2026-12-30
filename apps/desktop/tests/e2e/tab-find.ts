@@ -109,14 +109,14 @@ async function searchesOn(page: WebContents, { ask, heard, stop }: ReturnType<ty
   const during = await asAgent(page, askDuring);
   const waited = await during.asked;
   // Between two inputs of one act, the act still runs though none of its input does.
-  const between = await agentMoves(askDuring);
+  const between = await agentMoves(page, askDuring);
   const waitedAgain = await between.asked;
   // A bar closed and opened again during one act: the late stop leaves the new words' search.
-  await agentMoves(async () => stop());
+  await agentMoves(page, async () => stop());
   const reopened = await ask({ text: "HIVE", forward: true, fresh: true });
   const onward = await ask({ text: "HIVE", forward: true, fresh: false });
   // Each press of Next while the act runs is a step of its own.
-  const twice = await agentMoves(async () => {
+  const twice = await agentMoves(page, async () => {
     void ask({ text: "HIVE", forward: true, fresh: false });
     return { asked: ask({ text: "HIVE", forward: true, fresh: false }) };
   });

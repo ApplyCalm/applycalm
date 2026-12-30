@@ -86,6 +86,12 @@ async function fileRun(name: string, at: { page: string; result: string }): Prom
   throw new Error(`tab-host has no run ${name}`);
 }
 
+/** The runs of a form the person submits themselves. */
+async function submitsRun(name: "hold-gaps" | "acts-apart", at: { page: string; result: string }) {
+  if (name === "hold-gaps") return (await import("./tab-hold-gaps.ts")).gapsOfTab(at);
+  return (await import("./tab-acts-apart.ts")).actsApartOfTab(at);
+}
+
 /** The runs of a turn that looks for jobs. */
 async function moreRun(name: "more" | "more-turns", at: { page: string; result: string }) {
   return (await import("./tab-more.ts")).moreOfTab(name, at);
@@ -148,8 +154,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "own-form")
         return (await import("./tab-own-form.ts")).ownFormOfTab({ page, result });
       if (run === "holds") return (await import("./tab-holds.ts")).holdsOfTab({ page, result });
-      if (run === "hold-gaps")
-        return (await import("./tab-hold-gaps.ts")).gapsOfTab({ page, result });
+      if (run === "hold-gaps" || run === "acts-apart") return submitsRun(run, { page, result });
       if (run === "send-keys")
         return (await import("./tab-send-keys.ts")).sendKeysOfTab({ page, result });
       if (run === "steps") return (await import("./tab-steps.ts")).stepsOfTab({ page, result });

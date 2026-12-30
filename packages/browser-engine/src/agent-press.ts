@@ -295,10 +295,18 @@ export function letGoEnds(page: object): void {
   if (press !== undefined) press.goesOn = undefined;
 }
 
-/** Whether the person let go what `page` held just before `at`, and the agent pressed nothing since. */
-export function letGoJust(page: object, at: number): boolean {
+/**
+ * Whether the person let go what `page` held just before `at`, and the agent pressed nothing since,
+ * there or in a page that `near` gives, or without it in any page.
+ */
+export function letGoJust(page: object, at: number, near?: () => readonly object[]): boolean {
   const since = letGo.get(page) ?? -Infinity;
-  return at - since <= QUIET_MS && [...countOf.values()].every(({ press }) => press.from <= since);
+  if (at - since > QUIET_MS) return false;
+  const counts =
+    near === undefined
+      ? countOf.values()
+      : [page, ...near()].flatMap((one) => countOf.get(one) ?? []);
+  return [...counts].every(({ press }) => press.from <= since);
 }
 
 /**

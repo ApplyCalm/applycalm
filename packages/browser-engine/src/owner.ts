@@ -85,7 +85,7 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   return {
     agentActs: async (act) => {
       agentMay();
-      return await agentMoves(act);
+      return await agentMoves(page, act);
     },
     agentMay,
     toPerson: (form) => {

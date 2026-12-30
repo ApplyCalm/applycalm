@@ -53,3 +53,7 @@ export function reachedFrom(page: WebContents): readonly WebContents[] {
   for (const from of reached) for (const each of open) if (linked(from, each)) reached.add(each);
   return [...reached].filter((each) => each !== page);
 }
+
+/** `page` and each page its scripts can reach, or undefined when no script of it can be told now. */
+export const groupOf = (page: WebContents): readonly WebContents[] | undefined =>
+  framesOf(page).length === 0 ? undefined : [page, ...reachedFrom(page)];

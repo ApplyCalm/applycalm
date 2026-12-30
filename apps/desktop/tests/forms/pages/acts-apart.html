@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <form action="/applications" method="post" target="inner" id="form">
+        <label>Full name <input name="name" value="Mira Haddad" /></label>
+        <button>Submit application</button>
+      </form>
+      <iframe name="inner" title="Inner"></iframe>
+    </main>
+    <script>
+      const form = document.getElementById("form");
+      // With `later` the press only readies the form, which leaves when the page is told.
+      form.addEventListener("submit", (event) => {
+        if (window.later) event.preventDefault();
+      });
+      window.sends = () => form.submit();
+      window.answered = () =>
+        new Promise((done) => {
+          document.querySelector("iframe").addEventListener("load", () => done("sent"), {
+            once: true,
+          });
+        });
+    </script>
+  </body>
+</html>

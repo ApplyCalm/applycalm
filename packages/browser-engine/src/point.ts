@@ -169,7 +169,7 @@ async function stepBy(under: Under, by: 1 | -1): Promise<void> {
   const next = stops[(before + by + stops.length) % stops.length];
   if (next === undefined) return;
   // A page that scrolls under an act of the agent's would spoil it.
-  if (!agentActing()) await held.fields.reveal(next);
+  if (!agentActing(under.page)) await held.fields.reveal(next);
   await pointTo(under, held, next);
 }
 

@@ -473,7 +473,7 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
         agentUses(page);
         return loadsIn(page, to, () => load(page, first.address, limit, scope?.stops));
       };
-      const ended = await agentMoves(() => byAgent(page, opens)).finally(sent.stop);
+      const ended = await agentMoves(page, () => byAgent(page, opens)).finally(sent.stop);
       // The page the tab shows by now may be one the person opened.
       if (scope?.stops?.aborted) scope.mayMove();
       if (job && "parsed" in ended) jobIn.set(page, jobLink);

@@ -207,7 +207,7 @@ async function takeMore(turn: Turn, act: OnControl["act"]): Promise<MoreResult> 
     turn.stillAtWork();
     const posted = postsRefused(page);
     const on = { turn, act, tab, page, seen, posted };
-    const lookup = await agentMoves(() =>
+    const lookup = await agentMoves(page, () =>
       withElement(tab, act.ref, (element) =>
         pressMore(element, on).catch((cause: unknown) => failedMore(cause, turn)),
       ),
