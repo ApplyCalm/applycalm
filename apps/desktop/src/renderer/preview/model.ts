@@ -13,7 +13,7 @@ import type { SuggestedItem } from "../workspace/suggested-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
 import type { AgentLineItem } from "../workspace/agent-items.ts";
 import type { LimitEnd } from "../workspace/limit-end.ts";
-import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
+import type { CvSheetLine, NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 import type { ReadyItem } from "./ready-item.ts";
 import type { RunEnd } from "./run-end.ts";
 import type { AskedAddress } from "../turn/address-doubts.ts";
@@ -50,8 +50,9 @@ export type Waiting =
   | "fit"
   | "question"
   | "approval"
-  /** The agent suggested a new application. */
+  /** The agent suggested a new application, or wrote a message for another one. */
   | "suggestion"
+  | "message"
   | "cvChanges"
   /** A helper waits for the person's yes to who gets the details. */
   | "helper"
@@ -552,12 +553,6 @@ export interface Application extends Kin, Relatives {
 }
 
 export type { CvUse, Entry, Job, Profile } from "../../shared/profile.ts";
-
-/** A line of a CV as it prints, and the profile entry it comes from. */
-export interface CvSheetLine {
-  readonly entry: string;
-  readonly text: string;
-}
 
 /** A CV as the fit card offers it: its name, language and title. */
 export type FitCv = Pick<Cv, "id" | "name" | "headline"> & {

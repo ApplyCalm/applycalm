@@ -314,7 +314,11 @@ export function WaitingCard({ waiting, outside }: WaitingCardProps) {
   return (
     <article className={CARD} aria-labelledby={title} data-part="approval">
       <h2 className={`flex items-start gap-2 text-pretty ${HEADING}`}>
-        <Icon icon={ICONS[ask.kind] ?? ShieldQuestionMark} className="mt-1 text-attention" />
+        <Icon
+          icon={ICONS[ask.kind] ?? ShieldQuestionMark}
+          pointing={ask.kind === "message"}
+          className="mt-1 text-attention"
+        />
         <span id={title}>{outside?.title ?? approvalTitle(t, ask, locale)}</span>
       </h2>
       {ask.kind === "questions" ? (

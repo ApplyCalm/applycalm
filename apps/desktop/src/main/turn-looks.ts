@@ -48,7 +48,7 @@ export function turnLooks(
   const allowed = async () => options.looksAtOthers?.() === true;
   if (ownSetups.has(scope.run) || options.looksAtOthers?.() !== true)
     return { threads: undefined, looked };
-  const waits = { holdMs: holdOf(scope.agent), awayMs: AWAY_MS };
+  const waits = { holdMs: holdOf(scope.agent), awayMs: AWAY_MS, gate: { taken: false } };
   const threads: ThreadCalls = {
     application: scope.application,
     allowed,

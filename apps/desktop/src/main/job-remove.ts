@@ -46,6 +46,7 @@ async function removeJob(
     deleted.delete(application);
     throw error;
   }
+  runs.approvals.applicationGone(application);
   forgetTab(runs.readers, application);
   runs.readers.drop(application);
   tabOwners.forgetOwner(application);

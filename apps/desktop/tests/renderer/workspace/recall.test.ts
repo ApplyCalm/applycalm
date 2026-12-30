@@ -38,6 +38,16 @@ void test("one message sent twice in a row counts once, and one with no words no
   assert.deepEqual(sentWords([]), []);
 });
 
+void test("what another agent wrote never comes back as words of the person", () => {
+  const mine = { text: "Keep it short.", sentAt: at(1) };
+  const theirs = { text: "The notice period is two months.", sentAt: at(2), by: 4 };
+  const sent = sentWords([mine, theirs, { ...theirs, by: 0 }]);
+  assert.deepEqual(
+    sent.map(({ text }) => text),
+    [mine.text],
+  );
+});
+
 void test("Up goes back a message at a time and stops at the first, and Down comes forward to an empty box", () => {
   const back = walk("", ["back", "back", "back", "back"]);
   assert.deepEqual(back.seen, [

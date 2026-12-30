@@ -2,9 +2,11 @@
 // of one it wrote to or that wrote to it (ARCHITECTURE §3.6). A run and a message keep their ids
 // alone, so one they deleted takes its name with it.
 import type { StoredApplication } from "@applycalm/core/applications";
+import type { listKin } from "@applycalm/core/forks";
 import type { RunEvent } from "@applycalm/core/run-events";
 import type { ApprovalAsked, ApprovalEnd } from "../shared/approvals.ts";
 import type { LookedApplication, LookedAt } from "../shared/looked-at.ts";
+import type { Effect } from "effect";
 
 type Stored<Kind> = Extract<RunEvent, { readonly kind: Kind }>;
 type Shown<Event> =
@@ -16,31 +18,38 @@ type Shown<Event> =
         ? ApprovalEnd
         : Event;
 
-/** The application `id` as `all` has it now, or none. */
-function nameOf(all: readonly StoredApplication[], id: number | undefined): LookedApplication[] {
-  const one = all.find((application) => application.id === id);
-  return one === undefined ? [] : [{ id: one.id, company: one.company, role: one.roleTitle }];
-}
+type Names = ReadonlyMap<number, LookedApplication>;
 
-/** `events` with each such application named as `all` has it now. */
-export const withLookedNames = (
-  events: readonly RunEvent[],
+/** Each application by its job's names. A copy has a name of its own in place of the role. */
+export const knownNames = (
   all: readonly StoredApplication[],
-): Shown<RunEvent>[] =>
+  kin: Effect.Success<typeof listKin>,
+): Names =>
+  new Map(
+    all.map(({ id, company, roleTitle }) => {
+      const own = kin.get(id);
+      const role = (own?.fork === 1 ? own.name : null) ?? roleTitle;
+      return [id, { id, company, role }];
+    }),
+  );
+
+/** `events` with each such application by its name in `names`, where that has one. */
+export const withLookedNames = (events: readonly RunEvent[], names: Names): Shown<RunEvent>[] =>
   events.map((event) => {
     if (event.kind === "lookedAt")
-      return { ...event, named: event.applications.flatMap((id) => nameOf(all, id)) };
+      return { ...event, named: event.applications.flatMap((id) => names.get(id) ?? []) };
     if (event.kind !== "approval" && event.kind !== "approvalAnswer") return event;
-    const [named] = nameOf(all, event.kind === "approval" ? event.to : event.added);
+    const id = event.kind === "approval" ? event.to : event.added;
+    const named = id === undefined ? undefined : names.get(id);
     return named === undefined ? event : { ...event, named };
   });
 
-/** `messages` with the application whose agent wrote one named as `all` has it now. */
+/** `messages` with the application whose agent wrote one by its name in `names`. */
 export const withWriters = <Sent extends { readonly by?: number }>(
   messages: readonly Sent[],
-  all: readonly StoredApplication[],
+  names: Names,
 ): (Sent & { readonly writer?: LookedApplication })[] =>
   messages.map((message) => {
-    const [writer] = nameOf(all, message.by);
+    const writer = message.by === undefined ? undefined : names.get(message.by);
     return writer === undefined ? message : { ...message, writer };
   });

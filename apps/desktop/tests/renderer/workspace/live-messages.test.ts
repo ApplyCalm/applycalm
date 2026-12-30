@@ -177,6 +177,9 @@ void test("the last line says a search has no words left, until the person write
   assert.deepEqual(wants({ ...job, working: true }), [false, false]);
   const more = [...messages, wrote("Alder Shop", 50, { queued: 5 })];
   assert.deepEqual(wants({ ...job, messages: more }), [false, false]);
+  // No search is told what another agent wrote, so the person still has to write.
+  const theirs = [...messages, wrote("Alder Shop", 50, { queued: 5, by: 4 })];
+  assert.deepEqual(wants({ ...job, messages: theirs }), [false, true]);
   // One queued before the clear waits for the turn that reads the posting, so no search is told it.
   const before = [...messages, wrote("Keep it short.", 47, { queued: 5 })];
   assert.deepEqual(wants({ ...job, messages: before }), [false, true]);
@@ -402,4 +405,14 @@ void test("a message another agent wrote says whose it is, and joins none of the
   const whose = feed.flatMap((item) => (item.kind === "person" ? [item.agentOf] : []));
   assert.deepEqual(whose.slice(-3), [undefined, writer, "deleted"]);
   assert.equal(joinsOf(feed.slice(-4, -1)).size, 0);
+});
+
+void test("the person edits from their own message, and from none another agent wrote", () => {
+  const messages = [
+    wrote("Shorter, please.", 5, { run: 1, editFrom: 1 }),
+    wrote("The notice period is two months.", 6, { run: 1, editFrom: 2, by: 4 }),
+  ];
+  const { feed } = applicationOf({ ...view([run([])]), messages }, WORDS, NOW);
+  const from = feed.flatMap((item) => (item.kind === "person" && item.editFrom ? [item.text] : []));
+  assert.deepEqual(from, ["Shorter, please."]);
 });

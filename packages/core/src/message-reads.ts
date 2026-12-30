@@ -139,10 +139,10 @@ const Words = Schema.Struct({ id: Schema.Int, text: Schema.String });
 
 /**
  * The message a search for the job of `application` is told: the words it started from, the agent's
- * own too when it suggested the job, or, once
- * the person cleared them, their first message since. Every other message waits for the turn that reads
- * the posting (the owner, 2026-12-08), as one queued before the clear does. Undefined when there is
- * none. `run`, the search at work, still gets the words of a clear made after it began.
+ * own too when it suggested the job, or, once the person cleared them, their first message since.
+ * Every other message waits for the turn that reads the posting (the owner, 2026-12-08), as one
+ * queued before the clear does, and one the agent of another application wrote. Undefined when there
+ * is none. `run`, the search at work, still gets the words of a clear made after it began.
  */
 export const searchMessage = (application: number, run?: number) =>
   Effect.gen(function* () {
@@ -156,7 +156,7 @@ export const searchMessage = (application: number, run?: number) =>
       Result: Words,
       execute: (key) => sql`
         SELECT m.id, m.text FROM messages m
-        WHERE m.application_id = ${key}
+        WHERE m.application_id = ${key} AND m.written_by IS NULL
           AND NOT EXISTS (SELECT 1 FROM ${clears} AND c.id = m.clear_id)
           AND NOT (m.read_run IS NULL AND EXISTS (
             SELECT 1 FROM ${clears} AND c.from_run IS NULL AND c.cleared_at >= m.sent_at

@@ -27,6 +27,11 @@ export interface CardEnded<Came> {
   readonly yes: boolean;
 }
 
+/** Whether a card of the turn is open. Its new applications and its messages share it. */
+export interface Gate {
+  taken: boolean;
+}
+
 export interface OneCard<Wanted, Came> {
   /** Shows the card, does what a yes to it means, and tells how it ended. */
   readonly ask: (wanted: Wanted) => Promise<CardEnded<Came>>;
@@ -44,11 +49,12 @@ export interface OneCard<Wanted, Came> {
   readonly says: { readonly waits: Came; readonly another: Came; readonly noMore: Came };
   /** How long one call waits for the person. */
   readonly holdMs: number;
+  readonly gate: Gate;
 }
 
-/** The cards of one turn. */
+/** The cards of one kind in a turn. */
 export function oneCard<Wanted, Came>(cards: OneCard<Wanted, Came>) {
-  const { says, same, closes, holdMs } = cards;
+  const { says, same, closes, holdMs, gate } = cards;
   const settled: (CardEnded<Came> & { readonly wanted: Wanted; readonly words: number })[] = [];
   let open: { readonly wanted: Wanted; readonly came: Promise<Came> } | undefined;
   let shown = 0;
@@ -61,6 +67,7 @@ export function oneCard<Wanted, Came>(cards: OneCard<Wanted, Came>) {
       return ended.came;
     } finally {
       open = undefined;
+      gate.taken = false;
     }
   };
   return async (wanted: Wanted, signal: AbortSignal): Promise<Came> => {
@@ -73,6 +80,8 @@ export function oneCard<Wanted, Came>(cards: OneCard<Wanted, Came>) {
     if (open === undefined) {
       if (refused !== undefined) return refused;
       if (shown === cards.most) return says.noMore;
+      if (gate.taken) return says.another;
+      gate.taken = true;
       shown += 1;
       open = { wanted, came: answer(wanted) };
     } else if (!same(open.wanted, wanted)) return says.another;

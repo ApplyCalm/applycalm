@@ -6,6 +6,7 @@ import { type Attention, attentionOf, isHold } from "@applycalm/core/attention";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { listCvs } from "@applycalm/core/cvs";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
+import { listKin } from "@applycalm/core/forks";
 import { helpersOf } from "@applycalm/core/helpers";
 import { canClear, clearsOf } from "@applycalm/core/message-clear";
 import { suggestedAt, suggestedOutside } from "@applycalm/core/message-reads";
@@ -15,7 +16,7 @@ import { runsOf, type StoredRun } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
 import { Effect } from "effect";
 import { cvsOfJob } from "./job-cvs.ts";
-import { withLookedNames, withWriters } from "./looked-names.ts";
+import { knownNames, withLookedNames, withWriters } from "./looked-names.ts";
 
 /** What of `waits` no card of the application may ask, so its row and its header say it (Next 886). */
 function standsFor(waits: Attention | undefined, runs: readonly StoredRun[], cvs: number) {
@@ -34,11 +35,12 @@ export const storedJob = (id: number) =>
     const all = yield* listApplications;
     const found = all.find((application) => application.id === id);
     if (found === undefined) return yield* new ApplicationNotFound({ id });
+    const names = knownNames(all, yield* listKin);
     const kept = yield* runsOf(id);
-    const runs = kept.map((run) => ({ ...run, events: withLookedNames(run.events, all) }));
+    const runs = kept.map((run) => ({ ...run, events: withLookedNames(run.events, names) }));
     const due = yield* dueTurn(id);
     const left = yield* leftOver(id);
-    const messages = withWriters(yield* shownMessages(id), all);
+    const messages = withWriters(yield* shownMessages(id), names);
     const picked = yield* agentChoiceOf(id);
     const mode = yield* stepModeOf(id);
     const suggested = yield* suggestedAt(id);

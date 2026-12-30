@@ -3,6 +3,7 @@
 import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
 import type { StoredApplication } from "@applycalm/core/applications";
 import type { Attention } from "@applycalm/core/attention";
+import { listKin } from "@applycalm/core/forks";
 import { waitsUnanswered } from "@applycalm/core/next-step";
 import { runsOf } from "@applycalm/core/runs";
 import { Effect } from "effect";
@@ -10,7 +11,7 @@ import type { Status } from "../../shared/applications.ts";
 import { listedOf } from "../applications-view.ts";
 import { withAshbyMarked } from "../ashby-form.ts";
 import { cvsOfJob } from "../job-cvs.ts";
-import { withLookedNames } from "../looked-names.ts";
+import { knownNames, withLookedNames } from "../looked-names.ts";
 import { phoneHistory } from "../phone-history.ts";
 import { type Beside, besideKind } from "../notice-words.ts";
 import { type Stage, stageOf } from "./stage.ts";
@@ -59,10 +60,11 @@ export const showEntry = (id: number) =>
     const found = all.find((application) => application.id === id);
     if (found === undefined) return yield* new ApplicationNotFound({ id });
     const { stage, needs } = yield* stageOf(id);
+    const names = knownNames(all, yield* listKin);
     const runs = yield* runsOf(id);
     const seen = runs.map((run) => ({
       ...run,
-      events: withAshbyMarked([], withLookedNames(run.events, all)),
+      events: withAshbyMarked([], withLookedNames(run.events, names)),
     }));
     const shown: ShownEntry = {
       ...entryOf(found, needs),

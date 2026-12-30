@@ -1,5 +1,11 @@
 // The CV of an application, as the screens show it.
 
+/** A line of a CV as it prints, and the profile entry it comes from. */
+export interface CvSheetLine {
+  readonly entry: string;
+  readonly text: string;
+}
+
 /** The CV an application uses: the person's CV it came from and the version made for the job. */
 export interface UsedCv {
   /** The id of the person's CV it came from. */

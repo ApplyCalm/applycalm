@@ -4,9 +4,10 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { listApplications } from "@applycalm/core/applications";
+import { sendOn } from "@applycalm/core/agent-messages";
+import { addApplication, listApplications } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
-import { runsOf } from "@applycalm/core/runs";
+import { runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { endings } from "../../src/main/job-remove.ts";
@@ -52,6 +53,31 @@ void test("what is remembered of the tab's applications goes with one only once 
     assert.deepEqual(dropped, []);
     await remove(application, erase);
     assert.deepEqual(dropped, [application]);
+  }));
+
+void test("a delete takes back the card of a message for it in another application", () =>
+  waitingRuns(async ({ workspace, options, application, erase }) => {
+    const job = { company: "Harbor", roleTitle: "Designer", location: null, sourceUrl: null };
+    const from = await workspace(addApplication({ ...job, status: "in_progress" }));
+    const run = await workspace(startRun(from, "codex"));
+    const shown = Promise.withResolvers<void>();
+    const runs = sharedRuns(
+      { ...options, changed: (id) => (id === from ? shown.resolve() : undefined) },
+      readerManager(options.changed),
+    );
+    const still = new AbortController().signal;
+    const turn = { application: from, run, ended: still, onSite: async () => true };
+    const message = { to: application, text: "The notice period is two months now." };
+    const ask = { kind: "message", ...message, company: "Kestrel", role: null } as const;
+    const ended = runs.approvals.askingToSend(turn)(ask, still, sendOn({ from, ...message }));
+    await shown.promise;
+    const { remove } = endings(runs, oneAtATime());
+    const refused = remove(application, () => Promise.reject(new Error("The disk is full")));
+    await assert.rejects(refused, /The disk is full/);
+    assert.equal(runs.approvals.waitingApprovals(from).length, 1);
+    await remove(application, erase);
+    assert.deepEqual(runs.approvals.waitingApprovals(from), []);
+    assert.equal(await ended, "unanswered");
   }));
 
 void test("a delete ends the turn at work, then a turn asked for since starts nothing", () =>

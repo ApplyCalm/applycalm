@@ -3,11 +3,13 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, listApplications } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
+import { listKin } from "@applycalm/core/forks";
 import { keepSteered } from "@applycalm/core/message-steer";
 import { keepMessage, messagesOf } from "@applycalm/core/messages";
 import { runsOf, startRun } from "@applycalm/core/runs";
+import { renameApplication } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Queued, QueuedWords } from "@applycalm/harness-bridge/tools/threads";
@@ -15,7 +17,9 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { approvals } from "../../src/main/job-approvals.ts";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
+import { knownNames } from "../../src/main/looked-names.ts";
 import { passes } from "../../src/main/passes-on.ts";
+import { turnProposals } from "../../src/main/proposed-jobs.ts";
 import { MOST_SENT, turnMessages } from "../../src/main/sent-on.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -53,8 +57,10 @@ async function realTurn(workspace: Workspace, folder: string) {
   });
   const ended = new AbortController();
   const turn = { application, run, ended: ended.signal };
-  const waits = { holdMs: 10_000, awayMs: 10_000 };
-  const queue = turnMessages({ options: running, approvals: live }, turn, waits);
+  const waits = { holdMs: 10_000, awayMs: 10_000, gate: { taken: false } };
+  const services = { options: running, approvals: live };
+  const queue = turnMessages(services, turn, waits);
+  const propose = turnProposals(services, turn, () => false, waits);
   const send = (message: QueuedWords) => queue(message, new AbortController().signal);
   /** Sends `message`, and answers its card once it shows. */
   const answered = async (message: QueuedWords, allowed: boolean): Promise<Queued> => {
@@ -67,7 +73,12 @@ async function realTurn(workspace: Workspace, folder: string) {
     return came;
   };
   const card = () => shows.promise;
-  return { application, to, run, live, failed, passed, ended, send, answered, card };
+  const nextCard = () => {
+    shows = Promise.withResolvers();
+    return shows.promise;
+  };
+  const at = { application, to, run, live, failed, passed, ended, options: running };
+  return { ...at, propose, send, answered, card, nextCard };
 }
 
 const saidNo = (came: Queued, words: RegExp) => {
@@ -166,6 +177,97 @@ void test(
     }),
 );
 
+void test("a new application and a message never ask at once, whichever comes first", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const at = await realTurn(workspace, folder);
+    const { to, live, application, run } = at;
+    const still = new AbortController().signal;
+    const grid = { company: "Birch Mill", role: "Engineer" };
+    const sent = at.send({ to, text: NOTICE });
+    await at.card();
+    const waits = await at.propose(grid, still);
+    assert.ok(waits.status === "no");
+    assert.match(waits.message, /still waits/);
+    assert.equal(live.waitingApprovals(application).length, 1);
+    await live.answerApproval(application, { run, number: 1, allowed: false });
+    await sent;
+
+    const shown = at.nextCard();
+    const added = at.propose(grid, still);
+    await shown;
+    const other = await workspace(addApplication(job("Lumen")));
+    saidNo(await at.send({ to: other, text: NOTICE }), /still waits/);
+    assert.equal(live.waitingApprovals(application).length, 1);
+    await live.answerApproval(application, { run, number: 2, allowed: false });
+    await added;
+    assert.deepEqual(await at.answered({ to: other, text: NOTICE }, true), { status: "queued" });
+  }),
+);
+
+void test("the card goes with the application it names once that is deleted", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const at = await realTurn(workspace, folder);
+    const { to, live, application } = at;
+    const came = at.send({ to, text: NOTICE });
+    await at.card();
+    live.applicationGone(application);
+    assert.equal(live.waitingApprovals(application).length, 1, "it names another application");
+    live.applicationGone(to);
+    assert.deepEqual(live.waitingApprovals(application), []);
+    saidNo(await came, /no answer/);
+  }),
+);
+
+void test("no card opens for an application deleted while it was made ready", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const { to, application, run, live, options, ended } = await realTurn(workspace, folder);
+    const askingToSend: typeof live.askingToSend = (turn) => async (ask, gone, send) => {
+      // The card has its names by now, and nothing holds it yet.
+      await workspace(deleteApplication(folder, to, join(folder, "aside")));
+      live.applicationGone(to);
+      return live.askingToSend(turn)(ask, gone, send);
+    };
+    const queue = turnMessages(
+      { options, approvals: { ...live, askingToSend } },
+      { application, run, ended: ended.signal },
+      { holdMs: 10_000, awayMs: 10_000, gate: { taken: false } },
+    );
+    saidNo(await queue({ to, text: NOTICE }, new AbortController().signal), /no answer/);
+    assert.deepEqual(live.waitingApprovals(application), []);
+  }),
+);
+
+void test("a copy is named as the person's list has it", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const at = await realTurn(workspace, folder);
+    const { to, live, application } = at;
+    const first = await workspace(addApplication(job("Harbor")));
+    await workspace(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) =>
+          sql`INSERT INTO forks (application_id, family) VALUES (${first}, ${first}), (${to}, ${first})`,
+      ),
+    );
+    await workspace(renameApplication(to, "Designer (2)"));
+    // The one it was copied from keeps its role there, whatever the person calls it.
+    await workspace(renameApplication(first, "The first one"));
+    const names = knownNames(await workspace(listApplications), await workspace(listKin));
+    assert.equal(names.get(first)?.role, "Designer");
+    const came = at.send({ to, text: NOTICE });
+    await at.card();
+    const [waiting] = live.waitingApprovals(application);
+    assert.ok(waiting?.ask.kind === "message");
+    assert.equal(waiting.ask.role, "Designer (2)");
+    await live.answerApproval(application, { run: at.run, number: 1, allowed: true });
+    await came;
+    const { events = [] } = (await workspace(storedJob(application))).runs[0] ?? {};
+    const [asked] = events;
+    assert.ok(asked?.kind === "approval");
+    assert.deepEqual(asked.named, { id: to, company: "Harbor", role: "Designer (2)" });
+  }),
+);
+
 void test(
   "an application out of work gets no card, and one that leaves it meanwhile no message",
   LIMIT,
@@ -214,7 +316,9 @@ void test(
       );
       assert.deepEqual(answers, ["overtaken"]);
       const other = await workspace(addApplication(job("Lumen")));
+      const shown = at.nextCard();
       const came = at.send({ to: other, text: NOTICE });
+      await shown;
       ended.abort();
       assert.equal((await came).status, "no");
       assert.deepEqual(live.waitingApprovals(application), []);
