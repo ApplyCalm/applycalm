@@ -40,9 +40,18 @@ void test("an application counts from the time it was sent, whatever came after"
   assert.equal(await countedAfter("applied", "in_progress", "applied"), iso(NOW + 3 * MINUTE));
 });
 
+void test("a status put right later does not count it as sent again", async () => {
+  const at = iso(NOW + MINUTE);
+  assert.equal(await countedAfter("applied", "interview", "applied"), at);
+  assert.equal(await countedAfter("applied", "archived", "applied"), at);
+  assert.equal(await countedAfter("applied", "archived", "applied", "archived"), at);
+});
+
 void test("one that was never sent, or that the person took back, does not count", async () => {
   assert.equal(await countedAfter(), undefined);
   assert.equal(await countedAfter("archived"), undefined);
+  // Nobody knows the day of one that was never marked as applied.
+  assert.equal(await countedAfter("interview"), undefined);
   assert.equal(await countedAfter("applied", "in_progress"), undefined);
   assert.equal(await countedAfter("applied", "in_progress", "archived"), undefined);
 });
