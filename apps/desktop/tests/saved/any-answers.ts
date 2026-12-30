@@ -68,7 +68,7 @@ const LIKED = [
 ];
 // A line that says to choose, or a dash, is no answer.
 const BLANK =
-  /^[^\p{L}\p{N}]*$|^nothing selected$|^\P{L}*(?:please )?(?:select|choose|pick)\b|^\P{L}*(?:اختر|يرجى|الرجاء)/iu;
+  /^[^\p{L}\p{N}]*$|^nothing selected$|^\P{L}*no selection\P{L}*$|^\P{L}*(?:please )?(?:select|choose|pick)\b|^\P{L}*(?:اختر|يرجى|الرجاء)/iu;
 
 /** The option the made-up person takes of a list, which is never the line that says to choose. */
 export function takenOf(options: readonly string[]): string | undefined {

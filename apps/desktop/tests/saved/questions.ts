@@ -1,19 +1,19 @@
 // What the fills of Lever's and Ashby's forms share. Neither page gives its questions by GET, so
 // each question is read from the tree the agent reads, as its label and the fields under it.
 import type { ActResult } from "@applycalm/browser-engine/act";
-import type { ElementLine } from "@applycalm/browser-engine/elements";
+import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { withElement } from "@applycalm/browser-engine/links";
 import { partsOf } from "@applycalm/browser-engine/read-line";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor } from "./answers.ts";
+import { failuresBy } from "./cv-failed.ts";
 import {
   actOf,
   hasActed,
   type FieldScore,
   type FillScope,
-  namesCvAnew,
-  namesOfCv,
+  namesAnew,
   showsCv,
   treeOf,
 } from "./fill.ts";
@@ -24,8 +24,8 @@ export interface Question {
   readonly controls: readonly (ElementLine & { readonly ref: string })[];
   /** What a drop-down of the question offers besides the option it stands on. */
   readonly options: readonly string[];
-  /** Its lines that name cv.pdf, as those under a file field that took it. */
-  readonly names: readonly string[];
+  /** Its lines of the read, which can name cv.pdf or say that a file was not taken. */
+  readonly lines: readonly string[];
 }
 
 const ROLES = new Set(["textbox", "combobox", "radio", "checkbox", "button"]);
@@ -43,7 +43,7 @@ export function questionFrom(
   const words = lines.slice(start, mark).map((line) => partsOf(line)?.tail.replace(/^: ?/, ""));
   const inside = found.filter(({ index }) => index > mark && index < end);
   return {
-    names: namesOfCv(lines.slice(start, end)),
+    lines: lines.slice(start, end),
     label: words.filter(Boolean).join(" "),
     controls: inside.flatMap((one) =>
       one.ref !== undefined && ROLES.has(one.seen.role) ? [{ ...one, ref: one.ref }] : [],
@@ -100,8 +100,8 @@ export interface FormWays {
 }
 
 interface Done {
-  /** What named the CV in the question before its answer. */
-  readonly names: readonly string[];
+  /** The lines of the question before its answer. */
+  readonly before: readonly string[];
   readonly label: string;
   readonly role: string;
   readonly asked: string;
@@ -121,10 +121,10 @@ async function answered(
   { stepFor }: FormWays,
 ): Promise<Done> {
   const step = stepFor(question);
-  const { label, names } = question;
-  const about = { names, label, role: question.controls[0]?.seen.role ?? "" };
+  const { label, lines } = question;
+  const about = { before: lines, label, role: question.controls[0]?.seen.role ?? "" };
   if (step === undefined) return { ...about, asked: "", answer: "no_option_known" };
-  const before = namesOfCv((await treeOf(scope.reader)).split("\n"));
+  const before = (await treeOf(scope.reader)).split("\n");
   const answer: ActResult = await actOf(scope, step.act);
   // Lever reads the CV and writes what it found into the fields nobody has touched yet.
   if (step.act.kind === "upload") await showsCv(scope.reader, before);
@@ -135,10 +135,14 @@ async function answered(
 }
 
 /** What the question shows of the file it was given: its own field has it, or it names it since. */
-async function fileIn(scope: FillScope, question: Question, { names }: Done): Promise<string> {
+async function fileIn(scope: FillScope, question: Question, was: Done): Promise<string> {
+  const { lines } = question;
+  const failed = elementLinesOf(lines.join("\n")).some(
+    ({ index, seen }) => seen.role === "button" && failuresBy(lines, index, was.before).length > 0,
+  );
   const has =
-    (await shownBy(scope.reader, question)).includes("cv.pdf") ||
-    namesCvAnew(question.names, names);
+    (!failed && (await shownBy(scope.reader, question)).includes("cv.pdf")) ||
+    namesAnew(lines, was.before);
   return has ? "cv.pdf" : "";
 }
 
@@ -167,7 +171,7 @@ export async function fillEach(scope: FillScope, ways: FormWays): Promise<FieldS
     // A file the form shows already is no answer to a question whose own act was refused.
     const filled =
       hasActed(one.answer) && one.asked !== "" && holds(one.label, one.asked.trim(), shows);
-    const { names: _names, ...told } = one;
+    const { before: _before, ...told } = one;
     scores.push({ ...told, shows, filled });
   }
   return scores;

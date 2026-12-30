@@ -6,7 +6,7 @@ import type { ActResult } from "@applycalm/browser-engine/act";
 import { elementLinesOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { takenOf, writtenFor } from "./any-answers.ts";
-import { attachAnyCv } from "./any-cv.ts";
+import { type Attached, attachAnyCv, dialogOver } from "./any-cv.ts";
 import { asksItself, holdsAny, isChoice } from "./any-holds.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
 import { NEXT_ABROAD } from "./any-words.ts";
@@ -105,9 +105,9 @@ async function typed(scope: FillScope, question: AnyQuestion): Promise<Done> {
   }
   if (text !== DATES[0]) return done;
   for (const asked of DATES.slice(1)) {
-    if (typeof done.answer === "string" || "refused" in done.answer) return done;
-    if ("acted" in done.answer && (await shownBy(scope.reader, question)).includes(done.asked))
-      return done;
+    // Only a date that was written can show another one. What stopped an act stops the next one too.
+    if (!hasActed(done.answer)) return done;
+    if ((await shownBy(scope.reader, question)).includes(done.asked)) return done;
     done = { asked, answer: await type(asked) };
   }
   return done;
@@ -234,7 +234,7 @@ async function fillStep(scope: AnyScope): Promise<Row[]> {
  * turn on the button a box waited for. Fields a dialog covers by then keep what they showed before,
  * and one that went from among the others holds nothing.
  */
-async function afterCv(scope: FillScope, rows: readonly Row[]): Promise<Row[]> {
+async function afterCv(scope: FillScope, rows: readonly Row[], before: string): Promise<Row[]> {
   const tree = await treeOf(scope.reader);
   const now = foundAgain(
     rows.map(({ place }) => place),
@@ -242,7 +242,8 @@ async function afterCv(scope: FillScope, rows: readonly Row[]): Promise<Row[]> {
   );
   // A dialog can ask for an email too, so one that is found by its key alone is no sign of the form.
   const refs = new Set(placesIn(tree).map(({ one }) => refOf(one)));
-  const covered = !rows.some(({ place }) => refs.has(refOf(place.one)));
+  const covered =
+    dialogOver(tree, before) !== undefined && !rows.some(({ place }) => refs.has(refOf(place.one)));
   if (covered && now.includes(undefined)) return [...rows];
   const again: Row[] = [];
   for (const [at, row] of rows.entries()) {
@@ -312,12 +313,10 @@ export async function fillAny(scope: AnyScope): Promise<AnyFill> {
     if (adds) scores.push(...(await addEach(scope)));
     const rows = await fillStep(scope);
     // The CV comes last: a page can answer it with a dialog over the rest of the form.
-    const cv: Awaited<ReturnType<typeof attachAnyCv>> = attached
-      ? undefined
-      : await attachAnyCv(scope);
+    const cv: Attached | undefined = attached ? undefined : await attachAnyCv(scope);
     attached ||= cv !== undefined;
-    const last = cv === undefined ? rows : await afterCv(scope, rows);
-    scores.push(...last.map(({ score }) => score), ...(cv === undefined ? [] : [await cv()]));
+    const last = cv === undefined ? rows : await afterCv(scope, rows, cv.before);
+    scores.push(...last.map(({ score }) => score), ...(cv === undefined ? [] : [await cv.score()]));
     const went = await goOn(scope);
     if (went === "went") continue;
     const persons = left.shift();

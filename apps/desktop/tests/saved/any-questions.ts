@@ -31,7 +31,12 @@ export interface AnyQuestion {
 
 const FIELDS = new Set(["textbox", "searchbox", "spinbutton", "combobox", "listbox", "slider"]);
 const SENDS = /\b(submit|apply|send|next|continue)\b|إرسال|[أا]رسل|ارسال|التالي|متابعة|تقديم/i;
-const ALL = /all (the )?(fields|questions)[^.]*(mandatory|required)|جميع الحقول (مطلوبة|إلزامية)/i;
+// A line that means the fields with a star or a mark alone, or not all of them, says less.
+const ALL =
+  /(?<!\bnot )\ball (the )?(fields|questions)((?!\bnot\b(?! marked( as)? optional)|asterisk|\bstar|\bmarked\b(?!( as)? \(?optional))[^.*✱])*(mandatory|required)|(?<!ليست? )جميع الحقول (مطلوبة|إلزامية)/i;
+// What a line requires of all the fields marks no single one.
+const OF_ALL =
+  /\ball (the )?(fields|questions)\b[^.]*\b(required|mandatory)\b|جميع الحقول[^.]*(مطلوب|إلزامي)/i;
 const OPTIONAL = /\boptional\b|اختياري/i;
 // A button that opens a list says no more in a read than that it is required or waits for a choice.
 const LIST_BUTTON = /\brequired$|\b(select|choose) (one|an option)$/i;
@@ -44,15 +49,18 @@ const DECLINES =
   /\b(not|don['’]?t)\s+(\w+\s+)?(agree|consent)\b|(^|\s)(لا|غير)\s+([أا]وافق|موافق)|동의하지/i;
 // A note that says what a star stands for marks no field.
 const STAR_NOTE =
-  /^\s*[*✱].*(\bfields?\b|felder|campos|champs|campi|поля)|\bfields\b[^.]*[*✱][^.]*\p{L}/iu;
+  /^\s*[*✱].*(\bfields?\b|felder|campos|champs|campi|поля)|\bfields\b[^.]*[*✱][^.]*\p{L}|\bfields\b[^.]*\b(star|asterisk)\b/iu;
 const REQUIRED = /^\s*[*✱]|[*✱]\s*$|\brequired\b|^\(?مطلوب\)?$|\((مطلوب|إلزامي)\)/i;
 
 const sends = (name: string) =>
   SENDS.test(name) || SENDS_ABROAD.test(name) || NEXT_ABROAD.test(name);
-const mayWait = (words: string) => OPTIONAL.test(words) || OPTIONAL_ABROAD.test(words);
+const mayWait = (words: string) =>
+  (OPTIONAL.test(words) || OPTIONAL_ABROAD.test(words)) &&
+  ![ALL, OF_ALL, ALL_ABROAD].some((each) => each.test(words));
 // In many languages the words for optional hold the one for required.
 const requires = (words: string) =>
   !mayWait(words) &&
+  !OF_ALL.test(words) &&
   !STAR_NOTE.test(words) &&
   !SOME_ABROAD.test(words) &&
   (REQUIRED.test(words) || (REQUIRED_ABROAD.test(words) && !STAR_NOTE_ABROAD.test(words)));
@@ -62,13 +70,41 @@ interface Read {
   readonly found: readonly ElementLine[];
 }
 
+/** The lines of a read from one up to another. */
+interface Block {
+  readonly from: number;
+  readonly to: number;
+}
+
+// The parts a read gives a sentence whose one word is bold.
+const PART_OF_LINE = /^\s*- '?(text|strong|emphasis)\b/;
+
+/** What each line of `tree` says, with a sentence that stands in more than one of them as one. */
+function sentencesOf(tree: string): readonly string[] {
+  const lines = tree.split("\n");
+  const said = [...lines];
+  for (const { index } of blocksOf(lines)) {
+    const parts = lines.slice(index + 1, endOf(lines, index));
+    if (parts.length < 2 || !parts.every((line) => PART_OF_LINE.test(line))) continue;
+    said.fill("", index + 1, index + 1 + parts.length);
+    said[index] = parts.flatMap((line) => wordsOf(line, undefined)).join(" ");
+  }
+  return said;
+}
+
 /** Whether a page says that it requires every field: one that names a star requires those alone. */
 const requiresAll = (tree: string) =>
-  ALL.test(tree) ||
-  tree.split("\n").some((line) => ALL_ABROAD.test(line) && !SOME_ABROAD.test(line));
+  sentencesOf(tree).some(
+    (line) => ALL.test(line) || (ALL_ABROAD.test(line) && !SOME_ABROAD.test(line)),
+  );
 
-/** `words` without the mark of a required field. */
-const unmarked = (words: string) => squashed(words.replace(/\(?(required|مطلوب)\)?\s*$/i, ""));
+/** `words` without the mark of a field that is required or may be left out. */
+const unmarked = (words: string) =>
+  squashed(
+    words
+      .replace(/\(?(required|optional|مطلوب|اختياري)\)?\s*$/i, "")
+      .replace(/[-–([（][^-–()[\]（）]+[)\]）]?\s*$/, (mark) => (mayWait(mark) ? "" : mark)),
+  );
 
 /** How many of `each` stand between two lines of the read. */
 const inside = (from: number, to: number, each: readonly ElementLine[]) =>
@@ -79,14 +115,14 @@ const inside = (from: number, to: number, each: readonly ElementLine[]) =>
  * and, when the page has a button that sends or goes on, with that one. A search box, a sign-up in
  * the footer and a cookie dialog stand outside it.
  */
-function formIn({ lines, found }: Read): { readonly from: number; readonly to: number } {
+function formIn({ lines, found }: Read): Block {
   const fields = found.filter(({ ref, seen }) => ref !== undefined && isField(seen));
   const senders = found.filter(({ seen }) => seen.role === "button" && sends(seen.name));
-  let form = { from: 0, to: lines.length };
+  let form: Block = { from: 0, to: lines.length };
   for (const { index: from } of blocksOf(lines)) {
     const to = endOf(lines, from);
     if (from < form.from || to > form.to) continue;
-    const most = inside(from, to, fields) * 2 > inside(form.from, form.to, fields);
+    const most = inside(from, to, fields) * 2 > fields.length;
     const ends = inside(form.from, form.to, senders) === 0 || inside(from, to, senders) > 0;
     if (most && ends) form = { from, to };
   }
@@ -139,8 +175,7 @@ function headUnder(over: Map<number, string>, heading: string, line: string): vo
   over.set(level, heading);
 }
 
-function gathered({ lines, found }: Read): Gathered[] {
-  const form = formIn({ lines, found });
+function gathered({ lines, found }: Read, form: Block): Gathered[] {
   const seenAt = new Map(found.map((one) => [one.index, one]));
   const all: Gathered[] = [];
   let [words, heading]: [string[], string] = [[], ""];
@@ -207,13 +242,19 @@ export function anyQuestionsIn(tree: string): AnyQuestion[] {
   const read = { lines, found: elementLinesOf(tree) };
   const seenAt = new Map(read.found.map((one) => [one.index, one]));
   // A box after the last field, left open while the button that sends is off, is what it waits for.
+  const form = formIn(read);
   const waits = read.found.some(
     ({ index, seen }) =>
-      seen.role === "button" && sends(seen.name) && (lines[index] ?? "").includes("[disabled]"),
+      index >= form.from &&
+      index < form.to &&
+      seen.role === "button" &&
+      sends(seen.name) &&
+      (lines[index] ?? "").includes("[disabled]"),
   );
-  const all = gathered(read);
+  const all = gathered(read, form);
   const lastField = all.findLastIndex(({ controls }) => controls[0].seen.role !== "checkbox");
   const labels = new Set(all.map((each) => unmarked(labelOf(each))));
+  const everyField = requiresAll(tree);
   const questions = all.map((each, at) => {
     const label = labelOf(each);
     const past = endOf(lines, each.controls[0].index);
@@ -227,14 +268,19 @@ export function anyQuestionsIn(tree: string): AnyQuestion[] {
     );
     const [{ seen }, ...more] = each.controls;
     const held = waits && at > lastField && seen.role === "checkbox" && more.length === 0;
-    const spare = [...marks, each.heading].some(mayWait);
+    // One field's own heading leaves the mark of the next field alone.
+    const own = says || marks.some(requires);
+    const named = unmarked(each.heading);
+    const others = named !== "" && labels.has(named) && unmarked(label) !== named;
+    const spare =
+      marks.some(mayWait) || (mayWait(each.heading) && !((own || everyField) && others));
     const last = all[at - 1]?.controls.at(-1)?.index;
     const from = last === undefined ? 0 : endOf(lines, last);
-    return { each, from, label, marked: says || under || marks.some(requires), held, spare };
+    return { each, from, label, marked: own || under, held, spare };
   });
   // A page that marks what may be left out, or says that nothing may, marks nothing else.
   const allMarked =
-    requiresAll(tree) || (questions.some(({ spare }) => spare) && !questions.some((q) => q.marked));
+    everyField || (questions.some(({ spare }) => spare) && !questions.some((q) => q.marked));
   return questions.map(({ each, from, label, marked, held, spare }) => {
     const [{ index }] = each.controls;
     const listed = read.found.filter((one) => one.index > index && one.index < endOf(lines, index));

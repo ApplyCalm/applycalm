@@ -6,7 +6,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { withElement } from "@applycalm/browser-engine/links";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor, pickFor, plain, textFor } from "./answers.ts";
-import { saysCvFailed } from "./cv-failed.ts";
+import { bareOf, saysCvFailed } from "./cv-failed.ts";
 
 export interface FieldScore {
   readonly label: string;
@@ -159,30 +159,33 @@ async function fillRequired(scope: FillScope, options: Options): Promise<FieldSc
 }
 
 /**
- * Each line of a read that shows cv.pdf, without its ref, its state and its depth, which change on
- * their own. One that says the file was not taken, there or beside it, does not show it.
+ * Each line of a read that shows cv.pdf, less its ref and depth. One that says the file was not
+ * taken, there or beside it, does not show it, unless the page said the same `before` it had one.
  */
-export const namesOfCv = (lines: readonly string[]): readonly string[] =>
+export const namesOfCv = (
+  lines: readonly string[],
+  before: readonly string[] = [],
+): readonly string[] =>
   lines
-    .filter((line, at) => line.includes("cv.pdf") && !saysCvFailed(lines, at))
-    .map((line) => line.replaceAll(/ \[[^\]"]*\]/g, "").trim());
+    .filter((line, at) => line.includes("cv.pdf") && !saysCvFailed(lines, at, before))
+    .map(bareOf);
 
-/** Whether `now` names cv.pdf once more than `before`, when a page can have named it in a hint. */
-export function namesCvAnew(now: readonly string[], before: readonly string[]): boolean {
-  const left = [...before];
-  return now.some((line) => {
+/** Whether the lines `now` name cv.pdf once more than those `before`, which can hold it as a hint. */
+export function namesAnew(now: readonly string[], before: readonly string[]): boolean {
+  const left = [...namesOfCv(before)];
+  return namesOfCv(now, before).some((line) => {
     const at = left.indexOf(line);
     if (at !== -1) left.splice(at, 1);
     return at === -1;
   });
 }
 
-const namesNow = async (reader: PageReader) => namesOfCv((await treeOf(reader)).split("\n"));
+const linesNow = async (reader: PageReader) => (await treeOf(reader)).split("\n");
 
 /** Whether the form names cv.pdf anew within five seconds: the page stores the file before it does. */
 export async function showsCv(reader: PageReader, before: readonly string[]): Promise<boolean> {
   const deadline = Date.now() + 5000;
-  while (Date.now() < deadline) if (namesCvAnew(await namesNow(reader), before)) return true;
+  while (Date.now() < deadline) if (namesAnew(await linesNow(reader), before)) return true;
   return false;
 }
 
@@ -205,9 +208,9 @@ async function attachCv(scope: FillScope, before: readonly string[]): Promise<Fi
 
 /** Attaches the CV, as the page can fill fields from it, and then fills what the form requires. */
 export async function fillGreenhouse(scope: FillScope, options: Options): Promise<FieldScore[]> {
-  const before = await namesNow(scope.reader);
+  const before = await linesNow(scope.reader);
   const cv = await attachCv(scope, before);
   const fields = await fillRequired(scope, options);
-  const stays = cv.filled && namesCvAnew(await namesNow(scope.reader), before);
+  const stays = cv.filled && namesAnew(await linesNow(scope.reader), before);
   return [{ ...cv, shows: stays ? "cv.pdf" : "", filled: stays }, ...fields];
 }

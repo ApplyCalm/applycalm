@@ -9,7 +9,8 @@ import { depthOf, fillEach, type Question, questionFrom, type Step } from "./que
 /** Whether `line` is a label that ends with the star of a required question. */
 const isMark = (line: string) => /^\s*- generic \[ref=\w+\]: .*\*"?$/.test(line);
 
-function questionsIn(tree: string): Question[] {
+/** Each required question of the form `tree` shows, in the page's order. */
+export function questionsIn(tree: string): Question[] {
   const lines = tree.split("\n");
   const found = elementLinesOf(tree);
   const all = lines.flatMap((line, mark) => {
@@ -20,7 +21,10 @@ function questionsIn(tree: string): Question[] {
     return [{ ...question, label: textOf(line), controls: question.controls.filter(isNamed) }];
   });
   // A school's own label stands inside the question about education, so the inner one is kept.
-  return all.filter(({ controls }, at) => controls[0]?.ref !== all[at + 1]?.controls[0]?.ref);
+  return all.filter(
+    ({ controls: [first] }, at) =>
+      first === undefined || first.ref !== all[at + 1]?.controls[0]?.ref,
+  );
 }
 
 const textOf = (line: string) =>

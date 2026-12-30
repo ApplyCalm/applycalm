@@ -27,7 +27,7 @@ function keepCopy(address: string, type: string, body: string): void {
 }
 
 /** What the scorer writes of `form` with `body` for its page. */
-async function scored(form: Scored, way: Way, body: string) {
+async function resultOf(form: Scored, way: Way, body: string) {
   keepCopy(form.address, "text/html; charset=utf-8", pageOf(body));
   const server = await startSavedServer({ folder: copies });
   try {
@@ -37,11 +37,15 @@ async function scored(form: Scored, way: Way, body: string) {
     const known = form.questions === undefined ? undefined : questions;
     return parseResult(
       readFileSync(await runHost(form, server, { way, questions: known, folder }), "utf8"),
-    ).scores.map(({ label, shows, filled }) => ({ label, shows, filled }));
+    ).scores;
   } finally {
     await server.close();
   }
 }
+
+/** What each question of `form` shows at the end, and whether that is a point. */
+const scored = async (form: Scored, way: Way, body: string) =>
+  (await resultOf(form, way, body)).map(({ label, shows, filled }) => ({ label, shows, filled }));
 
 const field = (id: string, label: string, more = "") =>
   `<div><label for="${id}">${label}</label><input id="${id}" required ${more}></div>`;
@@ -179,11 +183,17 @@ void test("a file counts for the one field that still holds it or names it", LIM
     "known",
     `${HINT}<ul>
       ${leverItem("Resume one", `<input aria-label="Resume one" ${CLEARS}>`)}
-      ${leverItem("Resume two", '<input aria-label="Resume two" type="file" accept=".pdf">')}
+      ${leverItem(
+        "Resume two",
+        `<input aria-label="Resume two" type="file" accept=".pdf"
+          onchange="this.nextElementSibling.hidden = false"><button type="button" hidden>Remove</button>
+        <p>If you are unable to upload your CV, email us</p>`,
+      )}
       ${leverItem(
         "Resume three",
         `<button type="button" onclick="this.nextElementSibling.click()">Attach resume</button>
-        <input type="file" hidden onchange="this.nextElementSibling.textContent = this.files[0].name"><p></p>`,
+        <input type="file" hidden onchange="this.nextElementSibling.textContent = this.files[0].name"><p></p>
+        <p>If you are unable to upload your CV, email us</p>`,
       )}</ul>`,
   );
   assert.deepEqual(
@@ -218,6 +228,84 @@ void test("a file name the page showed before is no sign of the CV", LIMIT, asyn
     { label: "Resume/CV", shows: "", filled: false },
     { label: "First name", shows: "Rana", filled: true },
   ]);
+});
+
+/** A file field's handler that says `words` under it, and leaves the file in it. */
+const says = (words: string) =>
+  `onchange="this.closest('div').querySelector('p').textContent = '${words}'"`;
+
+void test(
+  "a CV the page refuses earns no point while its field still holds it",
+  LIMIT,
+  async () => {
+    const any = await scored(
+      { name: "refused-cv", address: "https://careers.orchard.example/refused" },
+      "any",
+      `<form>${field("first", "First name")}<div role="group" aria-label="Resume/CV">
+      <input id="cv" aria-label="Attach" type="file" accept=".pdf" ${says("Upload failed for cv.pdf.")}>
+      <p></p></div></form>`,
+    );
+    assert.deepEqual(any, [
+      { label: "First name", shows: "Rana", filled: true },
+      { label: "Attach Resume/CV", shows: "", filled: false },
+    ]);
+    const input = `<input aria-label="Resume" type="file" accept=".pdf" ${says("فشل تحميل الملف cv.pdf")}>`;
+    const lever = await scored(
+      { name: "refused-lever", address: "https://jobs.lever.co/orchard/3/apply" },
+      "known",
+      `<ul>${leverItem("Resume", `${input}<p></p>`)}</ul>`,
+    );
+    assert.deepEqual(
+      lever.map(({ shows, filled }) => [shows, filled]),
+      [["", false]],
+    );
+  },
+);
+
+/** What the scorer writes of a form that `instead` takes the place of once it has the CV. */
+const gone = (name: string, instead: string) =>
+  scored(
+    { name, address: `https://careers.orchard.example/${name}` },
+    "any",
+    `<form>${field("first", "First name")}
+      <div><label for="cv">Resume/CV</label><input id="cv" type="file" accept=".pdf"></div></form>
+    <script>document.querySelector("#cv").addEventListener("change", () => {
+      document.querySelector("main").innerHTML = '${instead}';
+    });</script>`,
+  );
+
+void test("a form that an error took the place of keeps no point", LIMIT, async () => {
+  assert.deepEqual(await gone("replaced", "<h2>Upload failed. Start again.</h2>"), [
+    { label: "First name", shows: "", filled: false },
+    { label: "Resume/CV", shows: "", filled: false },
+  ]);
+  const dialog = '<div role="dialog" aria-label="Your CV">Read from your CV</div>';
+  assert.deepEqual(await gone("covered", dialog), [
+    { label: "First name", shows: "Rana", filled: true },
+    { label: "Resume/CV", shows: "cv.pdf", filled: true },
+  ]);
+});
+
+void test("the person's press goes to the button of its name that shows", LIMIT, async () => {
+  const fields = await scored(
+    { name: "press", address: "https://careers.orchard.example/press", opens: ["Next"] },
+    "any",
+    `<button style="width:0;height:0;padding:0;border:0;overflow:hidden">Next</button>
+    <form hidden>${field("first", "First name")}</form>
+    <button onclick="document.querySelector('form').hidden = false">Next</button>`,
+  );
+  assert.deepEqual(fields, [{ label: "First name", shows: "Rana", filled: true }]);
+});
+
+void test("a date the person must give is tried once, and keeps the reason", LIMIT, async () => {
+  const [date, ...more] = await resultOf(
+    { name: "frame", address: "https://careers.orchard.example/frame" },
+    "any",
+    `<button type="button">Help</button><iframe sandbox="allow-scripts" srcdoc='<label>Start date<input required></label>'></iframe>`,
+  );
+  assert.deepEqual(more, []);
+  assert.equal(date?.asked, "2026-06-01");
+  assert.deepEqual(date.answer, { handoff: "site_not_confirmed", pageConfirmed: true });
 });
 
 void test("a page that shows no question fails, and gives no empty score", LIMIT, async () => {

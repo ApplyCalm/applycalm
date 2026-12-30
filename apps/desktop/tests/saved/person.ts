@@ -35,8 +35,11 @@ export const personPressIn =
 async function pressFirst(reader: PageReader, name: string): Promise<void> {
   const pressed = await reader.inRead(async (tab) => {
     for (const frame of tab.frames()) {
-      const button = frame.getByRole("button", { name, exact: true }).first();
-      if (!(await button.isVisible())) continue;
+      const button = frame
+        .getByRole("button", { name, exact: true })
+        .filter({ visible: true })
+        .first();
+      if ((await button.count()) === 0) continue;
       await button.click();
       // A step can be a page of its own, which the agent reads once it stands.
       await frame.waitForLoadState("networkidle");

@@ -118,7 +118,7 @@ export const TOLD_ABROAD: readonly Told[] = [
   [anyOf("hausnummer, numer domu, буд. №, кв. №, מספר בית"), "12"],
   [
     anyOf(
-      "straße, strasse, dirección, domicilio, adresse, endereço, indirizzo, adres, địa chỉ, alamat, jalan, улица, вулиця, буд, адрес, проживания, 番地, 町, 주소, 地址, ที่อยู่, רחוב, כתובת, آدرس, نشانی",
+      "straße, strasse, dirección, domicilio, adresse, endereço, indirizzo, adres, địa chỉ, alamat, jalan, улица, вулиця, буд, адрес, проживания, 番地, 町(?!村), 주소, 地址, ที่อยู่, רחוב, כתובת, آدرس, نشانی",
     ),
     "12 Garden Row",
   ],
@@ -173,7 +173,7 @@ export const TOLD_ABROAD: readonly Told[] = [
   [anyOf("メイ, フリガナ, ふりがな, カナ"), "ラナ"],
   [
     anyOf(
-      "apellido, nom, nachname, familienname, sobrenome, cognome, soyad, nazwisko, achternaam, фамилия, прізвище, 姓, 성, นามสกุล, שם משפחה, نام خانوادگی",
+      "apellido, nom, nachname, familienname, sobrenome, cognome, soyad, nazwisko, achternaam, фамилия, прізвище, 姓, 성(?!명), นามสกุล, שם משפחה, نام خانوادگی",
     ),
     "Haddad",
   ],
