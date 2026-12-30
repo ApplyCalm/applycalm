@@ -37,6 +37,8 @@ export interface Cues extends SystemsCue {
   readonly OPENAI_API_KEY?: "synthetic";
   readonly MISTRAL_API_KEY?: "synthetic";
   readonly APPLYCALM_FAIL?: "start" | "moves";
+  /** The file of an organisation that set up this app. Without it the app has none. */
+  readonly APPLYCALM_POLICY_FILE?: string;
   readonly CODEX_HOME?: string;
   /** Where phones reach the app. Without it the app is on no network. */
   readonly APPLYCALM_PHONE_ADDRESSES?: "127.0.0.1" | "127.0.0.1 ::1";

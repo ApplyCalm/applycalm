@@ -22,7 +22,12 @@ export const readNone = (look: Pick<Look, "stage" | "againOf" | "pages">): boole
 
 /** The pages from before that wait for the person, where no card of a look says so. */
 export const waitingIn = (look: Pick<Look, "stage" | "againOf" | "pages">): number =>
-  lookedAgain(look) ? 0 : look.pages.filter((page) => page.jobs !== null && waitsIn(page)).length;
+  lookedAgain(look)
+    ? 0
+    : look.pages.filter(
+        // Nothing the person does here opens a site their organisation keeps the agent off.
+        (page) => page.jobs !== null && page.trouble !== "keptOff" && waitsIn(page),
+      ).length;
 
 /**
  * Whether the pages stand over the list. A single one the person opened by themselves is the list's

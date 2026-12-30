@@ -139,13 +139,17 @@ void test("a read and a move are kept with why they did not happen", async () =>
   const { application, run, kept, calls } = await setup();
   const base = browser({
     snapshot: async () => ({ refused: "page_changed" }),
-    navigate: async () => ({ refused: "not_public" }),
+    navigate: async ({ kind }) => ({
+      refused: kind === "job-link" ? "not_public" : "managed_site",
+    }),
   });
   const made = browserCalls(kept, { application, run, cwd: "" }, base);
   await made.snapshot();
+  await made.navigate({ kind: "confirmed-form" });
   await made.navigate({ kind: "job-link" });
   assert.deepEqual(await calls(), [
     ["readPage", "readAgain"],
+    ["openPage", "managedSite"],
     ["openPage", "notPublic"],
   ]);
 });

@@ -98,6 +98,12 @@ void test("the only page of a search stands there too once it waits for the pers
   assert.equal(waitingIn({ ...shows(own), againOf: 1 }), 0);
 });
 
+void test("a page an organisation keeps the agent off waits for nothing the person can do", () => {
+  const keptOff = page("1", { jobs: 2, trouble: "keptOff" });
+  assert.equal(waitingIn(shows(keptOff)), 0);
+  assert.equal(waitingIn(shows(keptOff, page("2", { jobs: 1, trouble: "noList" }))), 1);
+});
+
 void test("a search can be looked at again once a page of it was read", () => {
   assert.ok(!canLookAgain({ pages: [page("1")] }));
   assert.ok(canLookAgain({ pages: [page("1"), page("2", { jobs: 0 })] }));

@@ -17,6 +17,7 @@ import { Workspace } from "../workspace/Workspace.tsx";
 import { FIRST_RUN, type FrameData, FrameDataContext } from "../frame/frame-data.ts";
 import { AdvancedSettings } from "../settings/AdvancedSettings.tsx";
 import { Sites } from "../settings/BrowserSettings.tsx";
+import { Organization } from "../settings/ManagedPolicy.tsx";
 import { type DataActions, DataSettings } from "../settings/DataSettings.tsx";
 import { type OutsideActions, OutsideAgents } from "../settings/outside/OutsideAgents.tsx";
 import { type PhoneActions, Phones } from "../settings/phones/Phones.tsx";
@@ -45,7 +46,7 @@ import { findKept } from "./data/others.ts";
 import { OUTSIDE_JOB, outsideView } from "./data/outside-agents.ts";
 import { phonesView } from "./data/phones.ts";
 import { EMPTY_PROFILE, PROFILE } from "./data/profile.ts";
-import { LISTS, SITES } from "./data/sites.ts";
+import { LISTS, POLICY, SITES } from "./data/sites.ts";
 
 interface PreviewProps {
   readonly route: string;
@@ -238,6 +239,17 @@ const unsaved = (state: SettingsState): SettingsState => ({
   saveWith: () => Promise.resolve(false),
 });
 
+/** The sites of Settings' Browser. A first run's has none, and no organisation set it up. */
+function PreviewSites({ first }: { readonly first: boolean }) {
+  if (first) return <Sites view={{ sites: [], lists: [] }} {...SITE_CALLS} />;
+  return (
+    <>
+      <Organization policy={POLICY} onHelp={() => Promise.resolve(true)} />
+      <Sites view={{ sites: SITES, lists: LISTS }} {...SITE_CALLS} />
+    </>
+  );
+}
+
 /**
  * Settings on made-up data, over the page of a new application. A first run's has no provider
  * set up and no confirmed site.
@@ -247,8 +259,6 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
   const section = sectionInRoute(route);
   const phonesState = /^settings\/phones\/(.+)$/.exec(route)?.[1];
   const outsideState = /^settings\/outside\/(.+)$/.exec(route)?.[1];
-  const view = first ? { sites: [], lists: [] } : { sites: SITES, lists: LISTS };
-  const sites = <Sites view={view} {...SITE_CALLS} />;
   return (
     <>
       <CoveredContext value>
@@ -273,7 +283,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
               actions={usageAt(route, first)}
             />
           }
-          sites={sites}
+          sites={<PreviewSites first={first} />}
           phones={
             <Phones
               view={phonesView(phonesState, first)}

@@ -2,6 +2,7 @@
 // target, never an address it writes in that turn, so it cannot send profile data out inside a link.
 // The confirmed form's address was written by the first turn, which has no profile (Questions 60).
 
+import { keptOff } from "./managed.ts";
 import { onConfirmedSite } from "./site.ts";
 
 export type Target =
@@ -39,7 +40,9 @@ export type NavigateRefusal =
   /** While the agent fills, the person took the confirmed form's site back, so nothing can fill it. */
   | "form_taken_back"
   /** The confirmed form opens only while the agent fills it. */
-  | "not_filling";
+  | "not_filling"
+  /** An organisation keeps the agent off the site, whoever named or confirmed it (managed.ts). */
+  | "managed_site";
 
 export type NavigateDecision =
   | { readonly verdict: "allow"; readonly address: string }
@@ -97,6 +100,7 @@ export function decideNavigate(target: Target, page: PageLinks): NavigateDecisio
   if (found.verdict === "refuse") return found;
   const url = parsed(found.address);
   if (url === undefined || !isWeb(url)) return refuse("not_web");
+  if (keptOff(url.href)) return refuse("managed_site");
   const host = url.hostname.replace(/\.$/, "");
   const allow: NavigateDecision = { verdict: "allow", address: url.href };
   // The fill turn holds the profile, so it opens nothing off the sites the person confirmed but the

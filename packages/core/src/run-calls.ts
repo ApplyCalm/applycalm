@@ -51,6 +51,8 @@ export const CallCame = Schema.Literals([
   "readAgain",
   "noPage",
   "notPublic",
+  // An organisation keeps the agent off the site.
+  "managedSite",
   "addressRefused",
   "fileAddress",
   "pageStays",

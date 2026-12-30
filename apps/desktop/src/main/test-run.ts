@@ -12,6 +12,7 @@ import type {
 } from "electron";
 import { type PowerState, readPower } from "../shared/background.ts";
 import type { ShowIcon } from "./app-icon.ts";
+import { policyPath } from "./managed-policy.ts";
 import type { DrawBanner } from "./telling.ts";
 import type { Encryption } from "./tool-secrets.ts";
 
@@ -195,6 +196,8 @@ export interface TestRun {
    * a test can change them while the app runs.
    */
   readonly phoneAddresses: (() => readonly string[]) | undefined;
+  /** An organisation's settings file: this computer's own, or in a test build the one it names. */
+  readonly policyFile: string | undefined;
 }
 
 const wordsOf = (value: string | undefined): string[] =>
@@ -223,6 +226,7 @@ export function testRun(
       providerRoot: undefined,
       localSites: [],
       phoneAddresses: undefined,
+      policyFile: policyPath(process.platform),
     };
   }
   return {
@@ -232,6 +236,7 @@ export function testRun(
     providerRoot: folderOf(env["APPLYCALM_PROVIDER_ROOT"]),
     localSites: wordsOf(env["APPLYCALM_LOCAL_SITES"]),
     phoneAddresses: () => wordsOf(env["APPLYCALM_PHONE_ADDRESSES"]),
+    policyFile: folderOf(env["APPLYCALM_POLICY_FILE"]),
   };
 }
 

@@ -1,6 +1,7 @@
 // Which pages about the person ApplyCalm reads for their CV, and after which yes (ARCHITECTURE §7,
 // step 1). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { test } from "node:test";
 import { type OwnPage, readsOwn, whose } from "../../src/main/cv-own-page.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -128,4 +129,11 @@ void test("a yes to a page is none for the same address with no lock", async () 
   const plain = RANA.replace("https:", "http:");
   const { came, read } = await press({ page: { address: plain }, had: [RANA] });
   assert.deepEqual([came.kind, read], ["ask", 0]);
+});
+
+void test("a page on a site an organisation keeps the agent off is refused, also after a yes", async (t) => {
+  t.after(() => keepOffSites([]));
+  keepOffSites(["people.example.com"]);
+  const { came, read } = await press({ yes: { address: RANA, to: TO }, had: [RANA] });
+  assert.deepEqual([came, read], [{ kind: "refused", why: "keptOff" }, 0]);
 });

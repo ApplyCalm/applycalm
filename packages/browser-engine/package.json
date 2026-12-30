@@ -57,6 +57,7 @@
     "./tab-keys": "./src/tab-keys.ts",
     "./tab-owners": "./src/tab-owners.ts",
     "./guard/act": "./src/guard/act.ts",
+    "./guard/managed": "./src/guard/managed.ts",
     "./guard/navigate": "./src/guard/navigate.ts",
     "./guard/odd": "./src/guard/odd.ts",
     "./guard/public": "./src/guard/public.ts",

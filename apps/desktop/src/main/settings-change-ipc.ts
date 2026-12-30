@@ -9,6 +9,8 @@ import type { ServedBrowser } from "./browser.ts";
 import { keepingFollowers } from "./default-agent.ts";
 import { handle } from "./ipc.ts";
 import { followLanguage } from "./main-i18n.ts";
+import type { ManagedPolicy } from "./managed-policy.ts";
+import { servePolicy } from "./policy-ipc.ts";
 import { mergeSettings, type settingsKeeper } from "./settings-store.ts";
 import type { startSettings } from "./setup-due.ts";
 import { showMenu } from "./show-menu.ts";
@@ -34,13 +36,17 @@ export function serveSettings(
     browser,
     tell,
     workspace,
+    policy,
   }: {
     readonly text: i18n;
     readonly browser: ServedBrowser;
     readonly tell: Telling;
     readonly workspace: Workspace;
+    /** What an organisation set for this computer, which no change here touches. */
+    readonly policy: ManagedPolicy | undefined;
   },
 ): void {
+  servePolicy(window, policy);
   sendTraces(settings.current());
   handle(window, TEST_COLLECTOR, CollectorAddress, (address) => testCollector(address));
   handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({

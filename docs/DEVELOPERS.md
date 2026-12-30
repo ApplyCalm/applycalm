@@ -134,6 +134,7 @@ Each vendor sets its own rules for apps that drive its harness. ApplyCalm enable
 | [Design](./DESIGN.md)                             | How screens are designed, checked and approved before they are built           |
 | [Releasing](./RELEASING.md)                       | Certificates, secrets and the steps of a release                               |
 | [Your data](./PRIVACY.md)                         | What ApplyCalm keeps, what leaves the computer and how to delete it            |
+| [Managed policy](./MANAGED_POLICY.md)             | How an organisation sets up ApplyCalm for the people it serves                 |
 | [Contributing](../CONTRIBUTING.md)                | How to help with code and playbooks                                            |
 | [Checks](./CHECKS.md)                             | Every rule agents work under, and the command that enforces it                 |
 

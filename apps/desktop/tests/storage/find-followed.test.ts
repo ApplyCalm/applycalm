@@ -3,6 +3,7 @@
 // SQLite and the scripted harness. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { addApplication } from "@applycalm/core/applications";
 import { dismissJob, listEmployers } from "@applycalm/core/followed-employers";
 import {
@@ -308,4 +309,17 @@ void test("the jobs of a long press are read in parts, each with numbers of its 
   assert.deepEqual([...text.wordsOf([1, 2])], [[1, "c".repeat(40)]]);
   // One longer than a turn takes stands in a part of its own.
   assert.equal(inParts(jobs, 10).length, 3);
+});
+
+void test("no job on a site an organisation keeps the agent off goes to the AI or waits for it", async (t) => {
+  t.after(() => keepOffSites([]));
+  const { jobs, employers, shown, waits } = await following();
+  keepOffSites(["lever.co"]);
+  assert.deepEqual(
+    (await jobs.toCompare(employers.map(Number))).map(({ title }) => title),
+    ["Garden Planner"],
+  );
+  assert.equal(await waits(), 1);
+  // The person sees them on the employers' page all the same.
+  assert.equal((await shown()).length, 3);
 });

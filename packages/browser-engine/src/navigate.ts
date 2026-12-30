@@ -10,8 +10,10 @@ import {
   type NavigateRefusal,
   type Target,
 } from "./guard/navigate.ts";
+import { keptOff } from "./guard/managed.ts";
 import { lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { loadsIn, openingIn } from "./opening.ts";
+import { ownMove } from "./own-move.ts";
 import { openedNoPage, opensPage } from "./page-owners.ts";
 import { agentMoves } from "./presses.ts";
 import { resolverOf } from "./resolver.ts";
@@ -315,8 +317,16 @@ function sentOn(page: WebContents, address: string) {
   const start = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }) => {
     if (details.isMainFrame && !details.isSameDocument) started = true;
   };
-  const send = (redirect: boolean) => (details: Omit<Sent, "redirect">) => {
+  let managed = false;
+  const agents = ownMove(page);
+  type Moving = Omit<Sent, "redirect"> & { readonly preventDefault: () => void };
+  const send = (redirect: boolean) => (details: Moving) => {
     if (!started || !details.isMainFrame) return;
+    // Such a site is not even asked for its page, unless the person took the tab there.
+    if (agents.goesOn(redirect) && keptOff(details.url)) {
+      managed = true;
+      details.preventDefault();
+    }
     const { url, isMainFrame, defaultPrevented } = details;
     note(sent, { url, isMainFrame, defaultPrevented, redirect });
   };
@@ -335,7 +345,10 @@ function sentOn(page: WebContents, address: string) {
   return {
     // Asked once the load ended, when every listener has seen each move.
     addresses: () => ({ over, sent: started ? [own, ...sent] : sent, failed }),
+    /** Whether an address on the way was on a site an organisation keeps the agent off. */
+    managed: () => managed,
     stop: () => {
+      agents.stop();
       page.off("did-start-navigation", start);
       page.off("will-frame-navigate", sentByPage);
       page.off("will-redirect", sentByRedirect);
@@ -469,12 +482,17 @@ export function navigateWithin(limit: number, scope?: MoveScope) {
       // its next read judges any page that came after.
       const result: NavigateResult =
         "parsed" in ended ? { opened: { address: page.getURL(), title: page.getTitle() } } : ended;
-      return afterLoad(
+      const told = await afterLoad(
         result,
         sent.addresses(),
         { resolve, proxyOf: (url) => session.resolveProxy(url) },
         limit,
       );
+      // A page off the public web on the way still ends the turn.
+      if ("refused" in told && told.refused === "not_public") return told;
+      // The person may have opened one meanwhile, which the agent hears no title of.
+      const onManaged = "opened" in told && keptOff(told.opened.address);
+      return sent.managed() || onManaged ? { refused: "managed_site" } : told;
     });
 }
 

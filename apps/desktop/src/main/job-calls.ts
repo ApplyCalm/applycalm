@@ -43,6 +43,7 @@ const REFUSED: Record<Refusal, CallCame> = {
   read_timed_out: "noPage",
   host_not_found: "noPage",
   not_public: "notPublic",
+  managed_site: "managedSite",
   not_web: "addressRefused",
   not_a_home_address: "addressRefused",
   unnamed_host: "addressRefused",

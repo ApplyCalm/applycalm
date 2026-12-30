@@ -253,12 +253,14 @@ export type LookHere = typeof LookHereSchema.Type;
  * Why a page is not read, or for `noWords`, why the web is not searched. `otherPage`: it is not the
  * one whose next jobs the person asked for. `away`: they went to another while it opened or was read.
  * `cancelled`: they stopped that. `agentChanged`: the words would go to another AI than the page named.
- * `nothingNew`: no followed employer has a new job by now.
+ * `nothingNew`: no followed employer has a new job by now. `keptOff`: an organisation keeps the AI off
+ * the page's site (managed-policy.ts).
  */
 const Refused = Schema.Literals([
   "noPage",
   "otherPage",
   "private",
+  "keptOff",
   "signIn",
   "agentAtWork",
   "unreadable",

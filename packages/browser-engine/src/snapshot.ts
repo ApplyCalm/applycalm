@@ -23,6 +23,7 @@ import { withFileTypes } from "./file-types.ts";
 import { type Documents, documentsOf, framesGoing, letDocumentsGo } from "./frame-refs.ts";
 import { framesKnown } from "./frames-known.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
+import { keptOff } from "./guard/managed.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { readLabelled } from "./labelled.ts";
 import { hostOf, hostsRead, type HostsRead } from "./led-hosts.ts";
@@ -53,6 +54,7 @@ export type SnapshotResult =
    * `page_box`: the read ran out of time while a box the person has yet to answer holds the page.
    * `host_not_found`: Chromium still shows its error page because the host name did not resolve
    * when the tab tried to load it, even if a later lookup succeeds (Question 77).
+   * `managed_site`: an organisation keeps the agent off the page's site (guard/managed.ts).
    */
   | {
       readonly refused:
@@ -62,7 +64,8 @@ export type SnapshotResult =
         | "persons_tab"
         | "not_public"
         | "page_box"
-        | "host_not_found";
+        | "host_not_found"
+        | "managed_site";
     };
 
 export interface PageReader {
@@ -172,8 +175,9 @@ function followDocument(page: WebContents, state: ReaderState) {
 }
 
 /** Why the agent may not read the page at `address`, if it may not. */
-export function refusalAt(address: string): "no_page" | undefined {
-  return hostOf(address) === "" ? "no_page" : undefined;
+export function refusalAt(address: string): "no_page" | "managed_site" | undefined {
+  if (hostOf(address) === "") return "no_page";
+  return keptOff(address) ? "managed_site" : undefined;
 }
 
 // A frame that failed to load shows Chromium's error page at no host, so a frame whose host the

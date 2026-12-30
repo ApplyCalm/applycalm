@@ -116,6 +116,7 @@ export const PartReadSchema = Schema.Union([
     why: Schema.Literals([
       "noPage",
       "private",
+      "keptOff",
       "signIn",
       "agentAtWork",
       "unreadable",

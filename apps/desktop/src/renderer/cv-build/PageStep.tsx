@@ -54,6 +54,7 @@ function RefusedLine({ why, pressed }: RefusedLineProps) {
     notOpened: t("cvBuild.page.notOpened"),
     noPage: t("cvBuild.page.refused.noPage"),
     private: t("cvBuild.page.refused.private"),
+    keptOff: t("cvBuild.page.refused.keptOff"),
     signIn: t("cvBuild.page.refused.signIn"),
     agentAtWork: t("cvBuild.page.refused.agentAtWork"),
     unreadable: t("cvBuild.page.refused.unreadable"),

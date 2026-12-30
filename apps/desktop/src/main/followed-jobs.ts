@@ -1,6 +1,7 @@
 // The jobs of followed employers in the lists of Find jobs (ARCHITECTURE §6.4 and §6.6): which new
 // ones the list has not. A job is told by its employer's place on a system and its id, as its page has
 // more than one address.
+import { keptOff } from "@applycalm/browser-engine/guard/managed";
 import {
   type listEmployers,
   newPostings,
@@ -47,6 +48,10 @@ const readJobAt =
     facts: [],
   });
 
+/** Whether the AI may read of a job: a public list gives it words of a site it may have to stay off. */
+const mayRead = ({ system, board, job }: Pick<NewPosting, "system" | "board" | "job">): boolean =>
+  !keptOff(jobPage({ system, board }, job));
+
 export function followedJobs(workspace: Workspace, standIn?: string): FollowedJobs {
   const stands = standsAt(standIn);
   const placeOf = placeOn(standIn);
@@ -60,7 +65,7 @@ export function followedJobs(workspace: Workspace, standIn?: string): FollowedJo
     toCompare: async (employers) => {
       const had = await inList();
       return (await workspace(newPostings))
-        .filter((job) => employers.includes(job.employer) && !had.has(keyOf(job)))
+        .filter((job) => employers.includes(job.employer) && !had.has(keyOf(job)) && mayRead(job))
         .slice(0, JOBS_MAX)
         .map(readJobAt(stands));
     },
@@ -71,7 +76,9 @@ export function followedJobs(workspace: Workspace, standIn?: string): FollowedJo
     waiting: async (employers) => {
       const had = await inList();
       const waits = ({ system, board, jobs }: Listed[number]) =>
-        jobs.filter(({ job }) => !had.has(keyOf({ system, board, job }))).length;
+        jobs
+          .map(({ job }) => ({ system, board, job }))
+          .filter((one) => !had.has(keyOf(one)) && mayRead(one)).length;
       return new Map(employers.map((employer) => [employer.id, waits(employer)]));
     },
     standing: async () => {

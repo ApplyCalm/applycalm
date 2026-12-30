@@ -1,6 +1,7 @@
 // Reading the page the person has open for its jobs, on their press alone (ARCHITECTURE §6.6). The
 // app reads it, so no agent has a browser while it looks for jobs.
 import { asksPassword } from "@applycalm/browser-engine/asks-password";
+import { keptOff } from "@applycalm/browser-engine/guard/managed";
 import { linksOf } from "@applycalm/browser-engine/links";
 import { type ListedPage, listedPage } from "@applycalm/browser-engine/listed-page";
 import { isPrivatePage } from "@applycalm/browser-engine/private-page";
@@ -118,5 +119,6 @@ export async function readList(
 /** Why the page at `address` is not read, if it is not. */
 export function refusalOf(address: string): LookRefused | undefined {
   if (!URL.canParse(address) || !/^https?:$/.test(new URL(address).protocol)) return "noPage";
+  if (keptOff(address)) return "keptOff";
   return isPrivatePage(address) ? "private" : undefined;
 }

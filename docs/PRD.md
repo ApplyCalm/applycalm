@@ -161,7 +161,7 @@ ApplyCalm can take an ordinary site for a portal. The card's second button, **No
 
 ### 6.2 Job boards
 
-ApplyCalm keeps no list of sites the agent stays off. The owner removed the list, which held LinkedIn and Indeed, on 2026-12-08. A later managed policy builds its own list.
+ApplyCalm keeps no list of sites the agent stays off. The owner removed the list, which held LinkedIn and Indeed, on 2026-12-08. An organisation that sets up ApplyCalm for the people it serves can name such sites in a file on their computers ([MANAGED_POLICY](./MANAGED_POLICY.md)). The agent then opens, reads and fills nothing there, and the person still can. Everyone else has no list.
 
 - A link on LinkedIn or Indeed is as a link on any job board. The agent opens and reads the posting, then looks for the employer's own page. No code names a board: the agent says which kind of page it found.
 - The agent fills a board's own form only when it found no page of the employer and the user said yes to that board for this application (Journey C1, §6.4). The card they answer says that a board may limit the account of someone who uses automated tools.

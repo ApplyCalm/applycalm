@@ -3,6 +3,7 @@
 import { isAbsolute, join, relative, sep } from "node:path";
 import { holdsBankNumber } from "./bank-number.ts";
 import { alsoSends, onlyTakesFile } from "./files.ts";
+import { keptOff } from "./managed.ts";
 import { needsMeaning } from "./meaning.ts";
 import { nameOnId } from "./name-as-on.ts";
 import { holdsOdd, isPersonsField, lessTheId, oddOnAButton, oddOnAnAnswer } from "./odd.ts";
@@ -135,7 +136,9 @@ export type ActRefusal =
    * A key on an element other than a field, a list or a box the page builds in, or on one that does
    * not hold the focus, which would pass the key to another element.
    */
-  | "not_focusable";
+  | "not_focusable"
+  /** An organisation keeps the agent off the site of the page or of the frame (managed.ts). */
+  | "managed_site";
 
 export type ActDecision =
   | { readonly verdict: "allow" }
@@ -494,6 +497,7 @@ export function decideAct(
   element: Element | undefined,
   context: ActContext,
 ): ActDecision {
+  if (keptOff(context.page)) return refuse("managed_site");
   if (act.kind === "scroll") return ALLOW;
   if (element === undefined) return refuse("unknown_element");
   return decideOnElement(act, element, context);

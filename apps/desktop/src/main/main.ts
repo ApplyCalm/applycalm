@@ -61,20 +61,17 @@ import type { TailoredFiles } from "./cv-approve.ts";
 import { sendsAsIs } from "./cv-as-is.ts";
 import { type ServedFinds, serveFinds } from "./find-ipc.ts";
 import { printCv } from "./print-cv.ts";
-import { keepSignIns } from "./kept-sign-ins.ts";
-import { keepPrivate } from "./private-folder.ts";
-import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
 import { serveOutside } from "./outside-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { environmentRoots } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
+import { readAtStart } from "./read-at-start.ts";
 import { showMenu } from "./show-menu.ts";
 import { serveProviders } from "./helper-catalogs.ts";
 import { serveSettings } from "./settings-change-ipc.ts";
-import { settingsKeeper } from "./settings-store.ts";
-import { startSettings } from "./setup-due.ts";
+import type { settingsKeeper } from "./settings-store.ts";
 import { takeOnShow } from "./take-control.ts";
 import { type Telling, telling, type TellingOptions } from "./telling.ts";
 import { activityCheck, hideSystem, iconByFile, noticesByFile, testRun } from "./test-run.ts";
@@ -111,6 +108,7 @@ const {
   fail,
   providerRoot,
   localSites,
+  policyFile,
   phoneAddresses: addresses,
 } = testRun(process.env, APPLYCALM_TEST_BUILD);
 // A person's build allows no site of this computer; a test build, its own form servers alone.
@@ -146,6 +144,7 @@ const forTabs = { pressReader, turned: () => phones?.tabsChanged() };
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
+const languageRead = (language: Language) => void (startLanguage = language);
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -356,23 +355,9 @@ const phonesIn = (
     toFront: () => toFront(window),
   });
 
-/** The saved settings, once this system and this build may open the data folder. */
-async function readAtStart() {
-  const { platform } = process;
-  // Beside the workspace, the data folder holds the settings, the tab's sign-ins and the runs.
-  keepPrivate(app.getPath("userData"));
-  const file = join(app.getPath("userData"), "settings.json");
-  const loaded = await startSettings(file, app.getPreferredSystemLanguages());
-  // Read first, so the box of a start refused below is in the person's language.
-  startLanguage = loaded.settings.language;
-  needSandbox({ platform, switchedOff: app.commandLine.hasSwitch("no-sandbox") });
-  keepSignIns(app.getPath("userData"), { platform, encrypts: APPLYCALM_ENCRYPTS_COOKIES });
-  return { loaded, settings: settingsKeeper(file, loaded.settings) };
-}
-
 async function start(): Promise<void> {
   if (fail === "start") throw new Error("A made-up failure as the app starts");
-  const { loaded, settings } = await readAtStart();
+  const { loaded, policy, settings } = await readAtStart(policyFile, languageRead);
   nativeTheme.themeSource = settings.current().appearance;
   const text = await startMainI18n(settings.current().language);
   showMenu(text);
@@ -400,7 +385,7 @@ async function start(): Promise<void> {
   const { held, watches } = formWatches(told, () => runs);
   const asks = await askedByBrowser({ ...told, window, settings, text }, () => runs, caught);
   const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
-  serveSettings(window, loaded, settings, { text, browser, tell, workspace });
+  serveSettings(window, loaded, settings, { text, browser, tell, workspace, policy });
   serveProfile(window, last);
   const heard = await runSetup(playbooks, settings);
   const setup = { ...serveUsage(window, heard, last), ...browser, held, changed, look };

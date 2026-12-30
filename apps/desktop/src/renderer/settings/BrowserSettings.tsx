@@ -176,7 +176,7 @@ export function LiveSites() {
 
 interface BrowserSettingsProps {
   readonly state: SettingsState;
-  /** The confirmed sites: the person's own, or the preview's made-up ones. */
+  /** What an organisation set and the confirmed sites: the app's own, or the preview's made-up ones. */
   readonly sites: ReactNode;
 }
 
@@ -212,7 +212,7 @@ function OnOffRow({ title, description, on, off, onChange }: OnOffProps) {
 
 /**
  * Settings' Browser: the look of the pages in ApplyCalm's browser, its profiles, the bookmark for the person's
- * usual one, and the confirmed sites.
+ * usual one, what an organisation set, and the confirmed sites.
  */
 export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
   const { t } = useTranslation();

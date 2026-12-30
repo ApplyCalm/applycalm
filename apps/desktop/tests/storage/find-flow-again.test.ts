@@ -2,6 +2,7 @@
 // (ARCHITECTURE §6.6). Real SQLite and the scripted harness. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { keepOffSites } from "@applycalm/browser-engine/guard/managed";
 import { listLooks } from "@applycalm/core/job-looks";
 import { forgetSite } from "@applycalm/core/look-sites";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -259,4 +260,26 @@ void test("a press in the page while the agent reads its last jobs leaves the ot
   await flow.here(again);
   const found = await look(search);
   assert.deepEqual([found.goesOn, found.againAt, opened], ["taken", 1, [LIST]]);
+});
+
+void test("a look again opens no list on a site an organisation keeps the agent off, first or later", async (t) => {
+  t.after(() => keepOffSites([]));
+  for (const [off, opened, troubles] of [
+    [LIST, [ORCHARD], ["keptOff", null]],
+    [ORCHARD, [LIST], [null, "keptOff"]],
+  ] as const) {
+    keepOffSites([]);
+    const { flow, look, again, seen, search } = await searched(
+      { [LIST]: [1], [ORCHARD]: [1] },
+      { behind: lists({ [ORCHARD]: [1] }), turns: [NOTHING, NOTHING] },
+    );
+    keepOffSites([new URL(off).hostname]);
+    await flow.here(again);
+    const { pages } = await look(search);
+    assert.deepEqual(seen.opened, opened);
+    assert.deepEqual(
+      pages.map(({ trouble }) => trouble),
+      troubles,
+    );
+  }
 });

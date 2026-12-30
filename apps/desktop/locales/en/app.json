@@ -548,6 +548,16 @@
         "removeLocked": "Its locked value goes too. ApplyCalm can't show it to you first, so make sure you have it somewhere else."
       }
     },
+    "policy": {
+      "title": "From your organization",
+      "description": "Your organization set up ApplyCalm on this computer. You can’t change its settings.",
+      "help": "Get help",
+      "helpFailed": "The page did not open. Try again.",
+      "sites": "Sites the AI stays off",
+      "sitesDescription": "The AI reads and fills nothing on these sites. A name such as example.org also covers jobs.example.org. You can still open these sites and apply there yourself.",
+      "showAll": "Show all {{number}} sites",
+      "loadFailed": "ApplyCalm could not read what your organization set."
+    },
     "sites": {
       "title": "Confirmed sites",
       "none": "No sites confirmed yet.",
@@ -1595,6 +1605,7 @@
       "readAgain": "The page had to be read again first.",
       "noPage": "The page did not load.",
       "notPublic": "ApplyCalm could not tell that the page is on the public web.",
+      "managedSite": "Your organization keeps the agent off this site.",
       "addressRefused": "ApplyCalm does not open that address for the agent.",
       "fileAddress": "The address leads to a file to download.",
       "pageStays": "The page asked to stay open.",
@@ -1999,6 +2010,8 @@
       "comparing": "Comparing the jobs…",
       "noPage": "Open a page that lists jobs, then press Find jobs here.",
       "private": "This page’s address says it holds messages, people or account details, so ApplyCalm didn’t read it. Open a page that lists jobs, then press Find jobs here.",
+      "keptOff": "Your organization keeps the AI off this site, so ApplyCalm didn’t read the page. To prepare an application for a job here, add the job and paste the text of its posting.",
+      "keptOffSites": "See these sites",
       "signIn": "This page asks for a password, so ApplyCalm didn’t read it. Sign in, open the list of jobs, then press Find jobs here.",
       "agentAtWork": "The agent is filling a form on this page. Wait until it’s done, or stop it, then try again.",
       "unreadable": "This page could not be read. Wait until it has loaded, then try again.",
@@ -2358,6 +2371,7 @@
       "unreadable": "It could not be read. Open it to see why, then read it again.",
       "private": "Its address says it holds messages, people or account details now, so ApplyCalm didn’t read it.",
       "noList": "It shows no jobs now. Open it to see why.",
+      "keptOff": "Your organization keeps the AI off this site, so ApplyCalm didn’t read it. You can still open it yourself.",
       "needsYes": "ApplyCalm needs your yes for this site first. Press Read again."
     },
     "no": "Not for me: {{title}}",
@@ -3376,6 +3390,7 @@
       "refused": {
         "noPage": "The browser shows no page yet. Open your page, then press Read this page.",
         "private": "ApplyCalm doesn’t read messages, contacts, posts, searches or account pages. Open your own profile from the site’s menu.",
+        "keptOff": "Your organization keeps the AI off this site, so ApplyCalm didn’t read the page. Open a page on another site, or add your CV as a file.",
         "signIn": "This page asks for a password. Sign in there yourself, open your own profile, then press Read this page.",
         "agentAtWork": "The agent is working in this tab. Open your page in another tab, or wait until it is done.",
         "unreadable": "ApplyCalm could not read this page. It may still be loading, or it changed. Try again.",
@@ -3757,6 +3772,7 @@
     "openData": "Open Your data",
     "dismiss": "Dismiss",
     "startTitle": "ApplyCalm could not start",
+    "startPolicy": "Your organization set up ApplyCalm with a settings file, and ApplyCalm can’t use that file, so it stopped. The file may be damaged, or need a newer version of ApplyCalm. Ask the people who set up ApplyCalm for you. Your data has not changed. The file:",
     "startNoFolder": "ApplyCalm keeps your data in a folder on this computer. It could not make this folder, so it stopped:",
     "startNotPrivate": "ApplyCalm keeps your data in a folder that only you can open. It could not make this folder yours alone, so it stopped:",
     "startUnsigned": "You used a signed version of ApplyCalm on this Mac before. This version is not signed, and opening it would delete your sign-ins in the built-in browser, so it stopped. Your data is unchanged. Get the signed version from ApplyCalm’s Releases page on GitHub.",
