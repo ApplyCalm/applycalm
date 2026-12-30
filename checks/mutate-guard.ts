@@ -1,6 +1,7 @@
 // ENGINEERING §3.2: makes one small change at a time to the guard's code and runs the guard's tests
 // on it. A change no test catches is printed, for a person to weigh: it needs a test, or it changes
-// nothing the guard answers. Run by hand: bun checks/mutate-guard.ts [file name, such as act.ts]
+// nothing the guard answers. Run by hand: bun checks/mutate-guard.ts [file names, such as act.ts
+// or languages/shape.ts]
 import {
   cpSync,
   mkdtempSync,
@@ -12,9 +13,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { GUARD } from "./guard-coverage.ts";
-import { blankComments } from "./lexer.ts";
+import { blankComments, blankStrings } from "./lexer.ts";
 import { lineOf } from "./lib.ts";
+import type { TaskResult } from "./run-parallel.ts";
 
 const WORKERS = 4;
 /** The tests take about 3 s. A change that makes a loop endless is caught by this limit. */
@@ -43,14 +46,30 @@ export interface Mutant {
   readonly to: string;
 }
 
-const blank = (text: string): string => text.replaceAll(/[^\n]/g, " ");
+/** Just after the type that starts at `at`: its semicolon, or the brace that ends an interface. */
+function typeEnd(code: string, at: number, isInterface: boolean): number {
+  let depth = 0;
+  for (let i = at; i < code.length; i += 1) {
+    const char = code.charAt(i);
+    if (/[([{<]/.test(char)) depth += 1;
+    if (/[)\]}]/.test(char) || (char === ">" && code[i - 1] !== "=")) depth -= 1;
+    if (depth === 0 && (char === ";" || (isInterface && char === "}"))) return i + 1;
+  }
+  return code.length;
+}
 
-/** The code alone: comments, strings, patterns and types' lines are blank, and offsets hold. */
+/** The code alone: comments, strings, patterns and types are blank, and offsets hold. */
 function codeOnly(text: string): string {
-  return blankComments(text)
-    .replaceAll(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, blank)
-    .replaceAll(/(?<=[(,=:[&|?!]\s*)\/(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/g, blank)
-    .replaceAll(/^(?:export )?(?:type|interface) [\s\S]*?(?:;\n|^\}\n)/gm, blank);
+  const code = blankStrings(blankComments(text));
+  let out = "";
+  let from = 0;
+  for (const { 1: kind, index } of code.matchAll(/^(?:export )?(type|interface) (?=[^\s{*])/gm)) {
+    if (index < from) continue;
+    const end = typeEnd(code, index, kind === "interface");
+    out += code.slice(from, index) + code.slice(index, end).replaceAll(/[^\n]/g, " ");
+    from = end;
+  }
+  return out + code.slice(from);
 }
 
 /** Every single small change to `text`, in the order of the file. */
@@ -70,25 +89,59 @@ export const mutate = (text: string, { offset, from, to }: Mutant): string =>
 
 export const TESTS = "packages/browser-engine/tests/guard";
 
-/** Whether `tests` of the guard pass in the copy at `root`. */
-async function passes(root: string, tests: readonly string[]): Promise<boolean> {
+/** What became of a change: no test failed, one did, or the run itself broke and proves nothing. */
+type Outcome = "missed" | "caught" | "broken";
+
+/** What Bun ends with when `--bail` stops it at a failed test, or at an error outside the tests. */
+const BAILED = /^Bailed out after \d+ failures?$/m;
+
+interface Run extends Pick<TaskResult, "code" | "output"> {
+  /** Whether it was stopped at its limit. */
+  readonly late: boolean;
+}
+
+/** Judges how a run of the tests ended. Only a run stopped at its limit is an endless loop. */
+export function outcomeOf(run: Run): Outcome {
+  if (run.code === 0) return "missed";
+  const stopped = BAILED.test(stripVTControlCharacters(run.output));
+  return run.late || stopped ? "caught" : "broken";
+}
+
+/** Runs `tests` of the guard in the copy at `root`, for no longer than `limit` milliseconds. */
+export async function runTests(
+  root: string,
+  tests: readonly string[],
+  limit = LIMIT_MS,
+): Promise<Outcome> {
   const child = Bun.spawn(["bun", "test", "--bail", ...tests], {
     cwd: root,
     stdout: "ignore",
-    stderr: "ignore",
-    timeout: LIMIT_MS,
-    killSignal: "SIGKILL",
+    stderr: "pipe",
   });
-  return (await child.exited) === 0;
+  let late = false;
+  const timer = setTimeout(() => {
+    // One that has just ended by itself was not stopped here.
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    late = true;
+    child.kill("SIGKILL");
+  }, limit);
+  const ended = child.exited.finally(() => clearTimeout(timer));
+  const [output, code] = await Promise.all([new Response(child.stderr).text(), ended]);
+  return outcomeOf({ code, output, late });
 }
 
 export function copyGuard(): string {
   const root = mkdtempSync(join(tmpdir(), "applycalm-mutants-"));
-  for (const folder of [dirname(GUARD), dirname(TESTS)])
-    cpSync(folder, join(root, folder), { recursive: true });
-  const packages = "packages/browser-engine/node_modules";
-  symlinkSync(resolve(packages), join(root, packages));
-  return root;
+  try {
+    for (const folder of [dirname(GUARD), dirname(TESTS)])
+      cpSync(folder, join(root, folder), { recursive: true });
+    const packages = "packages/browser-engine/node_modules";
+    symlinkSync(resolve(packages), join(root, packages));
+    return root;
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 interface Job {
@@ -105,10 +158,11 @@ function ownTests(file: string): string[] {
     .map((name) => join(TESTS, name));
 }
 
-/** Whether every test passes on what `root` holds, a change of `file`: its own tests run first. */
-async function survives(root: string, file: string): Promise<boolean> {
+/** What the tests say of what `root` holds, a change of `file`: its own tests run first. */
+async function judged(root: string, file: string): Promise<Outcome> {
   const own = ownTests(file);
-  return (own.length === 0 || (await passes(root, own))) && passes(root, [TESTS]);
+  const first = own.length === 0 ? "missed" : await runTests(root, own);
+  return first === "missed" ? runTests(root, [TESTS]) : first;
 }
 
 const said = ({ file, text, mutant }: Job): string => {
@@ -117,38 +171,66 @@ const said = ({ file, text, mutant }: Job): string => {
   return `${file}:${at} ${mutant.from} became ${mutant.to || "nothing"}: ${line}`;
 };
 
-/** Takes jobs from `queue` until it is empty, in a copy of its own, and answers the survivors. */
-async function work(queue: Job[]): Promise<Job[]> {
+/** Takes jobs from `queue` until it is empty, in a copy of its own, and answers those not caught. */
+async function work(queue: Job[]): Promise<{ readonly job: Job; readonly outcome: Outcome }[]> {
   const root = copyGuard();
-  const survivors: Job[] = [];
+  const left: { job: Job; outcome: Outcome }[] = [];
   try {
-    if (!(await passes(root, [TESTS])))
+    if ((await runTests(root, [TESTS])) !== "missed")
       throw new Error("The guard's tests fail with nothing changed");
     for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
       const path = join(root, job.file);
       writeFileSync(path, mutate(job.text, job.mutant));
-      if (await survives(root, job.file)) survivors.push(job);
+      const outcome = await judged(root, job.file);
+      if (outcome !== "caught") left.push({ job, outcome });
       writeFileSync(path, job.text);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-  return survivors;
+  return left;
 }
+
+/** What all the workers left. When one fails, the others stop too and remove their copies first. */
+async function worked(queue: Job[]) {
+  const workers = Array.from({ length: WORKERS }, async () => {
+    try {
+      return await work(queue);
+    } catch (error) {
+      queue.length = 0;
+      throw error;
+    }
+  });
+  await Promise.allSettled(workers);
+  return (await Promise.all(workers)).flat();
+}
+
+/** Every small change to the guard's files that `asked` names, or to all of them. */
+export const jobsOf = (asked: readonly string[]): Job[] =>
+  readdirSync(GUARD, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((file) => asked.length === 0 || asked.some((name) => file === join(GUARD, name)))
+    .flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      return mutantsOf(text).map((mutant): Job => ({ file, text, mutant }));
+    });
 
 async function main(): Promise<void> {
   const asked = process.argv.slice(2);
-  const queue = readdirSync(GUARD)
-    .filter((name) => asked.length === 0 || asked.includes(name))
-    .flatMap((name) => {
-      const text = readFileSync(join(GUARD, name), "utf8");
-      return mutantsOf(text).map((mutant): Job => ({ file: join(GUARD, name), text, mutant }));
-    });
+  const queue = jobsOf(asked);
   const total = queue.length;
   if (total === 0) throw new Error(`No code to change in ${asked.join(", ")}`);
-  const survivors = (await Promise.all(Array.from({ length: WORKERS }, () => work(queue)))).flat();
-  for (const line of survivors.map(said).toSorted()) console.log(line);
-  console.log(`The guard's tests caught ${total - survivors.length} of ${total} changes.`);
+  const left = await worked(queue);
+  const linesOf = (which: Outcome) =>
+    left.flatMap(({ job, outcome }) => (outcome === which ? [said(job)] : [])).toSorted();
+  for (const line of linesOf("missed")) console.log(line);
+  console.log(`The guard's tests caught ${total - left.length} of ${total} changes.`);
+  const broken = linesOf("broken");
+  if (broken.length === 0) return;
+  console.error(`The tests did not run to their end on ${broken.length} changes:`);
+  for (const line of broken) console.error(line);
+  process.exitCode = 1;
 }
 
 if (import.meta.main) await main();
