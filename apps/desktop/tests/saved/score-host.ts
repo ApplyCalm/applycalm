@@ -58,10 +58,9 @@ async function fillKnown(scope: FillScope): Promise<readonly FieldScore[]> {
   if (new URL(address).host === "jobs.ashbyhq.com")
     return (await import("./fill-ashby.ts")).fillAshby(scope);
   if (questions === undefined) return (await import("./fill-lever.ts")).fillLever(scope);
-  const { attachCv, fillRequired } = await import("./fill.ts");
+  const { fillGreenhouse } = await import("./fill.ts");
   const { optionsOf, parseQuestions } = await import("./answers.ts");
-  const options = optionsOf(parseQuestions(readFileSync(questions, "utf8")));
-  return [await attachCv(scope), ...(await fillRequired(scope, options))];
+  return fillGreenhouse(scope, optionsOf(parseQuestions(readFileSync(questions, "utf8"))));
 }
 
 /** Lets the tab read each frame's page, as every host leads to the saved server of this computer. */

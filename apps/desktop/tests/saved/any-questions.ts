@@ -3,7 +3,7 @@
 // before it, and a page says which it requires by a mark, by a word or for all of them at once.
 import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
 import { asksNothing } from "@applycalm/browser-engine/said-before";
-import { partsOf, textOf } from "@applycalm/browser-engine/read-line";
+import { endOf, isChoice, isMarked, type Shown, shownOf, wordsOf } from "./any-holds.ts";
 import {
   ALL_ABROAD,
   NEXT_ABROAD,
@@ -13,9 +13,8 @@ import {
   SENDS_ABROAD,
   SOME_ABROAD,
 } from "./any-words.ts";
-import { depthOf } from "./questions.ts";
 
-type Control = ElementLine & { readonly ref: string };
+export type Control = ElementLine & { readonly ref: string };
 
 export interface AnyQuestion {
   readonly label: string;
@@ -26,12 +25,11 @@ export interface AnyQuestion {
   readonly controls: readonly [Control, ...Control[]];
   /** What a list of the question offers in the read, less the option it stands on. */
   readonly options: readonly string[];
-  /** The words the read shows from the end of the question before to the end of this one. */
-  readonly shows: string;
+  /** What the read shows of its answer. */
+  readonly shown: Shown;
 }
 
 const FIELDS = new Set(["textbox", "searchbox", "spinbutton", "combobox", "listbox", "slider"]);
-const CHOICES = new Set(["radio", "checkbox", "switch"]);
 const SENDS = /\b(submit|apply|send|next|continue)\b|إرسال|[أا]رسل|ارسال|التالي|متابعة|تقديم/i;
 const ALL = /all (the )?(fields|questions)[^.]*(mandatory|required)|جميع الحقول (مطلوبة|إلزامية)/i;
 const OPTIONAL = /\boptional\b|اختياري/i;
@@ -72,13 +70,6 @@ const requiresAll = (tree: string) =>
 /** `words` without the mark of a required field. */
 const unmarked = (words: string) => squashed(words.replace(/\(?(required|مطلوب)\)?\s*$/i, ""));
 
-/** The place after the last line under the line at `at`. */
-function endOf(lines: readonly string[], at: number): number {
-  const depth = depthOf(lines[at] ?? "");
-  const next = lines.findIndex((line, place) => place > at && depthOf(line) <= depth);
-  return next === -1 ? lines.length : next;
-}
-
 /** How many of `each` stand between two lines of the read. */
 const inside = (from: number, to: number, each: readonly ElementLine[]) =>
   each.filter(({ index }) => index >= from && index < to).length;
@@ -107,15 +98,7 @@ const blocksOf = (lines: readonly string[]) =>
 
 const isField = ({ role, inList, name }: ElementLine["seen"]) =>
   inList !== true &&
-  (FIELDS.has(role) || CHOICES.has(role) || (role === "button" && LIST_BUTTON.test(name)));
-
-/** What a line shows itself: its name and its text, less those with no letter, number or mark. */
-function wordsOf(line: string, seen: ElementLine["seen"] | undefined): readonly string[] {
-  const parts = partsOf(line);
-  if (parts === undefined || parts.key.startsWith("/")) return [];
-  const text = parts.tail.startsWith(": ") ? textOf(parts.tail.slice(2)) : "";
-  return [...new Set([seen?.name ?? "", text])].filter((one) => /[\p{L}\p{N}*✱]/u.test(one));
-}
+  (FIELDS.has(role) || isChoice({ role }) || (role === "button" && LIST_BUTTON.test(name)));
 
 const squashed = (words: string) => words.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
 
@@ -137,7 +120,7 @@ interface Gathered {
 /** Whether `next` is one more choice of the question before it, which no new words part them. */
 function goesWith(last: Gathered | undefined, next: Control, words: readonly string[]): boolean {
   const [first] = last?.controls ?? [];
-  if (last === undefined || first === undefined || !CHOICES.has(next.seen.role)) return false;
+  if (last === undefined || first === undefined || !isChoice(next.seen)) return false;
   const together =
     first.seen.role === next.seen.role && first.seen.groups?.at(-1) === next.seen.groups?.at(-1);
   const name = last.controls.at(-1)?.seen.name ?? "";
@@ -192,7 +175,7 @@ const saysWhat = (words: string) => !asksNothing(words) && !NAMELESS.test(words)
 /** The words that ask `gathered`: its field's own, or the ones before it. */
 function labelOf({ controls, before, heading }: Gathered): string {
   const [{ seen }] = controls;
-  const choices = CHOICES.has(seen.role) ? controls : [];
+  const choices = isChoice(seen) ? controls : [];
   const said = before.filter((one) => /\p{L}/u.test(one) && !namesChoice(one, choices));
   // A button that opens a list holds its answer in its name, so the words before it stay.
   if (seen.role === "button") return said.at(-1) ?? seen.name;
@@ -222,6 +205,7 @@ function markedBy(
 export function anyQuestionsIn(tree: string): AnyQuestion[] {
   const lines = tree.split("\n");
   const read = { lines, found: elementLinesOf(tree) };
+  const seenAt = new Map(read.found.map((one) => [one.index, one]));
   // A box after the last field, left open while the button that sends is off, is what it waits for.
   const waits = read.found.some(
     ({ index, seen }) =>
@@ -244,12 +228,14 @@ export function anyQuestionsIn(tree: string): AnyQuestion[] {
     const [{ seen }, ...more] = each.controls;
     const held = waits && at > lastField && seen.role === "checkbox" && more.length === 0;
     const spare = [...marks, each.heading].some(mayWait);
-    return { each, label, marked: says || under || marks.some(requires), held, spare };
+    const last = all[at - 1]?.controls.at(-1)?.index;
+    const from = last === undefined ? 0 : endOf(lines, last);
+    return { each, from, label, marked: says || under || marks.some(requires), held, spare };
   });
   // A page that marks what may be left out, or says that nothing may, marks nothing else.
   const allMarked =
     requiresAll(tree) || (questions.some(({ spare }) => spare) && !questions.some((q) => q.marked));
-  return questions.map(({ each, label, marked, held, spare }) => {
+  return questions.map(({ each, from, label, marked, held, spare }) => {
     const [{ index }] = each.controls;
     const listed = read.found.filter((one) => one.index > index && one.index < endOf(lines, index));
     return {
@@ -258,11 +244,11 @@ export function anyQuestionsIn(tree: string): AnyQuestion[] {
       held,
       controls: each.controls,
       options: listed.flatMap((one) =>
-        one.seen.role === "option" && !(lines[one.index] ?? "").includes("[selected]")
+        one.seen.role === "option" && !isMarked(lines[one.index] ?? "", "[selected]")
           ? [one.seen.name]
           : [],
       ),
-      shows: [...each.before, ...lines.slice(index, each.to)].join("\n"),
+      shown: shownOf({ lines, seenAt }, { ...each, label }, { from, to: each.to }),
     };
   });
 }

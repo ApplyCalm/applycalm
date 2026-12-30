@@ -2,7 +2,17 @@
 // of the page take a file for it.
 import type { ActResult } from "@applycalm/browser-engine/act";
 import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
-import { actOf, type FieldScore, type FillScope, showsCv, treeOf } from "./fill.ts";
+import {
+  actOf,
+  type FieldScore,
+  type FillScope,
+  hasActed,
+  namesCvAnew,
+  namesOfCv,
+  showsCv,
+  treeOf,
+} from "./fill.ts";
+import { anyQuestionsIn } from "./any-questions.ts";
 import { CV_ABROAD, LETTER, TAKES_ABROAD } from "./any-words.ts";
 import { type Question, shownBy } from "./questions.ts";
 
@@ -90,24 +100,72 @@ function namedForCv(tree: string): readonly CvControl[] {
   });
 }
 
-/** Whether the field itself holds the CV: a browser's own file button names it in no read. */
-async function holdsCv({ reader }: FillScope, { label }: CvControl): Promise<boolean> {
-  const again = cvControlsIn(await treeOf(reader)).find((one) => one.label === label);
-  return again !== undefined && (await shownBy(reader, { controls: [again] })).includes("cv.pdf");
+/** A control that was given the CV, and its place among those of its label. */
+interface Given {
+  readonly control: CvControl;
+  readonly nth: number;
 }
 
-/** Attaches cv.pdf by the first control that takes it, or gives nothing when none asks. */
-export async function attachAnyCv(scope: FillScope): Promise<FieldScore | undefined> {
+/** The control in a later read. A page can draw it anew, which is then the one at its place. */
+function foundIn(tree: string, { control, nth }: Given): CvControl | undefined {
+  const now = cvControlsIn(tree);
+  return (
+    now.find(({ ref }) => ref === control.ref) ??
+    now.filter((one) => one.label === control.label)[nth]
+  );
+}
+
+/** The page before the upload. */
+interface Before {
+  readonly tree: string;
+  readonly given: Given;
+}
+
+/**
+ * Whether the read `now` still says that the form has the CV: it names the file, or a dialog took the
+ * control and every other field out of the read. Nothing means that only the field can tell.
+ */
+export function readKeepsCv(now: string, { tree, given }: Before): boolean | undefined {
+  if (namesCvAnew(namesOfCv(now.split("\n")), namesOfCv(tree.split("\n")))) return true;
+  if (foundIn(now, given) !== undefined) return undefined;
+  const fields = anyQuestionsIn(tree).map(({ controls: [{ ref }] }) => ref);
+  const left = new Set(elementLinesOf(now).map(({ ref }) => ref));
+  return fields.length > 0 && !fields.some((ref) => left.has(ref));
+}
+
+/** Whether the field itself holds the CV: a browser's own file button names it in no read. */
+const holdsCv = async ({ reader }: FillScope, control: CvControl | undefined) =>
+  control !== undefined && (await shownBy(reader, { controls: [control] })).includes("cv.pdf");
+
+/**
+ * Attaches cv.pdf by the first control that takes it, or gives nothing when none asks. What it gives
+ * reads the page once more: a page can check the file and then let it go.
+ */
+export async function attachAnyCv(
+  scope: FillScope,
+): Promise<(() => Promise<FieldScore>) | undefined> {
   let last: { readonly control: CvControl; readonly answer: ActResult } | undefined;
-  for (const control of cvControlsIn(await treeOf(scope.reader))) {
+  const tree = await treeOf(scope.reader);
+  const controls = cvControlsIn(tree);
+  for (const control of controls) {
     const answer = await actOf(scope, { kind: "upload", ref: control.ref, path: "cv.pdf" });
     last = { control, answer };
-    if ("acted" in answer) break;
+    if (hasActed(answer)) break;
   }
   if (last === undefined) return undefined;
   const { control, answer } = last;
-  const filled =
-    "acted" in answer && ((await showsCv(scope.reader)) || (await holdsCv(scope, control)));
-  const { label, seen } = control;
-  return { label, role: seen.role, asked: "cv.pdf", shows: filled ? "cv.pdf" : "", filled, answer };
+  const nth = controls.filter((one) => one.label === control.label).indexOf(control);
+  const given = { control, nth };
+  const held = async (now: string) => holdsCv(scope, foundIn(now, given));
+  const took =
+    hasActed(answer) &&
+    ((await showsCv(scope.reader, namesOfCv(tree.split("\n")))) ||
+      (await held(await treeOf(scope.reader))));
+  return async () => {
+    const now = await treeOf(scope.reader);
+    const filled = took && (readKeepsCv(now, { tree, given }) ?? (await held(now)));
+    const shows = filled ? "cv.pdf" : "";
+    const { label, seen } = control;
+    return { label, role: seen.role, asked: "cv.pdf", shows, filled, answer };
+  };
 }

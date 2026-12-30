@@ -98,10 +98,18 @@ void test("a page saved once is served with its site gone, and no POST ever reac
   const served = await startSavedServer({ folder });
   assert.deepEqual(await ask(served, "forms.example", "/jobs/1?a=b"), first);
   assert.equal((await ask(served, "forms.example", "/jobs/2")).status, 404);
+  const before = Date.now();
   await ask(served, "forms.example", "/jobs/1", { method: "POST" });
-  assert.deepEqual(served.sent, [
-    { method: "POST", address: "https://forms.example/jobs/1", body: "first_name=Rana" },
-  ]);
+  const [sent, ...more] = served.sent;
+  assert.ok(sent !== undefined);
+  const { at, ...what } = sent;
+  assert.deepEqual(what, {
+    method: "POST",
+    address: "https://forms.example/jobs/1",
+    body: "first_name=Rana",
+  });
+  assert.deepEqual(more, []);
+  assert.ok(at >= before && at <= Date.now());
   assert.deepEqual(served.missed, ["https://forms.example/jobs/2"]);
   await served.close();
 });

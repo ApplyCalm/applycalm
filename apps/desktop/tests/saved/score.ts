@@ -3,11 +3,8 @@
 //   bun apps/desktop/tests/saved/score.ts [--save] <group or name ...>
 // The groups are own, others, shapes, oracle, sap, world, greenhouse, lever and ashby.
 // With --save it makes the copies that are missing, in apps/desktop/dist/saved-forms.
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Schema } from "effect";
 import {
   ASHBY_FORMS,
   GREENHOUSE_FORMS,
@@ -17,9 +14,10 @@ import {
   type SavedForm,
 } from "./forms.ts";
 import { OTHER_FORMS, OWN_FORMS, type OwnForm } from "./own-forms.ts";
-import type { Person } from "./person.ts";
+import { parseResult, runHost, type Scored, type Way } from "./run-host.ts";
 import { copyPlace, makeCopy, readCopy, type SavedServer, startSavedServer } from "./server.ts";
 import { SHAPES } from "./shapes.ts";
+import { unknownNames, wentWithCv } from "./tally.ts";
 import { ORACLE_FORMS, SAP_FORMS, WORLD_FORMS } from "./world-forms.ts";
 
 const root = join(import.meta.dirname, "..", "..", "dist");
@@ -28,21 +26,19 @@ const asked = process.argv.slice(2);
 const save = asked.includes("--save");
 const names = asked.filter((one) => one !== "--save");
 
-const Scores = Schema.Array(
-  Schema.Struct({
-    label: Schema.String,
-    role: Schema.String,
-    asked: Schema.String,
-    shows: Schema.String,
-    filled: Schema.Boolean,
-    answer: Schema.Unknown,
-  }),
-);
-const Result = Schema.Struct({
-  scores: Scores,
-  stopped: Schema.optional(Schema.Struct({ label: Schema.String, answer: Schema.Unknown })),
-});
-const parseResult = Schema.decodeUnknownSync(Schema.fromJsonString(Result));
+const GROUPS = {
+  own: OWN_FORMS,
+  others: OTHER_FORMS,
+  oracle: ORACLE_FORMS,
+  sap: SAP_FORMS,
+  world: WORLD_FORMS,
+  shapes: SHAPES,
+  greenhouse: GREENHOUSE_FORMS,
+  lever: LEVER_FORMS,
+  ashby: ASHBY_FORMS,
+};
+const unknown = unknownNames(names, GROUPS);
+if (unknown.length > 0) throw new Error(`No form or group has the name ${unknown.join(", ")}`);
 
 /** The file with the form's questions, or nothing for a form whose page alone gives them. */
 async function questionsFile({ name, questions }: SavedForm): Promise<string | undefined> {
@@ -54,43 +50,12 @@ async function questionsFile({ name, questions }: SavedForm): Promise<string | u
   return copyPlace(copies, questions);
 }
 
-/** What a run does with a form: looks at it, or fills it as a known system's or as any site's. */
-type Way = "look" | "known" | "any";
-
-/** A form, with what is known about one of any site. */
-type Scored = SavedForm &
-  Partial<Pick<OwnForm, "opens" | "presses" | "adds" | "unmarked" | "theirs" | "asks">>;
-
-/** Opens `form` in an Electron of its own, and gives the file it writes its score to. */
-async function runHost(form: Scored, server: SavedServer, way: Way): Promise<string> {
-  const electron: unknown = createRequire(import.meta.url)("electron");
-  if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
-  const folder = join(root, "saved-runs", form.name);
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder, { recursive: true });
-  const result = join(folder, "score.json");
-  const questions = await questionsFile(form);
-  const { opens = [], presses = [], adds = false, unmarked = false, theirs = [] } = form;
-  const person: Person = { opens, presses, adds, unmarked, theirs };
-  const child = spawn(electron, [join(import.meta.dirname, "score-host.ts")], {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      APPLYCALM_FORM: form.address,
-      ...(questions === undefined ? {} : { APPLYCALM_QUESTIONS: questions }),
-      APPLYCALM_PERSON: JSON.stringify(person),
-      APPLYCALM_WAY: way,
-      APPLYCALM_RESULT: result,
-      APPLYCALM_SAVED_PORT: String(server.port),
-    },
+const runForm = async (form: Scored, server: SavedServer, way: Way) =>
+  runHost(form, server, {
+    way,
+    questions: await questionsFile(form),
+    folder: join(root, "saved-runs", form.name),
   });
-  const code = await new Promise<number | null>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", resolve);
-  });
-  if (code !== 0) throw new Error(`score-host.ts failed on ${form.name}`);
-  return result;
-}
 
 /**
  * Copies what the page of `form` asks for by GET as it opens, from the hosts listed for it. Nothing
@@ -99,7 +64,7 @@ async function runHost(form: Scored, server: SavedServer, way: Way): Promise<str
 async function copyOwn(form: OwnForm): Promise<void> {
   const from = (address: URL) => (form.hosts.includes(address.host) ? address.origin : undefined);
   const saving = await startSavedServer({ folder: copies, from });
-  await runHost(form, saving, "look");
+  await runForm(form, saving, "look");
   await saving.close();
   const missed = [...new Set(saving.missed)];
   console.log(`${form.name}: not copied`, missed.length === 0 ? "nothing" : missed);
@@ -123,18 +88,18 @@ const notScored: string[] = [];
 
 async function scoreForm(form: Scored, server: SavedServer, way: Way): Promise<void> {
   const before = server.sent.length;
-  const { scores, stopped } = parseResult(readFileSync(await runHost(form, server, way), "utf8"));
+  const { scores, stopped } = parseResult(readFileSync(await runForm(form, server, way), "utf8"));
   // Many sites take a file as it is chosen. This computer refuses it, so the page shows a failure.
-  const tookCv = server.sent.slice(before).some(({ body }) => body.includes("cv.pdf"));
-  const isFilled = (one: (typeof scores)[number]) =>
-    one.filled || (one.asked === "cv.pdf" && tookCv);
+  const sent = server.sent.slice(before);
+  const isFilled = (one: (typeof scores)[number]) => one.filled || wentWithCv(one, scores, sent);
   const right = scores.filter(isFilled).length;
   // Of a form of any site the run knows only what it found, so what it missed is counted by eye.
   const asks = form.asks ?? scores.length;
   if (right > asks) throw new Error(`${right} filled, and ${form.name} asks ${asks}`);
   [filled, required] = [filled + right, required + asks];
   console.log(`${form.name}: ${right} of ${asks}, with ${scores.length} found`);
-  if (tookCv) console.log("  the page sent the CV on as soon as it was chosen");
+  if (scores.some((one) => wentWithCv(one, scores, sent)))
+    console.log("  the page sent the CV on as soon as it was chosen");
   for (const one of scores.filter((each) => !isFilled(each))) console.log("  not filled", one);
   if (stopped !== undefined) console.log("  stopped at", stopped);
 }
