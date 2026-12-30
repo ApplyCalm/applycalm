@@ -19,6 +19,8 @@ void test(
       later: { first: true, second: true, quick: true },
       // The rest of a page is read without a frame that never comes, which is waited for once.
       never: { first: false, second: false, quick: true },
+      // A wait that was cut short gave up on no frame, so the next one waits for it.
+      cut: true,
     });
   },
 );

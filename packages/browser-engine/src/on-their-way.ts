@@ -57,7 +57,10 @@ export function onTheirWay() {
   };
   return {
     left: ({ id, tab, pressed, at }: Leaves): void => {
-      if (pressed) began.set(tab, at);
+      if (pressed) {
+        for (const [one, when] of began) if (at - when > LATER_WITHIN_MS) began.delete(one);
+        began.set(tab, at);
+      }
       if (at - (began.get(tab) ?? -Infinity) <= LATER_WITHIN_MS) tabs.set(id, tab);
       else if (quiet.has(tab)) late.set(id, tab);
     },

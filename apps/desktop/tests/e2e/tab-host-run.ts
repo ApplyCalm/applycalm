@@ -71,6 +71,7 @@ export type HostRun =
   | "point"
   | "labelled"
   | "labelled-cases"
+  | "left-frames"
   | "covered"
   | "profiles"
   | "recorded"
@@ -285,6 +286,10 @@ export const typedSendsInHost = (folder: string, address: string, run: TypedRun)
 /** Runs tab-host.ts's answers in fields inside frames of the form's page, on `address`. */
 export const frameSitesInHost = (folder: string, address: string) =>
   runHost(folder, address, "frame-sites");
+
+/** Runs tab-host.ts on what the app keeps of a frame that left its page, on `address`. */
+export const leftFramesInHost = (folder: string, address: string) =>
+  runHost(folder, address, "left-frames");
 
 /** Runs tab-host.ts's first reads of a frame in a frame that is told of late, on `address`. */
 export const lateFramesInHost = (folder: string, address: string) =>

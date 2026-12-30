@@ -162,6 +162,8 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "point") return (await import("./tab-point.ts")).pointOnTab({ page, result });
       if (run === "labelled")
         return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
+      if (run === "left-frames")
+        return (await import("./tab-left-frames.ts")).leftFramesOfTab({ page, result });
       if (run === "labelled-cases")
         return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab({ page, result });
       if (run === "profiles" || run === "recorded") return keptRun(run, { page, result });

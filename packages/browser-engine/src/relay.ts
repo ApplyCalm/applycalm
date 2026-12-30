@@ -145,7 +145,8 @@ interface RelayState {
   readonly primary: RelayTab;
   readonly targets: Map<string, AttachedTarget>;
   readonly byTab: Map<RelayTab, AttachedTarget>;
-  readonly attaching: Set<RelayTab>;
+  /** The child tabs being asked who they are, each with how many more tries it has. */
+  readonly attaching: Map<RelayTab, number>;
   readonly cancelled: WeakSet<RelayTab>;
   readonly subSessions: Map<string, AttachedTarget>;
   readonly emit: (message: object) => void;
@@ -254,16 +255,12 @@ function detachChild(state: RelayState, child: RelayTab): void {
   }
 }
 
-async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
-  if (!state.open || state.byTab.has(child)) return;
-  if (state.attaching.has(child)) {
-    // Re-opening while a prior attach is pending un-cancels that attach.
-    state.cancelled.delete(child);
-    return;
-  }
-  state.cancelled.delete(child);
-  state.attaching.add(child);
+/** Attaches to `child` and tells Playwright of it, or gives nothing when that failed. */
+async function announceChild(state: RelayState, child: RelayTab): Promise<true | undefined> {
   let attachedNow = false;
+  const leave = () => {
+    if (attachedNow && child.isAttached()) child.detach();
+  };
   try {
     if (!child.isAttached()) {
       child.attach();
@@ -272,9 +269,9 @@ async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
     const { targetId } = readTarget(
       await child.send("Target.getTargetInfo", {}, undefined),
     ).targetInfo;
-    if (!state.open || state.cancelled.has(child)) {
-      if (attachedNow && child.isAttached()) child.detach();
-      return;
+    if (!isWanted(state, child)) {
+      leave();
+      return undefined;
     }
     const sessionId = `applycalm-child-${++state.nextChild}`;
     const entry: AttachedTarget = { sessionId, targetId, tab: child, stops: [] };
@@ -287,13 +284,50 @@ async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
     );
     state.targets.set(sessionId, entry);
     state.byTab.set(child, entry);
+    // At once, so a close from here on finds it told of.
+    endTries(state, child);
     if (state.named) state.emit(attachedEventOf(entry));
+    return true;
   } catch {
-    if (attachedNow && child.isAttached()) child.detach();
-  } finally {
-    state.attaching.delete(child);
-    state.cancelled.delete(child);
+    leave();
+    return undefined;
   }
+}
+
+/** Whether Playwright is still to hear of `child`, which closed or went from the relay otherwise. */
+const isWanted = (state: RelayState, child: RelayTab): boolean =>
+  state.open && !state.cancelled.has(child);
+
+/** Ends the tries for `child`, once Playwright heard of it or is not to. */
+function endTries(state: RelayState, child: RelayTab): void {
+  state.attaching.delete(child);
+  state.cancelled.delete(child);
+}
+
+/** How often a child tab that stays open is asked who it is, as Playwright hears of it once. */
+const CHILD_TRIES = 3;
+
+/** Asks `child` again while it is wanted and has tries left. */
+async function tryAgain(state: RelayState, child: RelayTab): Promise<void> {
+  for (;;) {
+    const left = state.attaching.get(child) ?? 0;
+    if (left === 0 || !isWanted(state, child)) return endTries(state, child);
+    state.attaching.set(child, left - 1);
+    // What took the tab's debugger, or its close, has one turn to end.
+    await new Promise((turn) => setImmediate(turn));
+    if (isWanted(state, child) && (await announceChild(state, child))) return;
+  }
+}
+
+async function attachChild(state: RelayState, child: RelayTab): Promise<void> {
+  if (!state.open || state.byTab.has(child)) return;
+  const isUnderWay = state.attaching.has(child);
+  state.attaching.set(child, CHILD_TRIES - 1);
+  // Re-opening while a prior attach is pending un-cancels that attach.
+  state.cancelled.delete(child);
+  if (isUnderWay || (await announceChild(state, child))) return;
+  // Not waited for, as a relay starts after one try of each tab and this one may never answer.
+  void tryAgain(state, child);
 }
 
 async function attachAllChildren(
@@ -309,7 +343,8 @@ async function attachAllChildren(
   );
   for (const child of children.current()) {
     if (!state.open) return;
-    await attachChild(state, child);
+    // One that closed while the ones before it were asked is not told of.
+    if (children.current().includes(child)) await attachChild(state, child);
   }
 }
 
@@ -339,7 +374,7 @@ function makeRelayState(tab: RelayTab, emit: (message: object) => void): RelaySt
     primary: tab,
     targets: new Map(),
     byTab: new Map(),
-    attaching: new Set(),
+    attaching: new Map(),
     cancelled: new WeakSet(),
     subSessions: new Map(),
     emit,
@@ -364,7 +399,7 @@ export async function openRelay(
     state.open = false;
     for (const stop of stops.splice(0)) stop();
     for (const child of Array.from(state.byTab.keys())) detachChild(state, child);
-    for (const child of Array.from(state.attaching)) {
+    for (const child of Array.from(state.attaching.keys())) {
       state.cancelled.add(child);
       if (child.isAttached()) child.detach();
     }

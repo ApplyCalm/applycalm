@@ -1,6 +1,6 @@
-// The scripted tab debugger of relay.test.ts, which the owner allowed for the relay's own tests only
+// The scripted tab debugger of the relay's tests, which the owner allowed for the relay's own tests only
 // on 2026-12-02 (AGENTS.md, rule 19).
-import { openRelay, type RelayTab } from "../src/relay.ts";
+import { openRelay, type RelayChildren, type RelayTab } from "../src/relay.ts";
 
 interface Sent {
   readonly method: string;
@@ -70,4 +70,34 @@ export async function relayOn(tab: RelayTab) {
     onclose: (reason?: string) => closes.push(reason),
   });
   return { relay, received, closes };
+}
+
+/** The child tabs of a scripted tab: those of `initial`, and what opens or closes later. */
+export function scriptedChildren(initial: readonly RelayTab[] = []) {
+  const openTabs = [...initial];
+  const opened = new Set<(child: RelayTab) => void>();
+  const closed = new Set<(child: RelayTab) => void>();
+  const children: RelayChildren = {
+    current: () => [...openTabs],
+    onOpened: (listener) => {
+      opened.add(listener);
+      return () => opened.delete(listener);
+    },
+    onClosed: (listener) => {
+      closed.add(listener);
+      return () => closed.delete(listener);
+    },
+  };
+  return {
+    children,
+    open: (child: RelayTab) => {
+      openTabs.push(child);
+      for (const listener of opened) listener(child);
+    },
+    close: (child: RelayTab) => {
+      const idx = openTabs.indexOf(child);
+      if (idx >= 0) openTabs.splice(idx, 1);
+      for (const listener of closed) listener(child);
+    },
+  };
 }

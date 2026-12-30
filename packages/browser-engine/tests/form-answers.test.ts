@@ -84,6 +84,26 @@ void test("a load is a form's when the frame that began it had just read one", (
   assert.equal(loads.of(MAIN), undefined);
 });
 
+void test("a frame that left keeps neither its load nor an old reading, and the others keep theirs", () => {
+  const loads = formLoads();
+  loads.reads(INSIDE, 1000);
+  loads.starts(INSIDE, INSIDE, 1010);
+  loads.reads(MAIN, 1020);
+  loads.starts(MAIN, MAIN, 1030);
+  loads.gone(INSIDE);
+  assert.deepEqual([loads.of(INSIDE), loads.of(MAIN)], [undefined, "GET"]);
+  // A frame can leave as soon as its form is on its way to another one.
+  loads.reads(INSIDE, 2000);
+  loads.gone(INSIDE);
+  loads.starts(MAIN, INSIDE, 2010);
+  assert.equal(loads.of(MAIN), "GET");
+  loads.reads(INSIDE, 3000);
+  loads.reads(20, 4001);
+  // Told with an earlier time than the reading before it, so only a reading still kept can count.
+  loads.starts(MAIN, INSIDE, 4000);
+  assert.equal(loads.of(MAIN), undefined);
+});
+
 void test("a form that opens a tab of its own loads there, though Electron names no frame", () => {
   const loads = formLoads();
   const NEW = 20;

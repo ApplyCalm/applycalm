@@ -2,6 +2,7 @@
 // the form carried, and asking for it again sends that again, so a change of browser profile opens
 // the page before it instead (ARCHITECTURE §4.1). It only looks on: the guard has decided already.
 import type { WebContents } from "electron";
+import { framesOf } from "./frames.ts";
 import { ABORTED } from "./page-owners.ts";
 import type { Teller } from "./press-said.ts";
 import type { Left } from "./send-watch.ts";
@@ -20,7 +21,11 @@ export function formLoads() {
   const loads = new Map<number, Sends>();
   return {
     /** The browser read the fields of a form in `frame`, as it does just before one leaves. */
-    reads: (frame: number, at: number): void => void read.set(frame, at),
+    reads: (frame: number, at: number): void => {
+      // One this old begins no load, and its frame may be gone.
+      for (const [one, when] of read) if (at - when > BEGINS_WITHIN_MS) read.delete(one);
+      read.set(frame, at);
+    },
     /** One of `frames` opened a tab whose first frame is `to`, so what it read may load there. */
     passes: (frames: readonly number[], to: number): void => {
       for (const frame of frames) {
@@ -42,6 +47,8 @@ export function formLoads() {
     posts: (frame: number): void => void loads.set(frame, "POST"),
     /** How the form that loads `frame` now sends its fields, or nothing when none does. */
     of: (frame: number): Sends | undefined => loads.get(frame),
+    /** `frame` left its page. A form it had read may still be on its way to another frame. */
+    gone: (frame: number): void => void loads.delete(frame),
     forget: (frame: number): void => {
       read.delete(frame);
       loads.delete(frame);
@@ -119,9 +126,23 @@ export const opensAgain = (tab: number, address: string): string | undefined =>
 export function followAnswers(page: WebContents): void {
   const { id } = page;
   const main = page.mainFrame.frameTreeNodeId;
+  // The frames inside it that began a load, until they left the page.
+  const loaded = new Set<number>();
+  const keepOnly = (frames: readonly { readonly frameTreeNodeId: number }[]) => {
+    const stand = new Set(frames.map(({ frameTreeNodeId }) => frameTreeNodeId));
+    for (const frame of loaded) {
+      if (stand.has(frame)) continue;
+      loaded.delete(frame);
+      loads.gone(frame);
+    }
+  };
   page.on("did-start-navigation", ({ frame, initiator, isSameDocument }) => {
     if (frame === null || isSameDocument) return;
-    loads.starts(frame.frameTreeNodeId, initiator?.frameTreeNodeId, Date.now());
+    // Taken first, as the look at the frames takes time of its own.
+    const at = Date.now();
+    keepOnly(framesOf(page));
+    if (frame.frameTreeNodeId !== main) loaded.add(frame.frameTreeNodeId);
+    loads.starts(frame.frameTreeNodeId, initiator?.frameTreeNodeId, at);
   });
   const came = (address: string) => {
     answers.came(id, address, loads.of(main));
@@ -138,6 +159,7 @@ export function followAnswers(page: WebContents): void {
   });
   page.once("destroyed", () => {
     answers.forget(id);
+    keepOnly([]);
     loads.forget(main);
   });
 }
