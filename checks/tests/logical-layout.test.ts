@@ -118,3 +118,18 @@ void test("the main mouse button may have its name of the debugger protocol, and
     "Line 1 names left or right: left-2",
   ]);
 });
+
+void test("each declaration of a line is read by itself", () => {
+  assert.deepEqual(messagesOf(css("a { margin: 0; padding: 0; color: red; }")), []);
+  const second = "a { margin: 1px 2px 3px 2px; padding: 0 1rem 0 0; }";
+  assert.deepEqual(messagesOf(css(second)), [`Line 1 names left or right: ${second}`]);
+});
+
+void test("the marks of a comment inside a string of a style sheet hide no side", () => {
+  const text = 'a { content: "/*"; }\nb { left: 0; }\n/* right: 0; */';
+  assert.deepEqual(messagesOf(css(text)), ["Line 2 names left or right: b { left: 0; }"]);
+});
+
+void test("!important is no fourth value", () => {
+  assert.deepEqual(messagesOf(css("a { margin: 1px 2px 3px !important; }")), []);
+});

@@ -9,6 +9,14 @@
 /.oxfmtrc.json @AbanoubNassem
 /.coderabbit.yaml @AbanoubNassem
 /tsconfig.json @AbanoubNassem
+/spikes/tsconfig.json @AbanoubNassem
+/apps/desktop/tsconfig.json @AbanoubNassem
+/apps/mobile/tsconfig.json @AbanoubNassem
+/packages/ui/tsconfig.json @AbanoubNassem
+/packages/browser-engine/tsconfig.json @AbanoubNassem
+/packages/core/tsconfig.json @AbanoubNassem
+/packages/harness-bridge/tsconfig.json @AbanoubNassem
+/packages/resume-engine/tsconfig.json @AbanoubNassem
 /bunfig.toml @AbanoubNassem
 /package.json @AbanoubNassem
 /approved-dependencies.txt @AbanoubNassem
@@ -27,6 +35,7 @@
 /apps/desktop/tests/e2e/design-facts.test.ts @AbanoubNassem
 /apps/desktop/tests/e2e/design-lists.test.ts @AbanoubNassem
 /apps/desktop/tests/e2e/design-ground.test.ts @AbanoubNassem
+/apps/desktop/tests/e2e/design-cursor.test.ts @AbanoubNassem
 /apps/desktop/tests/e2e/shown.ts @AbanoubNassem
 /apps/desktop/tests/e2e/plants.ts @AbanoubNassem
 /apps/desktop/tests/e2e/shown.e2e.ts @AbanoubNassem
@@ -35,6 +44,7 @@
 /apps/desktop/tests/e2e/page-facts.ts @AbanoubNassem
 /apps/desktop/tests/e2e/pictures.ts @AbanoubNassem
 /apps/desktop/tests/e2e/measured.e2e.ts @AbanoubNassem
+/apps/desktop/tests/e2e/measured-screens.ts @AbanoubNassem
 /apps/desktop/scripts/e2e.ts @AbanoubNassem
 /apps/desktop/scripts/unit.ts @AbanoubNassem
 /packages/core/scripts/test.ts @AbanoubNassem

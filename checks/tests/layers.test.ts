@@ -75,3 +75,14 @@ void test("refuses electron side-effect/subpath/dynamic/require imports, undecla
   assert.match(findings[4]?.message ?? "", /@applycalm\/private-pkg\/src\/secret/);
   assert.match(findings[5]?.message ?? "", /\.\.\/\.\.\/core\/src\/storage\.ts/);
 });
+
+const importFaults = (specifier: string) =>
+  findLayerFaults(
+    [{ path: "apps/desktop/src/renderer/a.ts", text: `import Worker from "${specifier}";` }],
+    EXPORTS,
+  ).length;
+
+void test("what a bundler reads after a question mark is no part of the entry", () => {
+  assert.equal(importFaults("@applycalm/core/storage?worker"), 0);
+  assert.equal(importFaults("@applycalm/core/secret?worker"), 1);
+});

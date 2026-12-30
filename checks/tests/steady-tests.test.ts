@@ -91,3 +91,19 @@ void test("a fixed wait written another way is a fault", () => {
 void test("a skip or a wait inside a comment passes", () => {
   assert.deepEqual(messagesOf('// test.skip("saves")\n/* await sleep(5); */'), []);
 });
+
+void test("a skip or a wait that a string only writes passes", () => {
+  assert.deepEqual(messagesOf(`assert.equal(help, "await sleep(5)");`), []);
+  assert.deepEqual(messagesOf(`const example = 'test.skip("saves")';`), []);
+  assert.equal(messagesOf('test("a (b) { c", { skip: true }, () => {});').length, 1);
+  assert.equal(messagesOf("const a = `${await sleep(5)}`;").length, 1);
+});
+
+void test("a wait in a script that a template writes for a page is a fault", () => {
+  assert.equal(messagesOf("await page.evaluate(`await sleep(5)`);").length, 1);
+});
+
+void test("a wait in a quoted script a page runs is a fault", () => {
+  assert.equal(messagesOf('await page.evaluate("await sleep(5)");').length, 1);
+  assert.equal(messagesOf("await page.evaluateHandle(\n  'await sleep(5)');").length, 1);
+});

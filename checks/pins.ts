@@ -6,7 +6,8 @@ const dependencyFields = [
   "peerDependencies",
   "optionalDependencies",
 ];
-const exactVersion = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
+// What follows the first hyphen are letters, digits and hyphens between points, as npm reads it.
+const exactVersion = /^\d+\.\d+\.\d+(?:-[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

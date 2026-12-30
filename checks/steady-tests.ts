@@ -1,3 +1,4 @@
+import { blankStrings } from "./lexer.ts";
 import { lineOf, withoutComments, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
@@ -23,6 +24,9 @@ const unsteady = [
   testOptions("retry|retries"),
 ];
 
+/** What stands before a text that can be a script: a template's own mark, or a page's `evaluate(`. */
+const PAGE_SCRIPT = /[`}]$|\bevaluate\w*\(\s*["']$/;
+
 function linesMatching(code: string, patterns: readonly RegExp[]): Set<number> {
   return new Set(
     patterns.flatMap((pattern) => [...code.matchAll(pattern)].map((m) => lineOf(code, m.index))),
@@ -30,8 +34,12 @@ function linesMatching(code: string, patterns: readonly RegExp[]): Set<number> {
 }
 
 /** One fault per line, where the match starts. A line that skips a test is not also a wait. */
-function faultsIn(text: string): Array<{ line: number; fault: string }> {
-  const code = withoutComments(text);
+function faultsIn({ path, text }: TextFile): Array<{ line: number; fault: string }> {
+  // What a string in quotes writes runs nothing, and its quotes stay for a test's title.
+  const written = withoutComments(path, text);
+  const code = blankStrings(written, (at) =>
+    PAGE_SCRIPT.test(written.slice(Math.max(0, at - 80), at)),
+  );
   const shown = text.split("\n");
   const skipped = linesMatching(code, notRun);
   const waits = [...linesMatching(code, unsteady)].filter((line) => !skipped.has(line));
@@ -48,7 +56,7 @@ export function findSteadyTestFaults(files: readonly TextFile[]): Finding[] {
   return files
     .filter((file) => testCode.test(file.path))
     .flatMap((file) =>
-      faultsIn(file.text).map(({ line, fault }) => ({
+      faultsIn(file).map(({ line, fault }) => ({
         check: "steady-tests",
         file: file.path,
         message: `Line ${line} ${fault}`,

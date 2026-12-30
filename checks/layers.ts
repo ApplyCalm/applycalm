@@ -106,9 +106,11 @@ export function valueSpecifiers(text: string): string[] {
 
 function checkSpecifier(
   file: string,
-  specifier: string,
+  named: string,
   exportsByPkg: ReadonlyMap<string, ReadonlySet<string>>,
 ): Finding | undefined {
+  // Vite takes what follows a question mark, as in `@applycalm/core/looks?worker`.
+  const specifier = named.replace(/\?.*$/, "");
   const isElectron = specifier === "electron" || specifier.startsWith("electron/");
   if (isElectron && !ELECTRON_ALLOWED_PREFIXES.some((prefix) => file.startsWith(prefix))) {
     return fault(

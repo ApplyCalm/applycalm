@@ -45,3 +45,33 @@ void test("fails when a token exists in light only or in dark only", () => {
   assert.match(findings[0]?.message ?? "", /--light-only/);
   assert.match(findings[1]?.message ?? "", /--dark-only/);
 });
+
+const darkOf = (selector: string) => `
+  :root { --surface: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #000; } ${selector} { --surface: #111; } }
+  [data-paper], :root { --ink: #111; }
+`;
+
+const faultsOf = (selector: string) =>
+  findThemeTokenFaults("packages/ui/src/styles.css", darkOf(selector)).map(
+    ({ message }) => message,
+  );
+
+void test("a value on something inside :root is none of :root's own", () => {
+  for (const selector of [":root .card", ":root > .card", ".card, :root .card"])
+    assert.deepEqual(faultsOf(selector), [
+      'Token "--surface" has a light value but no dark value.',
+    ]);
+  assert.deepEqual(faultsOf(".card, :root"), []);
+});
+
+void test("the marks of a comment inside a string hide no value", () => {
+  const css = `
+    :root { --mark: "/*"; --surface: #fff; }
+    @media (prefers-color-scheme: dark) { :root { --mark: "*/"; } }
+  `;
+  assert.deepEqual(
+    findThemeTokenFaults("packages/ui/src/styles.css", css).map(({ message }) => message),
+    ['Token "--surface" has a light value but no dark value.'],
+  );
+});

@@ -38,3 +38,13 @@ void test("devDependencies are read too", () => {
   const text = JSON.stringify({ devDependencies: { oxlint: "^1.0.0" } });
   assert.equal(findPinFaults("package.json", text, approved).length, 1);
 });
+
+const pinFaults = (version: string) =>
+  findPinFaults("package.json", manifest({ effect: version }), approved).length;
+
+void test("an exact version of a trial release passes, and a name npm refuses is a fault", () => {
+  for (const version of ["4.0.0-beta.12", "1.2.3-beta-1", "1.2.3-0"])
+    assert.equal(pinFaults(version), 0);
+  for (const version of ["1.2.3-beta_1", "1.2.3-", "1.2.3-a..b"])
+    assert.equal(pinFaults(version), 1);
+});

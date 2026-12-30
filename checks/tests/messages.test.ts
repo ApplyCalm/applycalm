@@ -199,3 +199,27 @@ void test("the count is a property of the options the call itself writes", () =>
     'The message "list.jobs" is plural, and a call of it must pass { count } directly.',
   ]);
 });
+
+void test("the marks of a comment inside a string hide no call", () => {
+  const code = `t("product"); t("settings.label");\nconst accept = "*/*";\nt(key);\n/** Doc. */`;
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [source(code)]), [
+    "A key is built at run time. Name each key whole, in quotes.",
+  ]);
+});
+
+void test("a call a string only writes is none, and one in a template's ${…} is", () => {
+  const written = source(`t("settings.label"); const a = 't("product")'; const b = "t(key)";`);
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [written]), [
+    'No code uses the key "product".',
+  ]);
+  const held = source('t("settings.label"); const a = `${t("product")}`;');
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [held]), []);
+});
+
+void test("an app that asks for a message and has no file of them is a fault", () => {
+  const phone: TextFile = { path: "apps/mobile/src/App.tsx", text: 't("missing");' };
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [uses, phone]), [
+    'The code uses the key "missing", which the English file lacks.',
+  ]);
+  assert.deepEqual(messagesOf([en(english), ar(arabic)], [uses, { ...phone, text: "" }]), []);
+});

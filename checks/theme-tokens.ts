@@ -1,15 +1,11 @@
 // Rule 24: every colour/theme custom property in light :root has a matching dark :root value,
 // and every dark :root custom property has a matching light :root value.
-import type { Finding } from "./lib.ts";
+import { type Finding, withoutComments } from "./lib.ts";
 
 export const THEME_STYLESHEET = "packages/ui/src/styles.css";
 
 function fault(file: string, message: string, fix: string): Finding {
   return { check: "theme-tokens", file, message, fix };
-}
-
-function stripCssComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
 function matchingBrace(source: string, open: number): number {
@@ -31,11 +27,12 @@ function customProperties(block: string): Set<string> {
   return props;
 }
 
-/** Collects every `:root` rule body inside a CSS fragment (matching bare `:root` selectors). */
+/** Collects the body of every rule in a CSS fragment that has `:root` alone among its selectors. */
 function collectRootBodies(css: string): string {
   const chunks: string[] = [];
-  for (const match of css.matchAll(/(?:^|[}\s,])(:root)(?=[\s,{])([^{]*)\{/g)) {
-    if (match.index === undefined) continue;
+  for (const match of css.matchAll(/([^{};]*)\{/g)) {
+    // `:root .card` styles the card alone.
+    if (!match[1]?.split(",").some((selector) => selector.trim() === ":root")) continue;
     const open = match.index + match[0].length - 1;
     chunks.push(css.slice(open + 1, matchingBrace(css, open)));
   }
@@ -64,7 +61,7 @@ function splitMediaBlocks(css: string): { readonly darkBody: string; readonly to
 }
 
 export function findThemeTokenFaults(file: string, cssText: string): Finding[] {
-  const css = stripCssComments(cssText);
+  const css = withoutComments(file, cssText);
   const { darkBody, topLevel } = splitMediaBlocks(css);
   const light = customProperties(collectRootBodies(topLevel));
   const dark = customProperties(darkBody);

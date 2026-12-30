@@ -13,7 +13,8 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { GUARD } from "./guard-coverage.ts";
-import { lineOf, withoutComments } from "./lib.ts";
+import { blankComments } from "./lexer.ts";
+import { lineOf } from "./lib.ts";
 
 const WORKERS = 4;
 /** The tests take about 3 s. A change that makes a loop endless is caught by this limit. */
@@ -46,7 +47,7 @@ const blank = (text: string): string => text.replaceAll(/[^\n]/g, " ");
 
 /** The code alone: comments, strings, patterns and types' lines are blank, and offsets hold. */
 function codeOnly(text: string): string {
-  return withoutComments(text)
+  return blankComments(text)
     .replaceAll(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, blank)
     .replaceAll(/(?<=[(,=:[&|?!]\s*)\/(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/g, blank)
     .replaceAll(/^(?:export )?(?:type|interface) [\s\S]*?(?:;\n|^\}\n)/gm, blank);

@@ -10,6 +10,7 @@ import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
 import { findMessageFaults, isMessageFile, isSourceFile } from "./messages.ts";
 import { changedFromMain, findMigrationFaults, MIGRATIONS } from "./migrations.ts";
 import { findHookFaults, findLanguageFaults } from "./one-language.ts";
+import { findOwnerFaults, OWNERS } from "./owners.ts";
 import { findPageImportFaults } from "./page-imports.ts";
 import { findPinFaults } from "./pins.ts";
 import { findScreenTextFaults, isScreenCode } from "./screen-text.ts";
@@ -128,6 +129,7 @@ const findings: Finding[] = [
       ]),
   ...findMissingListEntries("checks/skip-list.txt", skipList),
   ...findMissingListEntries("checks/judge-paths.txt", judgePaths),
+  ...findOwnerFaults(read(OWNERS), judgePaths),
 ];
 
 printFindings(findings);

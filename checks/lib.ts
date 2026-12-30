@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { blankComments } from "./lexer.ts";
 
 /** One fault a check found. `fix` says exactly what to change. */
 export interface Finding {
@@ -94,15 +95,16 @@ export function isDocument(path: string): boolean {
 
 const blank = (comment: string): string => comment.replaceAll(/[^\n]/g, " ");
 
+// A comment mark inside a string of a style sheet starts no comment.
+const cssCommentOrString = /\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g;
+
 /** Blanks out comments and keeps every offset and line, so a match still points at its line. */
-export function withoutComments(text: string): string {
-  return text
-    .replaceAll(/\/\*[\s\S]*?\*\//g, blank)
-    .replaceAll(
-      /(^|\s)(\/\/[^\n]*)/gm,
-      (_all, before: string, comment: string) => before + blank(comment),
-    );
-}
+export const withoutComments = (path: string, text: string): string =>
+  path.endsWith(".css")
+    ? text.replaceAll(cssCommentOrString, (found) =>
+        found.startsWith("/*") ? blank(found) : found,
+      )
+    : blankComments(text);
 
 // A tool's description is the agent's text, in English, and never shown to a person (ARCHITECTURE
 // §12.1). The owner chose on 2026-12-02 that the screen and layout checks skip it.

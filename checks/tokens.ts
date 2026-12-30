@@ -180,7 +180,7 @@ export function findTokenFaults(files: readonly TextFile[]): Finding[] {
   return files
     .filter((file) => isTokenCode(file.path))
     .flatMap((file) => {
-      const code = withoutComments(file.text);
+      const code = withoutComments(file.path, file.text);
       const faults = file.path.endsWith(".css") ? sheetFaults(code) : codeFaults(code, file.path);
       // A string inside a style object is read twice, once as a string and once as a style.
       const once = [
