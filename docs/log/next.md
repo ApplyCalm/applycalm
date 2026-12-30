@@ -1170,7 +1170,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1321. After the person sends an application, the line of a planned follow-up still names its day when reminders were turned off in between.
 1322. The offer to follow an employer reads the followed ones again only as they change or as the line comes on show, and `followFrom` says nothing when the application has no employer.
 1323. A tip to follow that shows nothing leaves an empty row in the feed, with a double gap (`FollowTip`).
-1324. One button that updates ApplyCalm and all the AI tools at once, as T3 Code's update pill does. Each has a button of its own today.
-1325. Settings' About lacks T3 Code's “Copy version” and its Legal part, a privacy policy and the licences of the packages (`docs/t3/settings-providers.md` §18).
-1326. An AppImage update that fails after electron-updater deleted the old file leaves no app to start again. The person then downloads it from the release's page. T3 Code has the same gap.
 1324. Report a child that a single end-to-end test leaves running in its own process group (`runFile` in `apps/desktop/scripts/e2e.ts`). The single-file run inherits the terminal streams, so it can return 0 with the child still running.
+1325. One button that updates ApplyCalm and all the AI tools at once, as T3 Code's update pill does. Each has a button of its own today.
+1326. Settings' About lacks T3 Code's “Copy version” and its Legal part, a privacy policy and the licences of the packages (`docs/t3/settings-providers.md` §18).
+1327. An AppImage update that fails after electron-updater deleted the old file leaves no app to start again. The person then downloads it from the release's page. T3 Code has the same gap.
