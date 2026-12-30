@@ -42,6 +42,8 @@ export const PREVIOUS_APPLICATION: Chord = { letter: "[", shift: true, place: "B
 export const NEXT_APPLICATION: Chord = { letter: "]", shift: true, place: "BracketRight" };
 /** T3 Code's `mod+z`, which undoes the last change of a thread, here of an application. */
 export const UNDO: Chord = { letter: "z", shift: false };
+/** The menu's own key for Quit. */
+export const QUIT: Chord = { letter: "q", shift: false };
 /** T3 Code's `mod+l`, the browser's address. */
 export const ADDRESS: Chord = { letter: "l", shift: false };
 /** T3 Code's `mod+t`, which adds to its right panel, here a tab to the browser. */

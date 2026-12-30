@@ -5,6 +5,7 @@ import { markStarted } from "@applycalm/browser-engine/page-started";
 import { agentPresses, type Heard, pressesIn, type Seen } from "@applycalm/browser-engine/presses";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { app, type WebContents } from "electron";
+import { quitsApp } from "./page-keys.ts";
 
 /** Calls `used` at each press of the person's in a page of an application, in every tab opened. */
 export function watchUses(used: (application: number) => void): void {
@@ -22,6 +23,8 @@ export function watchUses(used: (application: number) => void): void {
       });
     };
     page.on("before-mouse-event", input);
-    page.on("before-input-event", input);
+    page.on("before-input-event", (event, key) => {
+      if (!quitsApp(key, process.platform === "darwin")) input(event, key);
+    });
   });
 }

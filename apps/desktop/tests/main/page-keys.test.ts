@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { leavesPage, takenByApp } from "../../src/main/page-keys.ts";
+import { leavesPage, quitsApp, takenByApp } from "../../src/main/page-keys.ts";
 import { WIDE } from "../../src/shared/browser.ts";
 
 const input = (
@@ -98,4 +98,12 @@ void test("the sidebar over the panes of a narrow window takes the keys, so Esca
   assert.equal(leavesPage(press("b", "KeyB"), true, WIDE - 1), true);
   const css = readFileSync(join(import.meta.dirname, "../../../../packages/ui/src/styles.css"));
   assert.match(css.toString("utf8"), new RegExp(`--breakpoint-wide: ${String(WIDE)}px;`));
+});
+
+void test("the menu's key for Quit is told from the keys that type in the page", () => {
+  assert.equal(quitsApp(input("q", "KeyQ", { meta: true }), true), true);
+  assert.equal(quitsApp(input("ض", "KeyQ", { meta: true }), true), true, "on an Arabic layout");
+  assert.equal(quitsApp(input("q", "KeyQ", { control: true }), false), true);
+  assert.equal(quitsApp(input("q", "KeyQ"), true), false);
+  assert.equal(quitsApp(input("v", "KeyV", { meta: true }), true), false, "a paste fills a field");
 });
