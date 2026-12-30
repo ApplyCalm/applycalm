@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { gitIn } from "../lib.ts";
 import {
+  changesBetween,
   findTestsChangedFaults,
   kindOf,
   readPullRequest,
@@ -57,6 +62,46 @@ void test("code that is gone takes its tests with it under the refactor label", 
   );
   assert.deepEqual(messagesOf([SOURCE, { ...TEST, adds: false }], pull), []);
   assert.deepEqual(messagesOf([{ ...TEST, ...gone }], pull), [refused(TEST.path, "refactor")]);
+});
+
+void test("a test that nothing runs, or that holds nothing, does not count", () => {
+  for (const path of [
+    "apps/mobile/tests/fill.e2e.ts",
+    "apps/desktop/tests/e2e/fill.e2e.tsx",
+    "apps/desktop/tests/e2e/forms/fill.e2e.ts",
+    "packages/core/dist/fill.test.ts",
+    "packages/core/tests/runs/fill.test.ts",
+    "packages/core/src/fill.test.ts",
+    "apps/desktop/tests/renderer/Fill.test.tsx",
+  ])
+    assert.equal(messagesOf([SOURCE, changed(path)]).length, 1, path);
+  const root = mkdtempSync(join(tmpdir(), "applycalm-empty-"));
+  try {
+    const save = (message: string) => {
+      gitIn(root, ["add", "--all"]);
+      const who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+      gitIn(root, [...who, "commit", "--quiet", "--allow-empty", "-m", message]);
+    };
+    gitIn(root, ["init", "--quiet"]);
+    save("Start");
+    for (const [name, text] of [
+      ["empty", ""],
+      ["full", "test();\n"],
+      ["tab\tin it", "test();\n"],
+    ] as const)
+      writeFileSync(join(root, `${name}.e2e.ts`), text);
+    save("Add two files");
+    assert.deepEqual(
+      changesBetween(root, "HEAD~1", "HEAD").map(({ path, adds }) => [path, adds]),
+      [
+        ["empty.e2e.ts", false],
+        ["full.e2e.ts", true],
+        ["tab\tin it.e2e.ts", true],
+      ],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 void test("documents, lists and workflow files ask for no test", () => {
