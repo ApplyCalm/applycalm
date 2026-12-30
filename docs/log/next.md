@@ -1177,8 +1177,10 @@ The numbers from 1164 to 1169 are left for other branches.
 1328. ApplyCalm marks a page as one with a begun form (`page-started.ts`) after a mere scroll of the agent's, and only once the agent's first act there is over. A tab's X and a quit ask by that mark. Leave the scroll out, and mark as the act begins.
 1329. The box before a restart for an update counts the pages that wait (`line.pages`), so it can miss a form the person began in a tab of their own. Count as the quit's box does (`formsBegun`).
 1330. In `downloads.e2e.ts`, check that Electron received and cancelled the held download after its tab closed. If the reader disconnects during release, `letHeldGo` can return `true` even when the reader received no bytes.
-Numbers 1331 to 1335 are reserved for the audit of 29 December.
-1336. A press on Quit while the first box about closing the window stands open asks about begun forms behind it. If the person then picks Close there, the window hides with that question on it, and Quit does nothing until Open on the icon shows it again (`window-close.ts`, `quit-ask.ts`).
-1337. The test "a file that ended well and left a program at work past its time fails" (`apps/desktop/tests/scripts/e2e.test.ts`) gives its program half a second to end. On a busy Mac it takes longer and the test fails.
 1331. Check the `new-tab`, `run-fixes` and `open-page` markers in both languages. Their starts follow words of different widths. The measured pass already reports gaps of 3 to 10 pixels on the original screens.
 1332. Check the longer translations in `pseudo.e2e.ts`. The Kestrel workspace pages report a clipped sidebar, and one case in `pseudo-known.ts` no longer fails.
+
+Numbers 1333 to 1335 are reserved for the audit of 29 December.
+
+1336. A press on Quit while the first box about closing the window stands open asks about begun forms behind it. If the person then picks Close there, the window hides with that question on it, and Quit does nothing until Open on the icon shows it again (`window-close.ts`, `quit-ask.ts`).
+1337. The test "a file that ended well and left a program at work past its time fails" (`apps/desktop/tests/scripts/e2e.test.ts`) gives its program half a second to end. On a busy Mac it takes longer and the test fails.

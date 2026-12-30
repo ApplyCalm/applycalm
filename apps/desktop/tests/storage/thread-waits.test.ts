@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { askApproval } from "@applycalm/core/approvals";
+import { answerApproval, askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
 import { waitForReset } from "@applycalm/core/limit-waits";
 import { askQuestion } from "@applycalm/core/questions";
-import { endRun, startRun } from "@applycalm/core/runs";
+import { changeStatus, endRun, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { joinLine } from "@applycalm/core/waiting-line";
 import type { ThreadWork } from "@applycalm/harness-bridge/tools/threads";
@@ -82,6 +82,10 @@ void test("a wait ends at a request the other agent stands still for", LIMIT, ()
     const run = await workspace(startRun(application, "codex"));
     const job = { company: "Harbor Grid", role: "Designer" };
     await workspace(askApproval(run, { asks: "application", job }));
+    // It suggests that one and works on.
+    assert.deepEqual(await waited(application, 1, calling()), STILL);
+    await workspace(answerApproval(run, 1, "refused"));
+    await workspace(askApproval(run, { asks: "command" }));
     assert.deepEqual(await waited(application, LONG_MS, calling()), over("needsPerson"));
   }),
 );
@@ -124,6 +128,23 @@ void test("one the person gave back that waits in the line is not waited for", L
     done.resolve();
     await request;
   }),
+);
+
+void test(
+  "one that needs the person before any turn, or after they stopped it, says so",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace) => {
+      const { application, waited } = await scene(workspace);
+      assert.deepEqual(await waited(application, LONG_MS, calling()), over("idle"));
+      await workspace(changeStatus(application, "needs_you"));
+      assert.deepEqual(await waited(application, LONG_MS, calling()), over("needsPerson"));
+      const run = await workspace(startRun(application, "codex"));
+      await workspace(endRun(run, "ended", { kind: "ended", reason: "tookControl" }));
+      assert.deepEqual(await waited(application, LONG_MS, calling()), over("needsPerson"));
+      await workspace(setSettled(application, true));
+      assert.deepEqual(await waited(application, LONG_MS, calling()), over("idle"));
+    }),
 );
 
 void test("one that goes on by itself once a limit resets waits for its turn", LIMIT, () =>
