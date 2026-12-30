@@ -44,6 +44,15 @@ export async function readJob(workspace: Workspace, folder: string): Promise<num
   return application;
 }
 
+const untilIn =
+  (signal: AbortSignal) =>
+  async (done: () => boolean | Promise<boolean>): Promise<void> => {
+    while (!(await done())) {
+      signal.throwIfAborted();
+      await setImmediate();
+    }
+  };
+
 /** One start of the app, whose agent works on `first` until `release` when `atWork`. */
 export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
   const { workspace, access, data } = desk;
@@ -53,27 +62,30 @@ export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
   signal.addEventListener("abort", () => over.resolve());
   const ends: FakeEnd[] = atWork ? [{ released: () => over.promise }] : [];
   let harnesses = 0;
+  /** How many may be at work, which a test raises for one to start beside another. */
+  const places = { now: 1 };
   let tasks = 0;
-  const base = await setup(workspace, folder, () => {
-    harnesses += 1;
-    return fakeHarness([], ends.shift() ?? {}, () => {
-      tasks += 1;
-      return Promise.resolve();
-    });
-  });
+  const base = await setup(
+    workspace,
+    folder,
+    () => {
+      harnesses += 1;
+      return fakeHarness([], ends.shift() ?? {}, () => {
+        tasks += 1;
+        return Promise.resolve();
+      });
+    },
+    "https://kestrel.example/jobs/1",
+  );
   const forms = new Map<number, ReadonlySet<string>>();
   const heldForms = (application: number) => forms.get(application) ?? new Set<string>();
   const phoneAllowed = (phone: number) => access.allowed(phone);
-  const options = { ...base.options, changed: () => undefined, kept, heldForms, phoneAllowed };
+  const asked = { phoneAllowed, places: () => places.now };
+  const options = { ...base.options, ...asked, changed: () => undefined, kept, heldForms };
   const jobs = jobRuns(options);
   const { line } = jobs;
   assert.ok(line);
-  const until = async (done: () => boolean | Promise<boolean>): Promise<void> => {
-    while (!(await done())) {
-      signal.throwIfAborted();
-      await setImmediate();
-    }
-  };
+  const until = untilIn(signal);
   const first = base.application;
   const turn = { application: first, link: LINK, turn: words(LINK), tools: emptyServer };
   const going = atWork ? jobs.turnThenFit(turn) : Promise.resolve();
@@ -87,6 +99,7 @@ export async function started(desk: Desk, signal: AbortSignal, atWork = true) {
     jobs,
     line,
     until,
+    places,
     count,
     /** How many turns got a harness. */
     harnesses: () => harnesses,

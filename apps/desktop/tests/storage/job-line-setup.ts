@@ -4,8 +4,9 @@ import { setImmediate } from "node:timers/promises";
 import { addApplication } from "@applycalm/core/applications";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { waitingLine } from "@applycalm/core/waiting-line";
-import { type JobLine, jobLine, type LineOptions } from "../../src/main/job-line.ts";
+import { type JobLine, jobLine } from "../../src/main/job-line.ts";
 import type { Asks } from "../../src/main/job-next.ts";
+import type { LineOptions } from "../../src/main/line-entries.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
 export const LIMIT = { timeout: 20_000 };
@@ -33,6 +34,8 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
   const refused: number[] = [];
   const full = new Set<number>();
   const quitting = { now: false, deleted: new Set<number>() };
+  /** How many may be at work, which a test raises for one to start beside another. */
+  const places = { now: 1 };
   const turn = async (application: number) => {
     const run = await workspace(startRun(application, "codex"));
     const over = Promise.withResolvers<void>();
@@ -42,6 +45,7 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
   };
   const line = jobLine({
     workspace,
+    places: () => places.now,
     // Six pages wait, that of the one at work among them.
     kept: {
       room: (application) => !full.has(application),
@@ -66,7 +70,7 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
     await setImmediate();
     return nth(count, signal);
   };
-  return { line, started, failures, refused, full, quitting, ask, nth };
+  return { line, started, failures, refused, full, quitting, places, ask, nth };
 }
 
 /** What happens right after the line is read next, before its reader hears of it. */

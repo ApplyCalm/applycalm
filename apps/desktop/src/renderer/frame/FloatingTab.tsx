@@ -8,6 +8,8 @@ import type { FloatingPicture } from "../../shared/floating-tab.ts";
 import { ChoicesContext } from "../choices.ts";
 import { isolated } from "../format.ts";
 import {
+  type Floats,
+  floats,
   keptPlace,
   movedBy,
   type Place,
@@ -16,7 +18,6 @@ import {
   roomUnder,
   type Size,
   sizeIn,
-  staysClosed,
   stepOf,
 } from "./floating-place.ts";
 import { useFrameData } from "./frame-data.ts";
@@ -258,19 +259,21 @@ interface FloatingTabProps {
 }
 
 /**
- * The view of the application whose agent works in the browser now, unless the person closed it.
+ * The view of an application whose agent works in the browser now, unless the person closed it.
  * It stays off the Workspace, whose cards and message box take the room it would lie on. Opening
  * that application lets a closed view come again.
  */
 export function FloatingTab({ open, shows }: FloatingTabProps) {
   const { floatTab } = use(ChoicesContext);
   const { workingOn } = useFrameData();
-  const [closed, setClosed] = useState<string>();
-  const working = workingOn.find((one) => "agentDriving" in one && one.agentDriving === true);
-  const stillClosed = staysClosed(closed, working?.id, open);
-  if (closed !== stillClosed) setClosed(stillClosed);
-  if (!floatTab || !shows || working === undefined || working.id === stillClosed) return null;
-  return (
-    <FloatingView key={working.id} application={working} onClose={() => setClosed(working.id)} />
-  );
+  const [before, setBefore] = useState<Floats>({ shown: undefined, closed: [] });
+  const working = workingOn.filter((one) => "agentDriving" in one && one.agentDriving === true);
+  const driving = working.map(({ id }) => id);
+  const now = floats(driving, before, open);
+  if (now.shown !== before.shown || now.closed.length !== before.closed.length) setBefore(now);
+  const application = working.find(({ id }) => id === now.shown);
+  if (!floatTab || !shows || application === undefined) return null;
+  // None of those at work now takes the place of the one the person closed.
+  const closes = () => setBefore({ shown: undefined, closed: [...now.closed, ...driving] });
+  return <FloatingView key={application.id} application={application} onClose={closes} />;
 }

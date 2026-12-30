@@ -65,15 +65,17 @@ void test("one asked for again as the page reads the line keeps its place", LIMI
   inWorkspace(async (workspace) => {
     const [first, second] = await three(workspace);
     const then: Then = {};
-    const { line, started, failures, ask, nth } = lineOf(workspace, {
+    const { line, started, failures, places, ask, nth } = lineOf(workspace, {
       workspace: pressing(workspace, then),
       start: () => Promise.reject(new Error("No agent")),
     });
     void ask(first);
     await nth(1, t.signal);
     await ask(second);
+    places.now = 2;
     // Its start began no run, so the next read of the line takes it out.
-    assert.equal(await line.startNow(second), true);
+    assert.equal(await line.startNow(second), "started");
+    places.now = 1;
     let again: Promise<void> | undefined;
     then.press = async () => {
       again = ask(second, { front: true });
@@ -94,14 +96,15 @@ void test("a turn that starts as the page reads the line keeps its status", LIMI
   inWorkspace(async (workspace) => {
     const [first, second] = await three(workspace);
     const then: Then = {};
-    const { line, started, ask, nth } = lineOf(workspace, {
+    const { line, started, places, ask, nth } = lineOf(workspace, {
       workspace: pressing(workspace, then),
       start: () => Promise.reject(new Error("No agent")),
     });
     void ask(first);
     await nth(1, t.signal);
     await ask(second);
-    assert.equal(await line.startNow(second), true);
+    places.now = 2;
+    assert.equal(await line.startNow(second), "started");
     const over = Promise.withResolvers<() => void>();
     // The person gave its page back, and that is being saved.
     then.press = () => over.resolve(line.holds(second));
@@ -122,7 +125,7 @@ void test("an application the person deletes is not among those at work", LIMIT,
     await ask(second);
     quitting.deleted.add(third);
     const over = line.holds(third);
-    // Beside two at work the page would not say that a start of the second stops the first.
+    // Beside two at work the page would not say which one the second waits for.
     assert.deepEqual((await line.view()).running, [String(first)]);
     over();
     started[0]?.end();
@@ -141,7 +144,12 @@ void test("a delete that fails leaves an application in the line as it was", LIM
     // A delete holds the line for its application until it is over.
     for (const application of [second, third]) line.holds(application)();
     const [entry] = (await line.view()).entries;
-    assert.deepEqual(entry, { application: String(second), why: "turn", room: true });
+    assert.deepEqual(entry, {
+      application: String(second),
+      why: "turn",
+      room: true,
+      first: true,
+    });
     assert.equal(line.waits(second), true);
     assert.equal(await line.placeOf(third), "out");
     started[0]?.end();
@@ -156,7 +164,7 @@ void test("the page hears of a Start now that began no run beside a turn at work
   inWorkspace(async (workspace) => {
     const [first, second] = await three(workspace);
     const told: number[] = [];
-    const { line, ask, nth, started } = lineOf(workspace, {
+    const { line, places, ask, nth, started } = lineOf(workspace, {
       start: async () => undefined,
       changed: (id) => told.push(id),
     });
@@ -164,7 +172,8 @@ void test("the page hears of a Start now that began no run beside a turn at work
     await nth(1, t.signal);
     await ask(second);
     told.length = 0;
-    assert.equal(await line.startNow(second), true);
+    places.now = 2;
+    assert.equal(await line.startNow(second), "started");
     while (told.length === 0) {
       t.signal.throwIfAborted();
       await setImmediate();

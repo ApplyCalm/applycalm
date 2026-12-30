@@ -17,6 +17,8 @@ const AGAIN_MS = 60_000;
 // How long an account rests whose agent told no reset. It can be a short refusal or a used-up plan,
 // so the first one in the line tries it once an hour, and a try that fails costs one entry.
 const TRY_AFTER_MS = 3_600_000;
+// How far back a limit with no reset counts until a run after it did its work, as limit-ends.ts does.
+const LONGEST_LIMIT_MS = 40 * 24 * 60 * 60_000;
 
 export interface LineRestOptions extends StandIns {
   readonly failed: (error: unknown) => void;
@@ -30,15 +32,40 @@ export const byTimer: LineRestOptions["later"] = (then, ms) => {
   return () => clearTimeout(timer);
 };
 
+/** What a look at the line finds of the usage limits. */
+export interface Resting {
+  /** Those whose agent is at its limit now, each with the account it waits for. */
+  readonly rests: ReadonlyMap<number, LineRest>;
+  /**
+   * Those that may try an account whose last limit told no reset, each with what it waits for once
+   * another of them tries it.
+   */
+  readonly tries: ReadonlyMap<number, LineRest>;
+}
+
 export interface LineRests {
-  /** Those of `applications` whose agent is at its limit now, each with the account it waits for. */
-  readonly of: (applications: readonly number[]) => Promise<ReadonlyMap<number, LineRest>>;
+  /** What `applications` wait for beside those `atWork`, one of which can try an account already. */
+  readonly of: (applications: readonly number[], atWork: readonly number[]) => Promise<Resting>;
   /** Calls `look` once the first of `rests` is over, in place of what was to be called before. */
   readonly wake: (rests: Iterable<LineRest>, look: () => Promise<void>) => void;
 }
 
+/** What others wait for while one tries the account of `agent`, whose last limit told no reset. */
+async function triedOf(services: StandIns, agent: RunAgent): Promise<LineRest | undefined> {
+  const met = await reachedUntimed(services, agent, LONGEST_LIMIT_MS);
+  if (met === undefined) return undefined;
+  const at = new Date(Date.parse(met) + TRY_AFTER_MS).toISOString();
+  return { agent: namedAgent(agent), at, told: false, trying: true };
+}
+
+interface Account {
+  readonly agent: NamedAgent;
+  readonly rest: LineRest | undefined;
+  readonly tried?: LineRest | undefined;
+}
+
 /** What the turn of `agent` would wait for, or nothing while its account has some of its limit left. */
-async function restOf(services: StandIns, agent: RunAgent) {
+async function restOf(services: StandIns, agent: RunAgent): Promise<LineRest | undefined> {
   const until = await reachedUntil(services, agent, AFTER_RESET_MS);
   if (until !== undefined) return { agent: namedAgent(agent), at: until, told: true };
   const met = await reachedUntimed(services, agent, TRY_AFTER_MS);
@@ -56,7 +83,8 @@ function waker({ failed, later }: Pick<LineRestOptions, "failed" | "later">): Li
     callOff = undefined;
     const mine = Symbol("wait");
     newest = mine;
-    const ends = [...rests].map(({ at }) => Date.parse(at));
+    // The end of a try asks for the next by itself.
+    const ends = [...rests].flatMap(({ at, trying }) => (trying ? [] : [Date.parse(at)]));
     if (ends.length === 0) return;
     let told = false;
     const run = async () => {
@@ -91,28 +119,37 @@ export function lineRests(options: LineRestOptions): LineRests {
       return (await signedInSince?.(agent, since)) === true;
     },
   };
+  /** The agent of each of `applications`, but those whose account was removed. */
+  const agentsOf = async (applications: readonly number[]) => {
+    const picks = await workspace(
+      Effect.forEach(applications, (application) =>
+        Effect.map(agentChoiceOf(application), (picked) => ({ application, picked })),
+      ),
+    );
+    return picks.flatMap(({ application, picked }) => {
+      const agent = agentOf(picked);
+      return agent.removed ? [] : [{ application, agent, named: namedAgent(agent) }];
+    });
+  };
   return {
-    of: async (applications) => {
-      const picks = await workspace(
-        Effect.forEach(applications, (application) =>
-          Effect.map(agentChoiceOf(application), (picked) => ({ application, picked })),
-        ),
-      );
-      const rests = new Map<number, LineRest>();
+    of: async (applications, atWork) => {
+      const [rests, tries] = [new Map<number, LineRest>(), new Map<number, LineRest>()];
+      const working = await agentsOf(atWork);
       // A long line is mostly on one account, whose limit is read once.
-      const accounts: { readonly agent: NamedAgent; readonly rest: LineRest | undefined }[] = [];
-      for (const { application, picked } of picks) {
-        const agent = agentOf(picked);
-        if (agent.removed) continue;
-        const named = namedAgent(agent);
+      const accounts: Account[] = [];
+      for (const { application, agent, named } of await agentsOf(applications)) {
         let account = accounts.find((one) => sameLimit(one.agent, named));
         if (account === undefined) {
-          account = { agent: named, rest: await restOf(services, agent) };
+          const rest = await restOf(services, agent);
+          const tried = rest === undefined ? await triedOf(services, agent) : undefined;
+          const works = working.some((one) => sameLimit(one.named, named));
+          account = works ? { agent: named, rest: rest ?? tried } : { agent: named, rest, tried };
           accounts.push(account);
         }
         if (account.rest !== undefined) rests.set(application, account.rest);
+        if (account.tried !== undefined) tries.set(application, account.tried);
       }
-      return rests;
+      return { rests, tries };
     },
     wake: waker(options),
   };

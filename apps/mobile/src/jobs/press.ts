@@ -65,7 +65,7 @@ export type Press =
       /** The turn at work, or the next one while it waits in the line. */
       readonly input: On & ({ readonly turnId: number } | { readonly inLine: true });
     }
-  /** Its turn in the line comes now, which stops the agent's work on another application. */
+  /** Its turn in the line comes now, or next where it has to wait still. */
   | { readonly name: "startWaiting"; readonly input: string }
   | { readonly name: "moveApplication"; readonly input: On & { readonly status: "applied" } };
 

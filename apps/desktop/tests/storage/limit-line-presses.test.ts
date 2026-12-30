@@ -29,7 +29,7 @@ for (const [how, where, asker] of [
       await ASIDE[how](at);
       aside = await at.workspace(listThreadStates);
     };
-    assert.equal(await line.startNow(at.application, asker), false);
+    assert.equal(await line.startNow(at.application, asker), "noRoom");
     assert.notEqual(aside, undefined);
     assert.deepEqual(await at.workspace(listThreadStates), aside);
     assert.deepEqual(await at.workspace(waitingLine), []);
@@ -47,8 +47,9 @@ void test("a form sent as a phone's Start now is kept starts nothing", LIMIT, as
   await at.goesOn();
   const { line } = at.jobs;
   assert.ok(line);
+  at.state.places = 2;
   at.afterRead.save = () => void line.used(at.application, "sent");
-  assert.equal(await line.startNow(at.application, PHONE), true);
+  assert.equal(await line.startNow(at.application, PHONE), "started");
   assert.equal(line.atWork(at.application), false);
   at.release();
   await going;

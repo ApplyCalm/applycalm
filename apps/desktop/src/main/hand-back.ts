@@ -1,6 +1,7 @@
 // Hand back gives the agent the tab before the workspace has a run for it (ARCHITECTURE §4.3), or
-// puts the application in the line while the agent works on another one (T3_FEATURES §2).
+// puts the application in the line while it has to wait for others (T3_FEATURES §2).
 import { dropForms } from "@applycalm/browser-engine/held";
+import { domainOf } from "@applycalm/browser-engine/reach";
 import { handedTo } from "@applycalm/browser-engine/page-owners";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import { changeStatus } from "@applycalm/core/runs";
@@ -75,6 +76,7 @@ const givenNow = ({ options: { kept, tab } }: Runs, application: number) =>
 const dropsForms = ({ options }: Runs, application: number) =>
   dropForms(options.heldForms(application));
 
+/** With one tab for all, whether another application's turn has it. */
 const othersDrive = (runs: Runs) =>
   [...runs.driven.values()].some((other) => !other.owner.isPersons());
 
@@ -100,9 +102,12 @@ export async function watchHandBack(
   if (runs.driven.get(application)?.stopped) cancelWaiting(runs, application);
   if (runs.working.has(application) || runs.driven.has(application)) return;
   const { line, start } = hands;
-  if (line === undefined || start === undefined || !(line.full(application) || othersDrive(runs))) {
+  const given = runs.options.kept?.given(application);
+  // Known at once, so the press itself decides whether the agent may read that page from now on.
+  const site = given && domainOf(given);
+  if (line === undefined || start === undefined || !line.full(application, site)) {
     // Until its turn has its own place, one asked for meanwhile waits for it.
-    const over = line?.holds(application);
+    const over = line?.holds(application, site);
     let stands = false;
     const asked: Ready = async () => {
       const request = await ready();
@@ -117,7 +122,6 @@ export async function watchHandBack(
     }
     return;
   }
-  const given = runs.options.kept?.given(application);
   if (given !== undefined) givesLater(given, application);
   dropsForms(runs, application);
   const unused = line.unusedSince(application);
@@ -147,7 +151,7 @@ export async function handedBackTurns(
   ready: Ready,
   { unlessAtWork, gaveBack = false }: Pick<HandsBack, "unlessAtWork"> & { gaveBack?: boolean },
 ): Promise<{ readonly turns: Promise<void> } | undefined> {
-  if (othersDrive(runs)) return undefined;
+  if (runs.options.kept === undefined && othersDrive(runs)) return undefined;
   // Asked before the turn takes a tab, whose page the person may never have seen here.
   const given = gaveBack ? undefined : givenNow(runs, application);
   const driven = watchFill(runs, application);

@@ -3,13 +3,13 @@ import { test } from "node:test";
 import {
   FIRST_PLACE,
   FLOATING_WIDTH,
+  floats,
   keptPlace,
   movedBy,
   placeIn,
   type Room,
   roomUnder,
   sizeIn,
-  staysClosed,
   STEP,
   stepOf,
 } from "../../../src/renderer/frame/floating-place.ts";
@@ -67,11 +67,24 @@ void test("the page leaves room under it at the foot, and none once it was moved
   assert.equal(roomUnder({ end: 12, foot: 400 }, 300), 0);
 });
 
+const closed = (...ids: string[]) => ({ shown: undefined, closed: ids });
+
 void test("a closed view stays closed until its application was open or another one is at work", () => {
-  assert.equal(staysClosed("7", "7", undefined), "7");
-  assert.equal(staysClosed("7", undefined, undefined), "7", "between two turns");
-  assert.equal(staysClosed("7", "7", "8"), "7", "another application is open");
-  assert.equal(staysClosed("7", "7", "7"), undefined);
-  assert.equal(staysClosed("7", "8", undefined), undefined);
-  assert.equal(staysClosed(undefined, "7", undefined), undefined);
+  assert.deepEqual(floats(["7"], closed("7"), undefined), closed("7"));
+  assert.deepEqual(floats([], closed("7"), undefined), closed("7"), "between two turns");
+  assert.deepEqual(floats(["7"], closed("7"), "8"), closed("7"), "another application is open");
+  assert.deepEqual(floats(["7"], closed("7"), "7"), { shown: "7", closed: [] });
+  assert.deepEqual(floats(["8"], closed("7"), undefined), { shown: "8", closed: [] });
+  assert.deepEqual(floats(["7"], closed(), undefined), { shown: "7", closed: [] });
+});
+
+void test("with several at work the view keeps to one for as long as the agent works in it", () => {
+  const first = floats(["7"], closed(), undefined);
+  assert.equal(floats(["6", "7"], first, undefined).shown, "7");
+  assert.equal(floats(["6"], first, undefined).shown, "6");
+  // Closing it leaves out all that are at work then, and one that starts later shows.
+  assert.deepEqual(floats(["6", "7"], closed("6", "7"), undefined), closed("6", "7"));
+  assert.deepEqual(floats(["6"], closed("6", "7"), undefined), closed("6", "7"));
+  assert.equal(floats(["6", "7", "8"], closed("6", "7"), undefined).shown, "8");
+  assert.equal(floats(["6", "7"], closed("6", "7"), "7").shown, "7");
 });

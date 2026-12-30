@@ -1,6 +1,6 @@
-// How a turn takes over from the one at work: one application is worked on at a time (PRD §2), so
-// the turn at work gives way first. A turn its provider check stops takes nothing over, so the turn
-// at work goes on and the forms the tab holds stay held.
+// How a turn takes over from one at work: an application has one turn at a time, so its own gives way
+// first, and with one tab for all another's does too. A turn its provider check stops takes nothing
+// over, so the turn at work goes on and the forms the tab holds stay held.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { leftToPerson } from "@applycalm/core/delivery";
 import { dueTurn } from "@applycalm/core/fit";
@@ -179,29 +179,35 @@ export async function startAfterHandover<T>(
   }
 }
 
-/** The turn at work gives way to that of `scope`, but to a `cancelled` one only its own watch does. */
+/**
+ * The turn at work of the same application gives way to that of `scope`, but to a `cancelled` one
+ * only its own watch does. Another application's gives way only where all share one tab.
+ */
 export async function stopPrevious(
   runs: Runs,
   { application: next, tabFree }: Pick<AnyScope, "application" | "tabFree">,
   handBack?: Driven,
   cancelled = false,
 ): Promise<void> {
-  const { working } = runs;
+  const { working, options } = runs;
+  const apart = options.kept !== undefined;
   // A queued Hand back may still be waiting for a document. It has no fiber to interrupt.
   for (const [application, driven] of runs.driven) {
     if (driven === handBack || working.has(application)) continue;
-    if (cancelled && application !== next) continue;
+    if ((cancelled || apart) && application !== next) continue;
     stopDriving(runs, application, driven);
     refresh(runs.options, application);
   }
   if (cancelled) return;
-  // One application is worked on at a time (PRD §2), so another's turn gives way, and says why.
-  const others = [...working].filter(([application]) => application !== next);
+  // Another's turn gives way to this one for the tab they share, and says why.
+  const others = apart ? [] : [...working].filter(([application]) => application !== next);
   for (const [id, fiber] of others) {
     runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
     // A phone's turn starts only while the person leaves the tab alone, which this watch still tells.
     if (tabFree === undefined) runs.driven.get(id)?.owner.toPerson();
     refresh(runs.options, id);
   }
-  await Promise.all([...working.values()].map((fiber) => runs.ends.stopForHandover(fiber)));
+  const own = working.get(next);
+  const ending = [...others.map(([, fiber]) => fiber), ...(own === undefined ? [] : [own])];
+  await Promise.all(ending.map((fiber) => runs.ends.stopForHandover(fiber)));
 }

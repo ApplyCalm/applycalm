@@ -6,7 +6,7 @@ import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { choose, handoff, read, SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import { pdf } from "./interrupted-steps.ts";
-import { approvalOf, endings, firstTurnCalls, shownId, startNow, toldData } from "./job-steps.ts";
+import { approvalOf, endings, firstTurnCalls, shownId, stopFirst, toldData } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ASK_TURN, ANSWER } from "./question-steps.ts";
 
@@ -113,7 +113,7 @@ for (const action of ["approval", "answer"]) {
           },
         );
         assert.deepEqual(result, { saved: { kept: true }, working: true, ready: true });
-        await startNow(page, say);
+        await stopFirst(page);
         await shown(page.getByText(done), { timeout: STEP_MS });
         assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"), "Fill missed the document");
       } finally {

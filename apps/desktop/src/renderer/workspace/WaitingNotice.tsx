@@ -8,13 +8,13 @@ import { type LineRow, lineRows } from "../frame/line-rows.ts";
 import { useLineJobs, useLineWords } from "../frame/line-words.ts";
 import { RoomHolders } from "../frame/RoomHolders.tsx";
 
-/** The one reason it waits, and below it its place and what Start now does to the one at work. */
+/** The one reason it waits, and below it its place. */
 function Reason({ row }: { readonly row: LineRow }) {
   const { t } = useTranslation();
   const words = useLineWords();
-  const stops = words.stops(row);
   const starts = row.rests === undefined ? words.reason(row) : words.limit(row.rests);
-  const waits = row.why === "restart" ? t("line.startsWhenPressed") : starts;
+  const pressed = row.starts === "next" ? t("line.nextWhenPressed") : t("line.startsWhenPressed");
+  const waits = row.why === "restart" ? pressed : starts;
   // A sentence takes the width, and the buttons then stand below it.
   const rests = row.room && row.rests !== undefined;
   const long = !row.room || row.why === "restart" || rests;
@@ -31,7 +31,6 @@ function Reason({ row }: { readonly row: LineRow }) {
         </p>
         {row.room ? null : <RoomHolders className="mt-1" />}
         {place === undefined ? null : <p>{place}</p>}
-        {stops === undefined ? null : <p>{stops}</p>}
       </div>
     </div>
   );
@@ -50,16 +49,19 @@ export function WaitingNotice({ application }: { readonly application: string })
     >
       <Reason row={row} />
       <div className="ms-auto flex flex-wrap justify-end">
-        <Button
-          size="small"
-          kind="plain"
-          icon={Play}
-          disabled={!row.room}
-          className="disabled:text-line-strong disabled:hover:bg-transparent"
-          onClick={() => void window.applycalm.startWaiting(application)}
-        >
-          {t("line.start")}
-        </Button>
+        {/* The first in the line starts by itself, so nothing is offered for it. */}
+        {row.room && row.starts === undefined ? null : (
+          <Button
+            size="small"
+            kind="plain"
+            icon={Play}
+            disabled={!row.room}
+            className="disabled:text-line-strong disabled:hover:bg-transparent"
+            onClick={() => void window.applycalm.startWaiting(application)}
+          >
+            {row.starts === "next" ? t("line.startNext") : t("line.start")}
+          </Button>
+        )}
         <Button
           size="small"
           kind="plain"

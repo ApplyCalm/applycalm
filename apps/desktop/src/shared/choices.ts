@@ -14,6 +14,8 @@ export const TIME_FORMATS = ["language", "12", "24"] as const;
 export const SEND_KEYS = ["enter", "modEnterForLines", "modEnter"] as const;
 /** What a message does while the agent works: go into its turn, or wait for the next one. */
 export const WHILE_WORKING = ["now", "queue"] as const;
+/** How many applications the agent may work on side by side. */
+export const AGENTS_AT_ONCE = [1, 2, 3, 4, 5] as const;
 /** What a screen reader hears of the open application by itself, as T3 Code's setting. */
 export const ANNOUNCEMENTS = ["status", "messages", "everything"] as const;
 
@@ -28,6 +30,7 @@ export const choiceFields = {
   announcements: Schema.optionalKey(Schema.Literals(ANNOUNCEMENTS)),
   askBeforeArchive: Schema.optionalKey(Schema.Boolean),
   askBeforeForget: Schema.optionalKey(Schema.Boolean),
+  agentsAtOnce: Schema.optionalKey(Schema.Literals(AGENTS_AT_ONCE)),
   /** The mode of an application the person picked none for. */
   stepMode: Schema.optionalKey(StepMode),
   /** Whether the agent may look at the person's other applications (ARCHITECTURE §3.6). */
@@ -60,6 +63,7 @@ export const DEFAULT_CHOICES: Choices = {
   announcements: "status",
   askBeforeArchive: true,
   askBeforeForget: true,
+  agentsAtOnce: 2,
   stepMode: "fill",
   looksAtOthers: false,
   recordTab: false,

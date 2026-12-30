@@ -54,11 +54,11 @@ Sending more applications does not get more interviews. The published data we fo
 ## 3. Product principles
 
 1. **The user presses Submit.** The agent cannot submit an application. Enforced in code and covered by a release test, never by prompt alone.
-2. **Quality over volume.** One application at a time, each reviewed.
+2. **Quality over volume.** Every application is reviewed and sent by the user. The agent prepares two at once, or one to five as the user chooses in Settings. The owner chose this on 2026-12-30, in place of one at a time.
 3. **Grounded and checked.** Tailored CV lines and answers must cite the user's profile. Citation shows where a line came from; it does not prove the rewrite is faithful, so the user's review of the diff is the real check. Unknown facts cause a pause and a question.
 4. **Stored locally, and honest about what leaves.** All data lives in a folder on the user's machine. Text needed for a task is sent to the AI provider the user chose, and the app says this plainly before the first run. For Codex it also says that a personal ChatGPT plan (Free, Plus or Pro) may train on what is sent unless the person turns that off, and links to ChatGPT's data controls (owner, 2026-12-01). ApplyCalm operates no server in the desktop phases.
 5. **ApplyCalm supports two kinds of AI credentials.** Codex keeps a ChatGPT token or an OpenAI API key on the person’s computer (Question 71). Accounts that use the same Codex folder share its sign-in. Changing it affects every app using that folder. ApplyCalm does not pay for usage or resell it.
-6. **Go easy on the sites it visits.** No CAPTCHA solving, no stealth plugin, no fingerprint spoofing, one application at a time, no background crawling.
+6. **Go easy on the sites it visits.** No CAPTCHA solving, no stealth plugin, no fingerprint spoofing, one agent on a website at a time, no background crawling.
 7. **No developer concepts on screen.** No terminal panes, config files or harness jargon in the main interface.
 8. **Arabic and English from the first version.** The interface is fully translated and works right to left as well as left to right. More languages are added as plain files. The interface language is separate from the language an application is written in: a user can run ApplyCalm in Arabic and apply in English, or the reverse (see [ARCHITECTURE §12](./ARCHITECTURE.md)). The agent fills a form in any language, from any country (owner, 2026-12-23).
 
@@ -180,7 +180,7 @@ ApplyCalm keeps no list of sites the agent stays off. The owner removed the list
 
 - No CAPTCHA solving, no stealth plugins, no fingerprint spoofing.
 - The built-in browser gives Chrome's user agent, as T3 Code's does (owner, 2026-12-07).
-- One application at a time. No background crawling. A list of jobs is read only when the user presses for it (§6.2).
+- One agent on a website at a time, and five at work at most. No background crawling. A list of jobs is read only when the user presses for it (§6.2).
 - For an employer the user follows, ApplyCalm asks for its public job list on Greenhouse, Lever or Ashby about once a day while the app runs, and reads no page ([ARCHITECTURE §6.4](./ARCHITECTURE.md)). When the user presses **Compare** and says whose, the AI compares the new jobs with their profile in a list on **Find jobs**, from what those public lists say ([ARCHITECTURE §6.6](./ARCHITECTURE.md)). The user starts each application.
 - When a site shows an anti-bot challenge, the agent stops and hands over.
 

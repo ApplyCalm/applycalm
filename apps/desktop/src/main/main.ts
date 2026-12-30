@@ -340,8 +340,11 @@ const tellingIn = (
       phones?.jobChanged(application);
       void limits?.look();
       finds?.jobChanged(application);
-      // A choice in Settings may end what the check of the postings waited for.
-      if (application === undefined) void postings?.sweep();
+      // A choice in Settings may end what the check of the postings waited for, or leave room for
+      // one more application at work.
+      if (application !== undefined) return;
+      void postings?.sweep();
+      of.runs()?.line?.next().catch(caught.actionFailed);
     },
     draw: inBackground ? noticesByFile(app.getPath("userData")) : undefined,
   });

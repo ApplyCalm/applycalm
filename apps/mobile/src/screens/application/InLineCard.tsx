@@ -8,7 +8,7 @@ import { SPACE } from "../../theme/tokens.ts";
 import { useLink } from "../../use.ts";
 import { LimitNote } from "../LimitNote.tsx";
 import { type LineRow, lineRows } from "../line-rows.ts";
-import { reasonOf, stopsOf, WAITS } from "../line-words.ts";
+import { reasonOf, startOf, WAITS } from "../line-words.ts";
 import type { CardOf } from "./card.ts";
 
 /** Where the application stands in the line. The list tells of it, and can come after the job. */
@@ -23,7 +23,6 @@ function useLineRow(application: string): LineRow | undefined {
 export function InLineCard({ job: { application }, open, off }: CardOf) {
   const { t } = useTranslation();
   const row = useLineRow(application);
-  const stops = row && stopsOf(t, row);
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
@@ -32,13 +31,15 @@ export function InLineCard({ job: { application }, open, off }: CardOf) {
         {row?.says.kind === "waitsForLimit" && row.rests ? (
           <LimitNote limits={[row.rests]} />
         ) : null}
-        {stops === undefined ? null : <Words tone="inkMuted">{stops}</Words>}
         <View style={{ gap: SPACE.m }}>
-          <Button
-            label={t("line.start")}
-            disabled={off || row?.room !== true}
-            onPress={() => void open.press({ name: "startWaiting", input: application })}
-          />
+          {/* The first in the line starts by itself, so nothing is offered for it. */}
+          {row?.room === true && row.starts === undefined ? null : (
+            <Button
+              label={startOf(t, row?.starts)}
+              disabled={off || row?.starts === undefined}
+              onPress={() => void open.press({ name: "startWaiting", input: application })}
+            />
+          )}
           <Button
             label={t("line.remove")}
             disabled={off}

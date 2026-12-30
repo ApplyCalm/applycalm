@@ -1,7 +1,9 @@
 import { ChoiceGroup } from "@applycalm/ui";
 import { useTranslation } from "react-i18next";
-import { choicesOf } from "../../shared/choices.ts";
+import { AGENTS_AT_ONCE, choicesOf } from "../../shared/choices.ts";
 import { keepsAwake, type NoticeMode, noticesOf } from "../../shared/settings.ts";
+import { count } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { StepModePicker } from "../StepModePicker.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { SaveFailed } from "./GeneralSettings.tsx";
@@ -41,6 +43,34 @@ export function OnOffRow(props: {
   );
 }
 
+/** How many applications the agent works on side by side. */
+function AtOnceRow({ settings, choose }: Pick<SettingsState, "settings" | "choose">) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  return (
+    <SettingsRow
+      heading="h3"
+      title={t("settings.atOnce.label")}
+      description={t("settings.atOnce.description")}
+      control={
+        <ChoiceGroup
+          hideLabel
+          label={t("settings.atOnce.label")}
+          value={String(choicesOf(settings).agentsAtOnce)}
+          choices={AGENTS_AT_ONCE.map((agents) => ({
+            value: String(agents),
+            label: count(agents, locale),
+          }))}
+          onChange={(chosen) => {
+            const agentsAtOnce = AGENTS_AT_ONCE.find((agents) => String(agents) === chosen);
+            if (agentsAtOnce !== undefined) choose({ agentsAtOnce });
+          }}
+        />
+      }
+    />
+  );
+}
+
 /** What the app does while the agent works: how it tells of what waits, and the computer's sleep. */
 export function WhileWorking({ state }: { readonly state: SettingsState }) {
   const { t } = useTranslation();
@@ -59,6 +89,7 @@ export function WhileWorking({ state }: { readonly state: SettingsState }) {
           />
         }
       />
+      <AtOnceRow settings={settings} choose={choose} />
       <OnOffRow
         title={t("settings.others.label")}
         description={t("settings.others.description")}

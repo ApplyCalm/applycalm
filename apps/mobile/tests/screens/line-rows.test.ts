@@ -1,4 +1,4 @@
-// Where each application in the line stands, what a step does with it, and what Start now stops.
+// Where each application in the line stands, what a step does with it, and how a press starts it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
@@ -41,10 +41,10 @@ void test("the next to start names the one at work, and the others say their pla
   );
 });
 
-void test("beside several at work the next to start names none, and stops none", () => {
+void test("beside several at work the next to start names none", () => {
   const several = { ...line(BOOKS, { ...MAPS, ...turn }), alsoRunning: [BAKERY] };
   const [row] = lineRows(several);
-  assert.deepEqual([row?.says, row?.stops], [{ kind: "waits" }, undefined]);
+  assert.deepEqual(row?.says, { kind: "waits" });
   assert.deepEqual(atWorkIn(several), [BOOKS, BAKERY]);
   const working = [BOOKS, BAKERY, NEW].map((one) => ({ ...one, working: true as const }));
   assert.deepEqual(atWorkBeside(working, several), [{ ...NEW, working: true }]);
@@ -63,14 +63,29 @@ void test("a step names the entry it goes before, and each end has one step alon
   );
 });
 
-void test("Start now says whose work it stops, also one at the same company or without a name", () => {
-  const stops = (running: Line["running"], room = true) =>
-    lineRows(line(running, { ...MAPS, why: "turn", room }))[0]?.stops;
-  assert.deepEqual(stops(BOOKS), { name: "Harbour Lane Books" });
-  assert.deepEqual(stops({ ...MAPS, application: "9", role: "Surveyor" }), { name: "Surveyor" });
-  assert.deepEqual(stops(NEW), { name: undefined });
-  assert.equal(stops(null), undefined);
-  assert.equal(stops(BOOKS, false), undefined);
+void test("one that waits for its website names the one at work there, and lets others pass", () => {
+  const says = (site: Line["running"]) =>
+    lineRows(line(BOOKS, { ...MAPS, ...turn, first: true, site }, { ...BAKERY, ...turn })).map(
+      (row) => row.says,
+    );
+  const next = { kind: "startsAfter", name: "Harbour Lane Books" };
+  assert.deepEqual(says(BOOKS), [{ kind: "waitsForSite", name: "Harbour Lane Books" }, next]);
+  const same = { ...MAPS, application: "9", role: "Surveyor" };
+  assert.deepEqual(says(same)[0], { kind: "waitsForSite", name: "Surveyor" });
+  for (const nameless of [NEW, null])
+    assert.deepEqual(says(nameless)[0], { kind: "waitsForSite", name: undefined });
+});
+
+const starts = (...entries: Line["entries"]) =>
+  lineRows(line(BOOKS, ...entries)).map((row) => row.starts);
+
+void test("a press starts an entry now, or next where it waits still, and the first has none", () => {
+  const waits = { ...turn, first: true } as const;
+  assert.deepEqual(starts({ ...MAPS, ...waits }, { ...BAKERY, ...waits }), [undefined, "next"]);
+  assert.deepEqual(starts({ ...MAPS, ...turn }), ["now"]);
+  // One from before a restart starts nothing by itself, wherever it stands.
+  assert.deepEqual(starts({ ...MAPS, ...waits, why: "restart" }), ["next"]);
+  assert.deepEqual(starts({ ...MAPS, ...waits, room: false }), [undefined]);
 });
 
 void test("one that waits after a restart or for room says so, and so does one that starts next", () => {
@@ -103,6 +118,10 @@ void test("one whose AI is at its usage limit says so, and the next to start is 
     ["waitsForLimit", "startsAfter", "waitsForLimit", "waitsForLimit"],
   );
   assert.deepEqual(limitsIn(waits), [later, sooner]);
+  // One whose account another application tries now waits for how that ends.
+  const tried = { ...sooner, trying: true } as const;
+  const both = [sooner, tried].map((rests) => ({ ...NEW, ...turn, rests }));
+  assert.deepEqual(limitsIn(line(BOOKS, ...both)), [sooner, tried]);
   // One with no room for its page says that alone.
   const full = { ...MAPS, why: "forms", room: false, rests: later } as const;
   assert.deepEqual(limitsIn(line(BOOKS, full, { ...BAKERY, ...turn })), []);

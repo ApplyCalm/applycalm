@@ -23,11 +23,11 @@ export type GoesOnAtReset = (
 export interface Resumed {
   readonly goOnAtReset: GoesOnAtReset;
   /**
-   * Goes on with the applications the app closed on (resume.ts), one after another, each only while
-   * no turn is at work, so a turn the person started since keeps the tab. One the person moved,
-   * snoozed or went on with while it waited is left as it is. Once a fill has a form in the tab, no
-   * other application's turn takes the tab from it, and the rest wait for Continue. The line starts
-   * nothing from this call on until the last is over, so whatever is asked for meanwhile waits.
+   * Goes on with the applications the app closed on (resume.ts), as many side by side as there are
+   * places, while the others wait in the line before whatever is asked for meanwhile. One the
+   * person moved, snoozed or went on with since is left as it is. With one tab for all they go on
+   * one after another, each only while no turn is at work, and once a fill has a form in that tab
+   * the rest wait for Continue.
    */
   readonly goOnAfterRestart: (going: readonly GoesOn[]) => Promise<void>;
   /** Whether the person asked anything of `application`, or a run of it started, since the start. */
@@ -39,12 +39,12 @@ export interface Resumed {
 interface Turns {
   readonly next: NextTurns;
   /** The line the other applications wait in. None with one tab for all. */
-  readonly line?: Pick<JobLine, "holds"> | undefined;
+  readonly line?: Pick<JobLine, "goOnWith"> | undefined;
   readonly stillCurrent: (application: number) => Current;
 }
 
 interface Started {
-  readonly options: Pick<JobRunOptions, "workspace" | "takeFailed" | "changed" | "kept">;
+  readonly options: Pick<JobRunOptions, "workspace" | "takeFailed" | "changed">;
   readonly latestRun: ReadonlyMap<number, unknown>;
   readonly going: Pick<ReturnType<typeof goingTurns>, "through">;
   /** The applications whose fill drove the tab since the start. */
@@ -58,23 +58,16 @@ export function resumed(runs: Started, { next, stillCurrent, line }: Turns) {
   // The applications the person asked something of since the app started.
   const requested = new Set<number>();
   const formOfAnother = (application: number) => {
-    // A form kept in a tab of its own stops no other turn while there is a tab for one more.
-    if (runs.options.kept !== undefined) return !runs.options.kept.room(application);
     const user = runs.readers.currentApplication();
     return user !== undefined && user !== application && runs.control.has(user);
   };
-  const goes = async (application: number) =>
-    !formOfAnother(application) &&
+  const stillGoes = async (application: number) =>
     (await workspace(goesOn)).some((one) => one.application === application);
+  const goes = async (application: number) => !formOfAnother(application) && stillGoes(application);
   const alone: NextTurns = {
     ...next,
-    // The app started with these at work, so they don't wait behind the line.
-    asks: { atOnce: true },
     runTurn: (scope) => next.runIfIdle({ ...scope, stands: () => goes(scope.application) }),
   };
-  /** Holds the line for `one`, if there is one, until the call this gives back. */
-  const holds = (one: GoesOn | undefined) =>
-    (one && line?.holds(one.application)) ?? (() => undefined);
   const resumes: Resumed = {
     goOnAtReset: ({ application, link, atReset }, stands) => {
       const turns: NextTurns = {
@@ -85,21 +78,16 @@ export function resumed(runs: Started, { next, stillCurrent, line }: Turns) {
       return runs.going.through(application, () => goOn(turns, application, link));
     },
     goOnAfterRestart: async (going) => {
-      let release = holds(going[0]);
-      try {
-        for (const [at, { application, link }] of going.entries()) {
-          if (await goes(application))
-            await runs.going
-              .through(application, () => goOn(alone, application, link))
-              .catch(takeFailed);
-          // The next one holds the line before this one lets go, so no other starts in between.
-          const before = release;
-          release = holds(going[at + 1]);
-          before();
-        }
-      } finally {
-        release();
-      }
+      if (line !== undefined)
+        return line.goOnWith(
+          going.map(({ application }) => application),
+          stillGoes,
+        );
+      for (const { application, link } of going)
+        if (await goes(application))
+          await runs.going
+            .through(application, () => goOn(alone, application, link))
+            .catch(takeFailed);
     },
     touched: (application) => requested.has(application) || runs.latestRun.has(application),
     stillCurrent: (application) => {

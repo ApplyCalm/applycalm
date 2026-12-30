@@ -105,7 +105,8 @@
     "limit": "Your AI reached its usage limit, so the applications that use it wait.",
     "limitTry": {
       "today": "It didn’t say when the limit resets. ApplyCalm tries the first one again today at {{time}}.",
-      "on": "It didn’t say when the limit resets. ApplyCalm tries the first one again on {{date}} at {{time}}."
+      "on": "It didn’t say when the limit resets. ApplyCalm tries the first one again on {{date}} at {{time}}.",
+      "now": "ApplyCalm is trying it again now with one application."
     },
     "keepOpen": "Keep ApplyCalm open on your computer.",
     "readyGroup": "Ready to submit",
@@ -257,6 +258,8 @@
     "title": "Waiting line",
     "waits": "Waits its turn",
     "startsAfter": "Starts after {{name}}",
+    "waitsForSite": "Waits for {{name}}, on the same website",
+    "waitsForSiteOther": "Waits for another application on the same website",
     "placeOf": "Place {{place}} of {{total}} in the line",
     "waitsForRoom": "Waits for room",
     "waitsForLimit": "Waits for the limit to reset",
@@ -264,8 +267,7 @@
     "afterRestart": "The applications marked “Not started yet” wait until you press Continue.",
     "goOn": "Continue",
     "start": "Start now",
-    "stopsNamed": "Start now stops the agent’s work on {{name}}.",
-    "stopsOther": "Start now stops the agent’s work on another application.",
+    "startNext": "Start next",
     "remove": "Remove from the line"
   },
   "job": {
@@ -944,7 +946,7 @@
     "start": {
       "title_one": "Prepare {{n}} application",
       "title_other": "Prepare {{n}} applications",
-      "inTurn": "ApplyCalm prepares them one after another.",
+      "inTurn": "ApplyCalm prepares them in turn.",
       "cv": "CV: {{cv}}",
       "changeOne": "Change the CV for {{title}}",
       "adjustAsk_one": "Should the agent adjust the CV for this job?",

@@ -27,18 +27,12 @@ const tab = (address: string, title: string, failed?: string, loading = false): 
 });
 
 /** Presses Save this job on `current`, and notes what it started and whom it told. */
-async function save(
-  current: TabState | null,
-  busy = false,
-  search: number | null = null,
-  open?: number,
-) {
+async function save(current: TabState | null, search: number | null = null, open?: number) {
   const started: Started[] = [];
   const changed: number[] = [];
   const services = {
     currentTab: () => current,
     openJob: () => open,
-    busy: () => busy,
     start: async (link: string, as: StartsAs) => {
       const { roleTitle: title = null, search: into = null, from } = as;
       started.push({ link, title, search: into, ...(from === undefined ? {} : { from }) });
@@ -93,20 +87,15 @@ void test("a blank tab title becomes null and a long title is capped at 200 char
   assert.deepEqual(long.started, [{ link: address, title: "A".repeat(200), search: null }]);
 });
 
-void test("Save this job refuses to interrupt a working turn", async () => {
-  const saved = await save(tab("https://orchard-lane.example/careers/1", "Designer"), true);
-  assert.deepEqual(saved, { result: { kind: "none" }, started: [], changed: [] });
-});
-
 void test("a job saved from an application's page starts beside it, in its browser profile", async () => {
-  const saved = await save(tab("https://orchard-lane.example/jobs/2", "Editor"), false, null, 7);
+  const saved = await save(tab("https://orchard-lane.example/jobs/2", "Editor"), null, 7);
   assert.deepEqual(saved.started, [
     { link: "https://orchard-lane.example/jobs/2", title: "Editor", search: null, from: 7 },
   ]);
 });
 
 void test("a job saved inside a job search starts in it", async () => {
-  const saved = await save(tab("https://orchard-lane.example/jobs/1", "Support"), false, 4);
+  const saved = await save(tab("https://orchard-lane.example/jobs/1", "Support"), 4);
   assert.deepEqual(saved.started, [
     { link: "https://orchard-lane.example/jobs/1", title: "Support", search: 4 },
   ]);
@@ -124,7 +113,6 @@ void test("a job saved from a page that names the fallback agent starts with it"
   const services = {
     currentTab: () => tab("https://orchard-lane.example/jobs/1", "Support Engineer"),
     openJob: () => undefined,
-    busy: () => false,
     start: async (_link: string, as: StartsAs) => {
       asked.push(as);
       return { kind: "started" as const, application: 12 };

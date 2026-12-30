@@ -52,5 +52,6 @@ export const runSettings = (settings: () => Settings) => ({
   stepMode: () => choicesOf(settings()).stepMode,
   looksAtOthers: () => choicesOf(settings()).looksAtOthers,
   ownSetup: (tool: HarnessId) => runsOwnSetup(settings(), tool),
+  places: () => choicesOf(settings()).agentsAtOnce,
   appLanguage: () => settings().language,
 });

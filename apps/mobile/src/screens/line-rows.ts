@@ -10,6 +10,7 @@ type AtWork = NonNullable<NeedsYou["atWork"]>;
 export type Says =
   | { readonly kind: "waits" | "waitsForRoom" | "waitsForLimit" | "notStarted" }
   | { readonly kind: "startsAfter"; readonly name: string }
+  | { readonly kind: "waitsForSite"; readonly name: string | undefined }
   | { readonly kind: "place"; readonly place: number; readonly total: number };
 
 /** Where a step puts an entry: right before another one, or at the end. */
@@ -22,8 +23,8 @@ export interface LineRow extends Entry {
   /** Undefined at that end of the line. */
   readonly up: Step | undefined;
   readonly down: Step | undefined;
-  /** What Start now does to the one at work: stops it, by its name if it has one. */
-  readonly stops: { readonly name: string | undefined } | undefined;
+  /** What a press starts it with: at once, or first in the line. None where neither helps. */
+  readonly starts: "now" | "next" | undefined;
 }
 
 /** Every application of the line that the agent works on now. */
@@ -33,25 +34,35 @@ export const atWorkIn = ({ running, alsoRunning = [] }: Line) =>
 /** The one at work, or nothing beside several, as nobody knows which is over first. */
 const aloneAtWork = (line: Line) => (atWorkIn(line).length === 1 ? line.running : null);
 
-/** The one at work by its company, or by its role beside another application at the same one. */
-function runningName(line: Line, { company }: Entry): string | undefined {
-  const running = aloneAtWork(line);
+/** One at work by its company, or by its role beside another application at the same one. */
+function runningName(running: Line["running"], { company }: Entry): string | undefined {
   if (running === null) return undefined;
   if (running.company !== null && running.company !== company) return running.company;
   return running.role ?? undefined;
 }
 
+/** What a press on the entry `at` its place starts it with. The first in the line stays there. */
+function startOf({ why, room, first }: Entry, at: number): LineRow["starts"] {
+  if (!room) return undefined;
+  if (first === undefined) return "now";
+  return at === 0 && why !== "restart" ? undefined : "next";
+}
+
 export function lineRows(line: Line): LineRow[] {
   const { entries } = line;
-  const stopsOne = aloneAtWork(line) !== null;
-  // An entry kept from before a restart starts nothing until the person asks.
-  const next = entries.findIndex(({ why, rests }) => why !== "restart" && !rests);
+  // An entry kept from before a restart starts nothing until the person asks, and one whose website
+  // is in use lets the others pass.
+  const next = entries.findIndex(
+    ({ why, rests, site }) => why !== "restart" && !rests && site === undefined,
+  );
   const says = (entry: Entry, at: number): Says => {
     if (entry.why === "restart") return { kind: "notStarted" };
     if (entry.why === "forms" || !entry.room) return { kind: "waitsForRoom" };
     if (entry.rests !== undefined) return { kind: "waitsForLimit" };
+    if (entry.site !== undefined)
+      return { kind: "waitsForSite", name: runningName(entry.site, entry) };
     if (at !== next) return { kind: "place", place: at + 1, total: entries.length };
-    const name = runningName(line, entry);
+    const name = runningName(aloneAtWork(line), entry);
     return name === undefined ? { kind: "waits" } : { kind: "startsAfter", name };
   };
   return entries.map((entry, at) => {
@@ -62,7 +73,7 @@ export function lineRows(line: Line): LineRow[] {
       says: says(entry, at),
       up: above && { before: above.application },
       down: last ? undefined : { before: entries[at + 2]?.application ?? null },
-      stops: stopsOne && entry.room ? { name: runningName(line, entry) } : undefined,
+      starts: startOf(entry, at),
     };
   });
 }
@@ -73,12 +84,14 @@ export const waitsUntilContinue = ({ entries }: Line): boolean =>
 
 export type Rests = NonNullable<Entry["rests"]>;
 
+const sameRest = (one: Rests, other: Rests) =>
+  one.at === other.at && one.told === other.told && one.trying === other.trying;
+
 /** The usage limits that some of the line wait for, each time once, in the order of the line. */
 export function limitsIn({ entries }: Line): Rests[] {
   const found: Rests[] = [];
   for (const { rests, room } of entries)
-    if (rests && room && !found.some(({ at, told }) => at === rests.at && told === rests.told))
-      found.push(rests);
+    if (rests && room && !found.some((one) => sameRest(one, rests))) found.push(rests);
   return found;
 }
 

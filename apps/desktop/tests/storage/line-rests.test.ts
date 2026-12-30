@@ -13,7 +13,7 @@ import { agentUsed, choiceOfShown, runAgent } from "../../src/main/run-agent.ts"
 import type { StandIns } from "../../src/main/stand-in.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Agent } from "../../src/shared/job.ts";
-import { LIMIT, lineOf, three } from "./job-line-setup.ts";
+import { job, LIMIT, lineOf, three } from "./job-line-setup.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 import { CLAUDE, CODEX, full, inHours, OWN, ran, servicesOf } from "./stand-in-setup.ts";
 
@@ -144,7 +144,7 @@ void test("one on another agent goes first, and Start now starts one at its limi
     await app.line.next();
     assert.equal(app.started.length, 1);
     // The person's own press tries the agent at once.
-    assert.equal(await app.line.startNow(second), true);
+    assert.equal(await app.line.startNow(second), "started");
     const tried = await app.nth(2, t.signal);
     assert.equal(tried.application, second);
     tried.end();
@@ -168,6 +168,44 @@ void test("a limit with no time holds the line until a run on that account works
     next.end();
     (await app.nth(2, t.signal)).end();
   }),
+);
+
+void test(
+  "with places free one alone tries a limit with no time, and the rest follow",
+  LIMIT,
+  (t) =>
+    inWorkspace(async (workspace) => {
+      const [first, second, third] = await three(workspace);
+      const app = restingLine(workspace);
+      app.places.now = 3;
+      await workspace(chooseAgent(third, choiceOfShown(CLAUDE)));
+      const last = await job(workspace, "Lantern");
+      // The limit was met more than an hour ago, so the account is due a try.
+      await metUntimed(before(workspace, 1.1), first, OWN);
+      app.places.now = 0;
+      for (const one of [first, second, third, last]) await app.ask(one);
+      app.places.now = 3;
+      await app.line.next();
+      await app.nth(2, t.signal);
+      // One on another account starts beside the try.
+      assert.deepEqual(
+        app.started.map(({ application }) => application),
+        [first, third],
+      );
+      const trying = (await app.line.view()).entries.map(({ rests: limit }) => limit?.trying);
+      assert.deepEqual(trying, [true, true]);
+      // Its end asks for the next, so no timer waits.
+      assert.equal(app.timers.length, 0);
+      // The stand-in's run says of no agent what it did, so this one does.
+      await ran(workspace, first, OWN);
+      app.started[0]?.end();
+      await app.nth(4, t.signal);
+      assert.deepEqual(
+        app.started.slice(2).map(({ application }) => application),
+        [second, last],
+      );
+      for (const turn of app.started) turn.end();
+    }),
 );
 
 void test("a limit with no time holds nothing any more after an hour", LIMIT, (t) =>

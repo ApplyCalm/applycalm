@@ -2,23 +2,18 @@ import { useEffect, useState } from "react";
 import type { BrowserActivity } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
 import { controlOnShow } from "./browser-control.ts";
-
-type Fill = Extract<BrowserActivity, object>;
+import { type Fill, lastFills } from "./last-fills.ts";
 
 const FIRST_RETRY_MS = 250;
 const MAX_RETRY_MS = 4_000;
 
-// The last fill known, which its own application's pane still offers to take during an outage.
-let lastFill: Fill | undefined;
-// The last application that changed. A fresh page has heard of none, and waits for a read.
-let lastChanged: string | undefined;
+const last = lastFills();
 type ActivityRead = BrowserActivity | { readonly error: unknown; readonly fill: Fill | undefined };
 
 // A CV approval or answer can start a different turn during the outage. Only the open application's
 // is asked for, as its pane offers no other.
 async function currentFill(application: string | undefined): Promise<Fill | undefined> {
-  if (application === undefined) return undefined;
-  if (application !== lastFill?.application && application !== lastChanged) return undefined;
+  if (application === undefined || !last.mayFill(application)) return undefined;
   const job = await window.applycalm.getJobActivity(application);
   return job.drives && !job.personsTab && job.turnId !== undefined
     ? { application, turnId: job.turnId }
@@ -29,7 +24,7 @@ async function readActivity(application: string | undefined): Promise<ActivityRe
   try {
     return await window.applycalm.getBrowserActivity();
   } catch (error) {
-    const fill = lastFill;
+    const fill = last.of(application);
     try {
       return { error, fill: await currentFill(application) };
     } catch (cause) {
@@ -52,8 +47,7 @@ export function useBrowserControl(
     let delay = 0;
     const reads = latestReads<ActivityRead>((result) => {
       if (typeof result === "object" && "error" in result) {
-        if (result.fill !== undefined || lastFill?.application === application)
-          lastFill = result.fill;
+        last.keep(application, result.fill);
         setActivity(result.fill);
         // Job changes can prompt a read, but must not postpone a scheduled retry.
         if (timer !== undefined) return;
@@ -70,11 +64,11 @@ export function useBrowserControl(
       timer = undefined;
       delay = 0;
       setFailure(undefined);
-      lastFill = typeof result === "object" ? result : undefined;
+      last.keep(application, typeof result === "object" ? result : undefined);
       setActivity(result);
     });
     function refresh(job?: string) {
-      if (job !== undefined) lastChanged = job;
+      if (job !== undefined) last.heard(job);
       void reads.read(() => readActivity(application));
     }
     const stop = window.applycalm.onJobChanged(refresh);

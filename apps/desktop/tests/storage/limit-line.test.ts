@@ -73,10 +73,9 @@ for (const [where, how, asker] of PRESSES)
     await CHANGES[how](at);
     const { line } = at.jobs;
     assert.ok(line);
-    const starting = line.startNow(at.application, asker);
-    // The one at work gives way, so its agent may end.
+    at.state.places = 2;
+    assert.equal(await line.startNow(at.application, asker), "started");
     at.release();
-    assert.equal(await starting, true);
     await going;
     await at.until(async () => (await at.began()) && !at.jobs.goingOn(at.application));
     assert.equal(at.state.turns, 2);

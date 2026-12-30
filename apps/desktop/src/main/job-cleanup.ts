@@ -9,6 +9,7 @@ import { endRun } from "@applycalm/core/runs";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import {
+  activityOf,
   cancelWaiting,
   type Driven,
   type Made,
@@ -110,16 +111,31 @@ export async function releaseTurn(
   };
 }
 
-// The previous fill may still be watching the tab. A different watch always wins.
-export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) {
+/** Tells whether a turn of an application is at work or about to be, or of any without one. */
+export const workingIn =
+  (runs: Runs) =>
+  (application?: number): boolean =>
+    application === undefined
+      ? runs.working.size > 0 || [...runs.driven.keys()].some((id) => activityOf(runs, id).working)
+      : activityOf(runs, application).working;
+
+/**
+ * Whether no turn is at work that one the app starts by itself would take over from: one of its own
+ * application, or any where all share one tab. The previous fill may still be watching the tab. A
+ * different watch always wins.
+ */
+export function idleFor(runs: Runs, scope: AnyScope): boolean {
+  const working = workingIn(runs);
+  const alone = runs.options.kept === undefined;
   const waiting = "sequence" in scope && scope.sequence?.waiting;
   if (!waiting) {
     const afterHold = "sequence" in scope && scope.sequence?.afterHold;
-    return !anyWorking() && (!afterHold || afterHold());
+    return !working(alone ? undefined : scope.application) && (!afterHold || afterHold());
   }
   return (
-    runs.working.size === 0 &&
-    runs.driven.size === 1 &&
+    (alone
+      ? runs.working.size === 0 && runs.driven.size === 1
+      : !runs.working.has(scope.application)) &&
     runs.driven.get(scope.application) === waiting.driven &&
     !waiting.driven.owner.isPersons()
   );

@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import { ApplicationIdSchema } from "../shared/job.ts";
 import { LINE_CHANNELS, LineMoveSchema } from "../shared/waiting-line.ts";
 import { handle } from "./ipc.ts";
-import type { LineCalls } from "./job-line.ts";
+import { type LineCalls, startTold } from "./line-calls.ts";
 
 /** Serves `line`, as `reported` gives it, since the page awaits none of its presses. */
 export function serveLine(window: BrowserWindow, line: LineCalls): void {
@@ -14,8 +14,8 @@ export function serveLine(window: BrowserWindow, line: LineCalls): void {
     line.move(Number(application), before === null ? null : Number(before), asker),
   );
   handle(window, LINE_CHANNELS.leave, ApplicationIdSchema, (id) => line.remove(Number(id)));
-  handle(window, LINE_CHANNELS.start, ApplicationIdSchema, (id, asker) =>
-    line.startNow(Number(id), asker),
-  );
+  handle(window, LINE_CHANNELS.start, ApplicationIdSchema, async (id, asker) => {
+    return startTold(await line.startNow(Number(id), asker), asker);
+  });
   handle(window, LINE_CHANNELS.goOn, Schema.Undefined, (_, asker) => line.goOn(asker));
 }

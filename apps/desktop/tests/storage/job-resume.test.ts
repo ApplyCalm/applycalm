@@ -211,7 +211,9 @@ function linedApp(workspace: Workspace) {
       over,
     ]);
   };
-  return { steps, during, goOnAfterRestart, message };
+  /** Waits until the line read itself after its last turn. */
+  const idle = () => line.next();
+  return { steps, during, goOnAfterRestart, message, idle };
 }
 
 void test(
@@ -225,7 +227,7 @@ void test(
       const early = await cutOffJob(workspace, "early");
       const meanwhile = await cutOffJob(workspace, "meanwhile");
       await workspace(endWorkingRuns);
-      const { steps, during, goOnAfterRestart, message } = linedApp(workspace);
+      const { steps, during, goOnAfterRestart, message, idle } = linedApp(workspace);
       const going = (await workspace(goesOn)).slice(0, 2);
       const sent: Promise<unknown>[] = [];
       // One message comes right as the app is open, and one between the two turns.
@@ -234,6 +236,7 @@ void test(
       sent.push(message(early));
       await resumes;
       await Promise.all(sent);
+      await idle();
       assert.deepEqual(steps, wholeTurns(first, last, early, meanwhile));
     }),
 );

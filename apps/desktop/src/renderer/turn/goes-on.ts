@@ -9,7 +9,8 @@ type Line = {
 
 /**
  * Whether the agent works, or starts the next one by itself. One that waits for room, for a usage
- * limit or for the person's Continue after a restart does not start now.
+ * limit or for the person's Continue after a restart does not start now. One that waits for a
+ * website has an agent at work there.
  */
 export const goesOn = (
   line: Line | undefined,

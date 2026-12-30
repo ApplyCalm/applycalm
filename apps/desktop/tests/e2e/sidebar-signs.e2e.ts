@@ -159,7 +159,7 @@ async function opensList({ page, say, shot }: Look, atWork: string): Promise<str
   });
   await goTo(page, "#applications");
   await shown(listed(page, atWork).getByText(say("waiting.working"), { exact: true }));
-  await shown(listed(page, next).getByText(say("line.waits"), { exact: true }));
+  await shown(listed(page, next).getByText(say("line.waitsForSiteOther"), { exact: true }));
   await shot("works-list");
   return next;
 }

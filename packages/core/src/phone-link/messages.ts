@@ -108,13 +108,27 @@ const Line = Schema.Struct({
     Schema.Struct({
       ...Named.fields,
       why: Schema.Literals(["turn", "forms", "restart"]),
+      /**
+       * It waits for the agent at work on its website, whose application this names, or null where
+       * that one has no name for a phone. Its `why` is "turn", as an older phone app knows no other.
+       */
+      site: Schema.optionalKey(Schema.NullOr(Named)),
       /** Whether there is room for its page, so the person can start it now. */
       room: Schema.Boolean,
+      /** Every place is taken or its website is in use, so Start now only puts it first. */
+      first: Schema.optionalKey(Schema.Literal(true)),
       /**
        * The AI account that is to work on it is at its usage limit, so it waits until `at`: the
-       * reset where the agent `told` one, and a new try otherwise. An older computer leaves it out.
+       * reset where the agent `told` one, and a new try otherwise, or for the end of the try of
+       * another application under way. An older computer leaves it out.
        */
-      rests: Schema.optionalKey(Schema.Struct({ at: Schema.String, told: Schema.Boolean })),
+      rests: Schema.optionalKey(
+        Schema.Struct({
+          at: Schema.String,
+          told: Schema.Boolean,
+          trying: Schema.optionalKey(Schema.Literal(true)),
+        }),
+      ),
     }),
   ),
 });

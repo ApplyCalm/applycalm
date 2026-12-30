@@ -25,15 +25,15 @@ export function LineRests({ className = "", except }: LineRestsProps) {
   const accounts = restingAccounts(line).filter(
     ({ rests: { agent } }) => said === undefined || !sameLimit(agent, said),
   );
-  return accounts.map(({ id, rests }) => (
+  return accounts.map(({ id, rests, startsNow }) => (
     <div
       key={id}
       data-part="line-rests"
       className={`flex flex-col items-start gap-2 text-small text-ink-muted ${className}`}
     >
       <p className="text-pretty wrap-anywhere">{limit(rests)}</p>
-      {/* While another one works a try would stop it, which only a row's own Start now says. */}
-      {line.running.length === 0 ? (
+      {/* With every place taken a press would only move it in the line, as its row's own does. */}
+      {startsNow ? (
         <Button size="small" icon={Play} onClick={() => void window.applycalm.startWaiting(id)}>
           {t("line.startFirst")}
         </Button>

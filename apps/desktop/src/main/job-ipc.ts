@@ -64,7 +64,7 @@ import type { FormPages } from "./form-page-ipc.ts";
 import { afterSiteAnswer, serveGoneForm } from "./gone-form-ipc.ts";
 import { handedBack } from "./job-hand-back.ts";
 import { serveLine } from "./line-ipc.ts";
-import { reported } from "./job-line.ts";
+import { reported } from "./line-calls.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
 import { serveSavedCv, serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
@@ -438,7 +438,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(named, job));
   const { workspace } = services;
   handlePhone(START_LINK, LinkSent, phoneStarts({ workspace, start: runs.start }));
-  const saving = { ...services, busy: runs.anyWorking, start: runs.start };
+  const saving = { ...services, start: runs.start };
   handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, (job) =>
     savingTab.inTurn(async () =>
       saveTabJob(saving, searchNumber(job.search), await chosenFallback(named, job)),

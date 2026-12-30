@@ -5,7 +5,12 @@ import { ipcRenderer } from "electron";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { OutsideAgentsBridge } from "../shared/outside-agents.ts";
 import type { ProblemBridge } from "../shared/problem-report.ts";
-import { LINE_CHANNELS, type LineBridge, parseWaitingLine } from "../shared/waiting-line.ts";
+import {
+  LINE_CHANNELS,
+  type LineBridge,
+  parseLineStart,
+  parseWaitingLine,
+} from "../shared/waiting-line.ts";
 import type { UsageBridge } from "../shared/usage.ts";
 import { limitBridge } from "./limits.ts";
 import { outsideBridge } from "./outside-agents.ts";
@@ -29,7 +34,7 @@ export const lineBridge: LineBridge &
     await ipcRenderer.invoke(LINE_CHANNELS.leave, application);
   },
   startWaiting: async (application) =>
-    (await ipcRenderer.invoke(LINE_CHANNELS.start, application)) === true,
+    parseLineStart(await ipcRenderer.invoke(LINE_CHANNELS.start, application)),
   goOnWithLine: async () => {
     await ipcRenderer.invoke(LINE_CHANNELS.goOn);
   },

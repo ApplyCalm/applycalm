@@ -2,11 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  aloneAtWork,
   lineRows,
   byLink,
   restingAccounts,
-  runningName,
   unreadJobs,
   workingRows,
 } from "../../../src/renderer/frame/line-rows.ts";
@@ -51,8 +49,6 @@ void test("the next one says which it starts after, and those behind it their pl
       ["", undefined, 4],
     ],
   );
-  assert.equal(runningName(line, known, "2"), "Nimbus Bakery");
-  assert.equal(runningName({ running: [], entries: [] }, known, "2"), undefined);
 });
 
 const rests = (cli: "claude" | undefined, at = "2026-12-30T15:00:00.000Z"): LineRest => ({
@@ -88,21 +84,22 @@ void test("each account at its limit is told once, by the first that waits for i
   const at = "2026-12-30T18:00:00.000Z";
   const entries = [
     { ...entry("2"), rests: rests(undefined, at) },
-    { ...entry("3"), rests: rests("claude") },
+    { ...entry("3"), first: true as const, rests: rests("claude") },
     { ...entry("4"), rests: rests(undefined, at) },
     entry("5"),
     // One with no room for its page waits for that first.
     { ...entry("6", "forms", false), rests: rests("claude") },
   ];
   assert.deepEqual(
-    restingAccounts({ entries }).map(({ id, rests: { agent, at: until } }) => [
+    restingAccounts({ entries }).map(({ id, rests: { agent, at: until }, startsNow }) => [
       id,
       agent.cli,
       until,
+      startsNow,
     ]),
     [
-      ["2", undefined, at],
-      ["3", "claude", "2026-12-30T15:00:00.000Z"],
+      ["2", undefined, at, true],
+      ["3", "claude", "2026-12-30T15:00:00.000Z", false],
     ],
   );
   assert.deepEqual(restingAccounts({ entries: [entry("5")] }), []);
@@ -117,12 +114,40 @@ void test("the one at work goes by its role where no company tells the two apart
   const at = (...running: string[]) =>
     lineRows({ running, entries: [entry("2")] }, { jobs: two, unread })[0]?.after;
   assert.deepEqual([at("1"), at("3")], ["Baker", "Mapmaker"]);
-  // Nobody knows which of several is over first, or which one a start stops.
-  assert.equal(at("1", "3"), undefined);
+  // Nobody knows which of several is over first.
+  assert.deepEqual([at("1", "3"), at()], [undefined, undefined]);
+});
+
+void test("one that waits for its website names the one at work there, and lets others pass", () => {
+  const site = { ...entry("2"), why: "site", first: true } as const;
+  const line = {
+    running: ["1", "4"],
+    entries: [{ ...site, beside: "4" }, { ...site, application: "3", beside: "9" }, entry("5")],
+  };
   assert.deepEqual(
-    [[], ["1"], ["1", "3"]].map((running) => aloneAtWork({ running })),
-    [undefined, "1", undefined],
+    lineRows(line, known).map(({ why, after, place }) => [why, after, place]),
+    [
+      ["site", "Fern & Co", undefined],
+      ["site", undefined, undefined],
+      ["turn", undefined, undefined],
+    ],
   );
+});
+
+const starts = (...entries: Parameters<typeof lineRows>[0]["entries"]) =>
+  lineRows({ running: ["1"], entries }, known).map((row) => row.starts);
+
+void test("a press starts an entry now, or next where it waits still, and the first has none", () => {
+  const waits = { ...entry("2"), first: true } as const;
+  const behind = { ...entry("3"), first: true } as const;
+  assert.deepEqual(starts(waits, behind), [undefined, "next"]);
+  assert.deepEqual(starts(entry("2"), entry("3")), ["now", "now"]);
+  // One from before a restart starts nothing by itself, wherever it stands.
+  assert.deepEqual(starts({ ...waits, why: "restart" }), ["next"]);
+  assert.deepEqual(starts({ ...behind, room: false }, { ...behind, room: false }), [
+    undefined,
+    undefined,
+  ]);
 });
 
 void test("Working on leaves out those in the line, and names an unread job by its link", () => {
