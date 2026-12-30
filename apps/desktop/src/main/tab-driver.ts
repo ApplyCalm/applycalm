@@ -31,6 +31,31 @@ export function agentTakes(
   });
 }
 
+/**
+ * Whether a turn of `application` is under way: from its watch or its run on, until its agent is
+ * gone, so no other turn takes the tabs it may still move.
+ */
+export function worksOn(
+  { driven, working, latestRun }: Pick<Runs, "driven" | "working" | "latestRun">,
+  application: number,
+): boolean {
+  if (driven.has(application)) return true;
+  const fiber = working.get(application);
+  // A run begins before the fiber of its turn, while its tools go up.
+  if (fiber === undefined) return latestRun.get(application)?.over.aborted === false;
+  return fiber.pollUnsafe() === undefined;
+}
+
+/** What tells whether a turn is over, and the tabs it then has no more. */
+export type OnTabs = Pick<Runs, "driven" | "working" | "latestRun"> & {
+  readonly options: Pick<Runs["options"], "kept">;
+};
+
+/** The turn of `application` has its tabs no more, once no part of it is under way. */
+export function leavesTabs(runs: OnTabs, application: number): void {
+  if (!worksOn(runs, application)) runs.options.kept?.turnOver(application);
+}
+
 /** Whether a crash of its page ended the turn that drives `application`'s tab, whose harness exits. */
 export function endedByCrash(runs: Parameters<typeof agentTakes>[0], application: number): boolean {
   const turn = runs.working.get(application);

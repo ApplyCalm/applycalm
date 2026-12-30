@@ -287,6 +287,7 @@ void test("their move of a tab a turn took and did not open yet reaches that tur
     given: () => undefined,
     turnsTabs: () => [],
     turnIn: () => taken.by,
+    turnOver: () => undefined,
     shown: () => undefined,
   });
   const { tab, application: owner } = await filling();

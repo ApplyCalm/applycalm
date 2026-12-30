@@ -76,8 +76,9 @@ export function leaveTab(runs: Runs, application: number, made: Made): void {
   leavesUntold(runs, application, made);
   runs.readers.startEnded(application, false);
   if (!made.onTab || made.took === true || made.owner?.heldOnTab === true) return;
-  if (runs.options.heldForms(application, made.page?.id).size === 0)
-    runs.readers.giveBack(application);
+  if (runs.options.heldForms(application, made.page?.id).size > 0) return;
+  runs.readers.giveBack(application);
+  runs.options.kept?.turnOver(application);
 }
 
 /** The turn's harness hands its agent the task. */

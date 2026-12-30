@@ -51,5 +51,6 @@ export const keptPages = ({ tabs, now, open, onFirst, states }: OnShow): KeptPag
   },
   turnsTabs: tabs.turnsTabs,
   turnIn: tabs.turnIn,
+  turnOver: tabs.turnOver,
   shown: () => now()?.page.id,
 });

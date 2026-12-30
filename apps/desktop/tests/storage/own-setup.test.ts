@@ -205,6 +205,9 @@ async function turnsWith(
   const runs = {
     ownSetups: new Set<number>(),
     untold: new Map(),
+    driven: new Map(),
+    working: new Map(),
+    latestRun: new Map(),
     quitting: {
       now: false,
       turns: new Set<Promise<unknown>>(),

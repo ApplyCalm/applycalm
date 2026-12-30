@@ -31,6 +31,7 @@ const kept: KeptPages = {
   given: () => undefined,
   turnsTabs: () => [],
   turnIn: () => undefined,
+  turnOver: () => undefined,
   shown: () => undefined,
 };
 

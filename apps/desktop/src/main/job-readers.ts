@@ -9,6 +9,7 @@ import { type TabMemory, tabMemory } from "./job-tab-memory.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { PersonReads } from "./page-point.ts";
+import { cleanup } from "./turn-ends.ts";
 
 export interface ReaderManager {
   readonly currentApplication: () => number | undefined;
@@ -75,6 +76,8 @@ interface Reading {
 
 /** The page an application's last turn works on, the end of that turn, and its reader if any. */
 interface TurnsPage extends Pick<Reading, "application" | "page"> {
+  /** The id of the page, which it tells no more once it is gone. */
+  readonly tab: number;
   readonly ended: AbortSignal;
   reading?: Reading | undefined;
 }
@@ -89,7 +92,7 @@ function openReadings() {
   return {
     all: () =>
       new Set([...turns.values()].flatMap(({ reading }) => reading ?? []).concat(persons ?? [])),
-    readingOn: (tabId: number) => [...turns.values()].find(({ page }) => page.id === tabId),
+    readingOn: (tabId: number) => [...turns.values()].find(({ tab }) => tab === tabId),
     ofTurn: (application: number) => turns.get(application)?.reading,
     /** Lets go of `reading`, whose turn still has its page. */
     leaves: (reading: Reading) => {
@@ -109,7 +112,7 @@ function openReadings() {
     opens: (reading: Reading, ended: AbortSignal | undefined) => {
       const { application, page } = reading;
       if (ended === undefined) persons = reading;
-      else turns.set(application, { application, page, ended, reading });
+      else turns.set(application, { application, page, tab: page.id, ended, reading });
     },
   };
 }
@@ -132,10 +135,11 @@ function tabReaders(hosts: TabMemory) {
     if (fits !== undefined) opens(fits, ended);
     // A form held for another application stays on its line until this turn's harness hands the
     // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
-    for (const one of before) {
-      hosts.keep(one);
-      if (!all().has(one)) await one.reader.close();
-    }
+    for (const one of before) hosts.keep(one);
+    const now = all();
+    await cleanup(
+      [...before].filter((one) => !now.has(one)).map((one) => () => one.reader.close()),
+    );
     if (fits !== undefined) return fits.reader;
     const reader = pageReaderFor(page, READ_LIMIT_MS, hosts.named(application), application);
     opens({ application, page, reader }, ended);
@@ -190,6 +194,12 @@ interface Lent {
   readonly from: number;
   readonly persons: boolean;
 }
+
+/** Whether `application` has a tab besides `but` that no page and no person opened beside one. */
+const hasFirstTab = (application: number, but: number): boolean =>
+  [...tabOwners.tabsOfOwner(application)].some(
+    (tab) => tab !== but && !tabOwners.isChild(tab) && !tabOwners.isBeside(tab),
+  );
 
 /** The application that last used a first tab. `changed` hears of it as such a tab passes on. */
 function tabUser(changed: (application: number) => void, memory: TabMemory) {
@@ -307,8 +317,9 @@ export function readerManager(
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
       const from = lent.get(application);
-      if (from !== undefined && tabOwners.ownerOf(from.tab) === application)
-        bind(from.from, from.tab, from.persons);
+      const lends = from !== undefined && tabOwners.ownerOf(from.tab) === application;
+      // One that took another tab since has that one, so this stays where it is.
+      if (lends && !hasFirstTab(from.from, from.tab)) bind(from.from, from.tab, from.persons);
       lent.delete(application);
     },
     forget: (application) => {
@@ -326,6 +337,7 @@ export function readerManager(
     // A form dropped tells its application once its end is noted, so a start that drops them tells
     // no one, lest a card read before that note offers Send it on a form gone.
     startEnded: (application, takes) => {
+      if (takes) lent.delete(application);
       if (takes) dropForms(formsThere(beside, application, memory.had()));
       if (starting.delete(application) && !takes) tellChildOwners(changed);
     },
