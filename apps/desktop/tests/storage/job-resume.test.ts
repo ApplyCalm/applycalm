@@ -19,6 +19,7 @@ import type { AnyScope } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 import { LIMIT } from "./job-line-setup.ts";
+import { nextOf } from "./told-turns.ts";
 
 const folder = testFolder("job-resume");
 
@@ -80,11 +81,7 @@ function appOn(workspace: Workspace) {
     return false;
   };
   const next: NextTurns = {
-    workspace,
-    folder,
-    changed: () => undefined,
-    playbooks: [],
-    appLanguage: () => "en",
+    ...nextOf(folder, workspace),
     // A turn the app starts by itself never stops the person's, so it asks for an idle tab.
     runTurn: () => Promise.reject(new Error("The turn did not wait for an idle tab")),
     runIfIdle,
@@ -189,11 +186,7 @@ function linedApp(workspace: Workspace) {
     },
   });
   const next: NextTurns = {
-    workspace,
-    folder,
-    changed: () => undefined,
-    playbooks: [],
-    appLanguage: () => "en",
+    ...nextOf(folder, workspace),
     line: line.up,
     runTurn: ({ application }) => turn(application),
     runIfIdle: ({ application }) => turn(application),

@@ -1,9 +1,6 @@
 // What the person sent starts (ARCHITECTURE §5, step 1): a link on LinkedIn or Indeed starts a run
 // as any other link, words start a search, and one word the tab may not open starts nothing.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { type AgentChoice, agentChoiceOf } from "@applycalm/core/agent-choices";
 import { listApplications } from "@applycalm/core/applications";
@@ -19,11 +16,11 @@ import { readerManager } from "../../src/main/job-readers.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import type { SavedSearch } from "../../src/shared/searches.ts";
 import { shownAgentOf, startsWith } from "../../src/shared/shown-agent.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
+import { nextOf } from "./told-turns.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINKS = [
@@ -32,23 +29,16 @@ const LINKS = [
   "https://uk.indeed.com/viewjob?jk=1a2b3c",
 ];
 
-void test("a link on LinkedIn or Indeed starts an application and its first turn, as any other", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-start-"));
-  try {
-    const workspace = openWorkspace(folder);
+void test("a link on LinkedIn or Indeed starts an application and its first turn, as any other", () =>
+  inWorkspace(async (workspace, folder) => {
     const turns: string[] = [];
     const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
+      ...nextOf(folder, workspace),
       // The turn ends badly here, so nothing follows it.
       runTurn: async (scope: Parameters<NextTurns["runTurn"]>[0]) => {
         turns.push("link" in scope ? scope.link : "a search");
         return false;
       },
-      runIfIdle: async () => false,
     };
     for (const link of LINKS) assert.equal((await startJob(next, ` ${link} `)).kind, "started");
     assert.deepEqual(turns, LINKS);
@@ -58,21 +48,14 @@ void test("a link on LinkedIn or Indeed starts an application and its first turn
       kept.map((row) => row.status),
       ["in_progress", "in_progress", "in_progress"],
     );
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 void test("a new application is added in its browser profile before its first turn", () =>
   inWorkspace(async (workspace, folder) => {
     const order: string[] = [];
     const searched = Promise.withResolvers<void>();
     const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
+      ...nextOf(folder, workspace),
       adds: async (adding, from) => {
         const application = await workspace(adding);
         order.push(`added from ${String(typeof from === "object" ? from.profile : from)}`);
@@ -83,7 +66,6 @@ void test("a new application is added in its browser profile before its first tu
         if (!("link" in scope)) searched.resolve();
         return false;
       },
-      runIfIdle: async () => false,
     };
     await startJob(next, LINKS[0] ?? "", { from: 7 });
     await startSent(next, LINKS[1] ?? "");
@@ -108,17 +90,11 @@ void test("a phone's link takes no browser profile, and a job it chose in a list
   inWorkspace(async (workspace, folder) => {
     const from: unknown[] = [];
     const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
+      ...nextOf(folder, workspace),
       adds: (adding, at) => {
         from.push(at);
         return workspace(adding);
       },
-      runTurn: async () => false,
-      runIfIdle: async () => false,
     };
     const by = { phone: 4, allowed: () => true };
     await startJob(next, LINKS[0] ?? "", { by });
@@ -132,23 +108,18 @@ void test("text that is no link starts nothing", () => {
   assert.deepEqual(linkToRun("file:///Users/rana/cv.pdf"), { kind: "notLink" });
 });
 
-void test("words start an application with no link, the words its first message, and a search turn", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-start-"));
-  try {
-    const workspace = openWorkspace(folder);
+void test("words start an application with no link, the words its first message, and a search turn", () =>
+  inWorkspace(async (workspace, folder) => {
     const tasks: string[] = [];
+    const searched = Promise.withResolvers<void>();
     const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
+      ...nextOf(folder, workspace),
       // The search ends badly here, so no turn follows it.
       runTurn: async (scope) => {
         tasks.push("search" in scope ? ((await scope.search.turn())?.task ?? "") : "a job turn");
+        searched.resolve();
         return false;
       },
-      runIfIdle: async () => false,
     };
     const started = await startSent(next, " Orchard Lane, support engineer\n");
     assert.equal(started.kind, "started");
@@ -162,38 +133,26 @@ void test("words start an application with no link, the words its first message,
       messages.map((message) => message.text),
       ["Orchard Lane, support engineer"],
     );
+    await searched.promise;
     assert.equal(tasks.length, 1);
     assert.match(tasks[0] ?? "", /\{"words":"Orchard Lane, support engineer"\}$/);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("from the message box a link starts its run as before, and a file's address starts nothing", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-start-"));
-  try {
-    const workspace = openWorkspace(folder);
+void test("from the message box a link starts its run as before, and a file's address starts nothing", () =>
+  inWorkspace(async (workspace, folder) => {
     const turns: string[] = [];
     const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
+      ...nextOf(folder, workspace),
       runTurn: async (scope) => {
         turns.push("link" in scope ? scope.link : "a search");
         return false;
       },
-      runIfIdle: async () => false,
     };
     assert.deepEqual(await startSent(next, "file:///Users/rana/cv.pdf"), { kind: "notLink" });
     assert.deepEqual(await workspace(listApplications), []);
     assert.equal((await startSent(next, LINKS[0] ?? "")).kind, "started");
     assert.deepEqual(turns, [LINKS[0]]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 const CODEX: Settings = { language: "en", appearance: "light" };
 const PI: Settings = { ...CODEX, piModel: "openai/sample" };
@@ -335,15 +294,7 @@ void test("a default picked after the person sent a job does not take its first 
 void test("a link and words sent inside a job search both start in it", () =>
   inWorkspace(async (workspace, folder) => {
     const search = await workspace(addSearch("Remote support"));
-    const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
-      runTurn: async () => false,
-      runIfIdle: async () => false,
-    };
+    const next = nextOf(folder, workspace);
     const started: number[] = [];
     for (const sent of [LINKS[0] ?? "", "Support Engineer at Orchard Lane"]) {
       const result = await startSent(next, sent, search);
@@ -360,15 +311,7 @@ void test("a link and words sent inside a job search both start in it", () =>
 void test("an application keeps the agent it started with once another default is picked", () =>
   inWorkspace(async (workspace, folder) => {
     let settings = CODEX;
-    const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
-      runTurn: async () => false,
-      runIfIdle: async () => false,
-    };
+    const next = nextOf(folder, workspace);
     const starts = startsOf(next, (picked) => runAgent(folder, settings, picked));
     const own = { account: null, model: null, effort: null, serviceTier: null };
     const link = await starts.start(LINKS[0] ?? "");

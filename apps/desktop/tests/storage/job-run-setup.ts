@@ -50,16 +50,25 @@ export async function setup(
   return { options, application, link };
 }
 
-export async function inWorkspace<A>(body: (workspace: Workspace, folder: string) => Promise<A>) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-run-"));
-  const runtime = ManagedRuntime.make(storageLayer(folder));
+/** Runs `body` in a folder of its own named after `name`, which goes as soon as it ends. */
+export async function inFolder<A>(name: string, body: (folder: string) => Promise<A>): Promise<A> {
+  const folder = mkdtempSync(join(tmpdir(), `applycalm-${name}-`));
   try {
-    return await body((effect) => runtime.runPromise(effect), folder);
+    return await body(folder);
   } finally {
-    await runtime.dispose();
     rmSync(folder, { recursive: true, force: true });
   }
 }
+
+export const inWorkspace = <A>(body: (workspace: Workspace, folder: string) => Promise<A>) =>
+  inFolder("job-run", async (folder) => {
+    const runtime = ManagedRuntime.make(storageLayer(folder));
+    try {
+      return await body((effect) => runtime.runPromise(effect), folder);
+    } finally {
+      await runtime.dispose();
+    }
+  });
 
 export const words = (url: string) =>
   jobTurn(url, { messages: [], newMessages: [], appLanguage: "en" });

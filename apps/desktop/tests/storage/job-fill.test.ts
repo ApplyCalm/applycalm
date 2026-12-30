@@ -2,8 +2,7 @@
 // that form's host back during the turn, its moves are refused as taken back, even while a host
 // they confirmed before is still held (council of fill-goes-on).
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { decideNavigate } from "@applycalm/browser-engine/guard/navigate";
@@ -24,6 +23,8 @@ import { goOn, type NextTurns } from "../../src/main/job-next.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
+import { nextOf } from "./told-turns.ts";
+import { inFolder } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const PRINTED = {
@@ -39,22 +40,10 @@ const PRINTED = {
 };
 const CARD = { language: "ar", name: "رنا صالح", headline: "", sections: [] };
 
-/** What the turns of an application read, with no turn at work. */
-const nextOf = (folder: string, workspace: NextTurns["workspace"]): NextTurns => ({
-  workspace,
-  folder,
-  changed: () => undefined,
-  playbooks: [],
-  appLanguage: () => "en",
-  runTurn: () => Promise.resolve(false),
-  runIfIdle: () => Promise.resolve(false),
-});
-
 const BIRCH = "https://careers.birch-mill.example/apply/7";
 
-void test("a fill turn whose form's host the person took back refuses its moves as taken back, with an older host held", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
-  try {
+void test("a fill turn whose form's host the person took back refuses its moves as taken back, with an older host held", () =>
+  inFolder("job-fill", async (folder) => {
     const workspace = openWorkspace(folder);
     const application = await approvedFill(workspace, folder, [ORCHARD, BIRCH]);
     const { fillSite } = await fillingTurn(nextOf(folder, workspace), application, LINK);
@@ -72,14 +61,10 @@ void test("a fill turn whose form's host the person took back refuses its moves 
       verdict: "refuse",
       reason: "form_taken_back",
     });
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("a fill turn is told of ApplyCalm's own files beside the person's CV, and beside its PDF only of the Word copy an approval made", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
-  try {
+void test("a fill turn is told of ApplyCalm's own files beside the person's CV, and beside its PDF only of the Word copy an approval made", () =>
+  inFolder("job-fill", async (folder) => {
     const workspace = openWorkspace(folder);
     const application = await approvedFill(workspace, folder, [ORCHARD]);
     const task = async () => {
@@ -105,15 +90,11 @@ void test("a fill turn is told of ApplyCalm's own files beside the person's CV, 
     assert.ok((await task()).includes(`${own}["resume.docx","resume.pdf"]`));
     writeFileSync(join(at, "resume.docx"), "Word");
     assert.ok((await task()).includes(`${own}["resume.pdf"]`));
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 /** The tasks of the turns that run once the agent met a portal's sign-in and the person answered. */
-async function afterPortal(confirmed: boolean, endedWell = true) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
-  try {
+function afterPortal(confirmed: boolean, endedWell = true) {
+  return inFolder("job-fill", async (folder) => {
     const workspace = openWorkspace(folder);
     const application = await approvedFill(workspace, folder, [ORCHARD]);
     const ran: string[] = [];
@@ -151,9 +132,7 @@ async function afterPortal(confirmed: boolean, endedWell = true) {
     await goOn(next, application, LINK);
     const events = (await workspace(runsOf(application))).flatMap(({ events: of }) => of);
     return { ran, last: events.at(-1)?.kind };
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  });
 }
 
 void test("a portal the person takes by hand while the fill still ends goes on to the pack", async () => {
@@ -169,9 +148,8 @@ void test("a site the person says is no portal waits for their Hand back after i
 });
 
 /** What the fill reads once the person said that the form is on no portal, and on a board or not. */
-async function toldAfterNone(board: boolean) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
-  try {
+function toldAfterNone(board: boolean) {
+  return inFolder("job-fill", async (folder) => {
     const workspace = openWorkspace(folder);
     const application = await approvedFill(workspace, folder, [ORCHARD]);
     const run = await workspace(startRun(application, "codex"));
@@ -190,9 +168,7 @@ async function toldAfterNone(board: boolean) {
     const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
     const data = JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
     return [data.form, data.board, data.notPortal];
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  });
 }
 
 void test("the fill of a site the person says is no portal hears so, and of a job board where it is one", async () => {

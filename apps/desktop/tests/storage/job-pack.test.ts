@@ -2,9 +2,7 @@
 // opening reads only the stored draft from SQLite and refuses applications without a draft, and
 // that the pack turn reads the saved answers once its run is at work.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Layer, ManagedRuntime } from "effect";
@@ -41,6 +39,8 @@ import { testFolder } from "./folder.ts";
 import { openEmailDraft, packTurnScope } from "../../src/main/job-pack.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { ownCodexOnly } from "./targets.ts";
+import { nextOf } from "./told-turns.ts";
+import { inFolder } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOB = {
@@ -163,10 +163,9 @@ void test("a new email handoff waits for an earlier document copy from another j
   assert.equal(await readFile(destination, "utf8"), body);
 });
 
-void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missing drafts", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
-  const workspace = openWorkspace(folder);
-  try {
+void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missing drafts", () =>
+  inFolder("job-pack", async (folder) => {
+    const workspace = openWorkspace(folder);
     const application = await setupApp(folder, workspace, BY_EMAIL);
     const opened: string[] = [];
     const copied: string[] = [];
@@ -197,15 +196,11 @@ void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missi
     assert.deepEqual(opened, [
       "mailto:careers@cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20team%2C%20please%20find%20my%20CV%20attached.",
     ]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("an email whose subject is too long for the mail app's address is copied with it", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
-  const workspace = openWorkspace(folder);
-  try {
+void test("an email whose subject is too long for the mail app's address is copied with it", () =>
+  inFolder("job-pack", async (folder) => {
+    const workspace = openWorkspace(folder);
     const application = await setupApp(folder, workspace, BY_EMAIL);
     const run = await workspace(startRun(application, "codex"));
     const draft = { to: "jobs@imaginary.example", subject: "応".repeat(250), body: "Hello team" };
@@ -219,10 +214,7 @@ void test("an email whose subject is too long for the mail app's address is copi
     );
     assert.deepEqual(result, { bodyCopied: true, subjectCopied: true });
     assert.deepEqual(copied, [`${draft.subject}\n\n${draft.body}`]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
 /** Saves `answer` to `question`, as the person does on a card of `application`. */
 async function saved(workspace: Workspace, application: number, question: string, answer: string) {
@@ -341,29 +333,20 @@ const slowQuestion = (mark: string): string =>
   ).join("\n");
 
 /** Runs `body` on a board-only application whose CV is approved, with a clock it moves by `tick`. */
-async function withPack(
+const withPack = (
   body: (next: NextTurns, application: number, tick: () => Promise<void>) => Promise<void>,
-) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pack-"));
-  const runtime = ManagedRuntime.make(Layer.merge(storageLayer(folder), TestClock.layer()));
-  const workspace: Workspace = (effect) => runtime.runPromise(effect);
-  const tick = () => runtime.runPromise(TestClock.adjust("1 second"));
-  const next: NextTurns = {
-    workspace,
-    folder,
-    changed: () => undefined,
-    playbooks: [],
-    appLanguage: () => "en",
-    runTurn: () => Promise.resolve(false),
-    runIfIdle: () => Promise.resolve(false),
-  };
-  try {
-    await body(next, await setupApp(folder, workspace, ON_BOARD), tick);
-  } finally {
-    await runtime.dispose();
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
+) =>
+  inFolder("job-pack", async (folder) => {
+    const runtime = ManagedRuntime.make(Layer.merge(storageLayer(folder), TestClock.layer()));
+    const workspace: Workspace = (effect) => runtime.runPromise(effect);
+    const tick = () => runtime.runPromise(TestClock.adjust("1 second"));
+    const next = nextOf(folder, workspace);
+    try {
+      await body(next, await setupApp(folder, workspace, ON_BOARD), tick);
+    } finally {
+      await runtime.dispose();
+    }
+  });
 
 void test("the pack turn reads the saved answers once its run is at work, so one saved after it was asked for is told", () =>
   withPack(async (next, application) => {

@@ -1,9 +1,6 @@
 // The fields the person pointed at reach the turn that fills the form with their words, each with
 // its ref on the page now, or with word that the page shows it no more.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import type { FieldAt } from "@applycalm/browser-engine/pointed";
@@ -11,11 +8,11 @@ import { shownMessages } from "@applycalm/core/attachments";
 import { keepMessage } from "@applycalm/core/messages";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { fillingTurn } from "../../src/main/job-fill.ts";
-import type { NextTurns } from "../../src/main/job-next.ts";
 import { keptPictures } from "../../src/main/job-pictures.ts";
 import { fieldsNow, pointedOn, whileAgents } from "../../src/main/job-pointed.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
+import { nextOf } from "./told-turns.ts";
+import { inWorkspace } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const CITY = {
@@ -128,21 +125,11 @@ void test("the agent hears nothing of a page the person drives, or once its turn
   ]);
 });
 
-void test("the turn after a message about a field has the words, and says the page did not show it", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pointed-"));
-  try {
-    const workspace = openWorkspace(folder);
+void test("the turn after a message about a field has the words, and says the page did not show it", () =>
+  inWorkspace(async (workspace, folder) => {
     const application = await approvedFill(workspace, folder, [ORCHARD]);
     await workspace(keepMessage(application, { text: WORDS, fields: [CITY] }));
-    const next: NextTurns = {
-      workspace,
-      folder,
-      changed: () => undefined,
-      playbooks: [],
-      appLanguage: () => "en",
-      runTurn: () => Promise.resolve(false),
-      runIfIdle: () => Promise.resolve(false),
-    };
+    const next = nextOf(folder, workspace);
     const { turn } = await fillingTurn(next, application, LINK);
     const run = await workspace(startRun(application, "codex"));
     assert.ok(typeof turn === "function");
@@ -152,22 +139,14 @@ void test("the turn after a message about a field has the words, and says the pa
     assert.ok(typeof data === "object" && data !== null && "pointed" in data);
     const field = { question: CITY.question, kind: "textbox", notFound: true };
     assert.deepEqual(data.pointed, [{ words: WORDS, fields: [field] }]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
 
-void test("a message with a file keeps its fields, which the feed shows again", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-pointed-"));
-  try {
-    const workspace = openWorkspace(folder);
+void test("a message with a file keeps its fields, which the feed shows again", () =>
+  inWorkspace(async (workspace, folder) => {
     const application = await approvedFill(workspace, folder, [ORCHARD]);
     const pictures = [{ name: "note.txt", text: "Berlin since May.", size: 17 }];
     const sent = { application: String(application), text: WORDS, pictures, fields: [CITY] };
     assert.deepEqual(await keptPictures(workspace, folder, sent), { kept: true });
     const kept = (await workspace(shownMessages(application))).find(({ text }) => text === WORDS);
     assert.deepEqual(kept?.fields, [CITY]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
