@@ -179,9 +179,69 @@ void test("a sql template in a comment of the code runs nothing", () => {
   assert.equal(messagesOf(`${notes}\n${migration("DROP TABLE notes")}`).length, 1);
 });
 
+void test("a line of a multiline string cannot hide a later migration statement", () => {
+  for (const line of ["* note", "/* note"]) {
+    const text = `const example = \`first\n${line}\nlast\`;\n${migration("DROP TABLE notes")}`;
+    assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`], line);
+  }
+});
+
+void test("a star at the start of a generator method is not a comment", () => {
+  const text = "const steps = {\n  * up() { yield* sql`DROP TABLE notes`; }\n};";
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`]);
+});
+
+void test("comment marks in separate strings cannot hide the operation between them", () => {
+  const text = [
+    "const first = `example\n/*`;",
+    "yield* sql`ALTER TABLE notes RENAME TO work`;",
+    "const last = `end\n*/`;",
+  ].join("\n");
+  assert.deepEqual(messagesOf(text), [
+    `${PATH}: It runs RENAME: "ALTER TABLE notes RENAME TO work".`,
+  ]);
+});
+
 void test("a pattern in the code hides no statement after it", () => {
   const read = `if (enabled) /[/*]/.exec(name);\n${migration("DROP TABLE notes")}`;
   assert.equal(messagesOf(read).length, 1);
+});
+
+void test("a pattern and a later comment cannot hide the operation between them", () => {
+  const text = "if (enabled) /[/*]/.exec(name);\nyield* sql`DROP TABLE notes`;\n/* end */";
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`]);
+});
+
+void test("an unfinished comment does not excuse a destructive statement", () => {
+  const text = "/* no closing mark\nyield* sql`DROP TABLE notes`;";
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`]);
+});
+
+void test("a line comment ends at each TypeScript line break", () => {
+  for (const end of ["\n", "\r\n", "\r", "\u2028", "\u2029"]) {
+    const text = `// example${end}yield* sql\`DROP TABLE notes\`;`;
+    assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`], end);
+  }
+});
+
+void test("a backtick in a pattern cannot turn two strings into a comment", () => {
+  const text = [
+    "if (enabled) /`/.exec(name);",
+    "const first = `example\n/*`;",
+    "yield* sql`DROP TABLE notes`;",
+    "const last = `end\n*/`;",
+  ].join("\n");
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`]);
+});
+
+void test("a statement in an interpolation between comment marks still counts", () => {
+  const text = [
+    "if (enabled) /`/.exec(name);",
+    "const example = `first",
+    "/* ${(yield* sql`DROP TABLE notes`).length} */",
+    "last`;",
+  ].join("\n");
+  assert.deepEqual(messagesOf(text), [`${PATH}: It runs DROP: "DROP TABLE notes".`]);
 });
 
 void test("a comment that ends before the sql on its line hides no statement", () => {

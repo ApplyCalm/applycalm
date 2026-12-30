@@ -1,5 +1,6 @@
 // A migration only adds (CHECKS.md, "Migrations only add"): a person's workspace holds their data,
 // and an app that drops, renames or rewrites what an older copy made can lose it.
+import { blankComments } from "./lexer.ts";
 import { changedFiles, git, type Finding } from "./lib.ts";
 
 export const MIGRATIONS = "packages/core/src/migrations/";
@@ -122,16 +123,18 @@ function inner(reading: Reading): string {
   return "…";
 }
 
-/**
- * Whether the code at `at` stands in a comment that a line starts with and that has not ended there,
- * so it runs nothing. A line that starts with a star is one of a comment too.
- */
-function inNote(text: string, at: number): boolean {
-  const before = text.slice(0, at);
-  const line = before.slice(before.lastIndexOf("\n") + 1);
-  if (/^\s*(?:\/\/|\*(?=\s)(?!.*\*\/))/.test(line)) return true;
-  const open = [...before.matchAll(/^[^\S\n]*\/\*/gm)].at(-1);
-  return open !== undefined && !before.includes("*/", open.index + open[0].length);
+const NOTE = /^[\t ]*(?:\/\/[^\r\n\u2028\u2029]*|\/\*[\s\S]*?\*\/)/gm;
+const EXAMPLE = /^[^`]*\bsql\s*`[^`]*`[^`]*$/;
+
+// A slash in a pattern can fool the lexer. Skip only a standalone comment both readers agree on,
+// with one plain SQL example. Another backtick or an interpolation could lead back into live code.
+function withoutNotes(text: string): string {
+  const code = blankComments(text);
+  return text.replaceAll(NOTE, (note, at: number) => {
+    if (!EXAMPLE.test(note) || note.includes("${")) return note;
+    const masked = code.slice(at, at + note.length);
+    return masked.trim() === "" ? masked : note;
+  });
 }
 
 /** Each SQL statement of a migration's `sql` templates, as written, nested ones first. */
@@ -139,7 +142,6 @@ function statements(text: string): Reading {
   const reading: Reading = { text, at: 0, statements: [], unended: false };
   const start = /\bsql\s*`/g;
   for (let found = start.exec(text); found !== null; found = start.exec(text)) {
-    if (inNote(text, found.index)) continue;
     reading.at = start.lastIndex;
     reading.statements.push(template(reading));
     start.lastIndex = reading.at;
@@ -149,16 +151,15 @@ function statements(text: string): Reading {
 
 /** Each statement as main's check read it: a `sql` template up to its next backtick. */
 const plainStatements = (text: string): string[] =>
-  [...text.matchAll(/\bsql\s*`([^`]*)`/g)].flatMap(({ 1: statement = "", index }) =>
-    inNote(text, index) ? [] : [statement],
-  );
+  [...text.matchAll(/\bsql\s*`([^`]*)`/g)].map((match) => match[1] ?? "");
 
 // A word in quotes or in a comment is data or a note, not what the statement runs.
 const QUOTED_OR_NOTE = /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g;
 
 // Main's reading runs beside the reader, so a shape the reader misreads is still found as main found
 // it. A statement both read alike is reported once.
-function dropsOrRenames(path: string, text: string): Finding[] {
+function dropsOrRenames(path: string, source: string): Finding[] {
+  const text = withoutNotes(source);
   const reading = statements(text);
   const found = [...reading.statements, ...plainStatements(text)].flatMap((statement) => {
     const word = /\b(drop|rename)\b/i.exec(statement.replaceAll(QUOTED_OR_NOTE, " "))?.[1];
