@@ -28,7 +28,12 @@ export interface PaneProfile {
   readonly dismiss: () => void;
 }
 
-type ByKey<A> = Readonly<Record<string, A>>;
+type ByKey<A> = ReadonlyMap<string, A>;
+
+/** `before` with `next` at `key`. */
+function withKey<A>(before: ByKey<A>, key: string, next: A): ByKey<A> {
+  return new Map(before).set(key, next);
+}
 
 /** The profile the person is asked about, and what the change closes. */
 interface Asked {
@@ -41,21 +46,21 @@ interface Asked {
  * an answer comes, so each answer keeps to its own.
  */
 function useKept(key: string) {
-  const [ids, setIds] = useState<ByKey<string>>({});
-  const [asks, setAsks] = useState<ByKey<Asked | undefined>>({});
-  const [troubles, setTroubles] = useState<ByKey<Trouble | undefined>>({});
+  const [ids, setIds] = useState<ByKey<string>>(new Map());
+  const [asks, setAsks] = useState<ByKey<Asked | undefined>>(new Map());
+  const [troubles, setTroubles] = useState<ByKey<Trouble | undefined>>(new Map());
   const setAsked = useCallback(
-    (next: Asked | undefined) => setAsks((before) => ({ ...before, [key]: next })),
+    (next: Asked | undefined) => setAsks((before) => withKey(before, key, next)),
     [key],
   );
   const setTrouble = useCallback(
-    (next: Trouble | undefined) => setTroubles((before) => ({ ...before, [key]: next })),
+    (next: Trouble | undefined) => setTroubles((before) => withKey(before, key, next)),
     [key],
   );
   const [readsOf] = useState(() =>
-    readsByKey<string>((of, profile) => setIds((before) => ({ ...before, [of]: profile }))),
+    readsByKey<string>((of, profile) => setIds((before) => withKey(before, of, profile))),
   );
-  const now = { id: ids[key], asked: asks[key], trouble: troubles[key] };
+  const now = { id: ids.get(key), asked: asks.get(key), trouble: troubles.get(key) };
   return { ...now, reads: readsOf(key), setAsked, setTrouble };
 }
 
