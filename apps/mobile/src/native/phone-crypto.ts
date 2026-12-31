@@ -10,6 +10,8 @@ import {
   digest,
   getRandomBytes,
 } from "expo-crypto";
+import { Redacted } from "effect";
+import * as Base64Url from "effect/encoding/Base64Url";
 import { nobleCrypto } from "../link/noble-crypto.ts";
 
 const TAG_BYTES = 16;
@@ -41,5 +43,8 @@ const open: LinkCrypto["open"] = async (key, { nonce, associated, data }) => {
 
 export const sha256Of = async (bytes: Uint8Array): Promise<Uint8Array> =>
   new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, new Uint8Array(bytes)));
+
+/** A key at ApplyCalm's own server: 32 random bytes, as text. */
+export const newServerKey = () => Redacted.make(Base64Url.encode(getRandomBytes(32)));
 
 export const phoneCrypto = nobleCrypto({ randomBytes: getRandomBytes, seal, open });

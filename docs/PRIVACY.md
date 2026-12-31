@@ -1,6 +1,6 @@
 # Your data in ApplyCalm
 
-ApplyCalm keeps your data on your computer. It has no server and no account, and it sends no usage reports. A developer can have it send traces to a collector of their own, as [Traces for developers](#traces-for-developers) says. This page says what it keeps, what leaves your computer and how to delete it all.
+ApplyCalm keeps your data on your computer. It needs no server and no account, and it sends no usage reports. One optional server passes [notifications to your phone](#notifications-while-the-phone-app-is-closed), and only once you turn that on. A developer can have it send traces to a collector of their own, as [Traces for developers](#traces-for-developers) says. This page says what it keeps, what leaves your computer and how to delete it all.
 
 ## What is kept, and where
 
@@ -186,7 +186,7 @@ Closing the window does not stop this. ApplyCalm keeps running, with an icon in 
 
 If you use Tailscale, ApplyCalm listens on your Tailscale network too, so that your phone can reach the computer when you are out. The other devices on that network can then see that something listens. ApplyCalm only reads your computer's own network addresses to know that Tailscale is on. It never starts, installs or signs in to it. What Tailscale itself learns about your devices is in its own privacy policy.
 
-Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's.
+Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's. Only notifications do, if you [turn them on](#notifications-while-the-phone-app-is-closed).
 
 A phone needs the code you show in Settings and your **Allow**. ApplyCalm then sends it the list of applications that wait for you, with the company and role of each, what each one waits for and since when. It also sends the applications in the waiting line and the ones at work, with their company and role. The phone can also ask for the list of all your applications, the archived ones too. It then gets the number, company, role and status of each, when it last changed and whether its posting closed. It can ask for any one of them, and gets:
 
@@ -223,6 +223,20 @@ The phone can start a new application from a job link you give it there. The app
 You can remove a phone in Settings at any time, which cuts it off at once. Anything it asked for that has not started is dropped and leaves the waiting line, and a look for jobs it began stops. An application it started that waits for a usage limit to reset waits no more. After a restart ApplyCalm no longer knows which phone started such an application, so if you remove the phone only then, it still goes on by itself at the reset. Press **Don’t continue automatically** on its page if you don't want that. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
 
 The phone app keeps its own key, your computer's key, its name and addresses, and what you chose in the app's Settings. They are in the phone's keychain, or its keystore on Android, and stay out of the phone's backups to other devices. The app keeps no application, CV, CV file, picture or part of your profile. It holds the pages of a CV, the small pictures in the list of CVs and the pictures of an application's page only while you look at them, and drops them when you close them, open Settings over them, leave the app or forget the computer. The list of what waits for you, what you opened from it, your searches for jobs, your profile and what you typed are gone when you close it. The picture your phone keeps for its app switcher shows nothing of your applications. On Android 12 and older, this also stops you from taking a screenshot of the app. On an iPhone, the lock screen shows up to three applications that wait for you or that the agent works on, each with its company, its role or both, and what it needs. Anyone who sees your locked phone can read that. An Apple Watch paired with the phone and the screen of a car with CarPlay can show it too. The phone's own system shows it, and it goes through no server. It can stay there for up to 12 hours after you close the app. Turn off **Show on the lock screen** in the app's Settings to take it away. **Forget this computer** in the app's Settings also takes it away, and deletes the keys and the addresses. After 8 hours the phone ends the status itself and can leave it there for a while. If you closed the app since it came, the app can't take that one away, so swipe it away. An iPhone can keep them after you delete the app, so press it first. Remove the phone on your computer too.
+
+### Notifications while the phone app is closed
+
+No build of ApplyCalm offers this yet. It needs a server of ours that does not run so far. This part says what will hold once one does.
+
+An iPhone shows nothing new from your computer while the app is closed. If you turn on **Notify me while the app is closed** in the phone app's Settings, your computer sends such a notification to ApplyCalm's server, which passes it to Apple, and Apple passes it to your phone. The switch is off at first, and nothing goes to the server before you turn it on.
+
+- **What passes through.** Each notification has what an application needs, its role and its company, and the number your computer gives the application. ApplyCalm's server and Apple can both read it on the way. Your answers, CVs and profile are never in it.
+- **What our server keeps.** An ID for your phone, the address Apple gave the app on it, when the phone registered and called last, and marks by which it recognizes the keys of your phone and your computer. It neither stores nor logs what a notification says. Like any server, it sees the internet address your phone and your computer call from. It writes that down nowhere, and only counts in memory, for an hour, how many phones registered from it.
+- **What your computer keeps.** The key it needs to reach your phone there, in the file `phone-notices.json` in ApplyCalm's folder. No copy you export has it.
+- **When none is sent.** While you are at the computer with ApplyCalm in front, or have the phone app open and connected.
+- **Turning it off.** The server deletes what it keeps of your phone once you turn the switch off or press **Forget this computer**. If the phone can't reach the server then, the app says so and tries again each time you open it. If you remove the phone on your computer, the computer deletes its key at once, and the phone app has the server delete the rest the next time you open it. If you delete the app first, the server drops the phone's address once Apple says the app is gone, and the rest 30 days later. It also deletes a phone that has not called for a year.
+
+Anyone who sees your locked phone can read a notification on it. You can change that in the phone's settings.
 
 A copy you made with **Export workspace** names your phones, without this computer's key. When you restore a copy, no phone is allowed any more, and you add each one again.
 

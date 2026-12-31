@@ -1,5 +1,5 @@
-// The person's choices on this phone: the language, light or dark and what the lock screen shows.
-// They stay on the phone.
+// The person's choices on this phone: the language, light or dark, what the lock screen shows and
+// whether notifications come while the app is closed. They stay on the phone.
 import { Option, Schema } from "effect";
 import { LANGUAGES } from "../languages.ts";
 import type { SafeBox } from "../link/kept.ts";
@@ -9,6 +9,9 @@ const Choices = Schema.Struct({
   appearance: Schema.Literals(["system", "light", "dark"]),
   /** Whether an iPhone's lock screen shows what works and what waits. Left out until it is chosen. */
   lockScreen: Schema.optionalKey(Schema.Boolean),
+  /** Whether ApplyCalm's own server may pass notifications on to an iPhone while the app is closed.
+   * Off until the person turns it on. */
+  notices: Schema.optionalKey(Schema.Boolean),
 });
 export type Choices = typeof Choices.Type;
 export type Appearance = Choices["appearance"];

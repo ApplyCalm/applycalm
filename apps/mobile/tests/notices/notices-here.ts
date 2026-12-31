@@ -1,0 +1,156 @@
+// A phone whose person wants notifications while the app is closed, with the real connection to its
+// computer and a stand-in of ApplyCalm's own server. The test plays the phone's system.
+import { randomBytes } from "node:crypto";
+import { type Computer, FIRST_CALLS } from "@applycalm/core/phone-link/messages";
+import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
+import { Redacted } from "effect";
+import { Notices, type NoticesShown } from "../../src/notices/notices.ts";
+import { serverAt } from "../../src/notices/server.ts";
+import type { PhoneLink } from "../../src/link/phone-link.ts";
+import { connection, type Here, here, NAME, phoneWith } from "../link/phone-here.ts";
+import { TestBox } from "../link/test-box.ts";
+import { type Guest, until } from "../link/test-computer.ts";
+import { answers } from "../finds/look-here.ts";
+
+export const TOKEN = "ab".repeat(32);
+const CALLS = [...FIRST_CALLS, "setNotices"];
+
+/** The phone's system, which asks the person once and gives the app's address at Apple. */
+export class TestSystem {
+  allowed = true;
+  /** Undefined for a phone without internet, whose system then gives no answer at all. */
+  token: string | undefined = TOKEN;
+  /** How many times the app asked whether it may show notifications. */
+  asked = 0;
+  /** How many times the notifications of this app were taken away. */
+  cleared = 0;
+
+  readonly allows = async () => {
+    this.asked += 1;
+    return this.allowed;
+  };
+  readonly address = (): Promise<string> =>
+    this.token === undefined ? new Promise(() => undefined) : Promise.resolve(this.token);
+  readonly clears = async () => {
+    this.cleared += 1;
+  };
+}
+
+export class NoticesHere {
+  readonly at: Here;
+  readonly server: StandInServer;
+  readonly system = new TestSystem();
+  /** What the phone's safe holds of it. */
+  readonly box = new TestBox();
+  /** What each call to the server waits for, and how many there were. */
+  slow: Promise<void> = Promise.resolve();
+  calls = 0;
+  link: PhoneLink;
+  notices: Notices;
+
+  constructor(at: Here, server: StandInServer) {
+    this.at = at;
+    this.link = at.link;
+    this.server = server;
+    this.notices = this.#made();
+  }
+
+  #made(): Notices {
+    const { at, link, server, system, box } = this;
+    const asked = serverAt({
+      address: "https://server.example.com",
+      version: "1.0.0",
+      fetch: async (input, init) => {
+        this.calls += 1;
+        await this.slow;
+        return server.fetch(input, init);
+      },
+    });
+    const notices = new Notices({
+      link,
+      clock: at.clock,
+      box,
+      system,
+      server: async () => asked,
+      newKey: () => Redacted.make(randomBytes(32).toString("base64url")),
+      now: Date.now,
+      sandbox: true,
+    });
+    notices.speaks("ar");
+    return notices;
+  }
+
+  /** The app starts anew, with what its safe holds and the person's choice. */
+  async restarts(wanted: boolean): Promise<void> {
+    this.link.back();
+    this.link = phoneWith(this.at.box, this.at.clock);
+    this.notices = this.#made();
+    this.notices.wanted(wanted);
+    await this.link.start();
+  }
+
+  /** Waits until the screen would say `wanted`. */
+  readonly says = (wanted: NoticesShown) => until(() => this.notices.shown() === wanted);
+
+  /** What the server knows of the one phone it has. */
+  phone() {
+    const [[id, kept] = [undefined, undefined]] = this.server.phones;
+    return { id, ...kept };
+  }
+}
+
+export const allowsCalls = (guest: Guest, computer: Computer, calls: readonly string[] = CALLS) =>
+  guest.end.allow({ ...computer, calls });
+
+/** A phone with a computer that carries out `calls`. */
+export async function pairs({ link, computer }: Here, calls = CALLS): Promise<Guest> {
+  const before = computer.guests.length;
+  link.pair(computer.invite(), NAME);
+  const guest = await computer.guest(before + 1);
+  await until(() => guest.heard.length > 0);
+  await allowsCalls(guest, computer.place, calls);
+  await connection(link, "open");
+  return guest;
+}
+
+/** The computer answers the call that the app made as the `count`th. */
+export async function connects({ at, link }: NoticesHere, count: number): Promise<Guest> {
+  const guest = await at.computer.guest(count);
+  await allowsCalls(guest, at.computer.place);
+  await connection(link, "open");
+  return guest;
+}
+
+/** The app comes back to the front, and its computer answers. */
+export function returns(now: NoticesHere): Promise<Guest> {
+  const { at, link } = now;
+  link.back();
+  link.front();
+  return connects(now, at.computer.guests.length + 1);
+}
+
+/** The computer takes the way to the phone, as the `count`th call it hears of this. */
+export const takes = (guest: Guest, reached = true, count = 1) =>
+  answers(guest, ["setNotices", count], { reached });
+
+/** Runs `body` with a paired phone whose person has not chosen yet. */
+export const noticesHere = (body: (now: NoticesHere, guest: Guest) => Promise<void>) =>
+  here(async (at) => {
+    const guest = await pairs(at);
+    const now = new NoticesHere(at, new StandInServer());
+    try {
+      await body(now, guest);
+    } finally {
+      now.link.back();
+    }
+  });
+
+/** Runs `body` once notifications are on. */
+export const turnedOn = (body: (now: NoticesHere, guest: Guest) => Promise<void>) =>
+  noticesHere(async (now, guest) => {
+    now.notices.wanted(false);
+    now.notices.wanted(true);
+    await takes(guest);
+    await now.says("on");
+    await body(now, guest);
+  });

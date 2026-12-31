@@ -10,7 +10,7 @@ import type { SafeBox } from "../link/kept.ts";
 
 const OPTIONS = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
-export const safeBox = (name: "computer" | "settings"): SafeBox => ({
+export const safeBox = (name: "computer" | "settings" | "notices"): SafeBox => ({
   read: () => getItemAsync(name, OPTIONS),
   write: (text) => setItemAsync(name, text, OPTIONS),
   remove: () => deleteItemAsync(name, OPTIONS),

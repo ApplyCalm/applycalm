@@ -10,16 +10,20 @@ import { LinePresses } from "./jobs/line-presses.ts";
 import { NewNeeds } from "./jobs/new-needs.ts";
 import type { Clock } from "./link/clock.ts";
 import { PhoneLink } from "./link/phone-link.ts";
-import { phoneCrypto, sha256Of } from "./native/phone-crypto.ts";
+import { newServerKey, phoneCrypto, sha256Of } from "./native/phone-crypto.ts";
 import { LivePage } from "./live/live-page.ts";
 import { LiveTabs } from "./live/tabs.ts";
 import { LockScreen } from "./lock-screen/lock-screen.ts";
 import { iPhone } from "./native/live-activity.ts";
+import { iPhoneNotifications } from "./native/notifications.ts";
+import { RELEASED, SERVER } from "./notices/build.ts";
+import { Notices } from "./notices/notices.ts";
 import { MyProfile } from "./profile/my-profile.ts";
 import { ProfileDesk } from "./profile/profile-desk.ts";
 import { Landing } from "./parts/landing.ts";
 import { safeBox } from "./native/safe-box.ts";
 import { AppSettings } from "./settings/app-settings.ts";
+import { VERSION } from "./version.ts";
 
 const clock: Clock = {
   after: (ms, run) => {
@@ -47,6 +51,22 @@ export const linePresses = new LinePresses(link);
 /** An iPhone alone has such a status. */
 export const lockScreen =
   iPhone === undefined ? undefined : new LockScreen({ link, clock, phone: iPhone, now: Date.now });
+/** What the phone's system does with notifications, in a build that has the address of ApplyCalm's own
+ * server. Only an iPhone gets them while the app is closed. */
+export const notifications = SERVER === "" ? undefined : iPhoneNotifications;
+export const notices =
+  notifications === undefined
+    ? undefined
+    : new Notices({
+        link,
+        clock,
+        box: safeBox("notices"),
+        system: notifications,
+        server: async () => (await import("./notices/server.ts")).serverOf(SERVER, VERSION),
+        newKey: newServerKey,
+        now: Date.now,
+        sandbox: !RELEASED,
+      });
 export const newNeeds = new NewNeeds(link, clock);
 /** A card that came up over a screen, which itself goes on taking presses. */
 export const cardLanding = new Landing(clock);

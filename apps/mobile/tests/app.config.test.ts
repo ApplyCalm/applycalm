@@ -2,6 +2,7 @@ import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import type { AndroidConfig, ExportedConfig, ModProps } from "expo/config-plugins";
 import config from "../app.config.ts";
+import { SERVER } from "../src/notices/build.ts";
 
 const plain = config.ios?.infoPlist?.["NSAppTransportSecurity"];
 
@@ -36,6 +37,13 @@ const request = (modName: string): ModProps => ({
 });
 
 const { mods }: ExportedConfig = config;
+
+void test("a build without the address of ApplyCalm's own server asks Apple for no notifications", () => {
+  equal(SERVER, "");
+  const [asks] = (config.plugins ?? []).filter((one) => one[0] === "expo-notifications");
+  deepEqual(asks?.[1], { mode: "development", enableRemoteNotifications: false });
+  equal(config.ios?.infoPlist?.["UIBackgroundModes"], undefined);
+});
 
 void test("a prebuild over the last one names each Android entry once", async () => {
   let manifest: AndroidConfig.Manifest.AndroidManifest = {

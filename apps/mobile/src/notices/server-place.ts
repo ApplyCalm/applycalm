@@ -1,0 +1,136 @@
+// The phone's place at ApplyCalm's own server, kept in a part of the phone's safe for that alone.
+import { NoticesWay } from "@applycalm/core/phone-link/notices";
+import { Option, Schema } from "effect";
+import type { SafeBox } from "../link/kept.ts";
+import type { Missed, Server } from "./server.ts";
+
+const { phone: Id, key: Key } = NoticesWay.fields;
+
+const Registration = Schema.Struct({
+  /** What the server calls the phone, and the phone's own key there. */
+  id: Id,
+  key: Key,
+  /** The computer it is for, and the key the phone made for that. Each computer gets a registration
+   * of its own, so the key of the one before is worth nothing. */
+  computer: Schema.String,
+  computerKey: Key,
+});
+export type Registration = typeof Registration.Type;
+
+const Kept = Schema.Struct({
+  now: Schema.optionalKey(Registration),
+  /** The keys of those that are over. The server may still have them. */
+  over: Schema.Array(Key),
+  /** The computer that has the way to this phone. */
+  handed: Schema.optionalKey(Schema.String),
+});
+type Kept = typeof Kept.Type;
+
+const Written = Schema.fromJsonString(Kept);
+const decode = Schema.decodeUnknownOption(Written);
+const encode = Schema.encodeSync(Written);
+const NONE: Kept = { over: [] };
+
+export interface PlaceParts {
+  readonly box: SafeBox;
+  /** Loaded with the first call. */
+  readonly server: () => Promise<Server>;
+  readonly newKey: () => Registration["computerKey"];
+  readonly now: () => number;
+  /** Whether the app's address is of Apple's test service, as in a build for a test. */
+  readonly sandbox: boolean;
+}
+
+export class ServerPlace {
+  readonly #parts: PlaceParts;
+  /** Undefined until the phone read it. */
+  #kept: Kept | undefined;
+  /** What the server was told last, since the app started. */
+  #told: string | undefined;
+
+  constructor(parts: PlaceParts) {
+    this.#parts = parts;
+  }
+
+  /** The computer it is registered for. */
+  get computer(): string | undefined {
+    return this.#kept?.now?.computer;
+  }
+
+  get handed(): string | undefined {
+    return this.#kept?.handed;
+  }
+
+  async read(): Promise<void> {
+    if (this.#kept !== undefined) return;
+    // What the phone cannot read is lost, and it registers again. The server deletes the old place
+    // once Apple says that nothing reaches it any more.
+    this.#kept = Option.getOrElse(decode(await this.#parts.box.read()), () => NONE);
+  }
+
+  /** Keeps that `computer` has the way, or that none has. */
+  async hands(computer: string | undefined): Promise<void> {
+    if (computer === this.handed) return;
+    const { handed: _before, ...rest } = this.#kept ?? NONE;
+    await this.#keep(computer === undefined ? rest : { ...rest, handed: computer });
+  }
+
+  /** The registration is over. Its key stays until the server deleted it. */
+  async leaves(): Promise<void> {
+    const { now, ...rest } = this.#kept ?? NONE;
+    if (now !== undefined) await this.#keep({ ...rest, over: [...rest.over, now.key] });
+  }
+
+  /** Has the server delete all that is over, and says whether it did. */
+  async forgets(): Promise<boolean> {
+    for (const key of this.#kept?.over ?? []) {
+      const server = await this.#parts.server();
+      if ((await server.forget(key)) !== "forgotten") return false;
+      const kept = this.#kept ?? NONE;
+      await this.#keep({ ...kept, over: kept.over.filter((other) => other !== key) });
+    }
+    return true;
+  }
+
+  /** The registration for `computer`, whose phone is reached at `address`. */
+  async stands(computer: string, address: string): Promise<Registration | Missed> {
+    const before = this.#kept?.now;
+    if (before !== undefined) {
+      const told = await this.#tells(before, address);
+      if (told !== "unknown") return told === "told" ? before : told;
+    }
+    const { server, newKey } = this.#parts;
+    const given = await (await server()).register();
+    if (typeof given === "string") return given;
+    const now = { ...given, computer, computerKey: newKey() };
+    await this.#keep({ over: this.#kept?.over ?? [], now });
+    const told = await this.#tells(now, address);
+    if (told === "told") return now;
+    return told === "unknown" ? "serverAway" : told;
+  }
+
+  async #tells({ id, key, computerKey }: Registration, address: string) {
+    const { server, now, sandbox } = this.#parts;
+    const says = `${id} ${address}`;
+    if (this.#told === says) return "told";
+    const told = await (
+      await server()
+    ).tell(key, {
+      change: now(),
+      system: "ios",
+      sandbox,
+      notices: address,
+      lockScreen: null,
+      computers: [computerKey],
+    });
+    if (told === "told") this.#told = says;
+    return told;
+  }
+
+  async #keep(kept: Kept): Promise<void> {
+    const { box } = this.#parts;
+    const nothing = kept.now === undefined && kept.handed === undefined && kept.over.length === 0;
+    await (nothing ? box.remove() : box.write(encode(kept)));
+    this.#kept = kept;
+  }
+}
