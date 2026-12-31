@@ -156,6 +156,16 @@ const hearing = (limits: (readonly LimitWindow[])[], used: (readonly ModelUse[])
   ...(own.asks ? { asks: own.asks } : {}),
 });
 
+/** What a test puts beside the tool, and what the tool leaves there. */
+const filesOf = (folder: string) => ({
+  home: folder,
+  plant: (name: string, content = "") => writeFileSync(join(folder, name), content),
+  failClose: () => writeFileSync(join(folder, "stuck-close"), ""),
+  kept: (name: string) => readFile(join(folder, name), "utf8"),
+  /** The arguments of the last start. */
+  lastArgs: () => lastArgs(folder),
+});
+
 function toolIn(folder: string, provider: CliProvider, own: Own) {
   const setup = setupIn(folder, provider, own);
   const cwd = join(folder, "run");
@@ -211,10 +221,6 @@ function toolIn(folder: string, provider: CliProvider, own: Own) {
     saveOnceGone: () => {
       save = () => gone(folder);
     },
-    plant: (name: string) => writeFileSync(join(folder, name), ""),
-    failClose: () => writeFileSync(join(folder, "stuck-close"), ""),
-    kept: (name: string) => readFile(join(folder, name), "utf8"),
-    /** The arguments of the last start. */
-    lastArgs: () => lastArgs(folder),
+    ...filesOf(folder),
   };
 }

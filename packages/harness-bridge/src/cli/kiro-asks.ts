@@ -1,0 +1,205 @@
+// The cards for what Kiro asks with the person's own setup (ARCHITECTURE §3.3, "User override"). The
+// shapes are those of 2.37.1. The owner reads every change to this file line by line (rule 28).
+import { Option, Schema } from "effect";
+import {
+  type AcpAsks,
+  acpAsks,
+  type AcpCard,
+  type Around,
+  type CardOf,
+  choiceCard,
+  type Told,
+} from "../acp/asks.ts";
+import { appendCard, deleteCard, editCard, type Places, writeCard } from "../acp/file-cards.ts";
+import type { AskPerson, HarnessAsk } from "../asks.ts";
+
+const HIDDEN =
+  "ApplyCalm can't show the person all that this changes. Name the file by its full path. Change one place of a text file with str_replace, with an oldStr that is in the file once and word for word, write a whole text file with fs_write, add to one with fs_append or delete one with delete_file.";
+
+// Kiro's own words for a request. They come from its settings and tools, never from the model.
+const readMeta = Schema.decodeUnknownOption(
+  Schema.Struct({
+    kiro: Schema.Struct({
+      type: Schema.optionalKey(Schema.String),
+      toolId: Schema.optionalKey(Schema.String),
+      command: Schema.optionalKey(Schema.String),
+      consent: Schema.optionalKey(
+        Schema.Struct({ capability: Schema.String, resource: Schema.String }),
+      ),
+      files: Schema.optionalKey(
+        Schema.Array(Schema.Struct({ path: Schema.String, toolCallId: Schema.String })),
+      ),
+    }),
+  }),
+);
+type Kiro = Option.Option.Value<ReturnType<typeof readMeta>>["kiro"];
+
+// What a hook of the person's or Kiro's own check wants to know. The title has only its first words.
+const Asks = Schema.Struct({
+  question: Schema.optionalKey(Schema.String),
+  reason: Schema.optionalKey(Schema.String),
+});
+const readAsks = Schema.decodeUnknownOption(
+  Schema.Struct({
+    kiro: Schema.Struct({
+      hookAsk: Schema.optionalKey(Asks),
+      hookConfirm: Schema.optionalKey(Asks),
+      safetyOverride: Schema.optionalKey(Asks),
+    }),
+  }),
+);
+
+// A part these do not know could change what a yes does.
+const whole = { onExcessProperty: "error" } as const;
+const words = Schema.optionalKey(Schema.NullOr(Schema.String));
+const readCommand = Schema.decodeUnknownOption(
+  Schema.Struct({
+    command: Schema.String,
+    description: words,
+    cwd: words,
+    run_in_background: Schema.optionalKey(Schema.Literal(false)),
+    timeout: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  }),
+  whole,
+);
+const readText = Schema.decodeUnknownOption(
+  Schema.Struct({ path: Schema.String, text: Schema.String }),
+  whole,
+);
+const readReplace = Schema.decodeUnknownOption(
+  Schema.Struct({
+    path: Schema.String,
+    oldStr: Schema.String,
+    newStr: Schema.String,
+    replace_all: Schema.optionalKey(Schema.Literal(false)),
+  }),
+  whole,
+);
+const readDelete = Schema.decodeUnknownOption(
+  Schema.Struct({ targetFile: Schema.String, explanation: words }),
+  whole,
+);
+const readFetch = Schema.decodeUnknownOption(Schema.Struct({ url: Schema.String }));
+const readTool = Schema.decodeUnknownOption(Schema.Struct({ arguments: Schema.Unknown }));
+
+const asJson = (value: unknown) =>
+  value === undefined || value === null ? {} : { toolGets: JSON.stringify(value, null, 2) };
+
+/** One of Kiro's own tools, with all that it gets. */
+const toolAsk = (tool: string | undefined, gets: unknown): HarnessAsk => ({
+  kind: "server",
+  server: "Kiro",
+  builtIn: true,
+  ...(tool === undefined ? {} : { tool }),
+  message: "",
+  ...asJson(gets),
+});
+
+/** The card of a call that changes files, or nothing where the person could not judge it. */
+function fileCard(tool: string | undefined, input: unknown, places: Places): AcpCard | undefined {
+  if (tool === "str_replace") {
+    const read = Option.getOrUndefined(readReplace(input));
+    return read && editCard({ path: read.path, old: read.oldStr, now: read.newStr }, places);
+  }
+  if (tool === "delete_file") {
+    const read = Option.getOrUndefined(readDelete(input));
+    return read && deleteCard(read.targetFile, places);
+  }
+  const read = Option.getOrUndefined(readText(input));
+  if (read === undefined) return undefined;
+  if (tool === "fs_append") return appendCard(read.path, read.text, places);
+  return tool === "fs_write" ? writeCard(read.path, read.text, places) : undefined;
+}
+
+/**
+ * A command, whose card shows the whole call. Kiro asks for one again by its folder, and then names
+ * no command. The one it names is what runs, so the call has to hold the same.
+ */
+function commandCard(input: unknown, named: string | undefined, cwd: string): AcpCard | undefined {
+  const read = Option.getOrUndefined(readCommand(input));
+  if (read === undefined || (named !== undefined && named !== read.command)) return undefined;
+  const reason = read.description?.trim() ? { reason: read.description } : {};
+  const place = read.cwd?.trim() ? read.cwd : cwd;
+  const ask = {
+    kind: "command",
+    command: read.command,
+    cwd: place,
+    access: [],
+    ...reason,
+  } as const;
+  return { ask, wholeCall: true };
+}
+
+/** A tool of a server, or nothing for ApplyCalm's own, which ask the person themselves. */
+function serverCard(resource: string, input: unknown, ours: string): AcpCard | undefined {
+  if (resource.startsWith(`${ours}/ac_`)) return undefined;
+  const at = resource.indexOf("/");
+  const gets = Option.getOrUndefined(readTool(input))?.arguments ?? input;
+  return {
+    ask: {
+      kind: "server",
+      server: at < 0 ? resource : resource.slice(0, at),
+      ...(at < 0 ? {} : { tool: resource.slice(at + 1) }),
+      message: "",
+      ...asJson(gets),
+    },
+  };
+}
+
+/**
+ * The end of a turn, where Kiro asks for all of its changes once more. The person said yes to each
+ * by its card, but not to one their own rules let through.
+ */
+function reviewCard(files: Kiro["files"], title: string, { wasAllowed }: Around) {
+  if (files !== undefined && files.length > 0 && files.every((file) => wasAllowed(file.toolCallId)))
+    return undefined;
+  return { ask: toolAsk(title, files && [...new Set(files.map(({ path }) => path))]) };
+}
+
+function questionOf({ _meta }: Told): string | undefined {
+  const asks = Option.getOrUndefined(readAsks(_meta))?.kiro;
+  const said = asks?.hookAsk ?? asks?.hookConfirm ?? asks?.safetyOverride;
+  return said?.question ?? said?.reason;
+}
+
+interface Run {
+  /** The name ApplyCalm's own server has in this run alone. */
+  readonly ours: string;
+  readonly cwd: string;
+}
+
+const kiroCards =
+  ({ ours, cwd }: Run): CardOf =>
+  (call, around) => {
+    const { request, told } = around;
+    const { _meta: meta } = request;
+    const kiro = Option.getOrUndefined(readMeta(meta))?.kiro;
+    const title = call.title ?? "";
+    if (kiro?.type === "turn_approval") return reviewCard(kiro.files, title, around);
+    // What asks by no tool is a question of a hook or of Kiro itself.
+    if (kiro?.toolId === undefined && kiro?.consent === undefined)
+      return choiceCard(request, questionOf(told)) ?? { ask: toolAsk(title, told.rawInput) };
+    const { toolId, command, consent } = kiro;
+    const input = told.rawInput;
+    if (consent?.capability === "mcp") return serverCard(consent.resource, input, ours);
+    // The run's folder is the one Kiro works in. Its `~` leads to a place nobody here knows.
+    if (consent?.capability === "fs_write")
+      return fileCard(toolId, input, { cwd, home: "" }) ?? HIDDEN;
+    const known = commandCard(input, command, cwd);
+    if (known !== undefined) return known;
+    const site =
+      consent?.capability === "web_fetch" ? Option.getOrUndefined(readFetch(input)) : undefined;
+    if (site !== undefined) return { ask: { kind: "command", site: site.url, access: [] } };
+    const named = command === undefined ? {} : { command };
+    const gets = typeof input === "object" && input !== null ? { ...input, ...named } : undefined;
+    return {
+      ask: toolAsk(
+        toolId ?? title,
+        gets ?? (consent && { [consent.capability]: consent.resource }),
+      ),
+    };
+  };
+
+/** Answers what Kiro asks in one turn. It reads the words of a no beside the answer. */
+export const kiroAsks = (person: AskPerson | undefined, run: Run): AcpAsks =>
+  acpAsks(person, kiroCards(run), (why) => ({ kiro: { rejectionReason: why } }));

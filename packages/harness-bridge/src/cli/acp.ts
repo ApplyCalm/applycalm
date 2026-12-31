@@ -2,7 +2,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { Effect, Option, Schema } from "effect";
-import { type AcpCommand, type AcpFailure, acpModels, runAcp } from "../acp/client.ts";
+import {
+  type AcpCommand,
+  type AcpFailure,
+  acpModels,
+  runAcp,
+  type Selection,
+} from "../acp/client.ts";
 import type { HarnessTurn } from "../harness.ts";
 import {
   besideTyped,
@@ -12,6 +18,8 @@ import {
   withoutConnection,
   withVariables,
 } from "../typed.ts";
+import { antigravityOwnSetup, kiroOwnSetup } from "./acp-own-setup.ts";
+import { AGENT, sessionOf } from "./acp-session.ts";
 import { readTool } from "./lines.ts";
 import {
   cliEnv,
@@ -23,20 +31,6 @@ import {
 } from "./provider.ts";
 
 type AcpProvider = "antigravity" | "kiro";
-
-const sessionOf = (turn: HarnessTurn | undefined, meta?: Record<string, unknown>) => ({
-  mcpServers: turn
-    ? [
-        {
-          type: "http" as const,
-          name: "applycalm",
-          url: turn.server.url,
-          headers: [{ name: "Authorization", value: turn.server.authorization }],
-        },
-      ]
-    : [],
-  ...(meta ? { _meta: meta } : {}),
-});
 
 const typedOf = ({ typed = NOTHING_TYPED }: CliSetup) => typed;
 // What would sign the tool in or end it, where ApplyCalm speaks to it. Antigravity takes each flag
@@ -68,8 +62,6 @@ const ownAgent = (provider: AcpProvider, setup: CliSetup) =>
 
 const keepJson = (file: string, value: unknown) =>
   writeFile(file, JSON.stringify(value), { flag: "wx", mode: 0o600 });
-
-const AGENT = "applycalm";
 
 // Antigravity asks before any other file is read, and the client turns every request down.
 const REFUSED = ["command", "write_file", "read_url", "execute_url"].map((tool) => `${tool}(*)`);
@@ -159,12 +151,10 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
       ...args,
     ],
     cwd: work,
-    env: envOf(setup, { AGY_CLI_DISABLE_AUTO_UPDATE: "true" }),
+    env: envOf(setup, QUIET),
     // The tools' schemas go in the prompt, as the agent may not read the folder they are saved in.
     session: sessionOf(turn, turn && { antigravity: { forceAllToolsEager: true } }),
     ...watched(setup, antigravityAllows(results)),
-    levels: "thought_level",
-    steers: steersFrom,
   } satisfies AcpCommand;
 }
 
@@ -207,8 +197,6 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     // The v3 engine refuses `--agent` and takes the session's first agent here.
     session: sessionOf(turn, ownAgent("kiro", setup) ? undefined : { kiro: { modeId: AGENT } }),
     ...watched(setup, kiroAllows),
-    levels: "effortLevel",
-    steers: () => "kiro",
   } satisfies AcpCommand;
 }
 
@@ -221,17 +209,36 @@ const withoutNotes = (turn: HarnessTurn): HarnessTurn => ({
   },
 });
 
-const commands = { antigravity, kiro };
+/** What an agent starts with that the person's own setup does not change. */
+const PARTS: Record<AcpProvider, Pick<AcpCommand, "levels" | "steers">> = {
+  antigravity: { levels: "thought_level", steers: steersFrom },
+  kiro: { levels: "effortLevel", steers: () => "kiro" },
+};
+// Antigravity's own updater would run beside the turn.
+const QUIET = { AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
 
-const commandFor = (
+const commands = { antigravity, kiro };
+const ownSetups = { antigravity: antigravityOwnSetup, kiro: kiroOwnSetup };
+
+async function commandOf(
   provider: AcpProvider,
   setup: CliSetup,
   cwd: string,
   turn?: HarnessTurn,
+): Promise<AcpCommand> {
+  if (turn === undefined || setup.ownSetup !== true)
+    return { ...(await commands[provider](setup, cwd, turn)), ...PARTS[provider] };
+  const env = envOf(setup, provider === "antigravity" ? QUIET : {});
+  const start = { program: setup.program, args: argsOf(provider, setup), env, turn };
+  return { ...(await ownSetups[provider](start)), ...PARTS[provider] };
+}
+
+const commandFor = (
+  ...asked: Parameters<typeof commandOf>
 ): Effect.Effect<AcpCommand, CliFailure> =>
   Effect.tryPromise({
-    try: (): Promise<AcpCommand> => commands[provider](setup, cwd, turn),
-    catch: () => new CliFailure({ provider, step: "config" }),
+    try: () => commandOf(...asked),
+    catch: () => new CliFailure({ provider: asked[0], step: "config" }),
   });
 
 const partsOf = ({ step, limit }: AcpFailure) => ({ step, ...(limit ? { limit } : {}) });
@@ -262,13 +269,16 @@ export const acpCliModels = (provider: AcpProvider, setup: CliSetup, cwd: string
     Effect.mapError(named(provider)),
   );
 
+// Kiro asks for nothing while this is on.
+const ASKS: Selection = ["autopilot", "off"];
+
 /** The options ApplyCalm sets on a session, without those the person's arguments decide. */
-const selectionOf = (provider: AcpProvider, setup: CliSetup, model: string) => [
-  ...(provider === "kiro" && !ownAgent("kiro", setup)
-    ? [["mode", AGENT] as const, ["autopilot", "off"] as const]
-    : []),
-  ...(names(typedOf(setup).args, "--model") ? [] : [["model", model] as const]),
-];
+function selectionOf(provider: AcpProvider, setup: CliSetup, model: string): readonly Selection[] {
+  const picked: Selection[] = names(typedOf(setup).args, "--model") ? [] : [["model", model]];
+  if (provider !== "kiro") return picked;
+  if (setup.ownSetup === true) return [ASKS, ...picked];
+  return ownAgent("kiro", setup) ? picked : [["mode", AGENT], ASKS, ...picked];
+}
 
 export const runAcpCli = (
   provider: AcpProvider,
@@ -281,7 +291,8 @@ export const runAcpCli = (
     const command = yield* commandFor(provider, setup, turn.cwd, turn);
     const select = selectionOf(provider, setup, model);
     // Another agent than ApplyCalm's has none of its instructions, so they go before the task.
-    const told = ownAgent(provider, setup) ? withInstructions(turn) : turn;
+    const own = setup.ownSetup === true || ownAgent(provider, setup);
+    const told = own ? withInstructions(turn) : turn;
     const shown = provider === "kiro" ? withoutNotes(told) : told;
     const end = yield* runAcp({ ...command, select, effort }, shown, model);
     if (end !== "completed")

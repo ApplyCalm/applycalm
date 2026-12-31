@@ -30,6 +30,9 @@ void test("the tools that run with the person's own setup are saved, and none is
   assert.deepEqual([works("codex"), works("claude"), works("opencode")], [false, true, true]);
   await keeper.change({ ownSetupTools: ["opencode"] });
   assert.deepEqual([works("claude"), works("opencode")], [false, true]);
+  // Each tool that has a switch can be on at once.
+  await keeper.change({ ownSetupTools: ["opencode", "antigravity", "kiro", "claude"] });
+  assert.deepEqual([works("antigravity"), works("kiro"), works("pi")], [true, true, false]);
   const off = await keeper.change({ ownSetupTools: [] });
   assert.deepEqual(["ownSetupTools" in off, anyOwnSetup(off)], [false, false]);
 });

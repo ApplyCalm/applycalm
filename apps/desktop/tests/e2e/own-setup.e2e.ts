@@ -29,6 +29,8 @@ const TURNS = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN];
 
 const CLAUDE = { cliModel: "claude/opus" } as const;
 const OPENCODE = { openCode: { source: "direct", model: "openai/sample" } } as const;
+const ANTIGRAVITY = { cliModel: "antigravity/sample" } as const;
+const KIRO = { cliModel: "kiro/sample" } as const;
 const EACH = [
   { language: "en", tool: "Codex", saved: { ownSetup: true }, with: {} },
   { language: "ar", tool: "Codex", saved: { ownSetup: true }, with: {} },
@@ -36,6 +38,20 @@ const EACH = [
   { language: "ar", tool: "Claude Code", saved: { ownSetupTools: ["claude"] }, with: CLAUDE },
   { language: "en", tool: "OpenCode", saved: { ownSetupTools: ["opencode"] }, with: OPENCODE },
   { language: "ar", tool: "OpenCode", saved: { ownSetupTools: ["opencode"] }, with: OPENCODE },
+  {
+    language: "en",
+    tool: "Antigravity",
+    saved: { ownSetupTools: ["antigravity"] },
+    with: ANTIGRAVITY,
+  },
+  {
+    language: "ar",
+    tool: "Antigravity",
+    saved: { ownSetupTools: ["antigravity"] },
+    with: ANTIGRAVITY,
+  },
+  { language: "en", tool: "Kiro", saved: { ownSetupTools: ["kiro"] }, with: KIRO },
+  { language: "ar", tool: "Kiro", saved: { ownSetupTools: ["kiro"] }, with: KIRO },
 ] as const;
 for (const { language, tool, saved, with: picked } of EACH) {
   void test(`in ${language}, enabling own setup of ${tool} requires confirmation and badges runs started that way after the first turn`, async () => {
@@ -58,9 +74,16 @@ for (const { language, tool, saved, with: picked } of EACH) {
       await shown(warning);
       const shot = `${language}-${"ownSetup" in saved ? "codex" : saved.ownSetupTools[0]}.png`;
       await attachmentShot(page, join(PICTURES, shot));
-      await warning
-        .getByRole("button", { name: say("settings.advanced.confirm", { name: tool }) })
-        .click();
+      const confirm = warning.getByRole("button", {
+        name: say("settings.advanced.confirm", { name: tool }),
+      });
+      // The last tool's warning opens past the end of the window.
+      const inSight = await confirm.evaluate((button) => {
+        const { left, bottom, width } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(left + width / 2, bottom - 1));
+      });
+      assert.equal(inSight, true, `${tool} can be turned on without scrolling`);
+      await confirm.click();
       await shown(advanced.getByRole("button", { name: say("settings.advanced.turnOff") }));
       await attachmentShot(page, join(PICTURES, shot.replace(".png", "-on.png")));
 

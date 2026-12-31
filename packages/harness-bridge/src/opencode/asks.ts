@@ -3,8 +3,9 @@
 import type * as acp from "@agentclientprotocol/sdk";
 import { Option, Schema } from "effect";
 import type { AcpCard, CardOf } from "../acp/asks.ts";
+import { placeOf, type Places } from "../acp/file-cards.ts";
 import type { HarnessAsk } from "../asks.ts";
-import { fileCard, placeOf, type Places } from "./file-cards.ts";
+import { fileCard } from "./file-cards.ts";
 
 // ApplyCalm's own tools ask the person themselves where they have to.
 const OURS = "applycalm_ac_";

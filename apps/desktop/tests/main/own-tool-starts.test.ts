@@ -267,6 +267,20 @@ void test("a Claude Code turn starts without the lockdown only when it is told t
   }
 });
 
+void test("an Antigravity or a Kiro turn starts on the person's settings only when it is told so", async () => {
+  for (const provider of ["antigravity", "kiro"] as const)
+    for (const ownSetup of [false, true]) {
+      const { bin, services } = computer(`${provider}-${ownSetup}`, provider);
+      const harness = importHarness(undefined, {}, { cli: (id) => cliSetup(id, services) });
+      const made = harness(undefined, ownSetup, { cliModel: `${provider}/two` });
+      const cwd = mkdtempSync(join(root, "turn-"));
+      assert.equal(await Effect.runPromise(made.runTurn({ ...TURN, cwd })), "completed");
+      // Only then ApplyCalm's server needs a name that none of theirs has.
+      const asked = readFileSync(join(bin, "asked"), "utf8");
+      assert.equal(asked.includes('"name":"applycalm","url"'), !ownSetup, provider);
+    }
+});
+
 void test("an OpenCode turn starts on the person's settings only when it is told the setup is theirs", async () => {
   const openCode = { source: "direct", model: "openai/sample" } as const;
   for (const ownSetup of [false, true]) {
