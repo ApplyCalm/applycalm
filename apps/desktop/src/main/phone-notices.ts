@@ -20,6 +20,8 @@ import {
   type PhoneWays,
   sameWay,
   sameWords,
+  showing,
+  tookOffIn,
   type ToPhone,
   waysIn,
   type WithLockScreen,
@@ -70,9 +72,8 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
   readonly #about = new Map<number, string>();
   readonly #underWay = new Set<Promise<void>>();
   readonly #listeners = new Set<() => void>();
-  /** The last status this computer took off each phone. The phone cannot tell that from one the
-   * person swiped away. */
-  readonly #tookOff = new Map<string, string>();
+  /** The statuses that still stand on phones the person removed. */
+  readonly #left = new Map<string, WithLockScreen>();
 
   constructor(options: PhoneNoticesOptions) {
     this.#options = options;
@@ -123,9 +124,8 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     if (asker.phone === undefined) throw new Refused("Only a phone hands over the way to it.");
     const key = await this.#options.workspace(keyOfPhone(asker.phone));
     const publicKey = Buffer.from(key).toString("base64url");
-    const set = await this.#sets(publicKey, given, asker);
-    const tookOff = this.#tookOff.get(publicKey);
-    return tookOff === undefined ? set : { ...set, tookOff };
+    const before = this.#ways.get(publicKey);
+    return { ...(await this.#sets(publicKey, given, asker)), ...tookOffIn(before) };
   }
 
   /** Tries a new way at once with a first notification, so the person sees whether it works. */
@@ -142,7 +142,11 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     const before = this.#ways.get(publicKey);
     const known = before !== undefined && sameWay(before, given);
     if (!known || !sameWords(before, given))
-      await this.#keep(publicKey, { ...given, reached: known && before.reached }, asker);
+      await this.#keep(
+        publicKey,
+        { ...given, ...tookOffIn(before), reached: known && before.reached },
+        asker,
+      );
     const failing = this.#failing.get(publicKey);
     // While the first try is still under way, it is not known yet.
     if (known && before.reached && failing === undefined) return { reached: true };
@@ -167,18 +171,24 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     return new Map([...phones].map(([id, key]) => [id, this.#failing.get(key) ?? "on"] as const));
   }
 
-  /** The phones with a status on their lock screen (phone-lock-screens.ts). */
-  async lockScreens(): Promise<readonly WithLockScreen[]> {
+  /** The phones the person allows that have a status on their lock screen, by the phone's id. */
+  async lockScreens(): Promise<ReadonlyMap<number, WithLockScreen>> {
     const phones = await this.#phones(this.#ways);
-    return [...phones].flatMap(([id, publicKey]) => {
-      const way = this.#ways.get(publicKey);
-      return way?.lockScreen ? [{ id, publicKey, way, lockScreen: way.lockScreen }] : [];
-    });
+    const stand = [...phones].flatMap(([id, publicKey]) =>
+      showing(publicKey, this.#ways.get(publicKey)).map((to) => [id, to] as const),
+    );
+    return new Map(stand);
   }
 
-  /** Whether `to` still has this status, and the person still allows the phone. */
-  async stillStands(to: WithLockScreen): Promise<boolean> {
-    return (await this.allows(to.publicKey)) && this.#keptOf(to) !== undefined;
+  /** The statuses that still stand on phones the person removed since the app started. */
+  leftOn(): readonly WithLockScreen[] {
+    return [...this.#left.values()];
+  }
+
+  /** The id of the phone `to`, if the person still allows it and it still has this status. */
+  async stillStands(to: WithLockScreen): Promise<number | undefined> {
+    const phone = await this.#phone(to.publicKey);
+    return this.#keptOf(to) === undefined ? undefined : phone?.id;
   }
 
   /** The way of `to` as it is kept now, unless the phone handed over another way or status since. */
@@ -191,14 +201,20 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
   /** Forgets the status of `to`, which this computer took off its lock screen or which is gone. */
   statusOver(to: WithLockScreen, how: "tookOff" | "gone"): Promise<void> {
     return this.#saves.inTurn(async () => {
+      const { publicKey, lockScreen } = to;
+      if (this.#left.get(publicKey) === to) this.#left.delete(publicKey);
       const kept = this.#keptOf(to);
       if (kept === undefined) return;
-      const { publicKey, lockScreen } = to;
-      if (how === "tookOff") this.#tookOff.set(publicKey, lockScreen.status);
-      const { lockScreen: _over, ...way } = kept;
+      const { lockScreen: _over, ...rest } = kept;
+      const way = how === "tookOff" ? { ...rest, tookOff: lockScreen.status } : rest;
       this.#ways = new Map(this.#ways).set(publicKey, way);
       await this.#write(this.#ways);
     });
+  }
+
+  /** Keeps that this app is too old for the server, as the lock screen of `to` heard. */
+  tooOld({ publicKey, way }: ToPhone): Promise<void> {
+    return this.#saves.inTurn(() => this.#went(publicKey, way, "outdated"));
   }
 
   /** Ends once every look and every try so far has ended. */
@@ -211,11 +227,6 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
   async #phone(publicKey: string) {
     const phone = await this.#options.workspace(findPhone(Buffer.from(publicKey, "base64url")));
     return phone?.removed === false ? phone : undefined;
-  }
-
-  /** Whether the person still allows the phone of this public key. */
-  async allows(publicKey: string): Promise<boolean> {
-    return (await this.#phone(publicKey)) !== undefined;
   }
 
   /** The public key of each phone of `ways` that the person still allows, by its id. */
@@ -235,13 +246,17 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
       const ways = new Map(this.#ways).set(publicKey, way);
       await this.#write(ways);
       this.#ways = ways;
+      this.#left.delete(publicKey);
       this.#changed();
     });
   }
 
   /** One step of `#saves`, which forgets every phone but the `allowed` ones. */
   #leaves(allowed: ReadonlySet<string>): Promise<void> {
-    return this.#forget([...this.#ways.keys()].filter((publicKey) => !allowed.has(publicKey)));
+    const removed = [...this.#ways].filter(([publicKey]) => !allowed.has(publicKey));
+    for (const to of removed.flatMap(([publicKey, way]) => showing(publicKey, way)))
+      this.#left.set(to.publicKey, to);
+    return this.#forget(removed.map(([publicKey]) => publicKey));
   }
 
   /** One step of `#saves`. Nothing goes to `phones` from here on, also where the file stays as it is. */
@@ -350,7 +365,7 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     const { publicKey, way } = to;
     const sending = (async () => {
       if (tried > 0 && !(await still())) return;
-      const allowed = await this.allows(publicKey);
+      const allowed = (await this.#phone(publicKey)) !== undefined;
       const kept = this.#ways.get(publicKey);
       // A way the phone handed over since then is of a person who knows of what waits.
       if (!allowed || kept === undefined || !sameWay(kept, way)) return;
@@ -378,8 +393,9 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     const kept = this.#ways.get(publicKey);
     // The phone handed over another way meanwhile, or wants none.
     if (kept === undefined || !sameWay(kept, way)) return;
-    if (passed === "gone") return this.#forget([publicKey]);
-    const now = typeof passed === "string" ? passed : "failing";
+    // The lock screen has an address of its own, which can still be good.
+    if (passed === "gone" && kept.lockScreen === undefined) return this.#forget([publicKey]);
+    const now = passed === "passed" || passed === "outdated" ? passed : "failing";
     const reached = now === "passed";
     if (now !== (this.#failing.get(publicKey) ?? "passed")) {
       if (reached) this.#failing.delete(publicKey);

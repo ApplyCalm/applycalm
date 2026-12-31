@@ -1216,3 +1216,7 @@ The numbers from 1164 to 1169 are left for other branches.
 Number 1365 is left for another branch.
 
 1366. Check how the archived `spikes/electron-snapshot` command closes the relay if Playwright connects but finds no page. The command exits without reaching `browser.close()` in that case. Also check what it reports if reading the page title or delivering a reply throws.
+
+Number 1367 is left for another branch.
+
+1368. Look at the applications again as a snooze ends and as the computer wakes, so the lock screen of a closed phone app doesn't stay behind for up to 4 minutes (`phone-lock-screens.ts`, council on the lock screen).
