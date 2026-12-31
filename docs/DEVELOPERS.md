@@ -56,7 +56,7 @@ On Windows, add `%LOCALAPPDATA%\Programs\applycalm\resources\bin` to your Path. 
 | `applycalm-cli start LINK [--wait]`  | Puts a job link in the box of a new application, and opens the app if it is closed. You press Send there. With `-` in place of the link it reads standard input |
 | `applycalm-cli send NUMBER TEXT`     | Sends a message to an application's agent, as the message box does. The app has to be open. With `-` in place of the text it reads standard input               |
 
-Only one `start --wait` can wait for a given link in the same data folder. A second one exits with code 4 before it sends the link to the app. Wait for the first command to finish, or press Ctrl+C in its terminal. You can still wait for a different link or use `start` without `--wait`.
+Only one `start --wait` can wait for a given link in the same data folder. A second one exits with code 4 before it sends the link to the app. Wait for the first command to finish, or press Ctrl+C in its terminal. You can still wait for a different link or use `start` without `--wait`. If the tool cannot remove its temporary file, it warns you on standard error and keeps the exit code for the application.
 
 `start --wait` ends when the application needs you, is ready, failed or was stopped. The exit code says which. The wait goes on while the application stands in the waiting line. When the agent stops and nothing says what comes next, the wait ends after ten quiet seconds with code 2. If the app closes while the agent works, you have a minute to open it again. The app then goes on with the work and the wait does too. After that minute it ends with code 2.
 
