@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-31 Each test of the computer's line to our server holds its own clock. A clock held for the whole file stopped the timers of other files on GitHub, where one process runs them all.
 - 2026-12-31 The SQLite test checks the open connection as well as the reopened file. The archived runner recognises Bun’s output when an agent starts the tests. It rejects quoted assertion details, extra results and a suite in place of a test.
 - 2026-12-31 The archived SQLite test checks the insert before rollback and the empty table after reopening. Each runner must report the named pass and the intended assertion failure in the same run (audit R099-21 and R099-22).
 - 2026-12-31 The way through ApplyCalm’s own optional server stays off after an Off that could not be saved or could not delete its keys. A key counts as old a day after the computer made it, not after the phone took it. A phone keeps its key while the computer can’t read its own. The server refuses a message in many pieces.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The iPhone app has a switch for notifications while it is closed, off at first. The computer sends each one through ApplyCalm's own optional server, and a tap opens the application it names. The switch shows only in a build that knows the server's address, and none does yet.
 - 2026-12-31 The Phase 0 reader now reports a failure in the stop signal itself. The cleanup test names the two outcomes it checks, a setup error and a successful run.
 - 2026-12-31 In the archived Phase 0 commands, a turn no longer waits forever after its process exits. The working folder of a run goes away even on failure. The report stays separate (audit R099-03 and R099-04).
-- 2026-12-31 Updated ws from 8.23.2 to 8.23.4 in the lockfile. The desktop app listens for the paired phone with it, and two new advisories said that a caller could make it hang. The dependency audit reported both before the update and passed afterwards.
