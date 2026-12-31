@@ -7,6 +7,7 @@ import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { fakeRepliesFile, fakeTasksFile, shown, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
+import { goTo } from "./sign-steps.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 export const JOB = {
@@ -68,6 +69,14 @@ export async function stopFirst(page: Page) {
 
 /** The application the page shows, by its id. */
 export const shownId = (page: Page) => /workspace\/(\d+)/.exec(page.url())?.[1] ?? "";
+
+/** Wait for the list so reopening the workspace triggers a fresh posting check. */
+export async function openAgain(page: Page, id: string): Promise<void> {
+  await goTo(page, "#applications");
+  await shown(page.locator("main li").first(), { timeout: STEP_MS });
+  await goTo(page, `#workspace/${id}`);
+  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
+}
 
 /** Approves the waiting CV of the page with the changes `kept`, as ApplyCalm's PDF. */
 export async function approvalOf(page: Page, kept: number[]) {

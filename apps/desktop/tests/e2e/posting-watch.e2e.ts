@@ -23,6 +23,7 @@ import {
   askedAt,
   endings,
   firstTurnCalls,
+  openAgain,
   runsShown,
   send,
   stopNote,
@@ -45,19 +46,6 @@ const FORM = forms.pageUrl("greenhouse");
 const NAVIGATE = { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } };
 // Each test's job has a posting of its own, so closing one leaves the others open.
 const postingOf = (name: string) => `${forms.pageUrl("employer")}?posting=${name}`;
-
-/** Leaves the open application for the list, and opens it again, as the person does. */
-async function openAgain(page: Page): Promise<void> {
-  const id = shownId(page);
-  await page.evaluate(() => {
-    location.hash = "#applications";
-  });
-  await shown(page.locator("main li").first(), { timeout: STEP_MS });
-  await page.evaluate((application) => {
-    location.hash = `#workspace/${application}`;
-  }, id);
-  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
-}
 
 /** Waits until the header marks the posting closed, and checks the feed ends with the closing. */
 async function untilSettled(page: Page): Promise<void> {
@@ -97,7 +85,7 @@ void test(
       await untilIdle(page);
       const waiting = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
       forms.closePosting(posting);
-      await openAgain(page);
+      await openAgain(page, shownId(page));
       await untilSettled(page);
       assert.equal(
         await page.getByRole("button", { name: say("fit.tailor") }).count(),
@@ -146,7 +134,7 @@ void test(
       const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await shown(stop, { timeout: STEP_MS });
       forms.closePosting(posting);
-      await openAgain(page);
+      await openAgain(page, shownId(page));
       await untilSettled(page);
       await shown(stop, { state: "detached", timeout: STEP_MS });
       assert.deepEqual(await endings(page), ["ended: postingClosed"]);
@@ -266,7 +254,7 @@ for (const [language, appearance] of [
         await siteCard(page, says, FORM);
         await untilIdle(page);
         forms.closePosting(posting);
-        await openAgain(page);
+        await openAgain(page, shownId(page));
         const feed = page.locator("[data-part=feed]");
         await shown(feed.getByText(says("site.closed"), { exact: true }), { timeout: STEP_MS });
         await shown(feed.getByText(says("feed.postingClosed"), { exact: true }));
@@ -307,7 +295,7 @@ void test(
       await siteCard(page, say, FORM);
       await untilIdle(page);
       forms.closePosting(posting);
-      await openAgain(page);
+      await openAgain(page, shownId(page));
       await untilSettled(page);
       const settled = shownId(page);
       const shownCard = { domain: new URL(FORM).hostname, asked: await askedAt(page) };

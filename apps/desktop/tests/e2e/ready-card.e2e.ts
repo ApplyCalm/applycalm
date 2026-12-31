@@ -25,7 +25,7 @@ import {
   untilEnded,
   upload,
 } from "./fill-steps.ts";
-import { send, shownId, toldData } from "./job-steps.ts";
+import { openAgain, send, shownId, toldData } from "./job-steps.ts";
 import { ANSWER, DRAFT, WHY } from "./question-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -130,18 +130,6 @@ const picturesInFolders = (userData: string) =>
     recursive: true,
     encoding: "utf8",
   }).filter((name) => name.endsWith(".png"));
-
-/** Opens application `id` from the Applications list, as after the app started again. */
-async function openAgain(page: Page, id: string): Promise<void> {
-  await page.evaluate(() => {
-    location.hash = "#applications";
-  });
-  await shown(page.locator("main li").first(), { timeout: STEP_MS });
-  await page.evaluate((application) => {
-    location.hash = `#workspace/${application}`;
-  }, id);
-  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
-}
 
 void test(
   "the ready card shows the form as it was handed over, kept outside the folder uploads read, also after the app starts again",

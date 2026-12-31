@@ -25,7 +25,7 @@ import {
   toFill,
   turnsIn,
 } from "./fill-steps.ts";
-import { breakProvider, firstTurnCalls, send, shownId, untilKind } from "./job-steps.ts";
+import { breakProvider, firstTurnCalls, openAgain, send, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -103,18 +103,6 @@ async function heldEnds(page: Page, id: string): Promise<boolean[]> {
     return ends();
   };
   return ends();
-}
-
-/** Leaves the open application for the list, and opens application `id` again, as the person does. */
-async function openAgain(page: Page, id: string): Promise<void> {
-  await page.evaluate(() => {
-    location.hash = "#applications";
-  });
-  await shown(page.locator("main li").first(), { timeout: STEP_MS });
-  await page.evaluate((application) => {
-    location.hash = `#workspace/${application}`;
-  }, id);
-  await shown(feedOf(page), { timeout: STEP_MS });
 }
 
 void test(

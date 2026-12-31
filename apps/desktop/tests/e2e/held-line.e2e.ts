@@ -22,7 +22,15 @@ import {
   toFill,
   turnsIn,
 } from "./fill-steps.ts";
-import { firstTurnCalls, heard, send, shownId, siteCard, untilKind } from "./job-steps.ts";
+import {
+  firstTurnCalls,
+  heard,
+  openAgain,
+  send,
+  shownId,
+  siteCard,
+  untilKind,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -211,18 +219,6 @@ async function untilHeldEnded(page: Page, id: string): Promise<string[]> {
     return ends();
   };
   return ends();
-}
-
-/** Leaves the open application for the list, and opens it again, as the person does. */
-async function openAgain(page: Page, id: string): Promise<void> {
-  await page.evaluate(() => {
-    location.hash = "#applications";
-  });
-  await shown(page.locator("main li").first(), { timeout: STEP_MS });
-  await page.evaluate((application) => {
-    location.hash = `#workspace/${application}`;
-  }, id);
-  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
 
 void test(
