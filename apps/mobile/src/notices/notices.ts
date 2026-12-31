@@ -29,6 +29,8 @@ export type NoticesShown =
   | "leaving"
   /** The person asked to try that again. */
   | "deleting"
+  /** This app is too old to have the server do it. */
+  | "updateToLeave"
   | "working"
   | "on"
   /** The phone's own settings keep the app from showing any. */
@@ -51,8 +53,6 @@ interface Parts extends PlaceParts {
   readonly link: Link;
   readonly clock: Clock;
   readonly system: System;
-  /** Keeps in the settings that the person wants none any more. */
-  readonly takesBack: () => Promise<void>;
 }
 
 const encodeWay = Schema.encodeSync(NoticesWay);
@@ -63,10 +63,8 @@ export class Notices {
   readonly #place: ServerPlace;
   readonly #listeners = new Set<() => void>();
   #shown: NoticesShown = "starting";
-  /** Whether the person wants them, once the app read their choices. */
-  #wanted: boolean | undefined;
-  /** Whether the settings still say yes, though the computer that yes was for is forgotten. */
-  #oldYes = false;
+  /** The computer the person wants them from, or null for none, once the app read their choices. */
+  #wanted: string | null | undefined;
   #language: Language | undefined;
   /** Whether the computer was connected when the link said something last, and which it was. */
   #linked: { readonly open: boolean; readonly state: string } = { open: false, state: "" };
@@ -96,18 +94,18 @@ export class Notices {
     this.#changed();
   };
 
-  readonly wanted = (wanted: boolean): void => {
-    if (this.#wanted === wanted) return;
+  /** The person wants them from this computer, by its public key, or from none. */
+  readonly wanted = (computer: string | null): void => {
+    if (this.#wanted === computer) return;
     // The first one is what the person chose before the app started.
-    if (this.#wanted !== undefined) this.#shows(wanted ? "working" : "off");
-    this.#wanted = wanted;
-    this.#endsYes();
+    if (this.#wanted !== undefined) this.#shows(computer === null ? "off" : "working");
+    this.#wanted = computer;
     this.#changed();
   };
 
   /** The person asks to try again. */
   readonly again = (): void => {
-    this.#shows(this.#wanted === true ? "working" : "deleting");
+    this.#shows(this.#computer() === undefined ? "deleting" : "working");
     this.#changed();
   };
 
@@ -120,15 +118,14 @@ export class Notices {
     const before = this.#linked;
     if (now.open === before.open && now.state === before.state) return;
     this.#linked = now;
-    this.#endsYes();
     this.#changed();
   }
 
-  /** The names of another computer's applications need a yes of their own. */
-  #endsYes(): void {
-    if (this.#wanted !== true || this.#linked.state !== "alone") return;
-    this.#wanted = false;
-    this.#oldYes = true;
+  /** The phone's computer, where the person wants them from that one. The names of another one's
+   * applications need a yes of their own. */
+  #computer(): string | undefined {
+    const computer = this.#parts.link.computer();
+    return computer === this.#wanted ? computer : undefined;
   }
 
   #shows(shown: NoticesShown): void {
@@ -154,32 +151,28 @@ export class Notices {
 
   /** Brings the server and the computer to what holds now, and says how far that got. */
   async #next(): Promise<NoticesShown | undefined> {
-    const { link, system, takesBack } = this.#parts;
+    const { link, system } = this.#parts;
     const { state } = link.view();
     if (this.#wanted === undefined || state === "starting" || state === "unreadable")
       return undefined;
-    if (this.#oldYes) {
-      await takesBack();
-      this.#oldYes = false;
-    }
     await this.#place.read();
-    const computer = link.computer();
-    const on = this.#wanted && computer !== undefined;
-    const allowed = on && (await system.allows());
-    if (!allowed || this.#place.computer !== computer) await this.#ends(computer);
-    const forgotten = await this.#place.forgets();
+    const computer = this.#computer();
+    const allowed = computer !== undefined && (await system.allows());
+    if (!allowed || this.#place.computer !== computer) await this.#ends();
+    const left = await this.#place.forgets();
     if (this.#due) return undefined;
-    if (!on) return forgotten ? "off" : "leaving";
-    return allowed ? this.#turnsOn(computer) : "refused";
+    if (computer !== undefined) return allowed ? this.#turnsOn(computer) : "refused";
+    if (left === "updatePhone") return "updateToLeave";
+    return left === "forgotten" ? "off" : "leaving";
   }
 
   /** Ends the registration, and tells the computer that there is no way to this phone any more. */
-  async #ends(computer: string | undefined): Promise<void> {
+  async #ends(): Promise<void> {
     const { link } = this.#parts;
     await this.#place.leaves();
     const { handed } = this.#place;
     if (handed === undefined) return;
-    if (handed === computer) {
+    if (handed === link.computer()) {
       // It hears so on its next connection.
       if (!link.isOpen()) return;
       if ((await link.ask("setNotices", null)).state !== "done") return;

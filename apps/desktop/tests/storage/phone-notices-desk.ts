@@ -15,7 +15,7 @@ import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { PhoneNotices } from "../../src/main/phone-notices.ts";
 import { passerOn } from "../../src/main/server-notices.ts";
 import { waitsNow } from "../../src/main/waits-now.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 
 const root = testFolder("phone-notices");
@@ -28,27 +28,44 @@ interface Wait {
 
 export type Desk = Awaited<ReturnType<typeof deskOn>>;
 
-/** One start of the app on the folder `data`, with the phones that `server` knows. */
+/** What the test plays and what it counts, as the app starts. */
+const atFirst = () => ({
+  /** How many times the computer called the server. */
+  calls: 0,
+  phonesOn: true,
+  /** The person is at the computer, or has the phone's app open. */
+  sees: false,
+  waiting: [] as Wait[],
+  failures: [] as unknown[],
+  pageTold: 0,
+  /** What the server's answers wait for, from the moment they are asked for. */
+  slow: Promise.resolve(),
+});
+
+function lockedAtFirst(opened: Workspace, times: number): Workspace {
+  let refused = 0;
+  return (asks) => {
+    if (refused === times) return opened(asks);
+    refused += 1;
+    return Promise.reject(new Error("The database is locked."));
+  };
+}
+
+/** One start of the app on the folder `data`, with the phones that `server` knows. Its database is
+ * locked for the first `locked` questions. */
 export async function deskOn(
   server = new StandInServer(),
   data = mkdtempSync(join(root, "data-")),
+  locked = 0,
 ) {
-  const workspace = openWorkspace(join(data, "workspace"));
-  const state = {
-    phonesOn: true,
-    /** The person is at the computer, or has the phone's app open. */
-    sees: false,
-    waiting: [] as Wait[],
-    failures: [] as unknown[],
-    pageTold: 0,
-    /** What the server's answers wait for, from the moment they are asked for. */
-    slow: Promise.resolve(),
-  };
+  const workspace = lockedAtFirst(openWorkspace(join(data, "workspace")), locked);
+  const state = atFirst();
   const at: ServerAt = {
     address: "https://server.example",
     version: "0.0.1",
     fetch: async (input, init) => {
       const { slow } = state;
+      state.calls += 1;
       const answer = await server.fetch(input, init);
       await slow;
       return answer;

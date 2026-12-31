@@ -45,9 +45,8 @@ export class NoticesHere {
   /** What each call to the server waits for, and how many there were. */
   slow: Promise<void> = Promise.resolve();
   calls = 0;
-  /** How many times the phone took back the person's yes, and what its settings say to that. */
-  takenBack = 0;
-  settingsFault: Error | undefined;
+  /** The computer the person said yes to, as the app's settings keep it. */
+  yes: string | null = null;
   link: PhoneLink;
   notices: Notices;
 
@@ -78,21 +77,23 @@ export class NoticesHere {
       newKey: () => Redacted.make(randomBytes(32).toString("base64url")),
       now: Date.now,
       sandbox: true,
-      takesBack: async () => {
-        this.takenBack += 1;
-        if (this.settingsFault !== undefined) throw this.settingsFault;
-      },
     });
     notices.speaks("ar");
     return notices;
   }
 
-  /** The app starts anew, with what its safe holds and the person's choice. */
-  async restarts(wanted: boolean): Promise<void> {
+  /** The person turns the switch, which holds for the computer the phone has now. */
+  readonly wants = (yes: boolean): void => {
+    this.yes = yes ? (this.link.computer() ?? null) : null;
+    this.notices.wanted(this.yes);
+  };
+
+  /** The app starts anew, with what its safe and its settings hold. */
+  async restarts(): Promise<void> {
     this.link.back();
     this.link = phoneWith(this.at.box, this.at.clock);
     this.notices = this.#made();
-    this.notices.wanted(wanted);
+    this.notices.wanted(this.yes);
     await this.link.start();
   }
 
@@ -155,8 +156,8 @@ export const noticesHere = (body: (now: NoticesHere, guest: Guest) => Promise<vo
 /** Runs `body` once notifications are on. */
 export const turnedOn = (body: (now: NoticesHere, guest: Guest) => Promise<void>) =>
   noticesHere(async (now, guest) => {
-    now.notices.wanted(false);
-    now.notices.wanted(true);
+    now.wants(false);
+    now.wants(true);
     await takes(guest);
     await now.says("on");
     await body(now, guest);

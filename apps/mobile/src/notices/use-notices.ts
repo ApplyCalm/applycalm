@@ -18,7 +18,7 @@ const shows = ({ application }: Tap): boolean => application === undefined || !l
  * tapped on one. */
 export function useNotices({ language, opens }: Frame): void {
   const { choices } = useSettings();
-  const wanted = choices === undefined ? undefined : (choices.notices ?? false);
+  const wanted = choices === undefined ? undefined : (choices.notices ?? null);
   const hears = useTapped(opens);
   useEffect(() => notices?.speaks(language), [language]);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function useNotices({ language, opens }: Frame): void {
     return () => watching.remove();
   }, []);
   useEffect(() => {
-    if (notices === undefined || wanted !== true) return undefined;
+    if (notices === undefined || typeof wanted !== "string") return undefined;
     const following = notifications?.follows({ opens: hears, shows });
     return () => void following?.then((ends) => ends());
   }, [wanted, hears]);

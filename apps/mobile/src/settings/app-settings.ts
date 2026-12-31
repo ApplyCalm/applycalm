@@ -9,9 +9,9 @@ const Choices = Schema.Struct({
   appearance: Schema.Literals(["system", "light", "dark"]),
   /** Whether an iPhone's lock screen shows what works and what waits. Left out until it is chosen. */
   lockScreen: Schema.optionalKey(Schema.Boolean),
-  /** Whether ApplyCalm's own server may pass notifications on to an iPhone while the app is closed.
-   * Off until the person turns it on. */
-  notices: Schema.optionalKey(Schema.Boolean),
+  /** The computer whose notifications ApplyCalm's own server may pass on to an iPhone while the app is
+   * closed, by its public key. None until the person turns them on. */
+  notices: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type Choices = typeof Choices.Type;
 export type Appearance = Choices["appearance"];

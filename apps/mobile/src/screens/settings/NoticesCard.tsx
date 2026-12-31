@@ -9,7 +9,7 @@ import { Said } from "../../parts/Said.tsx";
 import { Signed } from "../../parts/Signed.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
 import type { Notices, NoticesShown } from "../../notices/notices.ts";
-import { settings } from "../../phone.ts";
+import { link, settings } from "../../phone.ts";
 import { SPACE } from "../../theme/tokens.ts";
 
 type Told = Exclude<NoticesShown, "starting" | "off" | "on">;
@@ -18,6 +18,7 @@ const words = (t: TFunction): Readonly<Record<Told, string>> => ({
   working: t("notices.working"),
   leaving: t("notices.leaving"),
   deleting: t("notices.deleting"),
+  updateToLeave: t("notices.updateToLeave"),
   refused: t("notices.refused"),
   serverAway: t("notices.serverAway"),
   computerAway: t("notices.computerAway"),
@@ -41,8 +42,9 @@ function Line({ shown }: { readonly shown: Told }) {
   return <Said size="meta">{said}</Said>;
 }
 
-/** How far turning them on or off got, with the way on. */
-function Standing({ of }: { readonly of: Notices }) {
+/** How far turning them on or off got, with the way on. It stands alone where the phone has no
+ * computer, as the server may still have the phone's ID then. */
+export function NoticesStanding({ of }: { readonly of: Notices }) {
   const { t } = useTranslation();
   const shown = useSyncExternalStore(of.listen, of.shown);
   if (shown === "starting" || shown === "off" || shown === "on") return null;
@@ -57,15 +59,9 @@ function Standing({ of }: { readonly of: Notices }) {
   );
 }
 
-/** Without a computer there is nothing to choose, and the server may still have the last phone ID. */
-export function NoticesLeft({ of }: { readonly of: Notices }) {
-  const shown = useSyncExternalStore(of.listen, of.shown);
-  return shown === "leaving" || shown === "deleting" ? <Standing of={of} /> : null;
-}
-
 interface NoticesCardProps {
   readonly of: Notices;
-  /** Whether the person wants them. */
+  /** Whether the person wants them from the phone's computer. */
   readonly on: boolean;
 }
 
@@ -74,13 +70,13 @@ export function NoticesCard({ of, on }: NoticesCardProps) {
   const { t } = useTranslation();
   const [kept, setKept] = useState(true);
   const turn = (wanted: boolean) =>
-    void settings.choose({ notices: wanted }).then(
+    void settings.choose({ notices: wanted ? (link.computer() ?? null) : null }).then(
       () => setKept(true),
       () => setKept(false),
     );
   return (
     <View style={{ gap: SPACE.s }}>
-      <Card note={t("notices.help")} stands={<Standing of={of} />}>
+      <Card note={t("notices.help")} stands={<NoticesStanding of={of} />}>
         <View style={{ paddingHorizontal: SPACE.l, paddingVertical: SPACE.xs }}>
           <Toggle label={t("notices.title")} on={on} onTurn={turn} />
         </View>
