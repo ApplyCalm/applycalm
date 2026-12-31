@@ -26,6 +26,10 @@ void test("the tools that run with the person's own setup are saved, and none is
   const saved = await keeper.change({ appearance: "dark" });
   assert.deepEqual(await readSettings(file, ["en"]), { settings: saved });
   assert.throws(() => parseSettings({ ...saved, ownSetupTools: ["grok"] }));
+  await keeper.change({ ownSetupTools: ["claude", "opencode"] });
+  assert.deepEqual([works("codex"), works("claude"), works("opencode")], [false, true, true]);
+  await keeper.change({ ownSetupTools: ["opencode"] });
+  assert.deepEqual([works("claude"), works("opencode")], [false, true]);
   const off = await keeper.change({ ownSetupTools: [] });
   assert.deepEqual(["ownSetupTools" in off, anyOwnSetup(off)], [false, false]);
 });

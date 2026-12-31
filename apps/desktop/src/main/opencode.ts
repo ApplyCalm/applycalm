@@ -46,7 +46,7 @@ function managed(path: string) {
 interface OpenCodePlace {
   readonly searchRoots: SearchRoots;
   /** Read through the setup that is meant. */
-  readonly tools: Pick<ToolReading, "path" | "home" | "typed">;
+  readonly tools: Pick<ToolReading, "path" | "home" | "placed" | "typed">;
 }
 
 /** The OpenCode each start runs, with what the person typed for it. */
@@ -63,6 +63,7 @@ export function openCodeInstallation(
         path: roots.pathDirs.join(delimiter),
         home: roots.home,
         ...(dataHome ? { dataHome } : {}),
+        env: tools.placed("opencode"),
         typed: tools.typed("opencode"),
       }
     : undefined;

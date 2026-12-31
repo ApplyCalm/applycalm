@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { Effect, Result } from "effect";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
+import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { cliCatalog, cliSetup } from "../../src/main/cli-catalog.ts";
 import { runCounts } from "../../src/main/cli-runs.ts";
 import { reasonOf } from "../../src/main/cv-import-run.ts";
@@ -262,6 +263,28 @@ void test("a Claude Code turn starts without the lockdown only when it is told t
     assert.equal(
       readFileSync(join(bin, "calls"), "utf8").includes("--strict-mcp-config"),
       !ownSetup,
+    );
+  }
+});
+
+void test("an OpenCode turn starts on the person's settings only when it is told the setup is theirs", async () => {
+  const openCode = { source: "direct", model: "openai/sample" } as const;
+  for (const ownSetup of [false, true]) {
+    const bin = join(root, `opencode-${ownSetup}`);
+    const setup = { program: plantOpenCode(bin), home: bin, path: bin };
+    const harness = importHarness(undefined, {}, { openCode: () => setup });
+    for (const [file, text] of [
+      ["connected", ""],
+      ["asks", "[]"],
+    ] as const)
+      writeFileSync(join(bin, file), text);
+    const cwd = mkdtempSync(join(root, "turn-"));
+    const turn = harness(undefined, ownSetup, { openCode }).runTurn({ ...TURN, cwd });
+    assert.equal(await Effect.runPromise(turn), "completed");
+    const started = readFileSync(join(bin, "started"), "utf8");
+    assert.deepEqual(
+      [started.includes("OPENCODE_CONFIG_CONTENT"), started.includes("OPENCODE_CONFIG_DIR")],
+      [ownSetup, !ownSetup],
     );
   }
 });

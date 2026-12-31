@@ -3,6 +3,7 @@ import { AcpFailure, runAcp } from "../acp/client.ts";
 import type { Harness, HarnessTurn, SearchTurn } from "../harness.ts";
 import { openCodeCommand } from "./lockdown.ts";
 import { eligibleModels, type ModelSource } from "./models.ts";
+import { ownSetupCommand } from "./own-setup.ts";
 import { checkPolicy, connections, type Installation, launchFor } from "./probe.ts";
 
 export { AcpFailure };
@@ -38,7 +39,10 @@ export function openCodeHarness(
           ].join("\n")
         : turn.prompt;
       const command = yield* Effect.tryPromise({
-        try: () => openCodeCommand(launch, { ...turn, prompt }, model),
+        try: () =>
+          "server" in turn && setup.ownSetup === true
+            ? ownSetupCommand(setup, { ...turn, prompt }, model)
+            : openCodeCommand(launch, { ...turn, prompt }, model),
         catch: () => new AcpFailure({ step: "config" }),
       });
       const end = yield* runAcp({ ...command, effort, counts }, turn, model, deletionFailed);
