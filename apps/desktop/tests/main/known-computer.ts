@@ -8,7 +8,6 @@ import { stampIn } from "../../src/main/known-stamps.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
 import type { ProviderId, ProviderOverview } from "../../src/shared/providers.ts";
 import type { Settings } from "../../src/shared/settings.ts";
-import type { CodexOverview } from "../../src/shared/settings-info.ts";
 import { toolsOf } from "./tools-of.ts";
 
 export const root = mkdtempSync(join(tmpdir(), "applycalm-known-"));
@@ -81,23 +80,6 @@ export const tool = (id: ProviderId, version = "1.2.3"): ProviderOverview => ({
   desktopApp: false,
   installable: true,
 });
-
-export const codex: CodexOverview = {
-  state: "ready",
-  binaryPath: "/made/up/codex",
-  configuredPath: null,
-  version: "1.2.3",
-  signedIn: true,
-  accountKind: "chatgpt",
-  selectedModel: null,
-  activeModel: "plain",
-  ownModel: "plain",
-  configuredEffort: null,
-  configuredServiceTier: null,
-  models: [],
-  checkedAt: "2026-12-25T08:00:00.000Z",
-  missingFiles: false,
-};
 
 export const grok = {
   kind: "cli",

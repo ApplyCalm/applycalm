@@ -16,6 +16,7 @@ import type { KnownEntry } from "../../../src/shared/known-providers.ts";
 import type { ProviderOverview } from "../../../src/shared/providers.ts";
 import type { Settings } from "../../../src/shared/settings.ts";
 import type { CodexOverview } from "../../../src/shared/settings-info.ts";
+import { codex as overview, EARLIER } from "../../provider-fixtures.ts";
 
 const i18n = createInstance();
 await i18n.init({
@@ -80,7 +81,6 @@ void test("the CVs' sign waits for no list of applications", () => {
   });
 });
 
-const EARLIER = "2026-12-25T08:00:00.000Z";
 const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
 const SIDE = "claude-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
 const CODEX: Settings = { language: "en", appearance: "light" };
@@ -91,22 +91,6 @@ const ON_WORK: Settings = {
 };
 const CLAUDE: Settings = { ...CODEX, cliModel: "claude/opus" };
 
-const overview: CodexOverview = {
-  state: "ready",
-  binaryPath: "/made/up/codex",
-  configuredPath: null,
-  version: "1.2.3",
-  signedIn: true,
-  accountKind: "chatgpt",
-  selectedModel: null,
-  activeModel: "plain",
-  ownModel: "plain",
-  configuredEffort: null,
-  configuredServiceTier: null,
-  models: [],
-  checkedAt: EARLIER,
-  missingFiles: false,
-};
 const codex = (state: CodexOverview["state"], account: string | null = null): KnownEntry => ({
   kind: "codex",
   account,
