@@ -12,12 +12,13 @@ The owner chose on 2026-11-30, after this spike:
 ## How it works
 
 - `storage.ts` is a small storage module: one migration that creates an `applications` table, an insert, and a list decoded with Effect Schema. It names no runtime. The layer opens one SQLite file with `SqliteClient.layer` and applies the migrations with `SqliteMigrator.layer`, as the driver's own `ai-docs` example does.
-- `storage-test.ts` is the storage test. It imports `node:test` and `node:assert/strict`, never `bun:test`. Each test opens a real file in `runs/tmp` and closes it when the effect ends. The tests check that a row survives closing and reopening the file, that a migration runs once, that a failed transaction rolls back, that the file is in WAL mode, and that Effect's `TestClock` moves an hour without waiting. One more test reads the SQLite version and prints it.
-- `failing-test.ts` fails on purpose. Each runner must exit with 1 on it, so a runner cannot pass the spike by reporting nothing.
+- `storage-test.ts` is the storage test. It imports `node:test` and `node:assert/strict`, never `bun:test`. Each test opens a real file in `runs/tmp` and closes it when the effect ends. The tests check that a row survives closing and reopening the file, that a migration runs once, that the inserted row disappears on rollback and stays gone after reopening, that the file is in WAL mode, and that Effect's `TestClock` moves an hour without waiting. One more test reads the SQLite version and prints it.
+- `failing-test.ts` has two tests. Each runner must report that `passes` passed and that `fails on purpose` failed when it compared 1 with 2. The runner must exit with 1. A file that fails to load can give the same exit status.
+- `control.ts` checks the results from the current child. It reads Bun’s test output and the test events from both Node runners. It never reads an earlier JSON report.
 - `main.ts` is Electron's main process. It opens no window and sets the accessory policy before it is ready, so it never takes the focus. It runs one test file in its own process with `run()` from `node:test`, writes `runs/electron/<file>.json` and quits.
-- `run.ts` runs both files under the three runners and prints one line for each run. It exits with 1 when a storage run fails, or when the failing file passes. On macOS it exits with 1 today, because the Bun storage run fails.
+- `run.ts` runs both files under the three runners and prints one line for each run. It exits with 1 when a storage run fails or a runner gives an unexpected control result. On macOS it exits with 1 today, because the Bun storage run fails.
 
-Run `bun run.ts` in this folder. The name `storage-test.ts` does not match `*.test.ts`, so the repository's `bun run test` leaves it out.
+Run `bun run.ts` in this folder. The repository’s `bun run test` searches `apps`, `packages` and `checks`. Run `bun test ./tests/control.test.ts` here to check Bun’s control results separately.
 
 ## Results
 
