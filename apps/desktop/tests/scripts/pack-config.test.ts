@@ -90,6 +90,24 @@ void test("a signed Mac build is hardened, notarized and fails without its certi
   assert.deepEqual(granted, ["<key>com.apple.security.cs.allow-jit</key>"]);
 });
 
+// Apple timestamps each signature, and an app holds over 200 language files. The signature of the
+// framework around them covers them too.
+void test("a signed Mac build signs its programs one by one, and no language file", () => {
+  const { mac }: Configuration = packed(["--mac"], { signed: true });
+  const patterns = [mac?.signIgnore ?? []].flat();
+  const framework = "ApplyCalm.app/Contents/Frameworks/Electron Framework.framework";
+  const skips = (file: string) => patterns.some((it) => new RegExp(it).test(file));
+  assert.ok(skips(`${framework}/Versions/A/Resources/ar.lproj/locale.pak`));
+  for (const signed of [
+    "ApplyCalm.app",
+    "ApplyCalm.app/Contents/MacOS/ApplyCalm",
+    framework,
+    `${framework}/Versions/A/Electron Framework`,
+    `${framework}/Versions/A/Libraries/libffmpeg.dylib`,
+  ])
+    assert.equal(skips(signed), false, signed);
+});
+
 void test("an unsigned Mac build is not sent to Apple", () => {
   assert.equal(configOf("--mac").mac.notarize, false);
   assert.equal(configOf("--mac").mac.hardenedRuntime, false);

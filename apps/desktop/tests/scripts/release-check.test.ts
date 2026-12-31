@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
   checksums,
   planOf,
+  refuseUnsignedMac,
   refuseWindowsSecrets,
   stillToOpen,
   updateFile,
@@ -13,6 +14,13 @@ import {
 } from "../../scripts/release-check.ts";
 
 const ALL = ["mac", "linux", "windows", "guard"];
+const MAC_SECRETS = {
+  CSC_LINK: "a",
+  CSC_KEY_PASSWORD: "b",
+  APPLE_API_KEY: "c",
+  APPLE_API_KEY_ID: "d",
+  APPLE_API_ISSUER: "e",
+};
 
 void test("a run with no words does every step and puts the files together", () => {
   assert.deepEqual(planOf([]), { tag: undefined, steps: ALL, whole: true });
@@ -67,15 +75,18 @@ void test("a run with Windows' signing secrets stops, as its installer would com
   assert.doesNotThrow(() => refuseWindowsSecrets({ CSC_LINK: "a", PATH: "/usr/bin" }));
 });
 
+void test("a release stops without the secrets that sign its Mac apps, and a trial goes on", () => {
+  assert.throws(() => refuseUnsignedMac("v0.1.0", { PATH: "/usr/bin" }), /v0\.1\.0.*unsigned/);
+  assert.throws(
+    () => refuseUnsignedMac("v0.1.0", { ...MAC_SECRETS, APPLE_API_ISSUER: "" }),
+    /APPLE_API_ISSUER/,
+  );
+  assert.doesNotThrow(() => refuseUnsignedMac("v0.1.0", MAC_SECRETS));
+  assert.doesNotThrow(() => refuseUnsignedMac(undefined, {}));
+});
+
 void test("a run names each system whose app it packed and did not open", () => {
-  const signing = {
-    CSC_LINK: "a",
-    CSC_KEY_PASSWORD: "b",
-    APPLE_API_KEY: "c",
-    APPLE_API_KEY_ID: "d",
-    APPLE_API_ISSUER: "e",
-  };
   assert.deepEqual(stillToOpen(["mac", "linux", "windows", "guard"], {}), ["windows"]);
-  assert.deepEqual(stillToOpen(["mac", "windows"], signing), ["mac", "windows"]);
+  assert.deepEqual(stillToOpen(["mac", "windows"], MAC_SECRETS), ["mac", "windows"]);
   assert.deepEqual(stillToOpen(["mac", "linux"], {}), []);
 });

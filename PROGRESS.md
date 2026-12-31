@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-31 The release check stops for a tag when the secrets for macOS are missing, so no unsigned Mac app gets into a release. A signed Mac build takes 5 minutes in place of 22. Apple notarized the result, both apps opened, and one with a changed language file fails macOS's check (Next 1388 and 1389).
 - 2026-12-31 The CV edit, removal and template tests share four scripted turns. Each still checks the Arabic DOCX text and verifies that later changes leave the application’s PDF intact (audit M004-13).
 - 2026-12-31 The first signed Mac app exists. Apple notarized it, and macOS's own check accepts the app in its four files with the mark of a download. In a trial with a local server in place of GitHub, a signed build that was not notarized updated itself, kept a test cookie and refused a version with no signer. The iPhone app is signed for a real phone and has not been on one. Nothing is released.
 - 2026-12-31 The desktop build tests now remove a cache input, a partial Mac app and six Git folders even when setup fails. All 45 cases passed before and after the change (audit R026-04, R026-06 and R026-07).
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 A tap on an Android notification opens its own application, also when an earlier one had started the app. The app’s own Android code takes the earlier tap out as Android builds the app again, so the phone no longer keeps which one was tapped last. A notification came through Google itself to a closed app on an emulator.
 - 2026-12-31 The archived ACP tests stop a live child before removing its working folder. A pending request reports the signal that stopped the child.
 - 2026-12-31 The archived ACP client can finish cleanup when the agent exits before answering. Closing a live connection still waits for the agent to stop (audit R099-12).
-- 2026-12-31 A phone with Android opens the application of a notification once, not again when the person comes back to an app that Android had closed. The phone app says when it can't reach Google, and its button opens the app's own notification settings. A build without the server's address leaves out what Google's part asks Android for.

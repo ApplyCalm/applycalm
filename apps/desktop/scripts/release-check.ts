@@ -2,7 +2,7 @@
 // three systems, starts the Mac ones here and the Linux ones in a Docker container, runs the guard
 // release suite and puts the finished files in apps/desktop/dist/release (docs/RELEASING.md).
 //   bun run release:check                everything
-//   bun run release:check v0.1.0         the same, once the tag was checked
+//   bun run release:check v0.1.0         the same for a release, whose Mac apps have to be signed
 //   bun run release:check linux guard    these steps alone
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -28,6 +28,14 @@ export function refuseWindowsSecrets(env: NodeJS.ProcessEnv): void {
     throw new Error(
       `A Mac cannot sign for Windows. Unset ${held.join(", ")} and use the Windows workflow (docs/RELEASING.md).`,
     );
+}
+
+/** Stops the check of a release that would hold Mac apps nobody signed. A trial may pack them. */
+export function refuseUnsignedMac(tag: string | undefined, env: NodeJS.ProcessEnv): void {
+  if (tag === undefined || signingOf("mac", env).signed) return;
+  throw new Error(
+    `The Mac apps of ${tag} would be unsigned. Set the secrets for macOS, or try the build without a tag (docs/RELEASING.md).`,
+  );
 }
 
 type Extra = Readonly<{ input?: string; env?: NodeJS.ProcessEnv }>;
@@ -197,6 +205,7 @@ function failedOf(steps: readonly Step[]): string[] {
 if (import.meta.main) {
   const { tag, steps, whole } = planOf(process.argv.slice(2));
   refuseWindowsSecrets(process.env);
+  refuseUnsignedMac(tag, process.env);
   // A run that fails leaves no installers of an earlier one to be taken for its own.
   if (whole) rmSync(release, { recursive: true, force: true });
   if (tag !== undefined) {

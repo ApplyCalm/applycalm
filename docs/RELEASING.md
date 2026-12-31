@@ -2,7 +2,7 @@
 
 This page is for the owner. It covers what to buy, which secrets to set and how to make a release.
 
-Publish a Mac app only when it is signed. The README tells people not to open one that macOS can't check. Without the [secrets for macOS](#macos), `release:check` still packs unsigned Mac apps, which are for a test on your own Mac. The Windows installer can go out unsigned until there is a certificate for it, and Windows then warns people before they open it.
+Publish a Mac app only when it is signed. The README tells people not to open one that macOS can't check. With a tag, `release:check` therefore stops when the [secrets for macOS](#macos) are missing. With no tag it packs unsigned Mac apps, which are for a test on your own Mac. The Windows installer can go out unsigned until there is a certificate for it, and Windows then warns people before they open it.
 
 ## What a release holds
 
@@ -25,7 +25,7 @@ When it starts and then once a day, the app looks for a newer release. A signed 
 1. Run the [lockdown probe](#the-lockdown-probe) on the code you are about to release.
 2. Open a pull request that sets the new version in `apps/desktop/package.json` and adds the probe's results to the table below. Merge it.
 3. Tag that commit on `main` with `v` and the version, such as `v0.1.0`, and push the tag.
-4. On a Mac with Apple silicon, with Docker running, clone the repository into a new folder, check out the tag, run `bun install` and then, with the [secrets for macOS](#set-the-secrets) set and your list of keychains [written down](#macos), `bun run release:check v0.1.0`. It stops at once when a file differs from the tag, when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it packs all the installers, opens the Linux ones and the unsigned Mac ones, and runs the guard release suite. Its last line names what it packed and did not open. When all of that passed, the files are in `apps/desktop/dist/release`. Macs with a mouse draw wide scrollbars, which some tests measure, so first set **Show scroll bars** to **When scrolling** in System Settings.
+4. On a Mac with Apple silicon, with Docker running, clone the repository into a new folder, check out the tag, run `bun install` and then, with the [secrets for macOS](#set-the-secrets) set and your list of keychains [written down](#macos), `bun run release:check v0.1.0`. It stops at once when a secret for macOS is missing, when a file differs from the tag, when the tag and the version differ, when the commit is not on `main`, or when the table has no passing probe for the version. Then it packs all the installers, opens the Linux ones and runs the guard release suite. Its last line names what it packed and did not open. When all of that passed, the files are in `apps/desktop/dist/release`. Macs with a mouse draw wide scrollbars, which some tests measure, so first set **Show scroll bars** to **When scrolling** in System Settings.
 5. Get a Windows installer that somebody has opened. On a computer with Windows, try the one from `apps/desktop/dist/release`. Without one, or to have it signed, open **Actions** on GitHub, choose **Windows**, pick the tag and press **Run workflow**. It builds an installer of its own and opens the app. Put the `.exe` and the `latest.yml` from that run's artifacts in `apps/desktop/dist/release` in place of the ones your Mac packed. The two belong together: `latest.yml` holds the checksum of its installer, and with another one no Windows app can update. Then, in that folder, delete `SHA256SUMS.txt` and run `shasum -a 256 * > SHA256SUMS.txt`.
 6. Make the draft with `gh release create v0.1.0 --draft --verify-tag --generate-notes --title "ApplyCalm v0.1.0" apps/desktop/dist/release/*`.
 7. Open the draft under **Releases** on GitHub. Read the notes, download the installer for your own computer and try it. Try a signed one in another macOS account, as in [Set the secrets](#set-the-secrets).
@@ -33,7 +33,7 @@ When it starts and then once a day, the app looks for a newer release. A signed 
 
 Keep the three source archives on every release for as long as its installers are there.
 
-To try it without a release, run `bun run release:check` with no tag. It publishes nothing. Name one or more of `mac`, `linux`, `windows` and `guard` to run only those. The Mac installers open in the background, with a data folder of their own that is removed afterwards.
+To try it without a release, run `bun run release:check` with no tag. It publishes nothing. Without the secrets for macOS it packs unsigned Mac apps and opens them. Name one or more of `mac`, `linux`, `windows` and `guard` to run only those. The Mac installers open in the background, with a data folder of their own that is removed afterwards.
 
 ### The lockdown probe
 
@@ -77,7 +77,7 @@ You need a membership of the [Apple Developer Program](https://developer.apple.c
 
 The certificate from 2026-12-31 ends on 30 January 2028. Make a new one before that, or no newer version can be signed. Each build carries a timestamp from Apple, so apps signed until then still open afterwards. Keep the `.p12` file and the `.p8` file in an encrypted backup, as Apple holds no copy of the keys, and the password of the `.p12` file in another place.
 
-A signed build takes about 20 minutes, as Apple timestamps each file of both apps. It changes your list of keychains, and one that fails or is stopped can leave a key behind:
+A signed build takes about 5 minutes, as Apple timestamps each program of both apps and then checks the apps. The language files get no signature of their own, since the one of the folder around them covers them. The build changes your list of keychains, and one that fails or is stopped can leave a key behind:
 
 1. Before the build, run `security list-keychains -d user` and keep what it prints.
 2. After the build, also after one that failed, run it again. A new file with a long name in the temporary folder holds the signing key. Remove it with `security delete-keychain` and its path.
