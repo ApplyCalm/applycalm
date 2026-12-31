@@ -15,14 +15,16 @@ import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { checkCores } from "../lib.ts";
 import {
-  ELECTRON_SUITES,
+  electronTasks,
   planOf,
+  readPart,
   runAll,
   runInOwnTemp,
   type Task,
   type TaskResult,
 } from "../run-parallel.ts";
 
+const REPOSITORY = resolve(import.meta.dirname, "..", "..");
 const FIXTURE = resolve(import.meta.dirname, "fixtures", "echo-exit.ts");
 const LEAVES = resolve(import.meta.dirname, "fixtures", "leave-temp.ts");
 const LOCKS = resolve(import.meta.dirname, "fixtures", "lock-temp.ts");
@@ -312,28 +314,71 @@ void test("without a set number of cores a group runs as before", () => {
   }
 });
 
-void test("the parts of a suite share all of its files", () => {
-  const parts = new Map<string, string[]>();
-  for (const { args } of ELECTRON_SUITES) {
+/** Which shards of each suite `tasks` run, such as `1/2` and `2/2`, in the order of their numbers. */
+function sharesOf(tasks: readonly Task[]): Map<string, string[]> {
+  const shares = new Map<string, string[]>();
+  for (const { args } of tasks) {
     const [script = "", ...rest] = args;
-    const part = rest.find((arg) => arg.startsWith("--test-shard="))?.split("=")[1] ?? "1/1";
-    parts.set(script, [...(parts.get(script) ?? []), part]);
+    const share = rest.find((arg) => /\d+\/\d+$/.test(arg))?.replace("--test-shard=", "") ?? "1/1";
+    shares.set(script, [...(shares.get(script) ?? []), share]);
   }
-  assert.deepEqual(
-    [...parts.keys()],
-    [
-      "apps/desktop/scripts/unit.ts",
-      "packages/core/scripts/test.ts",
-      "packages/harness-bridge/scripts/test.ts",
-    ],
-  );
-  // Node gives a part each of the files whose turn it is, so one that no process asks for is lost.
-  for (const [script, shares] of parts)
+  return shares;
+}
+
+/** Asserts that `tasks` run every unit suite whole: a share that nobody runs is lost in silence. */
+function runsEveryTest(tasks: readonly Task[]): void {
+  const shares = sharesOf(tasks);
+  assert.deepEqual([...shares.keys()].toSorted(), [
+    "apps/desktop/scripts/unit.ts",
+    "checks/run-bun-unit.ts",
+    "packages/core/scripts/test.ts",
+    "packages/harness-bridge/scripts/test.ts",
+  ]);
+  for (const [script, held] of shares)
     assert.deepEqual(
-      shares,
-      shares.map((_, index) => `${index + 1}/${shares.length}`),
+      held,
+      held.map((_, index) => `${index + 1}/${held.length}`),
       script,
     );
-  const run = planOf("test", undefined)?.tasks ?? [];
-  assert.deepEqual(run.slice(1), ELECTRON_SUITES);
+}
+
+void test("the processes of a suite share all of its files", () => {
+  const { tasks = [] } = planOf("test", undefined) ?? {};
+  runsEveryTest(tasks);
+  assert.deepEqual(tasks.slice(1), electronTasks());
+});
+
+void test("the parts of the tests hold every test once, however many there are", () => {
+  for (const of of [2, 3, 4]) {
+    const parts = Array.from({ length: of }, (_, index) => `test:${index + 1}/${of}`);
+    runsEveryTest(parts.flatMap((part) => planOf(part, undefined)?.tasks ?? []));
+  }
+});
+
+void test("a part that does not exist is refused", () => {
+  for (const wrong of ["0/4", "5/4", "1/0", "4", "1/4/2", "", "a/4"])
+    assert.throws(() => readPart(wrong), /is no share of the tests/, wrong);
+  assert.throws(() => planOf("test:5/4", undefined), /is no share of the tests/);
+});
+
+void test("the jobs of GitHub's check run all that the whole check runs", () => {
+  const workflow = readFileSync(join(REPOSITORY, ".github/workflows/check.yml"), "utf8");
+  const listed = [...workflow.matchAll(/^ +part: \[(.*)\]$/gm)].map(([, list = ""]) =>
+    list.split(",").map((part) => part.trim().replaceAll('"', "")),
+  );
+  const [checks = [], coverage = []] = listed;
+  assert.equal(listed.length, 2);
+  const tests = checks.filter((part) => part.startsWith("test:"));
+  runsEveryTest(tests.flatMap((part) => planOf(part, undefined)?.tasks ?? []));
+  const others = checks.filter((part) => !part.startsWith("test:"));
+  assert.deepEqual(
+    [...others.flatMap((part) => planOf(part, undefined)?.tasks ?? []), { name: "test" }].map(
+      ({ name }) => name,
+    ),
+    planOf("check", undefined)?.tasks.map(({ name }) => name),
+  );
+  assert.deepEqual(
+    coverage,
+    coverage.map((_, index) => `${index + 1}/${coverage.length}`),
+  );
 });
