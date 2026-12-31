@@ -1172,8 +1172,8 @@
   },
   "notices": {
     "title": "Notify me while the app is closed",
-    "help": "While your computer is awake and ApplyCalm runs on it, it tells this phone when an application needs you and keeps the lock screen up to date. Company and job names pass through ApplyCalm’s server and Apple, and ApplyCalm’s server doesn’t keep them. Anyone near your phone can read a notification.",
-    "helpGoogle": "While your computer is awake and ApplyCalm runs on it, it tells this phone when an application needs you. Company and job names pass through ApplyCalm’s server and Google, and ApplyCalm’s server doesn’t keep them. Anyone near your phone can read a notification.",
+    "help": "While your computer is awake and ApplyCalm runs on it, it tells this phone when an application needs you and keeps the lock screen up to date. Company and job names pass through Cloudflare, ApplyCalm’s server and Apple, and ApplyCalm’s server doesn’t keep them. Anyone near your phone can read a notification.",
+    "helpGoogle": "While your computer is awake and ApplyCalm runs on it, it tells this phone when an application needs you. Company and job names pass through Cloudflare, ApplyCalm’s server and Google, and ApplyCalm’s server doesn’t keep them. Anyone near your phone can read a notification.",
     "channel": "Applications that need you",
     "working": "Turning on notifications…",
     "leaving": "Notifications are off. ApplyCalm’s server still has this phone’s ID and deletes it once this app reaches the server. Until then a notification may still come.",

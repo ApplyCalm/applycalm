@@ -1,6 +1,6 @@
 # Your data in ApplyCalm
 
-ApplyCalm keeps your data on your computer. It needs no server and no account. A server of ours is optional. It passes [notifications to your phone](#notifications-while-the-phone-app-is-closed), [connects your phone from other networks](#connecting-your-phone-away-from-home) or takes [counts of use](#counts-of-use), each only once you turn that on. A developer can have it send traces to a collector of their own, as [Traces for developers](#traces-for-developers) says. This page says what it keeps, what leaves your computer and how to delete it all.
+ApplyCalm keeps your data on your computer. It needs no server and no account. A server of ours is optional. It passes [notifications to your phone](#notifications-while-the-phone-app-is-closed), [connects your phone from other networks](#connecting-your-phone-away-from-home) or takes [counts of use](#counts-of-use), each only once you turn that on. Cloudflare stands [in front of it](#cloudflare-in-front-of-our-server). A developer can have it send traces to a collector of their own, as [Traces for developers](#traces-for-developers) says. This page says what it keeps, what leaves your computer and how to delete it all.
 
 ## What is kept, and where
 
@@ -180,7 +180,7 @@ Whoever runs the collector can read the traces and sees your computer's internet
 
 ## Counts of use
 
-No build of ApplyCalm offers this yet. It needs a server of ours that does not run so far. This part says what will hold once one does.
+No released build of ApplyCalm offers this yet. The server it needs runs since 31 December 2026. This part says what holds once a build has it.
 
 ApplyCalm sends us no numbers until you turn on **Send counts of use** under **Settings**, then **Your data**. From then on it sends what each day on which ApplyCalm was open came to. A day goes out once it is over and ApplyCalm is open again, to ApplyCalm's own server and nowhere else. **See what is sent** shows all of it for today, also while this is off.
 
@@ -195,7 +195,7 @@ A day holds:
 
 No name, company, role, CV, answer, email address or link is in it. It has no ID of you or your computer, so nothing in it ties one day to another. While only a few people send counts, the sums of a day can be the numbers of a single computer. They don't say whose.
 
-- **What our server keeps.** It adds each number to its sums for that day and that version of ApplyCalm, and keeps no message. Like any server, it sees the internet address your computer calls from. It writes that down nowhere, and only counts in memory, for an hour, how many days arrived from it.
+- **What our server keeps.** It adds each number to its sums for that day and that version of ApplyCalm, and keeps no message. Like any server, it sees the internet address your computer calls from. It writes that down nowhere, and only counts in memory, for an hour, how many days arrived from it. [Cloudflare](#cloudflare-in-front-of-our-server) sees the numbers and the address too.
 - **What your computer keeps.** The moment you turned this on, the days that were not sent yet, each with the time it began and the version of ApplyCalm, and the last one that was sent, in the file `use-counts.json` in ApplyCalm's folder. No copy you export has it. A day that doesn't get through waits for a week at most.
 - **Turning it off.** ApplyCalm deletes that file at once, and what it had not sent never goes out. What the server already added to its sums stays there, as nothing in them says which part came from you.
 
@@ -247,11 +247,11 @@ The phone app keeps its own key, your computer's key, its name and addresses, an
 
 ### Connecting your phone away from home
 
-No build of ApplyCalm offers this yet. It needs a server of ours that does not run so far. This part says what will hold once one does.
+No released build of ApplyCalm offers this yet. The server it needs runs since 31 December 2026. This part says what holds once a build has it.
 
 If you turn on **Away from home** in Settings, under Phones, a phone you allowed can also connect from another network, such as mobile data. Your computer and your phone then each open a connection to ApplyCalm's server, which passes on what one sends to the other. The switch is off at first. Your computer calls the server only while it and Phone access are on, and your phone only when it can't reach the computer directly.
 
-- **What the server can read.** Nothing of what the two send. It is encrypted between your phone and your computer, as at home. The server sees the internet addresses both connect from, the keys by which they find each other, the versions of ApplyCalm, how much they send and when.
+- **What the server can read.** Nothing of what the two send. It is encrypted between your phone and your computer, as at home. The server sees the internet addresses both connect from, the keys by which they find each other, the versions of ApplyCalm, how much they send and when. [Cloudflare](#cloudflare-in-front-of-our-server) sees the same and can't read what the two send either.
 - **What the server keeps.** It writes none of that down and logs none of it. It holds it in memory while the two are connected, and counts in memory, for up to a day, how much passes for each internet address.
 - **What the server could do.** It could hold a message back or end the connection. Whatever your phone sent more than 15 seconds before it arrives does nothing, so a press on Submit can't be kept for later.
 - **What your computer keeps.** A key for each phone, in the file `phone-meeting.json` in ApplyCalm's folder. No copy you export has it. Someone who copies ApplyCalm's folder could wait for your phone at the server in place of your computer. Settings then says that another computer has taken its place, and what you can do.
@@ -261,11 +261,11 @@ Tailscale also works when you are out, and goes through no server of ApplyCalm's
 
 ### Notifications while the phone app is closed
 
-No build of ApplyCalm offers this yet. It needs a server of ours that does not run so far. This part says what will hold once one does.
+No released build of ApplyCalm offers this yet. The server it needs runs since 31 December 2026. This part says what holds once a build has it.
 
 A phone shows nothing new from your computer while the app is closed. If you turn on **Notify me while the app is closed** in the phone app's Settings, your computer sends such a notification to ApplyCalm's server. The server passes it to Apple for an iPhone and to Google for a phone with Android, and they pass it to your phone. What an iPhone's lock screen shows of your applications goes the same way, each time it changes and every few minutes in between. The switch is off at first, and nothing goes to the server before you turn it on.
 
-- **What passes through.** Each notification has what an application needs, its role and its company, and the number your computer gives the application. What an iPhone's lock screen shows has the same of up to three applications. ApplyCalm's server and Apple or Google can read all of it on the way. Your answers, CVs and profile are never in it.
+- **What passes through.** Each notification has what an application needs, its role and its company, and the number your computer gives the application. What an iPhone's lock screen shows has the same of up to three applications. [Cloudflare](#cloudflare-in-front-of-our-server), ApplyCalm's server and Apple or Google can read all of it on the way. Your answers, CVs and profile are never in it.
 - **What our server keeps.** An ID for your phone, the addresses Apple or Google gave the app on it, the status on an iPhone's lock screen, when the phone registered and called last, and marks by which it recognizes the keys of your phone and your computer. It neither stores nor logs what a notification or the lock screen says. Like any server, it sees the internet address your phone and your computer call from. It writes that down nowhere, and only counts in memory, for an hour, how many phones registered from it.
 - **What Google keeps.** Once you turn the switch on, a phone with Android asks Google for an address for the app. Google may keep that address after you turn the switch off. ApplyCalm sends it nothing more then.
 - **What stays on your phone.** A notification stays in your phone's list until you open or clear it, or open the app while it reaches your computer. The app also takes them away as you turn the switch off.
@@ -276,6 +276,14 @@ A phone shows nothing new from your computer while the app is closed. If you tur
 Anyone who sees your locked phone can read a notification on it. You can change that in the phone's settings.
 
 A copy you made with **Export workspace** names your phones, without this computer's key. When you restore a copy, no phone is allowed any more, and you add each one again.
+
+## Cloudflare in front of our server
+
+Every call to ApplyCalm's server first reaches Cloudflare, a company that many websites use for this. The encryption of the call ends there and begins again on the way to our server. So Cloudflare can read what our server can read: the text of a notification and of an iPhone's lock screen, the ID and the keys by which the server knows your phone and your computer, the counts of use, and the internet address you call from. What your phone and your computer say to each other [away from home](#connecting-your-phone-away-from-home) is encrypted between the two, so neither Cloudflare nor our server can read it.
+
+ApplyCalm does not decide what Cloudflare records of a call. [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) says what it keeps. Our server runs on a rented computer, and nothing there writes down your calls.
+
+Nothing goes to Cloudflare or our server while the three switches are off.
 
 ## Delete it all
 
