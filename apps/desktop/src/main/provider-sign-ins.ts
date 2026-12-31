@@ -57,9 +57,9 @@ interface Running {
 
 const FOLDER = "sign-in-";
 /** The names `mkdtemp` makes of it, so a folder the person named in the runs' folder stays. */
-const LEFT = /^sign-in-[A-Za-z0-9]{6}$/;
+const LEFT = /^(?:job|sign-in)-[A-Za-z0-9]{6}$/;
 
-/** The runs' folder, without what a sign-in left when the app stopped before it ended. */
+/** The runs' folder, without what a turn or a sign-in left when the app stopped before it ended. */
 export async function runsFolder(data: string): Promise<string> {
   const runsDir = join(data, "runs");
   await mkdir(runsDir, { recursive: true });

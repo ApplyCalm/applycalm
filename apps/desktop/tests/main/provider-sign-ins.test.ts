@@ -423,12 +423,12 @@ void test("the app's quit leaves a check of the models that takes too long", asy
   assert.equal(await gone([Number(read("models-pid"))]), true);
 });
 
-void test("a start removes the sign-in folders an earlier one left, and no other", async () => {
+void test("a start removes the folders of turns and sign-ins an earlier one left, and no other", async () => {
   const { runsDir, left } = computer("left", "claude");
-  for (const name of ["sign-in-aB3xYz", "import-aB3xYz", "sign-in-work"])
+  for (const name of ["sign-in-aB3xYz", "job-aB3xYz", "import-aB3xYz", "sign-in-work", "job-work"])
     mkdirSync(join(runsDir, name));
   writeFileSync(join(runsDir, "sign-in-aB3xYz", "link"), "https://claude.com/sample\n");
   assert.equal(await runsFolder(dirname(runsDir)), runsDir);
   // A folder the person named, such as a Codex home, is theirs.
-  assert.deepEqual(left().toSorted(), ["import-aB3xYz", "sign-in-work"]);
+  assert.deepEqual(left().toSorted(), ["import-aB3xYz", "job-work", "sign-in-work"]);
 });
