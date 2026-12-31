@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 
 const [, , mode, failed] = process.argv;
 if (mode === "command") {
-  // The shutdown tests also copy this child alone, outside the package.
+  // A standalone Node check copies this child without the package dependencies.
   const z = await import("zod");
   const request = z.object({ id: z.number(), method: z.string(), params: z.unknown() });
   createInterface({ input: process.stdin }).on("line", (line) => {
@@ -22,13 +22,18 @@ function answer(method: string, params: unknown) {
   if (method === failed || (failed === "both" && method === "session/prompt")) {
     return { error: { code: -32000, message: "sample refusal" } };
   }
-  if (method === "initialize" || failed === "missing " + method) return { result: {} };
+  if (failed === "absent " + method) return {};
+  if (failed === "missing " + method) return { result: {} };
+  if (method === "initialize") return { result: { protocolVersion: 1 } };
   if (method === "session/new") return { result: { sessionId: "sample" } };
-  if (method === "session/prompt") return { result: { stopReason: "refusal" } };
+  if (method === "session/prompt") {
+    const stopReason = failed === "invalid stop reason" ? "error" : "refusal";
+    return { result: { stopReason } };
+  }
   assert.equal(method, "session/delete");
   assert.deepEqual(params, { sessionId: "sample" });
   if (failed === "both" || failed === "delete") {
     return { error: { code: -32001, message: "cleanup failed", data: {} } };
   }
-  return { result: "removed" };
+  return { result: {} };
 }
