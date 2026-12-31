@@ -1,7 +1,7 @@
 // How the two apps call the server. One that got the server's address with its build has a call to
 // make. A build without one, as anybody's own, never calls it.
 import { Effect, Layer, Redacted, Schema } from "effect";
-import { FetchHttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient, HttpApiMiddleware } from "effect/http-api";
 import { Api } from "./api.ts";
 import { AppVersion, ByKey, type DeviceKey, VERSION_HEADER } from "./caller.ts";
@@ -56,6 +56,8 @@ const carrying = ({ version, fetch }: ServerAt, key: typeof DeviceKey.Type | und
         Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", redirect: "error" }),
       ),
     ),
+    // It would put the number of a trace beside each call, and the person was told of none.
+    Layer.succeed(HttpClient.TracerPropagationEnabled, false),
     HttpApiMiddleware.layerClient(ByKey, ({ next, request }) =>
       next(
         key === undefined ? request : HttpClientRequest.bearerToken(request, Redacted.value(key)),

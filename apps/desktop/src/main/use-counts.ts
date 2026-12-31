@@ -7,7 +7,7 @@ import { type Effect, Schema } from "effect";
 import type { Language } from "../shared/languages.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import type { SendDay } from "./server-counts.ts";
-import { daysIn, forgetDays, keepDays, type KeptDays } from "./use-counts-file.ts";
+import { daysIn, forgetDays, type Going, keepDays, type KeptDays } from "./use-counts-file.ts";
 
 export { USE_COUNTS_FILE } from "./use-counts-file.ts";
 
@@ -24,6 +24,8 @@ interface UseCountsOptions {
   /** What the workspace holds of the time from one moment until another. */
   readonly use: (from: string, to: string) => Promise<Use>;
   readonly send: SendDay;
+  /** Of the app that runs now. */
+  readonly version: string;
   readonly language: () => Language;
   readonly system: NodeJS.Platform;
   readonly now: () => Date;
@@ -56,17 +58,29 @@ export class UseCounts {
   readonly #options: UseCountsOptions;
   readonly #steps = oneAtATime();
   #on = false;
+  /** Grows with each choice, so one that waits while a later one was made does nothing. */
+  #choice = 0;
 
   constructor(options: UseCountsOptions) {
     this.#options = options;
   }
 
-  /** The person turned it on or off. Off deletes what waits at once. */
+  /** The app starts, and the person had turned it on before. */
+  goesOn(): void {
+    this.#on = true;
+  }
+
+  /** The person turned it on or off. Neither leaves anything of what waited before. */
   turned(on: boolean): Promise<void> {
-    this.#on = on;
+    // At once, as a day may be on its way and the ones behind it must not follow.
+    this.#on = false;
+    const mine = (this.#choice += 1);
     return this.#steps.inTurn(async () => {
-      if (on) await this.#noteToday();
-      else await forgetDays(this.#options.data);
+      if (mine !== this.#choice) return;
+      const { data } = this.#options;
+      if (on) await keepDays(data, this.#noted(this.#fresh()));
+      else await forgetDays(data);
+      this.#on = on && mine === this.#choice;
     });
   }
 
@@ -74,50 +88,73 @@ export class UseCounts {
   look(): Promise<void> {
     return this.#steps.inTurn(async () => {
       if (!this.#on) return;
-      let kept = await this.#noteToday();
-      for (const day of kept.waiting.slice(0, -1)) {
-        const message = await this.#message(day, kept.sent, kept.since);
-        // The person can turn it off between two days.
-        if (!this.#on || !(await this.#options.send(message))) return;
-        kept = { ...kept, waiting: kept.waiting.filter((one) => one !== day), sent: day };
-        await keepDays(this.#options.data, kept);
+      const { data, now, send } = this.#options;
+      const before = (await daysIn(data)) ?? this.#fresh();
+      let kept = this.#noted(before);
+      if (JSON.stringify(kept) !== JSON.stringify(before)) await keepDays(data, kept);
+      for (const going of kept.waiting.slice(0, -1)) {
+        const [, next] = kept.waiting;
+        if (next === undefined || going.day >= dayOf(now())) return;
+        const message = await this.#message(going, next.from, kept.sent);
+        if (!this.#on || !(await send(message))) return;
+        kept = { ...kept, waiting: kept.waiting.slice(1), sent: going.day };
+        await keepDays(data, kept);
       }
     });
   }
 
   /** What today comes to so far, in the words that go out for a day. Nothing is kept or sent. */
-  today(): Promise<typeof DayOfUse.Type> {
-    return this.#steps.inTurn(async () => {
-      const day = dayOf(this.#options.now());
-      const kept = await daysIn(this.#options.data);
-      const before = kept?.waiting.findLast((one) => one !== day) ?? kept?.sent;
-      return this.#message(day, before, kept?.since);
-    });
+  async today(): Promise<typeof DayOfUse.Type> {
+    const { data, now } = this.#options;
+    const since = startOf(dayOf(now())).toISOString();
+    const { waiting, sent } = this.#noted((await daysIn(data)) ?? { since, waiting: [] });
+    const going = waiting.at(-1) ?? this.#begins(since);
+    return this.#message(going, startOf(going.day, 1).toISOString(), waiting.at(-2)?.day ?? sent);
   }
 
-  async #noteToday(): Promise<KeptDays> {
-    const { data, now } = this.#options;
-    const at = now();
-    const today = dayOf(at);
-    const kept = (await daysIn(data)) ?? { since: at.toISOString(), waiting: [] };
-    const oldest = dayOf(startOf(today, -DAYS_KEPT));
-    const others = kept.waiting.filter((day) => day >= oldest && day < today);
-    const noted = { ...kept, waiting: [...others, today] };
-    if (JSON.stringify(noted) !== JSON.stringify(kept)) await keepDays(data, noted);
-    return noted;
+  #fresh(): KeptDays {
+    return { since: this.#options.now().toISOString(), waiting: [] };
+  }
+
+  /** Today as a day of use that begins now, with nothing in it from before `since`. */
+  #begins(since: string): Going {
+    const { now, version } = this.#options;
+    const day = dayOf(now());
+    const start = startOf(day).toISOString();
+    return { day, from: since > start ? since : start, version };
+  }
+
+  /** `kept` with today in it, unless that day was counted already. */
+  #noted(kept: KeptDays): KeptDays {
+    const now = this.#options.now().toISOString();
+    // A clock that was ahead as the person turned it on would leave out every day until then.
+    const since = kept.since > now ? now : kept.since;
+    const today = this.#begins(since);
+    const oldest = dayOf(startOf(today.day, -DAYS_KEPT));
+    // A clock that is further ahead than a time zone can be was wrong when it named that day.
+    const tomorrow = dayOf(startOf(today.day, 1));
+    const waiting = kept.waiting.filter(({ day }) => day >= oldest && day <= tomorrow);
+    const last = waiting.at(-1);
+    if (last?.day === today.day) {
+      const { version } = today;
+      return { ...kept, since, waiting: [...waiting.slice(0, -1), { ...last, version }] };
+    }
+    // The day comes again for a person who travels west. It goes on as part of the one begun.
+    const latest = last?.day ?? kept.sent;
+    const again = latest !== undefined && latest >= today.day && latest <= tomorrow;
+    return { ...kept, since, waiting: again ? waiting : [...waiting, today] };
   }
 
   async #message(
-    day: string,
+    { day, from, version }: Going,
+    to: string,
     before: string | undefined,
-    since: string | undefined,
   ): Promise<typeof DayOfUse.Type> {
     const { language, system, use } = this.#options;
-    const start = startOf(day).toISOString();
-    const from = since !== undefined && since > start ? since : start;
-    const { tools, ...counted } = await use(from, startOf(day, 1).toISOString());
+    const { tools, ...counted } = await use(from, to);
     return {
       day,
+      version,
       first: firstOf(day, before),
       system: systemOf(system),
       language: language(),

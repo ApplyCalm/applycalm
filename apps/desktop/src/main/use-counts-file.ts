@@ -10,11 +10,21 @@ export const USE_COUNTS_FILE = "use-counts.json";
 
 const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u));
 
+const Going = Schema.Struct({
+  day: Day,
+  /** The moment it begins. It ends where the next day of use begins, in whatever time zone. */
+  from: Schema.String,
+  /** The version of the app that ran on it last. */
+  version: Schema.String,
+});
+/** A day of use that is not sent yet. */
+export type Going = typeof Going.Type;
+
 const KeptDays = Schema.Struct({
   /** The moment the person turned the counts on. Nothing before it is counted. */
   since: Schema.String,
-  /** The days the app ran on and has not sent, oldest first. */
-  waiting: Schema.Array(Day),
+  /** The days the app ran on and has not sent, oldest first. The last of them goes on. */
+  waiting: Schema.Array(Going),
   /** The last day it sent. */
   sent: Schema.optionalKey(Day),
 });

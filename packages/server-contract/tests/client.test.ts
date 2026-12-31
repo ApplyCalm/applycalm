@@ -57,6 +57,8 @@ void test("a call says the app's version, carries no cookie and follows no other
   const headers = new Headers(init?.headers);
   assert.equal(headers.get("applycalm-version"), "0.0.7");
   assert.equal(headers.get("authorization"), `Bearer ${"c".repeat(43)}`);
+  // No number of a trace, which the person was not told of.
+  assert.deepEqual([...headers.keys()].toSorted(), ["applycalm-version", "authorization"]);
   assert.equal(seen.length, 1);
 });
 

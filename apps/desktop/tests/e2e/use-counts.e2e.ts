@@ -21,8 +21,13 @@ const SHOTS = join(import.meta.dirname, "../../dist/e2e/use-counts");
 mkdirSync(SHOTS, { recursive: true });
 const shot = (page: Page, name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
 
-const DAY_MS = 24 * 60 * 60_000;
 const two = (n: number) => String(n).padStart(2, "0");
+/** This time of the day that is `before` days ago. */
+const daysAgo = (before: number) => {
+  const now = new Date();
+  now.setDate(now.getDate() - before);
+  return now;
+};
 const dayOf = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 
 const countsRow = (page: Page) => page.locator("[data-part=use-counts]");
@@ -85,16 +90,22 @@ void test(
     }
 
     // As if the person had turned it on two days ago and used the app yesterday.
-    const now = Date.now();
-    const yesterday = dayOf(new Date(now - DAY_MS));
-    const since = new Date(now - 2 * DAY_MS).toISOString();
-    writeFileSync(file, `${JSON.stringify({ since, waiting: [yesterday] })}\n`);
+    const yesterday = dayOf(daysAgo(1));
+    const since = daysAgo(2).toISOString();
+    const waiting = [{ day: yesterday, from: daysAgo(1).toISOString(), version: "0.0.1" }];
+    writeFileSync(file, `${JSON.stringify({ since, waiting })}\n`);
     const arabic = messagesOf("ar");
     const settings = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
     const later = await startApp(folder, { ...settings, language: "ar", appearance: "dark" }, here);
     try {
       const day = await until("day", () => server.days[0]);
       assert.deepEqual([day.day, day.language, day.first.ever], [yesterday, "ar", true]);
+      // Nothing beside the day says what computer it is of.
+      const beside = ["user-agent", "accept-language", "cookie", "traceparent", "b3"];
+      assert.deepEqual(
+        beside.map((name) => server.headers.get(name)),
+        ["ApplyCalm", "*", null, null, null],
+      );
       await openSettings(later.page, "data");
       assert.equal(await choice(later.page, arabic, "on").isChecked(), true);
       await sees(later.page, arabic, arabic("settings.counts.started"));
