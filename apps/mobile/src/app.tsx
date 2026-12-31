@@ -26,6 +26,7 @@ import type { Tap } from "./lock-screen/address.ts";
 import { useLockScreen } from "./lock-screen/use-lock-screen.ts";
 import { fitsDirection, turnFor } from "./native/direction.ts";
 import { usePhoneLanguage } from "./native/this-phone.ts";
+import { useNotices } from "./notices/use-notices.ts";
 import { Cover } from "./parts/Cover.tsx";
 import { beforeLeaving, link, newNeeds, settings } from "./phone.ts";
 import { Application } from "./screens/Application.tsx";
@@ -84,7 +85,7 @@ const openOver = goesOver({
   ...over,
   shows: ({ application }) => newNeeds.shown().some((need) => need.application === application),
 });
-/** What the person tapped on the lock screen, which stays there whatever happens here. */
+/** What the person tapped on the lock screen or a notification, whatever happens here. */
 const openTapped = goesOver({ ...over, shows: () => true });
 const opensTapped = (tap: Tap) => void openTapped(tap);
 /** Which screen it is among those of its name. Without it a late answer or a way back could turn the
@@ -233,6 +234,7 @@ function Shown({ language }: { readonly language: Language }) {
   const paired = useLink().state === "paired";
   useConnection();
   useLockScreen({ language, t: words.t, opens: opensTapped });
+  useNotices({ language, opens: opensTapped });
   return (
     <I18nextProvider i18n={words}>
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />

@@ -5,11 +5,14 @@ import {
   withMainActivity,
   withMainApplication,
 } from "expo/config-plugins";
+import { addressOf } from "@applycalm/server-contract/client";
 import { LANGUAGES } from "./src/languages.ts";
 import { SCHEME } from "./src/lock-screen/address.ts";
 import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
 import { withCheckedSockets, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";
+import { RELEASED, SERVER } from "./src/notices/build.ts";
+import { VERSION } from "./src/version.ts";
 
 const ID = "com.applycalm.mobile";
 
@@ -60,7 +63,7 @@ function withOwnCode(config: ExpoConfig): ExpoConfig {
 const config: ExpoConfig = {
   name: "ApplyCalm",
   slug: "applycalm",
-  version: "0.0.1",
+  version: VERSION,
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   icon: "../../assets/brand/applycalm-icon.png",
@@ -98,6 +101,15 @@ const config: ExpoConfig = {
     ["expo-secure-store", { faceIDPermission: false }],
     ["expo-localization", { supportedLocales: [...LANGUAGES] }],
     ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
+    // Without the address of ApplyCalm's own server the app asks Apple for no address of its own.
+    // The package is named here in any case, as Expo sets it up by itself otherwise.
+    [
+      "expo-notifications",
+      {
+        mode: RELEASED ? "production" : "development",
+        enableRemoteNotifications: addressOf(SERVER) !== undefined,
+      },
+    ],
     // The lock screen's status is drawn by a part of the iPhone app with a name of its own.
     ["expo-widgets", { bundleIdentifier: `${ID}.widgets`, groupIdentifier: `group.${ID}` }],
   ],

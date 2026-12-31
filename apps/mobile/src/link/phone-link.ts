@@ -12,6 +12,7 @@ import {
   type NeedsYou,
 } from "@applycalm/core/phone-link/messages";
 import type { Schema } from "effect";
+import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
 import { type CallOver, type CallTools, ComputerCall } from "./call.ts";
 import { type CallEnd, Calls } from "./calls.ts";
@@ -133,6 +134,12 @@ export class PhoneLink {
   /** Whether the phone hears the computer, and the computer the phone. */
   readonly isOpen = (): boolean =>
     this.#view.state === "paired" && this.#view.connection === "open";
+
+  /** The computer of this phone, by its public key. */
+  readonly computer = (): string | undefined =>
+    this.#view.state === "paired" && this.#kept !== undefined
+      ? Base64Url.encode(this.#kept.key)
+      : undefined;
 
   /** Says something of the tab the phone watches. Without a connection it goes nowhere. */
   readonly tell = (message: FromWatcher): void => {

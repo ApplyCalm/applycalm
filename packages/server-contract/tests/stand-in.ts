@@ -52,7 +52,7 @@ export class StandInServer {
   /** The way to it for an app, in place of the network. */
   readonly fetch: ServerAt["fetch"] = async (input, init) => {
     if (this.down) throw new TypeError("fetch failed");
-    return this.answer(new Request(input, init));
+    return this.answer(new Request(input instanceof URL ? input.href : input, init));
   };
 
   answer(request: Request): Promise<Response> {
@@ -82,7 +82,15 @@ export class StandInServer {
   #version() {
     return Layer.succeed(
       AppVersion,
-      AppVersion.of((answer) => (this.tooOld === undefined ? answer : Effect.fail(this.tooOld))),
+      // Asked at each call, as the routes take the check itself only once.
+      AppVersion.of((answer) =>
+        Effect.andThen(
+          Effect.suspend(() =>
+            this.tooOld === undefined ? Effect.void : Effect.fail(this.tooOld),
+          ),
+          answer,
+        ),
+      ),
     );
   }
 

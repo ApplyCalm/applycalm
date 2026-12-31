@@ -1158,5 +1158,19 @@
     "title": "Show on the lock screen",
     "help": "While the agent works or something waits for you, the lock screen shows the company, the job and what is needed. Anyone near your phone can read it.",
     "refused": "This phone doesn’t let ApplyCalm use the lock screen. Turn on Live Activities in the phone’s settings."
+  },
+  "notices": {
+    "title": "Notify me while the app is closed",
+    "help": "Your computer tells this phone when an application needs you. Company and job names pass through ApplyCalm’s server and Apple, and ApplyCalm’s server doesn’t keep them. Anyone near your phone can read a notification.",
+    "working": "Turning on notifications…",
+    "leaving": "Notifications are off. ApplyCalm’s server still has this phone’s ID and deletes it once this app reaches the server.",
+    "refused": "This phone doesn’t let ApplyCalm show notifications. Allow them in the phone’s settings.",
+    "serverAway": "This phone couldn’t reach ApplyCalm’s server. Check its internet connection, then try again.",
+    "computerAway": "Notifications turn on once this phone is connected to your computer.",
+    "unreached": "Your computer couldn’t send this phone a notification. Check its internet connection, then try again.",
+    "updateComputer": "Update ApplyCalm on your computer to get notifications here.",
+    "updatePhone": "Update this app to get notifications.",
+    "failed": "That didn’t work. Unlock the phone and try again.",
+    "keeps": "While notifications are on, ApplyCalm’s server keeps an ID for this phone and the address Apple gave it. It doesn’t keep names or what a notification says."
   }
 }
