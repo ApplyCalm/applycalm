@@ -54,7 +54,17 @@ export function asking(t: TestContext, person: AskPerson = () => Promise.resolve
     };
     return asks.answer(request, new AbortController().signal);
   };
-  return { cwd, cards, says, answer, heard: asks.heard, at: (name: string) => join(cwd, name) };
+  /** Kiro asks one of its own questions, by the request it has for them. */
+  const question = (params: unknown) => asks.question?.answer(params, new AbortController().signal);
+  return {
+    cwd,
+    cards,
+    says,
+    answer,
+    question,
+    heard: asks.heard,
+    at: (name: string) => join(cwd, name),
+  };
 }
 type Asking = ReturnType<typeof asking>;
 

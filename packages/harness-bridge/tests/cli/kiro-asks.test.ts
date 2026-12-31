@@ -32,9 +32,12 @@ void test("a command shows its words, its folder and why", async (t) => {
   );
   says({ kind: "execute", rawInput: { command: "ls", cwd: "/made-up/notes" } }, "two");
   await answer({ id: "two", kiro: runs("ls") });
+  says({ kind: "execute", rawInput: { command: "ls", cwd: "../.." } }, "three");
+  await answer({ id: "three", kiro: runs("ls") });
   assert.deepEqual(cards, [
     { kind: "command", command: "ls letters", cwd, access: [], reason: "List the letters" },
     { kind: "command", command: "ls", cwd: "/made-up/notes", access: [] },
+    { kind: "command", command: "ls", cwd: join(cwd, "..", ".."), access: [] },
   ]);
 });
 
@@ -59,6 +62,8 @@ void test("a command that is not the one Kiro said, or goes on alone, shows all 
     [{ command: "ls" }, "rm -r letters"],
     [{ command: "serve &", run_in_background: true }, "serve &"],
     [{ command: "ls", elevated: true }, "ls"],
+    // Nobody here knows for sure where that is.
+    [{ command: "ls", cwd: "~/letters" }, "ls"],
   ] as const;
   for (const [index, [rawInput, command]] of shown.entries()) {
     says({ kind: "execute", rawInput }, `call-${index}`);
@@ -212,6 +217,7 @@ void test("a server's tool that Kiro calls by itself shows its input as it is", 
     { arguments: {} },
     { tool_id: "notes::list", arguments: {} },
     { tool_id: "notes::send", arguments: {}, all: true },
+    { tool_id: "notes::send", arguments: { text: "Hello" } },
   ];
   for (const [index, rawInput] of inputs.entries()) {
     says({ rawInput }, `call-${index}`);
@@ -386,6 +392,39 @@ void test("a question with choices nobody can tell apart gets no answer", async 
   const refusals = options.slice(2);
   await answer({ id: "ask", title: "Stop here?", options: refusals });
   assert.equal(cards.length, 1);
+});
+
+const answered = (answer: string) => ({ action: "answered", answer });
+
+void test("a question of Kiro's own takes the person's words, and none is not a yes", async (t) => {
+  const given = ["The short one", " Write a new one ", " "].map((ask) => ({
+    allowed: true,
+    answers: { ask },
+  }));
+  const { cards, question } = asking(t, () => Promise.resolve(given.shift() ?? NO));
+  const options = [{ title: "The long one", description: "Two pages" }, { title: "The short one" }];
+  const which = { sessionId: "sess", toolCallId: "ask", question: "Which letter?", options };
+  assert.deepEqual(await question(which), answered("The short one"));
+  assert.deepEqual(await question({ ...which, options: [] }), answered("Write a new one"));
+  // Kiro would tell the agent that the person is ready to go on.
+  const none = answered("The person did not answer, which is not a yes. Go on without an answer.");
+  assert.deepEqual([await question(which), await question(which)], [none, none]);
+  const card = { id: "ask", header: "", question: "Which letter?", other: true };
+  const choices = [
+    { label: "The long one", description: "Two pages" },
+    { label: "The short one", description: "" },
+  ];
+  assert.deepEqual(cards.slice(0, 2), [
+    { kind: "questions", questions: [{ ...card, options: choices }] },
+    { kind: "questions", questions: [{ ...card, options: [] }] },
+  ]);
+  for (const unclear of [
+    { ...which, question: " " },
+    { ...which, options: [options[0], options[0]] },
+  ])
+    assert.match(JSON.stringify(await question(unclear)), /answered.*can't show the person/u);
+  assert.match(JSON.stringify(await question({ text: "Which?" })), /can't show the person/u);
+  assert.equal(cards.length, 4);
 });
 
 void test("a hook's command shows its words", async (t) => {

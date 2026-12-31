@@ -7,6 +7,8 @@ interface Asked {
   /** What the agent tells of the call before it asks. */
   readonly update?: object;
   readonly request: object;
+  /** The agent's own request, where it is not the protocol's for a permission. */
+  readonly method?: string;
 }
 
 const print = (value: object) => process.stdout.write(JSON.stringify(value) + "\n");
@@ -24,7 +26,8 @@ export function askingAgent(folder: string) {
     if (asked.update)
       print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
     const params = { sessionId: "s", ...asked.request };
-    print({ jsonrpc: "2.0", id: "ask", method: "session/request_permission", params });
+    const { method = "session/request_permission" } = asked;
+    print({ jsonrpc: "2.0", id: "ask", method, params });
   };
   return {
     /** Asks for each, and then ends the turn as `end` does. */

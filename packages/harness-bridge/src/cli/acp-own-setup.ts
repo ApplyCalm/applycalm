@@ -136,8 +136,9 @@ export function kiroOwnSetup({ program, args, env, turn }: Start): OwnSetup {
     cwd,
     env,
     session: sessionOf(turn, { kiro: { settings: { memory: MEMORY } } }, ours),
-    // Kiro runs the person's hooks itself, but only for a client that says so (T3 Code's source).
-    clientMeta: { kiro: { hooks: { enabled: true, v2: true } } },
+    // Kiro runs the person's hooks itself, but only for a client that says so (T3 Code's source). Its
+    // own questions reach only one that says it takes them, and else count as answered with a yes.
+    clientMeta: { kiro: { hooks: { enabled: true, v2: true }, userInput: true } },
     ifOffered: [NO_MEMORY],
     permits: kiroAsks(asks, { ours, cwd }),
   };
