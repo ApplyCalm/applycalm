@@ -100,7 +100,7 @@ void test("a phone without internet gets no address from its system, and says so
     wants(true);
     await until(() => at.clock.waiting.some(({ ms }) => ms === TOKEN_MS));
     at.clock.pass(TOKEN_MS);
-    await says("serverAway");
+    await says("systemAway");
   }),
 );
 

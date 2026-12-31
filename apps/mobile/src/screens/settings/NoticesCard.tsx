@@ -1,19 +1,21 @@
 import type { TFunction } from "i18next";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Outside } from "../../parts/Outside.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { Signed } from "../../parts/Signed.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
+import { openNoticeSettings } from "../../native/notice-settings.ts";
 import type { Notices, NoticesShown } from "../../notices/notices.ts";
 import { link, settings } from "../../phone.ts";
 import { SPACE } from "../../theme/tokens.ts";
 
 type Told = Exclude<NoticesShown, "starting" | "off" | "on">;
 
+const APPLE = Platform.OS === "ios";
 const words = (t: TFunction): Readonly<Record<Told, string>> => ({
   working: t("notices.working"),
   leaving: t("notices.leaving"),
@@ -21,16 +23,25 @@ const words = (t: TFunction): Readonly<Record<Told, string>> => ({
   updateToLeave: t("notices.updateToLeave"),
   refused: t("notices.refused"),
   noGoogle: t("notices.noGoogle"),
+  systemAway: APPLE ? t("notices.appleAway") : t("notices.googleAway"),
   serverAway: t("notices.serverAway"),
   computerAway: t("notices.computerAway"),
   unreached: t("notices.unreached"),
   updateComputer: t("notices.updateComputer"),
   updatePhone: t("notices.updatePhone"),
-  failed: t("notices.failed"),
+  // Only an iPhone keeps its safe closed while it is locked.
+  failed: APPLE ? t("notices.failed") : t("notices.failedAndroid"),
 });
 
 /** Where another try can help, which the person asks for here. */
-const TRIES: readonly NoticesShown[] = ["leaving", "serverAway", "unreached", "failed"];
+const TRIES: readonly NoticesShown[] = [
+  "leaving",
+  "noGoogle",
+  "systemAway",
+  "serverAway",
+  "unreached",
+  "failed",
+];
 /** What goes on since the person pressed something, so it shows at once. */
 const BUSY: readonly NoticesShown[] = ["working", "deleting"];
 /** What holds without a fault, so its words stay quiet. */
@@ -53,7 +64,7 @@ export function NoticesStanding({ of }: { readonly of: Notices }) {
     <Outside>
       <Line shown={shown} />
       {shown === "refused" ? (
-        <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
+        <Button label={t("action.phoneSettings")} onPress={() => void openNoticeSettings()} />
       ) : null}
       {TRIES.includes(shown) ? <Button label={t("action.again")} onPress={of.again} /> : null}
     </Outside>
@@ -69,7 +80,7 @@ interface NoticesCardProps {
 /** Whether notifications come while the app is closed, and whose servers they pass. */
 export function NoticesCard({ of, on }: NoticesCardProps) {
   const { t } = useTranslation();
-  const help = Platform.OS === "ios" ? t("notices.help") : t("notices.helpGoogle");
+  const help = APPLE ? t("notices.help") : t("notices.helpGoogle");
   const [kept, setKept] = useState(true);
   const turn = (wanted: boolean) =>
     void settings.choose({ notices: wanted ? (link.computer() ?? null) : null }).then(

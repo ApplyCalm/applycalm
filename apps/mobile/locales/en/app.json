@@ -1170,14 +1170,17 @@
     "updateToLeave": "Notifications are off. ApplyCalm’s server still has this phone’s ID. Update this app to delete it. Until then a notification may still come.",
     "refused": "This phone doesn’t let ApplyCalm show notifications. Allow them in the phone’s settings.",
     "noGoogle": "This phone has no Google Play services. Without them, ApplyCalm can’t notify you while the app is closed.",
+    "appleAway": "This phone couldn’t reach Apple. Check its internet connection, then try again.",
+    "googleAway": "This phone couldn’t reach Google. Check its internet connection and that Google Play services are turned on, then try again.",
     "serverAway": "This phone couldn’t reach ApplyCalm’s server. Check its internet connection, then try again.",
     "computerAway": "Notifications turn on once this phone is connected to your computer.",
     "unreached": "Your computer couldn’t send this phone a notification. Check the computer’s internet connection, then try again.",
     "updateComputer": "Update ApplyCalm on your computer to get notifications here.",
     "updatePhone": "Update this app to get notifications.",
     "failed": "This phone couldn’t change its notifications. Unlock it and try again.",
+    "failedAndroid": "This phone couldn’t change its notifications. Try again.",
     "keeps": "While notifications are on, ApplyCalm’s server keeps an ID for this phone and the addresses Apple uses to reach it. It deletes them once you turn notifications off or forget the computer. It never keeps names or what a notification says.",
-    "keepsGoogle": "While notifications are on, ApplyCalm’s server keeps an ID for this phone and the address Google uses to reach it. It deletes them once you turn notifications off or forget the computer. It never keeps names or what a notification says.",
+    "keepsGoogle": "While notifications are on, ApplyCalm’s server keeps an ID for this phone and the address Google gave this app. It deletes them once you turn notifications off or forget the computer. Google may still keep that address. ApplyCalm’s server never keeps names or what a notification says.",
     "forget": "Notifications to this phone stop, and ApplyCalm’s server deletes this phone’s ID."
   }
 }

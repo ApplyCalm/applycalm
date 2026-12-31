@@ -9,6 +9,12 @@ delete process.env["APPLYCALM_GOOGLE_SERVICES"];
 const { configOf, default: config } = await import("../app.config.ts");
 const { SERVER } = await import("../src/notices/build.ts");
 
+/** What Google's part asks Android for, to show a notification and to be woken for one. */
+const FOR_GOOGLE = [
+  "android.permission.POST_NOTIFICATIONS",
+  "android.permission.WAKE_LOCK",
+  "com.google.android.c2dm.permission.RECEIVE",
+];
 const plain = config.ios?.infoPlist?.["NSAppTransportSecurity"];
 
 void test("iOS allows a plain connection to private addresses only", () => {
@@ -58,7 +64,7 @@ void test("a build without the address of ApplyCalm's own server can show no not
   const { enableRemoteNotifications, mode } = Object(given.get("expo-notifications"));
   deepEqual([enableRemoteNotifications, mode], [false, "development"]);
   equal(config.android?.googleServicesFile, undefined);
-  ok(config.android?.blockedPermissions?.includes("android.permission.POST_NOTIFICATIONS"));
+  for (const permission of FOR_GOOGLE) ok(config.android?.blockedPermissions?.includes(permission));
   // Nor for the address of the lock screen's status.
   deepEqual(given.get("expo-widgets"), {
     bundleIdentifier: "com.applycalm.mobile.widgets",
@@ -72,15 +78,18 @@ void test("Google can reach an Android app that has the server's address, and no
   const google = "/made/up/google-services.json";
   const { android } = configOf({ served: true, google });
   equal(android?.googleServicesFile, google);
-  equal(android?.blockedPermissions?.includes("android.permission.POST_NOTIFICATIONS"), false);
+  for (const permission of FOR_GOOGLE)
+    equal(android?.blockedPermissions?.includes(permission), false);
   equal(configOf({ served: false, google }).android?.googleServicesFile, undefined);
   // Nothing would ever reach an app that was built without the file.
-  const without: ExportedConfig = configOf({ served: true, google: undefined });
-  const run = { ...without, modRequest: request("manifest"), modRawConfig: without };
-  await rejects(
-    async () => without.mods?.android?.manifest?.({ ...run, modResults: emptyManifest() }),
-    /APPLYCALM_GOOGLE_SERVICES/u,
-  );
+  for (const none of [undefined, ""]) {
+    const without: ExportedConfig = configOf({ served: true, google: none });
+    const run = { ...without, modRequest: request("manifest"), modRawConfig: without };
+    await rejects(
+      async () => without.mods?.android?.manifest?.({ ...run, modResults: emptyManifest() }),
+      /APPLYCALM_GOOGLE_SERVICES/u,
+    );
+  }
 });
 
 void test("a prebuild over the last one names each Android entry once", async () => {

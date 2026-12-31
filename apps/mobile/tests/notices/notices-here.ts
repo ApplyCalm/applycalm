@@ -32,6 +32,8 @@ export class TestSystem {
   token: string | undefined = TOKEN;
   /** A phone without Google's services gets no address. */
   noGoogle = false;
+  /** Its answer about notifications fails. */
+  broken = false;
   /** Each time the app asked whether it may show notifications. */
   readonly asked: Asking[] = [];
   /** How many times the notifications of this app were taken away. */
@@ -39,6 +41,7 @@ export class TestSystem {
 
   readonly allows = async (asking: Asking) => {
     this.asked.push(asking);
+    if (this.broken) throw new Error("The phone's system failed");
     return this.allowed;
   };
   readonly address = (): Promise<{ at: string } | "noGoogle"> => {

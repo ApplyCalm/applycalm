@@ -29,9 +29,9 @@ void test("a phone without Google's services says that none can come", LIMIT, ()
     wants(true);
     await says("noGoogle");
     deepEqual([server.versions.size, callsOf(guest, "setNotices")], [0, []]);
-    // They can come with an update of the phone.
+    // They can come with an update of the phone, or as the person turns them on.
     system.noGoogle = false;
-    notices.front();
+    notices.again();
     await takes(guest);
     await says("on");
   }, ANDROID),
@@ -58,4 +58,21 @@ void test(
       deepEqual(first, { name: NAMED, now: true });
       ok(others.length >= 3 && others.every((asking) => !asking.now));
     }, ANDROID),
+);
+
+void test("Try again lets the phone ask the person, whom a fault kept it from asking", LIMIT, () =>
+  noticesHere(async ({ notices, says, system, wants }, guest) => {
+    system.broken = true;
+    wants(false);
+    wants(true);
+    await says("failed");
+    system.broken = false;
+    notices.again();
+    await takes(guest);
+    await says("on");
+    deepEqual(
+      system.asked.map(({ now }) => now),
+      [true, true],
+    );
+  }, ANDROID),
 );

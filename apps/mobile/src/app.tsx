@@ -234,7 +234,7 @@ function Shown({ language }: { readonly language: Language }) {
   const paired = useLink().state === "paired";
   useConnection();
   useLockScreen({ language, t: words.t, opens: opensTapped });
-  useNotices({ language, opens: opensTapped });
+  useNotices({ language, t: words.t, opens: opensTapped });
   return (
     <I18nextProvider i18n={words}>
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />

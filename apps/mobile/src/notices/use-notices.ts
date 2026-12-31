@@ -1,5 +1,5 @@
+import type { TFunction } from "i18next";
 import { useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { AppState } from "react-native";
 import type { Language } from "../languages.ts";
 import type { Tap } from "@applycalm/core/phone-link/app-address";
@@ -9,6 +9,7 @@ import { useSettings } from "../use.ts";
 
 interface Frame {
   readonly language: Language;
+  readonly t: TFunction;
   readonly opens: (tap: Tap) => void;
 }
 
@@ -17,11 +18,11 @@ const shows = ({ application }: Tap): boolean => application === undefined || !l
 
 /** Keeps the person's choice about notifications while the app is closed, and opens what they
  * tapped on one. */
-export function useNotices({ language, opens }: Frame): void {
+export function useNotices({ language, t, opens }: Frame): void {
   const { choices } = useSettings();
   const wanted = choices === undefined ? undefined : (choices.notices ?? null);
   const hears = useTapped(opens);
-  const name = useTranslation().t("notices.channel");
+  const name = t("notices.channel");
   useEffect(() => notices?.speaks(language, name), [language, name]);
   useEffect(() => {
     if (wanted !== undefined) notices?.wanted(wanted);
