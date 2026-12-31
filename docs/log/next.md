@@ -1212,3 +1212,7 @@ The numbers from 1164 to 1169 are left for other branches.
 1362. In the archived Phase 0 command `spikes/codex-lockdown/real-run.ts`, a process that exits after a turn starts can leave the command waiting for the 180-second limit. Check how to report the exit sooner while keeping the full limit for a live turn.
 1363. In the archived `spikes/effect-harness` command, the tool can read the answer file before the writer finishes. Check that it only sees a complete answer. The command also records the tools the model was offered. Check whether it should fail when those differ from the two in the original report.
 1364. In the archived `spikes/electron-e2e` test, report the start error when `lsappinfo` cannot run. Both Bun and Node can leave `stdout` undefined, so `trim()` hides the reason. Check how much of the app’s last error message survives when it exits before the pipe drains.
+
+Number 1365 is left for another branch.
+
+1366. Check how the archived `spikes/electron-snapshot` command closes the relay if Playwright connects but finds no page. The command exits without reaching `browser.close()` in that case. Also check what it reports if reading the page title or delivering a reply throws.
