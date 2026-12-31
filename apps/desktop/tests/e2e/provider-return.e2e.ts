@@ -34,12 +34,14 @@ after(watchFront());
 const shots = join(import.meta.dirname, "../../dist/e2e/provider-return");
 mkdirSync(shots, { recursive: true });
 
+// Each is OpenCode's stand-in, which lists models to a tool asked over ACP and has no key set up. To
+// Claude Code's and Grok Build's own questions it only tells its version, and Kiro reads no account.
 const tools = [
-  ["claude", "claude"],
-  ["antigravity", "agy"],
-  ["opencode", "opencode"],
-  ["grok", "grok"],
-  ["kiro", "kiro-cli"],
+  ["claude", "claude", "found"],
+  ["antigravity", "agy", "ready"],
+  ["opencode", "opencode", "notSetUp"],
+  ["grok", "grok", "found"],
+  ["kiro", "kiro-cli", "signedOut"],
 ] as const;
 
 const returned = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -47,7 +49,6 @@ const returned = (page: Page) => page.evaluate(() => window.dispatchEvent(new Ev
 {
   const words = messagesOf("ar");
   const missing = words("settings.providers.status.missing");
-  const found = words("settings.providers.status.found");
   void test("Providers detects new and removed tools on return in ar", LIMIT, async () => {
     const folder = freshFolder("return-tools-ar");
     const bin = join(providerRootOf(folder), "bin");
@@ -66,12 +67,13 @@ const returned = (page: Page) => page.evaluate(() => window.dispatchEvent(new Ev
       }
       plantPi(bin);
       await returned(page);
-      await shown(rowOf(page, words, "pi").getByText(found));
+      await shown(rowOf(page, words, "pi").getByText(words("settings.providers.status.notSetUp")));
       await shown(source);
       await attachmentShot(page, join(shots, "ar-installed.png"));
       assert.equal(await source.count(), 1);
-      for (const [id, name] of tools) {
-        await shown(rowOf(page, words, id).getByText(found));
+      for (const [id, name, status] of tools) {
+        const word = words(`settings.providers.status.${status}`);
+        await shown(rowOf(page, words, id).getByText(word));
         assert.equal(await rowOf(page, words, id).getByText("2.6.1").count(), 1);
         renameSync(join(bin, name), join(bin, name + ".away"));
       }
@@ -113,7 +115,7 @@ void test(
       writeFileSync(join(bin, "version-released"), "");
       assert.ok(held);
       await shown(
-        rowOf(page, words, "opencode").getByText(words("settings.providers.status.found")),
+        rowOf(page, words, "opencode").getByText(words("settings.providers.status.notSetUp")),
       );
       assert.ok(await install.evaluate((button) => button.matches(":focus")));
       assert.ok(await install.isEnabled());

@@ -98,6 +98,8 @@ export const release = (made: Computer, tool: HeldTool, asked: Asked) =>
 /** The tool ends with an error for what it is asked of this kind. */
 export const fails = (made: Computer, tool: HeldTool, asked: Asked) =>
   writeFileSync(cue(made, tool, asked + ".fails"), "");
+export const works = (made: Computer, tool: HeldTool, asked: Asked) =>
+  unlinkSync(cue(made, tool, asked + ".fails"));
 export const upgrade = (made: Computer, tool: HeldTool, version: string) =>
   writeFileSync(cue(made, tool, "version"), version + "\n");
 export const remove = (made: Computer, tool: HeldTool) => rmSync(join(made.bin, COMMANDS[tool]));

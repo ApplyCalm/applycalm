@@ -6,14 +6,22 @@ import { accountOfKey, providerOfKey, type ToolKey } from "../../../shared/provi
 import { knownCli, knownTools, useKnownProviders } from "../../known-providers.ts";
 import { useAndCustom } from "../../custom-models.ts";
 import { readsByKey } from "../../latest.ts";
-import { useSignInsEnded } from "./provider-sign-in.ts";
+import { signInsEndedOf, useSignInsEnded } from "./provider-sign-in.ts";
+import type { SignInRead } from "./provider-status.ts";
 import { useWindowReturn } from "./use-installations.ts";
 
 export type CliView = CliCatalog | "loading";
 
+/** What a tool's answer about its models says of its sign-in. */
+export function signInOf(view: CliView): SignInRead {
+  if (view === "loading") return { asking: true };
+  if (view.state === "models" && view.models.length > 0) return { said: "ready", asking: false };
+  return view.state === "signedOut" ? { said: view.state, asking: false } : { asking: false };
+}
+
 const FAILED: CliCatalog = { state: "failed", models: [] };
 
-async function ask(key: ToolKey, fresh = false): Promise<CliCatalog> {
+async function readModels(key: ToolKey, fresh: boolean): Promise<CliCatalog> {
   const provider = cliProviders.find((id) => id === providerOfKey(key));
   if (provider === undefined) return FAILED;
   const account = accountOfKey(key);
@@ -55,11 +63,19 @@ export function useCliFound(enabled: boolean): readonly CliProvider[] {
   return useMemo(() => found ?? lastFound(known), [found, known]);
 }
 
-interface Answer {
-  readonly view: CliView;
-  /** How many sign-ins had ended when it was asked for, and which check of every tool it is of. */
+/** What each setup is asked anew after. */
+interface Round {
+  readonly open: boolean;
+  readonly visit: number;
+  /** How many sign-ins had ended when it began, and which check of every tool it is of. */
   readonly signIns: number;
   readonly generation: number;
+}
+interface Answer {
+  readonly view: CliView;
+  readonly round: Round;
+  /** How many of the setup's own sign-ins had ended when it was asked. */
+  readonly ended: number;
 }
 
 interface CliModelsOptions {
@@ -69,8 +85,44 @@ interface CliModelsOptions {
   readonly live?: boolean;
 }
 
+interface Asked {
+  /** The setups to ask, one on each line. */
+  readonly ids: string;
+  readonly round: Round;
+}
+type ReaderOf = ReturnType<typeof readsByKey<Answer>>;
+
+/** Asks each setup of a request once in its round. */
+function useAskedOnce(request: Asked, readerOf: ReaderOf) {
+  // The round each setup was last asked in. One that comes later has the others asked no more.
+  const begun = useRef(new Map<ToolKey, Round>());
+  // The newest check of every tool each setup answered. Until it did, an answer kept from before
+  // that check must not take its place.
+  const checked = useRef(new Map<ToolKey, number>());
+  useEffect(() => {
+    const wanted = request.ids.split("\n").filter(Boolean);
+    for (const key of begun.current.keys())
+      if (!wanted.includes(key)) {
+        begun.current.delete(key);
+        checked.current.delete(key);
+      }
+    for (const key of wanted) {
+      const { round: now } = request;
+      if (begun.current.get(key) === now) continue;
+      begun.current.set(key, now);
+      const fresh = now.generation > (checked.current.get(key) ?? 0);
+      const ended = signInsEndedOf(key);
+      void readerOf(key).read(async () => {
+        const view = await readModels(key, fresh);
+        if (fresh) checked.current.set(key, now.generation);
+        return { view, round: now, ended };
+      });
+    }
+  }, [request, readerOf]);
+}
+
 /**
- * The models the setup of each of `keys` offers while `open`, asked again on each visit. The main process
+ * The models the setup of each of `keys` offers while `open`, asked once in each visit. The main process
  * keeps an answer a few minutes, and a list already shown stays until the new one is there.
  */
 export function useCliModels(
@@ -81,12 +133,12 @@ export function useCliModels(
   const visit = useWindowReturn(open);
   const signIns = useSignInsEnded();
   const ids = open ? keys.join("\n") : "";
-  const request = useMemo(
-    () => ({ ids, visit, signIns, generation }),
-    [ids, visit, signIns, generation],
+  // Each opening begins a round too, as the person may have been at another program meanwhile.
+  const round = useMemo(
+    () => ({ open, visit, signIns, generation }),
+    [open, visit, signIns, generation],
   );
-  // The check of every tool each setup was last asked in.
-  const checked = useRef(new Map<ToolKey, number>());
+  const request = useMemo(() => ({ ids, round }), [ids, round]);
   const [answers, keep] = useState<Partial<Record<ToolKey, Answer>>>({});
   const known = useKnownProviders();
   const andCustom = useAndCustom();
@@ -94,38 +146,34 @@ export function useCliModels(
   const [readerOf] = useState(() =>
     readsByKey<Answer>((key, answer) => keep((all) => ({ ...all, [key]: answer }))),
   );
-  useEffect(() => {
-    const { ids: asked, visit: _visit, ...of } = request;
-    for (const key of asked.split("\n").filter(Boolean)) {
-      const fresh = of.generation > (checked.current.get(key) ?? 0);
-      checked.current.set(key, of.generation);
-      void readerOf(key).read(async () => ({ view: await ask(key, fresh), ...of }));
-    }
-  }, [request, readerOf]);
-  /** Whether the setup of `key` has yet to answer the newest check, or since the last sign-in. */
+  useAskedOnce(request, readerOf);
+  /** Whether the setup of `key` has yet to answer the newest check, or since its last sign-in. */
   const waiting = (key: ToolKey) => {
     const answer = answers[key];
-    return answer?.signIns !== signIns || answer.generation !== generation;
+    return answer?.ended !== signInsEndedOf(key) || answer.round.generation !== generation;
   };
   const listOf = (key: ToolKey): CliView => {
     const answer = answers[key];
     if (live && waiting(key)) return "loading";
     if (!answer) return knownCli(known, key) ?? "loading";
     const { view } = answer;
-    // An answer from before the last sign-in must not say "signed out" or "failed" once more.
-    const old = answer.signIns !== signIns && view !== "loading" && view.state !== "models";
+    // An answer from before its last sign-in must not say "signed out" or "failed" once more.
+    const old =
+      answer.ended !== signInsEndedOf(key) && view !== "loading" && view.state !== "models";
     return old ? "loading" : view;
   };
   return {
     waiting,
+    /** Whether the setup of `key` has yet to answer this visit. */
+    asking: (key: ToolKey) => answers[key]?.round !== round,
     viewOf: (key: ToolKey): CliView => {
       const view = listOf(key);
       return view === "loading" ? view : { ...view, models: andCustom(key, view.models) };
     },
     retry: (key: ToolKey) => {
-      const { ids: _ids, visit: _visit, ...of } = request;
-      keep((all) => ({ ...all, [key]: { view: "loading", ...of } }));
-      void readerOf(key).read(async () => ({ view: await ask(key, true), ...of }));
+      const ended = signInsEndedOf(key);
+      keep((all) => ({ ...all, [key]: { view: "loading", round, ended } }));
+      void readerOf(key).read(async () => ({ view: await readModels(key, true), round, ended }));
     },
   };
 }

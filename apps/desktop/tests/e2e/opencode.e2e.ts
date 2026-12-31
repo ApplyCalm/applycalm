@@ -37,7 +37,7 @@ for (const [language, appearance] of [
       const { page } = app;
       await openScreen(page, "settings/opencode");
       const detail = page.locator("[data-part=provider-detail]");
-      await shown(detail.getByText(say("settings.providers.status.found")).first());
+      await shown(detail.getByText(say("settings.providers.status.ready")).first());
       for (const size of [
         { width: 1280, height: 800 },
         { width: 960, height: 640 },

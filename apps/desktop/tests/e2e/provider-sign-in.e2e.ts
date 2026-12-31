@@ -19,7 +19,7 @@ import {
 import { attachmentShot } from "./fit-steps.ts";
 import { send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { detailOf } from "./provider-steps.ts";
+import { detailOf, rowOf } from "./provider-steps.ts";
 
 after(watchFront());
 const shots = join(import.meta.dirname, "../../dist/e2e/provider-sign-in");
@@ -109,6 +109,8 @@ void test("a person signs in to a tool and out of it in ar", LIMIT, async () => 
     writeFileSync(join(bin, "let-in"), "");
     await shown(account.getByText(say("settings.providers.tool.signedInDone", { name })));
     await shown(detail.locator("[data-part=menu-models]"));
+    const row = rowOf(page, say, "grok");
+    await shown(row.getByText(say("settings.providers.status.ready"), { exact: true }));
     await attachmentShot(page, join(shots, "ar-signed-in.png"));
     await account.getByRole("button", names.signOut).click();
     const dialog = page.getByRole("alertdialog");
@@ -116,6 +118,7 @@ void test("a person signs in to a tool and out of it in ar", LIMIT, async () => 
     await attachmentShot(page, join(shots, "ar-sign-out.png"));
     await dialog.getByRole("button", names.signOut).click();
     await shown(account.getByText(say("settings.providers.tool.signedOut", { name })));
+    await shown(row.getByText(say("settings.providers.status.signedOut"), { exact: true }));
     assert.equal(await detail.locator("[data-part=menu-models]").count(), 0);
   } finally {
     await app.close();

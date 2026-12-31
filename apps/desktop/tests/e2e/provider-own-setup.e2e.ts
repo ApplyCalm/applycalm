@@ -40,15 +40,15 @@ import { detailOf, plant } from "./provider-steps.ts";
 after(watchFront());
 /** What each stand-in's status row says once the tool answers. */
 const foundWords = (id: HeldTool) => {
-  if (id === "pi") return say("settings.providers.pi.available");
-  if (id === "opencode") return say("settings.providers.openCode.available");
   const name = {
+    pi: say("settings.providers.names.pi"),
+    opencode: say("settings.providers.names.opencode"),
     claude: say("settings.providers.names.claude"),
     antigravity: say("settings.providers.names.antigravity"),
     grok: say("settings.providers.names.grok"),
     kiro: say("settings.providers.names.kiro"),
   }[id];
-  return say("settings.providers.cli.available", { name });
+  return say("settings.providers.state.ready", { name });
 };
 
 const unreadableWords = (id: "codex" | "pi") =>
@@ -78,7 +78,6 @@ function notingCopy({ folder, real }: Computer, id: HeldTool) {
 
 void test("each tool runs from the path the person sets for it", LIMIT, async () => {
   const made = computer("own-path");
-  // No model is picked, so each status says only that the tool is there.
   const app = await open(made, look, {});
   const { page } = app;
   try {

@@ -17,6 +17,7 @@ import { rowKey, rowsOf } from "./provider-rows.ts";
 import { ResetFocus } from "./reset-focus.ts";
 import { type Notify, useProviderNotices } from "./use-provider-notices.ts";
 import { useSignOut } from "./use-sign-out.ts";
+import { useToolModels } from "./tool-models.ts";
 import { useToolNews } from "./tool-updates.ts";
 import { useNewerTools } from "./use-newer-tools.ts";
 import { useOwnTools } from "./use-own-tools.ts";
@@ -416,7 +417,8 @@ function CheckedProviders(props: LiveProvidersProps) {
   }));
   const newer = useNewerTools(asks ? tools : [], props.visible, live.generation);
   const news = useToolNews(tools, newer, live.actions.onRefresh);
-  return <ProvidersSection {...live} news={news} />;
+  const models = useToolModels(live, props.visible);
+  return <ProvidersSection {...live} news={news} models={models} />;
 }
 
 /** A saved Codex model starts the checks again from nothing, since it changes what Codex answers. */

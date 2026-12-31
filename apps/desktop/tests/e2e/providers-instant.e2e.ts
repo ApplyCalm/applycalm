@@ -87,7 +87,7 @@ const saidBy = (notes: Notes, part: string) =>
   notes.map((note) => note[part]).filter((said, index, all) => said !== all[index - 1]);
 
 /** A tool's version and status. */
-type Said = readonly [version: string, state: "ready" | "found" | "checking" | "error"];
+type Said = readonly [version: string, state: "ready" | "checking" | "error"];
 
 /** A row of the list, as its words read. */
 const rowWords =
@@ -99,23 +99,25 @@ const rowWords =
 
 /** The tools whose version check waits until the page has shown its first frame. */
 const HELD = ["grok", "claude", "antigravity"] as const;
+/** Those of another version than last time. */
+const UPDATED = ["grok", "claude"] as const;
 
 const last = {
   codex: ["0.174.0", "ready"],
   claude: ["", "checking"],
-  opencode: ["1.18.4", "found"],
-  grok: ["1.0.1", "found"],
-  antigravity: ["1.2.3", "found"],
-  kiro: ["1.2.3", "found"],
-  pi: ["1.10.0", "found"],
+  opencode: ["1.18.4", "ready"],
+  grok: ["1.0.1", "ready"],
+  antigravity: ["1.2.3", "ready"],
+  kiro: ["1.2.3", "ready"],
+  pi: ["1.10.0", "ready"],
 } as const;
 const answers = {
   opencode: ["", "error"],
-  grok: ["1.0.2", "found"],
-  claude: ["2.9.9", "found"],
+  grok: ["1.0.2", "ready"],
+  claude: ["2.9.9", "ready"],
 } as const;
 
-/** Each row showed what was last known from its first frame and changed once, with its own answer. */
+/** Each row showed what was last known from its first frame and changed with its own answers alone. */
 function eachChangedByItself(notes: Notes, say: Say) {
   const status = rowWords(say);
   assert.equal(saidBy(notes, "place").length, 1, "nothing moved");
@@ -123,8 +125,17 @@ function eachChangedByItself(notes: Notes, say: Say) {
   assert.deepEqual(saidBy(notes, "page"), [list.join("\n")]);
   for (const id of ["codex", "antigravity", "kiro", "pi"] as const)
     assert.deepEqual(saidBy(notes, id), [status(id, last[id])]);
-  for (const id of ["opencode", "grok", "claude"] as const)
-    assert.deepEqual(saidBy(notes, id), [status(id, last[id]), status(id, answers[id])]);
+  assert.deepEqual(saidBy(notes, "opencode"), [
+    status("opencode", last.opencode),
+    status("opencode", answers.opencode),
+  ]);
+  // What an older version said of its sign-in is dropped, so a new one is asked before it is ready.
+  for (const id of UPDATED)
+    assert.deepEqual(saidBy(notes, id), [
+      status(id, last[id]),
+      status(id, [answers[id][0], "checking"]),
+      status(id, answers[id]),
+    ]);
   assert.deepEqual(saidBy(notes, "header"), [
     say("settings.providers.updatingLast"),
     say("settings.providers.checkedNow"),
@@ -157,6 +168,7 @@ void test("the list is there at once after a restart in ar", LIMIT, async () => 
   upgrade(made, "grok", "grok 1.0.2");
   fails(made, "opencode", "version");
   for (const tool of [...HELD, "opencode"] as const) hold(made, tool, "version");
+  for (const tool of UPDATED) hold(made, tool, "models");
   const app = await open(made, look);
   const { page } = app;
   const says = (id: ProviderId, words: string) =>
@@ -168,7 +180,11 @@ void test("the list is there at once after a restart in ar", LIMIT, async () => 
     await row.focus();
     await says("claude", status("claude", last.claude));
     for (const tool of HELD) release(made, tool, "version");
-    for (const tool of ["grok", "claude"] as const) await says(tool, status(tool, answers[tool]));
+    for (const tool of UPDATED) {
+      await says(tool, status(tool, [answers[tool][0], "checking"]));
+      release(made, tool, "models");
+      await says(tool, status(tool, answers[tool]));
+    }
     // OpenCode's check fails, so it ends with the same words if the wait outlasts its time limit.
     release(made, "opencode", "version");
     await says("opencode", status("opencode", answers.opencode));

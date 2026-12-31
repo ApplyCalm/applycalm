@@ -9,6 +9,7 @@ import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
 import { MenuModels } from "./MenuModels.tsx";
 import type { RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
+import type { ToolModels } from "./tool-models.ts";
 
 interface OpenCodeProps extends PickerAccess {
   readonly generation?: number | undefined;
@@ -20,6 +21,8 @@ interface OpenCodeProps extends PickerAccess {
 type ModelProps = OpenCodeProps & {
   readonly toolKey: ToolKey;
   readonly refreshing: boolean;
+  /** What the models of `source` say. */
+  readonly read: ToolModels["openCode"];
   readonly source: ModelSource;
   readonly selected: string | undefined;
   readonly select: (id: string) => void;
@@ -54,7 +57,7 @@ function DirectModels({
 function Models(props: ModelProps) {
   const { t } = useTranslation();
   const { source, toolKey } = props;
-  const { viewOf, retry } = useOpenCodeModels(source, [toolKey], props.generation);
+  const { viewOf, retry } = props.read;
   const { catalog, direct } = viewOf(toolKey);
   const checking = props.refreshing || catalog === "checking";
   const list = catalog === "checking" ? direct : catalog === "failed" ? undefined : catalog;
@@ -196,10 +199,20 @@ export function OpenCodeRows(
     readonly toolKey: ToolKey;
     readonly available: boolean;
     readonly refreshing: boolean;
+    /** Whether a direct model is ready, which the page then starts on. */
+    readonly ready: boolean;
+    /** The direct models. Only this page asks for the free ones. */
+    readonly read: ToolModels["openCode"];
   },
 ) {
   const [source, setSource] = useState<ModelSource | undefined>(
     props.direct ? "direct" : undefined,
+  );
+  if (source === undefined && props.ready) setSource("direct");
+  const free = useOpenCodeModels(
+    "free",
+    source === "free" ? [props.toolKey] : [],
+    props.generation,
   );
   const [selected, select] = useState<string>();
   const place = useRef<HTMLSpanElement>(null);
@@ -219,7 +232,12 @@ export function OpenCodeRows(
     <>
       <SourceRow {...{ source, onSource, place }} disabled={props.refreshing} />
       {source ? (
-        <Models key={source} {...props} {...{ source, selected, select, onDirect }} />
+        <Models
+          key={source}
+          {...props}
+          {...{ source, selected, select, onDirect }}
+          read={source === "free" ? free : props.read}
+        />
       ) : (
         <>
           {/* The source comes first, as it says what a run costs and who gets the details. */}

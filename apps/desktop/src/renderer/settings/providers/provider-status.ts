@@ -16,9 +16,26 @@ export type ProvidersRead = ProvidersOverview | "checking" | "failed";
 /** Codex's own check, which reads its sign-in and models, while it runs and when it fails. */
 export type CodexView = CodexOverview | "loading" | "failed";
 
-export function providerStatus(provider: ProviderOverview, phase: CheckPhase): ProviderStatus {
+/** What a tool that is here said of its sign-in, or of its key, and whether it is asked now. */
+export interface SignInRead {
+  readonly said?: "ready" | "signedOut" | "notSetUp";
+  readonly asking: boolean;
+}
+
+/** The status of a tool that is here. It is only "found" when nobody could read its sign-in. */
+export const signInStatus = ({ said, asking }: SignInRead) =>
+  said ?? (asking ? ("checking" as const) : ("found" as const));
+
+const UNREAD: SignInRead = { asking: false };
+
+export function providerStatus(
+  provider: ProviderOverview,
+  phase: CheckPhase,
+  signIn: SignInRead = UNREAD,
+): ProviderStatus {
   if (phase === "checking") return "checking";
-  return phase === "failed" ? "error" : provider.state;
+  if (phase === "failed") return "error";
+  return provider.state === "found" ? signInStatus(signIn) : provider.state;
 }
 
 /** Codex's status comes from its own check, which also finds its tool, never from the list's. */

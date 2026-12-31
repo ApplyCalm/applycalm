@@ -33,7 +33,7 @@ void test("Pi direct models in ar", LIMIT, async () => {
     await setPageSize(page, { width: 1280, height: 800 });
     await page.goto("applycalm://app/index.html#settings/pi");
     const detail = page.locator("[data-part=provider-detail]");
-    await shown(detail.getByText(say("settings.providers.status.found")).first());
+    await shown(detail.getByText(say("settings.providers.status.ready")).first());
     await detail.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await shown(detail.locator("[data-part=menu-models]").filter({ hasText: "Scripted" }));
     await page.screenshot({ path: join(shots, "ar-settings.png") });

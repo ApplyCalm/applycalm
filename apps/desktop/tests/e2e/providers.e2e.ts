@@ -47,14 +47,14 @@ const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", 
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-type Status = "ready" | "signedOut" | "found" | "missing" | "error" | "checking";
+type Status = "ready" | "signedOut" | "missing" | "error" | "checking";
 
 /** Each preview of Providers: the provider it selects, and the status its settings show. */
 const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
   ["settings", "codex", "ready"],
-  ["settings/claude", "claude", "found"],
+  ["settings/claude", "claude", "ready"],
   ["settings/antigravity", "antigravity", "missing"],
-  ["settings/opencode", "opencode", "found"],
+  ["settings/opencode", "opencode", "ready"],
   ["settings/pi", "pi", "missing"],
   ["settings/codex/signed-out", "codex", "signedOut"],
   ["settings/codex/signing-in", "codex", "signedOut"],
