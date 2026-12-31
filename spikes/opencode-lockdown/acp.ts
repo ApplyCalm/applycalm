@@ -17,6 +17,7 @@ export interface AcpOptions {
 
 export class AcpConnection {
   readonly proc: ChildProcess;
+  private readonly exited = Promise.withResolvers<void>();
   private nextId = 1;
   private pending = new Map<number, { resolve: (v: Json) => void; reject: (e: Error) => void }>();
   private buffer = "";
@@ -34,10 +35,11 @@ export class AcpConnection {
     this.proc.stderr!.on("data", (chunk: string) => {
       this.stderr += chunk;
     });
-    this.proc.on("exit", (code, signal) => {
+    this.proc.once("exit", (code, signal) => {
       for (const p of this.pending.values())
         p.reject(new Error(`agent exited (${code ?? signal})`));
       this.pending.clear();
+      this.exited.resolve();
     });
   }
 
@@ -119,11 +121,11 @@ export class AcpConnection {
   }
 
   async close() {
+    if (this.proc.exitCode !== null || this.proc.signalCode !== null) return;
     this.proc.stdin!.end();
-    const exited = new Promise<void>((r) => this.proc.once("exit", () => r()));
     const timer = setTimeout(() => this.proc.kill("SIGTERM"), 3000);
     const hard = setTimeout(() => this.proc.kill("SIGKILL"), 8000);
-    await exited;
+    await this.exited.promise;
     clearTimeout(timer);
     clearTimeout(hard);
   }
