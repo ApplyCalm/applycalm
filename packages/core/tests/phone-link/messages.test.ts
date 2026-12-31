@@ -32,6 +32,7 @@ const FROM_PHONE: readonly FromPhone[] = [
   { type: "call", id: 1, name: "getJob", input: "42" },
   { type: "call", id: 2, name: "goBack" },
   { type: "unpair" },
+  { type: "beat", number: 7 },
 ];
 
 const WAITING = { application: "42", company: "Kestrel Maps", role: null, key: "site:7" };
@@ -44,6 +45,8 @@ const FROM_COMPUTER: readonly FromComputer[] = [
   { type: "pair", state: "allowed", ...PLACE, name: "Mina’s Mac" },
   { type: "pair", state: "allowed", ...PLACE, calls: ["getJob", "aCallOfLater"] },
   { type: "pair", state: "allowed", ...PLACE, now: 1_798_200_000_000, phone: "هاتف رنا" },
+  { type: "pair", state: "allowed", hosts: [], port: 0 },
+  { type: "beat", number: 7 },
   { type: "needsYou", waiting: [{ ...WAITING, kind: "site" }] },
   { type: "needsYou", waiting: [{ ...WAITING, kind: "site", since: "2026-12-25T08:00:00.000Z" }] },
   {
@@ -99,6 +102,21 @@ void test("a code and a name arrive, and the code does not print", () => {
   }
 });
 
+void test("a key for the server's meeting place arrives, and does not print", () => {
+  const key = Redacted.make("k".repeat(43));
+  const allowed = { type: "pair", state: "allowed", ...PLACE, meet: key } as const;
+  const kept = { type: "meetKept", key } as const;
+  const [welcome, back] = [allowed, kept].map((message) =>
+    readFromComputer(writeFromComputer(message)),
+  );
+  const said = readFromPhone(writeFromPhone(kept));
+  assert(welcome?.type === "pair" && welcome.state === "allowed" && welcome.meet !== undefined);
+  assert(back?.type === "meetKept" && said.type === "meetKept");
+  for (const heard of [welcome.meet, back.key, said.key])
+    assert.equal(Redacted.value(heard), "k".repeat(43));
+  assert(!inspect([welcome, back, said], { depth: 9 }).includes("kkk"));
+});
+
 const named = (name: string) => () => readPairAsk(packed({ type: "pair", code: CODE, name }));
 
 // Two people joined into one emoji by U+200D, which shows nothing when it stands alone.
@@ -144,6 +162,8 @@ void test("what is no message of the phone's is refused", () => {
     { type: "call", id: 0, name: "getJob" },
     { type: "pair", code: `${CODE}x`, name: "Rana" },
     { type: "needsYou", waiting: [] },
+    { type: "beat", number: 0 },
+    { type: "meetKept", key: "short" },
   ])
     assert.throws(() => readFromPhone(packed(wrong)), refusedAs("notUnderstood"));
   const asPicture: Packed = { kind: "picture", bytes: writeFromPhone({ type: "unwatch" }).bytes };

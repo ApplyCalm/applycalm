@@ -11,11 +11,13 @@ import type { PairingShown, PhoneNoticesGo, PhonesView } from "../shared/phones.
 import type { Settings } from "../shared/settings.ts";
 import { type Asker, checkStill, Refused } from "./asker.ts";
 import { computerName } from "./computer-name.ts";
+import type { AtServer } from "./meeting-line.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { isTailscaleAddress } from "./phone-addresses.ts";
 import { PhoneGuests, type GuestsOptions } from "./phone-guests.ts";
 import { computerKey } from "./phone-key.ts";
 import { type Opened, PhoneListener } from "./phone-listener.ts";
+import { PhoneMeeting } from "./phone-meeting.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -39,6 +41,8 @@ export interface PhoneAccessOptions extends Pick<
   readonly calls: readonly string[];
   /** How notifications reach each phone whose app is closed, by its id (phone-notices.ts). */
   readonly notices: () => Promise<ReadonlyMap<number, PhoneNoticesGo>>;
+  /** ApplyCalm's own server, in a build that knows it. */
+  readonly server: AtServer | undefined;
   readonly changed: () => void;
   readonly failed: (error: unknown) => void;
 }
@@ -49,6 +53,8 @@ const OFF: Listening = { state: "off" };
 export class PhoneAccess {
   readonly #options: PhoneAccessOptions;
   readonly #guests: PhoneGuests;
+  /** Where the phones away from home meet this computer (phone-meeting.ts). */
+  readonly #meeting: PhoneMeeting | undefined;
   #listener: PhoneListener;
   readonly #turns = oneAtATime();
   #key: KeyPair | undefined;
@@ -57,8 +63,21 @@ export class PhoneAccess {
 
   constructor(options: PhoneAccessOptions) {
     this.#options = options;
+    const { server, removed } = options;
+    this.#meeting =
+      server === undefined
+        ? undefined
+        : new PhoneMeeting({
+            ...options,
+            server,
+            meet: (caller, publicKey) => this.#guests.meet(this.#ownKey(), caller, publicKey),
+          });
     this.#guests = new PhoneGuests({
       ...options,
+      meeting: this.#meeting,
+      removed: async (phone) => {
+        await Promise.all([removed(phone), this.#meeting?.sweep()]);
+      },
       place: () => ({
         ...this.#listener.place,
         ...computerName(hostname()),
@@ -132,6 +151,30 @@ export class PhoneAccess {
       this.#listening = { state: "offNotSaved" };
       throw error;
     }
+  }
+
+  /**
+   * Lets the phones reach this computer through ApplyCalm's own server from now on, or not any more.
+   * The ones connected now hear of it at once, and the others on their next connection.
+   */
+  throughServer(on: boolean): Promise<void> {
+    return this.#turns.inTurn(async () => {
+      try {
+        if (!on) await this.#meeting?.forget();
+        const { throughServer: _, ...phones } = this.#saved() ?? { on: false };
+        await this.#save(on ? { ...phones, throughServer: true } : phones);
+        await this.#meets();
+        await this.#guests.moved();
+      } finally {
+        this.#options.changed();
+      }
+    });
+  }
+
+  /** Waits for the phones at the server, when the person has both on. */
+  async #meets(): Promise<void> {
+    if (this.#looking === undefined || this.#key === undefined) return;
+    if (this.#saved()?.throughServer === true) await this.#meeting?.start();
   }
 
   /**
@@ -253,6 +296,7 @@ export class PhoneAccess {
     this.#looking = setInterval(() => {
       this.#guests.sayAgain();
       this.#listener.asksPhones();
+      this.#meeting?.look();
       void this.#turns.inTurn(() => this.#look()).catch(this.#options.failed);
     }, LOOK_MS);
     await this.#look();
@@ -261,6 +305,7 @@ export class PhoneAccess {
   async #stopListening(as: Parameters<PhoneGuests["sendAway"]>[0]): Promise<void> {
     clearInterval(this.#looking);
     this.#looking = undefined;
+    this.#meeting?.stop();
     try {
       await this.#guests.sendAway(as);
     } finally {
@@ -286,7 +331,11 @@ export class PhoneAccess {
     // No phone can call with the code, and it must not come back with another network.
     if (this.#listening.state !== "on") await this.#guests.stopPairing();
     // A connected phone calls the new address next time, and need not pair again.
-    if (JSON.stringify(this.#listener.place) !== place) await this.#guests.moved();
+    if (JSON.stringify(this.#listener.place) !== place) {
+      await this.#guests.moved();
+      this.#meeting?.hurry();
+    }
+    await this.#meets();
     if (this.#shown() !== before) this.#options.changed();
   }
 
@@ -312,7 +361,7 @@ export class PhoneAccess {
       const port = randomInt(FIRST_PORT, LAST_PORT);
       const opened = await listener.listen(addresses, port);
       if (opened.taken.length > 0) continue;
-      if (opened.hosts.length > 0) await this.#save({ on: true, port });
+      if (opened.hosts.length > 0) await this.#save({ ...this.#saved(), on: true, port });
       return listeningOf(opened);
     }
     throw new Error("Every port tried for phones is taken.");

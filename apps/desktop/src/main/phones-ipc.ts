@@ -10,6 +10,7 @@ import type { ServedBrowser } from "./browser.ts";
 import type { ServedFinds } from "./find-ipc.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
+import { ownServer } from "./own-server.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
 import { callsListed, phoneCalls, RENAME_PHONE, SET_NOTICES } from "./phone-calls.ts";
@@ -78,6 +79,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     },
     calls: callsListed(notices !== undefined),
     notices: async () => (await notices?.standing()) ?? new Map(),
+    server: ownServer(),
     addresses: addresses ?? phoneAddresses,
     changed: () => {
       turned();

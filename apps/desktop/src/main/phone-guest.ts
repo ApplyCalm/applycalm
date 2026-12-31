@@ -1,5 +1,6 @@
 // One connected phone, as phone-guests.ts keeps it, and the end of its connection.
 import type { ComputerEnd } from "@applycalm/core/phone-link/link";
+import type { Beats } from "./phone-beat.ts";
 import { FileParts } from "./phone-file.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
 
@@ -8,6 +9,8 @@ export interface Guest {
   readonly call: number;
   readonly end: ComputerEnd;
   readonly known: () => void;
+  /** Tells how old its words are, for a phone that came through ApplyCalm's own server. */
+  readonly beats: Beats | undefined;
   /** The key it holds, once the connection is open. */
   key: Uint8Array | undefined;
   /** Its number, once it is known as a phone the person allowed. */
@@ -25,7 +28,7 @@ export interface Guest {
 }
 
 /** A caller that said nothing yet. */
-export const newGuest = (caller: Pick<Guest, "call" | "end" | "known">): Guest => ({
+export const newGuest = (caller: Pick<Guest, "call" | "end" | "known" | "beats">): Guest => ({
   ...caller,
   key: undefined,
   phone: undefined,
@@ -40,6 +43,7 @@ export const newGuest = (caller: Pick<Guest, "call" | "end" | "known">): Guest =
 /** Takes the live tab from a phone that is gone, and drops what came of a file it was sending. */
 export function leavesTab(guest: Guest): void {
   guest.gone = true;
+  guest.beats?.end();
   guest.parts.drop();
   const { seat } = guest;
   guest.seat = undefined;

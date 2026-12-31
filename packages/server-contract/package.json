@@ -10,6 +10,7 @@
     "./channel": "./src/channel.ts",
     "./client": "./src/client.ts",
     "./counts": "./src/counts.ts",
+    "./meeting": "./src/meeting.ts",
     "./refusals": "./src/refusals.ts",
     "./sent": "./src/sent.ts"
   },

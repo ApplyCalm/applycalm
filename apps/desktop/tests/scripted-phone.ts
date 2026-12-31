@@ -14,6 +14,9 @@ type Heard =
   | { readonly type: "ended"; readonly why: Parameters<LinkEvents<FromComputer>["ended"]>[0] }
   | { readonly type: "closed" };
 
+/** A phone that is paired already, so it asks for nothing. */
+export type KnownPhone = Omit<ScriptedPhone, "ask">;
+
 export interface ScriptedPhone {
   readonly own: KeyPair;
   /** What it hears next, waiting for it when nothing is left. */
@@ -39,7 +42,10 @@ export async function inTime<T>(wait: Promise<T>): Promise<T> {
  * What the phone hears next, past what the computer says again every ten seconds: the digits while
  * the person is asked about the phone, or the list once they allowed it.
  */
-export async function hearsPast(again: "digits" | "list", phone: ScriptedPhone): Promise<Heard> {
+export async function hearsPast(
+  again: "digits" | "list",
+  phone: Pick<ScriptedPhone, "next">,
+): Promise<Heard> {
   for (;;) {
     const heard = await phone.next();
     const digits = heard.type === "pair" && heard.state === "waiting";
@@ -78,9 +84,22 @@ export function scriptedPhone(
 ): ScriptedPhone {
   const [host] = invite.hosts;
   const socket = new WebSocket(`ws://${host}:${invite.port}`);
+  const phone = phoneOver(socket, { own, theirKey: invite.key }, ready);
+  return {
+    ...phone,
+    ask: (name, code = invite.code) => phone.send({ type: "pair", code, name }),
+  };
+}
+
+/** A phone on `socket`, which leads to the computer that holds `theirKey`. */
+export function phoneOver(
+  socket: WebSocket,
+  { own, theirKey }: { readonly own: KeyPair; readonly theirKey: Uint8Array },
+  ready: Promise<void> = Promise.resolve(),
+): KnownPhone {
   const heard = inOrder<Heard>();
   const wire = { send: (frame: Uint8Array) => socket.send(frame), close: () => socket.close() };
-  const end = new PhoneEnd(nodeCrypto, { own, theirKey: invite.key }, wire, {
+  const end = new PhoneEnd(nodeCrypto, { own, theirKey }, wire, {
     opened: () => heard.put({ type: "opened" }),
     message: heard.put,
     ended: (why) => heard.put({ type: "ended", why }),
@@ -108,7 +127,6 @@ export function scriptedPhone(
       return next;
     },
     send: (message) => end.send(message),
-    ask: (name, code = invite.code) => end.send({ type: "pair", code, name }),
     leave: () => socket.terminate(),
     losesNetwork: () => socket.pause(),
   };

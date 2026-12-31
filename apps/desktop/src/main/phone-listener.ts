@@ -4,38 +4,19 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { type AddressInfo, isIPv6, type Socket } from "node:net";
 import { type WebSocket, WebSocketServer } from "@effect/platform-node/NodeWS";
-import type { Wire } from "@applycalm/core/phone-link/link";
 import type { Place } from "@applycalm/core/phone-link/messages";
 import { isNearby } from "./phone-addresses.ts";
+import { type Caller, readsPhone, type Visit, wireOf } from "./phone-socket.ts";
 
+/** The longest message of the encrypted connection, one part of it (channel.ts). */
+const FRAME_MAX = 65_535;
 /** How long a caller has to show that it is a phone the person knows, or holds the code. */
 export const STRANGER_MS = 5000;
 /** The most callers not yet known at once. One more takes the place of the oldest. */
 export const MOST_STRANGERS = 8;
-/** How long the other side has to answer a close before the socket is cut. */
-const CLOSE_MS = 1000;
-/** The longest message of the encrypted connection, one part of it (channel.ts). */
-const FRAME_MAX = 65_535;
-/** The most that may wait for a slow phone: twice the longest message a phone takes. */
-const WAITING_MAX = 8 * 1024 * 1024;
 const KEEP_ALIVE_MS = 30_000;
 /** How many times in a row a phone may give no sign of life. */
 export const MOST_SILENT = 3;
-
-export interface Caller {
-  readonly wire: Wire;
-  /** Ends the caller's five seconds, once it is known or the person is asked about it. */
-  readonly known: () => void;
-}
-
-/** What a connection does with what its caller sends. */
-export interface Visit {
-  /** Takes one message, and ends once it is dealt with. The next one is read after that. */
-  readonly receive: (frame: Uint8Array) => Promise<void>;
-  /** The five seconds are over and the caller is still not known. */
-  readonly late: () => void;
-  readonly gone: () => void;
-}
 
 interface ListenerOptions {
   readonly meet: (caller: Caller) => Visit;
@@ -201,30 +182,11 @@ export class PhoneListener {
       known: () => this.#known(socket),
     });
     this.#visits.set(socket, visit);
-    let waiting = 0;
-    const dealtWith = () => {
-      waiting -= 1;
-      if (waiting === 0) phone.resume();
-    };
-    phone.on("message", (data, isBinary) => {
-      if (!isBinary || !(data instanceof Uint8Array)) {
-        phone.terminate();
-        return;
-      }
-      waiting += 1;
-      phone.pause();
-      void visit
-        .receive(data)
-        .catch((error: unknown) => {
-          phone.terminate();
-          this.#options.failed(error);
-        })
-        .finally(dealtWith);
-    });
+    const busy = readsPhone(phone, visit, this.#options.failed);
     let silent = 0;
     const ask = () => {
       // Nothing is read of a phone whose last message is still dealt with, its answers neither.
-      if (waiting > 0) return;
+      if (busy()) return;
       if (silent === MOST_SILENT) phone.terminate();
       else phone.ping();
       silent += 1;
@@ -233,27 +195,6 @@ export class PhoneListener {
     phone.on("pong", () => {
       silent = 0;
     });
-    // Such as a message over the limit. The socket closes after it, and `gone` hears that.
-    phone.on("error", () => phone.terminate());
-    phone.on("close", () => {
-      this.#asks.delete(ask);
-      visit.gone();
-    });
+    phone.on("close", () => this.#asks.delete(ask));
   }
-}
-
-function wireOf(phone: WebSocket): Wire {
-  return {
-    send: (frame) => {
-      phone.send(frame);
-      if (phone.bufferedAmount > WAITING_MAX) phone.terminate();
-    },
-    close: () => {
-      // What was sent before still leaves, such as the word that a phone is refused.
-      phone.close();
-      const cut = setTimeout(() => phone.terminate(), CLOSE_MS);
-      phone.once("close", () => clearTimeout(cut));
-      phone.resume();
-    },
-  };
 }
