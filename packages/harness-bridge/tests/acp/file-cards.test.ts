@@ -22,6 +22,17 @@ void test("a path that can lead elsewhere than it seems is told apart on each sy
   assert.deepEqual(unclear("linux", [...odd, ...fine, ...posix]), odd);
 });
 
+void test("a path with white space or a quote at an end can lead to the file without it", () => {
+  const cut = [" /a.txt", "/a.txt ", "/a.txt\n", "\u00A0/a.txt", '"/a.txt"', "'a.txt", "~/a.txt'"];
+  const fine = ["/a b.txt", "/it's.txt", '/a "b".txt', "/ a.txt", "`/a.txt`", "\u201C/a.txt\u201D"];
+  for (const platform of ["darwin", "linux"] as const)
+    assert.deepEqual(unclear(platform, [...cut, ...fine]), cut);
+  assert.deepEqual(unclear("win32", ['"C:/a.txt"', "C:/a.txt ", "C:/a b.txt"]), [
+    '"C:/a.txt"',
+    "C:/a.txt ",
+  ]);
+});
+
 void test("a path from the home leads to no known place while that home is no full path", () => {
   const cwd = join("/made-up", "run");
   for (const home of ["", "made-up"])

@@ -2,21 +2,19 @@
 
 ## Now
 
-- Each AI tool with the person's own setup, by a switch of its own under Settings, Advanced. Codex, Claude Code, OpenCode, Antigravity, Grok Build and Kiro have one. Pi follows.
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. The updates of four packages, on `chore/updates-2027-01`. They replace Dependabot's #568, #569, #570 and #572, whose lock files would bring back `ws` 8.23.2 and its two known flaws.
-2. Grok Build with the person's own setup, on `feat/own-setup-grok`. The code of `packages/harness-bridge` is written. The switch in Settings, the docs, the reviews and a run against the real program are missing.
-3. GitHub's checks. Two tests fail now and then on `main` (`use-counts.test.ts` and the speed tests of `elements-under.test.ts`). After them comes the owner's request of 2026-12-29: aim for checks that are four times as fast, with a pull request for each win.
-4. The two reports of the audit that touch the app: a child tab missing from its opener's connection (R069-19) and frame notes kept until a tab closes (Next 1294). Then the audit is closed.
-5. Pi with the person's own setup, then applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
+1. Grok Build with the person's own setup, on `feat/own-setup-grok`. Codex, Claude Code, OpenCode, Antigravity and Kiro have their switch on `main` already. Both review rounds are answered, and its pull request comes next.
+2. GitHub's checks. Two tests fail now and then on `main` (`use-counts.test.ts` and the speed tests of `elements-under.test.ts`), and their repair is on `fix/steady-checks`. After them comes the owner's request of 2026-12-29: aim for checks that are four times as fast, with a pull request for each win.
+3. The two reports of the audit that touch the app: a child tab missing from its opener's connection (R069-19) and frame notes kept until a tab closes (Next 1294). Then the audit is closed.
+4. Pi with the person's own setup, then applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
 
 Waiting for the owner:
 
 - The trial on their iPhone 16 Pro Max. They write "connected" when the phone is ready. A new CV from a file on the phone (Next 1160) is built after it.
 - Ten real applications, the certificate for Windows, five testers, and the phone app on a real phone.
 
-Built, and still to be tried: a Windows app that updates itself, and a shutdown, Windows and a Linux desktop with the window closed. The own setups of Codex, Claude Code, OpenCode, Antigravity and Kiro ran on stand-ins or a scripted model, and no real AI has asked through one yet. No released build has the address of ApplyCalm's own server.
+Built, and still to be tried: a Windows app that updates itself, and a shutdown, Windows and a Linux desktop with the window closed. The own setups of Codex, Claude Code, OpenCode, Antigravity, Grok Build and Kiro ran on stand-ins or a scripted model, and no real AI has asked through one yet. No released build has the address of ApplyCalm's own server.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
@@ -40,14 +38,15 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 Grok Build with the person's own setup refuses a change of a file whose path ends or starts with a space or a quote, as Grok would write another file than its card names. It starts where the person's settings turn on a sandbox, and no longer changes the skills Grok keeps in their folder. The person's hooks run from their own folder and find their scripts. A stop waits until its files are written. The switch's warning now says that the hooks run without asking.
 - 2027-01-01 Grok Build can run with the person's own setup, by a switch under Settings, Advanced. It asks on the cards the other tools use before each command, change of a file and tool of the person's, whatever their own settings allow, and it goes on after a no. It reads files and searches the web without asking, and the warning says so. Its conversation goes with the run, its memory is off, and what the person allowed for good in Grok stays out. Tried with the real Grok 1.0.104 on a made-up setup and a scripted model, with no account and no AI.
-- 2026-12-31 A locked turn of Grok Build sends xAI no counts, crash reports or copy of the session beside what the model needs, also for a person who had turned these off in Grok itself.
 - 2027-01-01 The owner has one thread for everything, and Now lists the work in its order and what waits for the owner. The code audit stops after its two reports on the app itself.
 - 2027-01-01 The lock file holds Bun's types at 1.5.0, as package.json names them.
 - 2027-01-01 The type check reads Bun's types at 1.5.0.
 - 2027-01-01 The app reads a CV in Word format with mammoth 1.13.1.
 - 2027-01-01 The phone app draws its icons with react-native-svg 15.16.2. No phone build was made with it yet.
 - 2027-01-01 Both apps use react-i18next 18.0.4, on a lock file that keeps ws at 8.23.4. Dependabot's own request would have brought ws 8.23.2 back, with its two known flaws.
+- 2026-12-31 A locked turn of Grok Build sends xAI no counts, crash reports or copy of the session beside what the model needs, also for a person who had turned these off in Grok itself.
 - 2026-12-31 Six desktop test suites share one way to reopen an application. The tests keep its ID before leaving, wait for the list and then wait for the application’s feed (audit M003-07 and R038-05).
 - 2026-12-31 Antigravity and Kiro can run with the person's own setup too, each by a switch under Settings, Advanced. Antigravity asks before each command, change of a file and tool of the person's, in a settings folder of the run's own that leaves their hooks, plugins and permission rules out. Kiro runs with all of their settings but its memory, and asks where neither it nor their rules already allow the step. Both ask on the cards that Codex, Claude Code and OpenCode use. A list of edits in one call shows its lines too, and Kiro's own questions come on a card, where no answer is never a yes. Tried against stand-ins that ask in the shapes of Antigravity 1.6.7 and Kiro 2.37.1. No real AI has asked yet.
 - 2026-12-31 Three desktop form tests now share the hidden tab and reader setup. Each run counts its own stopped submissions and closes the reader before destroying the window (audit R040-26).
@@ -69,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Settings says that an Off of Away from home was not saved also while Phone access is off, and drops the trouble of a phone that was removed. On Android the phone also gets through a network’s proxy to our server.
 - 2026-12-31 Three reviews of the phone’s way through our server found gaps, and they are closed. The phone tries every address again after the server, an Off counts also where its safe refuses to forget the key, and an app too old for the server still connects at home and says to update it. Settings no longer says that no phone can connect while the server way works.
 - 2026-12-31 A phone on another network can connect through ApplyCalm’s own optional server, without Tailscale. The switch Away from home in Settings, Phones turns it on, and a build without the server’s address has no such switch. The phone tries the computer’s own addresses first. It finds the computer at home again when the server fails or the switch is off, also after the computer was on another network.
-- 2026-12-31 A check refuses a clock that a test file holds for all its tests, as one process runs many files and the clock then stands still for all of them. That broke GitHub’s runs twice.
