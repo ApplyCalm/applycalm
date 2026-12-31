@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect, Redacted } from "effect";
+import { addressOf, askServer, type ServerAt } from "../src/client.ts";
+import { KeyRefused } from "../src/refusals.ts";
+import { StandInServer } from "./stand-in.ts";
+
+const COMPUTER = Redacted.make("c".repeat(43));
+const STATE = {
+  system: "ios",
+  sandbox: true,
+  notices: "ab".repeat(32),
+  lockScreen: null,
+  computers: [COMPUTER],
+} as const;
+const NOTICE = { title: "Northwind Books", body: "Backend Engineer", replaces: "ready-12" };
+
+const at = (server: StandInServer) => ({
+  address: "https://server.example",
+  version: "0.0.1",
+  fetch: server.fetch,
+});
+
+void test("a phone registers without a key, and then its computer reaches it with its own", async () => {
+  const server = new StandInServer();
+  const { id, key } = await Effect.runPromise(
+    askServer(at(server), undefined, ({ registering }) => registering.register()),
+  );
+  await Effect.runPromise(
+    askServer(at(server), key, ({ phone }) => phone.setPhone({ payload: { change: 1, ...STATE } })),
+  );
+  const call = { params: { phone: id }, payload: NOTICE };
+  await Effect.runPromise(
+    askServer(at(server), COMPUTER, ({ sending }) => sending.sendNotice(call)),
+  );
+  assert.deepEqual(server.notices, [{ phone: id, ...NOTICE }]);
+  const stranger = Redacted.make("s".repeat(43));
+  const refused = askServer(at(server), stranger, ({ sending }) => sending.sendNotice(call));
+  assert.ok((await Effect.runPromise(Effect.flip(refused))) instanceof KeyRefused);
+});
+
+void test("a call says the app's version, carries no cookie and follows no other address", async () => {
+  const seen: [string, RequestInit | undefined][] = [];
+  const fetch: ServerAt["fetch"] = async (input, init) => {
+    seen.push([new Request(input).url, init]);
+    return new Response(null, { status: 204 });
+  };
+  const server = { address: "https://server.example", version: "0.0.7", fetch };
+  await Effect.runPromise(askServer(server, COMPUTER, ({ phone }) => phone.forget()));
+  const [[address, init] = []] = seen;
+  assert.equal(address, "https://server.example/v1/phone");
+  assert.deepEqual([init?.credentials, init?.redirect], ["omit", "error"]);
+  const headers = new Headers(init?.headers);
+  assert.equal(headers.get("applycalm-version"), "0.0.7");
+  assert.equal(headers.get("authorization"), `Bearer ${"c".repeat(43)}`);
+  assert.equal(seen.length, 1);
+});
+
+void test("the address of a build is encrypted, or of the person's own network", () => {
+  assert.equal(addressOf(undefined), undefined);
+  assert.equal(addressOf(""), undefined);
+  assert.equal(addressOf("https://server.example/"), "https://server.example");
+  assert.equal(addressOf("http://192.168.1.20:8080"), "http://192.168.1.20:8080");
+  assert.equal(addressOf("http://127.0.0.1:41"), "http://127.0.0.1:41");
+  for (const wrong of [
+    "http://server.example",
+    "http://10.example.com",
+    "http://localhost.example.com",
+    "ftp://server.example",
+    "server.example",
+  ])
+    assert.throws(() => addressOf(wrong), wrong);
+});
