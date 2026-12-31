@@ -4,8 +4,12 @@ import { basename, dirname } from "node:path";
 import * as z from "zod";
 import type { AcpConnection } from "./acp.ts";
 
+const initialized = z.object({ protocolVersion: z.literal(1) });
 const newSession = z.object({ sessionId: z.string().min(1) });
-const answer = z.object({ stopReason: z.string().min(1) });
+const answer = z.object({
+  stopReason: z.enum(["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"]),
+});
+const deleted = z.looseObject({});
 
 export async function handshake(conn: AcpConnection, runDir: string) {
   try {
@@ -15,9 +19,10 @@ export async function handshake(conn: AcpConnection, runDir: string) {
       clientInfo: { name: "applycalm-spike", version: "0.0.0" },
     });
     console.log("initialize ->", JSON.stringify(init, null, 2));
+    initialized.parse(init);
     const session = await conn.request("session/new", { cwd: runDir, mcpServers: [] });
+    console.log("session/new ->", JSON.stringify(session, null, 2)?.slice(0, 6000));
     newSession.parse(session);
-    console.log("session/new ->", JSON.stringify(session, null, 2).slice(0, 6000));
     return true;
   } catch (error) {
     process.exitCode = 1;
@@ -34,11 +39,12 @@ export async function modelSession(conn: AcpConnection, run: string) {
   let failedRequest: string | undefined;
   let method = "initialize";
   try {
-    await conn.request(method, {
+    const init = await conn.request(method, {
       protocolVersion: 1,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       clientInfo: { name: "applycalm-real-model-probe", version: "0.0.0" },
     });
+    initialized.parse(init);
     method = "session/new";
     const session = await conn.request(method, { cwd: run, mcpServers: [] });
     sessionId = newSession.parse(session).sessionId;
@@ -71,7 +77,8 @@ export async function modelSession(conn: AcpConnection, run: string) {
     // The session lands in the user's own OpenCode history, even on failure.
     if (sessionId) {
       try {
-        sessionDelete = await conn.request("session/delete", { sessionId }, 15_000);
+        const result = await conn.request("session/delete", { sessionId }, 15_000);
+        sessionDelete = deleted.parse(result);
       } catch (error) {
         process.exitCode = 1;
         sessionDelete = { error: String(error) };
@@ -82,13 +89,18 @@ export async function modelSession(conn: AcpConnection, run: string) {
   return { stopReason, failedRequest, sessionDelete };
 }
 
-type Listing = Pick<SpawnSyncReturns<string>, "status" | "signal" | "stdout" | "error">;
+type Listing = Pick<SpawnSyncReturns<string>, "status" | "signal" | "stdout" | "error"> & {
+  stderr?: string;
+};
 
 export function processListing(result: Listing) {
   if (result.error) throw result.error;
   if (result.signal) throw new Error(`pgrep stopped on ${result.signal}`);
   if (result.status === 1) return "";
-  if (result.status !== 0) throw new Error(`pgrep returned status ${result.status}`);
+  if (result.status !== 0) {
+    const reason = result.stderr?.trim().slice(0, 3000);
+    throw new Error(`pgrep returned status ${result.status}${reason ? ": " + reason : ""}`);
+  }
   return result.stdout.trim();
 }
 

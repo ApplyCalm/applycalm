@@ -35,10 +35,43 @@ for (const failed of ["initialize", "session/new", "session/prompt"]) {
     assert.match(result.stderr, /sample refusal/);
     assert.equal(result.stdout.includes(`"failedRequest":"${failed}"`), true);
     assert.equal(result.stdout.includes("sample refusal"), false);
-    assert.equal(result.stdout.includes('"sessionDelete":"removed"'), failed === "session/prompt");
+    assert.equal(result.stdout.includes('"sessionDelete":{}'), failed === "session/prompt");
     assert.equal(result.status, 1);
   });
 }
+
+const commands: ("handshake" | "model")[] = ["handshake", "model"];
+for (const command of commands) {
+  await test(`${command} stops if the agent omits the initialization result`, (t) => {
+    const result = run(t, command, "absent initialize");
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stdout, /sessionDelete|session\/new ->/);
+    if (command === "handshake") assert.match(result.stdout, /connected=false/);
+    else assert.match(result.stdout, /"failedRequest":"initialize"/);
+  });
+}
+
+await test("the handshake shows a malformed session before reporting failure", (t) => {
+  const result = run(t, "handshake", "missing session/new");
+  assert.match(result.stdout, /session\/new -> \{\}/);
+  assert.match(result.stdout, /connected=false/);
+  assert.equal(result.status, 1);
+});
+
+await test("an absent deletion reply leaves the model result and reports cleanup failure", (t) => {
+  const result = run(t, "model", "absent session/delete");
+  assert.match(result.stdout, /"stopReason":"refusal"/);
+  assert.match(result.stdout, /"sessionDelete":\{"error":/);
+  assert.doesNotMatch(result.stdout, /failedRequest/);
+  assert.equal(result.status, 1);
+});
+
+await test("an unknown stop reason is not a completed model answer", (t) => {
+  const result = run(t, "model", "invalid stop reason");
+  assert.match(result.stdout, /"failedRequest":"session\/prompt"/);
+  assert.match(result.stdout, /"sessionDelete":\{\}/);
+  assert.equal(result.status, 1);
+});
 
 await test("a successful handshake reports the session and returns success", (t) => {
   const result = run(t, "handshake", "none");
@@ -55,8 +88,8 @@ await test("a failed deletion leaves the prompt result in the report", (t) => {
   assert.equal(result.status, 1);
 });
 
-for (const failed of ["session/new", "session/prompt"]) {
-  await test(`a missing result for ${failed} leaves the run incomplete`, (t) => {
+for (const failed of ["initialize", "session/new", "session/prompt"]) {
+  await test(`an empty ${failed} result leaves the run incomplete`, (t) => {
     const result = run(t, "model", "missing " + failed);
     assert.equal(result.stdout.includes(`"failedRequest":"${failed}"`), true);
     assert.equal(result.status, 1);
@@ -66,7 +99,7 @@ for (const failed of ["session/new", "session/prompt"]) {
 await test("a completed refusal stays a result", (t) => {
   const result = run(t, "model", "none");
   assert.match(result.stdout, /"stopReason":"refusal"/);
-  assert.match(result.stdout, /"sessionDelete":"removed"/);
+  assert.match(result.stdout, /"sessionDelete":\{\}/);
   assert.doesNotMatch(result.stdout, /failedRequest/);
   assert.equal(result.status, 0);
 });
@@ -83,6 +116,8 @@ await test("only a completed listing can say there were no matches", () => {
   assert.equal(processListing({ status: 1, signal: null, stdout: "" }), "");
   assert.throws(() => processListing({ status: 2, signal: null, stdout: "" }), /status 2/);
   assert.throws(() => processListing({ status: null, signal: "SIGTERM", stdout: "" }), /SIGTERM/);
+  const failure = { status: 3, signal: null, stdout: "", stderr: "process table unavailable\n" };
+  assert.throws(() => processListing(failure), /status 3.*process table unavailable/);
   const error = new Error("could not start");
   assert.throws(() => processListing({ error, status: null, signal: null, stdout: "" }), error);
 });
