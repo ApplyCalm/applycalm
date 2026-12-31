@@ -77,6 +77,16 @@ export function repositoryFiles(): string[] {
   return listedPaths(git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]));
 }
 
+/**
+ * Those files by name, also one a sparse checkout leaves out, but none deleted here. `ask` runs git
+ * on the repository.
+ */
+export function namedPaths(ask: (args: readonly string[]) => string = git): string[] {
+  const list = (...kinds: readonly string[]) => listedPaths(ask(["ls-files", "-z", ...kinds]));
+  const deleted = new Set(list("--deleted"));
+  return list("--cached", "--others", "--exclude-standard").filter((path) => !deleted.has(path));
+}
+
 /** Reads a list file: one entry per line, `#` starts a comment, text after `: ` is the reason. */
 export function readList(path: string): string[] {
   return lines(readFileSync(path, "utf8"))

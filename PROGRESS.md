@@ -11,6 +11,7 @@ The code audit is closed. Its last reports are Next 1294 and 1402.
 
 Waiting for the owner:
 
+- Which of the pull requests for faster checks to merge: #743, #744 and #746. They build on each other in this order.
 - The trial on their iPhone 16 Pro Max. They write "connected" when the phone is ready. A new CV from a file on the phone (Next 1160) is built after it.
 - Ten real applications, the certificate for Windows, five testers, and the phone app on a real phone.
 
