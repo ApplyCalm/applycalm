@@ -24,6 +24,12 @@ jobs:
           # The commit rules read every commit of the pull request.
           fetch-depth: 0
           persist-credentials: false
+          # The design pictures are 437 MB of the 476, and no check reads them.
+          sparse-checkout: |
+            /*
+            !/docs/design/**/*.png
+            !/docs/design/**/*.webp
+          sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
@@ -65,6 +71,12 @@ jobs:
           # The floors of main are read from origin/main.
           fetch-depth: 0
           persist-credentials: false
+          # The design pictures are 437 MB of the 476, and no check reads them.
+          sparse-checkout: |
+            /*
+            !/docs/design/**/*.png
+            !/docs/design/**/*.webp
+          sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
