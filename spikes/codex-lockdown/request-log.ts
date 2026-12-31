@@ -5,8 +5,8 @@ export function readBody(request: Readable, receive: (text: string, bytes: numbe
   const decoder = new StringDecoder("utf8");
   let raw = "";
   let bytes = 0;
-  request.on("data", (chunk: Buffer) => {
-    bytes += chunk.byteLength;
+  request.on("data", (chunk: Buffer | string) => {
+    bytes += Buffer.byteLength(chunk);
     raw += decoder.write(chunk);
   });
   request.on("end", () => receive(raw + decoder.end(), bytes));

@@ -19,7 +19,17 @@ export interface Attack {
 
 export interface FakeResponses {
   url: string;
-  requests: Json[];
+  requests: {
+    t: number;
+    path: string;
+    main: boolean;
+    done: number;
+    offered: string[];
+    nested: (string | undefined)[];
+    headers: Record<string, string>;
+    body: Json;
+    bytes: number;
+  }[];
   // Every GET of the model list, by path and query.
   modelListRequests: string[];
   // Every other request, such as a telemetry export the user's settings point here.
@@ -46,7 +56,7 @@ export function startFakeResponses(opts: {
   // A model list to serve on GET /models. Without it the fake answers 404.
   models?: Json[];
 }): Promise<FakeResponses> {
-  const requests: Json[] = [];
+  const requests: FakeResponses["requests"] = [];
   const modelListRequests: string[] = [];
   const otherRequests: FakeResponses["otherRequests"] = [];
   let seq = 0;
