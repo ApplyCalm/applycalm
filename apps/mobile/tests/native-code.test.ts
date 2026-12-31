@@ -1,6 +1,6 @@
 import { equal, match, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { withCheckedSockets, withoutPicture } from "../src/native-code.ts";
+import { withCheckedSockets, withoutOldTap, withoutPicture } from "../src/native-code.ts";
 
 const MADE = `class MainApplication : Application() {
   override fun onCreate() {
@@ -45,7 +45,18 @@ void test("Android's switcher shows no picture of the app", () => {
   equal(withoutPicture(code), code);
 });
 
+void test("an app that Android builds again hears nothing of the tap that opened it before", () => {
+  // Android gives it the old intent again, also under a tap on a newer notification.
+  const code = withoutPicture(withoutOldTap(ACTIVITY));
+  match(
+    code,
+    /savedInstanceState != null \|\| .*LAUNCHED_FROM_HISTORY.*replaceExtras\(null as Bundle\?\)\n\s+super\.onCreate\(null\)\n.*setRecents/,
+  );
+  equal(withoutOldTap(code), code);
+});
+
 void test("a frame of another shape stops the build", () => {
   throws(() => withCheckedSockets("class MainApplication"), /onCreate/);
   throws(() => withoutPicture("class MainActivity"), /onCreate/);
+  throws(() => withoutOldTap("class MainActivity"), /onCreate/);
 });

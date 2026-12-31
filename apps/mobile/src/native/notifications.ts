@@ -5,17 +5,10 @@ import { Platform } from "react-native";
 import type { Tap } from "@applycalm/core/phone-link/app-address";
 import type { System } from "../notices/notices.ts";
 import { tapOn } from "../notices/tap.ts";
-import { safeBox } from "./safe-box.ts";
 
 const loaded = () => import("expo-notifications");
 /** The last one that asked to hear the taps, as the one before it can end only after it began. */
 let following: Follows | undefined;
-/** The last tap that opened something. Android starts an app it ended with the tap that opened it
- * before, also where the person comes back to it another way. */
-const lastTap = safeBox("tap");
-/** The date tells it from an older notification whose place it took. */
-const nameOf = ({ notification: { date, request } }: NotificationResponse): string =>
-  `${request.identifier} ${date}`;
 
 export interface Follows {
   readonly opens: (tap: Tap) => void;
@@ -79,14 +72,12 @@ export const phoneNotifications: Notifications = {
         };
       },
     });
-    const tapped = (response: NotificationResponse) => {
+    const tapped = ({ notification }: NotificationResponse) => {
       ours.clearLastNotificationResponse();
-      opens(tapOn(response.notification.request.content.data));
-      if (Platform.OS === "android") void lastTap.write(nameOf(response));
+      opens(tapOn(notification.request.content.data));
     };
     const started = ours.getLastNotificationResponse();
-    const old = Platform.OS === "android" && started && nameOf(started) === (await lastTap.read());
-    if (started && !old) tapped(started);
+    if (started) tapped(started);
     const watching = ours.addNotificationResponseReceivedListener(tapped);
     return () => {
       watching.remove();

@@ -13,18 +13,14 @@ const android = {
   /** How loud the person left the app's notifications. */
   importance: 6,
   fault: undefined as Error | undefined,
-  /** The tap that started the app, as Android hands it over at each start of the same task. */
+  /** The tap that started the app. */
   started: undefined as Response | undefined,
   /** Whether Android has the page that this intent names. */
   page: true,
   taps: new Set<(response: Response) => void>(),
-  safe: new Map<string, string>(),
 };
 interface Response {
-  readonly notification: {
-    readonly date: number;
-    readonly request: { readonly identifier: string; readonly content: { readonly data: unknown } };
-  };
+  readonly notification: { readonly request: { readonly content: { readonly data: unknown } } };
 }
 const NAMED = "Applications that need you";
 
@@ -37,11 +33,6 @@ await mock.module("react-native", () => ({
     },
     openSettings: async () => void android.heard.push("the app's own page"),
   },
-}));
-await mock.module("expo-secure-store", () => ({
-  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
-  getItemAsync: async (name: string) => android.safe.get(name) ?? null,
-  setItemAsync: async (name: string, text: string) => void android.safe.set(name, text),
 }));
 await mock.module("expo-notifications", () => ({
   AndroidImportance: { NONE: 2, HIGH: 6 },
@@ -82,20 +73,10 @@ const failed = (why: string) =>
 const { phoneNotifications: system } = await import("../../src/native/notifications.ts");
 const { openNoticeSettings } = await import("../../src/native/notice-settings.ts");
 
-/** A notification of `application` that the person tapped, which Google sent at `date`. */
-const tap = (application: string, date: number, identifier = `0:${date}`): Response => ({
-  notification: { date, request: { identifier, content: { data: { application } } } },
+/** The person tapped a notification of `application`. */
+const tap = (application: string): Response => ({
+  notification: { request: { content: { data: { application } } } },
 });
-
-/** The app starts with what its safe holds. It gives the applications it opened, and how it ends. */
-async function starts() {
-  const opened: (string | undefined)[] = [];
-  const ends = await system.follows({
-    opens: ({ application }) => void opened.push(application),
-    shows: () => true,
-  });
-  return { opened, ends };
-}
 
 void test("Android asks the person only as they turned the switch, under the app's own name", async () => {
   const channel = `channel ${CHANNEL} ${NAMED} 6`;
@@ -130,31 +111,18 @@ void test("the address of the app is Google's, or why there is none", async () =
   await rejects(async () => system.address(), android.fault);
 });
 
-void test("a tap opens its application once, also when Android starts the app with it again", async () => {
-  android.started = tap("7", 1000);
-  const first = await starts();
-  deepEqual(first.opened, ["7"]);
-  first.ends();
-  // The person comes back from the list of recent apps, after Android ended the app.
-  const again = await starts();
-  deepEqual(again.opened, []);
-  for (const tapped of android.taps) tapped(tap("8", 2000));
-  deepEqual(again.opened, ["8"]);
-  again.ends();
-  android.started = tap("8", 2000);
-  const later = await starts();
-  deepEqual(later.opened, []);
-  later.ends();
-});
-
-void test("a newer notification that took the place of one is a tap of its own", async () => {
-  // The package gives one that came while the app was open the name of the place it takes.
-  for (const date of [3000, 4000]) {
-    android.started = tap("9", date, "application-9");
-    const { opened, ends } = await starts();
-    deepEqual(opened, ["9"]);
-    ends();
-  }
+void test("a tap opens its application, also the one that started the app", async () => {
+  android.started = tap("7");
+  const opened: (string | undefined)[] = [];
+  const ends = await system.follows({
+    opens: ({ application }) => void opened.push(application),
+    shows: () => true,
+  });
+  deepEqual(opened, ["7"]);
+  for (const tapped of android.taps) tapped(tap("8"));
+  deepEqual(opened, ["7", "8"]);
+  ends();
+  equal(android.taps.size, 0);
 });
 
 void test("the phone's settings open at the app's notifications, or else at the app", async () => {

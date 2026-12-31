@@ -12,7 +12,7 @@ import { LANGUAGES } from "./src/languages.ts";
 import { SCHEME } from "@applycalm/core/phone-link/app-address";
 import { leftOut } from "./src/left-out.ts";
 import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
-import { withCheckedSockets, withoutPicture } from "./src/native-code.ts";
+import { withCheckedSockets, withoutOldTap, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";
 import { RELEASED, SERVER } from "./src/notices/build.ts";
 import { COLOURS } from "./src/theme/tokens.ts";
@@ -75,14 +75,15 @@ function withQuietGoogle(config: ExpoConfig, { served, google }: Build): ExpoCon
   });
 }
 
-/** The app's own Android code: what its sockets take, and no picture of it in the switcher. */
+/** The app's own Android code: what its sockets take, no picture of it in the switcher and no tap
+ * from before. */
 function withOwnCode(config: ExpoConfig): ExpoConfig {
   const checked = withMainApplication(config, (mod) => {
     mod.modResults.contents = withCheckedSockets(mod.modResults.contents);
     return mod;
   });
   return withMainActivity(checked, (mod) => {
-    mod.modResults.contents = withoutPicture(mod.modResults.contents);
+    mod.modResults.contents = withoutPicture(withoutOldTap(mod.modResults.contents));
     return mod;
   });
 }
