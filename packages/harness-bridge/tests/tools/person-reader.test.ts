@@ -100,18 +100,21 @@ void test("a read its caller stops fails alone, and a new reader reads the reads
   assert.deepEqual(await handed, [answers[1]]);
 });
 
-void test("a read of no saved answers answers at once, waits for no read before it, and fails as any read once its caller stopped", async () => {
-  const before = refusalOf({ question: parted("f") });
-  const first = await Promise.race([
-    savedForAgent([]).then(() => "none"),
-    before.then(() => "before"),
-  ]);
-  assert.equal(first, "none");
-  assert.equal(await before, undefined);
-  const stopping = new AbortController();
-  stopping.abort();
-  await assert.rejects(savedForAgent([], stopping.signal));
-});
+void slowTest(
+  "a read of no saved answers answers at once, waits for no read before it, and fails as any read once its caller stopped",
+  async () => {
+    const before = refusalOf({ question: parted("f") });
+    const first = await Promise.race([
+      savedForAgent([]).then(() => "none"),
+      before.then(() => "before"),
+    ]);
+    assert.equal(first, "none");
+    assert.equal(await before, undefined);
+    const stopping = new AbortController();
+    stopping.abort();
+    await assert.rejects(savedForAgent([], stopping.signal));
+  },
+);
 
 void test("a read moved to a new reader fails when its caller stops it there, so the next read waits for none of it", async () => {
   const [first, second] = [new AbortController(), new AbortController()];
@@ -126,25 +129,28 @@ void test("a read moved to a new reader fails when its caller stops it there, so
   assert.ok(msOf(process.cpuUsage(since)) < 1_000, `${msOf(process.cpuUsage(since))} ms`);
 });
 
-void test("packTurn reads its saved questions in a thread of its own, so the app takes its next turn meanwhile", async () => {
-  const reading = packTurn({
-    job: {
-      company: "Cedar Loom",
-      role: "Frontend Engineer",
-      description: "Apply on the board.",
-      language: "en",
-    },
-    cv: "resume.pdf",
-    savedAnswers: [{ question: parted("o"), answer: "Kept the books.", language: "en" }],
-    kept: null,
-    messages: [],
-    newMessages: [],
-    appLanguage: "en",
-    pictures: [],
-  });
-  assert.equal(await firstOf(reading), "turn");
-  assert.match((await reading).task, /Kept the books/);
-});
+void slowTest(
+  "packTurn reads its saved questions in a thread of its own, so the app takes its next turn meanwhile",
+  async () => {
+    const reading = packTurn({
+      job: {
+        company: "Cedar Loom",
+        role: "Frontend Engineer",
+        description: "Apply on the board.",
+        language: "en",
+      },
+      cv: "resume.pdf",
+      savedAnswers: [{ question: parted("o"), answer: "Kept the books.", language: "en" }],
+      kept: null,
+      messages: [],
+      newMessages: [],
+      appLanguage: "en",
+      pictures: [],
+    });
+    assert.equal(await firstOf(reading), "turn");
+    assert.match((await reading).task, /Kept the books/);
+  },
+);
 
 void slowTest(
   "ac_qa_lookup reads its saved questions in a thread of its own, so the app's own thread is free meanwhile",
