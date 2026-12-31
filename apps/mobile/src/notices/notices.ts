@@ -5,19 +5,28 @@ import { Option, Schema } from "effect";
 import type { Language } from "../languages.ts";
 import type { Clock } from "../link/clock.ts";
 import type { PhoneLink } from "../link/phone-link.ts";
-import type { LockScreen, Standing } from "../lock-screen/lock-screen.ts";
-import { type PlaceParts, type Registration, ServerPlace } from "./server-place.ts";
+import type { LockScreen } from "../lock-screen/lock-screen.ts";
+import { type PlaceParts, ServerPlace } from "./server-place.ts";
 import type { Missed } from "./server.ts";
 
 /** How long the system has to give the app's address. Without internet it gives no answer. */
 export const TOKEN_MS = 15_000;
 
+export interface Asking {
+  /** What Android's settings call the app's notifications, in the app's language. */
+  readonly name: string;
+  /** Whether the person just turned them on, so that a question of the phone fits. */
+  readonly now: boolean;
+}
+
+/** The address that Apple or Google gave this app on this phone, or why there is none. */
+type Address = { readonly at: string } | "serverAway" | "noGoogle";
+
 /** What the phone's system does with notifications. */
 export interface System {
-  /** Whether it shows them. It asks the person the first time. */
-  readonly allows: () => Promise<boolean>;
-  /** The address Apple gave this app on this phone. */
-  readonly address: () => Promise<string>;
+  /** Whether it shows them. It can ask the person first. */
+  readonly allows: (asking: Asking) => Promise<boolean>;
+  readonly address: () => Promise<Address>;
   /** Takes away those it still shows. */
   readonly clears: () => Promise<void>;
 }
@@ -36,6 +45,8 @@ export type NoticesShown =
   | "on"
   /** The phone's own settings keep the app from showing any. */
   | "refused"
+  /** The phone has no Google services, which bring them on Android. */
+  | "noGoogle"
   /** They turn on once the computer is connected. */
   | "computerAway"
   /** The computer has the way, and its last notification did not get through. */
@@ -68,7 +79,9 @@ export class Notices {
   #shown: NoticesShown = "starting";
   /** The computer the person wants them from, or null for none, once the app read their choices. */
   #wanted: string | null | undefined;
-  #language: Language | undefined;
+  #speech: { readonly language: Language; readonly name: string } | undefined;
+  /** Whether the person turned them on since the phone was asked last. */
+  #turned = false;
   /** Whether the computer was connected when the link said something last, and which it was. */
   #linked: { readonly open: boolean; readonly state: string } = { open: false, state: "" };
   /** Whether something changed that the work under way began without. */
@@ -92,9 +105,10 @@ export class Notices {
   /** Ends once there is nothing left to do. */
   readonly settled = (): Promise<void> => this.#work ?? Promise.resolve();
 
-  readonly speaks = (language: Language): void => {
-    if (this.#language === language) return;
-    this.#language = language;
+  /** The app speaks `language`, in which the notifications are called `name`. */
+  readonly speaks = (language: Language, name: string): void => {
+    if (this.#speech?.language === language && this.#speech.name === name) return;
+    this.#speech = { language, name };
     this.#changed();
   };
 
@@ -102,7 +116,10 @@ export class Notices {
   readonly wanted = (computer: string | null): void => {
     if (this.#wanted === computer) return;
     // The first one is what the person chose before the app started.
-    if (this.#wanted !== undefined) this.#shows(computer === null ? "off" : "working");
+    if (this.#wanted !== undefined) {
+      this.#shows(computer === null ? "off" : "working");
+      this.#turned = computer !== null;
+    }
     this.#wanted = computer;
     this.#changed();
   };
@@ -157,11 +174,12 @@ export class Notices {
   async #next(): Promise<NoticesShown | undefined> {
     const { link, system } = this.#parts;
     const { state } = link.view();
-    if (this.#wanted === undefined || state === "starting" || state === "unreadable")
-      return undefined;
+    const speech = this.#speech;
+    if (this.#wanted === undefined || speech === undefined) return undefined;
+    if (state === "starting" || state === "unreadable") return undefined;
     await this.#place.read();
     const computer = this.#computer();
-    const allowed = computer !== undefined && (await system.allows());
+    const allowed = computer !== undefined && (await this.#allows(speech.name));
     const before = this.#place.computer;
     const over = !allowed || before !== computer;
     if (over) await this.#ends();
@@ -169,9 +187,16 @@ export class Notices {
     // Those on show are of the registration that ended, and a tap on one opens nothing any more.
     if (over && before !== undefined) await system.clears();
     if (this.#due) return undefined;
-    if (computer !== undefined) return allowed ? this.#turnsOn(computer) : "refused";
+    if (computer !== undefined)
+      return allowed ? this.#turnsOn(computer, speech.language) : "refused";
     if (left === "updatePhone") return "updateToLeave";
     return left === "forgotten" ? "off" : "leaving";
+  }
+
+  #allows(name: string): Promise<boolean> {
+    const now = this.#turned;
+    this.#turned = false;
+    return this.#parts.system.allows({ name, now });
   }
 
   /** Ends the registration, and tells the computer that there is no way to this phone any more. */
@@ -188,7 +213,7 @@ export class Notices {
     await this.#place.hands(undefined);
   }
 
-  async #turnsOn(computer: string): Promise<NoticesShown | undefined> {
+  async #turnsOn(computer: string, language: Language): Promise<NoticesShown | undefined> {
     const { link, system, lockScreen: screen } = this.#parts;
     // They worked before the app started, and most likely go on.
     if (this.#works(computer) && this.#shown === "starting") this.#shows("on");
@@ -200,18 +225,20 @@ export class Notices {
       if (!link.carries("setNotices")) return "updateComputer";
     }
     const address = await this.#address();
-    if (address === undefined) return "serverAway";
+    if (typeof address === "string") return address;
     const lockScreen = await screen?.standing();
-    const stands = await this.#place.stands(computer, { address, lockScreen });
+    const stands = await this.#place.stands(computer, { address: address.at, lockScreen });
     if (typeof stands === "string") return stands;
-    return this.#due ? undefined : this.#handsOver(stands, lockScreen);
+    if (this.#due) return undefined;
+    const way = { phone: stands.id, key: stands.computerKey, language };
+    return this.#handsOver(computer, lockScreen ? { ...way, lockScreen: lockScreen.handed } : way);
   }
 
-  /** The app's address, or undefined where the system gives none in time. */
-  #address(): Promise<string | undefined> {
+  /** The app's address, unless the system gives none in time. */
+  #address(): Promise<Address> {
     const { clock, system } = this.#parts;
     return new Promise((resolve, reject) => {
-      const stops = clock.after(TOKEN_MS, () => resolve(undefined));
+      const stops = clock.after(TOKEN_MS, () => resolve("serverAway"));
       void system.address().then(resolve, reject).finally(stops);
     });
   }
@@ -221,18 +248,12 @@ export class Notices {
     return this.#place.handed === computer && this.#place.reached;
   }
 
-  async #handsOver(
-    { id, computer, computerKey }: Registration,
-    lockScreen: Standing | undefined,
-  ): Promise<NoticesShown> {
+  async #handsOver(computer: string, way: NoticesWay): Promise<NoticesShown> {
     const { link } = this.#parts;
     if (!link.isOpen()) return this.#works(computer) ? "on" : "computerAway";
     // Kept first, as the answer can be lost, and the computer has to hear once it is over.
     await this.#place.hands(computer);
-    const language = this.#language ?? "en";
-    const way = { phone: id, key: computerKey, language };
-    const handed = lockScreen && { lockScreen: lockScreen.handed };
-    const end = await link.ask("setNotices", encodeWay({ ...way, ...handed }));
+    const end = await link.ask("setNotices", encodeWay(way));
     if (end.state === "updateComputer") return "updateComputer";
     if (end.state !== "done") return "unreached";
     const set = readSet(end.value);

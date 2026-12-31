@@ -5,7 +5,8 @@ import { type Computer, FIRST_CALLS } from "@applycalm/core/phone-link/messages"
 import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
 import { Redacted } from "effect";
 import { LockScreen } from "../../src/lock-screen/lock-screen.ts";
-import { Notices, type NoticesShown } from "../../src/notices/notices.ts";
+import { type Asking, Notices, type NoticesShown } from "../../src/notices/notices.ts";
+import type { PlaceParts } from "../../src/notices/server-place.ts";
 import { serverAt } from "../../src/notices/server.ts";
 import type { PhoneLink } from "../../src/link/phone-link.ts";
 import { connection, type Here, here, NAME, phoneWith } from "../link/phone-here.ts";
@@ -16,24 +17,36 @@ import { TestPhone } from "../lock-screen/test-phone.ts";
 import { textsIn } from "../lock-screen/texts-in.ts";
 
 export const TOKEN = "ab".repeat(32);
+/** What Google gives an app, which has capital letters and marks too. */
+export const GOOGLE_TOKEN = "fK3c_9-Qd:APA91bHun4MxP5egoKMwt2KZFBaFUH-1RYqx";
+/** What Android's settings call the notifications. */
+export const NAMED = "طلبات تحتاج إليك";
+export const ANDROID: PlaceParts["kind"] = { system: "android" };
+const IPHONE: PlaceParts["kind"] = { system: "ios", sandbox: true };
 const CALLS = [...FIRST_CALLS, "setNotices"];
 
-/** The phone's system, which asks the person once and gives the app's address at Apple. */
+/** The phone's system, which asks the person and gives the app's address at Apple or Google. */
 export class TestSystem {
   allowed = true;
   /** Undefined for a phone without internet, whose system then gives no answer at all. */
   token: string | undefined = TOKEN;
-  /** How many times the app asked whether it may show notifications. */
-  asked = 0;
+  /** A phone without Google's services gets no address. */
+  noGoogle = false;
+  /** Each time the app asked whether it may show notifications. */
+  readonly asked: Asking[] = [];
   /** How many times the notifications of this app were taken away. */
   cleared = 0;
 
-  readonly allows = async () => {
-    this.asked += 1;
+  readonly allows = async (asking: Asking) => {
+    this.asked.push(asking);
     return this.allowed;
   };
-  readonly address = (): Promise<string> =>
-    this.token === undefined ? new Promise(() => undefined) : Promise.resolve(this.token);
+  readonly address = (): Promise<{ at: string } | "noGoogle"> => {
+    if (this.noGoogle) return Promise.resolve("noGoogle");
+    return this.token === undefined
+      ? new Promise(() => undefined)
+      : Promise.resolve({ at: this.token });
+  };
   readonly clears = async () => {
     this.cleared += 1;
   };
@@ -52,11 +65,14 @@ export class NoticesHere {
   calls = 0;
   /** The computer the person said yes to, as the app's settings keep it. */
   yes: string | null = null;
+  readonly kind: PlaceParts["kind"];
   link: PhoneLink;
   notices: Notices;
 
-  constructor(at: Here, server: StandInServer) {
+  constructor(at: Here, server: StandInServer, kind = IPHONE) {
     this.at = at;
+    this.kind = kind;
+    if (kind.system === "android") this.system.token = GOOGLE_TOKEN;
     this.link = at.link;
     this.server = server;
     this.notices = this.#made();
@@ -81,13 +97,13 @@ export class NoticesHere {
       clock: at.clock,
       box,
       system,
-      lockScreen,
+      lockScreen: this.kind.system === "ios" ? lockScreen : undefined,
       server: async () => asked,
       newKey: () => Redacted.make(randomBytes(32).toString("base64url")),
       now: Date.now,
-      sandbox: true,
+      kind: this.kind,
     });
-    notices.speaks("ar");
+    notices.speaks("ar", NAMED);
     return notices;
   }
 
@@ -114,6 +130,12 @@ export class NoticesHere {
     const [[id, kept] = [undefined, undefined]] = this.server.phones;
     return { id, ...kept };
   }
+}
+
+/** What the server knows of the lock screen of an iPhone. */
+export function lockScreenOf(now: NoticesHere) {
+  const { state } = now.phone();
+  return state?.system === "ios" ? state.lockScreen : undefined;
 }
 
 export const allowsCalls = (guest: Guest, computer: Computer, calls: readonly string[] = CALLS) =>
@@ -151,10 +173,13 @@ export const takes = (guest: Guest, reached = true, count = 1) =>
   answers(guest, ["setNotices", count], { reached });
 
 /** Runs `body` with a paired phone whose person has not chosen yet. */
-export const noticesHere = (body: (now: NoticesHere, guest: Guest) => Promise<void>) =>
+export const noticesHere = (
+  body: (now: NoticesHere, guest: Guest) => Promise<void>,
+  kind?: PlaceParts["kind"],
+) =>
   here(async (at) => {
     const guest = await pairs(at);
-    const now = new NoticesHere(at, new StandInServer());
+    const now = new NoticesHere(at, new StandInServer(), kind);
     try {
       await body(now, guest);
     } finally {

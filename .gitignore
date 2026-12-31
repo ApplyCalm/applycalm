@@ -42,3 +42,6 @@ packages/harness-bridge/tests/runs/
 apps/mobile/ios/
 apps/mobile/android/
 .expo/
+
+# Firebase settings of a phone build. They come from outside, see docs/DEVELOPERS.md.
+google-services.json

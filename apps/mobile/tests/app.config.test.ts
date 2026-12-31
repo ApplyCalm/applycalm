@@ -1,11 +1,12 @@
-import { deepEqual, equal } from "node:assert/strict";
+import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { test } from "node:test";
 import type { AndroidConfig, ExportedConfig, ModProps } from "expo/config-plugins";
 
-// A shell that builds the app names these, and the tests are of a build that was given neither.
+// A shell that builds the app names these, and the tests are of a build that was given none.
 delete process.env["EXPO_PUBLIC_APPLYCALM_SERVER"];
 delete process.env["EXPO_PUBLIC_APPLYCALM_PUSH"];
-const { default: config } = await import("../app.config.ts");
+delete process.env["APPLYCALM_GOOGLE_SERVICES"];
+const { configOf, default: config } = await import("../app.config.ts");
 const { SERVER } = await import("../src/notices/build.ts");
 
 const plain = config.ios?.infoPlist?.["NSAppTransportSecurity"];
@@ -41,14 +42,23 @@ const request = (modName: string): ModProps => ({
 });
 
 const { mods }: ExportedConfig = config;
+const emptyManifest = (): AndroidConfig.Manifest.AndroidManifest => ({
+  manifest: {
+    $: { "xmlns:android": "http://schemas.android.com/apk/res/android" },
+    application: [
+      { $: { "android:name": ".MainApplication" }, service: [{ $: { "android:name": ".Own" } }] },
+    ],
+    queries: [],
+  },
+});
 
-void test("a build without the address of ApplyCalm's own server asks Apple for no notifications", () => {
+void test("a build without the address of ApplyCalm's own server can show no notifications", () => {
   equal(SERVER, "");
   const given = new Map((config.plugins ?? []).map(([name, options]) => [name, options]));
-  deepEqual(given.get("expo-notifications"), {
-    mode: "development",
-    enableRemoteNotifications: false,
-  });
+  const { enableRemoteNotifications, mode } = Object(given.get("expo-notifications"));
+  deepEqual([enableRemoteNotifications, mode], [false, "development"]);
+  equal(config.android?.googleServicesFile, undefined);
+  ok(config.android?.blockedPermissions?.includes("android.permission.POST_NOTIFICATIONS"));
   // Nor for the address of the lock screen's status.
   deepEqual(given.get("expo-widgets"), {
     bundleIdentifier: "com.applycalm.mobile.widgets",
@@ -58,16 +68,23 @@ void test("a build without the address of ApplyCalm's own server asks Apple for 
   equal(config.ios?.infoPlist?.["UIBackgroundModes"], undefined);
 });
 
+void test("Google can reach an Android app that has the server's address, and no other", async () => {
+  const google = "/made/up/google-services.json";
+  const { android } = configOf({ served: true, google });
+  equal(android?.googleServicesFile, google);
+  equal(android?.blockedPermissions?.includes("android.permission.POST_NOTIFICATIONS"), false);
+  equal(configOf({ served: false, google }).android?.googleServicesFile, undefined);
+  // Nothing would ever reach an app that was built without the file.
+  const without: ExportedConfig = configOf({ served: true, google: undefined });
+  const run = { ...without, modRequest: request("manifest"), modRawConfig: without };
+  await rejects(
+    async () => without.mods?.android?.manifest?.({ ...run, modResults: emptyManifest() }),
+    /APPLYCALM_GOOGLE_SERVICES/u,
+  );
+});
+
 void test("a prebuild over the last one names each Android entry once", async () => {
-  let manifest: AndroidConfig.Manifest.AndroidManifest = {
-    manifest: {
-      $: { "xmlns:android": "http://schemas.android.com/apk/res/android" },
-      application: [
-        { $: { "android:name": ".App" }, service: [{ $: { "android:name": ".Own" } }] },
-      ],
-      queries: [],
-    },
-  };
+  let manifest = emptyManifest();
   let properties: AndroidConfig.Properties.PropertiesItem[] = [
     { type: "property", key: "own", value: "1" },
   ];
@@ -84,6 +101,10 @@ void test("a prebuild over the last one names each Android entry once", async ()
   const { $: names, application = [] } = manifest.manifest;
   equal(names["xmlns:tools"], "http://schemas.android.com/tools");
   const uploads = "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery";
+  // Without this Google would give the app an address as it starts for the first time.
+  deepEqual(application[0]?.["meta-data"], [
+    { $: { "android:name": "firebase_messaging_auto_init_enabled", "android:value": "false" } },
+  ]);
   deepEqual(application[0]?.service, [
     { $: { "android:name": ".Own" } },
     { $: { "android:name": uploads, "tools:node": "remove" } },

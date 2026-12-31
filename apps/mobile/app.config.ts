@@ -1,5 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 import {
+  AndroidConfig,
   withAndroidManifest,
   withGradleProperties,
   withMainActivity,
@@ -8,15 +9,25 @@ import {
 import { addressOf } from "@applycalm/server-contract/client";
 import { LANGUAGES } from "./src/languages.ts";
 import { SCHEME } from "@applycalm/core/phone-link/app-address";
+import { leftOut } from "./src/left-out.ts";
 import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
 import { withCheckedSockets, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";
 import { RELEASED, SERVER } from "./src/notices/build.ts";
+import { COLOURS } from "./src/theme/tokens.ts";
 import { VERSION } from "./src/version.ts";
 
 const ID = "com.applycalm.mobile";
-/** Whether this build has the address of ApplyCalm's own server, without which Apple is asked nothing. */
+/** Whether this build has the address of ApplyCalm's own server, without which Apple and
+ * Google are asked nothing. */
 const SERVED = addressOf(SERVER) !== undefined;
+
+/** What a build of the app is given. */
+interface Build {
+  readonly served: boolean;
+  /** The path of the file that Google gave for the app, by which its service knows an Android app. */
+  readonly google: string | undefined;
+}
 
 // The connection is encrypted inside a plain one (ARCHITECTURE §8), and only to private addresses.
 // link/private-addresses.ts holds the app to them on both systems, as React Native's WebSocket goes
@@ -50,6 +61,20 @@ function withScannerAlone(config: ExpoConfig): ExpoConfig {
   });
 }
 
+/** Google hears of the app only once the person turns notifications on. */
+function withQuietGoogle(config: ExpoConfig, { served, google }: Build): ExpoConfig {
+  return withAndroidManifest(config, (mod) => {
+    if (served && google === undefined)
+      throw new Error(
+        "With the server's address, a build for Android needs Google's google-services.json too. Give its path as APPLYCALM_GOOGLE_SERVICES (docs/DEVELOPERS.md).",
+      );
+    const { addMetaDataItemToMainApplication: adds, getMainApplicationOrThrow: app } =
+      AndroidConfig.Manifest;
+    adds(app(mod.modResults), "firebase_messaging_auto_init_enabled", "false");
+    return mod;
+  });
+}
+
 /** The app's own Android code: what its sockets take, and no picture of it in the switcher. */
 function withOwnCode(config: ExpoConfig): ExpoConfig {
   const checked = withMainApplication(config, (mod) => {
@@ -61,6 +86,14 @@ function withOwnCode(config: ExpoConfig): ExpoConfig {
     return mod;
   });
 }
+
+const android = ({ served, google }: Build): NonNullable<ExpoConfig["android"]> => ({
+  package: ID,
+  // The keys open on this phone alone, so a copy of them elsewhere is worth nothing.
+  allowBackup: false,
+  blockedPermissions: leftOut(served),
+  ...(served && google !== undefined ? { googleServicesFile: google } : {}),
+});
 
 const config: ExpoConfig = {
   name: "ApplyCalm",
@@ -87,17 +120,6 @@ const config: ExpoConfig = {
       },
     },
   },
-  android: {
-    package: ID,
-    // The keys open on this phone alone, so a copy of them elsewhere is worth nothing.
-    allowBackup: false,
-    blockedPermissions: [
-      "android.permission.READ_EXTERNAL_STORAGE",
-      "android.permission.SYSTEM_ALERT_WINDOW",
-      "android.permission.VIBRATE",
-      "android.permission.WRITE_EXTERNAL_STORAGE",
-    ],
-  },
   plugins: [
     ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],
     ["expo-secure-store", { faceIDPermission: false }],
@@ -110,6 +132,9 @@ const config: ExpoConfig = {
       {
         mode: RELEASED ? "production" : "development",
         enableRemoteNotifications: SERVED,
+        // Android draws the icon in one colour, from what is not transparent.
+        icon: "../../assets/brand/applycalm-notification.png",
+        color: COLOURS.light.action,
       },
     ],
     // The lock screen's status is drawn by a part of the iPhone app with a name of its own.
@@ -124,4 +149,8 @@ const config: ExpoConfig = {
   ],
 };
 
-export default withOwnCode(withScannerAlone(config));
+/** The app's config, with what `build` says of its Android part. */
+export const configOf = (build: Build): ExpoConfig =>
+  withOwnCode(withQuietGoogle(withScannerAlone({ ...config, android: android(build) }), build));
+
+export default configOf({ served: SERVED, google: process.env["APPLYCALM_GOOGLE_SERVICES"] });

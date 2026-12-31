@@ -32,7 +32,7 @@ void test("nothing leaves the phone before the person turned them on", LIMIT, ()
     notices.front();
     await notices.settled();
     equal(notices.shown(), "off");
-    deepEqual([server.versions.size, system.asked, box.text], [0, 0, null]);
+    deepEqual([server.versions.size, system.asked, box.text], [0, [], null]);
     deepEqual(callsOf(guest, "setNotices"), []);
   }),
 );
@@ -47,11 +47,8 @@ void test("the computer gets a way to the phone that reaches it and no other", L
     await says("on");
     equal(way.language, "ar");
     equal(way.phone, now.phone().id);
-    const { sandbox, notices: token, lockScreen, system } = now.phone().state ?? {};
-    deepEqual(
-      { sandbox, token, lockScreen, system },
-      { sandbox: true, token: TOKEN, lockScreen: null, system: "ios" },
-    );
+    const { change: _change, computers: _computers, ...told } = now.phone().state ?? {};
+    deepEqual(told, { sandbox: true, notices: TOKEN, lockScreen: null, system: "ios" });
     const at = { address: "https://server.example.com", version: "1.0.0", fetch: server.fetch };
     const notice = { title: "Shop manager", body: "Harbour Lane Books", replaces: "on" };
     await Effect.runPromise(
@@ -383,7 +380,7 @@ void test(
 
 void test("the app's language goes to the computer when the person changes it", LIMIT, () =>
   turnedOn(async ({ notices }, guest) => {
-    notices.speaks("en");
+    notices.speaks("en", "Applications that need you");
     equal(wayIn(await takes(guest, true, 2)).language, "en");
   }),
 );

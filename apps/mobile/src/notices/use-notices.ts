@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { AppState } from "react-native";
 import type { Language } from "../languages.ts";
 import type { Tap } from "@applycalm/core/phone-link/app-address";
@@ -20,7 +21,8 @@ export function useNotices({ language, opens }: Frame): void {
   const { choices } = useSettings();
   const wanted = choices === undefined ? undefined : (choices.notices ?? null);
   const hears = useTapped(opens);
-  useEffect(() => notices?.speaks(language), [language]);
+  const name = useTranslation().t("notices.channel");
+  useEffect(() => notices?.speaks(language, name), [language, name]);
   useEffect(() => {
     if (wanted !== undefined) notices?.wanted(wanted);
   }, [wanted]);
