@@ -197,13 +197,13 @@ The accessibility scanner, the pictures and the other measures stay in the measu
 
 None. An exception needs the owner's yes. It is one line here with the rule, the reason and the date.
 
-## Off, because ApplyCalm has no server
+## Off, because the app runs on one person's computer
 
-These rules of the `building-stack` skill do not apply. When the condition changes, the rule's checks are built before the feature.
+These rules of the `building-stack` skill do not apply to the app. ApplyCalm's own optional server has its checks in its own repository. When the condition changes, the rule's checks are built before the feature.
 
 - More than one replica: off, the app is one process on one computer.
 - Roles, Ownership, Tenancy: off, one person uses one copy.
 - Money: off, the app stores no amounts of real money.
-- Real data on a server: off, the user's data stays on the user's computer.
+- Real data on a server: off, the user's data stays on the user's computer. [PRIVACY](./PRIVACY.md) says what the optional server keeps.
 - Replacing a system: off, nothing is replaced.
 - One field, every language: decided in Phase 1 step 2, with the tailoring step.
