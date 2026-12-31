@@ -21,8 +21,10 @@ const Kept = Schema.Struct({
   now: Schema.optionalKey(Registration),
   /** The keys of those that are over. The server may still have them. */
   over: Schema.Array(Key),
-  /** The computer that has the way to this phone. */
+  /** The computer that has the way to this phone, or may have it, as its answer can be lost. */
   handed: Schema.optionalKey(Schema.String),
+  /** That computer reached the phone the last time. */
+  reached: Schema.optionalKey(Schema.Literal(true)),
 });
 type Kept = typeof Kept.Type;
 
@@ -61,6 +63,11 @@ export class ServerPlace {
     return this.#kept?.handed;
   }
 
+  /** Whether the way that `handed` has worked the last time. */
+  get reached(): boolean {
+    return this.#kept?.reached ?? false;
+  }
+
   async read(): Promise<void> {
     if (this.#kept !== undefined) return;
     // What the phone cannot read is lost, and it registers again. The server deletes the old place
@@ -68,11 +75,20 @@ export class ServerPlace {
     this.#kept = Option.getOrElse(decode(await this.#parts.box.read()), () => NONE);
   }
 
-  /** Keeps that `computer` has the way, or that none has. */
+  /** Keeps that `computer` may have the way from now on, or that none has. */
   async hands(computer: string | undefined): Promise<void> {
     if (computer === this.handed) return;
-    const { handed: _before, ...rest } = this.#kept ?? NONE;
+    const { handed: _before, reached: _then, ...rest } = this.#kept ?? NONE;
     await this.#keep(computer === undefined ? rest : { ...rest, handed: computer });
+  }
+
+  /** Keeps whether the computer reached the phone. Where it did not, the server may have lost the
+   * phone, so it is told of it again before the next try. */
+  async went(reached: boolean): Promise<void> {
+    if (!reached) this.#told = undefined;
+    if (reached === this.reached) return;
+    const { reached: _before, ...rest } = this.#kept ?? NONE;
+    await this.#keep(reached ? { ...rest, reached } : rest);
   }
 
   /** The registration is over. Its key stays until the server deleted it. */
@@ -103,7 +119,9 @@ export class ServerPlace {
     const given = await (await server()).register();
     if (typeof given === "string") return given;
     const now = { ...given, computer, computerKey: newKey() };
-    await this.#keep({ over: this.#kept?.over ?? [], now });
+    // The computer that has the way before this one still hears if it is over.
+    const { reached: _before, ...rest } = this.#kept ?? NONE;
+    await this.#keep({ ...rest, now });
     const told = await this.#tells(now, address);
     if (told === "told") return now;
     return told === "unknown" ? "serverAway" : told;

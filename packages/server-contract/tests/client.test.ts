@@ -37,6 +37,10 @@ void test("a phone registers without a key, and then its computer reaches it wit
   const stranger = Redacted.make("s".repeat(43));
   const refused = askServer(at(server), stranger, ({ sending }) => sending.sendNotice(call));
   assert.ok((await Effect.runPromise(Effect.flip(refused))) instanceof KeyRefused);
+  // The computer's key reaches the phone and changes nothing of it.
+  const deleted = askServer(at(server), COMPUTER, ({ phone }) => phone.forget());
+  assert.ok((await Effect.runPromise(Effect.flip(deleted))) instanceof KeyRefused);
+  assert.equal(server.phones.size, 1);
 });
 
 void test("a call says the app's version, carries no cookie and follows no other address", async () => {
@@ -60,9 +64,17 @@ void test("the address of a build is encrypted, or of the person's own network",
   assert.equal(addressOf(undefined), undefined);
   assert.equal(addressOf(""), undefined);
   assert.equal(addressOf("https://server.example/"), "https://server.example");
-  assert.equal(addressOf("http://192.168.1.20:8080"), "http://192.168.1.20:8080");
-  assert.equal(addressOf("http://127.0.0.1:41"), "http://127.0.0.1:41");
+  for (const own of [
+    "http://192.168.1.20:8080",
+    "http://127.0.0.1:41",
+    "http://172.20.0.5:8080",
+    // Tailscale gives its addresses out of 100.64.0.0/10.
+    "http://100.101.102.103:8080",
+  ])
+    assert.equal(addressOf(own), own);
   for (const wrong of [
+    "http://172.32.0.5",
+    "http://100.128.0.1",
     "http://server.example",
     "http://10.example.com",
     "http://localhost.example.com",

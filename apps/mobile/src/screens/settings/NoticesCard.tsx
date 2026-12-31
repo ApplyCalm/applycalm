@@ -6,6 +6,7 @@ import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Outside } from "../../parts/Outside.tsx";
 import { Said } from "../../parts/Said.tsx";
+import { Signed } from "../../parts/Signed.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
 import type { Notices, NoticesShown } from "../../notices/notices.ts";
 import { settings } from "../../phone.ts";
@@ -17,6 +18,7 @@ type Told = Exclude<NoticesShown, "starting" | "off" | "on">;
 const words = (t: TFunction): Readonly<Record<Told, string>> => ({
   working: t("notices.working"),
   leaving: t("notices.leaving"),
+  deleting: t("notices.deleting"),
   refused: t("notices.refused"),
   serverAway: t("notices.serverAway"),
   computerAway: t("notices.computerAway"),
@@ -27,29 +29,46 @@ const words = (t: TFunction): Readonly<Record<Told, string>> => ({
 });
 
 /** Where another try can help, which the person asks for here. */
-const TRIES: readonly NoticesShown[] = ["serverAway", "unreached", "failed"];
+const TRIES: readonly NoticesShown[] = ["leaving", "serverAway", "unreached", "failed"];
+/** What goes on now. */
+const BUSY: readonly NoticesShown[] = ["working", "deleting"];
 /** What holds without a fault, so its words stay quiet. */
-const QUIET: readonly NoticesShown[] = ["working", "leaving", "computerAway"];
+const QUIET: readonly NoticesShown[] = ["leaving", "computerAway"];
 
-/** How far turning them on got, with the way on. */
+function Line({ shown }: { readonly shown: Told }) {
+  const said = words(useTranslation().t)[shown];
+  if (BUSY.includes(shown)) return <Signed sign="busy">{said}</Signed>;
+  if (!QUIET.includes(shown)) return <Signed sign="attention">{said}</Signed>;
+  return (
+    <Said size="meta" tone="inkMuted">
+      {said}
+    </Said>
+  );
+}
+
+/** How far turning them on or off got, with the way on. */
 function Standing({ of }: { readonly of: Notices }) {
   const { t } = useTranslation();
   const shown = useSyncExternalStore(of.listen, of.shown);
-  const slow = useHeld(shown === "working", QUIET_MS);
+  const busy = BUSY.includes(shown);
+  const slow = useHeld(busy, QUIET_MS);
   if (shown === "starting" || shown === "off" || shown === "on") return null;
-  if (shown === "working" && !slow) return null;
-  const look = QUIET.includes(shown)
-    ? ({ size: "meta", tone: "inkMuted" } as const)
-    : ({ tone: "attention" } as const);
+  if (busy && !slow) return null;
   return (
     <Outside>
-      <Said {...look}>{words(t)[shown]}</Said>
+      <Line shown={shown} />
       {shown === "refused" ? (
         <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
       ) : null}
       {TRIES.includes(shown) ? <Button label={t("action.again")} onPress={of.again} /> : null}
     </Outside>
   );
+}
+
+/** Without a computer there is nothing to choose, and the server may still have the last phone ID. */
+export function NoticesLeft({ of }: { readonly of: Notices }) {
+  const shown = useSyncExternalStore(of.listen, of.shown);
+  return shown === "leaving" || shown === "deleting" ? <Standing of={of} /> : null;
 }
 
 interface NoticesCardProps {
@@ -69,12 +88,11 @@ export function NoticesCard({ of, on }: NoticesCardProps) {
     );
   return (
     <View style={{ gap: SPACE.s }}>
-      <Card note={t("notices.help")}>
+      <Card note={t("notices.help")} stands={<Standing of={of} />}>
         <View style={{ paddingHorizontal: SPACE.l, paddingVertical: SPACE.xs }}>
           <Toggle label={t("notices.title")} on={on} onTurn={turn} />
         </View>
       </Card>
-      <Standing of={of} />
       {kept ? null : (
         <Outside>
           <Said tone="danger">{t("settings.notSaved")}</Said>

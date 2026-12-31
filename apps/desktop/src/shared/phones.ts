@@ -4,6 +4,9 @@ import { Schema } from "effect";
 
 export const PhoneIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
+const PhoneNoticesSchema = Schema.Literals(["on", "failing", "outdated"]);
+export type PhoneNoticesGo = typeof PhoneNoticesSchema.Type;
+
 const PhoneSchema = Schema.Struct({
   id: Schema.String,
   /** What the phone calls itself. It came from outside, in any language. */
@@ -11,8 +14,9 @@ const PhoneSchema = Schema.Struct({
   lastSeenAt: Schema.String,
   /** It is connected now. */
   here: Schema.Boolean,
-  /** It gets notifications while its app is closed, or the last one did not get through. */
-  notices: Schema.NullOr(Schema.Literals(["on", "failing"])),
+  /** It gets notifications while its app is closed. The last one did not get through, or this
+   * computer's ApplyCalm is too old for the server. */
+  notices: Schema.NullOr(PhoneNoticesSchema),
 });
 export type Phone = typeof PhoneSchema.Type;
 

@@ -19,6 +19,8 @@ const FRAME_MAX = 65_535;
 /** The most that may wait for a slow phone: twice the longest message a phone takes. */
 const WAITING_MAX = 8 * 1024 * 1024;
 const KEEP_ALIVE_MS = 30_000;
+/** How many times in a row a phone may give no sign of life. */
+export const MOST_SILENT = 3;
 
 export interface Caller {
   readonly wire: Wire;
@@ -64,6 +66,8 @@ export class PhoneListener {
   readonly #sockets = new Map<Socket, string>();
   readonly #strangers = new Map<Socket, NodeJS.Timeout>();
   readonly #visits = new Map<Socket, Visit>();
+  /** What asks each phone for a sign of life. */
+  readonly #asks = new Set<() => void>();
   readonly #upgrades = new WebSocketServer({
     noServer: true,
     clientTracking: false,
@@ -92,6 +96,14 @@ export class PhoneListener {
       if ((await this.#open(address, port)) === "taken") taken.push(address);
     }
     return { hosts: this.#hosts(), taken };
+  }
+
+  /**
+   * Asks every phone for a sign of life, and cuts off one that gave none. The socket of a phone that
+   * lost its network can stay open for many minutes, and it would count as connected all that time.
+   */
+  asksPhones(): void {
+    for (const ask of this.#asks) ask();
   }
 
   /** Stops listening and cuts every connection. */
@@ -209,9 +221,24 @@ export class PhoneListener {
         })
         .finally(dealtWith);
     });
+    let silent = 0;
+    const ask = () => {
+      // Nothing is read of a phone whose last message is still dealt with, its answers neither.
+      if (waiting > 0) return;
+      if (silent === MOST_SILENT) phone.terminate();
+      else phone.ping();
+      silent += 1;
+    };
+    this.#asks.add(ask);
+    phone.on("pong", () => {
+      silent = 0;
+    });
     // Such as a message over the limit. The socket closes after it, and `gone` hears that.
     phone.on("error", () => phone.terminate());
-    phone.on("close", visit.gone);
+    phone.on("close", () => {
+      this.#asks.delete(ask);
+      visit.gone();
+    });
   }
 }
 

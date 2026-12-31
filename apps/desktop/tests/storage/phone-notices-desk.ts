@@ -7,7 +7,7 @@ import { addApplication } from "@applycalm/core/applications";
 import { pairPhone } from "@applycalm/core/paired-devices";
 import type { NoticesWay } from "@applycalm/core/phone-link/notices";
 import { askSite, proposeRoute, startRun } from "@applycalm/core/runs";
-import { askServer } from "@applycalm/server-contract/client";
+import { askServer, type ServerAt } from "@applycalm/server-contract/client";
 import { Effect, Redacted } from "effect";
 import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
 import { phoneAsker } from "../../src/main/asker.ts";
@@ -41,8 +41,19 @@ export async function deskOn(
     waiting: [] as Wait[],
     failures: [] as unknown[],
     pageTold: 0,
+    /** What the server's answers wait for, from the moment they are asked for. */
+    slow: Promise.resolve(),
   };
-  const at = { address: "https://server.example", version: "0.0.1", fetch: server.fetch };
+  const at: ServerAt = {
+    address: "https://server.example",
+    version: "0.0.1",
+    fetch: async (input, init) => {
+      const { slow } = state;
+      const answer = await server.fetch(input, init);
+      await slow;
+      return answer;
+    },
+  };
   const notices: PhoneNotices = new PhoneNotices({
     data,
     workspace,

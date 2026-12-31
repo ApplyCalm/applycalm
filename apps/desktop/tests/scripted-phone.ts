@@ -22,6 +22,8 @@ export interface ScriptedPhone {
   /** Sends the code it read, and what it calls itself. */
   readonly ask: (name: string, code?: Invite["code"]) => Promise<void>;
   readonly leave: () => void;
+  /** Hears nothing and answers nothing from now on, while its connection stands. */
+  readonly losesNetwork: () => void;
 }
 
 /** What `wait` gives, or a failure when it takes too long, so a broken test ends. */
@@ -108,5 +110,6 @@ export function scriptedPhone(
     send: (message) => end.send(message),
     ask: (name, code = invite.code) => end.send({ type: "pair", code, name }),
     leave: () => socket.terminate(),
+    losesNetwork: () => socket.pause(),
   };
 }

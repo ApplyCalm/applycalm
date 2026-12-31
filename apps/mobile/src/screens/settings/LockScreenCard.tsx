@@ -5,6 +5,7 @@ import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Outside } from "../../parts/Outside.tsx";
 import { Said } from "../../parts/Said.tsx";
+import { Signed } from "../../parts/Signed.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
 import type { LockScreen } from "../../lock-screen/lock-screen.ts";
 import { settings } from "../../phone.ts";
@@ -28,17 +29,24 @@ export function LockScreenCard({ of, on }: LockScreenCardProps) {
     );
   return (
     <View style={{ gap: SPACE.s }}>
-      <Card note={t("lockScreen.help")}>
+      <Card
+        note={t("lockScreen.help")}
+        stands={
+          on && refused ? (
+            <Outside>
+              <Signed sign="attention">{t("lockScreen.refused")}</Signed>
+              <Button
+                label={t("action.phoneSettings")}
+                onPress={() => void Linking.openSettings()}
+              />
+            </Outside>
+          ) : null
+        }
+      >
         <View style={{ paddingHorizontal: SPACE.l, paddingVertical: SPACE.xs }}>
           <Toggle label={t("lockScreen.title")} on={on} onTurn={turn} />
         </View>
       </Card>
-      {on && refused ? (
-        <Outside>
-          <Said tone="attention">{t("lockScreen.refused")}</Said>
-          <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
-        </Outside>
-      ) : null}
       {kept ? null : (
         <Outside>
           <Said tone="danger">{t("settings.notSaved")}</Said>

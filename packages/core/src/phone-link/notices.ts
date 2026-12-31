@@ -18,4 +18,8 @@ export type NoticesWay = typeof NoticesWay.Type;
 export const SetNotices = Schema.NullOr(NoticesWay);
 
 /** Whether the computer reached the phone that way, which it tries with a first notification. */
-export const NoticesSet = Schema.Struct({ reached: Schema.Boolean });
+export const NoticesSet = Schema.Struct({
+  reached: Schema.Boolean,
+  /** The server takes nothing any more from the computer's version of ApplyCalm. */
+  outdated: Schema.optionalKey(Schema.Literal(true)),
+});

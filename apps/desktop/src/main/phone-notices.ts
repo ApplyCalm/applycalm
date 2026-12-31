@@ -9,6 +9,7 @@ import type { Notice } from "@applycalm/server-contract/sent";
 import { Redacted } from "effect";
 import type { i18n, TFunction } from "i18next";
 import { languageOfTag } from "../shared/languages.ts";
+import type { PhoneNoticesGo } from "../shared/phones.ts";
 import { type Asker, checkStill, Refused } from "./asker.ts";
 import { besideKind, type Named, noticeWords } from "./notice-words.ts";
 import { type Again, type Notices, oldNews, twice } from "./notices.ts";
@@ -58,8 +59,10 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
   readonly #options: PhoneNoticesOptions;
   readonly #check: Notices["changed"];
   #ways: PhoneWays = new Map();
-  /** The phones whose last notification did not get through. */
-  readonly #failing = new Set<string>();
+  /** The ways as the file has them, which are others only where it could not be written. */
+  #written: PhoneWays = this.#ways;
+  /** The phones whose last notification did not get through, and why. */
+  readonly #failing = new Map<string, Exclude<PhoneNoticesGo, "on">>();
   readonly #looks = oneAtATime();
   readonly #saves = oneAtATime();
   /** What each application waited on that needs no notification any more. */
@@ -82,11 +85,12 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     const { data, failed } = this.#options;
     try {
       this.#ways = await waysIn(data);
+      this.#written = this.#ways;
+      await this.sweep();
     } catch (error) {
       // Each phone hands its way over again as it calls, and that writes the file anew.
       failed(error);
     }
-    await this.sweep();
     if (this.#ways.size > 0) await this.#countOld();
   }
 
@@ -105,32 +109,33 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     const key = await this.#options.workspace(keyOfPhone(asker.phone));
     const publicKey = Buffer.from(key).toString("base64url");
     if (given === null) {
-      await this.#forget([publicKey]);
+      await this.#saves.inTurn(() => this.#forget([publicKey]));
       return { reached: false };
     }
     if (this.#ways.size === 0) await this.#looks.inTurn(() => this.#countOld());
     const before = this.#ways.get(publicKey);
     const known = before !== undefined && sameWay(before, given);
-    if (!known || before.language !== given.language)
-      await this.#change((ways) => ways.set(publicKey, given));
+    if (!known || before.language !== given.language) await this.#keep(publicKey, given, asker);
     if (known && !this.#failing.has(publicKey)) return { reached: true };
     const t = this.#wordsFor(given);
     const first = { title: t("notice.phoneOn"), body: t("notice.phoneOnHelp"), replaces: "on" };
-    return { reached: (await this.#pass(publicKey, given, first)) === "passed" };
+    const passed = await this.#pass(publicKey, given, first);
+    return { reached: passed === "passed", ...(passed === "outdated" ? { outdated: true } : {}) };
   }
 
   /** Deletes the ways to phones the person does not allow any more. */
-  async sweep(): Promise<void> {
-    const allowed = new Set((await this.#phones()).values());
-    await this.#forget([...this.#ways.keys()].filter((publicKey) => !allowed.has(publicKey)));
+  sweep(): Promise<void> {
+    // In turn, so it also finds the way of a phone that was being written as the person removed it.
+    return this.#saves.inTurn(async () => {
+      const allowed = new Set((await this.#phones()).values());
+      await this.#forget([...this.#ways.keys()].filter((publicKey) => !allowed.has(publicKey)));
+    });
   }
 
-  /** The phones that get notifications this way, and whether the last one got through. */
-  async standing(): Promise<ReadonlyMap<number, "on" | "failing">> {
+  /** The phones that get notifications this way, and how the last one went. */
+  async standing(): Promise<ReadonlyMap<number, PhoneNoticesGo>> {
     const phones = await this.#phones();
-    return new Map(
-      [...phones].map(([id, key]) => [id, this.#failing.has(key) ? "failing" : "on"] as const),
-    );
+    return new Map([...phones].map(([id, key]) => [id, this.#failing.get(key) ?? "on"] as const));
   }
 
   /** Ends once every look and every try so far has ended. */
@@ -149,22 +154,34 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     return phones;
   }
 
-  async #forget(phones: readonly string[]): Promise<void> {
-    if (!phones.some((publicKey) => this.#ways.has(publicKey))) return;
-    await this.#change((ways) => {
-      for (const publicKey of phones) ways.delete(publicKey);
-    });
-    for (const publicKey of phones) this.#failing.delete(publicKey);
-  }
-
-  #change(change: (ways: Map<string, NoticesWay>) => void): Promise<void> {
+  #keep(publicKey: string, way: NoticesWay, asker: Asker): Promise<void> {
     return this.#saves.inTurn(async () => {
-      const ways = new Map(this.#ways);
-      change(ways);
-      await keepWays(this.#options.data, ways);
+      // The person can have removed the phone since it asked.
+      checkStill(asker);
+      const ways = new Map(this.#ways).set(publicKey, way);
+      await this.#write(ways);
       this.#ways = ways;
       this.#options.changed();
     });
+  }
+
+  /** One step of `#saves`. Nothing goes to `phones` from here on, also where the file stays as it is. */
+  async #forget(phones: readonly string[]): Promise<void> {
+    if (phones.some((publicKey) => this.#ways.has(publicKey))) {
+      const ways = new Map(this.#ways);
+      for (const publicKey of phones) {
+        ways.delete(publicKey);
+        this.#failing.delete(publicKey);
+      }
+      this.#ways = ways;
+      this.#options.changed();
+    }
+    if (this.#written !== this.#ways) await this.#write(this.#ways);
+  }
+
+  async #write(ways: PhoneWays): Promise<void> {
+    await keepWays(this.#options.data, ways);
+    this.#written = ways;
   }
 
   async #countOld(): Promise<void> {
@@ -221,7 +238,8 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
 
   #tell(application: number, waits: Attention, named: Named): void {
     this.#about.set(application, waits.key);
-    const still = () => this.#about.get(application) === waits.key && !this.#options.sees();
+    const { phonesOn, sees } = this.#options;
+    const still = () => this.#about.get(application) === waits.key && phonesOn() && !sees();
     for (const [publicKey, way] of this.#ways) {
       const words = noticeWords(
         this.#wordsFor(way),
@@ -259,14 +277,16 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     const now = this.#ways.get(publicKey);
     // The phone handed over another way meanwhile, or wants none.
     if (now === undefined || !sameWay(now, way)) return passed;
-    if (passed === "gone") await this.#forget([publicKey]);
-    else {
-      const failed = passed !== "passed";
-      if (this.#failing.has(publicKey) === failed) return passed;
-      if (failed) this.#failing.add(publicKey);
-      else this.#failing.delete(publicKey);
-      this.#options.changed();
-    }
+    if (passed === "gone") await this.#saves.inTurn(() => this.#forget([publicKey]));
+    else this.#went(publicKey, passed);
     return passed;
+  }
+
+  #went(publicKey: string, passed: Exclude<Passed, "gone">): void {
+    const now = typeof passed === "string" ? passed : "failing";
+    if (now === (this.#failing.get(publicKey) ?? "passed")) return;
+    if (now === "passed") this.#failing.delete(publicKey);
+    else this.#failing.set(publicKey, now);
+    this.#options.changed();
   }
 }

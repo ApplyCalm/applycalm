@@ -42,6 +42,8 @@ const VIEWS: Readonly<Record<string, PhonesView>> = {
   "no-address": { ...ON, tailscale: false, access: { state: "noAddress" }, phones: AWAY },
   "port-taken": { ...ON, access: { state: "portTaken" }, phones: AWAY },
   "port-taken-partly": { ...ON, access: { state: "on", taken: true } },
+  off: { ...ON, access: { state: "off" }, phones: AWAY },
+  "notices-failing": { ...ON, phones: AWAY.map((phone) => ({ ...phone, notices: "failing" })) },
   "off-not-saved": { ...ON, access: { state: "offNotSaved" }, phones: AWAY },
   "not-started": { ...ON, access: { state: "failed" }, phones: AWAY },
   code: { ...ON, pairing: CODE },

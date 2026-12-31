@@ -1,13 +1,13 @@
 // What the computer sends to a phone whose app is closed. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { removePhone } from "@applycalm/core/paired-devices";
-import { NotPassedOn, TokenGone, TooMany } from "@applycalm/server-contract/refusals";
+import { AppTooOld, NotPassedOn, TokenGone, TooMany } from "@applycalm/server-contract/refusals";
 import { Redacted } from "effect";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
-import { Refused, THE_PAGE } from "../../src/main/asker.ts";
+import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { callsListed } from "../../src/main/phone-calls.ts";
 import { PHONE_NOTICE_FILE } from "../../src/main/phone-notice-file.ts";
 import { asksSite, type Desk, deskOn, HOST, phoneOf } from "./phone-notices-desk.ts";
@@ -221,13 +221,78 @@ void test("a phone that the server knows no more is forgotten here too", async (
 void test("a refusal for a way the phone replaced meanwhile leaves the new one", async () => {
   const desk = await deskOn();
   const { asker } = await withPhone(desk);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  desk.state.slow = promise;
   desk.server.refuses.push(new TokenGone());
-  const sent = desk.notices.changed(await asksSite(desk, "Orchard Lane", "Gardener"));
+  await desk.notices.changed(await asksSite(desk, "Orchard Lane", "Gardener"));
+  desk.state.slow = Promise.resolve();
   const again = await phoneOf(desk, "Another registration");
   await desk.notices.set(again.way, asker);
-  await sent;
+  assert.equal(desk.server.refuses.length, 0);
+  resolve();
   await desk.notices.idle();
-  assert.equal((await desk.notices.standing()).size, 1);
+  desk.server.notices.length = 0;
+  await desk.changed(await asksSite(desk, "Harbor Grid", "Designer"));
+  assert.deepEqual(
+    desk.server.notices.map(({ phone }) => phone),
+    [again.way.phone],
+  );
+});
+
+void test("a phone the person removes while it hands over its way leaves none here", async () => {
+  const desk = await deskOn();
+  const early = await phoneOf(desk, "Rana’s phone");
+  let asked = 0;
+  // Allowed as it asks, and not any more once its way would be kept.
+  const removedBefore = phoneAsker(() => (asked += 1) === 1, early.id);
+  await assert.rejects(desk.notices.set(early.way, removedBefore), Refused);
+  assert.deepEqual(desk.server.notices, []);
+  const late = await phoneOf(desk, "Rana’s tablet");
+  let removes: Promise<void> | undefined;
+  const removedAsKept = phoneAsker(() => {
+    if (asked === 3)
+      removes = desk.workspace(removePhone(late.id)).then(() => desk.notices.sweep());
+    asked += 1;
+    return true;
+  }, late.id);
+  await desk.notices.set(late.way, removedAsKept);
+  assert.ok(removes !== undefined);
+  await removes;
+  assert.equal(existsSync(join(desk.data, PHONE_NOTICE_FILE)), false);
+});
+
+void test("a removed phone gets nothing, also where its key cannot be deleted from the file", async () => {
+  const desk = await deskOn();
+  const [removed, stays] = [await withPhone(desk), await withPhone(desk)];
+  // The file is written beside its place first, where this folder is in the way.
+  const inTheWay = join(desk.data, `${PHONE_NOTICE_FILE}.next`);
+  mkdirSync(inTheWay);
+  await desk.workspace(removePhone(removed.id));
+  await assert.rejects(desk.notices.sweep());
+  await desk.changed(await asksSite(desk, "Orchard Lane", "Gardener"));
+  const phones = () => desk.server.notices.splice(0).map(({ phone }) => phone);
+  assert.deepEqual(phones(), [stays.way.phone]);
+  const old = await asksSite(desk, "Northwind Books", "Editor");
+  const next = await deskOn(desk.server, desk.data);
+  assert.equal(next.state.failures.length, 1);
+  await next.changed(old);
+  await next.changed(await asksSite(next, "Harbor Grid", "Designer"));
+  assert.deepEqual(phones(), [stays.way.phone]);
+  rmdirSync(inTheWay);
+  await next.notices.sweep();
+  const kept = readFileSync(join(desk.data, PHONE_NOTICE_FILE), "utf8");
+  assert.ok(!kept.includes(Redacted.value(removed.way.key)));
+  assert.ok(kept.includes(Redacted.value(stays.way.key)));
+});
+
+void test("a computer too old for the server says so, and does not try again", async () => {
+  const desk = await deskOn();
+  const { way, asker, id } = await phoneOf(desk, "Rana’s phone");
+  desk.server.tooOld = new AppTooOld();
+  assert.deepEqual(await desk.notices.set(way, asker), { reached: false, outdated: true });
+  assert.deepEqual([...(await desk.notices.standing())], [[id, "outdated"]]);
+  await desk.changed(await asksSite(desk, "Orchard Lane", "Gardener"));
+  assert.deepEqual(desk.state.waiting, []);
 });
 
 void test("nothing is sent while Phone access is off", async () => {
@@ -236,6 +301,15 @@ void test("nothing is sent while Phone access is off", async () => {
   desk.state.phonesOn = false;
   await desk.changed(await asksSite(desk, "Orchard Lane", "Gardener"));
   assert.deepEqual(passedOn(desk), []);
+  // Nor is one sent again that did not get through while it was on.
+  desk.state.phonesOn = true;
+  desk.server.down = true;
+  await desk.changed(await asksSite(desk, "Harbor Grid", "Designer"));
+  desk.state.phonesOn = false;
+  desk.server.down = false;
+  await desk.pass();
+  assert.deepEqual(passedOn(desk), []);
+  assert.deepEqual(desk.state.waiting, []);
 });
 
 void test("names longer than the server takes are cut, and an unnamed application is a new one", async () => {

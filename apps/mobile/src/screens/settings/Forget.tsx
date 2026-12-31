@@ -8,8 +8,13 @@ import { link } from "../../phone.ts";
 import { useColours } from "../../theme/look.tsx";
 import { SPACE, TOUCH } from "../../theme/tokens.ts";
 
+interface ForgetProps {
+  /** Whether the phone gets notifications while the app is closed, which end with it. */
+  readonly notified: boolean;
+}
+
 /** The way to forget the computer, which asks first. */
-export function Forget() {
+export function Forget({ notified }: ForgetProps) {
   const { t } = useTranslation();
   const colours = useColours();
   const [asking, setAsking] = useState(false);
@@ -37,7 +42,11 @@ export function Forget() {
         <Question
           danger
           title={t("settings.forgetAsk")}
-          help={t("settings.forgetHelp")}
+          help={
+            notified
+              ? `${t("settings.forgetHelp")} ${t("notices.forget")}`
+              : t("settings.forgetHelp")
+          }
           yes={t("settings.forgetNow")}
           failed={failed ? t("settings.forgetFailed") : undefined}
           onYes={() => void link.forget().catch(() => setFailed(true))}

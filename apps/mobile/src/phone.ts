@@ -66,6 +66,7 @@ export const notices =
         newKey: newServerKey,
         now: Date.now,
         sandbox: !RELEASED,
+        takesBack: () => settings.choose({ notices: false }),
       });
 export const newNeeds = new NewNeeds(link, clock);
 /** A card that came up over a screen, which itself goes on taking presses. */
