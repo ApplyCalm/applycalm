@@ -10,7 +10,7 @@ import { type MeetingPlace, meetingPlace } from "../../../desktop/tests/meeting-
 import { KeptComputer } from "../../src/link/kept.ts";
 import { ComputerCall } from "../../src/link/call.ts";
 import { type Meets, socketAt } from "../../src/link/ways.ts";
-import { connection, type Here, here, LIMIT, nextCall, paired } from "./phone-here.ts";
+import { connection, type Here, here, LIMIT, NAME, nextCall, paired } from "./phone-here.ts";
 import { TestClock } from "./test-clock.ts";
 import { type Guest, until } from "./test-computer.ts";
 import { testCrypto } from "./test-crypto.ts";
@@ -191,24 +191,116 @@ void test(
   }),
 );
 
-/** Why a call from elsewhere ends when the server closes it with `code`. */
-async function closedWith(code: number): Promise<string> {
+void test(
+  "a phone put away while its safe takes the computer and its key shows it on return",
+  LIMIT,
+  withServer(async (at, place) => {
+    const { link, computer, box } = at;
+    const slow = Promise.withResolvers<void>();
+    box.slow = slow.promise;
+    link.pair(computer.invite(), NAME);
+    const guest = await computer.guest();
+    await until(() => guest.heard.length > 0);
+    const key = newKey();
+    computer.waitsAt(place.address, key.computer);
+    await guest.end.allow({ ...computer.place, meet: key.phone });
+    await guest.end.send({ type: "beat", number: 7 });
+    await until(() => guest.heard.some(({ type }) => type === "beat"));
+    link.back();
+    slow.resolve();
+    await until(() => link.view().state === "paired");
+    link.front();
+    const again = await computer.guest(2);
+    await again.end.allow({ ...computer.place, meet: key.phone });
+    await saysKept(again, key.phone);
+  }),
+);
+
+void test(
+  "an Off counts at once where the safe refuses to forget the key, and the next word of it is kept",
+  LIMIT,
+  withServer(async (at, place) => {
+    const { link, computer, clock, box } = at;
+    const home = await paired(at);
+    const key = newKey();
+    computer.waitsAt(place.address, key.computer);
+    await place.computer();
+    await home.end.allow({ ...computer.place, meet: key.phone });
+    await saysKept(home, key.phone);
+    box.fault = new Error("The safe is locked.");
+    await home.end.allow({ ...computer.place, meet: null });
+    await until(() => box.fault === undefined);
+    computer.leaveHome();
+    await nextCall(clock);
+    await connection(link, "away");
+    assert.equal(place.waiting(), 1, "No phone came to the server");
+    await computer.open();
+    link.front();
+    await (await computer.guest(2)).end.allow({ ...computer.place, meet: null });
+    await keeps(at, undefined);
+  }),
+);
+
+void test("a build that knows no server keeps no key for it and says so of none", LIMIT, () =>
+  here(async (at) => {
+    const home = await paired(at);
+    await home.end.allow({ ...at.computer.place, meet: newKey().phone, name: "Study" });
+    await home.end.send({ type: "beat", number: 7 });
+    await until(() => home.heard.some(({ type }) => type === "beat"));
+    await until(() => at.link.view().state === "paired" && at.box.text?.includes("Study"));
+    assert.deepEqual([saidKept(home), await keysIn(at)], [[], undefined]);
+  }),
+);
+
+void test(
+  "an app too old for the server says so, goes on without it and finds the computer at home",
+  LIMIT,
+  withServer(async (at, place) => {
+    const { link, computer, clock } = at;
+    const home = await paired(at);
+    const key = newKey();
+    await home.end.allow({ ...computer.place, meet: key.phone });
+    await saysKept(home, key.phone);
+    const tooOld = () => {
+      const view = link.view();
+      return view.state === "paired" && view.tooOldForServer === true;
+    };
+    place.refuse(MEET_CLOSED.tooOld);
+    computer.leaveHome();
+    await nextCall(clock);
+    await connection(link, "away");
+    assert.equal(tooOld(), true);
+    await computer.open();
+    await nextCall(clock);
+    await (await computer.guest(2)).end.allow({ ...computer.place, meet: key.phone });
+    await connection(link, "open");
+  }),
+);
+
+/** How a call from elsewhere ends when the server closes it with `code`. */
+async function closedWith(code: number): Promise<readonly string[]> {
   const place = await meetingPlace();
   place.refuse(code);
   const { promise, resolve } = Promise.withResolvers<string>();
+  const said: string[] = [];
   const [own, { publicKey }] = [testCrypto.newKeyPair(), testCrypto.newKeyPair()];
   const call = new ComputerCall(
     { crypto: testCrypto, clock: new TestClock(), meets: meetsAt(place.address) },
     { own, computer: { ...NOWHERE, key: publicKey, meet: [newKey().phone] } },
-    { opened: () => undefined, heard: () => undefined, over: resolve },
+    {
+      opened: () => undefined,
+      heard: () => undefined,
+      tooOldForServer: () => said.push("too old"),
+      over: resolve,
+    },
   );
   call.start();
-  const why = await promise;
+  said.push(await promise);
   await place.close();
-  return why;
+  return said;
 }
 
 void test("what the server says as it closes is told apart", LIMIT, async () => {
-  assert.equal(await closedWith(MEET_CLOSED.tooOld), "updatePhone");
-  assert.equal(await closedWith(MEET_CLOSED.nobody), "unreachable");
+  assert.deepEqual(await closedWith(MEET_CLOSED.tooOld), ["too old", "unreachable"]);
+  assert.deepEqual(await closedWith(MEET_CLOSED.nobody), ["unreachable"]);
 });

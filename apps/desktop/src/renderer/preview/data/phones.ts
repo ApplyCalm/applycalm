@@ -42,6 +42,7 @@ const SERVED: PhonesView = {
   away: { choice: "on" },
   phones: ON.phones.map((phone) => ({ ...phone, away: phone.here })),
 };
+const AWAY_SERVED = SERVED.phones.map((phone) => ({ ...phone, here: false }));
 const troubled = (trouble: AwayTrouble): PhonesView => ({
   ...SERVED,
   away: { choice: "on", trouble },
@@ -71,7 +72,9 @@ const VIEWS: Readonly<Record<string, PhonesView>> = {
   "away-no-server": troubled("noServer"),
   "away-outdated": troubled("outdated"),
   "away-replaced": troubled("replaced"),
-  "away-unread": troubled("unread"),
+  "away-unread": { ...troubled("unread"), phones: ON.phones },
+  "away-no-address": { ...SERVED, access: { state: "noAddress" }, phones: AWAY_SERVED },
+  "away-port-taken": { ...SERVED, access: { state: "portTaken" }, phones: AWAY_SERVED },
   "not-started": { ...ON, access: { state: "failed" }, phones: AWAY },
   code: { ...ON, pairing: CODE },
   ended: { ...ON, pairing: CODE },

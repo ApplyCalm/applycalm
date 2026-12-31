@@ -15,8 +15,8 @@ import { awayWords } from "./away-words.ts";
 export function useAwayWords() {
   const { t } = useTranslation();
   const view = useLink();
-  const canMeet = view.state === "paired" && view.canMeet === true;
-  return awayWords(t, { server: SERVER_KNOWN, canMeet });
+  const { canMeet = false, tooOldForServer: tooOld = false } = view.state === "paired" ? view : {};
+  return awayWords(t, { server: SERVER_KNOWN, canMeet, tooOld });
 }
 
 /** Over what is from before the connection was lost: `text` once the phone gave up for now. */

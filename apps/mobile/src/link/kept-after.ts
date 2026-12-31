@@ -57,6 +57,14 @@ export function keptWaiting(before: Kept, key: MeetKey): Kept {
   return at === -1 ? before : { ...before, meet: before.meet?.slice(0, at + 1) ?? [] };
 }
 
+/** The same where the safe refused `after`. A key that it does not hold is gone once the app closes,
+ * so the phone does not count on it. What the computer took back is gone either way. */
+export function keptRefused(before: Kept, after: Kept): Kept {
+  const { meet: keys = [], ...rest } = after;
+  const meet = keys.filter((key) => before.meet?.some(same(key)));
+  return { ...rest, ...(meet.length === 0 ? {} : { meet }) };
+}
+
 const written = ({ hosts, port, home, name, meet = [] }: Kept) =>
   JSON.stringify([hosts, port, home, name, meet.map(Redacted.value)]);
 export const sameKept = (one: Kept, other: Kept): boolean => written(one) === written(other);

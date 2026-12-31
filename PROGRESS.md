@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-31 Three reviews of the phone’s way through our server found gaps, and they are closed. The phone tries every address again after the server, an Off counts also where its safe refuses to forget the key, and an app too old for the server still connects at home and says to update it. Settings no longer says that no phone can connect while the server way works.
 - 2026-12-31 A phone on another network can connect through ApplyCalm’s own optional server, without Tailscale. The switch Away from home in Settings, Phones turns it on, and a build without the server’s address has no such switch. The phone tries the computer’s own addresses first. It finds the computer at home again when the server fails or the switch is off, also after the computer was on another network.
 - 2026-12-31 A check refuses a clock that a test file holds for all its tests, as one process runs many files and the clock then stands still for all of them. That broke GitHub’s runs twice.
 - 2026-12-31 The archived packaging test now checks the full reply against the running Electron version. It used to accept an incomplete reply (audit R099-26).
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The archived Electron test checks focus through the long-text refusal, then closes the app and browser even when a check fails. Startup waits for the complete address from Chromium.
 - 2026-12-31 Notifications for a phone whose app is closed hold after a removed phone, a lost answer, a server that lost the phone and Phone access that is off. A phone that lost its network counts as gone after 40 seconds. Forgetting the computer turns them off.
 - 2026-12-31 The archived ACP tests now distinguish a missing answer from a wrong one. They also catch an early stop on the first two turns and check every missing step.
-- 2026-12-31 The archived ACP log keeps split characters. The run now checks the first ping, the answer to the held question and how the turn after cancellation ended (audit R099-05 to R099-08).

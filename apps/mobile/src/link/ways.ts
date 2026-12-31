@@ -64,16 +64,23 @@ export interface Way {
 export const urlOf = (host: string, port: number): string =>
   `ws://${host.includes(":") ? `[${host}]` : host}:${port}`;
 
+/** An address and how long it has to answer. */
+type Try = readonly [host: string, ms: number];
+
+const timeOf = (host: string) => (isTailscaleAddress(host) ? TAILSCALE_MS : NEAR_MS);
+
 /** The addresses to try before the server, each with its time. */
-function near(hosts: readonly string[], wasThere: boolean): readonly (readonly [string, number])[] {
+function near(hosts: readonly string[], { home, wasThere = false }: Computer): readonly Try[] {
   if (wasThere) {
-    // The person can be back home. Every address is tried again once the server fails.
-    const home = hosts.find((host) => !isTailscaleAddress(host)) ?? hosts[0];
-    return home === undefined ? [] : [[home, NEAR_MS]];
+    // The person can be back home, or have turned Tailscale on again.
+    const own = hosts.filter((host) => !isTailscaleAddress(host));
+    const first = own.find((host) => host === home) ?? own[0];
+    const both = [first, hosts.find(isTailscaleAddress)];
+    return both.flatMap((host) => (host === undefined ? [] : [[host, NEAR_MS] as const]));
   }
   let left = ALL_NEAR_MS;
   return hosts.flatMap((host) => {
-    const ms = Math.min(left, isTailscaleAddress(host) ? TAILSCALE_MS : NEAR_MS);
+    const ms = Math.min(left, timeOf(host));
     left -= ms;
     return ms === 0 ? [] : [[host, ms] as const];
   });
@@ -82,9 +89,9 @@ function near(hosts: readonly string[], wasThere: boolean): readonly (readonly [
 /** The ways to `computer` in the order to try them. `meets` is there in a build that knows the
  * server, and the phone calls no address outside private networks but the server's. */
 export function waysTo(computer: Computer, meets: Meets | undefined): readonly Way[] {
-  const { port, meet = [], home, wasThere = false } = computer;
+  const { port, meet = [], home } = computer;
   const hosts = computer.hosts.filter(isPrivateAddress);
-  const toAddress = ([host, answerMs]: readonly [string, number]): Way => ({
+  const toAddress = ([host, answerMs]: Try): Way => ({
     host,
     open: () => new WebSocket(urlOf(host, port)),
     answerMs,
@@ -99,9 +106,13 @@ export function waysTo(computer: Computer, meets: Meets | undefined): readonly W
           answerMs: SERVER_MS,
           quietMs: SERVER_QUIET_MS,
         }));
-  const addresses =
-    there.length === 0 ? hosts.map((host) => [host, ANSWER_MS] as const) : near(hosts, wasThere);
+  const whole = (host: string) => toAddress([host, ANSWER_MS]);
   // The computer can be back where it was, and nothing said so if the server fails or is off now.
-  const isLast = home !== undefined && !hosts.includes(home) && isPrivateAddress(home);
-  return [...addresses.map(toAddress), ...there, ...(isLast ? [toAddress([home, ANSWER_MS])] : [])];
+  const isGone = home !== undefined && !hosts.includes(home) && isPrivateAddress(home);
+  const back = isGone ? [home] : [];
+  if (there.length === 0) return [...hosts, ...back].map(whole);
+  const first = near(hosts, computer);
+  const had = new Map(first);
+  const short = hosts.filter((host) => (had.get(host) ?? 0) < timeOf(host));
+  return [...first.map(toAddress), ...there, ...[...back, ...short].map(whole)];
 }

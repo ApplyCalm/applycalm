@@ -36,6 +36,8 @@ export class KeptComputer {
   readonly #box: SafeBox;
   /** The use of the safe that came last. The next one waits for it, so the last one counts. */
   #last: Promise<unknown> = Promise.resolve();
+  /** What the safe was handed last, and whether it took it. */
+  #held: { readonly text: string; readonly taken: Promise<boolean> } | undefined;
 
   constructor(box: SafeBox) {
     this.#box = box;
@@ -47,16 +49,30 @@ export class KeptComputer {
     if (text === null) return undefined;
     const kept = decode(text);
     if (Option.isNone(kept)) throw new Error("What the phone kept of its computer is damaged.");
+    this.#held = { text, taken: Promise.resolve(true) };
     return kept.value;
   }
 
-  async write(kept: Kept): Promise<void> {
+  /** Whether the safe holds `kept` now. It is written where the safe does not hold it yet, or
+   * refused it before. */
+  async write(kept: Kept): Promise<boolean> {
     const text = encode(kept);
     if (Option.isNone(text)) throw new Error("The computer does not match its schema.");
-    await this.#next(() => this.#box.write(text.value));
+    if (this.#held?.text === text.value) return this.#held.taken;
+    const held = { text: text.value, taken: this.#takes(text.value) };
+    this.#held = held;
+    const taken = await held.taken;
+    if (!taken && this.#held === held) this.#held = undefined;
+    return taken;
+  }
+
+  async #takes(text: string): Promise<boolean> {
+    const [{ status }] = await Promise.allSettled([this.#next(() => this.#box.write(text))]);
+    return status === "fulfilled";
   }
 
   forget(): Promise<void> {
+    this.#held = undefined;
     return this.#next(() => this.#box.remove());
   }
 
