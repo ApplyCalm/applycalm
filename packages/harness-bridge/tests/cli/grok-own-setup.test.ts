@@ -122,7 +122,12 @@ void test("a stop while Grok Build starts waits until its files are written", ()
     "grok",
     async (tool) => {
       const running = Effect.runFork(tool.turn("two"));
-      while (!existsSync(join(tool.cwd, "grok"))) await new Promise((done) => setImmediate(done));
+      const over = Effect.runPromise(Fiber.await(running)).then(() => true);
+      while (!existsSync(join(tool.cwd, "grok"))) {
+        const next = new Promise<false>((done) => setImmediate(() => done(false)));
+        // Without this a start that writes nothing would keep the test going for ever.
+        assert.ok(!(await Promise.race([over, next])), "the turn ended before it wrote its files");
+      }
       await Effect.runPromise(Fiber.interrupt(running));
       // The app removes the folder after the stop, and a later write would bring it back.
       assert.equal(await tool.kept("run/work/.grok/config.toml"), RULES);

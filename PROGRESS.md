@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Grok Build with the person's own setup, on `feat/own-setup-grok`. Codex, Claude Code, OpenCode, Antigravity and Kiro have their switch on `main` already. Both review rounds are answered, and its pull request comes next.
+1. Grok Build with the person's own setup, on `feat/own-setup-grok`. Codex, Claude Code, OpenCode, Antigravity and Kiro have their switch on `main` already. Both review rounds are answered, and #741 waits for its checks.
 2. GitHub's checks. Two tests fail now and then on `main` (`use-counts.test.ts` and the speed tests of `elements-under.test.ts`), and their repair is on `fix/steady-checks`. After them comes the owner's request of 2026-12-29: aim for checks that are four times as fast, with a pull request for each win.
 3. The two reports of the audit that touch the app: a child tab missing from its opener's connection (R069-19) and frame notes kept until a tab closes (Next 1294). Then the audit is closed.
 4. Pi with the person's own setup, then applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
@@ -38,6 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The test of a stop while Grok Build starts ends at once when the start writes nothing. On older code it went on until the check's time ran out.
 - 2027-01-01 The next start of the app removes the folder of a turn that a crash or a force stop left. It can hold the turn's conversation.
 - 2027-01-01 Grok Build with the person's own setup refuses a change of a file whose path ends or starts with a space or a quote, as Grok would write another file than its card names. It starts where the person's settings turn on a sandbox, and no longer changes the skills Grok keeps in their folder. The person's hooks run from their own folder and find their scripts. A stop waits until its files are written. The switch's warning now says that the hooks run without asking.
 - 2027-01-01 Grok Build can run with the person's own setup, by a switch under Settings, Advanced. It asks on the cards the other tools use before each command, change of a file and tool of the person's, whatever their own settings allow, and it goes on after a no. It reads files and searches the web without asking, and the warning says so. Its conversation goes with the run, its memory is off, and what the person allowed for good in Grok stays out. Tried with the real Grok 1.0.104 on a made-up setup and a scripted model, with no account and no AI.
@@ -67,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Nine desktop test files now load English and Arabic through the same function. A language change in one file leaves the others alone (audit M001-01).
 - 2026-12-31 The phone tries every address once more with its full time after ApplyCalm's server, and never drops the key its computer waits with, as the council's second round asked (#724). Settings says so when that server is full. A test helper took a limit of the server's connection for the wait before the next call, which failed on GitHub alone, and a wait without an end held up its `red-check`.
 - 2026-12-31 Settings says that an Off of Away from home was not saved also while Phone access is off, and drops the trouble of a phone that was removed. On Android the phone also gets through a network’s proxy to our server.
-- 2026-12-31 Three reviews of the phone’s way through our server found gaps, and they are closed. The phone tries every address again after the server, an Off counts also where its safe refuses to forget the key, and an app too old for the server still connects at home and says to update it. Settings no longer says that no phone can connect while the server way works.
