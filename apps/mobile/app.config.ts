@@ -15,6 +15,8 @@ import { RELEASED, SERVER } from "./src/notices/build.ts";
 import { VERSION } from "./src/version.ts";
 
 const ID = "com.applycalm.mobile";
+/** Whether this build has the address of ApplyCalm's own server, without which Apple is asked nothing. */
+const SERVED = addressOf(SERVER) !== undefined;
 
 // The connection is encrypted inside a plain one (ARCHITECTURE §8), and only to private addresses.
 // link/private-addresses.ts holds the app to them on both systems, as React Native's WebSocket goes
@@ -107,11 +109,18 @@ const config: ExpoConfig = {
       "expo-notifications",
       {
         mode: RELEASED ? "production" : "development",
-        enableRemoteNotifications: addressOf(SERVER) !== undefined,
+        enableRemoteNotifications: SERVED,
       },
     ],
     // The lock screen's status is drawn by a part of the iPhone app with a name of its own.
-    ["expo-widgets", { bundleIdentifier: `${ID}.widgets`, groupIdentifier: `group.${ID}` }],
+    [
+      "expo-widgets",
+      {
+        bundleIdentifier: `${ID}.widgets`,
+        groupIdentifier: `group.${ID}`,
+        enablePushNotifications: SERVED,
+      },
+    ],
   ],
 };
 

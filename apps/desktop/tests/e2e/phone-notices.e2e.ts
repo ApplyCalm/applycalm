@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
+import { handedAs, standsAs } from "../lock-screen-handed.ts";
 import { PHONE_NOTICE_FILE } from "../../src/main/phone-notice-file.ts";
 import {
   fakeHarnessFile,
@@ -35,6 +37,14 @@ after(async () => {
 });
 const FORM = forms.pageUrl("greenhouse");
 const NAME = "Rana’s phone";
+const Shown = Schema.Struct({
+  heading: Schema.String,
+  rows: Schema.Array(
+    Schema.Struct({ name: Schema.String, says: Schema.optionalKey(Schema.String) }),
+  ),
+  space: Schema.Struct({ s: Schema.Number }),
+});
+const readShown = Schema.decodeUnknownSync(Schema.fromJsonString(Shown));
 
 void test(
   "a phone that turned notifications on is told by name what waits once its app is closed",
@@ -96,6 +106,62 @@ void test(
       );
     } finally {
       await app.close();
+    }
+  },
+);
+
+void test(
+  "the lock screen of a phone whose app is closed says what waits, until Phone access is off",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const own = await startServer();
+    const folder = freshFolder("phone-lock-screen");
+    writeFileSync(
+      fakeHarnessFile(folder),
+      `${JSON.stringify({ turns: turnsIn("en", FORM, []) })}\n`,
+    );
+    const start = { ...HERE, APPLYCALM_SERVER: own.address };
+    const app = await startApp(folder, { language: "en", appearance: "light" }, start);
+    const { lockScreens, ended } = own.server;
+    /** The first status that asks the person for this, once the server passed it on. */
+    const asks = (says: string) =>
+      until(says, () =>
+        lockScreens
+          .map(({ shows, status, news }) => ({ status, news, ...readShown(shows) }))
+          .find(({ rows }) => rows[0]?.says === says),
+      );
+    try {
+      const { page } = app;
+      const { phone } = await pairOne(page, say, folder, NAME);
+      await page.goto("applycalm://app/index.html#workspace/new");
+      await importCvs(page);
+      await send(page, say, FORM);
+      const card = await siteCard(page, say, FORM);
+      const way = { ...(await registers(own.address, standsAs("one"))), language: "en" };
+      const handed = { ...way, lockScreen: handedAs("one") };
+      const answer = await personOn(phone).call("setNotices", handed);
+      assert.deepEqual(answer.done && answer.value, { reached: true });
+      // The phone's own app shows it while it is open.
+      assert.deepEqual(lockScreens, []);
+      phone.leave();
+      const about = { status: "one", heading: `Needs you: \u2068${JOB.company}\u2069` };
+      const { rows, ...first } = await asks("Confirm the site");
+      assert.deepEqual(first, { ...about, news: false, space: { s: 8 } });
+      assert.equal(rows[0]?.name, JOB.role);
+      await card.getByRole("button", { name: say("site.confirm") }).click();
+      await fitCard(page, say);
+      const { rows: _next, ...second } = await asks("Choose a CV");
+      assert.deepEqual(second, { ...about, news: true, space: { s: 8 } });
+      await openSettings(page, "phones");
+      await accessChoice(page, say, "off").click();
+      assert.deepEqual(await until("the end", () => ended[0]), {
+        phone: way.phone,
+        status: "one",
+      });
+    } finally {
+      await app.close();
+      await own.close();
     }
   },
 );

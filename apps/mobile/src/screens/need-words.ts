@@ -8,30 +8,10 @@ import MessageCircleQuestionMark from "lucide-react-native/icons/message-circle-
 import Monitor from "lucide-react-native/icons/monitor";
 import ShieldCheck from "lucide-react-native/icons/shield-check";
 import type { Mark } from "../parts/Marked.tsx";
-import type { NeedLine } from "./need-lines.ts";
+import type { NeedLine } from "@applycalm/core/phone-link/need-lines";
+import { needTexts } from "./need-texts.ts";
 
-export function needWords(t: TFunction, line: NeedLine): string {
-  const words: Readonly<Record<NeedLine, string>> = {
-    question: t("needs.question"),
-    site: t("needs.site"),
-    otherSite: t("job.site"),
-    fit: t("needs.fit"),
-    cvChanges: t("needs.cvChanges"),
-    helper: t("needs.helper"),
-    form: t("needs.form"),
-    refill: t("needs.refill"),
-    siteAgain: t("needs.siteAgain"),
-    approval: t("needs.approval"),
-    ready: t("needs.ready"),
-    emailMade: t("needs.emailMade"),
-    packMade: t("needs.packMade"),
-    agent: t("needs.agent"),
-    failed: t("needs.failed"),
-    next: t("needs.next"),
-    onComputer: t("needs.onComputer"),
-  };
-  return words[line];
-}
+export const needWords = (t: TFunction, line: NeedLine): string => needTexts(t)[line];
 
 export function needMark(line: NeedLine): Mark {
   if (line === "ready" || line === "emailMade" || line === "packMade")

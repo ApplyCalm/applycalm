@@ -1,8 +1,12 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import type { AndroidConfig, ExportedConfig, ModProps } from "expo/config-plugins";
-import config from "../app.config.ts";
-import { SERVER } from "../src/notices/build.ts";
+
+// A shell that builds the app names these, and the tests are of a build that was given neither.
+delete process.env["EXPO_PUBLIC_APPLYCALM_SERVER"];
+delete process.env["EXPO_PUBLIC_APPLYCALM_PUSH"];
+const { default: config } = await import("../app.config.ts");
+const { SERVER } = await import("../src/notices/build.ts");
 
 const plain = config.ios?.infoPlist?.["NSAppTransportSecurity"];
 
@@ -40,8 +44,17 @@ const { mods }: ExportedConfig = config;
 
 void test("a build without the address of ApplyCalm's own server asks Apple for no notifications", () => {
   equal(SERVER, "");
-  const [asks] = (config.plugins ?? []).filter((one) => one[0] === "expo-notifications");
-  deepEqual(asks?.[1], { mode: "development", enableRemoteNotifications: false });
+  const given = new Map((config.plugins ?? []).map(([name, options]) => [name, options]));
+  deepEqual(given.get("expo-notifications"), {
+    mode: "development",
+    enableRemoteNotifications: false,
+  });
+  // Nor for the address of the lock screen's status.
+  deepEqual(given.get("expo-widgets"), {
+    bundleIdentifier: "com.applycalm.mobile.widgets",
+    groupIdentifier: "group.com.applycalm.mobile",
+    enablePushNotifications: false,
+  });
   equal(config.ios?.infoPlist?.["UIBackgroundModes"], undefined);
 });
 

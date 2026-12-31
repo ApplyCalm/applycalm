@@ -139,6 +139,8 @@
     "./phone-link/phone-name": "./src/phone-link/phone-name.ts",
     "./phone-link/notices": "./src/phone-link/notices.ts",
     "./phone-link/lock-screen": "./src/phone-link/lock-screen.ts",
+    "./phone-link/lock-screen-texts": "./src/phone-link/lock-screen-texts.ts",
+    "./phone-link/need-lines": "./src/phone-link/need-lines.ts",
     "./phone-link/app-address": "./src/phone-link/app-address.ts",
     "./phone-link/crypto": "./src/phone-link/crypto.ts",
     "./phone-link/codes": "./src/phone-link/codes.ts",

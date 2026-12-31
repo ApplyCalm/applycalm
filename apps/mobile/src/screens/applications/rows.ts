@@ -5,7 +5,8 @@ import type { Listed } from "../../jobs/application-list.ts";
 import { plain } from "../../language-choices.ts";
 import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
 import { type LineRow, lineRows } from "../line-rows.ts";
-import { askedOn, type NeedLine, needLines } from "../need-lines.ts";
+import { type NeedLine, needLines } from "@applycalm/core/phone-link/need-lines";
+import { askedOn } from "../need-lines.ts";
 
 export type Status = Listed["status"];
 

@@ -11,21 +11,17 @@ import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { callsListed } from "../../src/main/phone-calls.ts";
 import { PHONE_NOTICE_FILE } from "../../src/main/phone-notice-file.ts";
-import { asksSite, type Desk, deskOn, HOST, phoneOf } from "./phone-notices-desk.ts";
+import {
+  asksSite,
+  type Desk,
+  deskOn,
+  HOST,
+  passedOn,
+  phoneOf,
+  withPhone,
+} from "./phone-notices-desk.ts";
 
 const SITE = "Confirm the employer's site";
-
-/** The words the server passed on since the last look, without the first notification. */
-const passedOn = ({ server }: Desk) =>
-  server.notices.splice(0).map(({ title, body }) => [title, body]);
-
-/** A phone called Rana’s that gets notifications, past its first one. */
-async function withPhone(desk: Desk) {
-  const phone = await phoneOf(desk, "Rana’s phone");
-  assert.deepEqual(await desk.notices.set(phone.way, phone.asker), { reached: true });
-  desk.server.notices.length = 0;
-  return phone;
-}
 
 const answers = async (desk: Desk, application: number) => {
   await desk.workspace(answerCard(application, { domain: HOST, confirmed: true }));

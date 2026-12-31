@@ -1,7 +1,8 @@
+import { needLines } from "@applycalm/core/phone-link/need-lines";
 import { useTranslation } from "react-i18next";
 import { Marked } from "../parts/Marked.tsx";
 import { ApplicationRow, type RowTime } from "./ApplicationRow.tsx";
-import { type Need, needLines } from "./need-lines.ts";
+import type { Need } from "./need-lines.ts";
 import { needMark, needWords } from "./need-words.ts";
 
 interface NeedRowProps {

@@ -1,6 +1,7 @@
 // The phone's place at ApplyCalm's own server, kept in a part of the phone's safe for that alone.
 import { NoticesWay } from "@applycalm/core/phone-link/notices";
 import { Option, Schema } from "effect";
+import type { Standing } from "../lock-screen/lock-screen.ts";
 import type { SafeBox } from "../link/kept.ts";
 import type { Missed, Server } from "./server.ts";
 
@@ -42,6 +43,15 @@ export interface PlaceParts {
   /** Whether the app's address is of Apple's test service, as in a build for a test. */
   readonly sandbox: boolean;
 }
+
+/** Where Apple reaches the app, and the status on the lock screen while one stands there. */
+export interface Places {
+  readonly address: string;
+  readonly lockScreen: Standing | undefined;
+}
+
+/** The name of the drawing that shows the status (lock-screen/AtWork.tsx). */
+const CARD = "AtWork";
 
 export class ServerPlace {
   readonly #parts: PlaceParts;
@@ -109,11 +119,11 @@ export class ServerPlace {
     return "forgotten";
   }
 
-  /** The registration for `computer`, whose phone is reached at `address`. */
-  async stands(computer: string, address: string): Promise<Registration | Missed> {
+  /** The registration for `computer`, whose phone is reached at `places`. */
+  async stands(computer: string, places: Places): Promise<Registration | Missed> {
     const before = this.#kept?.now;
     if (before !== undefined) {
-      const told = await this.#tells(before, address);
+      const told = await this.#tells(before, places);
       if (told !== "unknown") return told === "told" ? before : told;
     }
     const { server, newKey } = this.#parts;
@@ -123,14 +133,14 @@ export class ServerPlace {
     // The computer that has the way before this one still hears if it is over.
     const { reached: _before, ...rest } = this.#kept ?? NONE;
     await this.#keep({ ...rest, now });
-    const told = await this.#tells(now, address);
+    const told = await this.#tells(now, places);
     if (told === "told") return now;
     return told === "unknown" ? "serverAway" : told;
   }
 
-  async #tells({ id, key, computerKey }: Registration, address: string) {
+  async #tells({ id, key, computerKey }: Registration, { address, lockScreen }: Places) {
     const { server, now, sandbox } = this.#parts;
-    const says = `${id} ${address}`;
+    const says = [id, address, lockScreen?.token].join(" ");
     if (this.#told === says) return "told";
     const told = await (
       await server()
@@ -139,7 +149,9 @@ export class ServerPlace {
       system: "ios",
       sandbox,
       notices: address,
-      lockScreen: null,
+      lockScreen: lockScreen
+        ? { status: lockScreen.handed.status, card: CARD, token: lockScreen.token }
+        : null,
       computers: [computerKey],
     });
     if (told === "told") this.#told = says;

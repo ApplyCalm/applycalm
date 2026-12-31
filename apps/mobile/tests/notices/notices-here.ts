@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { type Computer, FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
 import { Redacted } from "effect";
+import { LockScreen } from "../../src/lock-screen/lock-screen.ts";
 import { Notices, type NoticesShown } from "../../src/notices/notices.ts";
 import { serverAt } from "../../src/notices/server.ts";
 import type { PhoneLink } from "../../src/link/phone-link.ts";
@@ -11,6 +12,8 @@ import { connection, type Here, here, NAME, phoneWith } from "../link/phone-here
 import { TestBox } from "../link/test-box.ts";
 import { type Guest, until } from "../link/test-computer.ts";
 import { answers } from "../finds/look-here.ts";
+import { TestPhone } from "../lock-screen/test-phone.ts";
+import { textsIn } from "../lock-screen/texts-in.ts";
 
 export const TOKEN = "ab".repeat(32);
 const CALLS = [...FIRST_CALLS, "setNotices"];
@@ -40,6 +43,8 @@ export class NoticesHere {
   readonly at: Here;
   readonly server: StandInServer;
   readonly system = new TestSystem();
+  /** The phone's own lock screen. */
+  readonly screen = new TestPhone();
   /** What the phone's safe holds of it. */
   readonly box = new TestBox();
   /** What each call to the server waits for, and how many there were. */
@@ -58,7 +63,10 @@ export class NoticesHere {
   }
 
   #made(): Notices {
-    const { at, link, server, system, box } = this;
+    const { at, link, server, system, box, screen } = this;
+    const lockScreen = new LockScreen({ link, clock: at.clock, phone: screen, now: Date.now });
+    lockScreen.speaks("ar", textsIn("ar"));
+    lockScreen.wanted(true);
     const asked = serverAt({
       address: "https://server.example.com",
       version: "1.0.0",
@@ -73,6 +81,7 @@ export class NoticesHere {
       clock: at.clock,
       box,
       system,
+      lockScreen,
       server: async () => asked,
       newKey: () => Redacted.make(randomBytes(32).toString("base64url")),
       now: Date.now,

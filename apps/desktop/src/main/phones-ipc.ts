@@ -45,7 +45,7 @@ const liveOf = ({ browser, runs, settings }: PhonesOptions) =>
 
 export interface ServedPhones extends Pick<
   PhoneAccess,
-  "allowed" | "tabsChanged" | "looksChanged"
+  "allowed" | "isHere" | "needs" | "tabsChanged" | "looksChanged"
 > {
   /** Tells the phones that `application` changed, or else the settings. */
   readonly jobChanged: (application?: number) => void;
@@ -104,6 +104,8 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     jobChanged: (application) =>
       application === undefined ? access.tabsChanged() : access.jobChanged(application),
     allowed: (phone) => access.allowed(phone),
+    isHere: (phone) => access.isHere(phone),
+    needs: () => access.needs(),
     tabsChanged: () => access.tabsChanged(),
     looksChanged: () => access.looksChanged(),
     quit: () => access.quit(),

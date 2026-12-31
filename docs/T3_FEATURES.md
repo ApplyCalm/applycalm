@@ -189,7 +189,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 | Phone apps that control the desktop                                                | Phone companion                                                                               | **P4**   |
 | QR pairing on a local network or Tailscale                                         | Same. Built                                                                                   | **P4**   |
 | T3 Connect: hosted link between devices, with device approval and revocation       | Direct, not hosted (owner, 2026-12-23). Approval and revocation are built                     | **P4**   |
-| Push notifications and live activity                                               | "Needs you" notices and the iPhone's lock screen. Built while the app runs, not once closed   | **P4**   |
+| Push notifications and live activity                                               | "Needs you" notices and the iPhone's lock screen. Built, but ApplyCalm's server runs nowhere  | **P4**   |
 | Prompt links: a link that opens the app with a prompt filled in and never sends it | An "Open in ApplyCalm" link carrying a job address, opened by a bookmark from Settings. Built | **P5**   |
 | WSL                                                                                | Detect and drive a harness installed inside WSL on Windows                                    | **P3**   |
 | Continue a thread on another machine: it leaves this computer                      | Not copied, README principle 2: an application's personal data stays on the person's computer | **No**   |

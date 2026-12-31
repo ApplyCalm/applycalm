@@ -8,6 +8,7 @@ import { pairPhone } from "@applycalm/core/paired-devices";
 import type { NoticesWay } from "@applycalm/core/phone-link/notices";
 import { askSite, proposeRoute, startRun } from "@applycalm/core/runs";
 import { askServer, type ServerAt } from "@applycalm/server-contract/client";
+import type { PhoneState } from "@applycalm/server-contract/sent";
 import { Effect, Redacted } from "effect";
 import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
 import { phoneAsker } from "../../src/main/asker.ts";
@@ -28,17 +29,28 @@ interface Wait {
 
 export type Desk = Awaited<ReturnType<typeof deskOn>>;
 
-/** What the test plays and what it counts, as the app starts. */
-const atFirst = () => ({
+/** What the test plays and what it counts. */
+interface State {
   /** How many times the computer called the server. */
+  calls: number;
+  phonesOn: boolean;
+  /** The person is at the computer, or has the phone's app open. */
+  sees: boolean;
+  readonly waiting: Wait[];
+  readonly failures: unknown[];
+  pageTold: number;
+  /** What the server's answers wait for, from the moment they are asked for. */
+  slow: Promise<void>;
+}
+
+/** As the app starts. */
+const atFirst = (): State => ({
   calls: 0,
   phonesOn: true,
-  /** The person is at the computer, or has the phone's app open. */
   sees: false,
-  waiting: [] as Wait[],
-  failures: [] as unknown[],
+  waiting: [],
+  failures: [],
   pageTold: 0,
-  /** What the server's answers wait for, from the moment they are asked for. */
   slow: Promise.resolve(),
 });
 
@@ -71,16 +83,17 @@ export async function deskOn(
       return answer;
     },
   };
+  const waits = waitsNow({
+    workspace,
+    busy: () => false,
+    page: () => undefined,
+    later: () => undefined,
+    changed: () => undefined,
+  });
   const notices: PhoneNotices = new PhoneNotices({
     data,
     workspace,
-    waits: waitsNow({
-      workspace,
-      busy: () => false,
-      page: () => undefined,
-      later: () => undefined,
-      changed: () => undefined,
-    }),
+    waits,
     passOn: passerOn(at),
     text: await startMainI18n("en"),
     phonesOn: () => state.phonesOn,
@@ -107,7 +120,7 @@ export async function deskOn(
     await notices.changed(application);
     await notices.idle();
   };
-  return { data, workspace, server, state, notices, at, pass, changed };
+  return { data, workspace, waits, server, state, notices, at, pass, changed };
 }
 
 /** Pairs a phone, which registers with the server and makes a key for this computer. */
@@ -121,25 +134,26 @@ export async function phoneOf({ workspace, server, at }: Desk, name: string, lan
   const own = await Effect.runPromise(
     askServer(at, undefined, ({ registering }) => registering.register()),
   );
-  const payload = {
-    change: 1,
+  let change = 0;
+  const all = {
     system: "ios",
     sandbox: true,
     notices: "ab".repeat(32),
     lockScreen: null,
     computers: [computer],
   } as const;
-  await Effect.runPromise(askServer(at, own.key, ({ phone }) => phone.setPhone({ payload })));
+  /** Tells the server where Apple reaches the phone now. */
+  const says = (now: Pick<Partial<typeof PhoneState.Type>, "notices" | "lockScreen"> = {}) => {
+    change += 1;
+    const payload = { ...all, ...now, change };
+    return Effect.runPromise(askServer(at, own.key, ({ phone }) => phone.setPhone({ payload })));
+  };
+  await says();
   const way: NoticesWay = { phone: own.id, key: computer, language };
   /** Takes back the address for notifications, as a phone does whose person said no. */
-  const saysNo = () =>
-    Effect.runPromise(
-      askServer(at, own.key, ({ phone }) =>
-        phone.setPhone({ payload: { ...payload, change: 2, notices: null } }),
-      ),
-    );
+  const saysNo = () => says({ notices: null });
   assert.ok(server.phones.has(own.id));
-  return { id, way, saysNo, asker: phoneAsker(() => true, id) };
+  return { id, way, says, saysNo, asker: phoneAsker(() => true, id) };
 }
 
 /** An application whose site card waits on the person. */
@@ -162,4 +176,16 @@ export async function asksSite(
   await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: "The posting." }));
   await workspace(askSite(run, HOST));
   return application;
+}
+
+/** The words the server passed on since the last look, without the first notification. */
+export const passedOn = ({ server }: Desk) =>
+  server.notices.splice(0).map(({ title, body }) => [title, body]);
+
+/** A phone called Rana’s that gets notifications, past its first one. */
+export async function withPhone(desk: Desk) {
+  const phone = await phoneOf(desk, "Rana’s phone");
+  assert.deepEqual(await desk.notices.set(phone.way, phone.asker), { reached: true });
+  desk.server.notices.length = 0;
+  return phone;
 }

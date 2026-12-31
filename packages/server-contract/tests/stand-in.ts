@@ -16,7 +16,7 @@ import {
   type TooMany,
 } from "../src/refusals.ts";
 import type { ServerAt } from "../src/client.ts";
-import type { Notice, PhoneState } from "../src/sent.ts";
+import type { LockScreen, Notice, PhoneState } from "../src/sent.ts";
 
 interface Kept {
   readonly key: string;
@@ -24,6 +24,10 @@ interface Kept {
 }
 
 type Sent = typeof Notice.Type & { readonly phone: string };
+interface Status {
+  readonly phone: string;
+  readonly status: string;
+}
 
 const made = () => randomBytes(32).toString("base64url");
 
@@ -31,7 +35,11 @@ export class StandInServer {
   readonly phones = new Map<string, Kept>();
   /** The notices it passed on. */
   readonly notices: Sent[] = [];
-  /** What it says to the next notices instead, one for each. */
+  /** What it passed on to a status on a lock screen, in turn. */
+  readonly lockScreens: (Status & typeof LockScreen.Type)[] = [];
+  /** The statuses it took off a lock screen. */
+  readonly ended: Status[] = [];
+  /** What it says to the next calls of a computer instead, one for each. */
   readonly refuses: (NotPassedOn | TooMany | TokenGone)[] = [];
   /** Nothing answers at its address. */
   down = false;
@@ -127,19 +135,34 @@ export class StandInServer {
   }
 
   #sending() {
-    const { phones, notices, refuses } = this;
+    const { phones, notices, refuses, lockScreens, ended } = this;
+    /** What `phone` said of itself, for a computer that may reach it. */
+    const reached = Effect.fn(function* (phone: string) {
+      const { device, kind } = yield* Caller;
+      if (kind !== "computer" || device !== phone) yield* new NoSuchPhone();
+      const refusal = refuses.shift();
+      if (refusal !== undefined) yield* refusal;
+      return phones.get(device)?.state;
+    });
+    const stands = Effect.fn(function* ({ phone, status }: Status) {
+      const state = yield* reached(phone);
+      if (state?.lockScreen?.status !== status) yield* new TokenGone();
+    });
     return HttpApiBuilder.group(Api, "sending", (handlers) =>
       handlers.handleAll({
         sendNotice: Effect.fn(function* ({ params, payload }) {
-          const { device, kind } = yield* Caller;
-          if (kind !== "computer" || device !== params.phone) yield* new NoSuchPhone();
-          const refusal = refuses.shift();
-          if (refusal !== undefined) yield* refusal;
-          if ((phones.get(device)?.state?.notices ?? null) === null) yield* new TokenGone();
+          const state = yield* reached(params.phone);
+          if ((state?.notices ?? null) === null) yield* new TokenGone();
           notices.push({ ...params, ...payload });
         }),
-        setLockScreen: () => Effect.fail(new TokenGone()),
-        endLockScreen: () => Effect.fail(new TokenGone()),
+        setLockScreen: Effect.fn(function* ({ params, payload }) {
+          yield* stands(params);
+          lockScreens.push({ ...params, ...payload });
+        }),
+        endLockScreen: Effect.fn(function* ({ params }) {
+          yield* stands(params);
+          ended.push(params);
+        }),
       }),
     );
   }

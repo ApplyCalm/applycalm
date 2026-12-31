@@ -21,12 +21,16 @@ export interface Drawn extends Content {
   readonly space: Record<"s" | "l", number>;
 }
 
+/** What ApplyCalm's own server leaves of one as it takes it off, which the system can still draw. */
+type Ended = { readonly [part in keyof Drawn]?: undefined };
+
 /**
  * It runs in a part of the app of its own, which gets this one function and nothing around it. So
  * every value it needs is inside it or in `content`. It cannot turn its lines around by itself.
  */
-function AtWork(content: Drawn, { isStale = false }: LiveActivityEnvironment) {
+function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnvironment) {
   "widget";
+  if (content.rows === undefined) return { banner: <Spacer /> };
   const { heading, count, needs, opens, rows, more, opened, old, fromRight } = content;
   const { colours, space } = content;
   const quiet = foregroundStyle({ type: "hierarchical", style: "secondary" });

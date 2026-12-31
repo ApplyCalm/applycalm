@@ -4,7 +4,7 @@
 import { AT_WORK, listApplications } from "@applycalm/core/applications";
 import type { Attention } from "@applycalm/core/attention";
 import { findPhone, keyOfPhone } from "@applycalm/core/paired-devices";
-import type { NoticesSet, NoticesWay } from "@applycalm/core/phone-link/notices";
+import type { HandedLockScreen, NoticesSet, NoticesWay } from "@applycalm/core/phone-link/notices";
 import { resting } from "@applycalm/core/settle";
 import type { Notice } from "@applycalm/server-contract/sent";
 import { Redacted } from "effect";
@@ -53,8 +53,25 @@ function fitting(text: string, most: number): string {
   return `${cut.isWellFormed() ? cut : cut.slice(0, -1)}…`;
 }
 
+/** A phone by its own public key, and the way to it. */
+interface ToPhone {
+  readonly publicKey: string;
+  readonly way: NoticesWay;
+}
+
+/** A phone the person allows, with the status that stands on its lock screen. */
+export interface WithLockScreen extends ToPhone {
+  readonly id: number;
+  readonly lockScreen: HandedLockScreen;
+}
+
 const sameWay = (one: NoticesWay, other: NoticesWay) =>
   one.phone === other.phone && Redacted.value(one.key) === Redacted.value(other.key);
+
+/** Whether the phone hands over what this computer keeps of it already. */
+const sameWords = (one: NoticesWay, other: NoticesWay) =>
+  one.language === other.language &&
+  JSON.stringify(one.lockScreen) === JSON.stringify(other.lockScreen);
 
 export class PhoneNotices implements Pick<Notices, "changed"> {
   readonly #options: PhoneNoticesOptions;
@@ -123,10 +140,11 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     if (this.#ways.size === 0) await this.#looks.inTurn(() => this.#countOld());
     const before = this.#ways.get(publicKey);
     const known = before !== undefined && sameWay(before, given);
-    if (!known || before.language !== given.language)
+    if (!known || !sameWords(before, given))
       await this.#keep(publicKey, { ...given, reached: known && before.reached }, asker);
     const failing = this.#failing.get(publicKey);
-    if (known && failing === undefined) return { reached: true };
+    // While the first try is still under way, it is not known yet.
+    if (known && before.reached && failing === undefined) return { reached: true };
     if (failing === "outdated") return { reached: false, outdated: true };
     const t = this.#wordsFor(given);
     const first = { title: t("notice.phoneOn"), body: t("notice.phoneOnHelp"), replaces: "on" };
@@ -146,6 +164,27 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
   async standing(): Promise<ReadonlyMap<number, PhoneNoticesGo>> {
     const phones = await this.#phones(this.#ways);
     return new Map([...phones].map(([id, key]) => [id, this.#failing.get(key) ?? "on"] as const));
+  }
+
+  /** The phones with a status on their lock screen (phone-lock-screens.ts). */
+  async lockScreens(): Promise<readonly WithLockScreen[]> {
+    const phones = await this.#phones(this.#ways);
+    return [...phones].flatMap(([id, publicKey]) => {
+      const way = this.#ways.get(publicKey);
+      return way?.lockScreen ? [{ id, publicKey, way, lockScreen: way.lockScreen }] : [];
+    });
+  }
+
+  /** Forgets the status `status`, which stands on that phone's lock screen no more. */
+  statusOver(publicKey: string, status: string): Promise<void> {
+    return this.#saves.inTurn(async () => {
+      const kept = this.#ways.get(publicKey);
+      // The phone handed over another one meanwhile, or wants no notifications any more.
+      if (kept?.lockScreen?.status !== status) return;
+      const { lockScreen: _over, ...way } = kept;
+      this.#ways = new Map(this.#ways).set(publicKey, way);
+      await this.#write(this.#ways);
+    });
   }
 
   /** Ends once every look and every try so far has ended. */
@@ -278,22 +317,26 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
         application: String(application),
         replaces: `application-${application}`,
       };
-      this.#sends(publicKey, notice, still);
+      this.#sends({ publicKey, way }, notice, still);
     }
   }
 
   /** Sends `notice` now, and later again where it does not get through and `still` says so. */
-  #sends(publicKey: string, notice: Words, still: () => Promise<boolean>, tried = 0): void {
+  #sends(to: ToPhone, notice: Words, still: () => Promise<boolean>, tried = 0): void {
+    const { publicKey, way } = to;
     const sending = (async () => {
       if (tried > 0 && !(await still())) return;
-      const way = this.#ways.get(publicKey);
+      const allowed = [...(await this.#phones(this.#ways)).values()].includes(publicKey);
+      const kept = this.#ways.get(publicKey);
+      // A way the phone handed over since then is of a person who knows of what waits.
+      if (!allowed || kept === undefined || !sameWay(kept, way)) return;
       // An app too old for the server stays so until it is updated, which starts it anew.
-      if (way === undefined || this.#failing.get(publicKey) === "outdated") return;
+      if (this.#failing.get(publicKey) === "outdated") return;
       const passed = await this.#pass(publicKey, way, notice);
       const again = AGAIN_MS[tried];
       if (typeof passed === "string" || again === undefined) return;
       const wait = Math.max(again, passed.wait);
-      this.#options.after(() => this.#sends(publicKey, notice, still, tried + 1), wait);
+      this.#options.after(() => this.#sends(to, notice, still, tried + 1), wait);
     })().catch(this.#options.failed);
     this.#underWay.add(sending);
     void sending.then(() => this.#underWay.delete(sending));
