@@ -1,14 +1,12 @@
 // Chromium deletes the browser's encrypted sign-ins in a build that does not encrypt them.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { ENCRYPTED_MARK, keepSignIns, SignInsEncrypted } from "../../src/main/kept-sign-ins.ts";
+import { tempFolder } from "../temp-folder.ts";
 
-const root = mkdtempSync(join(tmpdir(), "applycalm-sign-ins-"));
-after(() => rmSync(root, { recursive: true, force: true }));
-const freshFolder = () => mkdtempSync(join(root, "data-"));
+const freshFolder = () => tempFolder("sign-ins");
 const SIGNED = { platform: "darwin", encrypts: true } as const;
 const UNSIGNED = { platform: "darwin", encrypts: false } as const;
 
