@@ -161,14 +161,25 @@ export function LocationRow({ provider, follows = false, children }: LocationRow
   );
 }
 
-/** What the status row says about a provider ApplyCalm only finds. */
-export function foundWords(t: TFunction, provider: ProviderOverview) {
-  if (provider.state === "found")
-    return provider.id === "pi"
-      ? t("settings.providers.pi.available")
-      : provider.id === "opencode"
-        ? t("settings.providers.openCode.available")
-        : t("settings.providers.cli.available", { name: providerName(t, provider.id) });
+/** What the status row says of a tool that is here, by its sign-in or its key. */
+function hereWords(t: TFunction, id: ProviderId, status: ProviderStatus) {
+  const name = providerName(t, id);
+  if (status === "checking") return t("settings.providers.checking");
+  if (status === "ready") return t("settings.providers.state.ready", { name });
+  if (id === "pi" || id === "opencode") {
+    if (status === "found") return t("settings.providers.state.keyUnread", { name });
+    return id === "pi"
+      ? t("settings.providers.pi.needsKey")
+      : t("settings.providers.openCode.needsKey");
+  }
+  return status === "signedOut"
+    ? t("settings.providers.state.signedOut", { name })
+    : t("settings.providers.state.signInUnread", { name });
+}
+
+/** What the status row says about a provider other than Codex. */
+export function foundWords(t: TFunction, provider: ProviderOverview, status: ProviderStatus) {
+  if (provider.state === "found") return hereWords(t, provider.id, status);
   if (provider.state === "error") return t("settings.providers.state.error");
   return provider.desktopApp
     ? t("settings.providers.state.missingDesktop")

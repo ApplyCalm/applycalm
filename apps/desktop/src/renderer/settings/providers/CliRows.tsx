@@ -4,13 +4,13 @@ import { Button } from "@applycalm/ui";
 import type { CliCatalog } from "../../../shared/settings.ts";
 import { CliStatusLine } from "../../workspace/ModelsStatus.tsx";
 import { CliAccount } from "./CliAccount.tsx";
-import { useCliModels } from "./cli-models.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { asksSignIn, useProviderSignIn } from "./provider-sign-in.ts";
 import { cliWords } from "./provider-words.ts";
 import { MenuModels } from "./MenuModels.tsx";
 import type { RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
+import type { ToolModels } from "./tool-models.ts";
 
 interface CliRowsProps extends PickerAccess {
   readonly provider: CliProvider;
@@ -18,14 +18,14 @@ interface CliRowsProps extends PickerAccess {
   readonly account?: string | undefined;
   readonly installed: boolean;
   readonly runs: RunsOf;
-  readonly generation?: number | undefined;
+  readonly read: ToolModels["cli"];
 }
 
 /** The account and the models of a provider with its own command line tool. */
 export function CliRows(props: CliRowsProps) {
-  const { provider, account, installed, pickerState, generation } = props;
+  const { provider, account, installed, pickerState } = props;
   const key = account ?? provider;
-  const { viewOf, waiting, retry } = useCliModels([key], installed, { generation });
+  const { viewOf, waiting, retry } = props.read;
   const view = viewOf(key);
   if (!installed) return null;
   const ready = view === "loading" ? undefined : view.state === "models" && view.models.length > 0;

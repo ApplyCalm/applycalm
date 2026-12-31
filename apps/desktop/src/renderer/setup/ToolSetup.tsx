@@ -106,7 +106,7 @@ function InstallRow({ live, tool }: CliSetupProps) {
         ? t("settings.providers.checkFailed")
         : installable
           ? t("setup.ai.installHelp")
-          : foundWords(t, provider);
+          : foundWords(t, provider, provider.state);
   // A program that is here and does not answer is not one to install.
   const title =
     provider.state === "error"

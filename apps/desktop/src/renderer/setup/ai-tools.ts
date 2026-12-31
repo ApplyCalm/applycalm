@@ -2,12 +2,13 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { type ProviderId, PROVIDER_IDS } from "../../shared/providers.ts";
 import { cliOf, type Settings, type SettingsChange } from "../../shared/settings.ts";
-import type { CliView } from "../settings/providers/cli-models.ts";
+import { type CliView, signInOf } from "../settings/providers/cli-models.ts";
 import {
   type CodexView,
   codexStatus,
   overviewOf,
   type ProvidersRead,
+  signInStatus,
 } from "../settings/providers/provider-status.ts";
 import type { ProvidersSectionProps } from "../settings/providers/ProvidersSection.tsx";
 
@@ -50,9 +51,10 @@ export function cliState(read: ProvidersRead, tool: CliProvider, view: CliView):
   if (read === "checking") return "checking";
   const { state } = overviewOf(read, tool);
   if (state !== "found") return state;
-  if (view === "loading") return "checking";
-  if (view.state === "models") return view.models.length > 0 ? "ready" : "error";
-  return view.state === "failed" ? "error" : view.state;
+  if (view !== "loading" && view.state === "missing") return "missing";
+  const status = signInStatus(signInOf(view));
+  // The set-up offers no program whose sign-in nobody could read.
+  return status === "checking" || status === "ready" || status === "signedOut" ? status : "error";
 }
 
 /** The change that makes `cliModel` the agent. The level saved with that model stays with it. */

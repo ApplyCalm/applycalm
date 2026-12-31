@@ -22,6 +22,7 @@ import {
 import { SETUPS, WITH_SETUPS } from "./data/setups.ts";
 import { codexAtOwnPath, NO_FAULTS, OWN_FAULTS, providersAtOwnPath } from "./data/tool-setups.ts";
 import { NOW } from "./data/time.ts";
+import { TOOL_MODELS } from "./data/tool-models.ts";
 import { usePreviewSetups } from "./preview-setups.ts";
 
 interface Variant {
@@ -195,6 +196,7 @@ export function PreviewProviders({
       selected={id}
       selectedAccount={account?.id ?? setup?.id}
       added={variant.setups === true ? ADDED : undefined}
+      models={TOOL_MODELS}
       codex={signedOut === "codex" ? CODEX_SIGNED_OUT : variant.codex}
       signingOut={undefined}
       accounts={

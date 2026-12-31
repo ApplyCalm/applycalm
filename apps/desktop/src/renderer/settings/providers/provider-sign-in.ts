@@ -30,11 +30,15 @@ export const asksSignIn = (state: SignInState): boolean =>
   state.kind !== "idle" || TRY_AGAIN.has(state.end);
 
 const IDLE: SignInState = { kind: "idle" };
-// Each by the key of its setup.
-const states = new Map<ToolKey, SignInState>();
+// Each by the key of its setup. A change makes a new map, by which a page sees that one changed.
+let states: ReadonlyMap<ToolKey, SignInState> = new Map();
 const listeners = new Set<() => void>();
 let ended = 0;
+const endedBy = new Map<ToolKey, number>();
 let hearing = false;
+
+/** How many sign-ins and sign-outs of the setup of `key` ended. A page hears of each below. */
+export const signInsEndedOf = (key: ToolKey): number => endedBy.get(key) ?? 0;
 
 const stateOf = (key: ToolKey) => states.get(key) ?? IDLE;
 const subscribe = (listener: () => void) => {
@@ -42,8 +46,11 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 function set(key: ToolKey, state: SignInState) {
-  states.set(key, state);
-  if (state.kind === "idle") ended += 1;
+  states = new Map(states).set(key, state);
+  if (state.kind === "idle") {
+    ended += 1;
+    endedBy.set(key, signInsEndedOf(key) + 1);
+  }
   for (const listener of listeners) listener();
 }
 
@@ -122,6 +129,12 @@ export function useProviderSignIn(key: ToolKey) {
   );
 }
 export type ProviderSignInView = ReturnType<typeof useProviderSignIn>;
+
+/** How the sign-in of each setup stands, for the list of them all. */
+export function useSignInStates() {
+  const now = useSyncExternalStore(subscribe, () => states);
+  return (key: ToolKey): SignInState => now.get(key) ?? IDLE;
+}
 
 /** Counts the sign-ins and sign-outs that ended, after each of which the models may be others. */
 export const useSignInsEnded = () => useSyncExternalStore(subscribe, () => ended);

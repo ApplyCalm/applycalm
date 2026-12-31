@@ -5,6 +5,7 @@ import type { CodexOverview } from "../../../../src/shared/settings-info.ts";
 import {
   codexStatus,
   providerStatus,
+  type SignInRead,
 } from "../../../../src/renderer/settings/providers/provider-status.ts";
 
 const NOT_FOUND: ProviderOverview = {
@@ -21,6 +22,26 @@ void test("a provider shows checking, then what the check found, or no answer wh
   assert.equal(providerStatus(NOT_FOUND, "checking"), "checking");
   assert.equal(providerStatus(NOT_FOUND, "answered"), "missing");
   assert.equal(providerStatus(NOT_FOUND, "failed"), "error");
+});
+
+// The owner saw "Installed" beside five tools they were signed in to, on 2026-12-31.
+void test("a tool that is here says how its sign-in stands, and Installed when nobody could read it", () => {
+  const here: ProviderOverview = { ...NOT_FOUND, id: "claude", state: "found", version: "2.1.0" };
+  const says = (signIn: SignInRead) => providerStatus(here, "answered", signIn);
+  assert.equal(says({ said: "ready", asking: false }), "ready");
+  assert.equal(says({ said: "signedOut", asking: false }), "signedOut");
+  assert.equal(says({ said: "notSetUp", asking: false }), "notSetUp");
+  assert.equal(says({ asking: true }), "checking");
+  assert.equal(says({ asking: false }), "found");
+  // The last answer stays while the tool is asked again.
+  assert.equal(says({ said: "ready", asking: true }), "ready");
+});
+
+void test("a sign-in that was read says nothing of a tool that is gone or does not answer", () => {
+  const signIn: SignInRead = { said: "ready", asking: false };
+  assert.equal(providerStatus(NOT_FOUND, "answered", signIn), "missing");
+  assert.equal(providerStatus({ ...NOT_FOUND, state: "error" }, "answered", signIn), "error");
+  assert.equal(providerStatus({ ...NOT_FOUND, state: "found" }, "checking", signIn), "checking");
 });
 
 void test("Codex shows no answer when its own check failed", () => {

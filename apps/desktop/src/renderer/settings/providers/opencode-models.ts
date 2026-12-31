@@ -88,8 +88,12 @@ export function useOpenCodeModels(source: ModelSource, keys: readonly ToolKey[],
       const answer = answers[key];
       const last = lists[key] ?? (source === "direct" ? knownOpenCode(known, key) : undefined);
       const catalog = answer?.request === request ? answer.catalog : "checking";
+      const listed = last && andCustom(key, last);
       return {
-        direct: last && andCustom(key, last),
+        /** What a menu still lists, also after a check that failed. */
+        direct: listed,
+        /** What the last check said, which is nothing once it failed. */
+        previous: answer?.catalog === "failed" ? undefined : listed,
         // The free models are a list to look at, which no typed model joins.
         catalog:
           source === "free" || typeof catalog === "string" ? catalog : andCustom(key, catalog),

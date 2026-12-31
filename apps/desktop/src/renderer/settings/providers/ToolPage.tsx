@@ -3,7 +3,7 @@ import { cliOf } from "../../../shared/settings.ts";
 import { setupInUse } from "./codex-page.ts";
 import { ProviderDetail, type SetupPlace } from "./ProviderDetail.tsx";
 import { addedOf, toolState } from "./provider-rows.ts";
-import type { ProvidersSectionProps } from "./ProvidersSection.tsx";
+import type { ProvidersSectionProps, ShownProviders } from "./ProvidersSection.tsx";
 
 /** The page's setup, when the person added it, or undefined for the provider's own. */
 const accountOf = (section: ProvidersSectionProps) =>
@@ -33,7 +33,7 @@ function placeOf(section: ProvidersSectionProps): SetupPlace {
 }
 
 interface ToolPageProps {
-  readonly section: ProvidersSectionProps;
+  readonly section: ShownProviders;
   readonly slow: ReadonlySet<string>;
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
 }
@@ -57,6 +57,7 @@ export function ToolPage({ section, slow, headingRef }: ToolPageProps) {
       status={status}
       slow={slow.has(key)}
       news={section.news?.get(key)}
+      models={section.models}
       generation={section.generation}
       refreshing={!!installation?.refreshing}
       scanning={!!installation?.scanning}

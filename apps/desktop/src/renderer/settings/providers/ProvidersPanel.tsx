@@ -22,13 +22,17 @@ interface StatusProps {
 
 export function StatusLine({ status, slow = false }: StatusProps) {
   const { t } = useTranslation();
-  const mark = STATUS_MARKS[slow ? "checking" : status];
+  const shows = slow ? "checking" : status;
+  const mark = STATUS_MARKS[shows];
+  // The drawing turns in its icon, whose own box would grow and stand off the line.
+  const turns =
+    shows === "checking" ? "*:origin-center *:animate-spin motion-reduce:*:animate-none" : "";
   return (
     <span
       data-slow={slow ? "" : undefined}
       className="flex min-w-0 items-center gap-1.5 text-small text-ink-muted"
     >
-      <Icon icon={mark.icon} className={mark.tone} />
+      <Icon icon={mark.icon} className={`${mark.tone} ${turns}`} />
       <span className="truncate">{statusWord(t, status)}</span>
     </span>
   );

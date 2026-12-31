@@ -209,6 +209,7 @@
       "status": {
         "ready": "Ready",
         "signedOut": "Signed out",
+        "notSetUp": "Not set up",
         "found": "Installed",
         "missing": "Not found",
         "error": "Not answering",
@@ -232,6 +233,10 @@
         "codexDefaultUnusable": "ApplyCalm can’t open your Codex folder or save files in it. Add another Codex account, which gets a folder of its own. Or ask whoever looks after this computer to give you the folder, then press Check again.",
         "codexHomeChanged": "This account’s Codex folder was moved or changed, or other users of this computer can change it. If you moved it, put it back and press Check again. If not, remove this account and add it again.",
         "codexAccountFolderChanged": "The folder ApplyCalm keeps for this account was moved, changed or deleted. If you moved it, put it back and press Check again. If not, remove this account and add it again.",
+        "ready": "{{name}} is ready to use.",
+        "signedOut": "Sign in below to use {{name}}.",
+        "signInUnread": "ApplyCalm couldn’t check whether you’re signed in to {{name}}. Press Check again at the top of Providers.",
+        "keyUnread": "ApplyCalm couldn’t check whether {{name}} has an API key it can use. Press Check again at the top of Providers.",
         "missing": "Not found on this computer.",
         "pathMissing": "Nothing runs at the path you set for {{name}}. Clear the Program path field to let ApplyCalm find it.",
         "valueUnreadable": "{{name}} can't start, as ApplyCalm can't read a locked value saved for it. Type that value again under Variables.",
@@ -418,7 +423,7 @@
       "codexSharing": "Codex sends application details to the AI provider your Codex account uses, such as OpenAI. Charges may apply.",
       "pi": {
         "sharing": "Pi sends application details to the provider you choose ({{providers}}). Charges may apply.",
-        "available": "Pi uses a provider’s API key for CV imports and applications.",
+        "needsKey": "ApplyCalm found no API key that Pi can use. See Model below.",
         "signIn": "Pi isn’t ready. It needs an API key from OpenAI, Anthropic or Mistral, named OPENAI_API_KEY, ANTHROPIC_API_KEY or MISTRAL_API_KEY. Set it in the terminal and start ApplyCalm from there, or add it under Variables on this Pi’s page in Settings. If you have no key, choose another provider. Saved Pi accounts aren’t used.",
         "failed": "Pi couldn’t list its models. Press Check models again. If that doesn’t help, choose another provider.",
         "link": "Pi can’t search the web. Paste a job link in a new application or choose an agent that can search."
@@ -444,7 +449,7 @@
         "searchTitle": "Job search",
         "retry": "Check models again",
         "failed": "OpenCode couldn’t list its models. Press Check models again. If that doesn’t help, choose another provider.",
-        "available": "OpenCode uses a provider’s API key for CV imports and applications."
+        "needsKey": "ApplyCalm found no API key that OpenCode can use. Direct API providers under Model source shows how to add one."
       },
       "runsThis": "This is your usual agent. New applications and CV imports start with it.",
       "runsNotReady": "This is your usual agent, but it isn’t ready. Until it is, new applications and CV imports can’t start.",
@@ -501,7 +506,6 @@
         "failed": "{{name}} couldn’t list its models. Check your internet connection, then try again. If that doesn’t help, choose another provider.",
         "missing": "ApplyCalm can’t find {{name}} on this computer. Install it in Settings under Providers.",
         "empty": "{{name}} lists no models for your account.",
-        "available": "{{name}} is on this computer. Set it up below.",
         "link": "{{name}} needs a job link. To search by company and role, choose Codex or Claude Code.",
         "search": "{{name}} can search the web for a job by its company and role."
       },

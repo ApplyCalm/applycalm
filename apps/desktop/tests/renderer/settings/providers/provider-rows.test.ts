@@ -12,11 +12,13 @@ import {
   toolState,
 } from "../../../../src/renderer/settings/providers/provider-rows.ts";
 import { codexVersion } from "../../../../src/renderer/settings/providers/provider-status.ts";
+import type { ToolModels } from "../../../../src/renderer/settings/providers/tool-models.ts";
 import type { KnownProviders } from "../../../../src/shared/known-providers.ts";
 import type { CodexOverview } from "../../../../src/shared/settings-info.ts";
 import { codex, EARLIER, tool } from "../../../provider-fixtures.ts";
 
 const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
+const SHOP = "claude-00000000-0000-4000-8000-000000000001";
 const NOW = "2026-12-25T09:00:00.000Z";
 const LATER = "2026-12-25T09:30:00.000Z";
 
@@ -94,6 +96,51 @@ void test("the header counts an added account's check, and a tool's on a return 
   assert.equal(headerState(rowsOf(returned)), "updating");
 });
 
+void test("the list and a tool's page say the same of its sign-in, each setup its own", () => {
+  const read = {
+    providers: [tool("claude"), tool("claude", { account: SHOP }), tool("grok")],
+    checkedAt: NOW,
+  };
+  const props = checking([], {
+    read,
+    codex,
+    added: { setups: [{ id: SHOP, name: "Shop" }] },
+    models: {
+      signIn: (key) =>
+        key === "claude"
+          ? { said: "ready", asking: false }
+          : { ...(key === SHOP ? { said: "signedOut" as const } : {}), asking: false },
+    },
+  });
+  const list = said(props);
+  assert.deepEqual([list["claude"], list[SHOP], list["grok"]], ["ready", "signedOut", "found"]);
+  assert.equal(toolState(props, "claude").status, "ready");
+  assert.equal(toolState(props, "claude", SHOP).status, "signedOut");
+  assert.equal(toolState(props, "grok").status, "found");
+});
+
+void test("a tool still asked for its sign-in keeps its last answer, and the header says so", () => {
+  const read = { providers: [tool("claude"), tool("grok")], checkedAt: NOW };
+  const asked = (signIn: ToolModels["signIn"]) => checking([], { read, codex, models: { signIn } });
+  const again = asked((key) => ({
+    ...(key === "claude" ? { said: "ready" as const } : {}),
+    asking: key === "claude",
+  }));
+  assert.deepEqual(
+    [toolState(again, "claude").status, toolState(again, "claude").last],
+    ["ready", "ready"],
+  );
+  assert.equal(headerState(rowsOf(again)), "updating");
+  // Nothing was known of it, so its first answer is no change to tell a screen reader of.
+  const first = asked((key) => ({ asking: key === "grok" }));
+  assert.deepEqual(
+    [toolState(first, "grok").status, toolState(first, "grok").last],
+    ["checking", undefined],
+  );
+  assert.equal(headerState(rowsOf(first)), "checking");
+  assert.equal(headerState(rowsOf(asked(() => ({ said: "ready", asking: false })))), "checked");
+});
+
 void test("an account names a program only once its own check read one", () => {
   const read = { providers: [tool("codex")], checkedAt: NOW };
   const paths = (view: "loading" | "failed" | CodexOverview) => {
@@ -120,8 +167,6 @@ void test("the header's time is that of the newest answer", () => {
   const later = checking([], { read, codex: { ...codex, checkedAt: LATER } });
   assert.equal(newestCheck(later)?.toISOString(), LATER);
 });
-
-const SHOP = "claude-00000000-0000-4000-8000-000000000001";
 
 void test("an added setup has a row after its provider's, with its name, colors and own check", () => {
   const overview = {

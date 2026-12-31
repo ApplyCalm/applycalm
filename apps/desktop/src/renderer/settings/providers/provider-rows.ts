@@ -1,5 +1,5 @@
 // The list's rows, and the one rule for what a row and its page say while a check runs.
-import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
+import { PROVIDER_IDS, type ProviderId, type ToolKey } from "../../../shared/providers.ts";
 import { type AccountColour, colourOf } from "../../../shared/account-look.ts";
 import { type NamedSetup, setupsOf } from "../../../shared/setups.ts";
 import { toolRead } from "./last-answers.ts";
@@ -14,6 +14,7 @@ import {
 } from "./provider-status.ts";
 import type { ProviderStatus } from "./provider-words.ts";
 import type { ProvidersSectionProps } from "./ProvidersSection.tsx";
+import type { ToolModels } from "./tool-models.ts";
 
 /** What the list says about one provider, or about one of the setups the person added to it. */
 export interface ProviderRow {
@@ -48,7 +49,7 @@ export type Checked = Pick<
   | "notices"
   | "signingIn"
   | "signingOut"
->;
+> & { readonly models?: Pick<ToolModels, "signIn"> | undefined };
 
 function phaseOf(read: ProvidersRead): CheckPhase {
   if (read === "checking") return "checking";
@@ -76,12 +77,16 @@ export function toolState(props: Checked, id: ProviderId, account: string | null
   const asking = props.installations?.(account ?? id)?.asking ?? props.read === "checking";
   const waits = asking && (props.last === undefined || provider.state === "error");
   const phase = waits ? "checking" : phaseOf(read);
+  const signIn = props.models?.signIn(account ?? id);
+  const before = providerStatus(provider, phaseOf(read), signIn);
+  const pending = asking || (provider.state === "found" && signIn?.asking === true);
   return {
     read,
     provider,
     phase,
-    status: providerStatus(provider, phase),
-    last: asking && read !== "checking" ? providerStatus(provider, phaseOf(read)) : undefined,
+    status: providerStatus(provider, phase, signIn),
+    // A tool nobody knew anything of has no last answer.
+    last: pending && before !== "checking" ? before : undefined,
   };
 }
 
@@ -117,6 +122,14 @@ function toolRows(props: Checked, id: ProviderId): ProviderRow[] {
   });
   return [{ ...row(null), colour }, ...added.map(rowOf)];
 }
+
+/** The setups of every provider but Codex whose tool is on this computer, each by its key. */
+export const toolsHere = (props: Checked): readonly ToolKey[] =>
+  PROVIDER_IDS.filter((id) => id !== "codex").flatMap((id) =>
+    [null, ...addedOf(props, id).map((setup) => setup.id)].flatMap((account) =>
+      toolState(props, id, account).provider.state === "found" ? [account ?? id] : [],
+    ),
+  );
 
 /** Each provider's row, with the setups the person added after its own. */
 export function rowsOf(props: Checked): ProviderRow[] {

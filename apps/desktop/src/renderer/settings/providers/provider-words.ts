@@ -5,6 +5,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
+  CircleQuestionMark,
   CircleX,
   LoaderCircle,
   type LucideIcon,
@@ -18,6 +19,7 @@ import { type FoundIn, type ProviderId, providerOf } from "../../../shared/provi
 export type ProviderStatus =
   | "ready"
   | "signedOut"
+  | "notSetUp"
   | "found"
   | "missing"
   | "error"
@@ -97,6 +99,7 @@ export function statusWord(t: TFunction, status: ProviderStatus): string {
   const words: Record<ProviderStatus, string> = {
     ready: t("settings.providers.status.ready"),
     signedOut: t("settings.providers.status.signedOut"),
+    notSetUp: t("settings.providers.status.notSetUp"),
     found: t("settings.providers.status.found"),
     missing: t("settings.providers.status.missing"),
     error: t("settings.providers.status.error"),
@@ -112,7 +115,8 @@ export function statusWord(t: TFunction, status: ProviderStatus): string {
 export const STATUS_MARKS: Record<ProviderStatus, { icon: LucideIcon; tone: string }> = {
   ready: { icon: CircleCheck, tone: "text-success" },
   signedOut: { icon: CircleAlert, tone: "text-attention" },
-  found: { icon: CircleCheck, tone: "text-ink-muted" },
+  notSetUp: { icon: CircleAlert, tone: "text-attention" },
+  found: { icon: CircleQuestionMark, tone: "text-ink-muted" },
   missing: { icon: CircleDashed, tone: "text-ink-muted" },
   error: { icon: CircleX, tone: "text-danger" },
   homeChanged: { icon: CircleAlert, tone: "text-attention" },

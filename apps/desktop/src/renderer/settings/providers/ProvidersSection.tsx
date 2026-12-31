@@ -34,6 +34,7 @@ import type { LastAnswers } from "./last-answers.ts";
 import { ProvidersPanel } from "./ProvidersPanel.tsx";
 import { useSlowChecks } from "./slow-checks.ts";
 import { ToolPage } from "./ToolPage.tsx";
+import type { ToolModels } from "./tool-models.ts";
 import type { ToolSetups } from "./use-tool-setup.ts";
 import type { ToolNews } from "./tool-updates.ts";
 
@@ -139,6 +140,9 @@ export interface ProvidersSectionProps extends PickerAccess {
   readonly actions: ProvidersActions;
 }
 
+/** What the page shows, with what each tool but Codex lists. */
+export type ShownProviders = ProvidersSectionProps & { readonly models: ToolModels };
+
 /** "Checked 5m ago", as T3 Code words it, and "Checked just now" within the first minute. */
 function checkedWords(
   t: TFunction,
@@ -201,7 +205,7 @@ function useAddProviderDialog(props: ProvidersSectionProps, onSignsIn: (id: stri
 }
 
 /** Settings' Providers: every provider the owner chose, found, installed and, for Codex, run. */
-export function ProvidersSection(props: ProvidersSectionProps) {
+export function ProvidersSection(props: ShownProviders) {
   const { t } = useTranslation();
   const locale = useLocale();
   const [stage, setStage] = useState(CLOSED);

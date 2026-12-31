@@ -29,6 +29,7 @@ import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
 import { UpdateRow } from "./UpdateRow.tsx";
 import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
+import type { ToolModels } from "./tool-models.ts";
 import type { ToolNews } from "./tool-updates.ts";
 
 /** Which of the provider's setups the page is of, and what the person can change about its look. */
@@ -54,6 +55,7 @@ interface ProviderDetailProps extends PickerAccess {
   readonly starts: string | undefined;
   readonly slow?: boolean | undefined;
   readonly news?: ToolNews | undefined;
+  readonly models: ToolModels;
   /** Counts the checks of every tool, each of which asks this one for its models again. */
   readonly generation?: number | undefined;
   readonly refreshing?: boolean;
@@ -78,7 +80,7 @@ function statusWords(t: TFunction, props: ProviderDetailProps) {
   if (phase === "failed") return t("settings.providers.checkFailed");
   if (provider.state === "missing" && savedPath(props) !== undefined)
     return t("settings.providers.state.pathMissing", { name: providerName(t, provider.id) });
-  return foundWords(t, provider);
+  return foundWords(t, provider, props.status);
 }
 
 function StatusDescription(props: ProviderDetailProps) {
@@ -110,7 +112,7 @@ function useOpenCodeKey(provider: ProviderOverview, phase: CheckPhase) {
 
 /** The models of the selected provider, and which of them the agent menu lists. */
 function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string | undefined }) {
-  const { provider, phase, refreshing, openCodeKey } = props;
+  const { provider, phase, models, refreshing, openCodeKey } = props;
   const account = props.place.account?.id;
   const toolKey = account ?? provider.id;
   // Whether the menu lists a provider is chosen on the provider's own page, for all its setups.
@@ -127,10 +129,9 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
     <PiRows
       key={phase === "answered" && provider.state === "missing" ? `${toolKey} missing` : toolKey}
       toolKey={toolKey}
-      generation={props.generation}
+      read={models.pi}
       pickerState={pickerState}
       installed={provider.state === "found"}
-      checking={refreshing || phase === "checking"}
       runs={runs}
     />
   ) : provider.id === "opencode" ? (
@@ -138,6 +139,8 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       key={`${toolKey} ${openCodeKey ?? ""}`}
       toolKey={toolKey}
       refreshing={!!refreshing}
+      read={models.openCode}
+      ready={props.status === "ready"}
       generation={props.generation}
       pickerState={pickerState}
       available={provider.state === "found"}
@@ -149,7 +152,7 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       key={toolKey}
       provider={provider.id}
       account={account}
-      generation={props.generation}
+      read={models.cli}
       installed={provider.state === "found"}
       pickerState={pickerState}
       runs={runs}
