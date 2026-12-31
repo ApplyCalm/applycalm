@@ -3,14 +3,20 @@
 import assert from "node:assert/strict";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { PhoneLink } from "../../src/link/phone-link.ts";
-import { ANSWER_MS, type Meets, QUIET_MS } from "../../src/link/ways.ts";
+import {
+  ANSWER_MS,
+  type Meets,
+  QUIET_MS,
+  SERVER_MS,
+  SERVER_QUIET_MS,
+} from "../../src/link/ways.ts";
 import { TestBox } from "./test-box.ts";
 import { TestClock } from "./test-clock.ts";
 import { type Guest, TestComputer, until } from "./test-computer.ts";
 import { testCrypto, testDigest } from "./test-crypto.ts";
 
 export const LIMIT = { timeout: 20_000 };
-const CALL_WAITS = [ANSWER_MS, QUIET_MS];
+const CALL_WAITS = [ANSWER_MS, QUIET_MS, SERVER_MS, SERVER_QUIET_MS];
 export const NAME = "Test phone";
 export const ROW = {
   application: "7",

@@ -38,29 +38,28 @@ void test("without the server each private address has the same time, and no oth
   assert.deepEqual(tried({ hosts, meet: KEYS }, false), both);
 });
 
-void test("the server comes last, once for each key, and the addresses have less time then", () => {
+void test("the server comes once for each key, between a short try of each address and a whole one", () => {
   assert.deepEqual(tried({ hosts: [HOME, TAILSCALE], meet: KEYS }), [
     [HOME, NEAR_MS, QUIET_MS],
     [TAILSCALE, TAILSCALE_MS, QUIET_MS],
     ["server", SERVER_MS, SERVER_QUIET_MS],
     ["server", SERVER_MS, SERVER_QUIET_MS],
+    [HOME, ANSWER_MS, QUIET_MS],
+    [TAILSCALE, ANSWER_MS, QUIET_MS],
   ]);
 });
 
-void test("many addresses share their time, and those that had less come after the server", () => {
+void test("many addresses share the time before the server, and each has its own after it", () => {
   const [meet, server] = [KEYS.slice(0, 1), ["server", SERVER_MS, SERVER_QUIET_MS]];
   const hosts = Array.from({ length: 6 }, (_, at) => `10.0.0.${at + 1}`);
   const all = tried({ hosts, meet });
   assert.deepEqual(all[ALL_NEAR_MS / NEAR_MS], server);
-  assert.deepEqual(all.slice(5), [
-    ["10.0.0.5", ANSWER_MS, QUIET_MS],
-    ["10.0.0.6", ANSWER_MS, QUIET_MS],
-  ]);
-  assert.deepEqual(tried({ hosts: [HOME, OFFICE, "10.0.0.5", TAILSCALE], meet }).slice(3), [
-    [TAILSCALE, 2000, QUIET_MS],
-    server,
-    [TAILSCALE, ANSWER_MS, QUIET_MS],
-  ]);
+  assert.deepEqual(
+    all.slice(5),
+    hosts.map((host) => [host, ANSWER_MS, QUIET_MS]),
+  );
+  const three = tried({ hosts: [HOME, OFFICE, "10.0.0.5", TAILSCALE], meet });
+  assert.deepEqual(three.slice(3, 5), [[TAILSCALE, 2000, QUIET_MS], server]);
 });
 
 void test("a phone that had the computer at the server looks at home and over Tailscale once before", () => {
@@ -72,10 +71,14 @@ void test("a phone that had the computer at the server looks at home and over Ta
     [TAILSCALE, NEAR_MS, QUIET_MS],
     server,
     [TAILSCALE, ANSWER_MS, QUIET_MS],
+    [OFFICE, ANSWER_MS, QUIET_MS],
     [HOME, ANSWER_MS, QUIET_MS],
   ]);
   assert.deepEqual(tried({ ...all, home: HOME })[0], [HOME, NEAR_MS, QUIET_MS]);
-  assert.deepEqual(tried({ ...all, hosts: [HOME] }), [[HOME, NEAR_MS, QUIET_MS], server]);
+  assert.deepEqual(tried({ ...all, hosts: [HOME] }).slice(0, 2), [
+    [HOME, NEAR_MS, QUIET_MS],
+    server,
+  ]);
   // The keys went as the person turned the server off, and every address counts again.
   assert.equal(tried({ hosts: [TAILSCALE, HOME], home: HOME, wasThere: true }).length, 2);
 });
@@ -84,17 +87,19 @@ void test("the address where the phone last reached the computer comes after the
   const meet = KEYS.slice(0, 1);
   const last = [HOME, ANSWER_MS, QUIET_MS];
   const away = { hosts: [OFFICE, TAILSCALE], meet, home: HOME };
-  assert.deepEqual(tried(away).at(-1), last);
+  assert.deepEqual(tried(away)[3], last);
   assert.deepEqual(tried({ ...away, wasThere: true }), [
     [OFFICE, NEAR_MS, QUIET_MS],
     [TAILSCALE, NEAR_MS, QUIET_MS],
     ["server", SERVER_MS, SERVER_QUIET_MS],
     last,
+    [OFFICE, ANSWER_MS, QUIET_MS],
     [TAILSCALE, ANSWER_MS, QUIET_MS],
   ]);
   assert.deepEqual(tried(away, false).at(-1), last);
-  assert.equal(tried({ ...away, hosts: [HOME, OFFICE] }).length, 3, "Not twice");
-  assert.equal(tried({ ...away, home: "203.0.113.7" }).length, 3, "No address of the internet");
+  const none = tried({ hosts: away.hosts, meet });
+  assert.deepEqual(tried({ ...away, home: OFFICE }), none, "Not twice");
+  assert.deepEqual(tried({ ...away, home: "203.0.113.7" }), none, "No address of the internet");
 });
 
 void test("the socket at the server is opened with the key of its way", () => {
