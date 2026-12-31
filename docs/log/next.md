@@ -1208,3 +1208,4 @@ The numbers from 1346 to 1349 are left for other branches.
 1359. Check `--wait` in the Arabic help on a terminal that lays out the line from right to left. It can show `wait--`. Keep the hyphens on the same side as in the usage line.
 1360. Keep the exit code and the first error if the command line tool can neither remove its wait file nor write the warning to standard error. Check this with a redirected stream that closes during the wait.
 1361. Check how the Phase 0 request log reports a read that stops early or contains malformed JSON. Today the program can end before it writes its report (`spikes/codex-lockdown/fake-responses.ts`).
+1362. In the archived Phase 0 command `spikes/codex-lockdown/real-run.ts`, a process that exits after a turn starts can leave the command waiting for the 180-second limit. Check how to report the exit sooner while keeping the full limit for a live turn.

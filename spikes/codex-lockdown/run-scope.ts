@@ -9,7 +9,9 @@ export const completedTurns = <E>(stopped: Effect.Effect<never, E>) =>
   Effect.gen(function* () {
     const completed = yield* Queue.unbounded<Turn, E>();
     // Failing the queue lets the reader finish turns already sent before the process stopped.
-    yield* Effect.forkScoped(stopped.pipe(Effect.catch((error) => Queue.fail(completed, error))));
+    yield* Effect.forkScoped(
+      stopped.pipe(Effect.catchCause((cause) => Queue.failCause(completed, cause))),
+    );
     const complete = (turn: Turn) => Queue.offer(completed, turn).pipe(Effect.asVoid);
     const waitTurn = (turnId: string): Effect.Effect<Turn, E> =>
       Queue.take(completed).pipe(

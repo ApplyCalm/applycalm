@@ -47,11 +47,29 @@ await test("the wait after a hold ends with the process error, even after an unr
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
   );
   assert.ok(Exit.isFailure(ended));
+  assert.ok(Cause.hasFails(ended.cause));
   assert.equal(Cause.squash(ended.cause), failure);
 });
 
+await test("the reader gets the original defect if the stop signal fails unexpectedly", async () => {
+  const fault = new Error("stop signal failed");
+  const ended = await Effect.runPromise(
+    Effect.gen(function* () {
+      const { waitTurn } = yield* completedTurns(Effect.die(fault));
+      const waiting = yield* Effect.forkChild(Effect.timeout(waitTurn("wanted"), "1 minute"), {
+        startImmediately: true,
+      });
+      yield* TestClock.adjust("1 minute");
+      return yield* Fiber.await(waiting);
+    }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+  );
+  assert.ok(Exit.isFailure(ended));
+  assert.equal(Cause.squash(ended.cause), fault);
+  assert.ok(Cause.hasDies(ended.cause));
+});
+
 for (const failed of [true, false]) {
-  const when = failed ? "on a setup error" : "before the server stops";
+  const when = failed ? "on a setup error" : "on success";
   await test(`the working folder disappears ${when} and the report stays`, async () => {
     const parent = mkdtempSync(join(tmpdir(), "applycalm-report-"));
     const report = join(parent, "report.txt");
