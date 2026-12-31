@@ -107,6 +107,28 @@ void test("one the computer ended while the app was closed comes again for somet
   deepEqual(phone.told, [`start ${ONE}`, `update ${ONE}`, `start ${ONE}`]);
 });
 
+void test("one the computer took off comes again for the same application too", async () => {
+  const { phone, says, screen } = here();
+  /** The computer says so, and the phone had time to act on it. */
+  const tookOff = async (status: string) => {
+    screen.tookOff(status);
+    await screen.settled();
+    await screen.settled();
+  };
+  await says(paired(["1"]));
+  // It said so before the phone's system did.
+  await tookOff("status-1");
+  await says(paired(["1"], true));
+  phone.shown = undefined;
+  await says(paired(["1"]));
+  await tookOff("status-0");
+  deepEqual(phone.told, [`start ${ONE}`, `update ${ONE}`]);
+  await tookOff("status-1");
+  deepEqual(phone.told, [`start ${ONE}`, `update ${ONE}`, `start ${ONE}`]);
+  await tookOff("status-1");
+  equal(phone.started, 2);
+});
+
 void test("the status that stands is handed over once Apple gave it an address", async () => {
   const { phone, says, screen } = here();
   let heard = 0;

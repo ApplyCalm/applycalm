@@ -7,7 +7,8 @@ import { Schema } from "effect";
 import { LIMIT, needs, ROW } from "../link/phone-here.ts";
 import { until } from "../link/test-computer.ts";
 import { textsIn } from "../lock-screen/texts-in.ts";
-import { takes, turnedOn } from "./notices-here.ts";
+import { answers } from "../finds/look-here.ts";
+import { returns, takes, turnedOn } from "./notices-here.ts";
 
 const STATUS_TOKEN = "ef".repeat(32);
 const wayIn = Schema.decodeUnknownSync(NoticesWay);
@@ -30,6 +31,24 @@ void test(
       await guest.end.send(needs());
       equal(wayIn(await takes(guest, true, 4)).lockScreen, undefined);
       equal(now.phone().state?.lockScreen, null);
+    }),
+);
+
+void test(
+  "a status the computer took off while the app was closed comes again for the same application",
+  LIMIT,
+  () =>
+    turnedOn(async (now, guest) => {
+      const { screen } = now;
+      await guest.end.send(needs(ROW));
+      await takes(guest, true, 2);
+      screen.gets(STATUS_TOKEN);
+      await takes(guest, true, 3);
+      screen.shown = undefined;
+      const again = await returns(now);
+      await again.end.send(needs(ROW));
+      await answers(again, ["setNotices", 1], { reached: true, tookOff: "status-1" });
+      await until(() => screen.started === 2);
     }),
 );
 

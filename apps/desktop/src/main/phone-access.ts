@@ -73,6 +73,11 @@ export class PhoneAccess {
     return this.#looking !== undefined;
   }
 
+  /** Whether the person turned it off, also where the settings could not keep that. */
+  get turnedOff(): boolean {
+    return this.#saved()?.on !== true || this.#listening.state === "offNotSaved";
+  }
+
   /** Whether a phone has its app open now. */
   get anyHere(): boolean {
     return this.#guests.anyHere;

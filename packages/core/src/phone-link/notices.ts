@@ -43,4 +43,7 @@ export const NoticesSet = Schema.Struct({
   reached: Schema.Boolean,
   /** The server takes nothing any more from the computer's version of ApplyCalm. */
   outdated: Schema.optionalKey(Schema.Literal(true)),
+  /** The last status the computer took off the lock screen, which the phone cannot tell from one the
+   * person swiped away. */
+  tookOff: Schema.optionalKey(Name),
 });

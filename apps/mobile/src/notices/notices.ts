@@ -55,7 +55,7 @@ interface Parts extends PlaceParts {
   readonly clock: Clock;
   readonly system: System;
   /** The lock screen's status, on a phone that can show one. */
-  readonly lockScreen: Pick<LockScreen, "standing" | "onStanding"> | undefined;
+  readonly lockScreen: Pick<LockScreen, "standing" | "onStanding" | "tookOff"> | undefined;
 }
 
 const encodeWay = Schema.encodeSync(NoticesWay);
@@ -240,7 +240,8 @@ export class Notices {
       link.outdated();
       return "updatePhone";
     }
-    const { reached, outdated } = set.value;
+    const { reached, outdated, tookOff } = set.value;
+    if (tookOff !== undefined) this.#parts.lockScreen?.tookOff(tookOff);
     await this.#place.went(reached);
     if (outdated) return "updateComputer";
     return reached ? "on" : "unreached";

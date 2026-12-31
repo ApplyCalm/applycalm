@@ -4,10 +4,9 @@
 import { AT_WORK, listApplications } from "@applycalm/core/applications";
 import type { Attention } from "@applycalm/core/attention";
 import { findPhone, keyOfPhone } from "@applycalm/core/paired-devices";
-import type { HandedLockScreen, NoticesSet, NoticesWay } from "@applycalm/core/phone-link/notices";
+import type { NoticesSet, NoticesWay } from "@applycalm/core/phone-link/notices";
 import { resting } from "@applycalm/core/settle";
 import type { Notice } from "@applycalm/server-contract/sent";
-import { Redacted } from "effect";
 import type { i18n, TFunction } from "i18next";
 import { languageOfTag } from "../shared/languages.ts";
 import type { PhoneNoticesGo } from "../shared/phones.ts";
@@ -15,7 +14,16 @@ import { type Asker, checkStill, Refused } from "./asker.ts";
 import { besideKind, type Named, noticeWords } from "./notice-words.ts";
 import { type Again, type Notices, oldNews, twice } from "./notices.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
-import { keepWays, type KeptWay, type PhoneWays, waysIn } from "./phone-notice-file.ts";
+import {
+  keepWays,
+  type KeptWay,
+  type PhoneWays,
+  sameWay,
+  sameWords,
+  type ToPhone,
+  waysIn,
+  type WithLockScreen,
+} from "./phone-notice-file.ts";
 import type { Passed, PassOn } from "./server-notices.ts";
 import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
@@ -24,8 +32,6 @@ import type { Workspace } from "./workspace.ts";
 const SEES_MS = 61_000;
 /** The waits before one that did not get through is sent again. */
 const AGAIN_MS = [10_000, 60_000] as const;
-/** The most the server takes of each text (`Notice`). */
-const MOST = { title: 120, body: 300 } as const;
 
 type Words = typeof Notice.Type;
 
@@ -46,33 +52,6 @@ export interface PhoneNoticesOptions extends Again {
   readonly changed: () => void;
 }
 
-/** `text` in at most `most` letters of JavaScript's count, with no letter cut in half. */
-function fitting(text: string, most: number): string {
-  if (text.length <= most) return text;
-  const cut = text.slice(0, most - 1);
-  return `${cut.isWellFormed() ? cut : cut.slice(0, -1)}…`;
-}
-
-/** A phone by its own public key, and the way to it. */
-interface ToPhone {
-  readonly publicKey: string;
-  readonly way: NoticesWay;
-}
-
-/** A phone the person allows, with the status that stands on its lock screen. */
-export interface WithLockScreen extends ToPhone {
-  readonly id: number;
-  readonly lockScreen: HandedLockScreen;
-}
-
-const sameWay = (one: NoticesWay, other: NoticesWay) =>
-  one.phone === other.phone && Redacted.value(one.key) === Redacted.value(other.key);
-
-/** Whether the phone hands over what this computer keeps of it already. */
-const sameWords = (one: NoticesWay, other: NoticesWay) =>
-  one.language === other.language &&
-  JSON.stringify(one.lockScreen) === JSON.stringify(other.lockScreen);
-
 export class PhoneNotices implements Pick<Notices, "changed"> {
   readonly #options: PhoneNoticesOptions;
   readonly #check: Notices["changed"];
@@ -90,12 +69,26 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
   /** What the newest notification of each application is about, while it still waits on that. */
   readonly #about = new Map<number, string>();
   readonly #underWay = new Set<Promise<void>>();
+  readonly #listeners = new Set<() => void>();
+  /** The last status this computer took off each phone. The phone cannot tell that from one the
+   * person swiped away. */
+  readonly #tookOff = new Map<string, string>();
 
   constructor(options: PhoneNoticesOptions) {
     this.#options = options;
     this.#check = twice(options, (application, stopped) =>
       this.#looks.inTurn(() => this.#look(application)).catch(stopped),
     );
+  }
+
+  /** `changed` is called as the way to a phone changed, or how the last notification went. */
+  listen(changed: () => void): void {
+    this.#listeners.add(changed);
+  }
+
+  #changed(): void {
+    this.#options.changed();
+    for (const changed of this.#listeners) changed();
   }
 
   /** Reads the ways as the app starts. What waits by then is old, and no notification tells of it. */
@@ -124,15 +117,23 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     return this.#check(application);
   }
 
-  /**
-   * Keeps the way to the phone that asks, or none for a phone that wants no more. It tries a new one
-   * at once with a first notification, so the person sees whether it works.
-   */
+  /** Keeps the way to the phone that asks, or none for a phone that wants no more. */
   async set(given: NoticesWay | null, asker: Asker): Promise<typeof NoticesSet.Type> {
     checkStill(asker);
     if (asker.phone === undefined) throw new Refused("Only a phone hands over the way to it.");
     const key = await this.#options.workspace(keyOfPhone(asker.phone));
     const publicKey = Buffer.from(key).toString("base64url");
+    const set = await this.#sets(publicKey, given, asker);
+    const tookOff = this.#tookOff.get(publicKey);
+    return tookOff === undefined ? set : { ...set, tookOff };
+  }
+
+  /** Tries a new way at once with a first notification, so the person sees whether it works. */
+  async #sets(
+    publicKey: string,
+    given: NoticesWay | null,
+    asker: Asker,
+  ): Promise<typeof NoticesSet.Type> {
     if (given === null) {
       await this.#saves.inTurn(() => this.#forget([publicKey]));
       return { reached: false };
@@ -175,12 +176,25 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     });
   }
 
-  /** Forgets the status `status`, which stands on that phone's lock screen no more. */
-  statusOver(publicKey: string, status: string): Promise<void> {
+  /** Whether `to` still has this status, and the person still allows the phone. */
+  async stillStands(to: WithLockScreen): Promise<boolean> {
+    return (await this.allows(to.publicKey)) && this.#keptOf(to) !== undefined;
+  }
+
+  /** The way of `to` as it is kept now, unless the phone handed over another way or status since. */
+  #keptOf({ publicKey, way, lockScreen }: WithLockScreen): KeptWay | undefined {
+    const kept = this.#ways.get(publicKey);
+    if (kept === undefined || !sameWay(kept, way)) return undefined;
+    return kept.lockScreen?.status === lockScreen.status ? kept : undefined;
+  }
+
+  /** Forgets the status of `to`, which this computer took off its lock screen or which is gone. */
+  statusOver(to: WithLockScreen, how: "tookOff" | "gone"): Promise<void> {
     return this.#saves.inTurn(async () => {
-      const kept = this.#ways.get(publicKey);
-      // The phone handed over another one meanwhile, or wants no notifications any more.
-      if (kept?.lockScreen?.status !== status) return;
+      const kept = this.#keptOf(to);
+      if (kept === undefined) return;
+      const { publicKey, lockScreen } = to;
+      if (how === "tookOff") this.#tookOff.set(publicKey, lockScreen.status);
       const { lockScreen: _over, ...way } = kept;
       this.#ways = new Map(this.#ways).set(publicKey, way);
       await this.#write(this.#ways);
@@ -193,12 +207,23 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     await Promise.all(this.#underWay);
   }
 
+  /** The phone of this public key, while the person allows it. */
+  async #phone(publicKey: string) {
+    const phone = await this.#options.workspace(findPhone(Buffer.from(publicKey, "base64url")));
+    return phone?.removed === false ? phone : undefined;
+  }
+
+  /** Whether the person still allows the phone of this public key. */
+  async allows(publicKey: string): Promise<boolean> {
+    return (await this.#phone(publicKey)) !== undefined;
+  }
+
   /** The public key of each phone of `ways` that the person still allows, by its id. */
   async #phones(ways: PhoneWays): Promise<ReadonlyMap<number, string>> {
     const phones = new Map<number, string>();
     for (const publicKey of ways.keys()) {
-      const phone = await this.#options.workspace(findPhone(Buffer.from(publicKey, "base64url")));
-      if (phone?.removed === false) phones.set(phone.id, publicKey);
+      const phone = await this.#phone(publicKey);
+      if (phone !== undefined) phones.set(phone.id, publicKey);
     }
     return phones;
   }
@@ -210,7 +235,7 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
       const ways = new Map(this.#ways).set(publicKey, way);
       await this.#write(ways);
       this.#ways = ways;
-      this.#options.changed();
+      this.#changed();
     });
   }
 
@@ -228,7 +253,7 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
         this.#failing.delete(publicKey);
       }
       this.#ways = ways;
-      this.#options.changed();
+      this.#changed();
     }
     if (this.#written !== this.#ways) await this.#write(this.#ways);
   }
@@ -312,8 +337,7 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
         named,
       );
       const notice = {
-        title: fitting(words.title, MOST.title),
-        body: fitting(words.body, MOST.body),
+        ...words,
         application: String(application),
         replaces: `application-${application}`,
       };
@@ -326,7 +350,7 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     const { publicKey, way } = to;
     const sending = (async () => {
       if (tried > 0 && !(await still())) return;
-      const allowed = [...(await this.#phones(this.#ways)).values()].includes(publicKey);
+      const allowed = await this.allows(publicKey);
       const kept = this.#ways.get(publicKey);
       // A way the phone handed over since then is of a person who knows of what waits.
       if (!allowed || kept === undefined || !sameWay(kept, way)) return;
@@ -360,7 +384,7 @@ export class PhoneNotices implements Pick<Notices, "changed"> {
     if (now !== (this.#failing.get(publicKey) ?? "passed")) {
       if (reached) this.#failing.delete(publicKey);
       else this.#failing.set(publicKey, now);
-      this.#options.changed();
+      this.#changed();
     }
     if (kept.reached === reached) return;
     this.#ways = new Map(this.#ways).set(publicKey, { ...kept, reached });

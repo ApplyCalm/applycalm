@@ -22,9 +22,12 @@ export function lockScreensOn(desk: Desk) {
   const state = {
     /** The phones whose app is open. */
     here: new Set<number>(),
-    phonesOn: true,
+    turnedOff: false,
     /** Phone access is up by now. */
     served: true,
+    /** How many times the applications were read, and what the next reading waits for. */
+    read: 0,
+    slow: Promise.resolve(),
     failures,
   };
   let waiting: Wait[] = [];
@@ -35,17 +38,21 @@ export function lockScreensOn(desk: Desk) {
     tabLocked: () => false,
   });
   const phones = {
-    needs: () => {
+    needs: async () => {
+      const { slow } = state;
+      state.read += 1;
       needs.forget();
-      return needs.look();
+      const now = await needs.look();
+      await slow;
+      return now;
     },
     isHere: (phone: number) => state.here.has(phone),
+    turnedOff: () => state.turnedOff,
   };
   const lockScreens = new PhoneLockScreens({
     notices,
     server: passerToLockScreen(at),
     phones: () => (state.served ? phones : undefined),
-    phonesOn: () => state.phonesOn,
     after: (run, ms) => waiting.push({ run, ms }),
     failed: (error) => state.failures.push(error),
   });
@@ -76,7 +83,8 @@ export async function showing(desk: Desk, status = "status-1") {
   const shows = async (next: string) => {
     await phone.says({ lockScreen: standsAs(next) });
     const way: NoticesWay = { ...phone.way, lockScreen: handedAs(next) };
-    assert.deepEqual(await desk.notices.set(way, phone.asker), { reached: true });
+    const { reached } = await desk.notices.set(way, phone.asker);
+    assert.ok(reached);
   };
   await shows(status);
   desk.server.notices.length = 0;

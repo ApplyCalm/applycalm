@@ -20,6 +20,16 @@ export interface PassToLockScreen {
   readonly end: (to: NoticesWay, status: string) => Promise<Passed>;
 }
 
+/** The most the server takes of each text (`Notice`). */
+const MOST = { title: 120, body: 300 } as const;
+
+/** `text` in at most `most` letters of JavaScript's count, with no letter cut in half. */
+function fitting(text: string, most: number): string {
+  if (text.length <= most) return text;
+  const cut = text.slice(0, most - 1);
+  return `${cut.isWellFormed() ? cut : cut.slice(0, -1)}…`;
+}
+
 type Sending = Parameters<Parameters<typeof askServer>[2]>[0]["sending"];
 
 const gone = () => Effect.succeed<Passed>("gone");
@@ -46,9 +56,11 @@ const passed = (
 export const passerOn =
   (server: ServerAt): PassOn =>
   (to, notice) =>
-    passed(server, to, (sending) =>
-      sending.sendNotice({ params: { phone: to.phone }, payload: notice }),
-    );
+    passed(server, to, (sending) => {
+      const { title, body } = notice;
+      const fits = { title: fitting(title, MOST.title), body: fitting(body, MOST.body) };
+      return sending.sendNotice({ params: { phone: to.phone }, payload: { ...notice, ...fits } });
+    });
 
 export const passerToLockScreen = (server: ServerAt): PassToLockScreen => ({
   show: (to, status, now) =>

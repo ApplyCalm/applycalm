@@ -3,7 +3,6 @@
 // given no address of ApplyCalm's own server has none.
 import { app, net, powerMonitor } from "electron";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
-import type { Settings } from "../shared/settings.ts";
 import { PhoneLockScreens } from "./phone-lock-screens.ts";
 import { PhoneNotices, type PhoneNoticesOptions } from "./phone-notices.ts";
 import type { ServedPhones } from "./phones-ipc.ts";
@@ -18,8 +17,9 @@ interface TellsPhones extends Pick<
   "workspace" | "waits" | "text" | "failed" | "later"
 > {
   /** Phone access, once it is served. */
-  readonly phones: () => Pick<ServedPhones, "on" | "here" | "isHere" | "needs"> | undefined;
-  readonly settings: () => Settings;
+  readonly phones: () =>
+    | Pick<ServedPhones, "on" | "here" | "isHere" | "needs" | "turnedOff">
+    | undefined;
   /** Whether the person has the app's window in front. */
   readonly inFront: () => boolean;
   readonly send: (channel: string, about: null) => void;
@@ -39,7 +39,7 @@ export interface ClosedPhones {
 }
 
 export function closedPhonesIn(options: TellsPhones): ClosedPhones | undefined {
-  const { phones, inFront, gone, send, settings, failed } = options;
+  const { phones, inFront, gone, send, failed } = options;
   const address = serverOf(process.env, APPLYCALM_TEST_BUILD, APPLYCALM_SERVER);
   if (address === undefined) return undefined;
   const server = { address, version: app.getVersion(), fetch: throughChromium };
@@ -59,17 +59,12 @@ export function closedPhonesIn(options: TellsPhones): ClosedPhones | undefined {
     notices,
     server: passerToLockScreen(server),
     phones,
-    // The choice itself, as a quit ends Phone access and leaves the lock screen as it is.
-    phonesOn: () => settings().phones?.on === true,
     after,
     failed,
   });
   return {
     notices,
-    begin: async () => {
-      await notices.begin();
-      lockScreens.changed();
-    },
+    begin: () => notices.begin(),
     changed: (application) => {
       if (application !== undefined) void notices.changed(application);
       lockScreens.changed();

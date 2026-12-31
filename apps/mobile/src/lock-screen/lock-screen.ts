@@ -125,6 +125,19 @@ export class LockScreen {
     this.#changed();
   };
 
+  /** The computer took off `status`, so nobody swiped that one away and another can start. */
+  readonly tookOff = (status: string): void => {
+    this.#last = this.#last.then(() => this.#forgets(status));
+  };
+
+  #forgets(status: string): void {
+    if (this.#mine?.status.id !== status || this.#stands?.status.id === status) return;
+    this.#mine = undefined;
+    this.#swiped = undefined;
+    this.#told = undefined;
+    this.#changed();
+  }
+
   #changed(): void {
     // The status can go while it is told something. It names employers, so it is not left as it is.
     this.#last = this.#last.then(() => this.#show()).catch(() => this.#tellsAgain(AGAIN_MS));

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { NotPassedOn } from "@applycalm/server-contract/refusals";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { handedAs, standsAs } from "../lock-screen-handed.ts";
@@ -122,8 +123,8 @@ void test(
       `${JSON.stringify({ turns: turnsIn("en", FORM, []) })}\n`,
     );
     const start = { ...HERE, APPLYCALM_SERVER: own.address };
-    const app = await startApp(folder, { language: "en", appearance: "light" }, start);
-    const { lockScreens, ended } = own.server;
+    let app = await startApp(folder, { language: "en", appearance: "light" }, start);
+    const { lockScreens, ended, refuses } = own.server;
     /** The first status that asks the person for this, once the server passed it on. */
     const asks = (says: string) =>
       until(says, () =>
@@ -147,18 +148,22 @@ void test(
       phone.leave();
       const about = { status: "one", heading: `Needs you: \u2068${JOB.company}\u2069` };
       const { rows, ...first } = await asks("Confirm the site");
-      assert.deepEqual(first, { ...about, news: false, space: { s: 8 } });
+      assert.deepEqual(first, { ...about, news: true, space: { s: 8 } });
       assert.equal(rows[0]?.name, JOB.role);
       await card.getByRole("button", { name: say("site.confirm") }).click();
       await fitCard(page, say);
       const { rows: _next, ...second } = await asks("Choose a CV");
       assert.deepEqual(second, { ...about, news: true, space: { s: 8 } });
       await openSettings(page, "phones");
+      refuses.push(new NotPassedOn());
       await accessChoice(page, say, "off").click();
-      assert.deepEqual(await until("the end", () => ended[0]), {
-        phone: way.phone,
-        status: "one",
-      });
+      await until("a first try", () => (refuses.length === 0 ? true : undefined));
+      assert.deepEqual(ended, []);
+      // The app quits before its next try, so its next start takes the status off.
+      await app.close();
+      app = await startApp(folder, { language: "en", appearance: "light" }, start);
+      const status = { phone: way.phone, status: "one" };
+      assert.deepEqual(await until("the end", () => ended[0]), status);
     } finally {
       await app.close();
       await own.close();
