@@ -46,6 +46,8 @@ export interface Cues extends SystemsCue {
   readonly APPLYCALM_SIGN_IN_MS?: string;
   /** Where the app finds its own newer version. Without it, it looks for none (update-site.ts). */
   readonly APPLYCALM_UPDATE_FEED?: string;
+  /** The test's own server in place of ApplyCalm's, which a test build otherwise knows none of. */
+  readonly APPLYCALM_SERVER?: string;
   /** The app's one file, which its own update replaces. */
   readonly APPIMAGE?: string;
   /** The bytes of memory of the computer the test plays, by which pages stay open. */

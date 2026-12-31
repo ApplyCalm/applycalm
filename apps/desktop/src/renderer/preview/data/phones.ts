@@ -6,8 +6,20 @@ const ON: PhonesView = {
   access: { state: "on" },
   tailscale: true,
   phones: [
-    { id: "1", name: "Maya's Pixel", lastSeenAt: at(11, 2).toISOString(), here: true },
-    { id: "2", name: "هاتف مايا القديم", lastSeenAt: at(8, 14).toISOString(), here: false },
+    {
+      id: "1",
+      name: "Maya's iPhone",
+      lastSeenAt: at(11, 2).toISOString(),
+      here: true,
+      notices: "on",
+    },
+    {
+      id: "2",
+      name: "هاتف مايا القديم",
+      lastSeenAt: at(8, 14).toISOString(),
+      here: false,
+      notices: null,
+    },
   ],
   pairing: null,
 };

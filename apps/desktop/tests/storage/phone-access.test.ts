@@ -13,7 +13,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { computerName } from "../../src/main/computer-name.ts";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
-import { CALLS_LISTED } from "../../src/main/phone-calls.ts";
+import { callsListed } from "../../src/main/phone-calls.ts";
 import { PHONE_KEY_FILE } from "../../src/main/phone-key.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
 import { readSettings } from "../../src/main/settings-store.ts";
@@ -310,7 +310,7 @@ void test("a connected phone hears of another address of the computer, once", ()
     desk.addresses = [HERE, "::1"];
     mock.timers.tick(LOOK_MS);
     const place = { hosts: [HERE, "::1"], port: invite.port, ...computerName(hostname()) };
-    const said = { calls: CALLS_LISTED, phone: "Rana’s phone", now: 0 };
+    const said = { calls: callsListed(false), phone: "Rana’s phone", now: 0 };
     const allowed = { type: "pair", state: "allowed", ...place, ...said };
     // Its time is another at each word (phone-rename.test.ts).
     assert.deepEqual({ ...(await hearsPast("list", phone)), now: 0 }, allowed);

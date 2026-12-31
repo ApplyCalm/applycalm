@@ -1,0 +1,137 @@
+// A desk with what the computer sends to phones whose app is closed: a real workspace, a server of
+// the contract that keeps what it passed on, and a clock the test moves.
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { addApplication } from "@applycalm/core/applications";
+import { pairPhone } from "@applycalm/core/paired-devices";
+import type { NoticesWay } from "@applycalm/core/phone-link/notices";
+import { askSite, proposeRoute, startRun } from "@applycalm/core/runs";
+import { askServer } from "@applycalm/server-contract/client";
+import { Effect, Redacted } from "effect";
+import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
+import { phoneAsker } from "../../src/main/asker.ts";
+import { startMainI18n } from "../../src/main/main-i18n.ts";
+import { PhoneNotices } from "../../src/main/phone-notices.ts";
+import { passerOn } from "../../src/main/server-notices.ts";
+import { waitsNow } from "../../src/main/waits-now.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { testFolder } from "./folder.ts";
+
+const root = testFolder("phone-notices");
+export const HOST = "apply.orchard-lane.example";
+
+interface Wait {
+  readonly run: () => void;
+  readonly ms: number;
+}
+
+export type Desk = Awaited<ReturnType<typeof deskOn>>;
+
+/** One start of the app on the folder `data`, with the phones that `server` knows. */
+export async function deskOn(
+  server = new StandInServer(),
+  data = mkdtempSync(join(root, "data-")),
+) {
+  const workspace = openWorkspace(join(data, "workspace"));
+  const state = {
+    phonesOn: true,
+    /** The person is at the computer, or has the phone's app open. */
+    sees: false,
+    waiting: [] as Wait[],
+    failures: [] as unknown[],
+    pageTold: 0,
+  };
+  const at = { address: "https://server.example", version: "0.0.1", fetch: server.fetch };
+  const notices: PhoneNotices = new PhoneNotices({
+    data,
+    workspace,
+    waits: waitsNow({
+      workspace,
+      busy: () => false,
+      page: () => undefined,
+      later: () => undefined,
+      changed: () => undefined,
+    }),
+    passOn: passerOn(at),
+    text: await startMainI18n("en"),
+    phonesOn: () => state.phonesOn,
+    sees: () => state.sees,
+    after: (run, ms) => state.waiting.push({ run, ms }),
+    changed: () => {
+      state.pageTold += 1;
+    },
+    failed: (error) => state.failures.push(error),
+    later: () => assert.fail("A look failed"),
+  });
+  await notices.begin();
+  /** Lets the shortest wait pass, and gives how long it was. */
+  const pass = async () => {
+    const next = state.waiting.toSorted((one, other) => one.ms - other.ms)[0];
+    assert.ok(next !== undefined, "Nothing waits");
+    state.waiting.splice(state.waiting.indexOf(next), 1);
+    next.run();
+    await notices.idle();
+    return next.ms;
+  };
+  /** Tells of a change of `application`, as telling.ts does, and lets what it sends arrive. */
+  const changed = async (application: number) => {
+    await notices.changed(application);
+    await notices.idle();
+  };
+  return { data, workspace, server, state, notices, at, pass, changed };
+}
+
+/** Pairs a phone, which registers with the server and makes a key for this computer. */
+export async function phoneOf({ workspace, server, at }: Desk, name: string, language = "en") {
+  const id = await workspace(
+    pairPhone({ name, publicKey: crypto.getRandomValues(new Uint8Array(32)) }),
+  );
+  const computer = Redacted.make(
+    Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"),
+  );
+  const own = await Effect.runPromise(
+    askServer(at, undefined, ({ registering }) => registering.register()),
+  );
+  const payload = {
+    change: 1,
+    system: "ios",
+    sandbox: true,
+    notices: "ab".repeat(32),
+    lockScreen: null,
+    computers: [computer],
+  } as const;
+  await Effect.runPromise(askServer(at, own.key, ({ phone }) => phone.setPhone({ payload })));
+  const way: NoticesWay = { phone: own.id, key: computer, language };
+  /** Takes back the address for notifications, as a phone does whose person said no. */
+  const saysNo = () =>
+    Effect.runPromise(
+      askServer(at, own.key, ({ phone }) =>
+        phone.setPhone({ payload: { ...payload, change: 2, notices: null } }),
+      ),
+    );
+  assert.ok(server.phones.has(own.id));
+  return { id, way, saysNo, asker: phoneAsker(() => true, id) };
+}
+
+/** An application whose site card waits on the person. */
+export async function asksSite(
+  { workspace }: Desk,
+  company: string | null,
+  roleTitle: string | null,
+) {
+  const application = await workspace(
+    addApplication({
+      company,
+      roleTitle,
+      location: null,
+      sourceUrl: "https://orchard-lane.example/jobs/one",
+      status: "in_progress",
+    }),
+  );
+  const run = await workspace(startRun(application, "codex"));
+  const url = `https://${HOST}/one`;
+  await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: "The posting." }));
+  await workspace(askSite(run, HOST));
+  return application;
+}

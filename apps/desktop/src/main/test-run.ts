@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 
 import { totalmem } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { addressOf } from "@applycalm/server-contract/client";
 import type {
   BaseWindow,
   Clipboard,
@@ -264,6 +265,16 @@ export const updateFeed = (
   env: Readonly<Record<string, string | undefined>>,
   testBuild: boolean,
 ): string | undefined => (testBuild ? folderOf(env["APPLYCALM_UPDATE_FEED"]) : undefined);
+
+/**
+ * The address of ApplyCalm's own server that this build was given, or nothing. A test build has that
+ * of the test's own, so no test ever calls a live one.
+ */
+export const serverOf = (
+  env: Readonly<Record<string, string | undefined>>,
+  testBuild: boolean,
+  built: string,
+): string | undefined => addressOf(testBuild ? env["APPLYCALM_SERVER"] : built);
 
 /** The bytes of memory this computer has, or in a test build those the test plays. */
 export const memoryOf = (

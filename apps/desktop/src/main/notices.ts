@@ -93,7 +93,7 @@ export function twice({ later, failed }: Again, check: Check): Notices["changed"
 
 /** What waits as the app starts, by its keys. A failure whose retry stands in the line is old too,
  * should the person take it out again. */
-const oldNews = (application: number) =>
+export const oldNews = (application: number) =>
   Effect.gen(function* () {
     const waits = [yield* attentionOf(application), yield* waitsOrNext(application)];
     return waits.flatMap((one) => (one === undefined ? [] : [one.key]));
