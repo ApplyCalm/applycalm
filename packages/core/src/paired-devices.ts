@@ -59,6 +59,23 @@ export const findPhone = (publicKey: Uint8Array) =>
     return Option.getOrUndefined(yield* find(publicKey));
   });
 
+/** The public key of the phone `id`, which stays its own where a restored workspace gives the
+ * number to another one. */
+export const keyOfPhone = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ publicKey: Schema.Uint8Array }),
+      execute: (phone) => sql`
+        SELECT public_key AS publicKey FROM paired_devices
+        WHERE id = ${phone} AND revoked_at IS NULL
+      `,
+    });
+    const found = yield* find(id);
+    return Option.isNone(found) ? yield* new PhoneNotFound({ id }) : found.value.publicKey;
+  });
+
 /**
  * Saves a phone the person allowed, and answers with its id. It fails for a key that was allowed
  * before, so no way leads back in for the key of a removed phone.

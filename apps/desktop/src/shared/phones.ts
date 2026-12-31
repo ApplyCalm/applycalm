@@ -11,6 +11,8 @@ const PhoneSchema = Schema.Struct({
   lastSeenAt: Schema.String,
   /** It is connected now. */
   here: Schema.Boolean,
+  /** It gets notifications while its app is closed, or the last one did not get through. */
+  notices: Schema.NullOr(Schema.Literals(["on", "failing"])),
 });
 export type Phone = typeof PhoneSchema.Type;
 

@@ -12,7 +12,13 @@ import { type Asker, queueOf, Refused, THE_PAGE } from "../../src/main/asker.ts"
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-import { CV_PAGE, PhoneCalls, RENAME_PHONE, START_LINK } from "../../src/main/phone-calls.ts";
+import {
+  CV_PAGE,
+  PhoneCalls,
+  RENAME_PHONE,
+  SET_NOTICES,
+  START_LINK,
+} from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
@@ -72,6 +78,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   moveInLine: LINE_CHANNELS.move,
   openAskedSite: CHANNELS.openAskedSite,
   renamePhone: RENAME_PHONE,
+  setNotices: SET_NOTICES,
   savedCvPdf: CHANNELS.savedCvPdf,
   skipJob: CHANNELS.skipJob,
   startJob: START_LINK,
@@ -105,7 +112,7 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const reached = new Set<string>();
     const failed = await failedFill(workspace, data);
     const seen = await viewOf(workspace, failed);
-    const phones = [...PHONE_ONLY, START_LINK, RENAME_PHONE];
+    const phones = [...PHONE_ONLY, START_LINK, RENAME_PHONE, SET_NOTICES];
     for (const channel of [...Object.values(CHANNELS), ...Object.values(LINE_CHANNELS), ...phones])
       calls.serve(channel, async () => {
         reached.add(channel);

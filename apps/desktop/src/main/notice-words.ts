@@ -22,7 +22,7 @@ export const besideKind = ({
   ...(gone === undefined ? {} : { gone }),
 });
 
-interface Named {
+export interface Named {
   readonly role: string | null;
   readonly company: string | null;
 }

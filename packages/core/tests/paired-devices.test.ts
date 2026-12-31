@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import {
   findPhone,
   forgetPhones,
+  keyOfPhone,
   listPhones,
   nameOfPhone,
   pairPhone,
@@ -30,6 +31,16 @@ void test("a phone the person allowed is known by its key, and no other key is",
     assert.deepEqual(await inStore(folder, listPhones), [
       { id, name: "Rana’s phone", lastSeenAt: iso(NOW) },
     ]);
+  }));
+
+void test("the key of an allowed phone is the one it was let in with, and no other phone has one", () =>
+  inFolder(async (folder) => {
+    const rana = await atTime(folder, NOW, pairPhone(RANA));
+    const old = await atTime(folder, NOW, pairPhone(OLD));
+    assert.deepEqual(new Uint8Array(await inStore(folder, keyOfPhone(old))), OLD.publicKey);
+    await atTime(folder, NOW + MINUTE, removePhone(rana));
+    for (const gone of [rana, 99])
+      assert.ok((await failure(folder, keyOfPhone(gone))) instanceof PhoneNotFound);
   }));
 
 void test("the phones are listed by the time each was last seen, the latest first", () =>

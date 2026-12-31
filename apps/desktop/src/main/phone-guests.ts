@@ -52,7 +52,7 @@ export type Pairing =
   | { readonly state: "gone" };
 
 export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
-  /** Where a phone finds this computer now, and what the computer is called. */
+  /** Where a phone finds this computer now, what it is called and what it carries out. */
   readonly place: () => Computer;
   /** Carries out a call of an allowed phone, or fails (phone-calls.ts). */
   readonly makeCall: (call: PhoneCall, caller: Caller) => Promise<Schema.Json | undefined>;
@@ -101,6 +101,11 @@ export class PhoneGuests {
 
   isHere(phone: number): boolean {
     return this.#here.has(phone);
+  }
+
+  /** Whether a phone has its app open now. Its connection ends as the app goes to the back. */
+  get anyHere(): boolean {
+    return this.#here.size > 0;
   }
 
   /** Tells, from now on, whether the person still allows `phone`. */

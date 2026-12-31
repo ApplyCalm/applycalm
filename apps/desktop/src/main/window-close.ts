@@ -26,8 +26,10 @@ interface CloseOptions {
   readonly icon?: ShowIcon | undefined;
 }
 
-export type AwayOptions = Omit<Parameters<typeof servePhones>[1], "turned" | "waits"> &
-  Omit<CloseOptions, "phonesOn"> & { readonly tell: Pick<Telling, "phonesTurned" | "waits"> };
+export type AwayOptions = Omit<Parameters<typeof servePhones>[1], "turned" | "waits" | "notices"> &
+  Omit<CloseOptions, "phonesOn"> & {
+    readonly tell: Pick<Telling, "phonesTurned" | "waits" | "phoneNotices">;
+  };
 
 export interface PhonesAway extends ServedPhones {
   /** Hears that the window is opened again. */
@@ -108,6 +110,7 @@ export function servePhonesAway(window: BrowserWindow, options: AwayOptions): Ph
     tell.phonesTurned();
     stays.turned();
   };
-  phones = servePhones(window, { ...options, turned, waits: tell.waits });
+  const { waits, phoneNotices: notices } = tell;
+  phones = servePhones(window, { ...options, turned, waits, notices });
   return { ...phones, opened: stays.opened };
 }

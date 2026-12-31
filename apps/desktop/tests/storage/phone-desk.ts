@@ -9,7 +9,7 @@ import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { waitsNow } from "../../src/main/waits-now.ts";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
-import { PhoneCalls } from "../../src/main/phone-calls.ts";
+import { callsListed, PhoneCalls } from "../../src/main/phone-calls.ts";
 import { type LiveApp, PhoneLive } from "../../src/main/phone-live.ts";
 import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
@@ -117,6 +117,9 @@ export interface Desk {
   addresses: readonly string[];
 }
 
+/** A build that knows no server of ApplyCalm's own (phone-notices-desk.ts has one). */
+const NO_SERVER = { calls: callsListed(false), notices: async () => new Map() };
+
 /** One start of the app on the folder `data`. */
 export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<Desk> {
   const file = join(data, "settings.json");
@@ -142,6 +145,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     addresses: () => desk.addresses,
     makeCall: (call, caller) => calls.make(call, caller, { workspace, waits: quiet.options.waits }),
     live: liveWith(live),
+    ...NO_SERVER,
     changed: () => {
       told += 1;
       news.resolve();

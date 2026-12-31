@@ -35,6 +35,7 @@ async function bundleMain(): Promise<boolean> {
     APPLYCALM_TEST_BUILD: "false",
     APPLYCALM_DEV_BUILD: "true",
     APPLYCALM_ENCRYPTS_COOKIES: "false",
+    APPLYCALM_SERVER: JSON.stringify(process.env["APPLYCALM_SERVER"] ?? ""),
     APPLYCALM_UPDATES: JSON.stringify("nobody"),
   };
   const results = await Promise.all([

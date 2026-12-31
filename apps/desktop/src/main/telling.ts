@@ -16,6 +16,9 @@ import { type Again, type Banner, type NoticeOptions, type Notices, notices } fr
 import type { JobRuns } from "./job-run.ts";
 import { followUpWords, noticeWords, severalWords } from "./notice-words.ts";
 import { outsideNotice } from "./outside-notice.ts";
+import type { PhoneNotices } from "./phone-notices.ts";
+import { phoneNoticesIn } from "./phone-telling.ts";
+import type { ServedPhones } from "./phones-ipc.ts";
 import { type WaitsNow, waitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -59,8 +62,8 @@ export interface TellingOptions {
   readonly text: i18n;
   /** The turns, once they are served. */
   readonly runs: () => Pick<JobRuns, "anyWorking" | "goingOn" | "line" | "pagesHand"> | undefined;
-  /** Whether a phone may call at any time, which it cannot do to a computer that sleeps. */
-  readonly phonesOn: () => boolean;
+  /** Phone access, once it is served: whether it is on, and whether a phone has its app open. */
+  readonly phones: () => Pick<ServedPhones, "on" | "here"> | undefined;
   /** Brings the app's window to the front, as the person's press on a notification asks. */
   readonly toFront: () => void;
   readonly failed: (error: unknown) => void;
@@ -92,6 +95,8 @@ export interface Telling {
   readonly look: (told: LookTold) => void;
   /** Keeps the computer awake for the phones from now on, or no more. */
   readonly phonesTurned: () => void;
+  /** Tells a phone whose app is closed, in a build that knows ApplyCalm's own server. */
+  readonly phoneNotices: PhoneNotices | undefined;
 }
 
 const later = (then: () => unknown, ms: number) => {
@@ -123,9 +128,13 @@ const followUpsIn = ({ send, gone }: Page, draw: DrawBanner, options: TellingOpt
     later,
   });
 
-/** The hold that keeps the computer awake while a turn works or a phone may call. */
-const awakeFor = ({ settings, runs, phonesOn }: TellingOptions) =>
-  keepAwake({
+/**
+ * The hold that keeps the computer awake while a turn works or a phone may call, which it cannot do
+ * to a computer that sleeps.
+ */
+const awakeFor = ({ settings, runs, phones }: TellingOptions) => {
+  const phonesOn = () => phones()?.on() ?? false;
+  return keepAwake({
     hold: {
       start: () => powerSaveBlocker.start("prevent-app-suspension"),
       stop: (id) => powerSaveBlocker.stop(id),
@@ -134,6 +143,7 @@ const awakeFor = ({ settings, runs, phonesOn }: TellingOptions) =>
     working: () => phonesOn() || (runs()?.anyWorking() ?? false),
     later,
   });
+};
 
 /** What waits on the person, for the notifications and the phones. */
 const waitsIn = (
@@ -204,6 +214,25 @@ const looksIn = ({ send }: Page, draw: DrawBanner, options: TellingOptions, ways
     },
   });
 
+/** The notifications on this computer of what an application waits for. */
+const noticesIn = (
+  { send, gone }: Page,
+  draw: DrawBanner,
+  options: TellingOptions,
+  shared: Ways & Again & Pick<Telling, "waits">,
+) =>
+  notices({
+    ...shared,
+    workspace: options.workspace,
+    ...drawsIn(options, draw),
+    together: (then) => void later(() => gone() || then(), TOGETHER_MS),
+    open: (application) => {
+      options.toFront();
+      send(CHANNELS.openApplication, application === undefined ? null : String(application));
+    },
+    woke: (application) => send(CHANNELS.jobChanged, String(application)),
+  });
+
 /** Counts what waits as the app starts as told. */
 async function primes(workspace: Workspace, told: Notices): Promise<void> {
   const applications = await workspace(listApplications);
@@ -223,24 +252,15 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   const waits = waitsIn(options, gone, (application) => changed(application));
   const ways = waysIn(window, settings);
   const again = againIn(gone, options.failed);
-  const told = notices({
-    ...ways,
-    ...again,
-    workspace,
-    waits,
-    ...drawsIn(options, draw),
-    together: (then) => void later(() => gone() || then(), TOGETHER_MS),
-    open: (application) => {
-      options.toFront();
-      send(CHANNELS.openApplication, application === undefined ? null : String(application));
-    },
-    woke: (application) => send(CHANNELS.jobChanged, String(application)),
-  });
+  const shared = { ...ways, ...again, waits };
+  const told = noticesIn(page, draw, options, shared);
+  const phoneNotices = phoneNoticesIn({ ...options, ...page, ...shared });
   const followUps = followUpsIn(page, draw, options);
   const tell = (application: number) => {
     send(CHANNELS.jobChanged, String(application));
     options.also(application);
     void told.changed(application);
+    void phoneNotices?.changed(application);
   };
   const family = familyTold(workspace, tell, again);
   const changed = (application: number) => {
@@ -256,7 +276,9 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
       options.also(application);
     },
     waits,
-    seen: () => primes(workspace, told),
+    seen: async () => {
+      await Promise.all([primes(workspace, told), phoneNotices?.begin()]);
+    },
     started: () => {
       // A timer stands still while the computer sleeps, and the day may have come by then.
       powerMonitor.on("resume", () => void followUps.look());
@@ -265,6 +287,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     outsideJob: outsideIn(page, draw, options, ways),
     look: looksIn(page, draw, options, ways),
     phonesTurned: awake,
+    phoneNotices,
     settingsChanged: () => {
       options.also();
       awake();

@@ -11,6 +11,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { addressOf } from "@applycalm/server-contract/client";
 import { build as pack } from "electron-builder";
 import { build as buildPage } from "vite";
 import { writeBesideMain } from "./beside-main.ts";
@@ -41,6 +42,8 @@ const target = buildTarget(process.argv.slice(2));
 const { forTests, installer } = target;
 // Read first, so half a set of secrets stops the build before its long work.
 const signing = signingOf(installer, process.env);
+// ApplyCalm's own server, which the official builds alone are given (docs/DEVELOPERS.md).
+const server = addressOf(process.env["APPLYCALM_SERVER"]) ?? "";
 const stage = join(desktop, "dist", target.stage);
 const clean = process.argv.includes("--clean");
 // A test build never replaces a person's build, which keeps its Dock icon.
@@ -85,6 +88,7 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
         APPLYCALM_TEST_BUILD: String(forTests),
         APPLYCALM_DEV_BUILD: String(devBuild),
         APPLYCALM_ENCRYPTS_COOKIES: String(encryptsCookies(target, signing)),
+        APPLYCALM_SERVER: JSON.stringify(server),
         APPLYCALM_UPDATES: JSON.stringify(devBuild ? "nobody" : updatesOf(target, signing)),
       },
     }),

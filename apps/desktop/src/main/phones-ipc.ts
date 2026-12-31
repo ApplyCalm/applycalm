@@ -1,6 +1,7 @@
 // IPC handlers for Settings' Phones: Phone access, a phone that asks and the phones allowed
 // (rule 26; docs/ARCHITECTURE.md §8).
 import { watchTab } from "@applycalm/browser-engine/pictures";
+import { SetNotices } from "@applycalm/core/phone-link/notices";
 import { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
 import { app, type BrowserWindow } from "electron";
 import { Schema } from "effect";
@@ -11,8 +12,9 @@ import { handle, handlePhone } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
-import { phoneCalls, RENAME_PHONE } from "./phone-calls.ts";
+import { callsListed, phoneCalls, RENAME_PHONE, SET_NOTICES } from "./phone-calls.ts";
 import { PhoneLive } from "./phone-live.ts";
+import type { PhoneNotices } from "./phone-notices.ts";
 import { anyOwnSetup } from "./run-settings.ts";
 
 interface PhonesOptions extends Pick<
@@ -21,6 +23,8 @@ interface PhonesOptions extends Pick<
 > {
   /** The addresses a test gives in place of this computer's own. */
   readonly addresses: (() => readonly string[]) | undefined;
+  /** Tells a phone whose app is closed, in a build that knows ApplyCalm's own server. */
+  readonly notices: PhoneNotices | undefined;
   /** Hears that Phone access may be on or off now. */
   readonly turned: () => void;
   /** The searches for jobs, once they are served. */
@@ -47,13 +51,15 @@ export interface ServedPhones extends Pick<
   readonly jobChanged: (application?: number) => void;
   /** Whether Phone access is on now. */
   readonly on: () => boolean;
+  /** Whether a phone has its app open now. */
+  readonly here: () => boolean;
   /** Sends every phone away as the app quits. */
   readonly quit: () => Promise<void>;
 }
 
 /** Listens for phones when the person had Phone access on. Every call it lists is served by then. */
 export function servePhones(window: BrowserWindow, options: PhonesOptions): ServedPhones {
-  const { workspace, settings, failed, waits, addresses, turned, finds } = options;
+  const { workspace, settings, failed, waits, addresses, turned, finds, notices } = options;
   const { line } = options.runs;
   const access = new PhoneAccess({
     data: app.getPath("userData"),
@@ -65,7 +71,11 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     waits,
     newJobs: async () => finds()?.newJobs(),
     line: async () => line?.view(),
-    removed: async (phone) => line?.leaveOf(phone),
+    removed: async (phone) => {
+      await Promise.all([line?.leaveOf(phone), notices?.sweep()]);
+    },
+    calls: callsListed(notices !== undefined),
+    notices: async () => (await notices?.standing()) ?? new Map(),
     addresses: addresses ?? phoneAddresses,
     changed: () => {
       turned();
@@ -85,9 +95,12 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
     access.remove(Number(phone)),
   );
   handlePhone(RENAME_PHONE, PhoneRenamed, (given, asker) => access.rename(given, asker));
+  if (notices !== undefined)
+    handlePhone(SET_NOTICES, SetNotices, (given, asker) => notices.set(given, asker));
   void access.start().catch(failed);
   return {
     on: () => access.on,
+    here: () => access.anyHere,
     jobChanged: (application) =>
       application === undefined ? access.tabsChanged() : access.jobChanged(application),
     allowed: (phone) => access.allowed(phone),

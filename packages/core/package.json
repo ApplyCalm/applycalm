@@ -137,6 +137,7 @@
     "./phone-link/profile": "./src/phone-link/profile.ts",
     "./phone-link/invite": "./src/phone-link/invite.ts",
     "./phone-link/phone-name": "./src/phone-link/phone-name.ts",
+    "./phone-link/notices": "./src/phone-link/notices.ts",
     "./phone-link/crypto": "./src/phone-link/crypto.ts",
     "./phone-link/codes": "./src/phone-link/codes.ts",
     "./phone-link/node-crypto": "./src/phone-link/node-crypto.ts"

@@ -161,7 +161,16 @@ function PhoneRow({ phone, onRemove }: { readonly phone: Phone; readonly onRemov
           {t("settings.phones.remove")}
         </Button>
       }
-    />
+    >
+      {phone.notices === null ? null : (
+        <p className="text-small text-ink-muted">{t("settings.phones.noticesOn")}</p>
+      )}
+      {phone.notices === "failing" ? (
+        <p role="alert" className="text-small text-danger">
+          {t("settings.phones.noticesFailing")}
+        </p>
+      ) : null}
+    </SettingsRow>
   );
 }
 

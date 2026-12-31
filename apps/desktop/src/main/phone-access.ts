@@ -34,6 +34,10 @@ export interface PhoneAccessOptions extends Pick<
   readonly workspace: Workspace;
   readonly settings: Pick<SettingsKeeper, "current" | "edit">;
   readonly addresses: () => readonly string[];
+  /** The calls this computer carries out for a phone (phone-calls.ts). */
+  readonly calls: readonly string[];
+  /** How notifications reach each phone whose app is closed, by its id (phone-notices.ts). */
+  readonly notices: () => Promise<ReadonlyMap<number, "on" | "failing">>;
   readonly changed: () => void;
   readonly failed: (error: unknown) => void;
 }
@@ -54,7 +58,11 @@ export class PhoneAccess {
     this.#options = options;
     this.#guests = new PhoneGuests({
       ...options,
-      place: () => ({ ...this.#listener.place, ...computerName(hostname()) }),
+      place: () => ({
+        ...this.#listener.place,
+        ...computerName(hostname()),
+        calls: options.calls,
+      }),
     });
     this.#listener = this.#newListener();
   }
@@ -62,6 +70,11 @@ export class PhoneAccess {
   /** Whether Phone access is on, also while no network lets a phone in. */
   get on(): boolean {
     return this.#looking !== undefined;
+  }
+
+  /** Whether a phone has its app open now. */
+  get anyHere(): boolean {
+    return this.#guests.anyHere;
   }
 
   /** Listens again as the app starts, when the person had Phone access on. */
@@ -185,6 +198,7 @@ export class PhoneAccess {
 
   async view(): Promise<PhonesView> {
     const phones = await this.#options.workspace(listPhones);
+    const notices = await this.#options.notices();
     return {
       access: this.#listening,
       tailscale: this.#options.addresses().some(isTailscaleAddress),
@@ -192,6 +206,7 @@ export class PhoneAccess {
         ...phone,
         id: String(phone.id),
         here: this.#guests.isHere(phone.id),
+        notices: notices.get(phone.id) ?? null,
       })),
       pairing: this.#pairingShown(),
     };

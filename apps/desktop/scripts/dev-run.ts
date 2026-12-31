@@ -10,7 +10,7 @@ export const WATCHED = [
   ...["main", "pdf-page", "preload", "shared"].map((name) => join(desktop, "src", name)),
   join(desktop, "packaging", "tray"),
   join(repo, "playbooks"),
-  ...["browser-engine", "core", "harness-bridge", "resume-engine"].map((name) =>
+  ...["browser-engine", "core", "harness-bridge", "resume-engine", "server-contract"].map((name) =>
     join(repo, "packages", name, "src"),
   ),
 ];

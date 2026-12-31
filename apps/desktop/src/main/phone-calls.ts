@@ -3,6 +3,7 @@
 // `cvPage` and `cvPicture` draw a page of a PDF, `listApplications` says after which row its part
 // begins, `startJob` takes a link alone, so the person's own agent for new applications works on it,
 // `renamePhone` changes the name that Settings shows for the phone that asks, and for no other,
+// `setNotices` keeps or deletes how notifications reach that phone alone while its app is closed,
 // `getProfile` holds no line of a job or an entry, which `profileRow` gives for one of them, and
 // each change of a CV or of the profile names what the phone showed of it, or changes nothing.
 // `addCvOwnFile` takes the bytes of a file the person picked on the phone, in parts, as a phone can
@@ -91,6 +92,8 @@ interface Listed {
 export const CV_PAGE = "phone:cvPage";
 export const START_LINK = "phone:startJob";
 export const RENAME_PHONE = "phone:rename";
+/** It keeps the way to the phone that asks, through ApplyCalm's own server (phone-notices.ts). */
+export const SET_NOTICES = "phone:setNotices";
 /** Those on the person's own CVs, which phone-cvs.ts carries out. */
 export const PHONE_CVS = {
   open: "phone:cvToEdit",
@@ -218,6 +221,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ],
   ["startJob", { channel: START_LINK }],
   ["renamePhone", { channel: RENAME_PHONE }],
+  ["setNotices", { channel: SET_NOTICES }],
   [
     "listCvs",
     { channel: CHANNELS.listCvs, bare: true, told: (answer) => phoneCvList(parseCvRows(answer)) },
@@ -282,8 +286,12 @@ const CHANNELS_LISTED: ReadonlySet<string> = new Set(
   [...LISTED.values()].flatMap(({ channel }) => channel ?? []),
 );
 
-/** The names of the calls this computer carries out, which it tells each phone it lets in. */
-export const CALLS_LISTED: readonly string[] = [...LISTED.keys()];
+/**
+ * The names of the calls this computer carries out, which it tells each phone it lets in. A build
+ * that was given no address of ApplyCalm's own server has no way to a phone whose app is closed.
+ */
+export const callsListed = (server: boolean): readonly string[] =>
+  [...LISTED.keys()].filter((name) => server || name !== "setNotices");
 
 /** What runs a call of the page, with its input checked first. */
 type Served = (input: unknown, asker: Asker) => Promise<unknown>;

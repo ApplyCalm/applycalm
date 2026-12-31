@@ -1,0 +1,272 @@
+// Notifications on a phone whose app is closed (docs/ARCHITECTURE.md §8), for the phones whose
+// person turned them on there. Each names one application and what it waits on, once, in the
+// phone's language. None goes out while the person sees the same here or in the phone's open app.
+import { AT_WORK, listApplications } from "@applycalm/core/applications";
+import type { Attention } from "@applycalm/core/attention";
+import { findPhone, keyOfPhone } from "@applycalm/core/paired-devices";
+import type { NoticesSet, NoticesWay } from "@applycalm/core/phone-link/notices";
+import type { Notice } from "@applycalm/server-contract/sent";
+import { Redacted } from "effect";
+import type { i18n, TFunction } from "i18next";
+import { languageOfTag } from "../shared/languages.ts";
+import { type Asker, checkStill, Refused } from "./asker.ts";
+import { besideKind, type Named, noticeWords } from "./notice-words.ts";
+import { type Again, type Notices, oldNews, twice } from "./notices.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
+import { keepWays, type PhoneWays, waysIn } from "./phone-notice-file.ts";
+import type { Passed, PassOn } from "./server-notices.ts";
+import type { WaitsNow } from "./waits-now.ts";
+import type { Workspace } from "./workspace.ts";
+
+/** How long the person who sees it for themselves has, before the phone tells them. */
+const SEES_MS = 61_000;
+/** The waits before one that did not get through is sent again. */
+const AGAIN_MS = [10_000, 60_000] as const;
+/** The most the server takes of each text (`Notice`). */
+const MOST = { title: 120, body: 300 } as const;
+
+type Words = typeof Notice.Type;
+
+export interface PhoneNoticesOptions extends Again {
+  /** The app's data folder, which holds the ways to the phones. */
+  readonly data: string;
+  readonly workspace: Workspace;
+  readonly waits: WaitsNow;
+  readonly passOn: PassOn;
+  readonly text: i18n;
+  /** Whether Phone access is on. */
+  readonly phonesOn: () => boolean;
+  /** Whether the person is at this computer with the app in front, or has a phone's app open. */
+  readonly sees: () => boolean;
+  /** Runs `then` in `ms`, unless the app closed by then. */
+  readonly after: (then: () => void, ms: number) => void;
+  /** Hears that what Settings shows of a phone changed. */
+  readonly changed: () => void;
+}
+
+/** `text` in at most `most` letters of JavaScript's count, with no letter cut in half. */
+function fitting(text: string, most: number): string {
+  if (text.length <= most) return text;
+  const cut = text.slice(0, most - 1);
+  return `${cut.isWellFormed() ? cut : cut.slice(0, -1)}…`;
+}
+
+const sameWay = (one: NoticesWay, other: NoticesWay) =>
+  one.phone === other.phone && Redacted.value(one.key) === Redacted.value(other.key);
+
+export class PhoneNotices implements Pick<Notices, "changed"> {
+  readonly #options: PhoneNoticesOptions;
+  readonly #check: Notices["changed"];
+  #ways: PhoneWays = new Map();
+  /** The phones whose last notification did not get through. */
+  readonly #failing = new Set<string>();
+  readonly #looks = oneAtATime();
+  readonly #saves = oneAtATime();
+  /** What each application waited on that needs no notification any more. */
+  readonly #told = new Map<number, Set<string>>();
+  /** What the person sees for themselves, and whether they had their time for it. */
+  readonly #seen = new Map<number, { readonly key: string; over: boolean }>();
+  /** What the newest notification of each application is about, while it still waits on that. */
+  readonly #about = new Map<number, string>();
+  readonly #underWay = new Set<Promise<void>>();
+
+  constructor(options: PhoneNoticesOptions) {
+    this.#options = options;
+    this.#check = twice(options, (application, stopped) =>
+      this.#looks.inTurn(() => this.#look(application)).catch(stopped),
+    );
+  }
+
+  /** Reads the ways as the app starts. What waits by then is old, and no notification tells of it. */
+  async begin(): Promise<void> {
+    const { data, failed } = this.#options;
+    try {
+      this.#ways = await waysIn(data);
+    } catch (error) {
+      // Each phone hands its way over again as it calls, and that writes the file anew.
+      failed(error);
+    }
+    await this.sweep();
+    if (this.#ways.size > 0) await this.#countOld();
+  }
+
+  /** Tells the phones of what `application` waits on since its last change, once. */
+  changed(application: number): Promise<void> {
+    return this.#check(application);
+  }
+
+  /**
+   * Keeps the way to the phone that asks, or none for a phone that wants no more. It tries a new one
+   * at once with a first notification, so the person sees whether it works.
+   */
+  async set(given: NoticesWay | null, asker: Asker): Promise<typeof NoticesSet.Type> {
+    checkStill(asker);
+    if (asker.phone === undefined) throw new Refused("Only a phone hands over the way to it.");
+    const key = await this.#options.workspace(keyOfPhone(asker.phone));
+    const publicKey = Buffer.from(key).toString("base64url");
+    if (given === null) {
+      await this.#forget([publicKey]);
+      return { reached: false };
+    }
+    if (this.#ways.size === 0) await this.#looks.inTurn(() => this.#countOld());
+    const before = this.#ways.get(publicKey);
+    const known = before !== undefined && sameWay(before, given);
+    if (!known || before.language !== given.language)
+      await this.#change((ways) => ways.set(publicKey, given));
+    if (known && !this.#failing.has(publicKey)) return { reached: true };
+    const t = this.#wordsFor(given);
+    const first = { title: t("notice.phoneOn"), body: t("notice.phoneOnHelp"), replaces: "on" };
+    return { reached: (await this.#pass(publicKey, given, first)) === "passed" };
+  }
+
+  /** Deletes the ways to phones the person does not allow any more. */
+  async sweep(): Promise<void> {
+    const allowed = new Set((await this.#phones()).values());
+    await this.#forget([...this.#ways.keys()].filter((publicKey) => !allowed.has(publicKey)));
+  }
+
+  /** The phones that get notifications this way, and whether the last one got through. */
+  async standing(): Promise<ReadonlyMap<number, "on" | "failing">> {
+    const phones = await this.#phones();
+    return new Map(
+      [...phones].map(([id, key]) => [id, this.#failing.has(key) ? "failing" : "on"] as const),
+    );
+  }
+
+  /** Ends once every look and every try so far has ended. */
+  async idle(): Promise<void> {
+    await this.#looks.idle();
+    await Promise.all(this.#underWay);
+  }
+
+  /** The public key of each phone with a way to it that the person still allows, by its id. */
+  async #phones(): Promise<ReadonlyMap<number, string>> {
+    const phones = new Map<number, string>();
+    for (const publicKey of this.#ways.keys()) {
+      const phone = await this.#options.workspace(findPhone(Buffer.from(publicKey, "base64url")));
+      if (phone?.removed === false) phones.set(phone.id, publicKey);
+    }
+    return phones;
+  }
+
+  async #forget(phones: readonly string[]): Promise<void> {
+    if (!phones.some((publicKey) => this.#ways.has(publicKey))) return;
+    await this.#change((ways) => {
+      for (const publicKey of phones) ways.delete(publicKey);
+    });
+    for (const publicKey of phones) this.#failing.delete(publicKey);
+  }
+
+  #change(change: (ways: Map<string, NoticesWay>) => void): Promise<void> {
+    return this.#saves.inTurn(async () => {
+      const ways = new Map(this.#ways);
+      change(ways);
+      await keepWays(this.#options.data, ways);
+      this.#ways = ways;
+      this.#options.changed();
+    });
+  }
+
+  async #countOld(): Promise<void> {
+    const { workspace } = this.#options;
+    for (const { id, status } of await workspace(listApplications)) {
+      if (!AT_WORK.includes(status)) continue;
+      for (const key of await workspace(oldNews(id))) this.#count(id, key);
+    }
+  }
+
+  #count(application: number, key: string): void {
+    this.#seen.delete(application);
+    this.#told.set(application, (this.#told.get(application) ?? new Set<string>()).add(key));
+  }
+
+  async #look(application: number): Promise<void> {
+    if (this.#ways.size === 0) return;
+    const { waits: waitsOf, sees, phonesOn } = this.#options;
+    const found = await waitsOf(application);
+    const waits = found?.page === "taken" ? undefined : found;
+    if (this.#about.get(application) !== waits?.key) this.#about.delete(application);
+    if (waits === undefined || this.#told.get(application)?.has(waits.key) === true) return;
+    if (sees() && !this.#hadTime(application, waits.key)) return;
+    const named = await this.#nameOf(application);
+    this.#count(application, waits.key);
+    if (phonesOn() && !sees()) this.#tell(application, waits, named);
+  }
+
+  /** Whether the person had their time to see that `application` waits on `key`. It begins now. */
+  #hadTime(application: number, key: string): boolean {
+    const seen = this.#seen.get(application);
+    if (seen?.key === key) return seen.over;
+    const now = { key, over: false };
+    this.#seen.set(application, now);
+    this.#options.after(() => {
+      now.over = true;
+      void this.changed(application);
+    }, SEES_MS);
+    return false;
+  }
+
+  async #nameOf(application: number): Promise<Named> {
+    const all = await this.#options.workspace(listApplications);
+    const { roleTitle: role = null, company = null } =
+      all.find(({ id }) => id === application) ?? {};
+    return { role, company };
+  }
+
+  #wordsFor({ language }: NoticesWay): TFunction {
+    const { text } = this.#options;
+    // A phone app newer than this one can speak a language this one has no words in.
+    return text.getFixedT(languageOfTag(language) ?? text.language);
+  }
+
+  #tell(application: number, waits: Attention, named: Named): void {
+    this.#about.set(application, waits.key);
+    const still = () => this.#about.get(application) === waits.key && !this.#options.sees();
+    for (const [publicKey, way] of this.#ways) {
+      const words = noticeWords(
+        this.#wordsFor(way),
+        { kind: waits.kind, ...besideKind(waits) },
+        named,
+      );
+      const notice = {
+        title: fitting(words.title, MOST.title),
+        body: fitting(words.body, MOST.body),
+        application: String(application),
+        replaces: `application-${application}`,
+      };
+      this.#sends(publicKey, notice, still);
+    }
+  }
+
+  /** Sends `notice` now, and later again where it does not get through and `still` says so. */
+  #sends(publicKey: string, notice: Words, still: () => boolean, tried = 0): void {
+    const sending = (async () => {
+      const way = this.#ways.get(publicKey);
+      if (way === undefined || (tried > 0 && !still())) return;
+      const passed = await this.#pass(publicKey, way, notice);
+      const again = AGAIN_MS[tried];
+      if (typeof passed === "string" || again === undefined) return;
+      const wait = Math.max(again, passed.wait);
+      this.#options.after(() => this.#sends(publicKey, notice, still, tried + 1), wait);
+    })().catch(this.#options.failed);
+    this.#underWay.add(sending);
+    void sending.then(() => this.#underWay.delete(sending));
+  }
+
+  /** Tries `notice` once, and keeps what that says of the way to the phone. */
+  async #pass(publicKey: string, way: NoticesWay, notice: Words): Promise<Passed> {
+    const passed = await this.#options.passOn(way, notice);
+    const now = this.#ways.get(publicKey);
+    // The phone handed over another way meanwhile, or wants none.
+    if (now === undefined || !sameWay(now, way)) return passed;
+    if (passed === "gone") await this.#forget([publicKey]);
+    else {
+      const failed = passed !== "passed";
+      if (this.#failing.has(publicKey) === failed) return passed;
+      if (failed) this.#failing.add(publicKey);
+      else this.#failing.delete(publicKey);
+      this.#options.changed();
+    }
+    return passed;
+  }
+}
