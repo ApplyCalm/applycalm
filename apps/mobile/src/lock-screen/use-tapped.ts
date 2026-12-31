@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLink } from "../use.ts";
-import type { Tap } from "./address.ts";
+import type { Tap } from "@applycalm/core/phone-link/app-address";
 
 /**
  * Takes each tap outside the app, on the lock screen or a notification, and opens once what it

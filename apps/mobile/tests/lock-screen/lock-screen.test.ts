@@ -3,8 +3,9 @@ import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import type { LinkView } from "../../src/link/phone-link.ts";
 import { isolated } from "../../src/isolated.ts";
-import type { Content } from "../../src/lock-screen/content.ts";
+import type { Content } from "@applycalm/core/phone-link/lock-screen";
 import { LASTS_MS, LockScreen, OLD_MS } from "../../src/lock-screen/lock-screen.ts";
+import { lockScreenWords } from "../../src/lock-screen/words.ts";
 import { wordsIn } from "../../src/words.ts";
 import { here as withComputer, LIMIT, needs, paired as pairs, ROW } from "../link/phone-here.ts";
 import { TestClock } from "../link/test-clock.ts";
@@ -53,11 +54,8 @@ class TestPhone {
   readonly running = async () => (this.shown === undefined ? [] : [this.#status]);
 }
 
-const spoken = (language: "en" | "ar") => ({
-  language,
-  t: wordsIn(language).t,
-  says: () => "says",
-});
+const spoken = (language: "en" | "ar") =>
+  lockScreenWords(language, wordsIn(language).t, () => "says");
 const ONE = `Needs you: ${isolated("Harbour Lane Books")}`;
 const TWO = "2 applications need you";
 

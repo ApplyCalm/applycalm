@@ -1,5 +1,6 @@
 // What the phone shows of the applications that wait for the agent, and of those at work beside
 // them: the desktop's renderer/frame/line-rows.ts, for the names a phone hears.
+import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 
 export type Line = NonNullable<NeedsYou["line"]>;
@@ -29,10 +30,6 @@ export interface LineRow extends Entry {
    */
   readonly starts: "now" | "next" | "front" | undefined;
 }
-
-/** Every application of the line that the agent works on now. */
-export const atWorkIn = ({ running, alsoRunning = [] }: Line) =>
-  running === null ? [] : [running, ...alsoRunning];
 
 /** The one at work, or nothing beside several, as nobody knows which is over first. */
 const aloneAtWork = (line: Line) => (atWorkIn(line).length === 1 ? line.running : null);

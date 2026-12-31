@@ -13,7 +13,7 @@ import {
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import type { ReactElement } from "react";
 import type { ColorValue } from "react-native";
-import type { Content } from "./content.ts";
+import type { Content } from "@applycalm/core/phone-link/lock-screen";
 
 /** What it draws, with the colours of what waits and of what works, and the app's own distances. */
 export interface Drawn extends Content {

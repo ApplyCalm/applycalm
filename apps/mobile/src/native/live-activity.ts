@@ -1,9 +1,9 @@
 // An iPhone's Live Activity, as the lock screen's status uses it.
 import type { LiveActivity } from "expo-widgets";
 import { DynamicColorIOS, Platform } from "react-native";
-import { addressOf } from "../lock-screen/address.ts";
+import { addressOf } from "@applycalm/core/phone-link/app-address";
 import type { Drawn } from "../lock-screen/AtWork.tsx";
-import type { Content } from "../lock-screen/content.ts";
+import type { Content } from "@applycalm/core/phone-link/lock-screen";
 import type { Phone, Status } from "../lock-screen/lock-screen.ts";
 import { COLOURS, SPACE } from "../theme/tokens.ts";
 

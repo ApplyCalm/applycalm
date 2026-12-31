@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import type { Language } from "../languages.ts";
-import type { Tap } from "../lock-screen/address.ts";
+import type { Tap } from "@applycalm/core/phone-link/app-address";
 import { useTapped } from "../lock-screen/use-tapped.ts";
 import { link, notices, notifications } from "../phone.ts";
 import { useSettings } from "../use.ts";

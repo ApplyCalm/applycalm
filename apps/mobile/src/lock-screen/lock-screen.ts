@@ -1,8 +1,12 @@
 // The status on the phone's lock screen: when it comes, what it says and when it goes. The phone
 // can start one only while the app is in front, and it goes on after the app left.
+import {
+  type Content,
+  contentOf,
+  type LockScreenWords,
+} from "@applycalm/core/phone-link/lock-screen";
 import type { Clock } from "../link/clock.ts";
 import type { PhoneLink } from "../link/phone-link.ts";
-import { type Content, contentOf, type Speech } from "./content.ts";
 
 /** How long after its last word the status says that it may be out of date. */
 export const OLD_MS = 5 * 60_000;
@@ -36,7 +40,7 @@ interface Parts {
 export class LockScreen {
   readonly #parts: Parts;
   readonly #listeners = new Set<() => void>();
-  #speech: Speech | undefined;
+  #words: LockScreenWords | undefined;
   /** Whether the person wants it, once the app read their choices. */
   #wanted: boolean | undefined;
   /** What the lock screen was told last, as text. */
@@ -69,8 +73,8 @@ export class LockScreen {
   /** Ends once the lock screen shows what was known when this was asked. */
   readonly settled = (): Promise<void> => this.#last;
 
-  readonly speaks = (speech: Speech): void => {
-    this.#speech = speech;
+  readonly speaks = (words: LockScreenWords): void => {
+    this.#words = words;
     this.#changed();
   };
 
@@ -96,14 +100,16 @@ export class LockScreen {
 
   async #show(): Promise<void> {
     const view = this.#parts.link.view();
-    if (this.#speech === undefined || this.#wanted === undefined || view.state === "starting")
+    if (this.#words === undefined || this.#wanted === undefined || view.state === "starting")
       return;
     const open = view.state === "paired" && view.connection === "open" && !view.old;
     if (open || this.#open) this.#heard = this.#parts.now();
     this.#open = open;
-    const content = this.#wanted ? contentOf(view, this.#speech) : undefined;
+    if (view.state !== "paired" || !this.#wanted) return this.#end();
+    const { waiting } = view;
     // A list that has not come yet says nothing about what stands on the lock screen.
-    if (view.state === "paired" && view.waiting === undefined && this.#wanted) return;
+    if (waiting === undefined) return;
+    const content = contentOf({ ...view, waiting }, this.#words);
     if (content === undefined) return this.#end();
     const text = JSON.stringify({ content, open });
     if (text === this.#told) return;

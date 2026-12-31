@@ -7,7 +7,7 @@ import {
 } from "expo/config-plugins";
 import { addressOf } from "@applycalm/server-contract/client";
 import { LANGUAGES } from "./src/languages.ts";
-import { SCHEME } from "./src/lock-screen/address.ts";
+import { SCHEME } from "@applycalm/core/phone-link/app-address";
 import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
 import { withCheckedSockets, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";

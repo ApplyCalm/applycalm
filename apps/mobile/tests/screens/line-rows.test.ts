@@ -1,12 +1,12 @@
 // Where each application in the line stands, what a step does with it, and how a press starts it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import ar from "../../locales/ar/app.json" with { type: "json" };
 import en from "../../locales/en/app.json" with { type: "json" };
 import {
   atWorkBeside,
-  atWorkIn,
   limitsIn,
   lineRows,
   stillOpen,
