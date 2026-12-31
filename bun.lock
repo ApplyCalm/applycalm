@@ -127,6 +127,13 @@
         "pdfjs-dist": "6.5.438",
       },
     },
+    "packages/server-contract": {
+      "name": "@applycalm/server-contract",
+      "version": "0.0.1",
+      "dependencies": {
+        "effect": "4.2.1",
+      },
+    },
     "packages/ui": {
       "name": "@applycalm/ui",
       "version": "0.0.1",
@@ -222,6 +229,8 @@
     "@applycalm/mobile": ["@applycalm/mobile@workspace:apps/mobile"],
 
     "@applycalm/resume-engine": ["@applycalm/resume-engine@workspace:packages/resume-engine"],
+
+    "@applycalm/server-contract": ["@applycalm/server-contract@workspace:packages/server-contract"],
 
     "@applycalm/ui": ["@applycalm/ui@workspace:packages/ui"],
 

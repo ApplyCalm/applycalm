@@ -1,0 +1,472 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ApplyCalm's own server",
+    "version": "1",
+    "description": "Optional. ApplyCalm works without it, and sends it nothing before the person turned it on. Every call names the app's version in the header applycalm-version."
+  },
+  "components": {
+    "schemas": {
+      "AppTooOldEncoded": {
+        "type": "object",
+        "properties": { "_tag": { "type": "string", "enum": ["AppTooOld"] } },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "KeyRefusedEncoded": {
+        "type": "object",
+        "properties": { "_tag": { "type": "string", "enum": ["KeyRefused"] } },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "NotPassedOnEncoded": {
+        "type": "object",
+        "properties": { "_tag": { "type": "string", "enum": ["NotPassedOn"] } },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "TooManyEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["TooMany"] },
+          "seconds": { "type": "integer", "minimum": 1, "maximum": 86400 }
+        },
+        "required": ["_tag", "seconds"],
+        "additionalProperties": false
+      },
+      "TokenGoneEncoded": {
+        "type": "object",
+        "properties": { "_tag": { "type": "string", "enum": ["TokenGone"] } },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "NoSuchPhoneEncoded": {
+        "type": "object",
+        "properties": { "_tag": { "type": "string", "enum": ["NoSuchPhone"] } },
+        "required": ["_tag"],
+        "additionalProperties": false
+      },
+      "OutdatedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["Outdated"] },
+          "latest": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+        },
+        "required": ["_tag", "latest"],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": { "key": { "type": "http", "scheme": "Bearer" } }
+  },
+  "security": [],
+  "tags": [
+    { "name": "registering" },
+    { "name": "phone" },
+    {
+      "name": "sending",
+      "description": "The server asks the phone's system while the computer waits, for up to 10 seconds. So a computer waits 15 seconds for an answer before it takes a call for lost."
+    }
+  ],
+  "paths": {
+    "/v1/phones": {
+      "parameters": [
+        {
+          "name": "applycalm-version",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "post": {
+        "tags": ["registering"],
+        "operationId": "registering.register",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+                    "key": { "type": "string", "pattern": "^[\\w-]{43}$" }
+                  },
+                  "required": ["id", "key"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "AppTooOld",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AppTooOldEncoded" } }
+            }
+          },
+          "429": {
+            "description": "TooMany",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TooManyEncoded" } }
+            }
+          }
+        },
+        "description": "A phone gets its id and its key. It says nothing of itself."
+      }
+    },
+    "/v1/phone": {
+      "parameters": [
+        {
+          "name": "applycalm-version",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "put": {
+        "tags": ["phone"],
+        "operationId": "phone.setPhone",
+        "parameters": [],
+        "security": [{ "key": [] }],
+        "responses": {
+          "204": { "description": "<No Content>" },
+          "401": {
+            "description": "KeyRefused",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/KeyRefusedEncoded" } }
+            }
+          },
+          "409": {
+            "description": "Outdated",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OutdatedEncoded" } }
+            }
+          },
+          "426": {
+            "description": "AppTooOld",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AppTooOldEncoded" } }
+            }
+          },
+          "429": {
+            "description": "TooMany",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TooManyEncoded" } }
+            }
+          }
+        },
+        "description": "Where the phone that calls can be told things from now on, and which computers may do that. A computer whose key it names no more cannot reach it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "change": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "system": { "type": "string", "enum": ["ios"] },
+                  "sandbox": { "type": "boolean" },
+                  "notices": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^[\\da-f]{16,512}$" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "lockScreen": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "status": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+                          "card": { "type": "string", "pattern": "^\\w{1,40}$" },
+                          "token": { "type": "string", "pattern": "^[\\da-f]{16,512}$" }
+                        },
+                        "required": ["status", "card", "token"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "computers": {
+                    "type": "array",
+                    "items": { "type": "string", "pattern": "^[\\w-]{43}$" },
+                    "maxItems": 10
+                  }
+                },
+                "required": ["change", "system", "sandbox", "notices", "lockScreen", "computers"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      },
+      "delete": {
+        "tags": ["phone"],
+        "operationId": "phone.forget",
+        "parameters": [],
+        "security": [{ "key": [] }],
+        "responses": {
+          "204": { "description": "<No Content>" },
+          "401": {
+            "description": "KeyRefused",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/KeyRefusedEncoded" } }
+            }
+          },
+          "426": {
+            "description": "AppTooOld",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AppTooOldEncoded" } }
+            }
+          },
+          "429": {
+            "description": "TooMany",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TooManyEncoded" } }
+            }
+          }
+        },
+        "description": "Deletes all that the server knows of the phone that calls, and the keys of its computers."
+      }
+    },
+    "/v1/phones/{phone}/notices": {
+      "parameters": [
+        {
+          "name": "applycalm-version",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "post": {
+        "tags": ["sending"],
+        "operationId": "sending.sendNotice",
+        "parameters": [
+          {
+            "name": "phone",
+            "in": "path",
+            "schema": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+            "required": true
+          }
+        ],
+        "security": [{ "key": [] }],
+        "responses": {
+          "204": { "description": "<No Content>" },
+          "401": {
+            "description": "KeyRefused",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/KeyRefusedEncoded" } }
+            }
+          },
+          "404": {
+            "description": "NoSuchPhone",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NoSuchPhoneEncoded" }
+              }
+            }
+          },
+          "410": {
+            "description": "TokenGone",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TokenGoneEncoded" } }
+            }
+          },
+          "426": {
+            "description": "AppTooOld",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AppTooOldEncoded" } }
+            }
+          },
+          "429": {
+            "description": "TooMany",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TooManyEncoded" } }
+            }
+          },
+          "502": {
+            "description": "NotPassedOn",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotPassedOnEncoded" }
+              }
+            }
+          }
+        },
+        "description": "Passes a notification on, and keeps none of it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+                  "body": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "application": { "type": "string", "pattern": "^\\d{1,9}$" },
+                  "replaces": { "type": "string", "pattern": "^[\\w-]{1,64}$" }
+                },
+                "required": ["title", "body", "replaces"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/v1/phones/{phone}/lock-screens/{status}": {
+      "parameters": [
+        {
+          "name": "applycalm-version",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "put": {
+        "tags": ["sending"],
+        "operationId": "sending.setLockScreen",
+        "parameters": [
+          {
+            "name": "phone",
+            "in": "path",
+            "schema": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+            "required": true
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "schema": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+            "required": true
+          }
+        ],
+        "security": [{ "key": [] }],
+        "responses": {
+          "204": { "description": "<No Content>" },
+          "401": {
+            "description": "KeyRefused",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/KeyRefusedEncoded" } }
+            }
+          },
+          "404": {
+            "description": "NoSuchPhone",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NoSuchPhoneEncoded" }
+              }
+            }
+          },
+          "410": {
+            "description": "TokenGone",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TokenGoneEncoded" } }
+            }
+          },
+          "426": {
+            "description": "AppTooOld",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AppTooOldEncoded" } }
+            }
+          },
+          "429": {
+            "description": "TooMany",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TooManyEncoded" } }
+            }
+          },
+          "502": {
+            "description": "NotPassedOn",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotPassedOnEncoded" }
+              }
+            }
+          }
+        },
+        "description": "Changes what this status on the lock screen shows, and keeps none of it. The phone itself starts it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shows": { "type": "string" },
+                  "oldAt": { "type": "string" },
+                  "news": { "type": "boolean" }
+                },
+                "required": ["shows", "oldAt", "news"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      },
+      "delete": {
+        "tags": ["sending"],
+        "operationId": "sending.endLockScreen",
+        "parameters": [
+          {
+            "name": "phone",
+            "in": "path",
+            "schema": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+            "required": true
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "schema": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+            "required": true
+          }
+        ],
+        "security": [{ "key": [] }],
+        "responses": {
+          "204": { "description": "<No Content>" },
+          "401": {
+            "description": "KeyRefused",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/KeyRefusedEncoded" } }
+            }
+          },
+          "404": {
+            "description": "NoSuchPhone",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NoSuchPhoneEncoded" }
+              }
+            }
+          },
+          "410": {
+            "description": "TokenGone",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TokenGoneEncoded" } }
+            }
+          },
+          "426": {
+            "description": "AppTooOld",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AppTooOldEncoded" } }
+            }
+          },
+          "429": {
+            "description": "TooMany",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TooManyEncoded" } }
+            }
+          },
+          "502": {
+            "description": "NotPassedOn",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotPassedOnEncoded" }
+              }
+            }
+          }
+        },
+        "description": "Takes this status off the lock screen. Where it is refused with TokenGone, it does not stand there any more."
+      }
+    }
+  }
+}
