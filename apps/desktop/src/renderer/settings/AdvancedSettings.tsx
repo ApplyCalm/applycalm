@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
@@ -9,6 +10,8 @@ import { providerName } from "./providers/provider-words.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { TraceSettings, type TraceSettingsProps } from "./TraceSettings.tsx";
+
+const intoSight = (node: HTMLElement | null) => node?.scrollIntoView({ block: "nearest" });
 
 function OwnSetupConfirm({
   name,
@@ -24,6 +27,7 @@ function OwnSetupConfirm({
   const { t } = useTranslation();
   return (
     <div
+      ref={intoSight}
       data-part="own-setup-warning"
       className="flex flex-col gap-3 rounded-control bg-sunken p-3"
     >
@@ -98,6 +102,36 @@ interface OwnSetupProps {
   readonly warning?: boolean;
 }
 
+interface OtherTool {
+  readonly tool: OwnSetupTool;
+  readonly onNote: string;
+  readonly warning: string;
+}
+
+/** The tools beside Codex that have a switch, with the words of each. */
+const otherTools = (t: TFunction): readonly OtherTool[] => [
+  {
+    tool: "claude",
+    onNote: t("settings.advanced.claudeOnNote"),
+    warning: t("settings.advanced.claudeWarning"),
+  },
+  {
+    tool: "opencode",
+    onNote: t("settings.advanced.openCodeOnNote"),
+    warning: t("settings.advanced.openCodeWarning"),
+  },
+  {
+    tool: "antigravity",
+    onNote: t("settings.advanced.antigravityOnNote"),
+    warning: t("settings.advanced.antigravityWarning"),
+  },
+  {
+    tool: "kiro",
+    onNote: t("settings.advanced.kiroOnNote"),
+    warning: t("settings.advanced.kiroWarning"),
+  },
+];
+
 /** How each tool runs that can run with the person's own setup. */
 function OwnSetup({ state, warning = false }: OwnSetupProps) {
   const { t } = useTranslation();
@@ -108,18 +142,6 @@ function OwnSetup({ state, warning = false }: OwnSetupProps) {
     warns: open === tool,
     warn: (opens: boolean) => setOpen(opens ? tool : undefined),
   });
-  const others: readonly { tool: OwnSetupTool; onNote: string; warning: string }[] = [
-    {
-      tool: "claude",
-      onNote: t("settings.advanced.claudeOnNote"),
-      warning: t("settings.advanced.claudeWarning"),
-    },
-    {
-      tool: "opencode",
-      onNote: t("settings.advanced.openCodeOnNote"),
-      warning: t("settings.advanced.openCodeWarning"),
-    },
-  ];
   // Built on the settings as saved last, so two quick presses keep both changes.
   const chooseOf = (tool: OwnSetupTool) => (on: boolean) =>
     void state.saveWith(({ ownSetupTools = [] }) => {
@@ -140,7 +162,7 @@ function OwnSetup({ state, warning = false }: OwnSetupProps) {
         warning={t("settings.advanced.warning")}
         {...warnsOf("codex")}
       />
-      {others.map(({ tool, ...words }) => (
+      {otherTools(t).map(({ tool, ...words }) => (
         <OwnSetupRow
           key={tool}
           name={providerName(t, tool)}

@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { askingClaude } from "./replay-asks.ts";
+import { askingAgent } from "./replay-permits.ts";
 import { steeredAgent, steeredClaude } from "./replay-steer.ts";
 import { signIn, signOut } from "./replay-sign-in.ts";
 
@@ -179,6 +180,7 @@ const chosen = new Map([
   ["model", "one"],
   ["mode", "default"],
   ["autopilot", "on"],
+  ["memoryReflection", "on"],
 ]);
 const LEVEL = tool === "kiro" ? "effortLevel" : "thought_level";
 /** The levels of a model come and go with it. The model named one has none. */
@@ -191,7 +193,35 @@ const options = () => [
   option("model", chosen.get("model") ?? "", ["one", "two"]),
   option("mode", chosen.get("mode") ?? "", ["default", "applycalm"]),
   option("autopilot", chosen.get("autopilot") ?? "", ["on", "off"]),
+  // Kiro had none at first.
+  ...(existsSync(join(folder, "no-memory"))
+    ? []
+    : [option("memoryReflection", chosen.get("memoryReflection") ?? "", ["on", "off"])]),
 ];
+
+const tell = (update: object) =>
+  print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+
+/** What the agent tells of its calls in a turn, and its last words. */
+function reportsWork() {
+  if (existsSync(join(folder, "strays")))
+    tell({
+      sessionUpdate: "agent_message_chunk",
+      messageId: "before",
+      content: { type: "text", text: "Reading" },
+    });
+  for (const call of agentCalls()) tell({ sessionUpdate: "tool_call", ...call });
+  // The protocol lets a later report leave both out as null.
+  const nameless = { name: null, rawInput: null };
+  tell({
+    sessionUpdate: "tool_call_update",
+    toolCallId: "own",
+    status: "completed",
+    ...nameless,
+  });
+  const content = { type: "text", text: "Filled" };
+  tell({ sessionUpdate: "agent_message_chunk", messageId: "m", content });
+}
 
 /** One session of an agent that speaks the Agent Client Protocol. */
 async function agent() {
@@ -206,10 +236,15 @@ async function agent() {
   writeFileSync(join(folder, "pid"), String(process.pid));
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
   const steered = steeredAgent(folder);
+  const asking = askingAgent(folder);
   for await (const line of createInterface({ input: process.stdin })) {
-    const { id, method, params } = JSON.parse(line);
+    const { id, method, params, result } = JSON.parse(line);
+    if (method === undefined) {
+      asking?.heard(result);
+      continue;
+    }
     appendFileSync(join(folder, "asked"), JSON.stringify({ method, params }) + "\n");
-    const answer = (result: object) => print({ jsonrpc: "2.0", id, result });
+    const answer = (given: object) => print({ jsonrpc: "2.0", id, result: given });
     if (method === "initialize")
       answer({ ...HELLO, ...(steered ? { agentInfo: { name: tool, ...steered.info } } : {}) });
     if (method === "session/new" && signedOut)
@@ -220,6 +255,9 @@ async function agent() {
         chosen.set(params.configId, params.value);
       answer({ configOptions: options() });
     }
+    if (method === "session/set_mode" && existsSync(join(folder, "no-mode")))
+      print({ jsonrpc: "2.0", id, error: { code: -32602, message: "No such mode" } });
+    else if (method === "session/set_mode") answer({});
     if (method === "session/close" && existsSync(join(folder, "stuck-close")))
       print({ jsonrpc: "2.0", id, error: { code: -32603, message: "Not closed" } });
     else if (method === "session/close") answer({});
@@ -230,28 +268,12 @@ async function agent() {
       print({ jsonrpc: "2.0", id, error: { code: -32603, message: "Internal error", data } });
       continue;
     }
-    const tell = (update: object) =>
-      print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
-    if (existsSync(join(folder, "strays")))
-      tell({
-        sessionUpdate: "agent_message_chunk",
-        messageId: "before",
-        content: { type: "text", text: "Reading" },
-      });
-    for (const call of agentCalls()) tell({ sessionUpdate: "tool_call", ...call });
-    // The protocol lets a later report leave both out as null.
-    const nameless = { name: null, rawInput: null };
-    tell({
-      sessionUpdate: "tool_call_update",
-      toolCallId: "own",
-      status: "completed",
-      ...nameless,
-    });
-    const content = { type: "text", text: "Filled" };
-    tell({ sessionUpdate: "agent_message_chunk", messageId: "m", content });
+    reportsWork();
     const counted = existsSync(join(folder, "counted"));
     const usage = { inputTokens: 10, outputTokens: 20, cachedReadTokens: 30, totalTokens: 60 };
-    answer({ stopReason: "end_turn", ...(counted ? { usage } : {}) });
+    const end = () => answer({ stopReason: "end_turn", ...(counted ? { usage } : {}) });
+    if (asking) asking.asks(end);
+    else end();
   }
 }
 

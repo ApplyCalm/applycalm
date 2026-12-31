@@ -23,6 +23,12 @@ export interface AcpCommand {
   readonly session?: Pick<acp.NewSessionRequest, "mcpServers" | "_meta">;
   /** The options set on the new session and then checked, in place of the OpenCode agent's own. */
   readonly select?: readonly Selection[];
+  /** The mode the session works in, for an agent whose modes are no option. */
+  readonly mode?: string;
+  /** Options set before those, where the session has them, as not every version does. */
+  readonly ifOffered?: readonly Selection[];
+  /** What ApplyCalm says it can do, in the agent's own words. */
+  readonly clientMeta?: Record<string, unknown>;
   /**
    * Whether a tool call the agent reports is one it may make, or undefined when the report does not
    * say which tool it is. Any other call ends the turn.
@@ -170,6 +176,7 @@ const open = (agent: acp.ClientContext, command: AcpCommand) =>
           clientCapabilities: {
             fs: { readTextFile: false, writeTextFile: false },
             terminal: false,
+            ...(command.clientMeta && { _meta: command.clientMeta }),
           },
           clientInfo: { name: "applycalm", version: "0.0.1" },
         },
@@ -190,8 +197,21 @@ const open = (agent: acp.ClientContext, command: AcpCommand) =>
 /** The open session with the command's options and level set. */
 const settled = (agent: acp.ClientContext, command: AcpCommand, begun: acp.NewSessionResponse) =>
   Effect.gen(function* () {
-    const set = settingOf(agent, begun.sessionId, within(AbortSignal.timeout(20000)));
+    const { sessionId } = begun;
+    const limits = within(AbortSignal.timeout(20000));
+    const set = settingOf(agent, sessionId, limits);
+    const { mode: modeId } = command;
+    if (modeId !== undefined)
+      yield* call("selection", (signal) =>
+        agent.request(session.setMode, { sessionId, modeId }, limits(signal)),
+      );
     let configOptions = begun.configOptions ?? null;
+    for (const [id, value] of command.ifOffered ?? []) {
+      if (listOf(configOptions, id) === undefined) continue;
+      configOptions = yield* set("selection", [id, value]);
+      if (listOf(configOptions, id)?.currentValue !== value)
+        return yield* Effect.fail(new AcpFailure({ step: "selection" }));
+    }
     for (const selection of command.select ?? [])
       configOptions = yield* set("selection", selection);
     configOptions = (yield* atLevel(command, configOptions, set)) ?? null;
