@@ -11,7 +11,7 @@ import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { KEY_LASTS_MS, PhoneMeeting } from "../../src/main/phone-meeting.ts";
 import { PHONE_MEETING_FILE } from "../../src/main/phone-meeting-file.ts";
 import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
-import { hearsPast, scriptedPhone } from "../scripted-phone.ts";
+import { hearsPast, inTime, scriptedPhone } from "../scripted-phone.ts";
 import { type At, atServer, away, holdClock, later, near, VERSION } from "./phone-away.ts";
 import { type Desk, paired } from "./phone-desk.ts";
 
@@ -123,7 +123,7 @@ void test("Settings is told once a phone that had trouble at the server is remov
     try {
       await meeting.start();
       (await place.computer()).socket.close(MEET_CLOSED.replaced);
-      await replaced.promise;
+      await inTime(replaced.promise);
       told = 0;
       const [row] = (await desk.access.view()).phones;
       await workspace(removePhone(Number(row?.id)));
