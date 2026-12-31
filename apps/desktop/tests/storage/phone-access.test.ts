@@ -243,6 +243,7 @@ void test("an Off that could not be saved is said, as Phone access comes back at
   await assert.rejects(desk.access.turn(false));
   assert.ok(desk.told() > told);
   assert.deepEqual((await desk.access.view()).access, { state: "offNotSaved" });
+  assert.equal(desk.access.turnedOff, true);
   // Nobody gets in for now.
   assert.deepEqual(await phone.next(), { type: "closed" });
   assert.deepEqual(await scriptedPhone(invite, phone.own).next(), { type: "closed" });
@@ -253,6 +254,7 @@ void test("an Off that could not be saved is said, as Phone access comes back at
   // On works from there, as the file says On already, and Off does once it can be saved.
   await desk.access.turn(true);
   assert.deepEqual((await desk.access.view()).access, { state: "on" });
+  assert.equal(desk.access.turnedOff, false);
   await assert.rejects(desk.access.turn(false));
   rmdirSync(inTheWay);
   await desk.access.turn(false);

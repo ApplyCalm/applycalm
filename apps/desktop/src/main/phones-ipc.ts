@@ -51,6 +51,8 @@ export interface ServedPhones extends Pick<
   readonly jobChanged: (application?: number) => void;
   /** Whether Phone access is on now. */
   readonly on: () => boolean;
+  /** Whether the person turned it off, which is not so while the app starts or quits. */
+  readonly turnedOff: () => boolean;
   /** Whether a phone has its app open now. */
   readonly here: () => boolean;
   /** Sends every phone away as the app quits. */
@@ -100,6 +102,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
   void access.start().catch(failed);
   return {
     on: () => access.on,
+    turnedOff: () => access.turnedOff,
     here: () => access.anyHere,
     jobChanged: (application) =>
       application === undefined ? access.tabsChanged() : access.jobChanged(application),

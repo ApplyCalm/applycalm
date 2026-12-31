@@ -63,7 +63,9 @@ export interface TellingOptions {
   /** The turns, once they are served. */
   readonly runs: () => Pick<JobRuns, "anyWorking" | "goingOn" | "line" | "pagesHand"> | undefined;
   /** Phone access, once it is served. */
-  readonly phones: () => Pick<ServedPhones, "on" | "here" | "isHere" | "needs"> | undefined;
+  readonly phones: () =>
+    | Pick<ServedPhones, "on" | "here" | "isHere" | "needs" | "turnedOff">
+    | undefined;
   /** Brings the app's window to the front, as the person's press on a notification asks. */
   readonly toFront: () => void;
   readonly failed: (error: unknown) => void;
@@ -283,6 +285,8 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     started: () => {
       // A timer stands still while the computer sleeps, and the day may have come by then.
       powerMonitor.on("resume", () => void followUps.look());
+      // Phone access is served by now, and a status from before the last quit may have to go.
+      closedPhones?.changed();
       return followUps.start();
     },
     outsideJob: outsideIn(page, draw, options, ways),

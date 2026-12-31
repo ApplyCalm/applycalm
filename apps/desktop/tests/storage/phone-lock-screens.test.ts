@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate as turnOfLoop } from "node:timers/promises";
 import { removePhone } from "@applycalm/core/paired-devices";
 import { OLD_MS, RENEW_MS } from "@applycalm/core/phone-link/lock-screen";
 import { AppTooOld, NotPassedOn, TooMany } from "@applycalm/server-contract/refusals";
@@ -13,10 +14,18 @@ import { lockScreensOn, showing } from "./phone-lock-screens-desk.ts";
 import { asksSite, type Desk, deskOn, HOST } from "./phone-notices-desk.ts";
 
 const MINUTE = 60_000;
+/** How long nothing waits or works before the status goes. */
+const SETTLES_MS = 10_000;
 
 /** What the server passed on to lock screens since the last look. */
 const passedOn = ({ server }: Desk) =>
   server.lockScreens.splice(0).map(({ status, shows, news }) => ({ status, shows, news }));
+
+/** The person removes the phone at the computer. */
+async function removes({ workspace, notices }: Desk, phone: number) {
+  await workspace(removePhone(phone));
+  await notices.sweep();
+}
 
 const inFile = ({ data }: Desk) => readFileSync(join(data, PHONE_NOTICE_FILE), "utf8");
 
@@ -44,10 +53,10 @@ void test("the computer keeps a lock screen up to date from the moment the phone
   await changed();
   const oldAt = DateTime.toEpochMillis(desk.server.lockScreens[0]?.oldAt ?? DateTime.makeUnsafe(0));
   assert.ok(oldAt >= before + OLD_MS && oldAt <= Date.now() + OLD_MS);
-  // The phone showed the same as it left, so this one only moves the time on.
+  // The phone may have missed what came just before, so its first word counts as news.
   const one = await drawn();
   assert.match(one, /Needs you: .Orchard Lane.*Gardener.*Confirm the site.*"space"/u);
-  assert.deepEqual(passedOn(desk), [{ status: "status-1", shows: one, news: false }]);
+  assert.deepEqual(passedOn(desk), [{ status: "status-1", shows: one, news: true }]);
   await changed();
   assert.deepEqual(passedOn(desk), []);
   await asksSite(desk, "Harbor Grid", "Designer");
@@ -79,6 +88,8 @@ void test("it goes once nothing waits and nothing works, and is not called again
   assert.match(inFile(desk), /"lockScreen"/u);
   await desk.workspace(answerCard(application, { domain: HOST, confirmed: true }));
   await changed();
+  assert.deepEqual(desk.server.ended, []);
+  assert.deepEqual(await pass(), [RENEW_MS, SETTLES_MS]);
   assert.deepEqual(passedOn(desk), []);
   assert.deepEqual(
     desk.server.ended.map(({ status }) => status),
@@ -94,9 +105,21 @@ void test("it goes once nothing waits and nothing works, and is not called again
   assert.deepEqual(state.failures, []);
 });
 
+void test("it stays where the agent goes on a moment after the person's answer", async () => {
+  const { desk, application, changed, pass, drawn } = await closed();
+  await desk.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+  await changed();
+  await asksSite(desk, "Harbor Grid", "Designer");
+  await changed();
+  assert.deepEqual(passedOn(desk), [{ status: "status-1", shows: await drawn(), news: true }]);
+  // Later, nothing waits for a moment once more.
+  assert.deepEqual(await pass(), [RENEW_MS, SETTLES_MS, RENEW_MS]);
+  assert.deepEqual(desk.server.ended, []);
+});
+
 void test("it goes as the person turns Phone access off", async () => {
   const { desk, state, changed } = await closed();
-  state.phonesOn = false;
+  state.turnedOff = true;
   await changed();
   assert.equal(desk.server.ended.length, 1);
   assert.deepEqual(passedOn(desk), []);
@@ -124,7 +147,7 @@ void test("one that did not get through is sent a minute later, or when the serv
 void test("an end that did not get through is tried again", async () => {
   const { desk, state, changed, pass } = await closed();
   desk.server.refuses.push(new NotPassedOn());
-  state.phonesOn = false;
+  state.turnedOff = true;
   await changed();
   assert.equal(desk.server.ended.length, 0);
   assert.match(inFile(desk), /"lockScreen"/u);
@@ -145,14 +168,53 @@ void test("one the person swiped away is not called again", async () => {
   assert.equal(desk.state.calls, calls);
 });
 
-void test("a removed phone keeps no name on its lock screen", async () => {
+void test("a removed phone keeps no name on its lock screen, also where that takes a second try", async () => {
+  const { desk, phone, changed, pass } = await closed();
+  desk.server.refuses.push(new NotPassedOn());
+  await removes(desk, phone.id);
+  await changed();
+  assert.equal(desk.server.ended.length, 0);
+  assert.deepEqual(await pass(), [RENEW_MS, MINUTE]);
+  assert.equal(desk.server.ended.length, 1);
+  await changed();
+  assert.equal(desk.server.ended.length, 1);
+});
+
+void test("nor does one that was removed before the computer told it anything", async () => {
+  const desk = await deskOn();
+  const phone = await showing(desk);
+  await asksSite(desk, "Orchard Lane", "Gardener");
+  const { state, changed } = lockScreensOn(desk);
+  state.here.add(phone.id);
+  await changed();
+  // The phone lies somewhere without internet, and its connection counts as open for a while.
+  await removes(desk, phone.id);
+  state.here.delete(phone.id);
+  await changed();
+  assert.deepEqual(passedOn(desk), []);
+  assert.equal(desk.server.ended.length, 1);
+});
+
+void test("a phone removed while the computer reads the applications hears no name of them", async () => {
+  const { desk, phone, state, lockScreens } = await closed();
+  await asksSite(desk, "Harbor Grid", "Designer");
+  const { read } = state;
+  const answer = Promise.withResolvers<void>();
+  state.slow = answer.promise;
+  lockScreens.changed();
+  while (state.read === read) await turnOfLoop();
+  await removes(desk, phone.id);
+  answer.resolve();
+  await lockScreens.idle();
+  assert.deepEqual(passedOn(desk), []);
+  assert.equal(desk.server.ended.length, 1);
+});
+
+void test("a phone that wants no more notifications keeps the status its own app shows", async () => {
   const { desk, phone, changed } = await closed();
-  await desk.workspace(removePhone(phone.id));
-  await desk.notices.sweep();
+  await desk.notices.set(null, phone.asker);
   await changed();
-  assert.equal(desk.server.ended.length, 1);
-  await changed();
-  assert.equal(desk.server.ended.length, 1);
+  assert.deepEqual(desk.server.ended, []);
 });
 
 void test("the next start of the app goes on with it, once Phone access is up", async () => {
@@ -164,7 +226,7 @@ void test("the next start of the app goes on with it, once Phone access is up", 
   assert.deepEqual(passedOn(next), []);
   state.served = true;
   await changed();
-  assert.deepEqual(passedOn(next), [{ status: "status-1", shows: await drawn(), news: false }]);
+  assert.deepEqual(passedOn(next), [{ status: "status-1", shows: await drawn(), news: true }]);
 });
 
 void test("the phone's open app shows it itself, and the computer goes on after it", async () => {
@@ -177,31 +239,46 @@ void test("the phone's open app shows it itself, and the computer goes on after 
   assert.deepEqual(passedOn(desk), []);
   state.here.delete(phone.id);
   await changed();
-  assert.deepEqual(passedOn(desk), [{ status: "status-1", shows: await drawn(), news: false }]);
+  assert.deepEqual(passedOn(desk), [{ status: "status-1", shows: await drawn(), news: true }]);
 });
 
-void test("another status the phone started takes the place of the one before", async () => {
-  const { desk, phone, changed, drawn } = await closed();
-  // It came and went between two looks of the computer.
+void test("a status that was still being kept as the phone's app closed is told too", async () => {
+  const { desk, phone, lockScreens, drawn } = await closed();
   await phone.shows("status-2");
   assert.equal(desk.server.notices.length, 0);
-  await changed();
-  assert.deepEqual(passedOn(desk), [{ status: "status-2", shows: await drawn(), news: false }]);
+  await lockScreens.idle();
+  assert.deepEqual(passedOn(desk), [{ status: "status-2", shows: await drawn(), news: true }]);
 });
 
 void test("the end of the status before leaves the one the phone hands over meanwhile", async () => {
-  const { desk, phone, state, lockScreens, changed } = await closed();
+  const { desk, phone, state, lockScreens } = await closed();
+  const { calls } = desk.state;
   const answer = Promise.withResolvers<void>();
   desk.state.slow = answer.promise;
-  state.phonesOn = false;
+  state.turnedOff = true;
   lockScreens.changed();
+  while (desk.state.calls === calls) await turnOfLoop();
   desk.state.slow = Promise.resolve();
+  state.turnedOff = false;
   await phone.shows("status-2");
   answer.resolve();
   await lockScreens.idle();
   assert.match(inFile(desk), /"status-2"/u);
+  assert.deepEqual([desk.server.ended.length, passedOn(desk)[0]?.status], [1, "status-2"]);
+});
+
+void test("the phone hears which status the computer took off, and not of one that was swiped away", async () => {
+  const { desk, phone, state, changed } = await closed();
+  const { way, asker } = phone;
+  state.turnedOff = true;
+  await changed();
+  assert.deepEqual(await desk.notices.set(way, asker), { reached: true, tookOff: "status-1" });
+  state.turnedOff = false;
+  await phone.shows("status-2");
+  await phone.says({ lockScreen: null });
   await changed();
   assert.doesNotMatch(inFile(desk), /"lockScreen"/u);
+  assert.deepEqual(await desk.notices.set(way, asker), { reached: true, tookOff: "status-1" });
 });
 
 void test("a computer too old for the server calls it no more", async () => {

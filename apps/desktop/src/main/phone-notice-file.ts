@@ -2,9 +2,9 @@
 // (phone-notices.ts). It stays outside the workspace, so no exported copy holds a key of the server.
 import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { NoticesWay } from "@applycalm/core/phone-link/notices";
+import { type HandedLockScreen, NoticesWay } from "@applycalm/core/phone-link/notices";
 import { writePrivateFile } from "@applycalm/core/private-file";
-import { Option, Schema } from "effect";
+import { Option, Redacted, Schema } from "effect";
 import { isMissing } from "./file-errors.ts";
 
 export const PHONE_NOTICE_FILE = "phone-notices.json";
@@ -18,6 +18,31 @@ export type KeptWay = typeof KeptWay.Type;
 
 /** Each phone's way, by the phone's own public key in base64url. */
 export type PhoneWays = ReadonlyMap<string, KeptWay>;
+
+/** A phone by its own public key, and the way to it. */
+export interface ToPhone {
+  readonly publicKey: string;
+  readonly way: NoticesWay;
+}
+
+/** A phone the person allows, with the status that stands on its lock screen. */
+export interface WithLockScreen extends ToPhone {
+  readonly id: number;
+  readonly lockScreen: HandedLockScreen;
+}
+
+/** Whether both reach the same phone with the same key. */
+export const sameWay = (one: NoticesWay, other: NoticesWay): boolean =>
+  one.phone === other.phone && Redacted.value(one.key) === Redacted.value(other.key);
+
+/** Whether both are the same status, reached the same way. */
+export const sameStatus = (one: WithLockScreen, other: WithLockScreen): boolean =>
+  sameWay(one.way, other.way) && one.lockScreen.status === other.lockScreen.status;
+
+/** Whether the phone hands over what this computer keeps of it already. */
+export const sameWords = (one: NoticesWay, other: NoticesWay): boolean =>
+  one.language === other.language &&
+  JSON.stringify(one.lockScreen) === JSON.stringify(other.lockScreen);
 
 const Kept = Schema.fromJsonString(
   Schema.Struct({ phones: Schema.Record(Schema.String, KeptWay) }),

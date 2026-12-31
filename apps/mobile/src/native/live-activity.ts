@@ -16,11 +16,12 @@ const factory = async () => (await import("../lock-screen/AtWork.tsx")).atWork;
  * lock screen's card and the place beside the camera black, and tells the layout nothing of it. */
 const themed = (name: "attention" | "progress") =>
   DynamicColorIOS({ light: COLOURS.light[name], dark: COLOURS.dark[name] });
-const LOOKS: Omit<Drawn, keyof Content> = {
+/** Made as they are needed, as Android has no such colours and would end the app over them. */
+const looks = (): Omit<Drawn, keyof Content> => ({
   colours: { needs: themed("attention"), works: themed("progress") },
   space: SPACE,
-};
-const drawn = (content: Content): Drawn => ({ ...content, ...LOOKS });
+});
+const drawn = (content: Content): Drawn => ({ ...content, ...looks() });
 /** The same, as the part that draws gets them: it is given all of it as JSON. */
 const written = Schema.decodeUnknownSync(Schema.fromJsonString(HandedLockScreen.fields.looks));
 
@@ -56,8 +57,8 @@ const asStatus = (activity: LiveActivity<Drawn>): Status => ({
   },
 });
 
-const live: Phone = {
-  looks: written(JSON.stringify(LOOKS)),
+const live = (): Phone => ({
+  looks: written(JSON.stringify(looks())),
   start: async (content, old) => {
     try {
       // The address of a tap beside every line, and on the place beside the camera. It cannot change.
@@ -68,8 +69,8 @@ const live: Phone = {
     }
   },
   running: async () => (await factory()).getInstances().map(asStatus),
-};
+});
 
 /** An iPad has none before iPadOS 17, and no switch for it in its settings. */
 const lacks = Platform.OS === "ios" && Platform.isPad && Number.parseInt(Platform.Version, 10) < 17;
-export const iPhone = Platform.OS === "ios" && !lacks ? live : undefined;
+export const iPhone = Platform.OS === "ios" && !lacks ? live() : undefined;

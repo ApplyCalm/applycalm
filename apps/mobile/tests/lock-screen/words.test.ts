@@ -55,17 +55,24 @@ void test("a computer takes the texts of each language", () => {
   for (const language of LANGUAGES) equal(Schema.is(LockScreenTexts)(textsIn(language)), true);
 });
 
-/** What stands there of `count` that wait, each with the longest names of `letter` and the words `says`. */
+/** What stands there of `count` applications, each with the longest names of `letter`: of those that
+ * wait, in the words `says`, and of those the agent works on. */
 function longest(language: Language, letter: string, says: string, count: number) {
   const { t } = wordsIn(language);
   const words = wordsFrom(language, lockScreenTexts(language, t, needTexts(t)));
-  const name = letter.repeat(500);
-  const waiting = Array.from({ length: count }, (_, at) => ({
-    ...waits(String(999_999_900 + at)),
-    company: name,
-    role: name,
+  const [company, role] = [letter.repeat(500), letter.repeat(500)];
+  const numbers = Array.from({ length: count }, (_, at) => String(999_999_900 + at));
+  const waiting = numbers.map((application) => ({ ...waits(application), company, role }));
+  const atWork = numbers.map((application) => ({
+    application,
+    company,
+    role,
+    working: true as const,
   }));
-  return contentOf({ waiting }, { ...words, says: () => says });
+  return [
+    contentOf({ waiting }, { ...words, says: () => says }),
+    contentOf({ waiting: [], atWork }, words),
+  ];
 }
 
 void test("the longest a computer can say fits what Apple takes", () => {
@@ -76,7 +83,7 @@ void test("the longest a computer can say fits what Apple takes", () => {
   const all = LANGUAGES.flatMap((language) =>
     ["م", "😀", '"', "\u0001"].flatMap((letter) =>
       Object.values(needTexts(wordsIn(language).t)).flatMap((says) =>
-        [1, 40].map((count) => longest(language, letter, says, count)),
+        [1, 40].flatMap((count) => longest(language, letter, says, count)),
       ),
     ),
   );
