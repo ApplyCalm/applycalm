@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The app reads a CV in Word format with mammoth 1.13.1.
 - 2027-01-01 The phone app draws its icons with react-native-svg 15.16.2. No phone build was made with it yet.
 - 2027-01-01 Both apps use react-i18next 18.0.4, on a lock file that keeps ws at 8.23.4. Dependabot's own request would have brought ws 8.23.2 back, with its two known flaws.
 - 2026-12-31 Six desktop test suites share one way to reopen an application. The tests keep its ID before leaving, wait for the list and then wait for the application’s feed (audit M003-07 and R038-05).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The SQLite test checks the open connection as well as the reopened file. The archived runner recognises Bun’s output when an agent starts the tests. It rejects quoted assertion details, extra results and a suite in place of a test.
 - 2026-12-31 The archived SQLite test checks the insert before rollback and the empty table after reopening. Each runner must report the named pass and the intended assertion failure in the same run (audit R099-21 and R099-22).
 - 2026-12-31 The way through ApplyCalm’s own optional server stays off after an Off that could not be saved or could not delete its keys. A key counts as old a day after the computer made it, not after the phone took it. A phone keeps its key while the computer can’t read its own. The server refuses a message in many pieces.
-- 2026-12-31 A computer can wait for its phones at ApplyCalm’s own optional server, so that a phone on another network could reach it. The server hands on what the two seal for each other and can’t read it. A press that it held back does nothing. The phone app’s part and the switch come next, so nothing turns this on yet.
