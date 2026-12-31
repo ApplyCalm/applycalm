@@ -117,7 +117,9 @@ export async function antigravityOwnSetup({ program, args, env, turn }: Start): 
   };
 }
 
-// Kiro would keep what is in the CV for the person's other work.
+// Kiro would keep what is in the CV for the person's other work. Its `memory` tool goes with the
+// mode, and what it keeps by itself with either.
+const MEMORY = { mode: "disabled", reflection: false };
 const NO_MEMORY: Selection = ["memoryReflection", "off"];
 
 /** Kiro with the person's own settings, whose permission rules say what it asks about. */
@@ -133,7 +135,7 @@ export function kiroOwnSetup({ program, args, env, turn }: Start): OwnSetup {
     ],
     cwd,
     env,
-    session: sessionOf(turn, undefined, ours),
+    session: sessionOf(turn, { kiro: { settings: { memory: MEMORY } } }, ours),
     // Kiro runs the person's hooks itself, but only for a client that says so (T3 Code's source).
     clientMeta: { kiro: { hooks: { enabled: true, v2: true } } },
     ifOffered: [NO_MEMORY],

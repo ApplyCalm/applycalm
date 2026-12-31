@@ -83,7 +83,7 @@ export function textAt(path: string): string | null | undefined {
 }
 
 /** The card for the file at `path`, whose text `now` makes of the one it has, null where none is. */
-function changedCard(
+export function changedCard(
   path: string | undefined,
   now: (before: string | null) => string | undefined,
 ): AcpCard | undefined {

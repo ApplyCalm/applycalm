@@ -8,6 +8,7 @@ import en from "../../../locales/en/app.json" with { type: "json" };
 import { localeOf } from "../../../src/renderer/format.ts";
 import {
   approvalLine,
+  approvalNote,
   approvalTitle,
   approvalWords,
 } from "../../../src/renderer/workspace/approval-words.ts";
@@ -40,6 +41,29 @@ void test("a card of several steps says how many it asks about", () => {
     [2, 3, 11].map((number) => approvalTitle(arabic, steps(number), digits)),
     ["٢", "٣", "١١"].map((number) => `يريد الوكيل تنفيذ هذه الخطوات في الصفحة (${number})`),
   );
+});
+
+void test("a card says what its tool's request alone does not show", () => {
+  const review = { kind: "server", server: "Kiro", builtIn: true, message: "" } as const;
+  const notes = (language: "en" | "ar") =>
+    [
+      review,
+      { ...review, lasts: true } as const,
+      { ...review, note: "undoesTurn" } as const,
+      { ...review, note: "inputUnsaid" } as const,
+    ].map((ask) => approvalNote(wordsOf.getFixedT(language), ask));
+  assert.deepEqual(notes("en"), [
+    undefined,
+    en.approval.skillLasts,
+    "If you don’t allow it, Kiro undoes every file change it made in this work, including the ones you allowed.",
+    "ApplyCalm was not told what this tool gets, so this card can’t show it.",
+  ]);
+  assert.deepEqual(notes("ar"), [
+    undefined,
+    ar.approval.skillLasts,
+    "إذا لم تسمح، فسيتراجع Kiro عن كل ما غيّره في الملفات خلال هذا العمل، حتى ما سمحت به.",
+    "لم يُبلَّغ ApplyCalm بما ستحصل عليه هذه الأداة، لذلك لا تعرضه هذه البطاقة.",
+  ]);
 });
 
 void test("after a no to a step, the line says that nothing changed and what to do next", () => {
