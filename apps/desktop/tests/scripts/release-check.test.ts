@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import {
+  begin,
   checksums,
   planOf,
   refuseUnsignedMac,
@@ -83,6 +84,41 @@ void test("a release stops without the secrets that sign its Mac apps, and a tri
   );
   assert.doesNotThrow(() => refuseUnsignedMac("v0.1.0", MAC_SECRETS));
   assert.doesNotThrow(() => refuseUnsignedMac(undefined, {}));
+});
+
+/** A `dist` folder in which an earlier release and an earlier trial each left an app. */
+function earlierRuns(t: TestContext) {
+  const dist = mkdtempSync(join(tmpdir(), "applycalm-dist-"));
+  t.after(() => rmSync(dist, { recursive: true, force: true }));
+  const left = (name: string) => {
+    mkdirSync(join(dist, name));
+    writeFileSync(join(dist, name, "ApplyCalm-0.0.1-mac-arm64.dmg"), name);
+    return () => existsSync(join(dist, name));
+  };
+  return { dist, release: left("release"), trial: left("release-trial") };
+}
+
+void test("a release that stops leaves no earlier installers in the folder that is published", (t) => {
+  const unsigned = earlierRuns(t);
+  assert.throws(() => begin(planOf(["v0.1.0"]), {}, unsigned.dist), /unsigned/);
+  assert.equal(unsigned.release(), false);
+  const windows = earlierRuns(t);
+  const env = { ...MAC_SECRETS, AZURE_CLIENT_SECRET: "d" };
+  assert.throws(() => begin(planOf(["v0.1.0"]), env, windows.dist), /Windows workflow/);
+  assert.equal(windows.release(), false);
+  const signed = earlierRuns(t);
+  const folder = begin(planOf(["v0.1.0"]), MAC_SECRETS, signed.dist);
+  assert.equal(folder, join(signed.dist, "release"));
+  assert.equal(signed.release(), false);
+});
+
+void test("a trial puts its unsigned apps in a folder of its own", (t) => {
+  const whole = earlierRuns(t);
+  assert.equal(begin(planOf([]), {}, whole.dist), join(whole.dist, "release-trial"));
+  assert.deepEqual([whole.release(), whole.trial()], [true, false]);
+  const part = earlierRuns(t);
+  begin(planOf(["mac"]), {}, part.dist);
+  assert.deepEqual([part.release(), part.trial()], [true, true]);
 });
 
 void test("a run names each system whose app it packed and did not open", () => {
