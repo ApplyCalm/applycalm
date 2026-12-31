@@ -52,6 +52,16 @@ const PROMPTS = ["--system-prompt", "--system-prompt-file", "--system-prompt-ove
 
 const typedOf = ({ typed = NOTHING_TYPED }: CliSetup) => typed;
 
+// Grok would count each turn for its makers and can send them all of it, or keep it on their site,
+// beside what the model needs. The run's own folder has no settings of the person's that say no.
+const QUIET = {
+  GROK_DISABLE_AUTOUPDATER: "1",
+  DISABLE_TELEMETRY: "1",
+  GROK_TELEMETRY_ENABLED: "false",
+  GROK_TELEMETRY_TRACE_UPLOAD: "false",
+  GROK_STORAGE_MODE: "local",
+};
+
 // Grok loads servers, hooks and plugins from its own folder, and those of other agents from the home
 // folder, so both are the run's own. Only the file of the person's sign-in stays where it is.
 function envOf(setup: CliSetup, home: string, cwd: string) {
@@ -64,7 +74,7 @@ function envOf(setup: CliSetup, home: string, cwd: string) {
     USERPROFILE: home,
     GROK_HOME: join(cwd, "grok"),
     GROK_AUTH_PATH: join(theirs, "auth.json"),
-    GROK_DISABLE_AUTOUPDATER: "1",
+    ...QUIET,
   };
   return withVariables(ours, variables);
 }

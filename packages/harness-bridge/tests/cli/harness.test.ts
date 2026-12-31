@@ -76,6 +76,19 @@ void test("Grok Build starts with its own tools refused and takes no picture", a
   );
 });
 
+void test("Grok Build sends no account of a turn beside the turn itself", () =>
+  withTool("grok", async (tool) => {
+    assert.equal(await tool.run("grok-one"), "completed");
+    const env = await tool.kept("env");
+    for (const set of [
+      '"DISABLE_TELEMETRY":"1"',
+      '"GROK_TELEMETRY_ENABLED":"false"',
+      '"GROK_TELEMETRY_TRACE_UPLOAD":"false"',
+      '"GROK_STORAGE_MODE":"local"',
+    ])
+      assert.ok(env.includes(set), set);
+  }));
+
 void test("Grok Build stops on use of its own tools, another server or a file", async () => {
   for (const model of ["shell", "read", "server", "file"])
     await withTool("grok", async (tool) => {
