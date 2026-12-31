@@ -25,7 +25,7 @@ import { overLists } from "./pinned.ts";
 import { ReadyCard } from "./ReadyCard.tsx";
 import { waitingTime } from "./row-time.ts";
 import { AddLink } from "./start/AddLink.tsx";
-import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
+import { Away, isOutdated, OldBanner, OldList, OutdatedNotice } from "./Unreached.tsx";
 import { WorkingRow } from "./WorkingRow.tsx";
 
 type PairedView = Extract<LinkView, { readonly state: "paired" }>;
@@ -119,7 +119,7 @@ function Pinned({ closed, away }: { readonly closed: boolean; readonly away: boo
   return (
     <>
       {over.includes("lost") ? <OldBanner away={away} text={t("job.told.lost")} /> : null}
-      {over.includes("old") ? <OldBanner away={away} text={t("needs.awayShort")} /> : null}
+      {over.includes("old") ? <OldList away={away} /> : null}
       {over.includes("slow") ? <Banner text={t("job.sending")} /> : null}
       {told !== undefined && over.includes("told") ? (
         <ToldBanner told={told} onClose={told === "lost" ? undefined : linePresses.heard} />

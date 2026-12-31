@@ -1,34 +1,14 @@
 // How the two apps call the server. One that got the server's address with its build has a call to
 // make. A build without one, as anybody's own, never calls it.
-import { Effect, Layer, Redacted, Schema } from "effect";
+import { Effect, Layer, Redacted } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient, HttpApiMiddleware } from "effect/http-api";
 import { Api } from "./api.ts";
-import { AppVersion, ByKey, type DeviceKey, VERSION_HEADER } from "./caller.ts";
+import { VERSION_HEADER } from "./address.ts";
+import { AppVersion, ByKey, type DeviceKey } from "./caller.ts";
 
 /** The server asks the phone's system for up to 10 seconds, so nothing is lost before this. */
 const ANSWER = "15 seconds";
-
-// Names go over this line, so it is encrypted wherever it leaves the person's own network.
-const OWN = [
-  /^(?:localhost|\[::1\]|(?:127|10)(?:\.\d+){3}|192\.168(?:\.\d+){2})$/u,
-  /^172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2}$/u,
-  // Tailscale's, 100.64.0.0/10.
-  /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d+){2}$/u,
-];
-const safe = ({ protocol, hostname }: URL) =>
-  protocol === "https:" || (protocol === "http:" && OWN.some((own) => own.test(hostname)));
-
-/** Where a server is. A build names it, and never a person or a phone. */
-const Address = Schema.URLFromString.check(
-  Schema.makeFilter(safe, {
-    message: "The server's address starts with https, or is of this network",
-  }),
-);
-
-/** The address in `text`, or undefined for a build that was given none. */
-export const addressOf = (text: string | undefined): string | undefined =>
-  text === undefined || text === "" ? undefined : Schema.decodeUnknownSync(Address)(text).origin;
 
 type Asked = string | URL | Request;
 type Fetching = (input: Asked, init?: RequestInit) => Promise<Response>;

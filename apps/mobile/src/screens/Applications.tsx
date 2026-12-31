@@ -20,7 +20,7 @@ import { type Chosen, chosenRows, joined, type Row } from "./applications/rows.t
 import { LoadingRows } from "./LoadingRows.tsx";
 import { whyOld } from "./pinned.ts";
 import { AddLink } from "./start/AddLink.tsx";
-import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
+import { Away, isOutdated, OldList, OutdatedNotice } from "./Unreached.tsx";
 
 /** How many more rows a press on Show more brings. */
 const PART = 60;
@@ -141,7 +141,7 @@ interface MayBeOldProps {
 function MayBeOld({ why, away }: MayBeOldProps) {
   const { t } = useTranslation();
   if (why === undefined) return null;
-  if (why === "away") return <OldBanner away={away} text={t("needs.awayShort")} />;
+  if (why === "away") return <OldList away={away} />;
   return (
     <Banner icon={CircleAlert} tone="attention" text={t("applications.notGiven")}>
       <Button label={t("action.again")} onPress={applicationList.again} />

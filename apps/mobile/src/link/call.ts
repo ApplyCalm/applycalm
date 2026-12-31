@@ -1,23 +1,12 @@
-// One call from the phone to the computer: it tries the computer's addresses one after another and
+// One call from the phone to the computer: it tries the ways there one after another (ways.ts) and
 // goes on with the first where the computer that holds the right key answers.
 import type { KeyPair, LinkCrypto } from "@applycalm/core/phone-link/crypto";
 import { PhoneEnd } from "@applycalm/core/phone-link/link";
-import type { FromComputer, FromPhone, Place } from "@applycalm/core/phone-link/messages";
+import type { FromComputer, FromPhone } from "@applycalm/core/phone-link/messages";
 import type { LinkEnding } from "@applycalm/core/phone-link/refused";
+import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
 import type { Clock } from "./clock.ts";
-import { isPrivateAddress } from "./private-addresses.ts";
-
-/** How long an address has to answer. The next one is not called sooner, as the computer keeps
- * only the latest call of a phone. */
-export const ANSWER_MS = 5000;
-/** How long an open connection may be silent. The computer says its list, or the digits, again every
- * ten seconds, and a computer that went to sleep closes nothing. */
-export const QUIET_MS = 35_000;
-
-/** Where a computer is and the key it must hold. */
-export interface Computer extends Place {
-  readonly key: Uint8Array;
-}
+import { type Computer, type Meets, type Way, waysTo } from "./ways.ts";
 
 /**
  * How a call came to its end: no address answered, one answered without the computer's key, the
@@ -26,7 +15,8 @@ export interface Computer extends Place {
 export type CallOver = "unreachable" | "wrongComputer" | "lost" | "updatePhone" | "updateComputer";
 
 interface CallEvents {
-  readonly opened: (host: string) => void;
+  /** The computer answered at its address `host`, or through the server where there is none. */
+  readonly opened: (host: string | undefined) => void;
   readonly heard: (message: FromComputer) => void;
   /** Said once, and never after `end`. */
   readonly over: (why: CallOver) => void;
@@ -40,11 +30,9 @@ interface Parties {
 export interface CallTools {
   readonly crypto: LinkCrypto;
   readonly clock: Clock;
+  /** The way to ApplyCalm's own server, in a build that has its address. */
+  readonly meets?: Meets | undefined;
 }
-
-/** Where the computer answers at `host`. An IPv6 address needs brackets before a port. */
-export const urlOf = (host: string, port: number): string =>
-  `ws://${host.includes(":") ? `[${host}]` : host}:${port}`;
 
 /**
  * Which app is too old, if that ended the call. The computer's key sealed what this app could not
@@ -53,6 +41,14 @@ export const urlOf = (host: string, port: number): string =>
 function outdated(why: LinkEnding): "updatePhone" | "updateComputer" | undefined {
   if (why === "notUnderstood") return "updatePhone";
   return why === "updatePhone" || why === "updateComputer" ? why : undefined;
+}
+
+/** What the events of one socket go to. */
+interface Listening {
+  readonly line: PhoneEnd;
+  /** Something took the call. */
+  readonly met: () => void;
+  readonly leave: (why?: CallOver) => void;
 }
 
 export class ComputerCall {
@@ -72,7 +68,7 @@ export class ComputerCall {
   }
 
   start(): void {
-    this.#dial(this.#parties.computer.hosts.filter(isPrivateAddress));
+    this.#dial(waysTo(this.#parties.computer, this.#tools.meets));
   }
 
   send(message: FromPhone): Promise<void> {
@@ -101,13 +97,13 @@ export class ComputerCall {
     this.#events.over(why);
   }
 
-  #dial([host, ...others]: readonly string[]): void {
-    if (host === undefined) {
+  #dial([way, ...others]: readonly Way[]): void {
+    if (way === undefined) {
       this.#finish(this.#met ? "wrongComputer" : "unreachable");
       return;
     }
     const { own, computer } = this.#parties;
-    const socket = new WebSocket(urlOf(host, computer.port));
+    const socket = way.open();
     socket.binaryType = "arraybuffer";
     let [opened, left] = [false, false];
     const leave = (why?: CallOver) => {
@@ -128,27 +124,33 @@ export class ComputerCall {
       opened: () => {
         if (left || this.#over) return;
         opened = true;
-        this.#waitForMore(leave);
-        this.#events.opened(host);
+        this.#waitForMore(way, leave);
+        this.#events.opened(way.host);
       },
       message: (message) => {
         if (left || this.#over) return;
-        this.#waitForMore(leave);
-        this.#events.heard(message);
+        this.#waitForMore(way, leave);
+        // At once, as the computer tells by it how old the person's presses are (phone-beat.ts).
+        if (message.type === "beat") void Promise.allSettled([line.send(message)]);
+        else this.#events.heard(message);
       },
       ended: (why) => leave(outdated(why)),
     });
     this.#line = line;
-    this.#stopWaiting = this.#tools.clock.after(ANSWER_MS, () => leave());
-    this.#listen(socket, line, leave);
+    this.#stopWaiting = this.#tools.clock.after(way.answerMs, () => leave());
+    // The server takes every call, so there it says nothing of the computer.
+    const met = () => {
+      this.#met ||= way.host !== undefined;
+    };
+    this.#listen(socket, { line, met, leave });
   }
 
-  #waitForMore(leave: () => void): void {
+  #waitForMore({ quietMs }: Way, leave: () => void): void {
     this.#stopWaiting();
-    this.#stopWaiting = this.#tools.clock.after(QUIET_MS, leave);
+    this.#stopWaiting = this.#tools.clock.after(quietMs, () => leave());
   }
 
-  #listen(socket: WebSocket, line: PhoneEnd, leave: () => void): void {
+  #listen(socket: WebSocket, { line, met, leave }: Listening): void {
     let work: Promise<unknown> = Promise.resolve();
     // A step fails only on a fault of this app's own, and has then closed the socket.
     const then = (step: Promise<void>) => {
@@ -161,7 +163,7 @@ export class ComputerCall {
         socket.close();
         return;
       }
-      this.#met = true;
+      met();
       then(line.start());
     });
     socket.addEventListener("message", ({ data }) => {
@@ -169,6 +171,9 @@ export class ComputerCall {
       else leave();
     });
     // What came before the close may still be waiting to be decrypted. An error comes with a close.
-    socket.addEventListener("close", () => void work.then(() => leave()));
+    socket.addEventListener("close", ({ code }) => {
+      const why = code === MEET_CLOSED.tooOld ? "updatePhone" : undefined;
+      void work.then(() => leave(why));
+    });
   }
 }

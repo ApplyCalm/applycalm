@@ -221,6 +221,7 @@ const MADE_UP_DATA: DataActions = {
 /** Phones' buttons in the preview, which change nothing. */
 const MADE_UP_PHONES: PhoneActions = {
   turnPhoneAccess: () => Promise.resolve(),
+  turnPhonesAway: () => Promise.resolve(),
   otherPhonePort: () => Promise.resolve(),
   showPhoneCode: () => Promise.resolve(),
   stopPairing: () => Promise.resolve(),

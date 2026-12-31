@@ -31,11 +31,17 @@ export interface AtServer {
   readonly version: string;
 }
 
+/** How a line stands. `calling` is a first try or one after a socket dropped, and `away` one that no
+ * server answered. */
+type LineState = "calling" | "waits" | "away" | "replaced" | "outdated";
+
 interface LineOptions {
   readonly server: AtServer;
   readonly key: MeetKey;
   readonly meet: (caller: Caller) => Visit;
   readonly failed: (error: unknown) => void;
+  /** Hears that `state` is another one now. */
+  readonly changed: () => void;
 }
 
 /** The socket on which the phone is to come, until it is let in. */
@@ -43,6 +49,8 @@ interface Next {
   readonly socket: WebSocket;
   /** When the server gave the last sign of life. */
   sign: number;
+  /** Whether the server took it. */
+  opened: boolean;
   /** Whether the phone spoke. */
   came: boolean;
 }
@@ -56,11 +64,22 @@ export class MeetingLine {
   #tries = 0;
   #again: NodeJS.Timeout | undefined;
   #closed = false;
+  #state: LineState = "calling";
 
   constructor(options: LineOptions) {
     this.#options = options;
     this.#key = options.key;
     this.#open();
+  }
+
+  get state(): LineState {
+    return this.#state;
+  }
+
+  #stands(state: LineState): void {
+    if (state === this.#state) return;
+    this.#state = state;
+    this.#options.changed();
   }
 
   /** Waits with `key` from now on. A phone that came with the one before stays connected. */
@@ -115,13 +134,17 @@ export class MeetingLine {
         perMessageDeflate: false,
       },
     );
-    const next: Next = { socket, sign: Date.now(), came: false };
+    const next: Next = { socket, sign: Date.now(), opened: false, came: false };
     this.#next = next;
     this.#sockets.add(socket);
     const alive = () => {
       next.sign = Date.now();
     };
-    socket.on("open", alive);
+    socket.on("open", () => {
+      alive();
+      next.opened = true;
+      if (this.#next === next && !this.#closed) this.#stands("waits");
+    });
     socket.on("ping", () => {
       alive();
       // It has held for a while, so the next wait is a short one again.
@@ -152,7 +175,7 @@ export class MeetingLine {
     readsPhone(socket, { receive, gone }, this.#options.failed);
     socket.on("close", (code) => {
       this.#sockets.delete(socket);
-      if (this.#next === next) this.#ended(code, next.came);
+      if (this.#next === next) this.#ended(code, next);
     });
   }
 
@@ -164,10 +187,13 @@ export class MeetingLine {
   }
 
   /** The socket closed before a phone was let in on it, though one may have `come`. */
-  #ended(code: number, came: boolean): void {
+  #ended(code: number, { opened, came }: Next): void {
     this.#next = undefined;
+    if (this.#closed) return;
     // The server takes this version of the app no more, and a newer one is a new start of it.
-    if (this.#closed || code === MEET_CLOSED.tooOld) return;
+    if (code === MEET_CLOSED.tooOld) return this.#stands("outdated");
+    if (code === MEET_CLOSED.replaced) this.#stands("replaced");
+    else this.#stands(opened ? "calling" : "away");
     // The server is well then, and a phone that lost its network soon calls again.
     if (came || code === MEET_CLOSED.left) this.#tries = 0;
     const doubled = Math.min(FIRST_MS * 2 ** this.#tries, LONGEST_MS);

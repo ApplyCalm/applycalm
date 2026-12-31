@@ -1,6 +1,7 @@
 // What the phone asks of ApplyCalm's own server (packages/server-contract). It is loaded once the
 // person turns notifications on, so an app without them never calls it.
-import { addressOf, askServer, type ServerAt } from "@applycalm/server-contract/client";
+import { addressOf } from "@applycalm/server-contract/address";
+import { askServer, type ServerAt } from "@applycalm/server-contract/client";
 import type { PhoneState, Registered } from "@applycalm/server-contract/sent";
 import { Effect } from "effect";
 

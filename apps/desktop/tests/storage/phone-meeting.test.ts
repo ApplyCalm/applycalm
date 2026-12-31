@@ -14,20 +14,9 @@ import { BEAT_MS, FRESH_MS, GONE_MS } from "../../src/main/phone-beat.ts";
 import { PHONE_MEETING_FILE } from "../../src/main/phone-meeting-file.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { meetingPlace } from "../meeting-place.ts";
+import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { hearsPast, type KnownPhone, scriptedPhone } from "../scripted-phone.ts";
-import {
-  atServer,
-  away,
-  callsFrom,
-  endsFor,
-  holdClock,
-  isHere,
-  keeps,
-  later,
-  near,
-  VERSION,
-  welcomed,
-} from "./phone-away.ts";
+import { atServer, away, holdClock, isHere, later, near, VERSION } from "./phone-away.ts";
 import { paired, withPhones } from "./phone-desk.ts";
 
 const beat = async (phone: KnownPhone, number: number) => {
@@ -259,3 +248,44 @@ void test("a server that forgot this computer is called again", async () => {
     mock.timers.reset();
   }
 });
+
+void test("Settings sees the choice and which phones can come from elsewhere", () =>
+  atServer(async ({ desk }) => {
+    const { access } = desk;
+    const seen = async () => {
+      const view = await access.view();
+      return [view.away, view.phones.map((one) => one.away)];
+    };
+    const { phone } = await paired(desk, "Rana’s phone");
+    assert.deepEqual(await seen(), [{ choice: "on" }, [false]]);
+    await access.throughServer(true);
+    const told = desk.told();
+    await keeps(phone, (await welcomed(phone)).meet);
+    assert.deepEqual(await seen(), [{ choice: "on" }, [true]]);
+    assert.ok(desk.told() > told, "The page reads it again");
+    await access.throughServer(false);
+    assert.deepEqual(await seen(), [{ choice: "off" }, [null]]);
+  }));
+
+void test("Settings sees what keeps phones from coming from elsewhere", () =>
+  atServer(async ({ desk, place }) => {
+    await near(desk);
+    const trouble = (wanted: string | undefined) =>
+      desk.until((view) =>
+        view.away?.choice === "on" && view.away.trouble === wanted ? true : undefined,
+      );
+    (await place.computer()).socket.close(MEET_CLOSED.replaced);
+    await trouble("replaced");
+    await desk.access.turn(false);
+    await trouble(undefined);
+    await place.close();
+    await desk.access.turn(true);
+    await trouble("noServer");
+  }));
+
+void test("a build that knows no server shows no way through one", () =>
+  withPhones(async (desk) => {
+    await paired(desk, "Rana’s phone");
+    const view = await desk.access.view();
+    assert.deepEqual([view.away, view.phones.map((phone) => phone.away)], [null, [null]]);
+  }));

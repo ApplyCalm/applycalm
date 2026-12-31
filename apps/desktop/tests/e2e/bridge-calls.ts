@@ -192,6 +192,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   openProviderGuide: true,
   getPhones: true,
   turnPhoneAccess: true,
+  turnPhonesAway: true,
   otherPhonePort: true,
   showPhoneCode: true,
   stopPairing: true,

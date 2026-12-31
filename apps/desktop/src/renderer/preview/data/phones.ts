@@ -1,10 +1,11 @@
 // Maya's phones, and each state of Settings' Phones on made-up data.
-import type { PhonesView } from "../../../shared/phones.ts";
+import type { AwayTrouble, PhonesView } from "../../../shared/phones.ts";
 import { at } from "./time.ts";
 
 const ON: PhonesView = {
   access: { state: "on" },
   tailscale: true,
+  away: null,
   phones: [
     {
       id: "1",
@@ -12,6 +13,7 @@ const ON: PhonesView = {
       lastSeenAt: at(11, 2).toISOString(),
       here: true,
       notices: "on",
+      away: null,
     },
     {
       id: "2",
@@ -19,13 +21,31 @@ const ON: PhonesView = {
       lastSeenAt: at(8, 14).toISOString(),
       here: false,
       notices: null,
+      away: null,
     },
   ],
   pairing: null,
 };
 /** Access that did not start has no phone connected. */
 const AWAY = ON.phones.map((phone) => ({ ...phone, here: false }));
-const OFF: PhonesView = { access: { state: "off" }, tailscale: false, phones: [], pairing: null };
+const OFF: PhonesView = {
+  access: { state: "off" },
+  tailscale: false,
+  away: null,
+  phones: [],
+  pairing: null,
+};
+/** A build that knows ApplyCalm's own server, where one phone has not been home since. */
+const SERVED: PhonesView = {
+  ...ON,
+  tailscale: false,
+  away: { choice: "on" },
+  phones: ON.phones.map((phone) => ({ ...phone, away: phone.here })),
+};
+const troubled = (trouble: AwayTrouble): PhonesView => ({
+  ...SERVED,
+  away: { choice: "on", trouble },
+});
 
 const MADE_UP_CODE = JSON.stringify({
   applycalm: "phone",
@@ -45,6 +65,13 @@ const VIEWS: Readonly<Record<string, PhonesView>> = {
   off: { ...ON, access: { state: "off" }, phones: AWAY },
   "notices-failing": { ...ON, phones: AWAY.map((phone) => ({ ...phone, notices: "failing" })) },
   "off-not-saved": { ...ON, access: { state: "offNotSaved" }, phones: AWAY },
+  "away-off": { ...SERVED, away: { choice: "off" }, phones: ON.phones },
+  "away-on": SERVED,
+  "away-not-saved": { ...SERVED, away: { choice: "offNotSaved" }, phones: ON.phones },
+  "away-no-server": troubled("noServer"),
+  "away-outdated": troubled("outdated"),
+  "away-replaced": troubled("replaced"),
+  "away-unread": troubled("unread"),
   "not-started": { ...ON, access: { state: "failed" }, phones: AWAY },
   code: { ...ON, pairing: CODE },
   ended: { ...ON, pairing: CODE },

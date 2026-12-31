@@ -2,6 +2,7 @@
 // it was last. It stays in the system's own safe and never leaves the phone.
 import { Place } from "@applycalm/core/phone-link/messages";
 import { PhoneName } from "@applycalm/core/phone-link/phone-name";
+import { MeetKey } from "@applycalm/server-contract/meeting";
 import { Option, Schema } from "effect";
 
 /** One text in the phone's safe, which is Keychain on an iPhone and Keystore on Android. */
@@ -18,6 +19,12 @@ const Kept = Schema.Struct({
   ...Place.fields,
   /** What the computer calls itself, once it said so. */
   name: Schema.optionalKey(PhoneName),
+  /** The address of its own network where the phone last reached it. Through the server the computer
+   * can say those of another network, and come home again. */
+  home: Schema.optionalKey(Place.fields.hosts.value),
+  /** The keys for meeting it at ApplyCalm's own server, the latest first. The others go once the
+   * computer says with which one it waits (kept-after.ts). */
+  meet: Schema.optionalKey(Schema.Array(MeetKey)),
 });
 export type Kept = typeof Kept.Type;
 

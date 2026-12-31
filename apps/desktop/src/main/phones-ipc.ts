@@ -89,6 +89,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
   });
   handle(window, PHONE_CHANNELS.getPhones, Schema.Undefined, () => access.view());
   handle(window, PHONE_CHANNELS.turnPhoneAccess, Schema.Boolean, (on) => access.turn(on));
+  handle(window, PHONE_CHANNELS.turnPhonesAway, Schema.Boolean, (on) => access.throughServer(on));
   handle(window, PHONE_CHANNELS.otherPhonePort, Schema.Undefined, () => access.otherPort());
   handle(window, PHONE_CHANNELS.showPhoneCode, Schema.Undefined, () => access.showCode());
   handle(window, PHONE_CHANNELS.stopPairing, Schema.Undefined, () => access.stopPairing());

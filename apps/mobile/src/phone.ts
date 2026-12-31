@@ -1,4 +1,6 @@
 // The one connection and the one set of choices of this app, on the phone's own safe.
+import { addressOf } from "@applycalm/server-contract/address";
+import type { MeetKey } from "@applycalm/server-contract/meeting";
 import { Platform } from "react-native";
 import { LookDesk } from "./finds/look-desk.ts";
 import { LookList } from "./finds/look-list.ts";
@@ -11,6 +13,7 @@ import { LinePresses } from "./jobs/line-presses.ts";
 import { NewNeeds } from "./jobs/new-needs.ts";
 import type { Clock } from "./link/clock.ts";
 import { PhoneLink } from "./link/phone-link.ts";
+import { socketAt } from "./link/ways.ts";
 import { newServerKey, phoneCrypto, sha256Of } from "./native/phone-crypto.ts";
 import { LivePage } from "./live/live-page.ts";
 import { LiveTabs } from "./live/tabs.ts";
@@ -34,8 +37,21 @@ const clock: Clock = {
   steady: () => performance.now(),
 };
 
+const server = addressOf(SERVER);
+/** Whether this build can meet a computer at ApplyCalm's own server. */
+export const SERVER_KNOWN = server !== undefined;
+const meets = (address: string) => (key: MeetKey) => {
+  const { url, headers } = socketAt({ address, version: VERSION }, key);
+  return new WebSocket(url, undefined, { headers });
+};
+
 export const link = new PhoneLink(
-  { crypto: phoneCrypto, digest: sha256Of, clock },
+  {
+    crypto: phoneCrypto,
+    digest: sha256Of,
+    clock,
+    meets: server === undefined ? undefined : meets(server),
+  },
   safeBox("computer"),
 );
 export const landing = new Landing(clock);

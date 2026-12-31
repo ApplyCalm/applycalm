@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 
 import { totalmem } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { addressOf } from "@applycalm/server-contract/client";
+import { addressOf } from "@applycalm/server-contract/address";
 import type {
   BaseWindow,
   Clipboard,

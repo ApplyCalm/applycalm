@@ -18,6 +18,8 @@ const KEY = Redacted.make("k".repeat(43));
 interface At {
   readonly place: MeetingPlace;
   readonly line: MeetingLine;
+  /** How it stood, each time it said that this changed. */
+  readonly stood: MeetingLine["state"][];
   /** What comes to the line: a caller, a message or the end of one. */
   readonly met: () => Promise<"gone" | Uint8Array | Caller>;
   readonly later: (ms: number) => void;
@@ -61,9 +63,18 @@ async function waiting(body: (at: At) => Promise<void>): Promise<void> {
     };
   };
   const server = { address: place.address, version: "1.2.3" };
-  const line = new MeetingLine({ server, key: KEY, meet, failed });
+  const stood: At["stood"] = [];
+  const changed = () => stood.push(line.state);
+  const line = new MeetingLine({ server, key: KEY, meet, failed, changed });
   try {
-    await body({ place, line, met: met.next, later: (ms) => mock.timers.tick(ms), waitAfter });
+    await body({
+      place,
+      line,
+      stood,
+      met: met.next,
+      later: (ms) => mock.timers.tick(ms),
+      waitAfter,
+    });
   } finally {
     line.close();
     await place.close();
@@ -215,6 +226,34 @@ void test("an app too old for the server does not come again", () =>
     line.look();
     await settled(place);
     assert.equal(place.waiting(), 0);
+  }));
+
+void test("it tells when it waits, when another computer has its place and when no server answers", () =>
+  waiting(async ({ place, line, stood, later, waitAfter }) => {
+    assert.equal(line.state, "calling");
+    const first = await place.computer();
+    await asks(first);
+    later(await waitAfter(() => first.socket.close(MEET_CLOSED.replaced)));
+    const second = await place.computer();
+    await asks(second);
+    // A socket that drops is no trouble yet, as the next one can open in a moment.
+    const wait = await waitAfter(() => second.socket.terminate());
+    assert.deepEqual(stood, ["waits", "replaced", "waits", "calling"]);
+    await place.close();
+    const again = await waitAfter(() => later(wait));
+    await waitAfter(() => later(again));
+    assert.deepEqual(stood.slice(4), ["away"], "It is said once, however often it is tried");
+  }));
+
+void test("it tells when the app is too old for the server", () =>
+  waiting(async ({ place, line, stood }) => {
+    const { socket } = await place.computer();
+    const end = ended(socket);
+    socket.close(MEET_CLOSED.tooOld);
+    await end;
+    await seen();
+    assert.equal(stood.at(-1), "outdated");
+    assert.equal(line.state, "outdated");
   }));
 
 void test("a server that says nothing for a while, as after a sleep, is called again", () =>

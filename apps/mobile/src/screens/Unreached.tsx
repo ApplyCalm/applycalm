@@ -8,7 +8,16 @@ import type { Connection } from "../link/phone-link.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
-import { link } from "../phone.ts";
+import { link, SERVER_KNOWN } from "../phone.ts";
+import { useLink } from "../use.ts";
+import { awayWords } from "./away-words.ts";
+
+export function useAwayWords() {
+  const { t } = useTranslation();
+  const view = useLink();
+  const canMeet = view.state === "paired" && view.canMeet === true;
+  return awayWords(t, { server: SERVER_KNOWN, canMeet });
+}
 
 /** Over what is from before the connection was lost: `text` once the phone gave up for now. */
 export function OldBanner({ away, text }: { readonly away: boolean; readonly text: string }) {
@@ -21,10 +30,16 @@ export function OldBanner({ away, text }: { readonly away: boolean; readonly tex
   );
 }
 
+/** The same over a list, with what the person can check. */
+export const OldList = ({ away }: { readonly away: boolean }) => (
+  <OldBanner away={away} text={useAwayWords().short} />
+);
+
 export function Away() {
   const { t } = useTranslation();
+  const { help } = useAwayWords();
   return (
-    <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={t("needs.awayHelp")}>
+    <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={help}>
       <Button kind="main" label={t("action.connectAgain")} onPress={() => link.front()} />
       <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
     </Notice>

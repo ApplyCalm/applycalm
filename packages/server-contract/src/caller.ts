@@ -4,6 +4,8 @@ import { Context, Schema } from "effect";
 import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api";
 import { AppTooOld, KeyRefused } from "./refusals.ts";
 
+export { VERSION_HEADER } from "./address.ts";
+
 /** A name in a path, such as a random one, that says nothing of what it names. */
 export const Id = Schema.String.check(Schema.isPattern(/^[\w-]{1,64}$/u));
 
@@ -26,9 +28,6 @@ export class ByKey extends HttpApiMiddleware.Service<
   security: { key: HttpApiSecurity.bearer },
   error: KeyRefused,
 }) {}
-
-/** The header in which every call says which version of the app makes it. */
-export const VERSION_HEADER = "applycalm-version";
 
 /** Refuses an app that is too old, so it can ask the person to update. */
 export class AppVersion extends HttpApiMiddleware.Service<AppVersion>()(

@@ -208,6 +208,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   },
   getPhones: async () => parsePhones(await ipcRenderer.invoke(PHONE_CHANNELS.getPhones)),
   turnPhoneAccess: (on) => done(PHONE_CHANNELS.turnPhoneAccess, on),
+  turnPhonesAway: (on) => done(PHONE_CHANNELS.turnPhonesAway, on),
   otherPhonePort: () => done(PHONE_CHANNELS.otherPhonePort),
   showPhoneCode: () => done(PHONE_CHANNELS.showPhoneCode),
   stopPairing: () => done(PHONE_CHANNELS.stopPairing),

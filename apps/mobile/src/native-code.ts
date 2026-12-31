@@ -17,6 +17,7 @@ const LINE =
  * Ends a connection at a frame over 65,535 bytes, a message in several frames or a compressed one,
  * before Android keeps any of it. The computer sends none of them (noise.ts, phone-listener.ts).
  * Android also takes a header line that ends in LF alone, so one ends the connection too.
+ * A connection to ApplyCalm's own server begins with a record of TLS, and passes.
  */
 const SHORT_FRAMES = `
 private object ShortFrames : javax.net.SocketFactory() {
@@ -39,6 +40,8 @@ private object ShortFrames : javax.net.SocketFactory() {
 }
 
 private class ShortFrameStream(from: java.io.InputStream) : java.io.FilterInputStream(from) {
+  private var first = true
+  private var sealed = false
   private var headerEnd = 0
   private var at = 0
   private var rest = 0
@@ -49,6 +52,9 @@ private class ShortFrameStream(from: java.io.InputStream) : java.io.FilterInputS
       super.read(into, start, most).also { for (i in start until start + it) check(into[i].toInt() and 0xff) }
 
   private fun check(byte: Int) {
+    if (first) sealed = byte == 0x15 || byte == 0x16
+    first = false
+    if (sealed) return
     if (headerEnd < 4) {
       if (byte == 10 && headerEnd % 2 == 0) throw java.io.IOException("Not a whole line end")
       headerEnd = if (byte == 10) headerEnd + 1 else if (byte == 13) (if (headerEnd == 2) 3 else 1) else 0

@@ -1,5 +1,5 @@
-import { CircleCheck, Unplug } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { CircleCheck } from "lucide-react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ChoiceGroup, ConfirmDialog, Icon } from "@applycalm/ui";
 import type { Phone, PhonesBridge, PhonesView } from "../../../shared/phones.ts";
@@ -9,6 +9,7 @@ import { onWindows } from "../../shortcuts.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
 import { AddPhone } from "./AddPhone.tsx";
+import { PhoneAway, ServerRow, TailscaleRow } from "./Away.tsx";
 
 /** What the section's buttons do: the main process's, or the preview's made-up ones. */
 export type PhoneActions = Omit<PhonesBridge, "getPhones" | "onPhonesChanged">;
@@ -20,8 +21,8 @@ interface PhonesProps {
   readonly actions: PhoneActions;
 }
 
-/** The press that did not work: Off, Remove by the name of its phone, or any other. */
-type Failed = "off" | "other" | { readonly stays: string };
+/** The press that did not work: Off, away from home, Remove by the name of its phone, or any other. */
+type Failed = "off" | "away" | "other" | { readonly stays: string };
 /** Runs an action of the person's. A phone or a port can fail it. */
 type Run = (action: Promise<void>, failed?: Failed) => void;
 
@@ -75,11 +76,13 @@ function AccessNote({
 
 function AccessRow({
   access,
+  away,
   connected,
   actions,
   run,
 }: Pick<PhonesProps, "actions"> & {
   readonly access: PhonesView["access"];
+  readonly away: PhonesView["away"];
   readonly connected: boolean;
   readonly run: Run;
 }) {
@@ -88,7 +91,11 @@ function AccessRow({
     <SettingsRow
       heading="h3"
       title={t("settings.phones.access")}
-      description={t("settings.phones.accessDescription")}
+      description={
+        away === null
+          ? t("settings.phones.accessDescription")
+          : t("settings.phones.accessEncrypted")
+      }
       control={
         <ChoiceGroup<"on" | "off">
           hideLabel
@@ -111,27 +118,6 @@ function AccessRow({
       />
       <p className="text-small text-ink-muted">{t("settings.phones.awake")}</p>
     </SettingsRow>
-  );
-}
-
-/** Whether the phones reach this computer from other networks too, and what that takes. */
-function AwayRow({ tailscale }: Pick<PhonesView, "tailscale">) {
-  const { t } = useTranslation();
-  return (
-    <SettingsRow
-      heading="h3"
-      title={t("settings.phones.away")}
-      description={tailscale ? t("settings.phones.awayOn") : t("settings.phones.awayOff")}
-      control={
-        <span className="flex items-center gap-1 text-small text-ink">
-          <Icon
-            icon={tailscale ? CircleCheck : Unplug}
-            className={tailscale ? "text-success" : "text-ink-muted"}
-          />
-          {tailscale ? t("settings.phones.tailscaleOn") : t("settings.phones.tailscaleOff")}
-        </span>
-      }
-    />
   );
 }
 
@@ -194,6 +180,7 @@ function PhoneRow({
         </Button>
       }
     >
+      <PhoneAway away={off ? null : phone.away} />
       <PhoneNotices notices={phone.notices} off={off} />
     </SettingsRow>
   );
@@ -269,10 +256,64 @@ function YourPhones({
   );
 }
 
+/** Whether phones may connect, how a new one is added, and what lets them connect away from home. */
+function AccessSection({
+  view: { access, away, tailscale, phones },
+  actions,
+  run,
+  add,
+  after,
+}: {
+  readonly view: PhonesView;
+  readonly actions: PhoneActions;
+  readonly run: Run;
+  readonly add: RefObject<HTMLButtonElement | null>;
+  readonly after: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <SettingsSection
+      title={t("settings.phones.section")}
+      description={
+        away === null ? t("settings.phones.sectionDescription") : t("settings.phones.sectionBoth")
+      }
+      after={after}
+    >
+      <AccessRow
+        access={access}
+        away={away}
+        connected={phones.some(({ here }) => here)}
+        actions={actions}
+        run={run}
+      />
+      {access.state === "on" ? (
+        <SettingsRow
+          heading="h3"
+          title={t("settings.phones.add")}
+          description={t("settings.phones.addDescription")}
+          control={
+            <Button ref={add} size="small" onClick={() => run(actions.showPhoneCode())}>
+              {t("settings.phones.showCode")}
+            </Button>
+          }
+        />
+      ) : null}
+      {away === null ? null : (
+        <ServerRow
+          away={away}
+          off={access.state === "off" || access.state === "offNotSaved"}
+          onTurn={(on) => run(actions.turnPhonesAway(on), "away")}
+        />
+      )}
+      <TailscaleRow tailscale={tailscale} away={away} />
+    </SettingsSection>
+  );
+}
+
 /** Settings' Phones: Phone access, adding a phone and the phones allowed (ARCHITECTURE §8). */
 export function Phones({ view, codeEnded, actions }: PhonesProps) {
   const { t } = useTranslation();
-  const { access, tailscale, phones, pairing } = view;
+  const { access, away, phones, pairing } = view;
   const [failed, setFailed] = useState<Failed | undefined>(undefined);
   const add = useRef<HTMLButtonElement>(null);
   const run: Run = (action, what = "other") => {
@@ -280,35 +321,14 @@ export function Phones({ view, codeEnded, actions }: PhonesProps) {
     action.catch(() => setFailed(what));
   };
   // The row says why an Off was not saved.
-  const inFirst = failed === "other" || (failed === "off" && access.state !== "offNotSaved");
+  const inFirst =
+    failed === "other" ||
+    (failed === "off" && access.state !== "offNotSaved") ||
+    (failed === "away" && away?.choice !== "offNotSaved");
   const trouble = inFirst ? <Trouble>{t("settings.phones.failed")}</Trouble> : null;
   return (
     <>
-      <SettingsSection
-        title={t("settings.phones.section")}
-        description={t("settings.phones.sectionDescription")}
-        after={trouble}
-      >
-        <AccessRow
-          access={access}
-          connected={phones.some(({ here }) => here)}
-          actions={actions}
-          run={run}
-        />
-        {access.state === "on" ? (
-          <SettingsRow
-            heading="h3"
-            title={t("settings.phones.add")}
-            description={t("settings.phones.addDescription")}
-            control={
-              <Button ref={add} size="small" onClick={() => run(actions.showPhoneCode())}>
-                {t("settings.phones.showCode")}
-              </Button>
-            }
-          />
-        ) : null}
-        <AwayRow tailscale={tailscale} />
-      </SettingsSection>
+      <AccessSection view={view} actions={actions} run={run} add={add} after={trouble} />
       {access.state === "off" && phones.length === 0 ? null : (
         <YourPhones
           view={view}
