@@ -82,7 +82,9 @@ const signedMac = {
   entitlementsInherit: ENTITLEMENTS,
   notarize: true,
   forceCodeSigning: true,
-} as const;
+  // Apple timestamps each signature, which takes seconds. The framework's own covers its languages.
+  signIgnore: [String.raw`\.pak$`],
+};
 // Without `identity: null` it would sign with any certificate in the builder's own keychain.
 const unsignedMac = { identity: null, hardenedRuntime: false, notarize: false } as const;
 
