@@ -33,7 +33,7 @@ When it starts and then once a day, the app looks for a newer release. A signed 
 
 Keep the three source archives on every release for as long as its installers are there.
 
-To try it without a release, run `bun run release:check` with no tag. It publishes nothing and puts its files in `apps/desktop/dist/release-trial`. Without the secrets for macOS it packs unsigned Mac apps and opens them. Name one or more of `mac`, `linux`, `windows` and `guard` to run only those. The Mac installers open in the background, with a data folder of their own that is removed afterwards.
+To try it without a release, run `bun run release:check` with no tag. It publishes nothing and puts its files in `apps/desktop/dist/release-trial`. Without the secrets for macOS it packs unsigned Mac apps and opens them. Name one or more of `mac`, `linux`, `windows` and `guard` to run only those. Such a run leaves its installers in `apps/desktop/dist/pack-mac`, `pack-linux` and `pack-windows`. It neither fills nor clears `release-trial`, which can still hold an older trial. The Mac installers open in the background, with a data folder of their own that is removed afterwards.
 
 ### The lockdown probe
 
