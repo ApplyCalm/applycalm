@@ -198,7 +198,8 @@ const folderOf = ({ index, of }: Part): string => `${index}-of-${of}`;
 
 /** The reports that every part of one run left in `folder`, and fails when one is missing. */
 export function reportsOfParts(folder: string): string[] {
-  const left = readdirSync(folder);
+  // Linux lists them in no fixed order.
+  const left = readdirSync(folder).toSorted();
   const of = Number(/^\d+-of-(\d+)$/.exec(left[0] ?? "")?.[1] ?? 0);
   if (of === 0) throw new Error(`${folder} holds no part of the coverage.`);
   const parts = Array.from({ length: of }, (_, at) => folderOf({ index: at + 1, of }));
