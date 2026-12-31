@@ -28,11 +28,14 @@ const FORM = forms.pageUrl("greenhouse");
 const TURNS = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, FIT_TURN];
 
 const CLAUDE = { cliModel: "claude/opus" } as const;
+const OPENCODE = { openCode: { source: "direct", model: "openai/sample" } } as const;
 const EACH = [
   { language: "en", tool: "Codex", saved: { ownSetup: true }, with: {} },
   { language: "ar", tool: "Codex", saved: { ownSetup: true }, with: {} },
   { language: "en", tool: "Claude Code", saved: { ownSetupTools: ["claude"] }, with: CLAUDE },
   { language: "ar", tool: "Claude Code", saved: { ownSetupTools: ["claude"] }, with: CLAUDE },
+  { language: "en", tool: "OpenCode", saved: { ownSetupTools: ["opencode"] }, with: OPENCODE },
+  { language: "ar", tool: "OpenCode", saved: { ownSetupTools: ["opencode"] }, with: OPENCODE },
 ] as const;
 for (const { language, tool, saved, with: picked } of EACH) {
   void test(`in ${language}, enabling own setup of ${tool} requires confirmation and badges runs started that way after the first turn`, async () => {
@@ -53,12 +56,13 @@ for (const { language, tool, saved, with: picked } of EACH) {
         .click();
       const warning = page.locator('[data-part="own-setup-warning"]');
       await shown(warning);
-      const shot = `${language}-${"ownSetup" in saved ? "codex" : "claude"}.png`;
+      const shot = `${language}-${"ownSetup" in saved ? "codex" : saved.ownSetupTools[0]}.png`;
       await attachmentShot(page, join(PICTURES, shot));
       await warning
         .getByRole("button", { name: say("settings.advanced.confirm", { name: tool }) })
         .click();
       await shown(advanced.getByRole("button", { name: say("settings.advanced.turnOff") }));
+      await attachmentShot(page, join(PICTURES, shot.replace(".png", "-on.png")));
 
       const loaded = await page.evaluate(() => window.applycalm.getSettings());
       const { ownSetup, ownSetupTools } = loaded.settings;
@@ -115,6 +119,31 @@ void test("with own setup on, a run with no site to confirm stays locked through
     );
     assert.deepEqual(marked, [false, false]);
     assert.equal(await page.locator('[data-part="own-setup-badge"]').count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("two tools go back to locked mode in one press each, however quick", async () => {
+  const userData = freshFolder("own-setup-quick");
+  writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: TURNS })}\n`);
+  const ownSetupTools = ["claude", "opencode"] as const;
+  const app = await startApp(userData, { language: "en", appearance: "light", ownSetupTools });
+  const say = messagesOf("en");
+  try {
+    const { page } = app;
+    await openSettings(page, "advanced");
+    const section = page.locator('[data-part="advanced-settings"]');
+    const back = section.getByRole("button", { name: say("settings.advanced.turnOff") });
+    await shown(back.nth(1));
+    // Both before the page can show what the first one saved.
+    await back.evaluateAll((buttons) => {
+      for (const button of buttons) if (button instanceof HTMLElement) button.click();
+    });
+    for (const name of ["Claude Code", "OpenCode"])
+      await shown(section.getByRole("button", { name: say("settings.advanced.turnOn", { name }) }));
+    const { settings } = await page.evaluate(() => window.applycalm.getSettings());
+    assert.equal(settings.ownSetupTools, undefined);
   } finally {
     await app.close();
   }

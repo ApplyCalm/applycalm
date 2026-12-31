@@ -3,6 +3,7 @@ import { access } from "node:fs/promises";
 import { Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 import { Data, Effect, Exit, Option } from "effect";
+import type { AcpAsks } from "./asks.ts";
 import { choices, levelsOf, listOf, type Options } from "./options.ts";
 import { searchResults } from "./search.ts";
 import { bounded, prompting, type Session } from "./prompting.ts";
@@ -27,6 +28,8 @@ export interface AcpCommand {
    * say which tool it is. Any other call ends the turn.
    */
   readonly allows?: (call: acp.SessionUpdate) => boolean | undefined;
+  /** Who answers what the agent asks before it acts. Without it, each request is cancelled. */
+  readonly permits?: AcpAsks;
   /** The option that holds the reasoning levels of the model in use. A model with none leaves it out. */
   readonly levels?: string;
   /** The level the turn runs at, or undefined for the agent's own. */
@@ -58,9 +61,12 @@ const call = <A>(step: string, run: (signal: AbortSignal) => Promise<A>) =>
 const session = acp.methods.agent.session;
 const client = acp.methods.client.session;
 
+type MaybePromise<A> = A | Promise<A>;
+
 function connect(
   child: ChildProcessWithoutNullStreams,
   update: (notification: acp.SessionNotification) => void,
+  permits: AcpAsks | undefined,
 ) {
   const bytes = child.stdout.iterator();
   const input = new ReadableStream<Uint8Array>({
@@ -74,9 +80,11 @@ function connect(
   const output = Writable.toWeb(child.stdin);
   const connection = acp
     .client({ name: "applycalm" })
-    .onRequest(client.requestPermission, (): acp.RequestPermissionResponse => ({
-      outcome: { outcome: "cancelled" },
-    }))
+    .onRequest(
+      client.requestPermission,
+      ({ params, signal }): MaybePromise<acp.RequestPermissionResponse> =>
+        permits?.answer(params, signal) ?? { outcome: { outcome: "cancelled" } },
+    )
     .onNotification(client.update, ({ params }) => update(params))
     .connect(acp.ndJsonStream(output, input));
   child.stderr.resume();
@@ -95,9 +103,11 @@ function start(command: AcpCommand, hears: Hears, told: ToldPrograms | undefined
     else child.once("exit", () => done());
   });
   // An agent past its lockdown gets no time to go on, whatever else the turn still waits for.
-  const connection = connect(child, (notification) => {
+  const update = (notification: acp.SessionNotification) => {
+    command.permits?.heard(notification.update);
     if (!hears(notification)) child.kill("SIGKILL");
-  });
+  };
+  const connection = connect(child, update, command.permits);
   return {
     agent: connection.agent,
     async stop() {

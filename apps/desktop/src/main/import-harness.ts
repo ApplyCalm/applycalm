@@ -458,9 +458,9 @@ export function importHarness(
     if (picked?.openCode) {
       const { effort } = picked;
       const choice = { ...picked.openCode, ...(effort === undefined ? {} : { effort }) };
-      return turns
-        ? nextFake(application)
-        : openCodeHarness(callbacks.openCode?.(tools), choice, callbacks.deletionFailed);
+      if (turns) return nextFake(application, ownSetup);
+      const found = callbacks.openCode?.(tools);
+      return openCodeHarness(found && { ...found, ownSetup }, choice, callbacks.deletionFailed);
     }
     const choice = choiceOf(callbacks.codex?.(tools), picked);
     if (!turns && !choice?.program?.trim()) return noCodex;

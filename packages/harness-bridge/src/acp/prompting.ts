@@ -52,6 +52,12 @@ export function prompting(
         usage.answered(answer);
         return answer;
       };
+      // OpenCode ends its turn at a no, which has no words. It goes on once it hears them.
+      const afterNo = async ({ stopReason }: acp.PromptResponse): Promise<acp.StopReason> => {
+        const why = command.permits?.refused();
+        if (stopReason !== "cancelled" || why === undefined) return stopReason;
+        return afterNo(await ask([{ type: "text", text: why }]));
+      };
       const asks: Asks = {
         prompt: (text) => ask([{ type: "text", text }]),
         request: (method, params) => at.agent.request(method, { sessionId, ...params }, limits),
@@ -59,7 +65,7 @@ export function prompting(
       const by = command.steers?.(at.version);
       if (by && "takesWords" in turn) steers = acpSteers(by, asks, turn.takesWords);
       try {
-        const { stopReason } = await ask(content(turn));
+        const stopReason = await afterNo(await ask(content(turn)));
         if (stopReason !== "end_turn" || !steers) return stopReason;
         return await steers.settled();
       } finally {

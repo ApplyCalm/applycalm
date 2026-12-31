@@ -33,6 +33,9 @@ export function windowsPolicy(list: string) {
 /** The session option that holds the levels of the model OpenCode runs. */
 export const OPENCODE_LEVELS = "effort";
 
+/** The rule that names ApplyCalm's own tools, and no other of the turn. */
+export const OUR_TOOLS = "applycalm_ac_*";
+
 const deny = { action: "*", resource: "*", effect: "deny" };
 const disabled = { disabled: true };
 
@@ -58,26 +61,42 @@ function profile(prompt: string, action: string) {
   };
 }
 
+/** ApplyCalm's own tool server, as OpenCode's settings name one. */
+export const applycalmServer = (server: HarnessTurn["server"]) => ({
+  servers: {
+    applycalm: {
+      type: "remote",
+      url: server.url,
+      protocol: "legacy",
+      codemode: false,
+      oauth: false,
+      headers: { Authorization: "{env:APPLYCALM_MCP_AUTH}" },
+      timeout: { execution: server.toolTimeoutSec * 1000 },
+    },
+  },
+});
+
 export function lockedConfig(prompt: string, server: HarnessTurn["server"], model: string) {
   return {
-    ...profile(prompt, "applycalm_ac_*"),
+    ...profile(prompt, OUR_TOOLS),
     model,
     websearch: false,
-    mcp: {
-      servers: {
-        applycalm: {
-          type: "remote",
-          url: server.url,
-          protocol: "legacy",
-          codemode: false,
-          oauth: false,
-          headers: { Authorization: "{env:APPLYCALM_MCP_AUTH}" },
-          timeout: { execution: server.toolTimeoutSec * 1000 },
-        },
-      },
-    },
+    mcp: applycalmServer(server),
   };
 }
+
+/**
+ * `config` as OpenCode reads it. OpenCode expands file and environment references before parsing
+ * JSON, so the token's is the only one left whole.
+ */
+export const configText = (config: object) =>
+  JSON.stringify(config)
+    .replaceAll("{file:", "\\u007bfile:")
+    .replaceAll("{env:", "\\u007benv:")
+    .replace(
+      '"Authorization":"\\u007benv:APPLYCALM_MCP_AUTH}"',
+      '"Authorization":"{env:APPLYCALM_MCP_AUTH}"',
+    );
 
 export function openCodeEnvironment(launch: OpenCodeLaunch) {
   const ours = {
@@ -118,15 +137,8 @@ export async function openCodeCommand(
     "server" in turn
       ? lockedConfig(turn.prompt, turn.server, model)
       : { ...profile(turn.prompt, "websearch"), model, websearch: { provider: "tinyfish" } };
-  // OpenCode expands file and environment references before parsing JSON.
-  const json = JSON.stringify(config)
-    .replaceAll("{file:", "\\u007bfile:")
-    .replaceAll("{env:", "\\u007benv:")
-    .replace(
-      '"Authorization":"\\u007benv:APPLYCALM_MCP_AUTH}"',
-      '"Authorization":"{env:APPLYCALM_MCP_AUTH}"',
-    );
-  await writeFile(join(launch.configDir, "opencode.json"), json, { flag: "wx", mode: 0o600 });
+  const file = join(launch.configDir, "opencode.json");
+  await writeFile(file, configText(config), { flag: "wx", mode: 0o600 });
   const auth =
     "server" in turn
       ? { APPLYCALM_MCP_AUTH: turn.server.authorization }

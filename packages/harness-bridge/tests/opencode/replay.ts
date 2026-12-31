@@ -1,6 +1,6 @@
 // Signed-out OpenCode 2.6.1, with all 11 public catalog entries. Direct mode adds a made-up API model.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import * as Schema from "effect/Schema";
@@ -75,7 +75,8 @@ function begun(selected: string) {
         options: [...item.options, model, { value: "mistral/example", name: "Mistral / Harbour" }],
         currentValue: active ? selected : item.currentValue,
       };
-    if (!active) return item;
+    // With the person's own setup, OpenCode starts with the agent they use.
+    if (!active || process.env["OPENCODE_CONFIG_CONTENT"] !== undefined) return item;
     return {
       ...item,
       currentValue: "applycalm",
@@ -128,10 +129,64 @@ const REFUSED = [
   ["session/prompt", "limited", "Rate limit exceeded"],
 ] as const;
 
+const requests = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
+const outcome = Schema.decodeUnknownSync(
+  Schema.Struct({ outcome: Schema.Struct({ optionId: Schema.String }) }),
+);
+
+/**
+ * Asks what the file `asks` lists, one request after another. A no ends the turn, as OpenCode's
+ * does, and it asks nothing more of that prompt.
+ */
+function asker(root: string) {
+  const left = [...requests(readFileSync(join(root, "asks"), "utf8"))];
+  let prompt: string | number | undefined;
+  const end = (stopReason: string) =>
+    console.log(JSON.stringify({ jsonrpc: "2.0", id: prompt, result: { stopReason } }));
+  const next = () => {
+    const params = left.shift();
+    if (params === undefined) return end("end_turn");
+    const method = "session/request_permission";
+    console.log(JSON.stringify({ jsonrpc: "2.0", id: "ask", method, params }));
+  };
+  /** Whether `line` was a prompt, or an answer to what it asked. */
+  return ({ id, method, params, result }: ReturnType<typeof request>): boolean => {
+    if (method === "session/prompt") {
+      prompt = id;
+      appendFileSync(join(root, "prompts"), `${JSON.stringify(params)}\n`);
+      next();
+      return true;
+    }
+    if (id !== "ask") return false;
+    const { optionId } = outcome(result).outcome;
+    appendFileSync(join(root, "answers"), `${optionId}\n`);
+    if (optionId === "reject") end("cancelled");
+    else next();
+    return true;
+  };
+}
+
+/** ApplyCalm lets no agent read or write a file, or run a command, through it. */
+const isLockedHello = Schema.is(
+  Schema.Struct({
+    clientCapabilities: Schema.Struct({
+      terminal: Schema.Literal(false),
+      fs: Schema.Struct({
+        readTextFile: Schema.Literal(false),
+        writeTextFile: Schema.Literal(false),
+      }),
+    }),
+  }),
+);
+
 export async function replay(root: string, log: (method: string) => void) {
+  const asks = existsSync(join(root, "asks")) ? asker(root) : undefined;
+  if (asks) writeFileSync(join(root, "started"), JSON.stringify(process.env));
   const selected = existsSync(join(root, "reply-mistral")) ? "mistral/example" : model.value;
   for await (const line of createInterface({ input: process.stdin })) {
-    const { id, method, params, result } = request(line);
+    const read = request(line);
+    if (asks?.(read)) continue;
+    const { id, method, params, result } = read;
     if (id === "approval") {
       assert.deepEqual(result, { outcome: { outcome: "cancelled" } });
       log("denied");
@@ -140,20 +195,7 @@ export async function replay(root: string, log: (method: string) => void) {
     assert.ok(method);
     log(method);
     if (method === "initialize" && existsSync(join(root, "stall"))) continue;
-    if (method === "initialize")
-      assert.ok(
-        Schema.is(
-          Schema.Struct({
-            clientCapabilities: Schema.Struct({
-              terminal: Schema.Literal(false),
-              fs: Schema.Struct({
-                readTextFile: Schema.Literal(false),
-                writeTextFile: Schema.Literal(false),
-              }),
-            }),
-          }),
-        )(params),
-      );
+    if (method === "initialize") assert.ok(isLockedHello(params));
     const refused = REFUSED.find(([asked, cue]) => method === asked && existsSync(join(root, cue)));
     if (refused) {
       const error = { code: -32603, message: refused[2] };

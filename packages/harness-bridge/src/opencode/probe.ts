@@ -14,7 +14,12 @@ import {
 import { directProviders, eligibleModels, keylessSearch, type ModelSource } from "./models.ts";
 
 const exec = promisify(execFile);
-export type Installation = Omit<OpenCodeLaunch, "configDir">;
+export type Installation = Omit<OpenCodeLaunch, "configDir"> & {
+  /** The person's own variables, for a turn with their own setup (own-setup.ts). */
+  readonly env?: Readonly<Record<string, string>>;
+  /** The turn runs with the person's own tools, servers and settings, and asks them before it acts. */
+  readonly ownSetup?: boolean;
+};
 
 export function launchFor(setup: Installation, cwd: string, source: ModelSource): OpenCodeLaunch {
   // A public catalog must never inherit a Console sign-in, even if the user has credits.

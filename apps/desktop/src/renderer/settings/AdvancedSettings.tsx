@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
+import type { OwnSetupTool } from "../../shared/settings.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { SaveFailed } from "./GeneralSettings.tsx";
 import type { Part } from "./parts.ts";
@@ -26,7 +27,7 @@ function OwnSetupConfirm({
       data-part="own-setup-warning"
       className="flex flex-col gap-3 rounded-control bg-sunken p-3"
     >
-      <p className="text-body text-ink">{warning}</p>
+      <p className="text-body text-pretty text-ink">{warning}</p>
       <p className="text-small text-ink-muted">{t("settings.advanced.keeps")}</p>
       <div className="flex flex-wrap gap-2">
         <Button kind="main" size="small" onClick={onConfirm}>
@@ -100,13 +101,31 @@ interface OwnSetupProps {
 /** How each tool runs that can run with the person's own setup. */
 function OwnSetup({ state, warning = false }: OwnSetupProps) {
   const { t } = useTranslation();
-  const { ownSetup, ownSetupTools = [] } = state.settings;
+  const { ownSetup, ownSetupTools: chosen = [] } = state.settings;
   // One warning at a time, so a yes is to the one the person reads.
   const [open, setOpen] = useState(warning ? "codex" : undefined);
   const warnsOf = (tool: string) => ({
     warns: open === tool,
     warn: (opens: boolean) => setOpen(opens ? tool : undefined),
   });
+  const others: readonly { tool: OwnSetupTool; onNote: string; warning: string }[] = [
+    {
+      tool: "claude",
+      onNote: t("settings.advanced.claudeOnNote"),
+      warning: t("settings.advanced.claudeWarning"),
+    },
+    {
+      tool: "opencode",
+      onNote: t("settings.advanced.openCodeOnNote"),
+      warning: t("settings.advanced.openCodeWarning"),
+    },
+  ];
+  // Built on the settings as saved last, so two quick presses keep both changes.
+  const chooseOf = (tool: OwnSetupTool) => (on: boolean) =>
+    void state.saveWith(({ ownSetupTools = [] }) => {
+      const rest = ownSetupTools.filter((one) => one !== tool);
+      return window.applycalm.changeSettings({ ownSetupTools: on ? [...rest, tool] : rest });
+    });
   return (
     <SettingsSection
       title={t("settings.advanced.section")}
@@ -121,14 +140,16 @@ function OwnSetup({ state, warning = false }: OwnSetupProps) {
         warning={t("settings.advanced.warning")}
         {...warnsOf("codex")}
       />
-      <OwnSetupRow
-        name={providerName(t, "claude")}
-        enabled={ownSetupTools.includes("claude")}
-        choose={(on) => state.choose({ ownSetupTools: on ? ["claude"] : [] })}
-        onNote={t("settings.advanced.claudeOnNote")}
-        warning={t("settings.advanced.claudeWarning")}
-        {...warnsOf("claude")}
-      />
+      {others.map(({ tool, ...words }) => (
+        <OwnSetupRow
+          key={tool}
+          name={providerName(t, tool)}
+          enabled={chosen.includes(tool)}
+          choose={chooseOf(tool)}
+          {...words}
+          {...warnsOf(tool)}
+        />
+      ))}
     </SettingsSection>
   );
 }
