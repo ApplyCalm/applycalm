@@ -6,9 +6,8 @@ import { readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { Effect, Layer, Schema } from "effect";
-import { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
+import { type Effect, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
 import { addApplication, applicationFolder, recordJob, statusOf } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
 import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
@@ -28,10 +27,10 @@ import {
 } from "../src/pack.ts";
 import { addEntry } from "../src/profile.ts";
 import { append, endRun, proposeRoute, RunEnded, runsOf, startRun } from "../src/runs.ts";
-import { storageLayer } from "../src/storage.ts";
 import { approveTailoring, keepTailoring, tailoringOf } from "../src/tailor.ts";
-import { inFolder, run } from "./folder.ts";
+import { inFolder } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
+import { atTime, failure } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOB = {
@@ -60,14 +59,6 @@ const CV = {
 };
 
 const NOW = Date.UTC(2026, 11, 5, 10, 0);
-const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
-const atTime = <A, E>(
-  folder: string,
-  at: number,
-  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
-) => run(withClock(folder), TestClock.setTime(at).pipe(Effect.andThen(effect)));
-const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), Effect.flip(effect));
 
 /** Sets up an application routed as `kind`, with an approved CV when `approved` is true. */
 async function setup(folder: string, kind: "board_only" | "email", approved = true) {

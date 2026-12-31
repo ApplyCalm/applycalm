@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Layer } from "effect";
-import type { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { addApplication, type NewApplication, statusOf } from "../src/applications.ts";
 import { deleteApplication } from "../src/delete.ts";
@@ -11,6 +8,7 @@ import { askQuestion } from "../src/questions.ts";
 import { changeStatus, endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
+import { atTime, iso, MINUTE } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ORCHARD: NewApplication = {
@@ -22,17 +20,6 @@ const ORCHARD: NewApplication = {
 };
 const SITE = "careers.orchard-lane.example";
 const NOW = Date.UTC(2026, 11, 4, 11, 0);
-const MINUTE = 60_000;
-const iso = (at: number) => new Date(at).toISOString();
-const atTime = <A, E>(
-  folder: string,
-  at: number,
-  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
-) =>
-  run(
-    Layer.merge(storageLayer(folder), TestClock.layer()),
-    TestClock.setTime(at).pipe(Effect.andThen(effect)),
-  );
 
 void test("a held form and how it ended are noted on the application's last run, even one that has ended", () =>
   inFolder(async (folder) => {

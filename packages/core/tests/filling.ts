@@ -1,18 +1,15 @@
 // What the fill's tests share: an application whose tailored CV is approved, on a clock that
 // stands still, so each saved time is known (Questions 14).
 import assert from "node:assert/strict";
-import { Effect, Layer } from "effect";
-import { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
+import { Effect } from "effect";
 import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Entry, type Profile, saveProfile } from "../src/profile.ts";
 import { askSite, proposeRoute, type RouteProposal, runsOf, startRun } from "../src/runs.ts";
-import { storageLayer } from "../src/storage.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
-import { plain, run } from "./folder.ts";
 import { answerCard } from "./site-card.ts";
+import { atTime, failure, inStore, iso, MINUTE, status } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 export const KESTREL: NewApplication = {
@@ -58,18 +55,7 @@ export const BOARD = { kind: "board_only" as const, evidence: "Only a job board 
 
 // 2026-12-03 at 14:00 UTC, then a minute at a time, so each saved time is known.
 export const NOW = Date.UTC(2026, 11, 3, 14, 0);
-export const MINUTE = 60_000;
-export const iso = (at: number) => new Date(at).toISOString();
-const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
-export const atTime = <A, E>(
-  folder: string,
-  at: number,
-  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
-) => run(withClock(folder), TestClock.setTime(at).pipe(Effect.andThen(effect)));
-export const inStore = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), effect);
-export const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), Effect.flip(effect));
+export { atTime, failure, inStore, iso, MINUTE, status };
 
 /**
  * An application on `route`, its site confirmed if it has one, whose tailored CV is approved, and
@@ -112,16 +98,6 @@ export const approved = async (folder: string, route: RouteProposal = ON_SITE, l
   await atTime(folder, NOW, approveTailoring(application, [], "resume.pdf"));
   return application;
 };
-
-/** The status of each application, the first first. */
-export const status = (folder: string) =>
-  inStore(
-    folder,
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      return plain(yield* sql`SELECT status FROM applications ORDER BY id`);
-    }),
-  );
 
 /** The last `count` events of the application's latest run. */
 export const lastEvents = async (folder: string, application: number, count: number) =>

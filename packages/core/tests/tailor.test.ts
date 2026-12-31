@@ -2,16 +2,12 @@
 // wait on the person, who keeps some and approves. Claude chose these while the owner was away.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Layer } from "effect";
-import { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
 import { addCv, type Cv, EntryKeptOut } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Entry, updateEntry } from "../src/profile.ts";
 import type { KeptPatch } from "../src/run-events.ts";
 import { endRun, proposeRoute, runsOf, startRun } from "../src/runs.ts";
-import { storageLayer } from "../src/storage.ts";
 import {
   approveTailoring,
   keepTailoring,
@@ -22,7 +18,8 @@ import {
   waitingTailoring,
 } from "../src/tailor.ts";
 import { moveApplication } from "../src/tracking.ts";
-import { inFolder, plain, run } from "./folder.ts";
+import { inFolder } from "./folder.ts";
+import { atTime, failure, inStore, iso, MINUTE, status } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const KESTREL: NewApplication = {
@@ -70,18 +67,6 @@ const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists t
 
 // 2026-12-03 at 11:00 UTC, then a minute at a time, so each saved time is known.
 const NOW = Date.UTC(2026, 11, 3, 11, 0);
-const MINUTE = 60_000;
-const iso = (at: number) => new Date(at).toISOString();
-const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
-const atTime = <A, E>(
-  folder: string,
-  at: number,
-  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
-) => run(withClock(folder), TestClock.setTime(at).pipe(Effect.andThen(effect)));
-const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), Effect.flip(effect));
-const inStore = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), effect);
 
 /** An application whose fit card proposed the Maps CV, and whose person has not chosen yet. */
 const proposed = async (folder: string) => {
@@ -145,15 +130,6 @@ const PATCHES = (role: number): readonly KeptPatch[] => [
   // One kept before changes held their words has none.
   { kind: "remove_bullet", entry: role, bullet: 1, cites: [role] },
 ];
-
-const status = (folder: string) =>
-  inStore(
-    folder,
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      return plain(yield* sql`SELECT status FROM applications`);
-    }),
-  );
 
 void test("once the person chose a CV, tailoring is due until its changes are kept", () =>
   inFolder(async (folder) => {
