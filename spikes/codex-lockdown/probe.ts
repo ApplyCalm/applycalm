@@ -10,11 +10,12 @@ import { dirname, join } from "node:path";
 import { argv, env as parentEnv, execPath } from "node:process";
 import { fileURLToPath } from "node:url";
 import { NodeServices } from "@effect/platform-node";
-import { Cause, Effect, Exit, Layer, Queue } from "effect";
+import { Cause, Effect, Exit, Layer } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as CodexClient from "./codex-app-server/client.ts";
 import { startFakeResponses } from "./fake-responses.ts";
 import { summarize } from "./request-log.ts";
+import { completedTurns } from "./run-scope.ts";
 import {
   APPLYCALM_PROMPT,
   APPROVAL_POLICY,
@@ -290,10 +291,8 @@ const program = Effect.gen(function* () {
   const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
     Effect.provide(context),
   );
-  const completed = yield* Queue.unbounded<Json>();
-  yield* client.handleServerNotification("turn/completed", (payload) =>
-    Queue.offer(completed, payload.turn).pipe(Effect.asVoid),
-  );
+  const { complete, waitTurn } = yield* completedTurns(client.awaitTermination);
+  yield* client.handleServerNotification("turn/completed", ({ turn }) => complete(turn));
   yield* answerRequests(client);
 
   const init = yield* client.request("initialize", {
@@ -304,13 +303,6 @@ const program = Effect.gen(function* () {
   yield* client.notify("initialized", undefined);
   yield* client.request("account/login/start", { type: "apiKey", apiKey: "not-a-secret" });
   const threadId = yield* startThread(client);
-
-  const waitTurn = (turnId: string): Effect.Effect<Json> =>
-    Queue.take(completed).pipe(
-      Effect.flatMap((turn: Json) =>
-        turn.id === turnId ? Effect.succeed(turn) : waitTurn(turnId),
-      ),
-    );
   const startTurn = (text: string) =>
     client
       .request("turn/start", { threadId, input: [{ type: "text", text }] })

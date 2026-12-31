@@ -5,7 +5,7 @@
 // values stay out of every log; only counts and file names are recorded.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -24,6 +24,7 @@ import {
   noBuiltInTools,
   threadConfig,
 } from "./scenarios.ts";
+import { runDirectory } from "./run-scope.ts";
 import { startToolServer } from "./tool-server.ts";
 
 type Json = any;
@@ -42,8 +43,6 @@ rmSync(root, { recursive: true, force: true });
 mkdirSync(root, { recursive: true });
 const mcpLog = join(root, "mcp-applycalm.jsonl");
 const wireLog = join(root, "app-server-methods.jsonl");
-// Outside any git repository, and a path with no user name in it, because it reaches the model.
-const run = mkdtempSync(join(tmpdir(), "codex-run-"));
 const codexHome = join(homedir(), ".codex");
 const result: Json = { model: MODEL };
 
@@ -185,7 +184,7 @@ const listen = (client: Client) =>
     );
   });
 
-const startThread = (client: Client) =>
+const startThread = (client: Client, run: string) =>
   Effect.gen(function* () {
     const config: Json = yield* client.request("config/read", { cwd: run, includeLayers: false });
     const skills = yield* client.request("skills/list", { cwds: [run] });
@@ -207,9 +206,9 @@ const startThread = (client: Client) =>
     return thread.thread.id;
   });
 
-const roundTrip = (client: Client, completed: Queue.Queue<Json>) =>
+const roundTrip = (client: Client, completed: Queue.Queue<Json>, run: string) =>
   Effect.gen(function* () {
-    const threadId = yield* startThread(client);
+    const threadId = yield* startThread(client, run);
     result.threadId = threadId;
     const started = yield* client.request("turn/start", {
       threadId,
@@ -234,6 +233,8 @@ const roundTrip = (client: Client, completed: Queue.Queue<Json>) =>
   });
 
 const program = Effect.gen(function* () {
+  // The model sees this path. Keep it outside the repository and free of the person's name.
+  const run = yield* runDirectory(tmpdir());
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const handle = yield* spawner.spawn(
     ChildProcess.make("codex", ["app-server", ...configArgs(launchConfig(catalogFile))], {
@@ -274,7 +275,7 @@ const program = Effect.gen(function* () {
     result.stopped = "the sign-in in ~/.codex is not a ChatGPT one, so no turn was sent";
     return;
   }
-  yield* roundTrip(client, completed);
+  yield* roundTrip(client, completed, run);
 });
 
 const exit = await Effect.runPromiseExit(
@@ -289,7 +290,6 @@ const exit = await Effect.runPromiseExit(
 );
 result.exit = Exit.isSuccess(exit) ? "success" : Cause.pretty(exit.cause);
 await tools.stop();
-rmSync(run, { recursive: true, force: true });
 
 const files = compare(before, snapshot(codexHome));
 Object.assign(result, {
