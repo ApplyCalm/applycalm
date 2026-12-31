@@ -30,11 +30,17 @@ export type Relay = ConnectOverCDPTransport & { stats: RelayStats };
 
 const route = (m: Message) => (m.sessionId === undefined ? {} : { sessionId: m.sessionId });
 
-export async function makeRelay(contents: WebContents): Promise<Relay> {
+type Tab = Pick<WebContents, "getTitle" | "getURL" | "getUserAgent"> & {
+  readonly debugger: Pick<
+    WebContents["debugger"],
+    "attach" | "detach" | "isAttached" | "sendCommand" | "on" | "off"
+  >;
+};
+
+export async function makeRelay(contents: Tab): Promise<Relay> {
   const debuggee = contents.debugger;
-  debuggee.attach("1.3");
-  const self = await debuggee.sendCommand("Target.getTargetInfo");
-  const targetId: string = self.targetInfo.targetId;
+  let targetId: string;
+  let closed: string | undefined;
   const stats: RelayStats = {
     browserCommands: {},
     refused: [],
@@ -45,7 +51,9 @@ export async function makeRelay(contents: WebContents): Promise<Relay> {
   };
   let announced = false;
 
-  const emit = (message: object) => relay.onmessage?.(message);
+  const emit = (message: object) => {
+    if (closed === undefined) relay.onmessage?.(message);
+  };
 
   const pageInfo = () => ({
     targetId,
@@ -105,17 +113,33 @@ export async function makeRelay(contents: WebContents): Promise<Relay> {
   };
 
   const onEvent = (_event: unknown, method: string, params: any, sessionId: string) => {
-    if (!announced) return;
+    if (!announced || closed !== undefined) return;
     stats.events += 1;
     if (method === "Target.attachedToTarget") stats.childSessions += 1;
     // Electron reports the tab's own events with an empty session id.
     emit({ method, params, sessionId: sessionId === "" ? PAGE_SESSION : sessionId });
   };
-  const onDetach = (_event: unknown, reason: string) => relay.onclose?.(reason);
-  debuggee.on("message", onEvent);
-  debuggee.on("detach", onDetach);
+  const disconnected = Promise.withResolvers<void>();
+  const onDetach = (_event: unknown, reason: string) => {
+    disconnected.resolve();
+    close(reason);
+  };
+
+  function close(reason?: string) {
+    if (closed !== undefined) return;
+    closed = reason ?? "closed by Playwright";
+    debuggee.off("message", onEvent);
+    debuggee.off("detach", onDetach);
+    try {
+      // An external detach can leave the debugger in another caller's hands.
+      if (reason === undefined && debuggee.isAttached()) debuggee.detach();
+    } finally {
+      relay.onclose?.(closed);
+    }
+  }
 
   const forward = async (m: Message) => {
+    if (closed !== undefined) return;
     const isBrowser = m.sessionId === undefined;
     try {
       const value = await (isBrowser ? browserCommand(m) : pageCommand(m));
@@ -126,7 +150,7 @@ export async function makeRelay(contents: WebContents): Promise<Relay> {
       return;
     }
     // Playwright learns about the tab from this event, as a browser would send it.
-    if (isBrowser && m.method === "Target.setAutoAttach" && !announced) {
+    if (closed === undefined && isBrowser && m.method === "Target.setAutoAttach" && !announced) {
       announced = true;
       emit({
         method: "Target.attachedToTarget",
@@ -143,12 +167,25 @@ export async function makeRelay(contents: WebContents): Promise<Relay> {
     send(message: object) {
       setImmediate(() => void forward(message));
     },
-    close() {
-      debuggee.off("message", onEvent);
-      debuggee.off("detach", onDetach);
-      if (debuggee.isAttached()) debuggee.detach();
-      relay.onclose?.("closed by Playwright");
-    },
+    close: () => close(),
   };
-  return relay;
+
+  debuggee.attach("1.3");
+  try {
+    debuggee.on("detach", onDetach);
+    // A closed tab may never answer the lookup.
+    const info = await Promise.race([
+      debuggee.sendCommand("Target.getTargetInfo"),
+      disconnected.promise,
+    ]);
+    if (closed !== undefined) throw new Error(closed);
+    const id: unknown = info?.targetInfo?.targetId;
+    if (typeof id !== "string" || id === "") throw new Error("The tab gave no target ID");
+    targetId = id;
+    debuggee.on("message", onEvent);
+    return relay;
+  } catch (cause) {
+    close();
+    throw cause;
+  }
 }
