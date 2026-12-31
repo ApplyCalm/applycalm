@@ -182,7 +182,12 @@ async function start(run: Run, words: string, wait: boolean): Promise<number> {
     await say(run, t("commandLine.started", { number: id }));
     return await ended(run, id);
   } finally {
-    release?.();
+    // A leftover file holds no lock. Keep the result or the error the command already has.
+    try {
+      release?.();
+    } catch {
+      await say(run, t("commandLine.waitCleanup"));
+    }
   }
 }
 

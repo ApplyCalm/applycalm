@@ -111,6 +111,7 @@ void test("the tool speaks the language of the app", soon, async () => {
   assert.equal(await desk.run("help"), 0);
   assert.match(desk.printed, /^applycalm-cli show NUMBER \[--json\]$/m);
   assert.match(desk.printed, /^ {4}يعرض طلبًا واحدًا/m);
+  assert.match(desk.printed, /^ {4}مع الخيار --wait /m);
 });
 
 void test("the help names every command and every exit code", soon, async () => {
@@ -122,6 +123,7 @@ void test("the help names every command and every exit code", soon, async () => 
     ["list", "show", "start", "start", "send", "send"].map((name) => `applycalm-cli ${name}`),
   );
   assert.deepEqual(desk.printed.match(/^\d(?= )/gm), ["0", "1", "2", "3", "4"]);
+  assert.match(desk.printed, /^ {4}With --wait, /m);
   const help = desk.printed;
   assert.equal(await desk.run("submit", "1"), 4);
   assert.equal(desk.printed, "");

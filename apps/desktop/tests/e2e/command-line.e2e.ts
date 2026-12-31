@@ -139,8 +139,13 @@ void test("Ctrl+C lets a new command wait for the same link (ar-dark)", LIMIT, a
       assert.equal(await noticeOf(app.page).count(), 0);
       await nothingStarted(app.page, userData);
     } finally {
-      child.kill("SIGINT");
+      const interrupted = child.kill("SIGINT");
       await closed;
+      assert.ok(interrupted, "the waiting command had already ended");
+      assert.ok(
+        child.signalCode === "SIGINT" || child.exitCode === 130,
+        `The command exited with ${String(child.signalCode ?? child.exitCode)}`,
+      );
     }
   };
   try {

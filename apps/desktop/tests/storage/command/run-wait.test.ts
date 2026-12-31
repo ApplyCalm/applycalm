@@ -1,7 +1,7 @@
 // How long `start --wait` of the command line tool waits, on a real workspace with a stand-in clock.
 // Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { readdir, stat } from "node:fs/promises";
+import { mkdir, readdir, rmdir, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deleteApplication } from "@applycalm/core/delete";
@@ -152,6 +152,42 @@ void test(
     assert.equal((await stat(join(waits, "index"))).size, 0);
   },
 );
+
+// A directory in place of the index prevents cleanup on every system, even with write access.
+async function blockCleanup(desk: Desk) {
+  const index = join(desk.data, "command-waits", "index");
+  await unlink(index);
+  await mkdir(index);
+}
+
+void test("a cleanup failure leaves the result and exit code intact", soon, async () => {
+  const desk = waitingDesk("cleanup", [startRun(1, "codex"), ready(1)]);
+  desk.meanwhile.unshift(() => blockCleanup(desk));
+  assert.equal(await desk.run("start", LINK, "--wait"), 0, desk.said);
+  assert.match(desk.printed, /^1  Baker, Orchard Lane/);
+  assert.match(desk.said, /could not remove its temporary file/i);
+  assert.ok(!desk.said.includes(LINK));
+
+  await rmdir(join(desk.data, "command-waits", "index"));
+  const later = new FailedOpen("cleanup");
+  assert.equal(await later.run("start", LINK, "--wait"), 4);
+  assert.match(later.said, /Could not start the test app/);
+  assert.deepEqual(await readdir(join(desk.data, "command-waits")), ["index"]);
+});
+
+void test("a cleanup failure also reports what interrupted the wait", soon, async () => {
+  const desk = new Desk("cleanup-error");
+  desk.systemLanguages[0] = "ar";
+  desk.meanwhile = [
+    async () => {
+      await blockCleanup(desk);
+      throw new Error("The test wait failed");
+    },
+  ];
+  assert.equal(await desk.run("start", LINK, "--wait"), 4);
+  assert.match(desk.said, /The test wait failed/);
+  assert.match(desk.said, /حذف الملف المؤقت/);
+});
 
 /** A desk whose person starts `LINK`, after which `steps` happen a second apart. */
 function waitingDesk(
