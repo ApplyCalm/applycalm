@@ -4099,6 +4099,7 @@
     "empty": "You have no applications yet.",
     "kept": "Your message is in application {{number}}.",
     "opened": "You gave the link to {{product}}. Press Send there to start the application. If another link already waits there, it keeps its place and this one is not used.",
+    "waitFolder": "The command cannot use the command-waits folder. Check its permissions and make sure the folder and its files are not links.",
     "waitCleanup": "The command could not remove its temporary file. If this happens again, check the command-waits folder in your data folder.",
     "alreadyWaiting": "Another command is already waiting for this link. Wait for it to finish or press Ctrl+C in its terminal before trying again.",
     "waiting": "This command now waits for the application. To stop waiting, press Ctrl+C.",

@@ -1,7 +1,18 @@
 // How long `start --wait` of the command line tool waits, on a real workspace with a stand-in clock.
 // Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdir, readdir, rmdir, stat, unlink } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rmdir,
+  stat,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deleteApplication } from "@applycalm/core/delete";
@@ -152,6 +163,66 @@ void test(
     assert.equal((await stat(join(waits, "index"))).size, 0);
   },
 );
+
+void test("a wait leaves a linked folder outside the data folder alone", soon, async () => {
+  const desk = waitingDesk("linked-wait", [startRun(1, "codex"), ready(1)]);
+  desk.systemLanguages[0] = "ar";
+  const other = join(folder, "other-folder");
+  await mkdir(other);
+  await chmod(other, 0o750);
+  const before = (await stat(other)).mode;
+  await symlink(other, join(desk.data, "command-waits"), "junction");
+  const code = await desk.run("start", LINK, "--wait");
+  assert.deepEqual([code, desk.opened], [4, []]);
+  assert.equal((await stat(other)).mode, before);
+  assert.deepEqual(await readdir(other), []);
+  assert.equal(desk.printed, "");
+  assert.match(desk.said, /تعذّر.*command-waits/);
+});
+
+void test("a wait leaves the destination alone if its folder becomes a link", soon, async () => {
+  const desk = waitingDesk("moved-wait", [startRun(1, "codex"), ready(1)]);
+  const other = join(folder, "other-after");
+  const waits = join(desk.data, "command-waits");
+  await mkdir(other);
+  desk.meanwhile.unshift(async () => {
+    await rename(waits, join(desk.data, "moved"));
+    await symlink(other, waits, "junction");
+  });
+  assert.equal(await desk.run("start", LINK, "--wait"), 0, desk.said);
+  assert.match(desk.said, /could not remove its temporary file/i);
+  assert.deepEqual(await readdir(other), []);
+});
+
+void test("a wait refuses a link in place of the index", soon, async () => {
+  const desk = waitingDesk("linked-index", [startRun(1, "codex"), ready(1)]);
+  const other = join(folder, "empty-file");
+  const waits = join(desk.data, "command-waits");
+  await mkdir(waits);
+  await writeFile(other, "");
+  await symlink(other, join(waits, "index"));
+  assert.equal(await desk.run("start", LINK, "--wait"), 4);
+  assert.deepEqual(desk.opened, []);
+  assert.match(desk.said, /cannot use.*command-waits/i);
+});
+
+for (const text of ["", "other work"]) {
+  void test(`cleanup keeps a replacement file of ${text.length} bytes`, soon, async () => {
+    const desk = waitingDesk(`replaced-${text.length}`, [startRun(1, "codex"), ready(1)]);
+    const waits = join(desk.data, "command-waits");
+    let file = "";
+    desk.meanwhile.unshift(async () => {
+      const name = (await readdir(waits)).find((one) => one !== "index");
+      assert.ok(name);
+      file = join(waits, name);
+      await rename(file, join(waits, "previous"));
+      await writeFile(file, text);
+    });
+    assert.equal(await desk.run("start", LINK, "--wait"), 0, desk.said);
+    assert.equal(await readFile(file, "utf8"), text);
+    assert.match(desk.said, /could not remove its temporary file/i);
+  });
+}
 
 // A directory in place of the index prevents cleanup on every system, even with write access.
 async function blockCleanup(desk: Desk) {
