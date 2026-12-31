@@ -1,9 +1,8 @@
 // What the person looks for, in parts: from the box they write in, and from their preferences.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
-import en from "../../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../../src/main/main-i18n.ts";
 import { WISH_MAX, WISHES_MAX } from "../../../src/shared/find-jobs.ts";
 import { searchNameOf } from "../../../src/shared/searches.ts";
 import {
@@ -14,15 +13,7 @@ import {
   withWishes,
 } from "../../../src/renderer/find/wishes.ts";
 
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 const tongue = (language: "en" | "ar") => ({
   t: i18n.getFixedT(language),
   language,

@@ -1,9 +1,7 @@
 // The words of the Usage page: a count no tool told is never a nought, and a cost never a guess.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
-import ar from "../../../../locales/ar/app.json" with { type: "json" };
-import en from "../../../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../../../src/main/main-i18n.ts";
 import { figuresOf, PERIODS } from "../../../../src/renderer/settings/usage/figures.ts";
 import {
   accountWords,
@@ -17,15 +15,7 @@ import {
 } from "../../../../src/renderer/settings/usage/usage-words.ts";
 import type { UsageRow } from "../../../../src/shared/usage.ts";
 
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 const t = i18n.getFixedT("en");
 const EN: Speak = { t, locale: "en", language: "en" };
 const AR: Speak = { t: i18n.getFixedT("ar"), locale: "ar", language: "ar" };

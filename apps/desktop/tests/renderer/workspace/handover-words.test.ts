@@ -1,23 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
-import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../../src/main/main-i18n.ts";
 import {
   changedWords,
   goesToWords,
   takesOverWords,
 } from "../../../src/renderer/workspace/handover-words.ts";
 
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 const t = i18n.getFixedT("en");
 
 const OWN = { account: null, accountName: null, model: null, effort: null, serviceTier: null };
