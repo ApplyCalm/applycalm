@@ -473,7 +473,10 @@ export class PhoneLink {
     const held = await this.#keep.write(after);
     // The computer says it again on the next connection, and the safe is asked again then.
     // Meanwhile the phone may have been removed.
-    if (!held && this.#kept === after) this.#kept = keptRefused(before, after);
+    if (!held && this.#kept === after) {
+      this.#kept = keptRefused(before, after);
+      this.#showPaired({});
+    }
     return held;
   }
 

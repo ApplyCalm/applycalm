@@ -44,7 +44,7 @@ export function ServerRow({
         />
       }
     >
-      {wrong === undefined || off ? null : (
+      {wrong === undefined || (off && wrong !== "offNotSaved") ? null : (
         <p role="alert" className="text-small text-danger">
           {says[wrong]}
         </p>

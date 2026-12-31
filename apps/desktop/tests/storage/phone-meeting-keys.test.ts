@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSy
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { removePhone } from "@applycalm/core/paired-devices";
+import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
 import { Redacted } from "effect";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { KEY_LASTS_MS, PhoneMeeting } from "../../src/main/phone-meeting.ts";
@@ -97,6 +98,40 @@ void test("the key of a phone removed since this computer last waited goes too",
     await workspace(removePhone(Number(row?.id)));
     await next.sweep();
     assert.equal(existsSync(file), false);
+  }));
+
+void test("Settings is told once a phone that had trouble at the server is removed", () =>
+  atServer(async ({ desk, place }) => {
+    await near(desk);
+    await place.computer();
+    await desk.access.turn(false);
+    const { data, workspace } = desk;
+    const replaced = Promise.withResolvers<void>();
+    let told = 0;
+    const meeting = new PhoneMeeting({
+      data,
+      workspace,
+      server: { address: place.address, version: VERSION },
+      wanted: () => true,
+      changed: () => {
+        told += 1;
+        if (meeting.trouble === "replaced") replaced.resolve();
+      },
+      meet: () => assert.fail("No phone comes"),
+      failed: (error) => assert.fail(String(error)),
+    });
+    try {
+      await meeting.start();
+      (await place.computer()).socket.close(MEET_CLOSED.replaced);
+      await replaced.promise;
+      told = 0;
+      const [row] = (await desk.access.view()).phones;
+      await workspace(removePhone(Number(row?.id)));
+      await meeting.sweep();
+      assert.deepEqual([meeting.trouble, told], [undefined, 1]);
+    } finally {
+      meeting.stop();
+    }
   }));
 
 void test("a key from when the clock was ahead is replaced, as nothing tells how old it is", () =>

@@ -58,6 +58,7 @@ private class ShortFrameStream(from: java.io.InputStream) : java.io.FilterInputS
     if (headerEnd < 4) {
       if (byte == 10 && headerEnd % 2 == 0) throw java.io.IOException("Not a whole line end")
       headerEnd = if (byte == 10) headerEnd + 1 else if (byte == 13) (if (headerEnd == 2) 3 else 1) else 0
+      first = headerEnd == 4
     } else if (at == 4) {
       rest -= 1
       if (rest == 0) at = 0

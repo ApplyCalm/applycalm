@@ -33,6 +33,8 @@ void test("on Android the check leaves a connection with TLS alone, as it sees n
     code,
     /if \(first\) sealed = byte == 0x15 \|\| byte == 0x16\n\s+first = false\n\s+if \(sealed\) return\n/,
   );
+  // A proxy answers with a header of its own, and TLS begins after it.
+  match(code, /else 0\n\s+first = headerEnd == 4\n/);
 });
 
 void test("on Android a compressed frame ends the connection, as it could unpack to any size", () => {
