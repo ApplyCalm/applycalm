@@ -14,6 +14,7 @@ import { Cause, Effect, Exit, Layer, Queue } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as CodexClient from "./codex-app-server/client.ts";
 import { startFakeResponses } from "./fake-responses.ts";
+import { summarize } from "./request-log.ts";
 import {
   APPLYCALM_PROMPT,
   APPROVAL_POLICY,
@@ -372,8 +373,7 @@ result.exit = Exit.isSuccess(exit) ? "success" : Cause.pretty(exit.cause);
 await fake.stop();
 await tools.stop();
 
-const main = fake.requests.filter((r) => r.main);
-const everything = JSON.stringify(fake.requests.map((r) => r.body));
+const { main, everything, prompt } = summarize(fake.requests);
 const metadata: Json = JSON.parse(main[0]?.headers?.["x-codex-turn-metadata"] ?? "{}");
 Object.assign(result, {
   requests: fake.requests.length,
@@ -381,11 +381,7 @@ Object.assign(result, {
   otherRequests: fake.otherRequests,
   offered: main[0]?.offered,
   nested: main[0]?.nested,
-  prompt: {
-    applycalmPromptSent: everything.includes("APPLYCALM_PROMPT"),
-    codexPromptSent: everything.includes("You are Codex"),
-    bytes: JSON.stringify(main[0]?.body ?? {}).length,
-  },
+  prompt,
   canariesSeen: Object.entries(CANARIES)
     .filter(([, text]) => everything.includes(text))
     .map(([key]) => key),
