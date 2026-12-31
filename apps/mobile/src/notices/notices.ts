@@ -183,12 +183,13 @@ export class Notices {
     await this.#place.read();
     const computer = this.#computer();
     const allowed = computer !== undefined && (await this.#allows(speech.name));
-    const before = this.#place.computer;
-    const over = !allowed || before !== computer;
+    const over = !allowed || this.#place.computer !== computer;
     if (over) await this.#ends();
+    // Also of one that ended before the app did, which then took none away.
+    const { ending } = this.#place;
     const left = await this.#place.forgets();
     // Those on show are of the registration that ended, and a tap on one opens nothing any more.
-    if (over && before !== undefined) await system.clears();
+    if (over && ending) await system.clears();
     if (this.#due) return undefined;
     if (computer !== undefined)
       return allowed ? this.#turnsOn(computer, speech.language) : "refused";
