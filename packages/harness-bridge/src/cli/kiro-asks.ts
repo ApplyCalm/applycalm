@@ -8,8 +8,12 @@ import {
   answerTo,
   areChoices,
   type Around,
+  asJson,
+  builtInAsk,
   type CardOf,
   choiceCard,
+  HIDDEN_QUESTION,
+  NO_ANSWER,
 } from "../acp/asks.ts";
 import {
   appendCard,
@@ -19,7 +23,7 @@ import {
   type Places,
   writeCard,
 } from "../acp/file-cards.ts";
-import type { AskPerson, HarnessAsk } from "../asks.ts";
+import type { AskPerson } from "../asks.ts";
 
 const HIDDEN =
   "ApplyCalm can't show the person all that this changes. Name the file by its full path. Change one place of a text file with str_replace, with an oldStr that is in the file once and word for word, write a whole text file with fs_write, add to one with fs_append or delete one with delete_file.";
@@ -102,23 +106,8 @@ const readTool = Schema.decodeUnknownOption(
 const UNREAD =
   "ApplyCalm can't show the person this step, as the request for it has a part that ApplyCalm does not know. Go on without it.";
 
-const HIDDEN_QUESTION =
-  "ApplyCalm can't show the person this question. Ask it with choices of different names, or go on without an answer.";
-
-const asJson = (value: unknown) =>
-  value === undefined || value === null
-    ? ({ note: "inputUnsaid" } as const)
-    : { toolGets: JSON.stringify(value, null, 2) };
-
 /** One of Kiro's own tools, with all that it gets. */
-const toolAsk = (tool: string | undefined, gets: unknown): HarnessAsk => ({
-  kind: "server",
-  server: "Kiro",
-  builtIn: true,
-  ...(tool === undefined ? {} : { tool }),
-  message: "",
-  ...asJson(gets),
-});
+const toolAsk = (tool: string | undefined, gets: unknown) => builtInAsk("Kiro", tool, gets);
 
 /** The card of a call that changes files, or nothing where the person could not judge it. */
 function fileCard(tool: string | undefined, input: unknown, places: Places): AcpCard | undefined {
@@ -210,7 +199,6 @@ const readQuestion = Schema.decodeUnknownOption(
     ),
   }),
 );
-const NO_ANSWER = "The person did not answer, which is not a yes. Go on without an answer.";
 
 /** The person's answer in words. Kiro takes every other end of a question for a yes. */
 async function answerInWords(person: AskPerson | undefined, params: unknown, gone: AbortSignal) {
@@ -275,11 +263,13 @@ const kiroCards =
 /** Answers what Kiro asks in one turn. It reads the words of a no beside the answer. */
 export const kiroAsks = (person: AskPerson | undefined, run: Run): AcpAsks => ({
   ...acpAsks(person, kiroCards(run), (why) => ({ kiro: { rejectionReason: why } })),
-  question: {
-    method: "_kiro/userInput",
-    answer: async (params, gone) => ({
-      action: "answered",
-      answer: await answerInWords(person, params, gone),
-    }),
-  },
+  own: [
+    {
+      method: "_kiro/userInput",
+      answer: async (params, gone) => ({
+        action: "answered",
+        answer: await answerInWords(person, params, gone),
+      }),
+    },
+  ],
 });

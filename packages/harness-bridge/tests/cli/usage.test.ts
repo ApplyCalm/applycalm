@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { claudeReader } from "../../src/cli/claude.ts";
 import { grokReader } from "../../src/cli/grok.ts";
+import { grokAnswered } from "../../src/cli/usage.ts";
 import { withTool } from "./tool.ts";
 
 const claudeEnd = {
@@ -118,6 +119,39 @@ void test("Grok Build's cost counts where only the turn as a whole has one", () 
       { model: "", costUsd: 0.02 },
     ],
   });
+});
+
+void test("Grok Build's agent counts by model as it answers a prompt, in tokens and ticks", () => {
+  const one = {
+    inputTokens: 200,
+    outputTokens: 20,
+    totalTokens: 220,
+    cachedReadTokens: 120,
+    cacheCreationTokens: 0,
+    reasoningTokens: 8,
+    modelCalls: 2,
+    costUsdTicks: 50_000_000,
+  };
+  const { costUsdTicks: _, ...unpriced } = one;
+  const small = { ...unpriced, inputTokens: 5, cachedReadTokens: 0 };
+  const modelUsage = { "grok-sample": one, "grok-small": small };
+  const answer = (more: object = {}) => ({
+    stopReason: "end_turn",
+    _meta: { totalTokens: 110, usage: { ...one, modelUsage, ...more } },
+  });
+  // Its input holds what came from the cache.
+  const tokens = { input: 80, cacheRead: 120, cacheWrite: 0, output: 20, reasoning: 8 };
+  const other = { model: "grok-small", tokens: { ...tokens, input: 5, cacheRead: 0 } };
+  assert.deepEqual(grokAnswered(answer()), [
+    { model: "grok-sample", tokens, costUsd: 0.005 },
+    other,
+  ]);
+  // Grok marks a cost that is not whole.
+  assert.deepEqual(grokAnswered(answer({ costIsPartial: true })), [
+    { model: "grok-sample", tokens },
+    other,
+  ]);
+  assert.deepEqual(grokAnswered({ stopReason: "cancelled" }), []);
 });
 
 void test("each tool's counts reach the turn", async () => {

@@ -9,6 +9,7 @@ import {
   type HearsUsage,
   MaybeCounted,
   type ModelUse,
+  sum,
   type Tokens,
   tokensOf,
 } from "../token-usage.ts";
@@ -18,6 +19,8 @@ export interface Counts {
   readonly ownKey?: true;
   /** Its output leaves out the thinking, which it tells of apart. */
   readonly thoughtsApart?: true;
+  /** What its answer to a prompt counts, for an agent that tells it model by model. */
+  readonly byModel?: (answer: unknown) => readonly ModelUse[];
 }
 
 const answers = Schema.decodeUnknownOption(
@@ -59,12 +62,28 @@ function creditsIn(update: SessionUpdate): number {
   return spent.reduce((total, { usage }) => total + usage, 0);
 }
 
+/** What the models of `now` used, added to what each had used `before`. */
+function together(before: readonly ModelUse[], now: readonly ModelUse[]): readonly ModelUse[] {
+  const all = new Map(before.map((one) => [one.model, one]));
+  for (const one of now) {
+    const had = all.get(one.model);
+    const costUsd = sum(had?.costUsd, one.costUsd);
+    all.set(one.model, {
+      ...one,
+      ...(one.tokens ? { tokens: addTokens(had?.tokens, one.tokens) } : {}),
+      ...(costUsd === undefined ? {} : { costUsd }),
+    });
+  }
+  return [...all.values()];
+}
+
 /** Counts one turn, in which the agent can answer several prompts. */
 export function acpUsage(
   hears: HearsUsage | undefined,
   model: string,
-  { ownKey, thoughtsApart }: Counts,
+  { ownKey, thoughtsApart, byModel }: Counts,
 ) {
+  let models: readonly ModelUse[] = [];
   let tokens: Tokens | undefined;
   let costUsd = 0;
   let credits = 0;
@@ -81,6 +100,11 @@ export function acpUsage(
   };
   return {
     answered(response: unknown) {
+      if (byModel) {
+        models = together(models, byModel(response));
+        if (models.length > 0) hears?.(models);
+        return;
+      }
       const usage = Option.getOrUndefined(answers(response))?.usage;
       if (usage === undefined) return;
       const { thoughtTokens: reasoning } = usage;

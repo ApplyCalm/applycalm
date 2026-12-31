@@ -55,7 +55,7 @@ export function asking(t: TestContext, person: AskPerson = () => Promise.resolve
     return asks.answer(request, new AbortController().signal);
   };
   /** Kiro asks one of its own questions, by the request it has for them. */
-  const question = (params: unknown) => asks.question?.answer(params, new AbortController().signal);
+  const question = (params: unknown) => asks.own?.[0]?.answer(params, new AbortController().signal);
   return {
     cwd,
     cards,

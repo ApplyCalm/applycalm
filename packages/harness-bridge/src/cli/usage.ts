@@ -86,3 +86,45 @@ export function grokUsage(line: unknown) {
   if (another === undefined) return usage([{ ...only, tokens, ...whole }]);
   return usage("costUsd" in whole ? [...models, { model: "", ...whole }] : models);
 }
+
+const OfPrompt = Schema.Struct({
+  inputTokens: Counted,
+  outputTokens: Counted,
+  cachedReadTokens: MaybeCounted,
+  cacheCreationTokens: MaybeCounted,
+  reasoningTokens: MaybeCounted,
+  costUsdTicks: Schema.optionalKey(Schema.NullOr(Amount)),
+});
+const ofGrokPrompt = Schema.decodeUnknownOption(
+  Schema.Struct({
+    _meta: Schema.Struct({
+      usage: Schema.Struct({
+        modelUsage: Schema.Record(Schema.String, OfPrompt),
+        costIsPartial: Schema.optionalKey(Schema.Unknown),
+      }),
+    }),
+  }),
+);
+// Grok's unit for a cost, by its own manual.
+const TICKS = 1e10;
+
+/** What Grok counts, model by model, as its agent answers a prompt. The input holds the cache. */
+export function grokAnswered(answer: unknown): readonly ModelUse[] {
+  const read = Option.getOrUndefined(ofGrokPrompt(answer));
+  if (read === undefined) return [];
+  const { _meta: meta } = read;
+  const { modelUsage, costIsPartial } = meta.usage;
+  return Object.entries(modelUsage).map(([model, used]) => {
+    const { cachedReadTokens: cacheRead, cacheCreationTokens: cacheWrite, costUsdTicks } = used;
+    const cached = (cacheRead ?? 0) + (cacheWrite ?? 0);
+    const tokens = tokensOf({
+      input: Math.max(0, used.inputTokens - cached),
+      cacheRead,
+      cacheWrite,
+      output: used.outputTokens,
+      reasoning: used.reasoningTokens,
+    });
+    const priced = costUsdTicks && costIsPartial !== true;
+    return { model, tokens, ...(priced ? { costUsd: costUsdTicks / TICKS } : {}) };
+  });
+}

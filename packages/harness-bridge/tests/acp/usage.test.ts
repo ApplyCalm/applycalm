@@ -73,3 +73,25 @@ void test("Kiro tells credits as each reply ends, and no tokens", () => {
     [{ model: "sample", credits: 0.75 }],
   ]);
 });
+
+void test("an agent that counts by model adds up each model's prompts", () => {
+  const { told, hears } = kept();
+  const used = [
+    { model: "large", tokens: { input: 1, output: 2, cacheRead: 3 }, costUsd: 0.5 },
+    { model: "small", tokens: { input: 4, output: 5 } },
+  ];
+  const usage = acpUsage(hears, "sample", { byModel: () => used });
+  usage.answered(answer());
+  usage.answered(answer());
+  assert.deepEqual(told, [
+    used,
+    [
+      { model: "large", tokens: { input: 2, output: 4, cacheRead: 6 }, costUsd: 1 },
+      { model: "small", tokens: { input: 8, output: 10 } },
+    ],
+  ]);
+  // One that told of nothing yet has no account of the turn.
+  const none = kept();
+  acpUsage(none.hears, "sample", { byModel: () => [] }).answered(answer());
+  assert.deepEqual(none.told, []);
+});

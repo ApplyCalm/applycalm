@@ -6,6 +6,11 @@ import { isDeepStrictEqual } from "node:util";
 import type * as acp from "@agentclientprotocol/sdk";
 import { ASK_ANSWER_MAX, type AskAnswer, type AskPerson, type HarnessAsk } from "../asks.ts";
 
+/** Words for an agent whose question the person cannot be shown, or did not answer. */
+export const HIDDEN_QUESTION =
+  "ApplyCalm can't show the person this question. Ask it with choices of different names, or go on without an answer.";
+export const NO_ANSWER = "The person did not answer, which is not a yes. Go on without an answer.";
+
 const NO = "The person did not allow this. Go on without it.";
 const UNANSWERED = "The person did not answer. Go on without an answer.";
 
@@ -47,6 +52,11 @@ export type CardOf = (
   around: Around,
 ) => AcpCard | Unasked | string | undefined;
 
+interface OwnRequest {
+  readonly method: string;
+  readonly answer: (params: unknown, gone: AbortSignal) => Promise<unknown>;
+}
+
 export interface AcpAsks {
   /** What the agent hears for a request. `gone` aborts when it waits for no answer now. */
   readonly answer: (
@@ -55,11 +65,8 @@ export interface AcpAsks {
   ) => Promise<acp.RequestPermissionResponse>;
   /** Hears what the agent does, as a yes to a call ends with that call. */
   readonly heard: (update: acp.SessionUpdate) => void;
-  /** The questions of an agent that has a request of its own for them, beside the protocol's. */
-  readonly question?: {
-    readonly method: string;
-    readonly answer: (params: unknown, gone: AbortSignal) => Promise<unknown>;
-  };
+  /** The requests an agent has of its own beside the protocol's, such as one for its questions. */
+  readonly own?: readonly OwnRequest[];
   /** Why the last no since this was asked was one, for an agent whose turn ends with it. */
   readonly refused: () => string | undefined;
 }
@@ -101,6 +108,22 @@ export const isEmpty = (value: unknown) =>
   value === undefined ||
   value === null ||
   (typeof value === "object" && Object.keys(value).length === 0);
+
+/** What a tool gets, as JSON, or a note where the agent did not say. */
+export const asJson = (value: unknown) =>
+  value === undefined || value === null
+    ? ({ note: "inputUnsaid" } as const)
+    : { toolGets: JSON.stringify(value, null, 2) };
+
+/** A tool of `agent` itself, with all that it gets. */
+export const builtInAsk = (agent: string, tool: string | undefined, gets: unknown): HarnessAsk => ({
+  kind: "server",
+  server: agent,
+  builtIn: true,
+  ...(tool ? { tool } : {}),
+  message: "",
+  ...asJson(gets),
+});
 
 /** What the agent tells of its calls, and those the person said yes to. */
 function callsHeard() {

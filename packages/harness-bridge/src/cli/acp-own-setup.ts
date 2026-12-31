@@ -23,13 +23,13 @@ type OwnSetup = Pick<AcpCommand, "program" | "args" | "cwd" | "env" | "session" 
   Pick<AcpCommand, "clientMeta" | "ifOffered" | "mode">;
 
 // A name for this run alone, so no server of the person's, whatever they call it, passes for this one.
-const serverName = () => `${AGENT}-${randomBytes(4).toString("hex")}`;
+export const serverName = () => `${AGENT}-${randomBytes(4).toString("hex")}`;
 
 const isMissing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
 
 /** Whether a folder or a file is at `path`, or nothing. */
-async function kindAt(path: string): Promise<"folder" | "file" | undefined> {
+export async function kindAt(path: string): Promise<"folder" | "file" | undefined> {
   try {
     const seen = await stat(path);
     return seen.isDirectory() ? "folder" : seen.isFile() ? "file" : undefined;
@@ -40,7 +40,7 @@ async function kindAt(path: string): Promise<"folder" | "file" | undefined> {
 }
 
 /** Puts what the person has at `from` at `to`. Windows lets only an administrator link a file. */
-async function lend(from: string, to: string, platform = process.platform) {
+export async function lend(from: string, to: string, platform = process.platform) {
   const kind = await kindAt(from);
   if (kind === undefined) return;
   await mkdir(dirname(to), { recursive: true, mode: 0o700 });

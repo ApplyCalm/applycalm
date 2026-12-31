@@ -8,8 +8,11 @@ import {
   type AcpAsks,
   acpAsks,
   type AcpCard,
+  asJson,
+  builtInAsk,
   type CardOf,
   choiceCard,
+  HIDDEN_QUESTION,
   isEmpty,
   type Told,
 } from "../acp/asks.ts";
@@ -146,20 +149,8 @@ const knownOf = (call: acp.ToolCallUpdate, told: Told): Told => ({
   rawInput: isEmpty(call.rawInput) ? (told.rawInput ?? call.rawInput) : call.rawInput,
 });
 
-const asJson = (value: unknown) =>
-  value === undefined || value === null
-    ? ({ note: "inputUnsaid" } as const)
-    : { toolGets: JSON.stringify(value, null, 2) };
-
 /** Any other tool, with all that it gets. The title is the only name Antigravity gives it. */
-const toolAsk = ({ title, rawInput }: Told): HarnessAsk => ({
-  kind: "server",
-  server: "Antigravity",
-  builtIn: true,
-  ...(title ? { tool: title } : {}),
-  message: "",
-  ...asJson(rawInput),
-});
+const toolAsk = ({ title, rawInput }: Told) => builtInAsk("Antigravity", title, rawInput);
 
 /** A tool of one of the person's servers, where the call names both and its title agrees. */
 function serverAsk(title: string, input: unknown): HarnessAsk | undefined {
@@ -247,9 +238,6 @@ const antigravityCards: CardOf = (asked, { request, told }) => {
   if (kind === "edit") return fileCard(call) ?? HIDDEN;
   return { ask: (kind === "execute" ? commandAsk(rawInput) : undefined) ?? toolAsk(call) };
 };
-
-const HIDDEN_QUESTION =
-  "ApplyCalm can't show the person this question. Ask it with choices of different names, or go on without an answer.";
 
 /**
  * Answers what Antigravity asks in one turn. The run's settings let ApplyCalm's own tools go without

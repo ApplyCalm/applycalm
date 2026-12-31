@@ -6,6 +6,7 @@ import {
   isAnyTyped,
   names,
   NOTHING_TYPED,
+  partedBy,
   splitArguments,
   withoutConnection,
   isSameName,
@@ -71,6 +72,19 @@ void test("the way ApplyCalm speaks to the tool stays, and the rest of the argum
     ["--more", "text"],
   );
   assert.deepEqual(withoutConnection(["--", "-p", "--format"], flags), ["--", "-p", "--format"]);
+});
+
+void test("the arguments part into the flags named, each with its value, and the rest in its order", () => {
+  const flags = { alone: ["--loud"], withValue: ["--model", "-m"] };
+  assert.deepEqual(partedBy(["--more", "-m", "one", "--loud", "word"], flags), [
+    ["-m", "one", "--loud"],
+    ["--more", "word"],
+  ]);
+  assert.deepEqual(partedBy(["--model=one", "two"], flags), [["--model=one"], ["two"]]);
+  assert.deepEqual(partedBy(["--", "--loud", "-m", "one"], flags), [
+    [],
+    ["--", "--loud", "-m", "one"],
+  ]);
 });
 
 void test("an argument or a variable alone counts as typed", () => {

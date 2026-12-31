@@ -96,8 +96,8 @@ export const besideTyped = (
   ours: readonly GivesWay[],
 ): readonly string[] => ours.flatMap(([own, ...to]) => (names(args, ...to) ? [] : own));
 
-/** The flags of a tool that say how ApplyCalm speaks to it. */
-export interface ConnectionFlags {
+/** Flags of a tool, those that stand alone and those with a value after them. */
+export interface Flags {
   readonly alone: readonly string[];
   readonly withValue: readonly string[];
 }
@@ -105,15 +105,20 @@ export interface ConnectionFlags {
 // Every tool answers these and ends, so no turn would start.
 const ENDS = ["--help", "-h", "--version", "-V"];
 
-/** The person's `args` without the flags the connection needs, which stay ApplyCalm's. */
-export function withoutConnection(
+/** `args` in two: these flags, each with its value, and the rest. */
+export function partedBy(
   args: readonly string[],
-  { alone, withValue }: ConnectionFlags,
-): readonly string[] {
+  { alone, withValue }: Flags,
+): readonly [flags: readonly string[], rest: readonly string[]] {
   const end = endOfFlags(args);
-  return args.filter((arg, index) => {
-    if (index >= end) return true;
-    const before = index > 0 ? (args[index - 1] ?? "") : "";
-    return !names([arg], ...ENDS, ...alone, ...withValue) && !withValue.includes(before);
-  });
+  const isOne = (arg: string, index: number) =>
+    index < end &&
+    (names([arg], ...alone, ...withValue) || withValue.includes(args[index - 1] ?? ""));
+  return [args.filter(isOne), args.filter((arg, index) => !isOne(arg, index))];
 }
+
+/** The person's `args` without the flags the connection needs, which stay ApplyCalm's. */
+export const withoutConnection = (
+  args: readonly string[],
+  { alone, withValue }: Flags,
+): readonly string[] => partedBy(args, { alone: [...ENDS, ...alone], withValue })[1];
