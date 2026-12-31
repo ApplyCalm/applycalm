@@ -180,7 +180,11 @@ applycalm/
 │   ├── harness-bridge/       # Codex client, ACP client, one profile per AI harness, ApplyCalm's MCP tool server
 │   ├── browser-engine/       # Embedded browser, CDP relay, tab ownership, action guard
 │   ├── resume-engine/        # CV import, tailoring diff, a CV's pages as HTML
+│   ├── server-contract/      # The calls of ApplyCalm's own server, which a person may turn on
 │   └── ui/                   # Shared React components
 ├── playbooks/                # One Markdown file per application system
+├── server/                   # That server, a private submodule. The folder stays empty without access to it
 └── docs/                     # Tests are in each package's tests folder, and the end-to-end ones in apps/desktop/tests/e2e
 ```
+
+ApplyCalm's own server is optional and its code is private, so you need nothing of it. Its folder has a submodule that Git leaves empty, also with `--recurse-submodules`. With access, run `git submodule update --init --checkout server` and read its README. In a worktree, clone the repository into `server` instead, and move that clone out before you remove the worktree, as Git refuses to remove one that has a submodule in it.

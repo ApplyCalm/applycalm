@@ -1,0 +1,4 @@
+[submodule "server"]
+	path = server
+	url = https://github.com/ApplyCalm/applycalm-server.git
+	update = none
