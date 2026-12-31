@@ -51,7 +51,7 @@ await test("a single text block can carry the answer, but extra text changes it"
   assert.equal(model.receivedAnswer("Springfield"), true);
 });
 
-await test("a wrong city cannot pass through a partial match or a later question", () => {
+await test("a longer city name does not match, even if a later question gets the right answer", () => {
   const model = scriptedReplies();
   const id = ask(model);
   const result = { role: "tool", tool_call_id: id, content: "Springfield Heights" };
@@ -61,4 +61,15 @@ await test("a wrong city cannot pass through a partial match or a later question
   assert.notEqual(later, id);
   model.respond({ tools, messages: [{ ...result, tool_call_id: later, content: "Springfield" }] });
   assert.equal(model.receivedAnswer("Springfield"), false);
+});
+
+await test("a later answer cannot stand in for a missing first answer", () => {
+  const model = scriptedReplies();
+  const first = ask(model);
+  const later = ask(model);
+  const answer = { role: "tool", tool_call_id: later, content: "Springfield" };
+  model.respond({ tools, messages: [answer] });
+  assert.equal(model.receivedAnswer("Springfield"), false);
+  model.respond({ tools, messages: [{ ...answer, tool_call_id: first }] });
+  assert.equal(model.receivedAnswer("Springfield"), true);
 });
