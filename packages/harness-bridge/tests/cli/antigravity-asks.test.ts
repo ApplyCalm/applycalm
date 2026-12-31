@@ -59,8 +59,15 @@ void test("a command shows its words, its folder and why", async (t) => {
     picked("allow"),
   );
   await answer("ls letters", { ...input, IsDaemon: false }, "execute");
+  // Antigravity recommends the first of these for most commands.
+  const more = { NotificationTimeoutSeconds: 60, waitForPreviousTools: true };
+  await answer("ls letters", { ...input, ...more, explanation: "See them all" }, "execute");
   const card = { kind: "command", command: "ls letters", cwd: "/made-up/notes", access: [] };
-  assert.deepEqual(cards, [{ ...card, reason: "List the letters" }, card]);
+  assert.deepEqual(cards, [
+    { ...card, reason: "List the letters" },
+    card,
+    { ...card, reason: "See them all" },
+  ]);
 });
 
 void test("a command with a part no card has a place for shows all that it gets", async (t) => {
@@ -123,6 +130,20 @@ void test("a call Antigravity asks for by its id shows what it said of it before
   ]);
 });
 
+void test("a server's tool stays one when the request for it has another title", async (t) => {
+  const { cards, asks } = asking(t);
+  const title = "Run mcp_notes_send?";
+  const rawInput = { CommandLine: "ls", Cwd: "/made-up" };
+  const call = { toolCallId: "call", title, kind: "execute", rawInput } as const;
+  asks.heard({ sessionUpdate: "tool_call", ...call });
+  // Nothing said of the input later does not take back what was said of it.
+  asks.heard({ sessionUpdate: "tool_call_update", toolCallId: "call", rawInput: {} });
+  const toolCall = { toolCallId: "call", title: "Approve operation" };
+  const request = { sessionId: "s", toolCall, options: OPTIONS };
+  await asks.answer(request, new AbortController().signal);
+  assert.deepEqual(cards, [whole(title, rawInput)]);
+});
+
 void test("a command or a change that comes without its input is a no without a card", async (t) => {
   const { cards, answer, asks } = asking(t);
   const calls = [
@@ -154,6 +175,13 @@ void test("a file Antigravity writes or changes shows the lines", async (t) => {
       EndLine: 2,
     },
     { TargetFile, TargetContent: "old words", ReplacementContent: "", AllowMultiple: false },
+    {
+      TargetFile,
+      ReplacementChunks: [
+        { TargetContent: "all", ReplacementContent: "Ada", AllowMultiple: false },
+        { TargetContent: "Bye", ReplacementContent: "Best" },
+      ],
+    },
   ];
   const Path = TargetFile;
   const newer = [
@@ -161,6 +189,13 @@ void test("a file Antigravity writes or changes shows the lines", async (t) => {
     { Path, Content: "Dear all,\nnew words\nBye\n", Overwrite: true, Append: false },
     { Path, Target: "old words", Replacement: "few words" },
     { Path, Target: "old words", Replacement: "", AllowMultiple: false },
+    {
+      Path,
+      Edits: [
+        { Target: "all", Replacement: "Ada" },
+        { Target: "Bye", Replacement: "Best" },
+      ],
+    },
   ];
   for (const input of [...older, ...newer])
     assert.deepEqual(await answer("Run edit_file?", input, "edit"), picked("allow"));
@@ -173,6 +208,7 @@ void test("a file Antigravity writes or changes shows the lines", async (t) => {
     card("update", "-old words\n+new words"),
     card("update", "-old words\n+few words"),
     card("update", "-old words\n+"),
+    card("update", "-Dear all,\n-old words\n-Bye\n+Dear Ada,\n+old words\n+Best"),
   ];
   assert.deepEqual(cards, [...shown, ...shown]);
 });
@@ -204,6 +240,7 @@ void test("a change nobody could judge is a no without a card", async (t) => {
   const { cards, answer, asks, at } = asking(t);
   const TargetFile = at("letter.txt");
   writeFileSync(TargetFile, "same\nsame\n");
+  writeFileSync(at("two.txt"), "one\ntwo\n");
   const inputs = [
     { TargetFile, TargetContent: "same", ReplacementContent: "other" },
     { TargetFile, TargetContent: "none", ReplacementContent: "other" },
@@ -218,6 +255,20 @@ void test("a change nobody could judge is a no without a card", async (t) => {
     { Path: TargetFile, Edits: [{ Target: "same", Replacement: "a", AllowMultiple: true }] },
     { TargetFile, ReplacementChunks: [{ TargetContent: "same", AllowMultiple: true }] },
     { Path: TargetFile, Edits: '[{"Target":"same","AllowMultiple":true}]' },
+    // Antigravity 1.6.7 changes every place that has the words, and nothing in these says so.
+    { Path: TargetFile, Edits: [{ Target: "same", Replacement: "other" }] },
+    { Path: TargetFile, Edits: [{ Target: "same", Replacement: "other", Line: 1 }] },
+    { Path: TargetFile, Target: "same", Replacement: "other", Line: 1 },
+    { Path: TargetFile, target: "same", Replacement: "other" },
+    { file_path: TargetFile, old_str: "same", new_str: "other" },
+    // The first of these makes a second place for the next one.
+    {
+      Path: at("two.txt"),
+      Edits: [
+        { Target: "one", Replacement: "two" },
+        { Target: "two", Replacement: "2" },
+      ],
+    },
   ];
   for (const input of inputs)
     assert.deepEqual(await answer("Run edit_file?", input, "edit"), picked("deny"));
@@ -233,18 +284,11 @@ void test("a change with parts it does not know shows all of them, while the fil
   });
   const TargetFile = at("letter.txt");
   writeFileSync(TargetFile, "one\ntwo\n");
-  const ReplacementChunks = [
-    { TargetContent: "one", ReplacementContent: "1" },
-    { TargetContent: "two", ReplacementContent: "2" },
-  ];
-  const Edits = [
-    { Target: "one", Replacement: "1" },
-    { Target: "two", Replacement: "2" },
-  ];
+  const ArtifactMetadata = { Summary: "A list" };
   const inputs = [
-    { TargetFile, ReplacementChunks },
-    { Path: TargetFile, Edits },
-    { Path: TargetFile, Content: "three\n", ArtifactMetadata: { Summary: "A list" } },
+    { TargetFile, ReplacementChunks: [{ TargetContent: "one", Line: 1 }] },
+    { Path: TargetFile, Target: "one", Replacement: "1", ArtifactMetadata },
+    { Path: TargetFile, Content: "three\n", ArtifactMetadata },
   ];
   for (const input of inputs)
     assert.deepEqual(await answer("Run edit_file?", input, "edit"), picked("allow"));
@@ -322,5 +366,9 @@ void test("a question waits for the person's own choice", async (t) => {
   const same = request.options.map((option) => ({ ...option, name: "Yes" }));
   const unclear = await asks.answer({ ...request, options: same }, gone);
   assert.deepEqual(unclear, { outcome: { outcome: "cancelled" } });
+  // And one with no name at all would be what an answer that is missing picks.
+  const blank = { optionId: "", name: " ", kind: "allow_once" as const };
+  const unnamed = await asks.answer({ ...request, options: [blank] }, gone);
+  assert.deepEqual(unnamed, { outcome: { outcome: "cancelled" } });
   assert.equal(cards.length, 2);
 });

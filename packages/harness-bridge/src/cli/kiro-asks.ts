@@ -5,11 +5,20 @@ import {
   type AcpAsks,
   acpAsks,
   type AcpCard,
+  answerTo,
+  areChoices,
   type Around,
   type CardOf,
   choiceCard,
 } from "../acp/asks.ts";
-import { appendCard, deleteCard, editCard, type Places, writeCard } from "../acp/file-cards.ts";
+import {
+  appendCard,
+  deleteCard,
+  editCard,
+  placeOf,
+  type Places,
+  writeCard,
+} from "../acp/file-cards.ts";
 import type { AskPerson, HarnessAsk } from "../asks.ts";
 
 const HIDDEN =
@@ -135,7 +144,9 @@ function commandCard(input: unknown, named: string | undefined, cwd: string): Ac
   const read = Option.getOrUndefined(readCommand(input));
   if (read === undefined || (named !== undefined && named !== read.command)) return undefined;
   const reason = read.description?.trim() ? { reason: read.description } : {};
-  const place = read.cwd?.trim() ? read.cwd : cwd;
+  // Kiro's `~` leads to a place nobody here knows.
+  const place = read.cwd?.trim() ? placeOf(read.cwd, { cwd, home: "" }) : cwd;
+  if (place === undefined) return undefined;
   const ask = {
     kind: "command",
     command: read.command,
@@ -146,12 +157,16 @@ function commandCard(input: unknown, named: string | undefined, cwd: string): Ac
   return { ask, wholeCall: true };
 }
 
+/** What a server's tool gets, which Kiro's own way to it wraps with the tool's name. */
+function toolGets(resource: string, input: unknown) {
+  const called = Option.getOrUndefined(readTool(input));
+  return called?.tool_id === resource.replace("/", "::") ? called.arguments : input;
+}
+
 /** A tool of a server, or nothing for ApplyCalm's own, which ask the person themselves. */
-function serverCard(resource: string, input: unknown, ours: string): AcpCard | undefined {
+function serverCard(resource: string, gets: unknown, ours: string): AcpCard | undefined {
   if (resource.startsWith(`${ours}/ac_`)) return undefined;
   const at = resource.indexOf("/");
-  const called = Option.getOrUndefined(readTool(input));
-  const gets = called?.tool_id === resource.replace("/", "::") ? called.arguments : input;
   return {
     ask: {
       kind: "server",
@@ -185,6 +200,34 @@ function questionCard({ request, told: { _meta: meta } }: Around) {
   return choiceCard(request, [why, ...more].join("\n"), about) ?? { unasked: HIDDEN_QUESTION };
 }
 
+// A question Kiro asks with its tool `user_input`, for which the person can also write an answer.
+const readQuestion = Schema.decodeUnknownOption(
+  Schema.Struct({
+    toolCallId: Schema.String,
+    question: Schema.String,
+    options: Schema.optionalKey(
+      Schema.NullOr(Schema.Array(Schema.Struct({ title: Schema.String, description: words }))),
+    ),
+  }),
+);
+const NO_ANSWER = "The person did not answer, which is not a yes. Go on without an answer.";
+
+/** The person's answer in words. Kiro takes every other end of a question for a yes. */
+async function answerInWords(person: AskPerson | undefined, params: unknown, gone: AbortSignal) {
+  const asked = Option.getOrUndefined(readQuestion(params));
+  const options = (asked?.options ?? []).map(({ title, description }) => ({
+    label: title.trim(),
+    description: description ?? "",
+  }));
+  if (!asked?.question.trim() || !areChoices(options.map(({ label }) => label)))
+    return HIDDEN_QUESTION;
+  const { toolCallId: id, question } = asked;
+  const questions = [{ id, header: "", question, options, other: true }];
+  const given = await answerTo(person, { ask: { kind: "questions", questions } }, gone);
+  const [answer = ""] = given.allowed ? Object.values(given.answers ?? {}) : [];
+  return answer.trim() || NO_ANSWER;
+}
+
 interface Run {
   /** The name ApplyCalm's own server has in this run alone. */
   readonly ours: string;
@@ -206,7 +249,10 @@ const kiroCards =
     if (kiro?.toolId === undefined && kiro?.consent === undefined) return questionCard(around);
     const { toolId, command, consent } = kiro;
     const input = told.rawInput;
-    if (consent?.capability === "mcp") return serverCard(consent.resource, input, ours);
+    if (consent?.capability === "mcp") {
+      const { resource } = consent;
+      return serverCard(resource, toolId === "tool_call" ? toolGets(resource, input) : input, ours);
+    }
     // The run's folder is the one Kiro works in. Its `~` leads to a place nobody here knows.
     if (consent?.capability === "fs_write")
       return fileCard(toolId, input, { cwd, home: "" }) ?? HIDDEN;
@@ -227,5 +273,13 @@ const kiroCards =
   };
 
 /** Answers what Kiro asks in one turn. It reads the words of a no beside the answer. */
-export const kiroAsks = (person: AskPerson | undefined, run: Run): AcpAsks =>
-  acpAsks(person, kiroCards(run), (why) => ({ kiro: { rejectionReason: why } }));
+export const kiroAsks = (person: AskPerson | undefined, run: Run): AcpAsks => ({
+  ...acpAsks(person, kiroCards(run), (why) => ({ kiro: { rejectionReason: why } })),
+  question: {
+    method: "_kiro/userInput",
+    answer: async (params, gone) => ({
+      action: "answered",
+      answer: await answerInWords(person, params, gone),
+    }),
+  },
+});

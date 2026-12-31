@@ -84,8 +84,15 @@ function connect(
     },
   });
   const output = Writable.toWeb(child.stdin);
-  const connection = acp
-    .client({ name: "applycalm" })
+  const question = permits?.question;
+  const app = acp.client({ name: "applycalm" });
+  if (question)
+    app.onRequest(
+      question.method,
+      (params) => params,
+      ({ params, signal }) => question.answer(params, signal),
+    );
+  const connection = app
     .onRequest(
       client.requestPermission,
       ({ params, signal }): MaybePromise<acp.RequestPermissionResponse> =>

@@ -2015,7 +2015,7 @@
     "itsTool": "Tool",
     "action": "Action",
     "skillLasts": "If you allow it, the tools and commands that come with this skill can run without asking you until this work ends.",
-    "undoesTurn": "If you don’t allow it, {{name}} undoes every file change it made in this work, including the ones you allowed.",
+    "undoesTurn": "If you don’t allow it, {{name}} restores the files it edited to how they were. That also undoes the changes you allowed, and any you made to those files since. What its commands did stays.",
     "inputUnsaid": "ApplyCalm was not told what this tool gets, so this card can’t show it.",
     "message": "What it asks, in its own words",
     "toolGets": "Details it gives about the action",

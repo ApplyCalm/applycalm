@@ -10,12 +10,14 @@ import {
   type AcpCard,
   type CardOf,
   choiceCard,
+  isEmpty,
   type Told,
 } from "../acp/asks.ts";
 import {
   changedCard,
-  editCard,
+  editsCard,
   filesCard,
+  isOnce,
   placeOf,
   type Places,
   textAt,
@@ -42,6 +44,8 @@ const FULL: Places = { home: "" };
 const about = {
   toolSummary: Schema.optionalKey(Schema.String),
   toolAction: Schema.optionalKey(Schema.String),
+  explanation: Schema.optionalKey(Schema.String),
+  waitForPreviousTools: Schema.optionalKey(Schema.Boolean),
 };
 const aboutFile = {
   ...about,
@@ -57,6 +61,8 @@ const readCommand = Schema.decodeUnknownOption(
     CommandLine: Schema.String,
     Cwd: Schema.String,
     WaitMsBeforeAsync: Schema.optionalKey(Schema.Number),
+    // When Antigravity tells the agent that the command still runs.
+    NotificationTimeoutSeconds: Schema.optionalKey(Schema.Number),
     IsDaemon: isOff,
   }),
   whole,
@@ -91,26 +97,37 @@ const readAppend = Schema.decodeUnknownOption(
   }),
   whole,
 );
+const edit = {
+  Target: Schema.String,
+  Replacement: Schema.String,
+  StartLine: Schema.optionalKey(Schema.Number),
+  EndLine: Schema.optionalKey(Schema.Number),
+  AllowMultiple: isOff,
+};
 const readEdit = Schema.decodeUnknownOption(
+  Schema.Struct({ ...aboutFile, Path: Schema.String, ...edit }),
+  whole,
+);
+const readEdits = Schema.decodeUnknownOption(
   Schema.Struct({
     ...aboutFile,
     Path: Schema.String,
-    Target: Schema.String,
-    Replacement: Schema.String,
-    StartLine: Schema.optionalKey(Schema.Number),
-    EndLine: Schema.optionalKey(Schema.Number),
-    AllowMultiple: isOff,
+    Edits: Schema.NonEmptyArray(Schema.Struct(edit)),
   }),
   whole,
 );
-// An edit of every place that has its words says nowhere how many those are.
-const readChange = Schema.decodeUnknownOption(
-  Schema.Struct({
-    Path: Schema.String,
-    AllowMultiple: isOff,
-    Edits: Schema.optionalKey(Schema.Array(Schema.Struct({ AllowMultiple: isOff }))),
-  }),
-);
+// What a change has to say before a card can show its other parts as they are.
+const Change = Schema.Struct({
+  Path: Schema.String,
+  Content: Schema.optionalKey(Schema.String),
+  Target: Schema.optionalKey(Schema.String),
+  AllowMultiple: isOff,
+  Edits: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ Target: Schema.String, AllowMultiple: isOff })),
+  ),
+});
+const readChange = Schema.decodeUnknownOption(Change);
+const readList = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown));
 const readTool = Schema.decodeUnknownOption(
   Schema.Struct({
     ...about,
@@ -121,14 +138,10 @@ const readTool = Schema.decodeUnknownOption(
   whole,
 );
 
-const isEmpty = (value: unknown) =>
-  value === undefined ||
-  value === null ||
-  (typeof value === "object" && Object.keys(value).length === 0);
-
 /** What is known of a call, from its request or from what Antigravity said of it before. */
 const knownOf = (call: acp.ToolCallUpdate, told: Told): Told => ({
-  title: call.title ?? told.title,
+  // Another title for the request does not make a server's tool any other call.
+  title: OF_SERVER.test(told.title ?? "") ? told.title : (call.title ?? told.title),
   kind: call.kind ?? told.kind,
   rawInput: isEmpty(call.rawInput) ? (told.rawInput ?? call.rawInput) : call.rawInput,
 });
@@ -160,8 +173,9 @@ function serverAsk(title: string, input: unknown): HarnessAsk | undefined {
 function commandAsk(input: unknown): HarnessAsk | undefined {
   const read = Option.getOrUndefined(readCommand(input));
   if (read === undefined || !isAbsolute(read.Cwd)) return undefined;
-  const reason = read.toolSummary?.trim() ? { reason: read.toolSummary } : {};
-  return { kind: "command", command: read.CommandLine, cwd: read.Cwd, access: [], ...reason };
+  const reason = read.toolSummary?.trim() || read.explanation?.trim();
+  const why = reason ? { reason } : {};
+  return { kind: "command", command: read.CommandLine, cwd: read.Cwd, access: [], ...why };
 }
 
 const given = (input: unknown) => Object.entries(Option.getOrElse(readParts(input), () => ({})));
@@ -172,7 +186,11 @@ const isPath = (name: string) => nameNow(name) === "Path";
 function partsOf(input: unknown): Record<string, unknown> | undefined {
   const all = given(input);
   const parts = Object.fromEntries(all.map(([name, value]) => [nameNow(name), value]));
-  return Object.keys(parts).length === all.length ? parts : undefined;
+  if (Object.keys(parts).length !== all.length) return undefined;
+  const list = Option.getOrUndefined(readList(parts["Edits"]));
+  if (list === undefined) return parts;
+  const Edits = list.map((one) => partsOf(one));
+  return Edits.includes(undefined) ? undefined : { ...parts, Edits };
 }
 
 /** Text put at the end of a file, or nothing where Antigravity could put it on the last line. */
@@ -181,11 +199,16 @@ const addedCard = (path: string, text: string) =>
     before === null || /(?:^|\n)$/u.test(before) ? (before ?? "") + text : undefined,
   );
 
-/** All that a change of the file `target` gets, with the place of the file and as long as it stands. */
-function wholeCard(call: Told, target: string): AcpCard | undefined {
-  const path = placeOf(target, FULL);
+/** All that a change gets, with the place of its file and as long as that stands. */
+function wholeCard(call: Told, known: typeof Change.Type): AcpCard | undefined {
+  const { Path, Content, Target, Edits = [] } = known;
+  const path = placeOf(Path, FULL);
   const before = path === undefined ? undefined : textAt(path);
   if (path === undefined || before === undefined) return undefined;
+  // Antigravity changes every place that has the words, and its call does not say how many do.
+  const goes = [...(Target === undefined ? [] : [Target]), ...Edits.map((one) => one.Target)];
+  if (Content === undefined && goes.length === 0) return undefined;
+  if (!goes.every((words) => isOnce(before ?? "", words))) return undefined;
   const change = before === null ? "add" : "update";
   const place = filesCard([{ change, path, diff: "" }], () => textAt(path) === before);
   const at = place?.ask.kind === "files" ? place.ask.changes[0]?.path : undefined;
@@ -201,10 +224,14 @@ function fileCard(call: Told): AcpCard | undefined {
   if (known === undefined) return undefined;
   const write = Option.getOrUndefined(readWrite(parts));
   if (write) return writeCard(write.Path, write.Content, FULL);
-  const edit = Option.getOrUndefined(readEdit(parts));
-  if (edit) return editCard({ path: edit.Path, old: edit.Target, now: edit.Replacement }, FULL);
+  const one = Option.getOrUndefined(readEdit(parts));
+  const edits = one ? [one] : Option.getOrUndefined(readEdits(parts))?.Edits;
+  if (edits) {
+    const words = edits.map(({ Target: old, Replacement: now }) => ({ old, now }));
+    return editsCard(known.Path, words, FULL);
+  }
   const more = Option.getOrUndefined(readAppend(parts));
-  return (more && addedCard(more.Path, more.Content)) ?? wholeCard(call, known.Path);
+  return (more && addedCard(more.Path, more.Content)) ?? wholeCard(call, known);
 }
 
 const antigravityCards: CardOf = (asked, { request, told }) => {
@@ -217,8 +244,7 @@ const antigravityCards: CardOf = (asked, { request, told }) => {
   // The words of a title are too few for a person to judge a command or a change by.
   const acts = title === "" || kind === "execute" || kind === "edit" || kind === "delete";
   if (acts && isEmpty(rawInput)) return UNSAID;
-  const namesFile = given(rawInput).some(([name]) => isPath(name));
-  if (kind === "edit" && namesFile) return fileCard(call) ?? HIDDEN;
+  if (kind === "edit") return fileCard(call) ?? HIDDEN;
   return { ask: (kind === "execute" ? commandAsk(rawInput) : undefined) ?? toolAsk(call) };
 };
 

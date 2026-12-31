@@ -55,9 +55,19 @@ export interface AcpAsks {
   ) => Promise<acp.RequestPermissionResponse>;
   /** Hears what the agent does, as a yes to a call ends with that call. */
   readonly heard: (update: acp.SessionUpdate) => void;
+  /** The questions of an agent that has a request of its own for them, beside the protocol's. */
+  readonly question?: {
+    readonly method: string;
+    readonly answer: (params: unknown, gone: AbortSignal) => Promise<unknown>;
+  };
   /** Why the last no since this was asked was one, for an agent whose turn ends with it. */
   readonly refused: () => string | undefined;
 }
+
+/** Whether a person can tell the choices `labels` apart, and pick each. */
+export const areChoices = (labels: readonly string[]) =>
+  new Set(labels).size === labels.length &&
+  labels.every((label) => label !== "" && label.length <= ASK_ANSWER_MAX);
 
 /**
  * The options of a request as the choices of one question, or nothing where the person could not
@@ -71,21 +81,26 @@ export function choiceCard(
   const once = options.filter(({ kind }) => kind === "allow_once" || kind === "reject_once");
   const picks = new Map(once.map(({ name, optionId }) => [name.trim() || optionId, optionId]));
   const labels = [...picks.keys()];
-  const isShort = labels.every((label) => label.length <= ASK_ANSWER_MAX);
-  if (question.trim() === "" || labels.length === 0 || labels.length !== once.length || !isShort)
+  if (question.trim() === "" || labels.length === 0 || labels.length !== once.length)
     return undefined;
+  if (!areChoices(labels)) return undefined;
   const choices = labels.map((label) => ({ label, description: "" }));
   const asked = { id: toolCall.toolCallId, header, question, options: choices, other: false };
   return { ask: { kind: "questions", questions: [asked] }, picks };
 }
 
 /** Asks `person`, where a card that fails and a yes that no longer stands are each a no. */
-async function answerTo(person: AskPerson | undefined, card: AcpCard, gone: AbortSignal) {
+export async function answerTo(person: AskPerson | undefined, card: AcpCard, gone: AbortSignal) {
   const { ask, stands = () => true } = card;
   const no: AskAnswer = { allowed: false };
   const given = (await person?.(ask, gone, stands).catch(() => no)) ?? no;
   return given.allowed && !stands() ? no : given;
 }
+
+export const isEmpty = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "object" && Object.keys(value).length === 0);
 
 /** What the agent tells of its calls, and those the person said yes to. */
 function callsHeard() {
@@ -103,7 +118,7 @@ function callsHeard() {
     told.set(id, {
       title: title ?? before.title,
       kind: kind ?? before.kind,
-      rawInput: rawInput ?? before.rawInput,
+      rawInput: isEmpty(rawInput) ? (before.rawInput ?? rawInput) : rawInput,
       _meta: meta ?? metaBefore,
     });
     if (status !== "completed" && status !== "failed") return;

@@ -116,24 +116,51 @@ export function deleteCard(path: string, places: Places): AcpCard | undefined {
 }
 
 /** The words that go from a file and those that come in their place. */
-export interface Edit {
-  readonly path: string;
+export interface Words {
   readonly old: string;
   readonly now: string;
 }
+export interface Edit extends Words {
+  readonly path: string;
+}
+
+/** Whether one place alone in `text` has these words, as an agent can change every one that does. */
+export const isOnce = (text: string, words: string) =>
+  words !== "" && text.split(words).length === 2;
 
 /**
- * An edit, by the whole lines it changes. An agent can look for the words with each line break as
- * one character, take words that only come close to those of the file, and with a `\r` change line
- * breaks alone. None of that would show here.
+ * `text` with each of `edits` made. An agent looks for the words of one either in the file as it was
+ * or as the edits before have left it, so they have to be in one place both ways.
  */
-export function editCard({ path, old, now }: Edit, places: Places): AcpCard | undefined {
+function editedBy(text: string, edits: readonly Words[]): string | undefined {
+  let after = text;
+  for (const { old, now } of edits) {
+    if (!isOnce(text, old) || !isOnce(after, old)) return undefined;
+    if (old === now || /\r/u.test(old + now)) return undefined;
+    after = after.split(old).join(now);
+  }
+  return after;
+}
+
+/**
+ * The edits of one file, by the whole lines they change. An agent can look for the words with each
+ * line break as one character, take words that only come close to those of the file, and with a `\r`
+ * change line breaks alone. None of that would show here.
+ */
+export function editsCard(
+  path: string,
+  edits: readonly Words[],
+  places: Places,
+): AcpCard | undefined {
   const at = placeOf(path, places);
   const before = at === undefined ? undefined : textAt(at);
-  if (at === undefined || typeof before !== "string" || old === "") return undefined;
+  if (at === undefined || typeof before !== "string") return undefined;
   const seen = before.replaceAll("\r\n", "\n");
-  const parts = seen.split(old);
-  if (parts.length !== 2 || old === now || /\r/u.test(old + now)) return undefined;
-  const diff = between(seen, parts.join(now));
+  const after = editedBy(seen, edits);
+  if (after === undefined) return undefined;
+  const diff = between(seen, after);
   return filesCard([{ change: "update", path: at, diff }], () => textAt(at) === before);
 }
+
+export const editCard = ({ path, ...words }: Edit, places: Places): AcpCard | undefined =>
+  editsCard(path, [words], places);

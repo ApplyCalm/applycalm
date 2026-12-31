@@ -137,7 +137,7 @@ void test("Kiro starts in the person's home with their hooks, asks, and keeps no
       const [hello] = await sent(tool, "initialize");
       assert.match(
         JSON.stringify(hello),
-        /"_meta":\{"kiro":\{"hooks":\{"enabled":true,"v2":true\}\}\}/,
+        /"_meta":\{"kiro":\{"hooks":\{"enabled":true,"v2":true\},"userInput":true\}\}/,
       );
       const set = await sent(tool, "session/set_config_option");
       assert.deepEqual(set, [
@@ -145,7 +145,8 @@ void test("Kiro starts in the person's home with their hooks, asks, and keeps no
         { sessionId: "s", configId: "autopilot", value: "off" },
         { sessionId: "s", configId: "model", value: "two" },
       ]);
-      assert.match(await tool.kept("env"), new RegExp(`"HOME":${JSON.stringify(tool.home)}`, "u"));
+      const env = await tool.kept("env");
+      assert.ok(env.includes(`"HOME":${JSON.stringify(tool.home)}`));
       assert.match(await tool.kept("asked"), /Only fill the form\.[^\n]*Fill it/);
     },
     { ownSetup: true },
@@ -212,6 +213,24 @@ void test("each asks the person before a command, and hears a yes and a no", asy
     }
 });
 
+void test("a question of Kiro's own reaches the person, and no answer goes back as none", async () => {
+  const { cards, asks } = saying(false);
+  const request = { toolCallId: "q", question: "Which letter?", options: [] };
+  await withTool(
+    "kiro",
+    async (tool) => {
+      tool.plant("permits", JSON.stringify([{ method: "_kiro/userInput", request }]));
+      assert.equal(await tool.run("two"), "completed");
+      assert.match(await tool.kept("answers"), /"action":"answered","answer":"[^"]*not a yes/u);
+    },
+    { ownSetup: true, asks },
+  );
+  assert.deepEqual(
+    cards.map(({ kind }) => kind),
+    ["questions"],
+  );
+});
+
 void test("the locked tools still cancel what is asked, and get none of this", async () => {
   for (const provider of ["antigravity", "kiro"] as const) {
     const { cards, asks } = saying(true);
@@ -224,7 +243,7 @@ void test("the locked tools still cancel what is asked, and get none of this", a
         assert.deepEqual(cards, []);
         const asked = await tool.kept("asked");
         assert.match(asked, /"name":"applycalm","url"/u);
-        for (const part of ["hooks", "eagerMcpServers", "set_mode"])
+        for (const part of ["hooks", "eagerMcpServers", "set_mode", "userInput"])
           assert.ok(!asked.includes(part), part);
       },
       { asks },

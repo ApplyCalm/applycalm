@@ -98,7 +98,7 @@ export const HarnessAsk = Schema.Union([
     sends: Schema.optionalKey(Schema.String),
     /** What the tool it wants to run gets, as JSON, by the request's own word. */
     toolGets: Schema.optionalKey(Schema.String),
-    /** What the person has to know beside it: a no undoes all of the turn, or its input is unsaid. */
+    /** What to know beside it: a no puts back every file the turn edited, or its input is unsaid. */
     note: Schema.optionalKey(Schema.Literals(["undoesTurn", "inputUnsaid"])),
   }),
   Schema.Struct({ kind: Schema.Literal("questions"), questions: Schema.Array(AskQuestion) }),
