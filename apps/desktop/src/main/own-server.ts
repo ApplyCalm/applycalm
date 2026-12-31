@@ -4,9 +4,14 @@ import type { ServerAt } from "@applycalm/server-contract/client";
 import { app, net } from "electron";
 import { serverOf } from "./test-run.ts";
 
-// The app's own page goes the same way, through a proxy that the computer's system names.
-const throughChromium: ServerAt["fetch"] = (input, init) =>
-  net.fetch(input instanceof URL ? input.href : input, init);
+// The app's own page goes the same way, through a proxy that the computer's system names. Chromium
+// would add the languages of the system and its version, which nobody was told of.
+const throughChromium: ServerAt["fetch"] = (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set("accept-language", "*");
+  headers.set("user-agent", "ApplyCalm");
+  return net.fetch(input instanceof URL ? input.href : input, { ...init, headers });
+};
 
 export function ownServer(): ServerAt | undefined {
   const address = serverOf(process.env, APPLYCALM_TEST_BUILD, APPLYCALM_SERVER);

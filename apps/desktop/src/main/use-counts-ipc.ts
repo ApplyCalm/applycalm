@@ -29,21 +29,21 @@ export function serveUseCounts(
     data: app.getPath("userData"),
     use: (from, to) => workspace(useBetween(from, to)),
     send: senderOfDays(server),
+    version: server.version,
     language: () => settings().language,
     system: process.platform,
     now: () => new Date(),
   });
-  handle(window, USE_TODAY, Schema.Undefined, async () => ({
-    version: server.version,
-    day: await counts.today(),
-  }));
+  handle(window, USE_TODAY, Schema.Undefined, () => counts.today());
   setInterval(() => void counts.look(), LOOK_AGAIN_MS);
   let chosen: boolean | undefined;
   return async (now) => {
     const { countsUse } = choicesOf(now);
     if (countsUse === chosen) return;
+    const asStarted = chosen === undefined && countsUse;
     chosen = countsUse;
-    await counts.turned(countsUse);
+    if (asStarted) counts.goesOn();
+    else await counts.turned(countsUse);
     await counts.look();
   };
 }

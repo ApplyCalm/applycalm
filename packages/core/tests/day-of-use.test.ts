@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { addApplication } from "../src/applications.ts";
 import { useBetween } from "../src/day-of-use.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
+import { declineHelper } from "../src/helper-asks.ts";
 import { endHelperRun, startHelperRun } from "../src/helpers.ts";
 import { pairPhone, removePhone } from "../src/paired-devices.ts";
 import { addLook, beginRead } from "../src/job-looks.ts";
@@ -58,8 +59,13 @@ void test("applications count on the day they were started, and on the day they 
 void test("a turn counts by how it ended, on the day it ended", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW - DAY, addApplication(KESTREL));
-    const ended: readonly RunEndReason[] = ["postingClosed", "stopped", "tookControl"];
-    const failed: readonly RunEndReason[] = ["usageLimit", "cliSignedOut", "codexError"];
+    const ended: readonly RunEndReason[] = [
+      "postingClosed",
+      "byPerson",
+      "tookControl",
+      "otherApplication",
+    ];
+    const failed: readonly RunEndReason[] = ["usageLimit", "cliSignedOut", "codexError", "stopped"];
     const ends = [undefined, ...ended, ...failed];
     for (const [index, reason] of ends.entries())
       await turn(folder, index * 2, { application, ...(reason === undefined ? {} : { reason }) });
@@ -67,7 +73,7 @@ void test("a turn counts by how it ended, on the day it ended", () =>
     await turn(folder, -1, { application });
     await atTime(folder, NOW + 60 * MINUTE, startRun(application, "codex"));
     const { turns } = await at(folder);
-    assert.deepEqual(turns, { done: 3, stopped: 2, failed: { limit: 1, signedOut: 1, other: 1 } });
+    assert.deepEqual(turns, { done: 3, stopped: 3, failed: { limit: 1, signedOut: 1, other: 2 } });
   }));
 
 void test("each tool that worked counts once, and a helper's turn is part of its agent's", () =>
@@ -79,6 +85,9 @@ void test("each tool that worked counts once, and a helper's turn is part of its
     const helping = startHelperRun(parent, { harness: "claude" });
     const { id: helper } = await atTime(folder, NOW + 5 * MINUTE, helping);
     await atTime(folder, NOW + 6 * MINUTE, endHelperRun(helper, "Read."));
+    const asking = startHelperRun(parent, { harness: "grok", asks: "grok" });
+    const { id: declined } = await atTime(folder, NOW + 5 * MINUTE, asking);
+    await atTime(folder, NOW + 6 * MINUTE, declineHelper(application, declined));
     await atTime(folder, NOW + 7 * MINUTE, endRun(parent, "ended"));
     const { tools, turns } = await at(folder);
     assert.deepEqual([tools.toSorted(), turns.done], [["claude", "codex", "pi"], 3]);

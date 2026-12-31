@@ -1,9 +1,10 @@
 // The days of use that the desktop app sends to ApplyCalm's own server for a person who turned that
 // on. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { AppTooOld } from "@applycalm/server-contract/refusals";
 import type { Effect } from "effect";
 import type { useBetween } from "@applycalm/core/day-of-use";
@@ -26,7 +27,7 @@ const computer = () => {
   const data = tempFolder("use-counts");
   const server = new StandInServer();
   const asked: { from: string; to: string }[] = [];
-  const clock = { now: new Date(2026, 11, 30, 15, 0) };
+  const clock = { now: new Date(2026, 11, 30, 15, 0), version: "0.2.0" };
   const at = { address: "https://server.example", version: "0.2.0", fetch: server.fetch };
   const starts = () =>
     new UseCounts({
@@ -36,6 +37,7 @@ const computer = () => {
         return USE;
       },
       send: senderOfDays(at),
+      version: clock.version,
       language: () => "ar",
       system: "darwin",
       now: () => clock.now,
@@ -43,7 +45,13 @@ const computer = () => {
   return {
     server,
     asked,
-    starts,
+    clock,
+    /** The app starts again, with the counts on as the person left them. */
+    startsAgain: () => {
+      const counts = starts();
+      counts.goesOn();
+      return counts;
+    },
     counts: starts(),
     kept: join(data, USE_COUNTS_FILE),
     /** It is `hour` o'clock on the day `days` after the first. */
@@ -73,6 +81,7 @@ void test("a day goes out once it is over, from the moment the person turned it 
   assert.deepEqual(server.days, [
     {
       day: "2026-12-30",
+      version: "0.2.0",
       first: { ever: true, month: true, week: true },
       system: "mac",
       language: "ar",
@@ -104,11 +113,10 @@ void test("a day says whether it is the first of its week and of its month", asy
 });
 
 void test("a day in which the app never ran is not a day of use", async () => {
-  const { goesTo, server, starts } = computer();
-  await starts().turned(true);
+  const { counts, goesTo, server, startsAgain } = computer();
+  await counts.turned(true);
   goesTo(4);
-  const later = starts();
-  await later.turned(true);
+  const later = startsAgain();
   await later.look();
   goesTo(5);
   await later.look();
@@ -178,10 +186,127 @@ void test("the person can read what today comes to, also before they turn it on"
 });
 
 void test("a file that something else changed starts the counts over", async () => {
-  const { asked, counts, goesTo, kept } = computer();
+  const { asked, goesTo, kept, startsAgain } = computer();
   writeFileSync(kept, "{}");
-  await counts.turned(true);
+  const counts = startsAgain();
+  await counts.look();
   goesTo(1);
   await counts.look();
   assert.deepEqual(asked, [{ from: iso(0, 15), to: iso(1) }]);
+});
+
+void test("off and on again while a day is on its way sends none of those that waited", async () => {
+  const { asked, counts, goesTo, server, startsAgain } = computer();
+  await counts.turned(true);
+  server.down = true;
+  goesTo(1);
+  await counts.look();
+  server.down = false;
+  goesTo(2);
+  const later = startsAgain();
+  const looking = later.look();
+  while (server.days.length === 0) await setImmediate();
+  const turning = [later.turned(false), later.turned(true)];
+  await looking;
+  await Promise.all(turning);
+  await later.look();
+  goesTo(3);
+  await later.look();
+  assert.deepEqual(
+    server.days.map(({ day, first }) => [day, first.ever]),
+    [
+      ["2026-12-30", true],
+      ["2027-01-01", true],
+    ],
+  );
+  assert.deepEqual(asked.at(-1), { from: iso(2, 9), to: iso(3) });
+});
+
+void test("days that could not be deleted are not sent once it is on again", async () => {
+  const { asked, counts, goesTo, kept, server } = computer();
+  await counts.turned(true);
+  rmSync(kept);
+  // A folder cannot be deleted as a file can.
+  mkdirSync(kept);
+  await assert.rejects(counts.turned(false));
+  goesTo(1);
+  await counts.look();
+  rmSync(kept, { recursive: true });
+  writeFileSync(
+    kept,
+    JSON.stringify({
+      since: iso(-3),
+      waiting: [{ day: "2026-12-29", from: iso(-1), version: "0.2.0" }],
+    }),
+  );
+  await counts.turned(true);
+  goesTo(2);
+  await counts.look();
+  assert.deepEqual(asked, [{ from: iso(1, 9), to: iso(2) }]);
+  assert.equal(server.days.length, 1);
+});
+
+void test("a day belongs to the version that ran on it, whichever sends it", async () => {
+  const { clock, counts, goesTo, server, startsAgain } = computer();
+  await counts.turned(true);
+  clock.version = "0.3.0";
+  await startsAgain().look();
+  goesTo(1);
+  clock.version = "0.4.0";
+  const later = startsAgain();
+  await later.look();
+  assert.deepEqual([server.days[0]?.version, (await later.today()).version], ["0.3.0", "0.4.0"]);
+});
+
+void test("a day that comes again for a traveller is counted once, and loses nothing", async () => {
+  const { asked, counts, goesTo, server } = computer();
+  await counts.turned(true);
+  goesTo(1, 1);
+  await counts.look();
+  // The clock goes back over midnight, as after a flight to the west.
+  goesTo(0, 18);
+  await counts.look();
+  assert.equal((await counts.today()).day, "2026-12-31");
+  goesTo(1, 9);
+  await counts.look();
+  goesTo(2);
+  await counts.look();
+  assert.deepEqual(
+    server.days.map(({ day }) => day),
+    ["2026-12-30", "2026-12-31"],
+  );
+  assert.deepEqual(asked[0], { from: iso(0, 15), to: iso(1) });
+  assert.deepEqual(asked.at(-1), { from: iso(1), to: iso(2) });
+});
+
+void test("a clock that was months ahead holds up no day once it is right again", async () => {
+  const { counts, goesTo, server } = computer();
+  await counts.turned(true);
+  goesTo(200);
+  await counts.look();
+  goesTo(1);
+  await counts.look();
+  goesTo(2);
+  await counts.look();
+  assert.equal(server.days.at(-1)?.day, "2026-12-31");
+});
+
+void test("a clock that was ahead as it was turned on leaves out no day after that", async () => {
+  const { asked, counts, goesTo } = computer();
+  goesTo(200);
+  await counts.turned(true);
+  goesTo(1);
+  await counts.look();
+  goesTo(2);
+  await counts.look();
+  assert.deepEqual(asked, [{ from: iso(1, 9), to: iso(2) }]);
+});
+
+void test("what was done in a short while after midnight counts with the day before", async () => {
+  const { asked, counts, goesTo, startsAgain } = computer();
+  await counts.turned(true);
+  // The app ran on past midnight and closed before it looked again. It opens two days later.
+  goesTo(3);
+  await startsAgain().look();
+  assert.deepEqual(asked, [{ from: iso(0, 15), to: iso(3) }]);
 });

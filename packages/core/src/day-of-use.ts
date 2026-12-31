@@ -7,7 +7,9 @@ import type { RunEndReason } from "./run-events.ts";
 
 type TurnEnd = "done" | "stopped" | "limit" | "signedOut" | "other";
 
-/** What each reason of an end counts as. The work was done where the page or the job ended it. */
+/** What each reason of an end counts as. The work was done where the page or the job ended it. A turn
+ * that began on another application is the person's own choice, and `stopped` is an end that nobody
+ * chose, as when the app closed or crashed. */
 const ENDS: Readonly<Record<RunEndReason, TurnEnd>> = {
   tinyfishKey: "other",
   openCodeSearch: "other",
@@ -34,12 +36,12 @@ const ENDS: Readonly<Record<RunEndReason, TurnEnd>> = {
   modelNotListed: "other",
   picturesUnsupported: "other",
   excludedCv: "other",
-  stopped: "stopped",
+  stopped: "other",
   codexError: "other",
   usageLimit: "limit",
   byPerson: "stopped",
   tookControl: "stopped",
-  otherApplication: "done",
+  otherApplication: "stopped",
   postingClosed: "done",
   notPublic: "done",
   tabCrashed: "other",
@@ -60,7 +62,8 @@ const Ended = Schema.Struct({
   reason: Schema.NullOr(Schema.String),
 });
 
-/** The turns that ended then. A run that began a copy of an application took no time, as no agent ran it. */
+/** The turns that ended then. A run that began a copy of an application took no time, as no agent ran
+ * it, and none ran a helper the person said no to. */
 const turnsEnded = (between: typeof Between.Type) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -74,6 +77,9 @@ const turnsEnded = (between: typeof Between.Type) =>
         ) AS reason
         FROM agent_runs
         WHERE ended_at >= ${from} AND ended_at < ${to} AND ended_at <> started_at
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(events_json) WHERE value ->> 'kind' = 'helperDeclined'
+          )
         ORDER BY id
       `,
     });
@@ -87,7 +93,10 @@ const Sums = Schema.Struct({
   phone: Schema.BooleanFromBit,
 });
 
-/** The use from `from` until `to`, two moments as the tables write them. */
+/**
+ * The use from `from` until `to`, two moments as the tables write them. A saved search keeps only
+ * its last run, so one that ran again since is missing. Whether a phone is paired is as of now.
+ */
 export const useBetween = (from: string, to: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

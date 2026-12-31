@@ -22,14 +22,21 @@ export const Tool = Schema.Literals([
   "kiro",
 ]);
 
+/** The app's own version, such as 0.3.1 or 0.4.0-beta.2. */
+const Version = Schema.String.check(
+  Schema.isPattern(/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[a-z]{1,10}\.\d{1,5})?$/u),
+);
+
 /**
- * It has no mark of the computer or the person, so the server cannot tell which days are of one
- * computer. `first` says in place of that whether this is the computer's first day of use at all, in
- * its month and in its week, which begins on Monday.
+ * It has no mark of the computer or the person, so nothing in it ties one day to another. `first`
+ * says in place of that whether this is the computer's first day of use since the person turned the
+ * counts on, and the first in its month and in its week, which begins on Monday.
  */
 export const DayOfUse = Schema.Struct({
   /** By the clock of the computer, which sends it once the day is over. */
   day: Schema.String.check(Schema.makeFilter(isDay)),
+  /** The version that ran that day. A later one can send it. */
+  version: Version,
   first: Schema.Struct({ ever: Schema.Boolean, month: Schema.Boolean, week: Schema.Boolean }),
   system: Schema.Literals(["mac", "windows", "linux"]),
   /** The language of the app. */
@@ -43,7 +50,7 @@ export const DayOfUse = Schema.Struct({
     /** Those the person said they sent. */
     sent: Count,
   }),
-  /** The searches for jobs. */
+  /** The saved searches for jobs that ran, each once. */
   searches: Count,
   /** The turns of the agent, by how each ended. */
   turns: Schema.Struct({
@@ -54,6 +61,7 @@ export const DayOfUse = Schema.Struct({
       /** The usage limit of the AI account was reached. */
       limit: Count,
       signedOut: Count,
+      /** Any other failure, and a turn that was cut off, as when the app closed. */
       other: Count,
     }),
   }),

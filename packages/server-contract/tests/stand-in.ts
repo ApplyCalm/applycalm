@@ -49,6 +49,8 @@ export class StandInServer {
   tooOld: AppTooOld | undefined;
   /** The version of each app that called. */
   readonly versions = new Set<string>();
+  /** What came with the last call beside what it says. */
+  headers = new Headers();
   readonly #handle: (request: Request) => Promise<Response>;
 
   constructor() {
@@ -70,6 +72,7 @@ export class StandInServer {
 
   answer(request: Request): Promise<Response> {
     this.versions.add(request.headers.get(VERSION_HEADER) ?? "none");
+    this.headers = request.headers;
     return this.#handle(request);
   }
 

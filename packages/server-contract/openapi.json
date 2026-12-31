@@ -537,6 +537,10 @@
                 "type": "object",
                 "properties": {
                   "day": { "type": "string" },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}(?:-[a-z]{1,10}\\.\\d{1,5})?$"
+                  },
                   "first": {
                     "type": "object",
                     "properties": {
@@ -590,6 +594,7 @@
                 },
                 "required": [
                   "day",
+                  "version",
                   "first",
                   "system",
                   "language",

@@ -55,6 +55,7 @@ const SHOWN = {
 const PHONE = { params: { phone: "phone-1" } };
 const DAY = {
   day: "2026-12-31",
+  version: "0.4.0-beta.2",
   first: { ever: false, month: false, week: true },
   system: "mac",
   language: "ar",
@@ -231,6 +232,7 @@ void test("a day of use says nothing but whole numbers and words of fixed lists"
   assert.ok(!takes({ ...DAY, tools: ["my own tool"] }));
   assert.ok(!takes({ ...DAY, day: "2026-12-31T10:05:00Z" }));
   assert.ok(!takes({ ...DAY, day: "2026-02-31" }));
+  assert.ok(!takes({ ...DAY, version: "0.4.0-northwind" }));
   assert.ok(!takes({ ...DAY, searches: 0.5 }));
   assert.ok(!takes({ ...DAY, searches: -1 }));
   assert.ok(!takes({ ...DAY, searches: 10_001 }));

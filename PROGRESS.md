@@ -41,6 +41,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-31 The archived OpenCode commands reject incomplete replies. The handshake prints a malformed session reply and keeps the reason a process search failed.
 - 2026-12-31 The archived OpenCode handshake and model commands report request failures. The model report keeps the failed method and any cleanup error. An unavailable process list or an unreadable call log no longer looks empty (parts of audit R099-16, R099-19 and R099-20).
+- 2026-12-31 The counts of use hold when the person turns them off while a day goes out, travels to another time zone or has a clock that was wrong. A turn that a crash cut off counts as a failure, and each day keeps the version that ran on it. The switch is now called Send counts of use, and its window shows all of today in two columns.
 - 2026-12-31 A phone with Android whose app ended while the person turned its notifications off takes them off the screen the next time it reaches the computer. They used to stay until a tap.
 - 2026-12-31 A switch in Settings, Your data, lets ApplyCalm’s own server count how the app is used: a few numbers for each day, with no ID, name, company or link. It is off at first, and See what is sent shows all of it. No build shows it yet, as the server runs nowhere.
 - 2026-12-31 A tap on an Android notification opens its own application, also when an earlier one had started the app. The app’s own Android code takes the earlier tap out as Android builds the app again, so the phone no longer keeps which one was tapped last. A notification came through Google itself to a closed app on an emulator.
@@ -70,4 +71,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The command line tool checks for links before using its wait folder and leaves a replacement file alone when the wait ends.
 - 2026-12-31 The command line tool keeps the result of a wait even if it cannot remove its temporary file. It warns the person separately. The desktop test now checks that Ctrl+C ended the wait.
 - 2026-12-31 Next 665. If another command is waiting for the same job link, the command line tool now says so and exits with code 4 before sending the link again.
-- 2026-12-31 Updated js-yaml from 4.3.2 to 4.3.3 in the lockfile. The dependency audit reported GHSA-2xrw-5p2q-h55j before the update and passed afterwards.
