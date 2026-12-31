@@ -2,21 +2,12 @@
 // (ATS_PLAYBOOKS §2). Bun reads the YAML, so these tests run under `bun test`.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { matchesAddress, parsePlaybooks, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import { readPlaybook, readPlaybooks, writePlaybooks } from "../../scripts/playbooks.ts";
-
-function withFolder(body: (folder: string) => void) {
-  const folder = mkdtempSync(join(tmpdir(), "playbooks-"));
-  try {
-    body(folder);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
+import { tempFolder } from "../temp-folder.ts";
 
 void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields and guidance", () => {
   const shipped = readPlaybooks();
@@ -241,19 +232,19 @@ void test("a playbook with no front matter, or one that breaks the schema, fails
   assert.throws(() => readPlaybook(markdown(anywhere), "anywhere.md"), /anywhere\.md/);
 });
 
-void test("the build writes beside the main process the list the main process reads", () =>
-  withFolder((folder) => {
-    writeFileSync(join(folder, "stepwise.md"), markdown(FRONT));
-    writeFileSync(join(folder, "notes.txt"), "Not a playbook.");
-    const out = join(folder, "out");
-    writePlaybooks(out, folder);
-    const shipped = parsePlaybooks(readFileSync(join(out, "playbooks.json"), "utf8"));
-    assert.deepEqual(shipped, readPlaybooks(folder));
-    assert.deepEqual(
-      shipped.map((playbook) => playbook.id),
-      ["stepwise"],
-    );
-  }));
+void test("the build writes beside the main process the list the main process reads", () => {
+  const folder = tempFolder("playbooks");
+  writeFileSync(join(folder, "stepwise.md"), markdown(FRONT));
+  writeFileSync(join(folder, "notes.txt"), "Not a playbook.");
+  const out = join(folder, "out");
+  writePlaybooks(out, folder);
+  const shipped = parsePlaybooks(readFileSync(join(out, "playbooks.json"), "utf8"));
+  assert.deepEqual(shipped, readPlaybooks(folder));
+  assert.deepEqual(
+    shipped.map((playbook) => playbook.id),
+    ["stepwise"],
+  );
+});
 
 void test("a playbook checked out with Windows line endings reads as the same playbook", () => {
   const windows = markdown(FRONT, "## Overview\n\nThree steps.\n").replaceAll("\n", "\r\n");
