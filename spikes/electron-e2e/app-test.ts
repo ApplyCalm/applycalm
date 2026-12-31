@@ -57,17 +57,19 @@ const fronts: string[] = [];
 const samplerErrors: string[] = [];
 let sampler: NodeJS.Timeout | undefined;
 
+function sampleFocus() {
+  try {
+    fronts.push(frontBundleId());
+  } catch (error) {
+    samplerErrors.push(String(error));
+  }
+}
+
 before(async () => {
   const outDir = join(here, "runs", "launch");
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  sampler = setInterval(() => {
-    try {
-      fronts.push(frontBundleId());
-    } catch (error) {
-      samplerErrors.push(String(error));
-    }
-  }, 100);
+  sampler = setInterval(sampleFocus, 100);
   // Only what the app needs: no ELECTRON_RUN_AS_NODE from a runner that is Electron itself.
   // HOME stays real, as in T3 Code's test: macOS keeps the keychain there.
   child = spawn(appExecutable(), ["--remote-debugging-port=0"], {
@@ -90,6 +92,8 @@ before(async () => {
 
 after(async () => {
   clearInterval(sampler);
+  if (child?.pid === undefined) return;
+  sampleFocus();
   await finishRun({ fronts, samplerErrors, child, browser });
 }, LIMIT);
 
