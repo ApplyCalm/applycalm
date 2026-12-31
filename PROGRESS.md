@@ -39,7 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-31 The phone tries every address once more with its full time after ApplyCalm's server, and never drops the key its computer waits with, as the council's second round asked (#724). A test helper took a limit of the server's connection for the wait before the next call, which failed on GitHub alone.
+- 2026-12-31 The phone tries every address once more with its full time after ApplyCalm's server, and never drops the key its computer waits with, as the council's second round asked (#724). Settings says so when that server is full. A test helper took a limit of the server's connection for the wait before the next call, which failed on GitHub alone.
 - 2026-12-31 Settings says that an Off of Away from home was not saved also while Phone access is off, and drops the trouble of a phone that was removed. On Android the phone also gets through a network’s proxy to our server.
 - 2026-12-31 Three reviews of the phone’s way through our server found gaps, and they are closed. The phone tries every address again after the server, an Off counts also where its safe refuses to forget the key, and an app too old for the server still connects at home and says to update it. Settings no longer says that no phone can connect while the server way works.
 - 2026-12-31 A phone on another network can connect through ApplyCalm’s own optional server, without Tailscale. The switch Away from home in Settings, Phones turns it on, and a build without the server’s address has no such switch. The phone tries the computer’s own addresses first. It finds the computer at home again when the server fails or the switch is off, also after the computer was on another network.

@@ -245,6 +245,14 @@ void test("it tells when it waits, when another computer has its place and when 
     assert.deepEqual(stood.slice(4), ["away"], "It is said once, however often it is tried");
   }));
 
+void test("a server that is full takes nobody, though it opens a socket before it says so", () =>
+  waiting(async ({ place, stood, waitAfter }) => {
+    const { socket } = await place.computer();
+    // WebSocket's own code for "try again later".
+    await waitAfter(() => socket.close(1013));
+    assert.deepEqual(stood, ["waits", "away"]);
+  }));
+
 void test("it tells when the app is too old for the server", () =>
   waiting(async ({ place, line, stood }) => {
     const { socket } = await place.computer();

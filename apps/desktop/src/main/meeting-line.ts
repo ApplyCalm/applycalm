@@ -22,6 +22,8 @@ const OPENS_MS = 10_000;
 const [FIRST_MS, LONGEST_MS] = [2000, 5 * 60_000];
 /** Two computers that hold one copy of the data would else push each other out without an end. */
 const REPLACED_MS = 10 * 60_000;
+/** WebSocket's own code for "try again later". A full server opens a socket before it says so. */
+const FULL = 1013;
 /** A server that was silent for so long is gone, or this computer slept. */
 export const SILENT_MS = 2.5 * MEET_PING_MS;
 
@@ -32,7 +34,7 @@ export interface AtServer {
 }
 
 /** How a line stands. `calling` is a first try or one after a socket dropped, and `away` one that no
- * server answered. */
+ * server answered or took. */
 type LineState = "calling" | "waits" | "away" | "replaced" | "outdated";
 
 interface LineOptions {
@@ -193,7 +195,7 @@ export class MeetingLine {
     // The server takes this version of the app no more, and a newer one is a new start of it.
     if (code === MEET_CLOSED.tooOld) return this.#stands("outdated");
     if (code === MEET_CLOSED.replaced) this.#stands("replaced");
-    else this.#stands(opened ? "calling" : "away");
+    else this.#stands(opened && code !== FULL ? "calling" : "away");
     // The server is well then, and a phone that lost its network soon calls again.
     if (came || code === MEET_CLOSED.left) this.#tries = 0;
     const doubled = Math.min(FIRST_MS * 2 ** this.#tries, LONGEST_MS);
