@@ -5,13 +5,23 @@ import type { ApplyCalmBridge } from "../../shared/bridge.ts";
 import { ReportContext } from "../report/report-context.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
+import type { UseCountsBridge } from "../../shared/use-counts.ts";
+import type { SettingsState } from "../use-settings.ts";
+import { SaveFailed } from "./GeneralSettings.tsx";
 import { type RestoreActions, RestoreRow } from "./RestoreRow.tsx";
+import { UseCountsRow } from "./UseCountsRow.tsx";
 
 type Trouble = "export" | "copy";
 
 /** What the section's buttons do: the main process's, or the preview's made-up ones. */
 export type DataActions = RestoreActions &
+  UseCountsBridge &
   Pick<ApplyCalmBridge, "exportWorkspace" | "copyDiagnostics">;
+
+interface DataSettingsProps {
+  readonly actions: DataActions;
+  readonly state: SettingsState;
+}
 
 function DataFeedback({
   exported,
@@ -84,8 +94,9 @@ function useCopy({ copyDiagnostics }: DataActions, { setTrouble, setCopied }: Co
   };
 }
 
-/** Settings' Your data: a copy of the workspace, and the diagnostics for a problem report. */
-export function DataSettings({ actions }: { readonly actions: DataActions }) {
+/** Settings' Your data: a copy of the workspace, the diagnostics for a problem report, and the counts
+ * of use that ApplyCalm's own server may have. */
+export function DataSettings({ actions, state }: DataSettingsProps) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState<string | undefined>(undefined);
@@ -108,7 +119,12 @@ export function DataSettings({ actions }: { readonly actions: DataActions }) {
   return (
     <SettingsSection
       title={t("settings.data.title")}
-      after={<DataFeedback exported={exported} copied={copied} trouble={trouble} />}
+      after={
+        <>
+          <DataFeedback exported={exported} copied={copied} trouble={trouble} />
+          <SaveFailed state={state} />
+        </>
+      }
     >
       <SettingsRow
         heading="h3"
@@ -132,6 +148,7 @@ export function DataSettings({ actions }: { readonly actions: DataActions }) {
         }
       />
       <ReportRow />
+      <UseCountsRow state={state} countsToday={actions.countsToday} />
     </SettingsSection>
   );
 }

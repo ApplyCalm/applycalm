@@ -6,6 +6,7 @@ import { DateTime, Effect, Redacted, Schema } from "effect";
 import { HttpApi, OpenApi } from "effect/http-api";
 import { Api } from "../src/api.ts";
 import { ByKey, VERSION_HEADER } from "../src/caller.ts";
+import { DayOfUse } from "../src/counts.ts";
 import { AppTooOld, KeyRefused, Outdated, TokenGone, TooMany } from "../src/refusals.ts";
 import { fitsLockScreen, LockScreen, Notice, PhoneState } from "../src/sent.ts";
 import {
@@ -52,6 +53,17 @@ const SHOWN = {
   news: true,
 };
 const PHONE = { params: { phone: "phone-1" } };
+const DAY = {
+  day: "2026-12-31",
+  first: { ever: false, month: false, week: true },
+  system: "mac",
+  language: "ar",
+  tools: ["codex", "claude"],
+  phone: true,
+  applications: { started: 3, sent: 2 },
+  searches: 1,
+  turns: { done: 9, stopped: 1, failed: { limit: 1, signedOut: 0, other: 2 } },
+} as const;
 const ON_LOCK_SCREEN = { params: { phone: "phone-1", status: "status-1" } };
 
 void test("a notice is passed on as the computer wrote it, with the names in it", async () => {
@@ -203,6 +215,33 @@ void test("what the lock screen shows is counted in the bytes that Apple counts"
   assert.ok(!fits('"'.repeat(1900)));
 });
 
+void test("a day of use says nothing but whole numbers and words of fixed lists", async () => {
+  const reached = await run(
+    { key: "x".repeat(43) },
+    Effect.gen(function* () {
+      const client = yield* makeClient;
+      yield* client.counting.countDay({ payload: DAY });
+      return yield* Reached;
+    }),
+  );
+  assert.deepEqual(reached, [DAY]);
+  const takes = Schema.is(DayOfUse);
+  assert.ok(!takes({ ...DAY, system: "Northwind's Mac" }));
+  assert.ok(!takes({ ...DAY, language: "Arabic, spoken in Harbour Lane" }));
+  assert.ok(!takes({ ...DAY, tools: ["my own tool"] }));
+  assert.ok(!takes({ ...DAY, day: "2026-12-31T10:05:00Z" }));
+  assert.ok(!takes({ ...DAY, day: "2026-02-31" }));
+  assert.ok(!takes({ ...DAY, searches: 0.5 }));
+  assert.ok(!takes({ ...DAY, searches: -1 }));
+  assert.ok(!takes({ ...DAY, searches: 10_001 }));
+  assert.ok(!takes({ ...DAY, tools: ["codex", "codex"] }));
+});
+
+void test("a field that is not of a day of use never leaves the computer", async () => {
+  const more = { ...DAY, company: "Northwind Books" };
+  assert.deepEqual(Schema.encodeSync(DayOfUse)(more), DAY);
+});
+
 /** Every call of the contract, by its path, its name and whether it takes a key. */
 function calls(): { path: string; name: string; keyed: boolean }[] {
   const found: ReturnType<typeof calls> = [];
@@ -217,15 +256,15 @@ function calls(): { path: string; name: string; keyed: boolean }[] {
 }
 
 void test("every call stands under the first version", () => {
-  assert.equal(calls().length, 6);
+  assert.equal(calls().length, 7);
   for (const { path } of calls()) assert.match(path, /^\/v1\//);
 });
 
-void test("every call takes a key but the one that gives a phone its first", () => {
+void test("every call takes a key but the first of a phone and a day of use, which has no sender", () => {
   const open = calls().filter(({ keyed }) => !keyed);
   assert.deepEqual(
     open.map(({ name }) => name),
-    ["register"],
+    ["register", "countDay"],
   );
 });
 

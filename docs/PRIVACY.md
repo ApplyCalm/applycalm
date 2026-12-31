@@ -178,6 +178,27 @@ It holds nothing you or the agent wrote, no text or address of a page or a job, 
 
 Whoever runs the collector can read the traces and sees your computer's internet address. With an `http://` address on another computer, others on the network in between can read them too. ApplyCalm holds the last few seconds of steps in memory and writes none to a file. When the collector is slow or gone, or when you quit, it drops them. To stop, clear the address and press **Save**. What the collector already has is deleted there.
 
+## Counts of use
+
+No build of ApplyCalm offers this yet. It needs a server of ours that does not run so far. This part says what will hold once one does.
+
+ApplyCalm sends us no numbers until you turn on **Count how ApplyCalm is used** under **Settings**, then **Your data**. From then on it sends what a day came to once that day is over, to ApplyCalm's own server and nowhere else. **See what is sent** shows all of it for today, also while the count is off.
+
+A day holds:
+
+- the date, and whether it was your first day of use since you turned the count on, and the first one in its month and in its week
+- how many applications you started and marked as sent, and how many job searches ran
+- how many turns of the agent finished, were stopped by you or failed, and whether a usage limit, an AI that was signed out or something else made them fail
+- which AI tools worked, such as Codex or Claude
+- whether a phone is paired
+- ApplyCalm's version and language, and whether the computer runs macOS, Windows or Linux
+
+It has no ID of you or your computer, so the server can't tell which days come from the same one. No name, company, role, CV, answer, email address or link is in it.
+
+- **What our server keeps.** It adds each number to its sums for that day and keeps no message. Like any server, it sees the internet address your computer calls from. It writes that down nowhere, and only counts in memory, for an hour, how many days arrived from it.
+- **What your computer keeps.** The moment you turned the count on, the days that were not sent yet and the last one that was, in the file `use-counts.json` in ApplyCalm's folder. No copy you export has it. A day that doesn't get through waits for a week at most.
+- **Turning it off.** ApplyCalm deletes that file at once, and what it had not sent never goes out. What the server already added to its sums stays there, as nothing in them says which part came from you.
+
 ## When you connect a phone
 
 Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is running, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there.

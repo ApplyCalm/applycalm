@@ -19,12 +19,14 @@ import {
   type ToolSetupBridge,
 } from "../shared/tool-calls.ts";
 import { parseCollectorAnswer, TEST_COLLECTOR, type TracesBridge } from "../shared/traces.ts";
+import { parseCountsToday, USE_TODAY, type UseCountsBridge } from "../shared/use-counts.ts";
 
 export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   KnownProvidersBridge &
   ToolSetupBridge &
   SetupBridge &
-  TracesBridge = {
+  TracesBridge &
+  UseCountsBridge = {
   getProviders: async (only) =>
     parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders, only)),
   getKnownProviders: async () => parseKnownProviders(await ipcRenderer.invoke(KNOWN_CHANNELS.get)),
@@ -37,6 +39,7 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
     parseToolSaved(await ipcRenderer.invoke(TOOL_CHANNELS.change, change)),
   testCollector: async (address) =>
     parseCollectorAnswer(await ipcRenderer.invoke(TEST_COLLECTOR, address)),
+  countsToday: async () => parseCountsToday(await ipcRenderer.invoke(USE_TODAY)),
   checkTool: async (id) => parseToolCheck(await ipcRenderer.invoke(TOOL_CHANNELS.check, id)),
   newerTool: async (shown) =>
     parseNewerAnswer(await ipcRenderer.invoke(TOOL_CHANNELS.newer, shown)),

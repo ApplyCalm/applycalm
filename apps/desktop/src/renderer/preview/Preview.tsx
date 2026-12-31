@@ -215,6 +215,7 @@ const MADE_UP_DATA: DataActions = {
   chooseBackup: () => Promise.resolve({ kind: "cancelled" }),
   restoreBackup: () => Promise.resolve(),
   copyDiagnostics: () => Promise.resolve(""),
+  countsToday: () => Promise.resolve(null),
 };
 
 /** Phones' buttons in the preview, which change nothing. */
@@ -297,7 +298,7 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
           outside={
             <OutsideAgents view={outsideView(outsideState, first)} actions={MADE_UP_OUTSIDE} />
           }
-          data={<DataSettings actions={MADE_UP_DATA} />}
+          data={<DataSettings actions={MADE_UP_DATA} state={unsaved(state)} />}
           advanced={
             // Each address draws its own first state, as a visit to it alone does.
             <AdvancedSettings

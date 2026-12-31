@@ -18,6 +18,7 @@ import type { StashCalls } from "../shared/message-stash.ts";
 import type { ScoutBridge } from "../shared/scout.ts";
 import type { SideChatCalls } from "../shared/side-chat.ts";
 import type { TracesBridge } from "../shared/traces.ts";
+import type { UseCountsBridge } from "../shared/use-counts.ts";
 import type { TwoModelCalls } from "../shared/two-models.ts";
 import type { UsageBridge } from "../shared/usage.ts";
 import type { LineBridge } from "../shared/waiting-line.ts";
@@ -38,6 +39,7 @@ declare global {
       ToolSetupBridge &
       SetupBridge &
       TracesBridge &
+      UseCountsBridge &
       FloatingBridge &
       RecordingBridge &
       OutsideAgentsBridge &

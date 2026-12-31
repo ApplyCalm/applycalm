@@ -68,6 +68,17 @@ const Sending = HttpApiBuilder.group(
   }),
 );
 
+const Counting = HttpApiBuilder.group(
+  Api,
+  "counting",
+  Effect.fn(function* (handlers) {
+    const reached = yield* Reached;
+    return handlers.handle("countDay", ({ payload }) =>
+      Effect.sync(() => void reached.push(payload)),
+    );
+  }),
+);
+
 export interface Asks {
   readonly key?: string;
   readonly tooOld?: boolean;
@@ -75,7 +86,7 @@ export interface Asks {
 
 /** A client whose calls carry `key`, and what reached the server's handlers. */
 export const asked = ({ key = COMPUTER_KEY, tooOld = false }: Asks = {}) => {
-  const server = Layer.mergeAll(Registering, Phone, Sending).pipe(
+  const server = Layer.mergeAll(Registering, Phone, Sending, Counting).pipe(
     Layer.provideMerge(Layer.mergeAll(Key, Version(tooOld))),
     Layer.provideMerge(Layer.succeed(Reached, [])),
   );
@@ -90,4 +101,4 @@ export const asked = ({ key = COMPUTER_KEY, tooOld = false }: Asks = {}) => {
   return Layer.mergeAll(server, client, HttpServer.layerServices);
 };
 
-export const makeClient = HttpApiTest.groups(Api, ["registering", "phone", "sending"]);
+export const makeClient = HttpApiTest.groups(Api, ["registering", "phone", "sending", "counting"]);

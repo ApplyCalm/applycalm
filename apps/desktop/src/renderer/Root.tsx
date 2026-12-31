@@ -152,7 +152,7 @@ function LiveSettings({ route, stateOf, setAside, back }: LiveSettingsProps) {
         }
         phones={<LivePhones visible={section === "phones"} />}
         outside={<LiveOutsideAgents />}
-        data={<DataSettings actions={window.applycalm} />}
+        data={<DataSettings actions={window.applycalm} state={stateOf("data")} />}
         advanced={
           <AdvancedSettings
             stateOf={stateOf}

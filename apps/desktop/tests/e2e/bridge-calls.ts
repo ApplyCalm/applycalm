@@ -292,6 +292,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   stopPointing: true,
   takeControl: true,
   testCollector: true,
+  countsToday: true,
   takeJobLink: true,
   tryJobAgain: true,
   openProviderSignIn: true,
