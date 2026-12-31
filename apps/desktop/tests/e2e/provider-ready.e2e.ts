@@ -15,6 +15,7 @@ import {
   hold,
   open,
   release,
+  releaseSoFar,
   timesAsked,
   until,
   upgrade,
@@ -178,11 +179,13 @@ void test(
       await shown(row(page, say, "kiro", "signedOut"));
       await shown(header(page, say, "signedOut"));
       // The person signs out elsewhere while another section of Settings shows.
+      const before = pi();
       await go(page, "settings/general");
       await shown(page.locator("[data-section=general]"));
       writeFileSync(join(made.real, "claude-signed-out"), "");
       await go(page, "settings/kiro");
       await shown(row(page, say, "claude", "signedOut"));
+      await until("Pi asked as Providers opens again", () => pi() > before);
     } finally {
       await app.close();
     }
@@ -216,3 +219,30 @@ void test(
     }
   },
 );
+
+void test("a second return while Check again runs waits for the newest answer", LIMIT, async () => {
+  const made = computer("ready-twice");
+  const app = await open(made, LOOK);
+  const { page } = app;
+  // Its list takes one call, so what was asked so far is one whole answer.
+  const agy = () => timesAsked(made, "antigravity", "models");
+  try {
+    await go(page, "settings/codex");
+    await shown(row(page, say, "antigravity", "ready"));
+    await shown(page.getByText(say("settings.providers.checkedNow")));
+    hold(made, "antigravity", "models");
+    const before = agy();
+    await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    await until("Antigravity asked anew", () => agy() > before);
+    await comeBack(page);
+    // Check again has its answer, and the one of the return is on its way.
+    releaseSoFar(made, "antigravity", "models");
+    await until("Antigravity asked on the return", () => agy() > before + 1);
+    writeFileSync(join(made.real, "antigravity-signed-out"), "");
+    await comeBack(page);
+    release(made, "antigravity", "models");
+    await shown(row(page, say, "antigravity", "signedOut"));
+  } finally {
+    await app.close();
+  }
+});

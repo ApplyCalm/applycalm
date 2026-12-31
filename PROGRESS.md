@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-31 Coming back to Settings' Providers from another section asks Pi again too, and a second return to the window while Check again runs no longer brings its older answer back. CodeRabbit found both on the pull request.
 - 2026-12-31 Settings' Providers says “Ready” for every AI the person is signed in to, and no longer for Codex alone, as the owner asked. Claude Code, Antigravity, Grok Build and Kiro say “Signed out” when nobody is. Pi and OpenCode say “Not set up” while they have no key for a model ApplyCalm can run. The list, the head of the page and its Status row follow one rule. “Installed” stays where ApplyCalm could not find out, and the page says so.
 - 2026-12-31 A card for a file that OpenCode wants to change reads that file through one open handle. Another file that takes its place in between, or a pipe, can't be read by mistake or keep the app waiting. CodeQL found it on the pull request.
 - 2026-12-31 The release check stops for a tag when the secrets for macOS are missing, and a trial without a tag has a folder of its own, so no unsigned Mac app gets into a release. A signed Mac build takes 5 minutes in place of 22. Apple notarized the result, both apps opened, and one with a changed language file fails macOS's check (Next 1388 and 1389).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Turning the counts of use off and on again deletes the days that waited at once, also while one is on its way and the app ends. A clock that goes back never counts what the person did before they turned them on. A helper that got no yes is no longer among the AI tools used.
 - 2026-12-31 The counts of use hold when the person turns them off while a day goes out, travels to another time zone or has a clock that was wrong. A turn that a crash cut off counts as a failure, and each day keeps the version that ran on it. The switch is now called Send counts of use, and its window shows all of today in two columns.
 - 2026-12-31 A phone with Android whose app ended while the person turned its notifications off takes them off the screen the next time it reaches the computer. They used to stay until a tap.
-- 2026-12-31 A switch in Settings, Your data, lets ApplyCalm’s own server count how the app is used: a few numbers for each day, with no ID, name, company or link. It is off at first, and See what is sent shows all of it. No build shows it yet, as the server runs nowhere.

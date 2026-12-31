@@ -37,7 +37,8 @@ for (const [language, appearance] of [
       const { page } = app;
       await openScreen(page, "settings/opencode");
       const detail = page.locator("[data-part=provider-detail]");
-      await shown(detail.getByText(say("settings.providers.status.ready")).first());
+      // The whole text, as the page also says that an agent "isn't ready yet".
+      await shown(detail.getByText(say("settings.providers.status.ready"), { exact: true }));
       for (const size of [
         { width: 1280, height: 800 },
         { width: 960, height: 640 },
