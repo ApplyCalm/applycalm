@@ -5,7 +5,7 @@ import { findNameFaults } from "./file-names.ts";
 import { findGuardCoverageFaults, GUARD, guardLcov } from "./guard-coverage.ts";
 import { findJourneyFaults } from "./journeys.ts";
 import { findLayerFaults, isLayerSource, readPackageExports } from "./layers.ts";
-import { printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
+import { namedPaths, printFindings, readList, repositoryFiles, type Finding } from "./lib.ts";
 import { findLayoutFaults, isAppCode } from "./logical-layout.ts";
 import { findMessageFaults, isMessageFile, isSourceFile } from "./messages.ts";
 import { changedFromMain, findMigrationFaults, MIGRATIONS } from "./migrations.ts";
@@ -56,7 +56,8 @@ const findings: Finding[] = [
     .filter((file) => file.endsWith("package.json"))
     .flatMap((file) => findPinFaults(file, read(file), approved)),
   ...findLanguageFaults(files, skipList),
-  ...findNameFaults(files),
+  // GitHub's checkout leaves the design pictures out, and Windows still has to hold their names.
+  ...findNameFaults(namedPaths()),
   ...files
     .filter((file) => file.startsWith(".githooks/"))
     .flatMap((file) => findHookFaults(file, read(file), scripts)),
