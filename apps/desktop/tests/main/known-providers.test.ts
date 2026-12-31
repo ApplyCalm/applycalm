@@ -18,7 +18,8 @@ import { codexEntry, signOutTold, toolTold } from "../../src/main/known-entries.
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { stampIn } from "../../src/main/known-stamps.ts";
 import type { CodexOverview } from "../../src/shared/settings-info.ts";
-import { WORK, SIDE, computer, tool, codex, grok, names } from "./known-computer.ts";
+import { codex } from "../provider-fixtures.ts";
+import { WORK, SIDE, computer, tool, grok, names } from "./known-computer.ts";
 import { toolsOf } from "./tools-of.ts";
 
 void test("the next start knows what the last checks said, each as its own check ended", () => {

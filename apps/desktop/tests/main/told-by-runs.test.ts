@@ -17,7 +17,8 @@ import type { JobRunOptions } from "../../src/main/job-run.ts";
 import { codexEntry, toolTold } from "../../src/main/known-entries.ts";
 import type { KnownStore, Told } from "../../src/main/known-providers.ts";
 import { tellsOfRuns } from "../../src/main/told-by-runs.ts";
-import { codex, computer, grok, names, SIDE, tool, WORK } from "./known-computer.ts";
+import { codex } from "../provider-fixtures.ts";
+import { computer, grok, names, SIDE, tool, WORK } from "./known-computer.ts";
 
 const SEARCH = {
   cwd: "/made-up",
