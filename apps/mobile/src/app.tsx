@@ -22,7 +22,7 @@ import {
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { barOptions } from "./bar-options.ts";
 import { isRightToLeft, type Language } from "./languages.ts";
-import type { Tap } from "./lock-screen/address.ts";
+import type { Tap } from "@applycalm/core/phone-link/app-address";
 import { useLockScreen } from "./lock-screen/use-lock-screen.ts";
 import { fitsDirection, turnFor } from "./native/direction.ts";
 import { usePhoneLanguage } from "./native/this-phone.ts";

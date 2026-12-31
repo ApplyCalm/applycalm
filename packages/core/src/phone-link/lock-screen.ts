@@ -1,12 +1,8 @@
-// What the lock screen says of the applications. The part of the app that draws it there has none of
-// the app's own code, so it gets finished words.
-import type { TFunction } from "i18next";
-import { isolated } from "../isolated.ts";
-import { isRightToLeft, type Language } from "../languages.ts";
-import type { LinkView } from "../link/phone-link.ts";
-import { atWorkIn } from "../screens/line-rows.ts";
-import type { Need } from "../screens/need-lines.ts";
-import { addressOf } from "./address.ts";
+// What a phone's lock screen says of the applications. The phone says it while its app has the
+// connection and the computer while it is closed, so both make it here. The part of the phone app
+// that draws it has none of the app's own code, so it gets finished words.
+import { addressOf } from "./app-address.ts";
+import type { NeedsYou } from "./messages.ts";
 
 /** As many as an iPhone's lock screen has the height for, under the heading. */
 const MOST_ROWS = 3;
@@ -45,12 +41,37 @@ export interface Content {
   readonly fromRight: boolean;
 }
 
-export interface Speech {
-  readonly language: Language;
-  readonly t: TFunction;
-  /** What `need` asks of the person, as its row in Needs you says it. */
-  readonly says: (need: Need) => string;
+/** The applications it speaks of, as the computer tells a phone of them. */
+export interface AtWork {
+  readonly waiting: NeedsYou["waiting"];
+  readonly line?: NeedsYou["line"];
+  readonly atWork?: NeedsYou["atWork"];
 }
+export type Need = NeedsYou["waiting"][number];
+type Line = NonNullable<NeedsYou["line"]>;
+
+/** The words of one language, which each app has in its own message file. */
+export interface LockScreenWords {
+  readonly fromRight: boolean;
+  /** What `need` asks of the person. */
+  readonly says: (need: Need) => string;
+  readonly newApplication: string;
+  /** What the agent does with one that is named beside those that wait. */
+  readonly working: string;
+  /** The heading of the only one, by its name, which comes in marks that keep its direction. */
+  readonly needsName: (name: string) => string;
+  readonly worksName: (name: string) => string;
+  readonly needs: (count: number) => string;
+  readonly works: (count: number) => string;
+  readonly more: (count: number) => string;
+  readonly old: string;
+}
+
+/** Every application of the line that the agent works on now. */
+export const atWorkIn = ({ running, alsoRunning = [] }: Line) =>
+  running === null ? [] : [running, ...alsoRunning];
+
+const isolated = (text: string): string => `\u2068${text}\u2069`;
 
 const cut = (text: string, most: number): string => {
   const letters = Array.from(text);
@@ -58,7 +79,7 @@ const cut = (text: string, most: number): string => {
 };
 
 /** The applications the agent works on now, each once, without those that wait for the person. */
-function working({ waiting = [], line, atWork = [] }: Extract<LinkView, { state: "paired" }>) {
+function working({ waiting, line, atWork = [] }: AtWork) {
   const named = [
     ...(line === undefined ? [] : atWorkIn(line)),
     ...atWork.filter((one) => one.working === true),
@@ -69,8 +90,8 @@ function working({ waiting = [], line, atWork = [] }: Extract<LinkView, { state:
 
 type Named = Pick<Need, "application" | "company" | "role">;
 
-const nameOf = ({ company, role }: Named, { t }: Speech) =>
-  cut(company ?? role ?? t("needs.newApplication"), MOST_NAME);
+const nameOf = ({ company, role }: Named, { newApplication }: LockScreenWords) =>
+  cut(company ?? role ?? newApplication, MOST_NAME);
 
 type Words = Pick<Row, "name" | "says">;
 
@@ -85,40 +106,38 @@ function onlyWords({ company, role }: Named, says?: string): Words | undefined {
     : { name: cut(role, MOST_NAME), says };
 }
 
-function rowsOf(waiting: readonly Need[], works: readonly Named[], speech: Speech): readonly Row[] {
+function rowsOf(
+  waiting: readonly Need[],
+  works: readonly Named[],
+  words: LockScreenWords,
+): readonly Row[] {
   const [first] = works;
   if (waiting.length === 0 && works.length === 1 && first !== undefined)
     return rowOf(first, false, onlyWords(first));
-  const now = speech.t("applications.working");
+  const now = words.working;
   const job = ({ role }: Named) => cut(waiting.length > 0 ? now : (role ?? now), MOST_LETTERS);
   return [
     ...waiting.flatMap((need) => {
-      const says = cut(speech.says(need), MOST_LETTERS);
-      const name = nameOf(need, speech);
+      const says = cut(words.says(need), MOST_LETTERS);
+      const name = nameOf(need, words);
       return rowOf(need, true, waiting.length === 1 ? onlyWords(need, says) : { name, says });
     }),
-    ...works.flatMap((one) => rowOf(one, false, { name: nameOf(one, speech), says: job(one) })),
+    ...works.flatMap((one) => rowOf(one, false, { name: nameOf(one, words), says: job(one) })),
   ];
 }
 
-function headingOf(needs: boolean, counted: readonly Named[], speech: Speech): string {
-  const { t } = speech;
+function headingOf(needs: boolean, counted: readonly Named[], words: LockScreenWords): string {
   const count = counted.length;
   const [only] = counted;
-  if (only !== undefined && count === 1) {
-    const name = isolated(nameOf(only, speech));
-    return needs ? t("lockScreen.needsName", { name }) : t("lockScreen.worksName", { name });
-  }
-  const n = String(count);
-  return needs ? t("lockScreen.needs", { count, n }) : t("lockScreen.works", { count, n });
+  if (only === undefined || count > 1) return needs ? words.needs(count) : words.works(count);
+  const name = isolated(nameOf(only, words));
+  return needs ? words.needsName(name) : words.worksName(name);
 }
 
-/** What to show of `view`, or undefined where nothing works and nothing waits. */
-export function contentOf(view: LinkView, speech: Speech): Content | undefined {
-  if (view.state !== "paired") return undefined;
-  const { language, t } = speech;
-  const waiting = view.waiting ?? [];
-  const works = working(view);
+/** What to show of `applications`, or undefined where nothing works and nothing waits. */
+export function contentOf(applications: AtWork, words: LockScreenWords): Content | undefined {
+  const { waiting } = applications;
+  const works = working(applications);
   const needs = waiting.length > 0;
   const counted: readonly Named[] = needs ? waiting : works;
   const [first] = counted;
@@ -126,17 +145,17 @@ export function contentOf(view: LinkView, speech: Speech): Content | undefined {
   const count = counted.length;
   const beyond = (most: number) => {
     const left = count - most;
-    return left > 0 ? { more: t("lockScreen.more", { count: left, n: String(left) }) } : {};
+    return left > 0 ? { more: words.more(left) } : {};
   };
   return {
-    heading: headingOf(needs, counted, speech),
+    heading: headingOf(needs, counted, words),
     count: String(count),
     needs,
     opens: count === 1 ? addressOf(first.application) : addressOf(),
-    rows: rowsOf(waiting, works, speech).slice(0, MOST_ROWS),
+    rows: rowsOf(waiting, works, words).slice(0, MOST_ROWS),
     ...beyond(MOST_ROWS),
     opened: { rows: MOST_OPENED, ...beyond(MOST_OPENED) },
-    old: t("lockScreen.old"),
-    fromRight: isRightToLeft(language),
+    old: words.old,
+    fromRight: words.fromRight,
   };
 }

@@ -1,6 +1,6 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, tapAt } from "../../src/lock-screen/address.ts";
+import { addressOf, tapAt } from "../../src/phone-link/app-address.ts";
 
 void test("a tap on the lock screen names one application or the list, and nothing else", () => {
   deepEqual(tapAt("applycalm://application/7"), { application: "7" });

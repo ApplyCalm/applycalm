@@ -2,7 +2,7 @@
 // part of it is left out of the app.
 import type { NotificationResponse } from "expo-notifications";
 import { Platform } from "react-native";
-import type { Tap } from "../lock-screen/address.ts";
+import type { Tap } from "@applycalm/core/phone-link/app-address";
 import type { System } from "../notices/notices.ts";
 import { tapOn } from "../notices/tap.ts";
 

@@ -1,3 +1,4 @@
+import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,14 +12,7 @@ import { Rows } from "../parts/Rows.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { ApplicationRow, useAfterInitial } from "./ApplicationRow.tsx";
-import {
-  atWorkIn,
-  type Line,
-  limitsIn,
-  lineRows,
-  stillOpen,
-  waitsUntilContinue,
-} from "./line-rows.ts";
+import { type Line, limitsIn, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
 import { LimitNote } from "./LimitNote.tsx";
 import { reasonOf, WAITS } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";

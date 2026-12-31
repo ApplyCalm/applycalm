@@ -3,7 +3,8 @@
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import type { Listed } from "../../jobs/application-list.ts";
 import { plain } from "../../language-choices.ts";
-import { atWorkIn, type LineRow, lineRows } from "../line-rows.ts";
+import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
+import { type LineRow, lineRows } from "../line-rows.ts";
 import { askedOn, type NeedLine, needLines } from "../need-lines.ts";
 
 export type Status = Listed["status"];

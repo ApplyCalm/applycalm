@@ -1,4 +1,4 @@
-// The address a tap on the lock screen opens the app with. Any other app or page can use it too, so
+// The address a tap on the lock screen opens the phone app with. Any other app or page can use it too, so
 // it says which screen to show and can do nothing there.
 
 /** What the app's own addresses begin with. app.config.ts tells the iPhone. */
