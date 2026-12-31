@@ -24,6 +24,13 @@ const BADGES = [
   "me.everything.badger.permission.BADGE_COUNT_WRITE",
 ];
 
+/** What Google's part needs to show a notification and to be woken for one. */
+const FOR_GOOGLE = [
+  "android.permission.POST_NOTIFICATIONS",
+  "android.permission.WAKE_LOCK",
+  "com.google.android.c2dm.permission.RECEIVE",
+];
+
 /** The permissions left out of the app. One that is not `served` by ApplyCalm's own server shows no
  * notifications. */
 export const leftOut = (served: boolean): string[] => [
@@ -34,5 +41,5 @@ export const leftOut = (served: boolean): string[] => [
   "android.permission.VIBRATE",
   "android.permission.WRITE_EXTERNAL_STORAGE",
   ...BADGES,
-  ...(served ? [] : ["android.permission.POST_NOTIFICATIONS"]),
+  ...(served ? [] : FOR_GOOGLE),
 ];

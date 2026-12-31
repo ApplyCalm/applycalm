@@ -20,7 +20,7 @@ export interface Asking {
 }
 
 /** The address that Apple or Google gave this app on this phone, or why there is none. */
-type Address = { readonly at: string } | "serverAway" | "noGoogle";
+type Address = { readonly at: string } | "systemAway" | "noGoogle";
 
 /** What the phone's system does with notifications. */
 export interface System {
@@ -47,6 +47,8 @@ export type NoticesShown =
   | "refused"
   /** The phone has no Google services, which bring them on Android. */
   | "noGoogle"
+  /** Apple or Google gave the app no address just now, as without internet. */
+  | "systemAway"
   /** They turn on once the computer is connected. */
   | "computerAway"
   /** The computer has the way, and its last notification did not get through. */
@@ -80,7 +82,7 @@ export class Notices {
   /** The computer the person wants them from, or null for none, once the app read their choices. */
   #wanted: string | null | undefined;
   #speech: { readonly language: Language; readonly name: string } | undefined;
-  /** Whether the person turned them on since the phone was asked last. */
+  /** Whether the person turned them on, or tried again, since the phone was asked last. */
   #turned = false;
   /** Whether the computer was connected when the link said something last, and which it was. */
   #linked: { readonly open: boolean; readonly state: string } = { open: false, state: "" };
@@ -126,7 +128,8 @@ export class Notices {
 
   /** The person asks to try again. */
   readonly again = (): void => {
-    this.#shows(this.#computer() === undefined ? "deleting" : "working");
+    this.#turned = this.#computer() !== undefined;
+    this.#shows(this.#turned ? "working" : "deleting");
     this.#changed();
   };
 
@@ -238,7 +241,7 @@ export class Notices {
   #address(): Promise<Address> {
     const { clock, system } = this.#parts;
     return new Promise((resolve, reject) => {
-      const stops = clock.after(TOKEN_MS, () => resolve("serverAway"));
+      const stops = clock.after(TOKEN_MS, () => resolve("systemAway"));
       void system.address().then(resolve, reject).finally(stops);
     });
   }

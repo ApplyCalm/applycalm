@@ -7,6 +7,7 @@ import {
   withMainApplication,
 } from "expo/config-plugins";
 import { addressOf } from "@applycalm/server-contract/client";
+import { ID } from "./src/app-id.ts";
 import { LANGUAGES } from "./src/languages.ts";
 import { SCHEME } from "@applycalm/core/phone-link/app-address";
 import { leftOut } from "./src/left-out.ts";
@@ -17,7 +18,6 @@ import { RELEASED, SERVER } from "./src/notices/build.ts";
 import { COLOURS } from "./src/theme/tokens.ts";
 import { VERSION } from "./src/version.ts";
 
-const ID = "com.applycalm.mobile";
 /** Whether this build has the address of ApplyCalm's own server, without which Apple and
  * Google are asked nothing. */
 const SERVED = addressOf(SERVER) !== undefined;
@@ -64,7 +64,7 @@ function withScannerAlone(config: ExpoConfig): ExpoConfig {
 /** Google hears of the app only once the person turns notifications on. */
 function withQuietGoogle(config: ExpoConfig, { served, google }: Build): ExpoConfig {
   return withAndroidManifest(config, (mod) => {
-    if (served && google === undefined)
+    if (served && !google)
       throw new Error(
         "With the server's address, a build for Android needs Google's google-services.json too. Give its path as APPLYCALM_GOOGLE_SERVICES (docs/DEVELOPERS.md).",
       );
@@ -92,7 +92,7 @@ const android = ({ served, google }: Build): NonNullable<ExpoConfig["android"]> 
   // The keys open on this phone alone, so a copy of them elsewhere is worth nothing.
   allowBackup: false,
   blockedPermissions: leftOut(served),
-  ...(served && google !== undefined ? { googleServicesFile: google } : {}),
+  ...(served && google ? { googleServicesFile: google } : {}),
 });
 
 const config: ExpoConfig = {
