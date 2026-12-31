@@ -34,6 +34,29 @@ const tsc = (name: string, project?: string): Task => {
   };
 };
 
+/**
+ * A suite whose files Node runs one after another in a process, as `parts` processes that share them.
+ * Many of its tests only wait, so several processes take little more of the computer than one.
+ */
+const inParts = (name: string, script: string, parts: number): Task[] =>
+  Array.from({ length: parts }, (_, index) => ({
+    name: `${name} ${index + 1}`,
+    command: "bun",
+    args: [script, `--test-shard=${index + 1}/${parts}`],
+  }));
+
+/** The unit suites on Electron's Node, which `checks/coverage.ts` runs too. */
+export const ELECTRON_SUITES: readonly Task[] = [
+  ...inParts("desktop-unit", "apps/desktop/scripts/unit.ts", 5),
+  ...inParts("core", "packages/core/scripts/test.ts", 2),
+  {
+    name: "harness-bridge",
+    command: "bun",
+    args: ["packages/harness-bridge/scripts/test.ts"],
+    coresFlag: "--test-concurrency",
+  },
+];
+
 const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
   [
     "typecheck",
@@ -53,17 +76,7 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
   ["typecheck:spikes", [tsc("spikes", "spikes")]],
   [
     "test",
-    [
-      { name: "bun-unit", command: "bun", args: ["checks/run-bun-unit.ts"] },
-      { name: "desktop-unit", command: "bun", args: ["apps/desktop/scripts/unit.ts"] },
-      { name: "core", command: "bun", args: ["packages/core/scripts/test.ts"] },
-      {
-        name: "harness-bridge",
-        command: "bun",
-        args: ["packages/harness-bridge/scripts/test.ts"],
-        coresFlag: "--test-concurrency",
-      },
-    ],
+    [{ name: "bun-unit", command: "bun", args: ["checks/run-bun-unit.ts"] }, ...ELECTRON_SUITES],
   ],
   [
     "check",

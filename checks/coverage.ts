@@ -9,14 +9,9 @@ import { blankComments } from "./lexer.ts";
 import { git, printFindings, repositoryFiles, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 import { findBunUnitFiles, planShards, shardArgs } from "./run-bun-unit.ts";
-import { runInOwnTemp, type Task } from "./run-parallel.ts";
+import { ELECTRON_SUITES, runInOwnTemp, type Task } from "./run-parallel.ts";
 
 const FLOORS = "checks/coverage-floors.json";
-const ELECTRON_SUITES = [
-  "packages/core/scripts/test.ts",
-  "packages/harness-bridge/scripts/test.ts",
-  "apps/desktop/scripts/unit.ts",
-] as const;
 
 /** Each file's lines, by number, with whether a test ran it. */
 type Lines = Map<string, Map<number, boolean>>;
@@ -151,9 +146,9 @@ export async function reportsOf(root: string): Promise<string[]> {
       ];
       return { name: `bun ${index}`, command: "bun", args };
     });
-    const electron = ELECTRON_SUITES.map((script, index): Task => {
+    const electron = ELECTRON_SUITES.map((suite, index): Task => {
       const args = [
-        script,
+        ...suite.args,
         `--import=${pathToFileURL(join(root, "checks/no-child-coverage.ts")).href}`,
         "--experimental-test-coverage",
         "--test-coverage-include=*/*/src/**",
@@ -162,7 +157,7 @@ export async function reportsOf(root: string): Promise<string[]> {
         "--test-reporter=lcov",
         `--test-reporter-destination=${join(folder, `electron-${index}.info`)}`,
       ];
-      return { name: script, command: "bun", args };
+      return { ...suite, args };
     });
     const failed = (await runInOwnTemp([...bun, ...electron])).filter(({ code }) => code !== 0);
     if (failed.length > 0) {
