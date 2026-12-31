@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { devToolsEndpoint, finishRun } from "../launch.ts";
 
-function announce(t: TestContext, mode: "complete" | "incomplete") {
-  const child = spawn(process.execPath, [join(import.meta.dirname, "announce.ts"), mode], {
+function announce(t: TestContext) {
+  const child = spawn(process.execPath, [join(import.meta.dirname, "announce.ts")], {
     stdio: ["pipe", "ignore", "pipe"],
   });
   t.after(async () => {
@@ -19,23 +19,26 @@ function announce(t: TestContext, mode: "complete" | "incomplete") {
 }
 
 await test("the startup address can split inside the browser ID", async (t) => {
-  const child = announce(t, "complete");
+  const child = announce(t);
   const result = devToolsEndpoint(child, 10_000);
-  child.stderr.once("data", () => child.stdin.end("continue"));
+  child.stderr.once("data", () => child.stdin.write("\n"));
   assert.equal(await result, "ws://127.0.0.1:9/devtools/browser/abc-123");
+  const exited = once(child, "exit", { signal: AbortSignal.timeout(10_000) });
+  child.stdin.end();
+  await exited;
 });
 
 await test("an exit after a partial address still fails startup", async (t) => {
-  const child = announce(t, "incomplete");
+  const child = announce(t);
   const result = devToolsEndpoint(child, 10_000);
-  child.stderr.once("data", () => child.stdin.end("continue"));
+  child.stderr.once("data", () => child.stdin.end());
   await assert.rejects(result, /before DevTools opened/);
 });
 
 const other = "example.editor";
 
 await test("a later focus violation fails the run and the child still exits", async (t) => {
-  const child = announce(t, "incomplete");
+  const child = announce(t);
   await once(child.stderr, "data", { signal: AbortSignal.timeout(10_000) });
   const fronts = [other, "com.applycalm.spike.e2e"];
   await assert.rejects(finishRun({ fronts, samplerErrors: [], child }), /came to the front/);
