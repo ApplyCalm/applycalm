@@ -53,15 +53,19 @@ void test("runs each migration once, however often the file is opened", () =>
 
 void test("rolls back a transaction that fails", () =>
   withFile(async (file) => {
+    const stop = new Error("stop after the insert");
+    const insertThenFail = Effect.gen(function* () {
+      yield* addApplication("Sample Ltd", "Data Analyst");
+      assert.deepEqual(yield* listApplications, [
+        { id: 1, company: "Sample Ltd", role: "Data Analyst", status: "draft" },
+      ]);
+      return yield* Effect.fail(stop);
+    });
     const failing = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* sql.withTransaction(
-        addApplication("Sample Ltd", "Data Analyst").pipe(
-          Effect.andThen(Effect.fail("stop after the insert")),
-        ),
-      );
+      yield* sql.withTransaction(insertThenFail);
     });
-    await assert.rejects(withStorage(file, failing));
+    await assert.rejects(withStorage(file, failing), (error: unknown) => error === stop);
     assert.deepEqual(await withStorage(file, listApplications), []);
   }));
 
