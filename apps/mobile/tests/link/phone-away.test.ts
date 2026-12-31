@@ -12,6 +12,7 @@ import { ComputerCall } from "../../src/link/call.ts";
 import { type Meets, socketAt } from "../../src/link/ways.ts";
 import { connection, type Here, here, LIMIT, NAME, nextCall, paired } from "./phone-here.ts";
 import { TestClock } from "./test-clock.ts";
+import type { PhoneLink } from "../../src/link/phone-link.ts";
 import { type Guest, until } from "./test-computer.ts";
 import { testCrypto } from "./test-crypto.ts";
 
@@ -167,6 +168,11 @@ void test(
   }),
 );
 
+const canMeet = (link: PhoneLink) => {
+  const view = link.view();
+  return view.state === "paired" && view.canMeet === true;
+};
+
 void test(
   "a phone whose safe refuses the key does not say that it keeps it",
   LIMIT,
@@ -177,6 +183,7 @@ void test(
     box.fault = new Error("The safe is locked.");
     await home.end.allow({ ...computer.place, meet: first.phone });
     await until(() => box.fault === undefined);
+    await until(() => !canMeet(at.link));
     // The safe is slow the next time, and the computer says the same twice meanwhile.
     const slow = Promise.withResolvers<void>();
     box.slow = slow.promise;

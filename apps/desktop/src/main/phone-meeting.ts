@@ -216,10 +216,13 @@ export class PhoneMeeting {
     const allowed = new Map<string, Keys>();
     for (const [publicKey, keys] of all) {
       const phone = await this.#options.workspace(findPhone(Buffer.from(publicKey, "base64url")));
+      const line = this.#lines.get(publicKey);
       if (phone?.removed === false) allowed.set(publicKey, keys);
-      else {
-        this.#lines.get(publicKey)?.close();
+      else if (line !== undefined) {
+        line.close();
         this.#lines.delete(publicKey);
+        // What kept that phone from coming keeps nobody now.
+        this.#options.changed();
       }
     }
     if (allowed.size < all.size) await this.#keep(allowed);

@@ -14,7 +14,7 @@ import { meetingPlace } from "../meeting-place.ts";
 import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { HERE, pairOne, phoneRow } from "./phone-steps.ts";
+import { accessChoice, HERE, pairOne, phoneRow } from "./phone-steps.ts";
 
 const neverInFront = watchFront();
 const NAMES = { en: "هاتف رنا", ar: "Rana's phone (2)" } as const;
@@ -108,6 +108,10 @@ void test(
       const choices = [awayChoice(page, say, "on"), awayChoice(page, say, "off")];
       assert.deepEqual(await Promise.all(choices.map((one) => one.isChecked())), [false, false]);
       rmdirSync(inTheWay);
+      // The way comes back at the next start, so the page says so with Phone access off too.
+      await accessChoice(page, say, "off").click();
+      await shown(page.getByText(say("settings.phones.here")), { state: "detached" });
+      await shown(page.getByText(say("settings.phones.awayNotSaved")));
       await awayChoice(page, say, "off").click();
       await shown(page.getByText(say("settings.phones.awayNotSaved")), { state: "detached" });
       assert.equal(await awayChoice(page, say, "off").isChecked(), true);
