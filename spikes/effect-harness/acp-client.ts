@@ -1,9 +1,9 @@
 // The ACP client as an Effect service. Effect owns the agent process and its
 // lifetime. The official SDK only frames and types the wire messages.
-import { appendFileSync } from "node:fs";
 import * as acp from "@agentclientprotocol/sdk";
 import { Context, Data, Effect, Layer, Queue, Stream } from "effect";
 import { ChildProcess } from "effect/process";
+import { wireLog } from "./wire-log.ts";
 
 export class AcpError extends Data.TaggedError("AcpError")<{ step: string; cause: unknown }> {}
 
@@ -26,12 +26,6 @@ export interface AcpClientShape {
 
 export class AcpClient extends Context.Service<AcpClient, AcpClientShape>()("AcpClient") {}
 
-const wire = (file: string, direction: "out" | "in", chunk: Uint8Array) =>
-  appendFileSync(
-    file,
-    JSON.stringify({ t: Date.now(), direction, text: new TextDecoder().decode(chunk) }) + "\n",
-  );
-
 const call = <A>(step: string, run: (signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new AcpError({ step, cause }) });
 
@@ -46,14 +40,19 @@ const make = (options: AcpOptions) =>
       stdin: { stream: Stream.fromQueue(outbound), endOnDone: true },
       forceKillAfter: "3 seconds",
     });
+    const incoming = wireLog(options.wireLog, "in");
+    const outgoing = wireLog(options.wireLog, "out");
+    // Closing the SDK connection cancels the reader but leaves the writer open.
+    yield* Effect.addFinalizer(() => Effect.sync(outgoing.end));
     const input = Stream.toReadableStream(
       handle.stdout.pipe(
-        Stream.tap((chunk) => Effect.sync(() => wire(options.wireLog, "in", chunk))),
+        Stream.tap((chunk) => Effect.sync(() => incoming.write(chunk))),
+        Stream.ensuring(Effect.sync(incoming.end)),
       ),
     );
     const output = new WritableStream<Uint8Array>({
       write: (chunk) => {
-        wire(options.wireLog, "out", chunk);
+        outgoing.write(chunk);
         Queue.offerUnsafe(outbound, chunk);
       },
     });

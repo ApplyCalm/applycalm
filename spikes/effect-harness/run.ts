@@ -11,6 +11,7 @@ import { NodeServices } from "@effect/platform-node";
 import { Cause, Effect, Exit, Fiber, Layer, Stream } from "effect";
 import * as Acp from "./acp-client.ts";
 import { startFakeModel } from "./fake-model.ts";
+import { turnChecks } from "./turn-results.ts";
 
 type Json = any;
 const holdSeconds = Number(argv[2] ?? "20");
@@ -149,12 +150,14 @@ const program = Effect.gen(function* () {
   yield* waitUntil("the first question", () => mcpEvents().some((e) => e.event === "waiting"));
   yield* Effect.sleep(`${holdSeconds} seconds`);
   const stillWaiting = !pausedDone;
-  writeFileSync(answerFile, "Springfield");
+  const city = "Springfield";
+  writeFileSync(answerFile, city);
   const pausedStop = yield* Fiber.join(paused);
   result.steps.pause = {
     heldSeconds: Math.round((Date.now() - askedAt) / 1000),
     stillWaitingAfterHold: stillWaiting,
     stopReason: pausedStop,
+    receivedAnswer: fake.receivedAnswer(city),
     lastText: updates.filter((u) => u.update?.sessionUpdate === "agent_message_chunk").at(-1)
       ?.update?.content?.text,
   };
@@ -222,13 +225,7 @@ result.msUntilGoneAfterScopeClose = {
 await fake.stop();
 const expected: Record<string, boolean> = {
   "the program ended without an error": result.exit === "success",
-  "the tool call ended the turn": result.steps.tool?.stopReason === "end_turn",
-  "the paused call was still waiting after the hold":
-    result.steps.pause?.stillWaitingAfterHold === true,
-  "the answered call ended the turn": result.steps.pause?.stopReason === "end_turn",
-  "the cancel returned cancelled": result.steps.cancel?.stopReason === "cancelled",
-  "the tool server saw the cancel": result.steps.cancel?.toolServerSawInterrupt === true,
-  "the session worked after the cancel": result.steps.afterCancel?.toolRan === true,
+  ...turnChecks(result.steps),
   "OpenCode exited": typeof result.msUntilGoneAfterScopeClose.opencode === "number",
   "the tool server exited": typeof result.msUntilGoneAfterScopeClose.mcp === "number",
 };

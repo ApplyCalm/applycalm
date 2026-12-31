@@ -4,12 +4,14 @@
 import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Schema } from "effect";
 
 type Json = any;
 
 export interface FakeModel {
   url: string;
   offered: () => string[];
+  receivedAnswer: (expected: string) => boolean;
   stop: () => Promise<void>;
 }
 
@@ -35,11 +37,10 @@ const decide = (body: Json): { text?: string; tool?: { name: string; args: Json 
   return { tool: { name, args: JSON.parse(args) } };
 };
 
-let calls = 0;
-
-const sse = (reply: ReturnType<typeof decide>): string => {
+const sse = (reply: ReturnType<typeof decide>, sequence: number) => {
+  const callId = `call_${sequence}`;
   const base = {
-    id: `chatcmpl-${++calls}`,
+    id: `chatcmpl-${sequence}`,
     object: "chat.completion.chunk",
     created: Math.floor(Date.now() / 1000),
     model: "scripted",
@@ -51,7 +52,7 @@ const sse = (reply: ReturnType<typeof decide>): string => {
         tool_calls: [
           {
             index: 0,
-            id: `call_${calls}`,
+            id: callId,
             type: "function",
             function: { name: reply.tool.name, arguments: JSON.stringify(reply.tool.args) },
           },
@@ -67,10 +68,43 @@ const sse = (reply: ReturnType<typeof decide>): string => {
       usage,
     },
   ];
-  return chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+  const events = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+  return { events, callId };
 };
 
+const isToolResult = Schema.is(
+  Schema.Struct({
+    role: Schema.Literal("tool"),
+    tool_call_id: Schema.String,
+    content: Schema.Union([
+      Schema.String,
+      Schema.Tuple([Schema.Struct({ type: Schema.Literal("text"), text: Schema.String })]),
+    ]),
+  }),
+);
+
+export function scriptedReplies() {
+  let calls = 0;
+  let questionId: string | undefined;
+  let answer: string | undefined;
+
+  function respond(body: { messages?: readonly unknown[]; tools?: readonly unknown[] }) {
+    const last = body.messages?.at(-1);
+    if (questionId && isToolResult(last) && last.tool_call_id === questionId) {
+      answer ??= typeof last.content === "string" ? last.content : last.content[0].text;
+    }
+    const reply = decide(body);
+    const { events, callId } = sse(reply, ++calls);
+    // The second question is cancelled. Its result cannot prove that the first answer arrived.
+    if (reply.tool?.name === "applycalm_ac_ask_user") questionId ??= callId;
+    return { reply, events };
+  }
+
+  return { respond, receivedAnswer: (expected: string) => answer === expected };
+}
+
 export const startFakeModel = async (logFile: string): Promise<FakeModel> => {
+  const model = scriptedReplies();
   let offered: string[] = [];
   const server = createServer((req, res) => {
     let raw = "";
@@ -85,10 +119,10 @@ export const startFakeModel = async (logFile: string): Promise<FakeModel> => {
       const body: Json = JSON.parse(raw || "{}");
       const tools: string[] = (body.tools ?? []).map((t: Json) => t.function?.name ?? t.name);
       if (tools.length > 0) offered = tools;
-      const reply = decide(body);
+      const { reply, events } = model.respond(body);
       appendFileSync(logFile, JSON.stringify({ t: Date.now(), tools, reply }) + "\n");
       res.setHeader("content-type", "text/event-stream");
-      res.end(sse(reply));
+      res.end(events);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -96,6 +130,7 @@ export const startFakeModel = async (logFile: string): Promise<FakeModel> => {
   return {
     url: `http://127.0.0.1:${port}`,
     offered: () => offered,
+    receivedAnswer: model.receivedAnswer,
     stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 };
