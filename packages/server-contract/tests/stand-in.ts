@@ -1,0 +1,134 @@
+// A server that keeps its phones and notices in memory, for the tests of the apps that call it. It
+// answers a request as the real one does, through the contract's own routes and checks.
+import { randomBytes } from "node:crypto";
+import { Effect, Layer, Redacted } from "effect";
+import { HttpRouter, HttpServer } from "effect/http";
+import { HttpApiBuilder } from "effect/http-api";
+import { Api } from "../src/api.ts";
+import { AppVersion, ByKey, Caller, VERSION_HEADER } from "../src/caller.ts";
+import {
+  type AppTooOld,
+  KeyRefused,
+  NoSuchPhone,
+  type NotPassedOn,
+  Outdated,
+  TokenGone,
+  type TooMany,
+} from "../src/refusals.ts";
+import type { ServerAt } from "../src/client.ts";
+import type { Notice, PhoneState } from "../src/sent.ts";
+
+interface Kept {
+  readonly key: string;
+  state?: typeof PhoneState.Type;
+}
+
+type Sent = typeof Notice.Type & { readonly phone: string };
+
+const made = () => randomBytes(32).toString("base64url");
+
+export class StandInServer {
+  readonly phones = new Map<string, Kept>();
+  /** The notices it passed on. */
+  readonly notices: Sent[] = [];
+  /** What it says to the next notices instead, one for each. */
+  readonly refuses: (NotPassedOn | TooMany | TokenGone)[] = [];
+  /** Nothing answers at its address. */
+  down = false;
+  tooOld: AppTooOld | undefined;
+  /** The version of each app that called. */
+  readonly versions = new Set<string>();
+  readonly #handle: (request: Request) => Promise<Response>;
+
+  constructor() {
+    const routes = HttpApiBuilder.layer(Api).pipe(
+      Layer.provide(Layer.mergeAll(this.#registering(), this.#phone(), this.#sending())),
+      Layer.provide(Layer.mergeAll(this.#key(), this.#version())),
+      Layer.provide(HttpServer.layerServices),
+    );
+    this.#handle = HttpRouter.toWebHandler(routes, { disableLogger: true }).handler;
+  }
+
+  /** The way to it for an app, in place of the network. */
+  readonly fetch: ServerAt["fetch"] = async (input, init) => {
+    if (this.down) throw new TypeError("fetch failed");
+    return this.answer(new Request(input, init));
+  };
+
+  answer(request: Request): Promise<Response> {
+    this.versions.add(request.headers.get(VERSION_HEADER) ?? "none");
+    return this.#handle(request);
+  }
+
+  #key() {
+    const { phones } = this;
+    return Layer.succeed(
+      ByKey,
+      ByKey.of({
+        key: Effect.fn(function* (answer, { credential }) {
+          const key = Redacted.value(credential);
+          for (const [device, kept] of phones) {
+            if (kept.key === key)
+              return yield* Effect.provideService(answer, Caller, { device, kind: "phone" });
+            if (kept.state?.computers.some((one) => Redacted.value(one) === key))
+              return yield* Effect.provideService(answer, Caller, { device, kind: "computer" });
+          }
+          return yield* new KeyRefused();
+        }),
+      }),
+    );
+  }
+
+  #version() {
+    return Layer.succeed(
+      AppVersion,
+      AppVersion.of((answer) => (this.tooOld === undefined ? answer : Effect.fail(this.tooOld))),
+    );
+  }
+
+  #registering() {
+    return HttpApiBuilder.group(Api, "registering", (handlers) =>
+      handlers.handle("register", () =>
+        Effect.sync(() => {
+          const [id, key] = [made().slice(0, 21), made()];
+          this.phones.set(id, { key });
+          return { id, key: Redacted.make(key) };
+        }),
+      ),
+    );
+  }
+
+  #phone() {
+    const { phones } = this;
+    return HttpApiBuilder.group(Api, "phone", (handlers) =>
+      handlers.handleAll({
+        setPhone: Effect.fn(function* ({ payload }) {
+          const { device } = yield* Caller;
+          const kept = phones.get(device) ?? (yield* Effect.die("Its key is known"));
+          if (kept.state !== undefined && payload.change <= kept.state.change)
+            yield* new Outdated({ latest: kept.state.change });
+          kept.state = payload;
+        }),
+        forget: () => Effect.map(Caller, ({ device }) => void phones.delete(device)),
+      }),
+    );
+  }
+
+  #sending() {
+    const { phones, notices, refuses } = this;
+    return HttpApiBuilder.group(Api, "sending", (handlers) =>
+      handlers.handleAll({
+        sendNotice: Effect.fn(function* ({ params, payload }) {
+          const { device, kind } = yield* Caller;
+          if (kind !== "computer" || device !== params.phone) yield* new NoSuchPhone();
+          const refusal = refuses.shift();
+          if (refusal !== undefined) yield* refusal;
+          if ((phones.get(device)?.state?.notices ?? null) === null) yield* new TokenGone();
+          notices.push({ ...params, ...payload });
+        }),
+        setLockScreen: () => Effect.fail(new TokenGone()),
+        endLockScreen: () => Effect.fail(new TokenGone()),
+      }),
+    );
+  }
+}
