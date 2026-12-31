@@ -24,6 +24,21 @@ const unsteady = [
   testOptions("retry|retries"),
 ];
 
+/**
+ * The lines that hold the clock from a file's first test on, in a `before` or outside every test.
+ * One process runs many test files, so the clock then stands still for all of them.
+ */
+function heldForAll(code: string): Set<number> {
+  let inBefore = false;
+  return new Set(
+    code.split("\n").flatMap((line, at) => {
+      if (/^[^\s)}\]]/.test(line)) inBefore = /^before\s*\(/.test(line);
+      const holds = inBefore ? /\btimers\.enable\s*\(/ : /^mock\.timers\.enable\s*\(/;
+      return holds.test(line) ? [at + 1] : [];
+    }),
+  );
+}
+
 /** What stands before a text that can be a script: a template's own mark, or a page's `evaluate(`. */
 const PAGE_SCRIPT = /[`}]$|\bevaluate\w*\(\s*["']$/;
 
@@ -33,8 +48,18 @@ function linesMatching(code: string, patterns: readonly RegExp[]): Set<number> {
   );
 }
 
+const RUNS = "Run the test every time, and wait for the state it needs, never for a time.";
+const HOLDS =
+  "Hold the clock in each test that needs it, and give it back at the end of that test.";
+
+interface Fault {
+  readonly line: number;
+  readonly fault: string;
+  readonly fix: string;
+}
+
 /** One fault per line, where the match starts. A line that skips a test is not also a wait. */
-function faultsIn({ path, text }: TextFile): Array<{ line: number; fault: string }> {
+function faultsIn({ path, text }: TextFile): Fault[] {
   // What a string in quotes writes runs nothing, and its quotes stay for a test's title.
   const written = withoutComments(path, text);
   const code = blankStrings(written, (at) =>
@@ -43,24 +68,26 @@ function faultsIn({ path, text }: TextFile): Array<{ line: number; fault: string
   const shown = text.split("\n");
   const skipped = linesMatching(code, notRun);
   const waits = [...linesMatching(code, unsteady)].filter((line) => !skipped.has(line));
+  const found = (lines: Iterable<number>, fault: string, fix: string) =>
+    [...lines].map((line) => ({ line, fault: `${fault}: ${shown[line - 1]?.trim() ?? ""}`, fix }));
   return [
-    ...[...skipped].map((line) => ({ line, fault: "skips, focuses or leaves a test unfinished" })),
-    ...waits.map((line) => ({ line, fault: "retries or waits a fixed time" })),
-  ]
-    .toSorted((a, b) => a.line - b.line)
-    .map(({ line, fault }) => ({ line, fault: `${fault}: ${shown[line - 1]?.trim() ?? ""}` }));
+    ...found(skipped, "skips, focuses or leaves a test unfinished", RUNS),
+    ...found(waits, "retries or waits a fixed time", RUNS),
+    ...found(heldForAll(code), "holds the clock for every test of the run", HOLDS),
+  ].toSorted((a, b) => a.line - b.line);
 }
 
-/** Rule 18: no test is skipped, focused, left unfinished or retried, and none waits a fixed time. */
+/** Rule 18: no test is skipped, focused, left unfinished or retried, none waits a fixed time and no
+ * file holds the clock for all of them. */
 export function findSteadyTestFaults(files: readonly TextFile[]): Finding[] {
   return files
     .filter((file) => testCode.test(file.path))
     .flatMap((file) =>
-      faultsIn(file).map(({ line, fault }) => ({
+      faultsIn(file).map(({ line, fault, fix }) => ({
         check: "steady-tests",
         file: file.path,
         message: `Line ${line} ${fault}`,
-        fix: "Run the test every time, and wait for the state it needs, never for a time.",
+        fix,
       })),
     );
 }

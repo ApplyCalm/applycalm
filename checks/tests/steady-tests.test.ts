@@ -107,3 +107,27 @@ void test("a wait in a quoted script a page runs is a fault", () => {
   assert.equal(messagesOf('await page.evaluate("await sleep(5)");').length, 1);
   assert.equal(messagesOf("await page.evaluateHandle(\n  'await sleep(5)');").length, 1);
 });
+
+void test("a clock held for every test of a file is a fault, and one that a test holds is not", () => {
+  const hook = ["before(() => {", '  mock.timers.enable({ apis: ["Date"] });', "});"].join("\n");
+  assert.deepEqual(messagesOf(hook), [
+    'Line 2 holds the clock for every test of the run: mock.timers.enable({ apis: ["Date"] });',
+  ]);
+  for (const line of ["mock.timers.enable();", "before(() => mock.timers.enable());"])
+    assert.deepEqual(messagesOf(line), [
+      `Line 1 holds the clock for every test of the run: ${line}`,
+    ]);
+  const inTests = [
+    "before(async () => {",
+    "  await open();",
+    "});",
+    "export const holdClock = () => mock.timers.enable();",
+    'void test("waits", (t) => {',
+    "  t.mock.timers.enable();",
+    "});",
+    "beforeEach(() => {",
+    "  mock.timers.enable();",
+    "});",
+  ].join("\n");
+  assert.deepEqual(messagesOf(inTests), []);
+});
