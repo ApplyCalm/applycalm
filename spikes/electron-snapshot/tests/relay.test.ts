@@ -72,6 +72,23 @@ await test("a failed lookup releases the debugger and keeps the original error",
   assert.deepEqual(tab.eventNames(), []);
 });
 
+await test("setup reports both errors when lookup and detach fail", async () => {
+  const tab = new TabDebugger();
+  const lookupError = new Error("lookup failed");
+  const detachError = new Error("detach failed");
+  tab.answer = () => Promise.reject(lookupError);
+  tab.once("detach", () => {
+    throw detachError;
+  });
+  await assert.rejects(tab.open(), (cause) => {
+    assert.ok(cause instanceof AggregateError);
+    assert.deepEqual(cause.errors, [lookupError, detachError]);
+    assert.equal(cause.cause, detachError);
+    return true;
+  });
+  assert.deepEqual(tab.eventNames(), []);
+});
+
 await test("a missing target ID fails setup before the relay can announce the page", async () => {
   const tab = new TabDebugger();
   tab.answer = () => Promise.resolve({ targetInfo: {} });
@@ -103,6 +120,25 @@ await test("an external detach removes the listeners and leaves a later attachme
   assert.equal(tab.attached, true);
   assert.equal(tab.detaches, 0);
   assert.deepEqual(reasons, ["tab closed"]);
+});
+
+await test("Playwright hears an earlier disconnect on its first request", async () => {
+  const tab = new TabDebugger();
+  const relay = await tab.open();
+  tab.disconnect("lost during connect");
+  const reasons: (string | undefined)[] = [];
+  Object.assign(relay, {
+    onclose: (reason) => {
+      reasons.push(reason);
+      relay.close();
+    },
+  } satisfies Pick<Relay, "onclose">);
+  relay.send({ id: 1, method: "Browser.getVersion" });
+  relay.send({ id: 2, method: "Target.getTargets" });
+  assert.deepEqual(reasons, []);
+  await nextTurn();
+  assert.deepEqual(reasons, ["lost during connect"]);
+  assert.deepEqual(relay.stats.browserCommands, {});
 });
 
 await test("closing twice drops queued commands and reports one close", async () => {

@@ -122,24 +122,33 @@ export async function makeRelay(contents: Tab): Promise<Relay> {
   const disconnected = Promise.withResolvers<void>();
   const onDetach = (_event: unknown, reason: string) => {
     disconnected.resolve();
-    close(reason);
+    close("tab", reason || "The debugger detached");
   };
 
-  function close(reason?: string) {
-    if (closed !== undefined) return;
-    closed = reason ?? "closed by Playwright";
+  let notified = false;
+  function notifyClose() {
+    if (closed === undefined || notified || relay.onclose === undefined) return;
+    notified = true;
+    relay.onclose(closed);
+  }
+
+  function close(source: "relay" | "tab", reason: string) {
+    if (closed !== undefined) return notifyClose();
+    closed = reason;
     debuggee.off("message", onEvent);
     debuggee.off("detach", onDetach);
     try {
       // An external detach can leave the debugger in another caller's hands.
-      if (reason === undefined && debuggee.isAttached()) debuggee.detach();
+      if (source === "relay" && debuggee.isAttached()) debuggee.detach();
     } finally {
-      relay.onclose?.(closed);
+      notifyClose();
     }
   }
 
   const forward = async (m: Message) => {
-    if (closed !== undefined) return;
+    // Playwright can install onclose after a disconnect. It records the pending
+    // request only once send returns, so deliver the notice on this deferred turn.
+    if (closed !== undefined) return notifyClose();
     const isBrowser = m.sessionId === undefined;
     try {
       const value = await (isBrowser ? browserCommand(m) : pageCommand(m));
@@ -167,7 +176,7 @@ export async function makeRelay(contents: Tab): Promise<Relay> {
     send(message: object) {
       setImmediate(() => void forward(message));
     },
-    close: () => close(),
+    close: () => close("relay", "closed by Playwright"),
   };
 
   debuggee.attach("1.3");
@@ -185,7 +194,12 @@ export async function makeRelay(contents: Tab): Promise<Relay> {
     debuggee.on("message", onEvent);
     return relay;
   } catch (cause) {
-    close();
+    try {
+      close("relay", "relay setup failed");
+    } catch (cleanup) {
+      const errors = [cause, cleanup];
+      throw new AggregateError(errors, errors.map(String).join("\n"), { cause: cleanup });
+    }
     throw cause;
   }
 }
