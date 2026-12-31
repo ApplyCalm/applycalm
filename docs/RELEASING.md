@@ -2,7 +2,7 @@
 
 This page is for the owner. It covers what to buy, which secrets to set and how to make a release.
 
-Publish a Mac app only when it is signed. The README tells people not to open one that macOS can't check. With a tag, `release:check` therefore stops when the [secrets for macOS](#macos) are missing. With no tag it packs unsigned Mac apps, which are for a test on your own Mac. The Windows installer can go out unsigned until there is a certificate for it, and Windows then warns people before they open it.
+Publish a Mac app only when it is signed. The README tells people not to open one that macOS can't check. With a tag, `release:check` therefore stops when the [secrets for macOS](#macos) are missing. Without them and with no tag it packs unsigned Mac apps, which are for a test on your own Mac. The Windows installer can go out unsigned until there is a certificate for it, and Windows then warns people before they open it.
 
 ## What a release holds
 
@@ -33,7 +33,7 @@ When it starts and then once a day, the app looks for a newer release. A signed 
 
 Keep the three source archives on every release for as long as its installers are there.
 
-To try it without a release, run `bun run release:check` with no tag. It publishes nothing. Without the secrets for macOS it packs unsigned Mac apps and opens them. Name one or more of `mac`, `linux`, `windows` and `guard` to run only those. The Mac installers open in the background, with a data folder of their own that is removed afterwards.
+To try it without a release, run `bun run release:check` with no tag. It publishes nothing and puts its files in `apps/desktop/dist/release-trial`. Without the secrets for macOS it packs unsigned Mac apps and opens them. Name one or more of `mac`, `linux`, `windows` and `guard` to run only those. The Mac installers open in the background, with a data folder of their own that is removed afterwards.
 
 ### The lockdown probe
 
@@ -77,7 +77,7 @@ You need a membership of the [Apple Developer Program](https://developer.apple.c
 
 The certificate from 2026-12-31 ends on 30 January 2028. Make a new one before that, or no newer version can be signed. Each build carries a timestamp from Apple, so apps signed until then still open afterwards. Keep the `.p12` file and the `.p8` file in an encrypted backup, as Apple holds no copy of the keys, and the password of the `.p12` file in another place.
 
-A signed build takes about 5 minutes, as Apple timestamps each program of both apps and then checks the apps. The language files get no signature of their own, since the one of the folder around them covers them. The build changes your list of keychains, and one that fails or is stopped can leave a key behind:
+A signed build takes about 5 minutes, as Apple timestamps each signature in both apps and then checks the apps. The `.pak` files, most of them languages, get no signature of their own, since the one of the framework around them covers them. The build changes your list of keychains, and one that fails or is stopped can leave a key behind:
 
 1. Before the build, run `security list-keychains -d user` and keep what it prints.
 2. After the build, also after one that failed, run it again. A new file with a long name in the temporary folder holds the signing key. Remove it with `security delete-keychain` and its path.

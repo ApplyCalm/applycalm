@@ -1,8 +1,8 @@
 // Runs on this Mac all that a release needs and publishes nothing: it packs the installers of the
 // three systems, starts the Mac ones here and the Linux ones in a Docker container, runs the guard
-// release suite and puts the finished files in apps/desktop/dist/release (docs/RELEASING.md).
-//   bun run release:check                everything
-//   bun run release:check v0.1.0         the same for a release, whose Mac apps have to be signed
+// release suite and puts the finished files in one folder (docs/RELEASING.md).
+//   bun run release:check                everything, as a trial, into dist/release-trial
+//   bun run release:check v0.1.0         a release, with signed Mac apps, into dist/release
 //   bun run release:check linux guard    these steps alone
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -118,19 +118,17 @@ export function updateFile(names: readonly string[], folder: string): string {
   return found;
 }
 
-const release = join(desktop, "dist", "release");
-
-function collect(): void {
-  mkdirSync(release, { recursive: true });
+function collect(files: string): void {
+  mkdirSync(files, { recursive: true });
   for (const computer of COMPUTERS) {
     const folder = packed(computer.system);
     const names = readdirSync(folder);
     for (const name of [...packagesFor(computer, names), updateFile(names, folder)])
-      copyFileSync(join(folder, name), join(release, name));
+      copyFileSync(join(folder, name), join(files, name));
   }
   // The photo decoder's licence asks for its source beside every copy of the app.
-  script("decoder-sources.ts", release);
-  writeFileSync(join(release, "SHA256SUMS.txt"), checksums(release));
+  script("decoder-sources.ts", files);
+  writeFileSync(join(files, "SHA256SUMS.txt"), checksums(files));
 }
 
 const STEPS = {
@@ -186,6 +184,16 @@ export function planOf(args: readonly string[]): Plan {
     : { tag, steps: ALL.filter((name) => steps.includes(name)), whole: false };
 }
 
+/** Answers the folder of `dist` for the finished files, or stops a run that would not sign them. */
+export function begin({ tag, whole }: Plan, env: NodeJS.ProcessEnv, dist: string): string {
+  const files = join(dist, tag === undefined ? "release-trial" : "release");
+  // First, so a run that stops or fails leaves no older installers to be taken for its own.
+  if (whole) rmSync(files, { recursive: true, force: true });
+  refuseWindowsSecrets(env);
+  refuseUnsignedMac(tag, env);
+  return files;
+}
+
 /** Runs each of `steps`, also after one that failed, and answers the names of those that did. */
 function failedOf(steps: readonly Step[]): string[] {
   return steps.filter((name) => {
@@ -203,11 +211,9 @@ function failedOf(steps: readonly Step[]): string[] {
 }
 
 if (import.meta.main) {
-  const { tag, steps, whole } = planOf(process.argv.slice(2));
-  refuseWindowsSecrets(process.env);
-  refuseUnsignedMac(tag, process.env);
-  // A run that fails leaves no installers of an earlier one to be taken for its own.
-  if (whole) rmSync(release, { recursive: true, force: true });
+  const plan = planOf(process.argv.slice(2));
+  const { tag, steps, whole } = plan;
+  const files = begin(plan, process.env, join(desktop, "dist"));
   if (tag !== undefined) {
     script("release-tag.ts", tag);
     run(process.execPath, ["install", "--frozen-lockfile", "--ignore-scripts"]);
@@ -216,7 +222,7 @@ if (import.meta.main) {
   if (failed.length > 0) throw new Error(`The release check failed in ${failed.join(", ")}.`);
   // The build took an hour from this folder, so the tag is checked again before its files count.
   if (tag !== undefined) script("release-tag.ts", tag);
-  if (whole) collect();
+  if (whole) collect(files);
   const closed = stillToOpen(steps, process.env);
   if (closed.length > 0)
     console.log(
