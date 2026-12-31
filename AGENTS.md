@@ -6,11 +6,13 @@ Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
 Read `docs/DEVELOPERS.md` when your task touches how the harnesses connect, the command line tool, going back to an older build, the photo decoder or the phone build.
 
-## When the conversation gets long or noisy
+## One thread for everything
 
-Move to a fresh thread at the next natural break when long logs, repeated review updates or several changes of direction make the current task hard to find, when the thread was summarized and details from before it are missing, or when the conversation nears its context limit. You don't need to ask the owner first. A natural break is a merged pull request, a finished step or a wait for CI or a review. When the thread has grown so long that you start to forget decisions, results or what the owner asked for, finish the step in hand and move. Don't wait for a merge. Tell the owner in one or two sentences why you moved. The owner chose this on 2026-12-20 and repeated it on 2026-12-23.
+Do all work on ApplyCalm in the owner's one thread. Never start a second top-level thread, also when this one is long or was summarized. Before a summary, write what the next step needs to `PROGRESS.md`. The owner chose this on 2026-12-31, after leads that kept moving to fresh threads had left them lost. It replaces their choice of 2026-12-20 and 2026-12-23.
 
-To move, whether you decide to or the owner asks, update `PROGRESS.md` and start the new thread in the same checkout. Pass along the goal, decisions, branch and pull request, verified results, pending commands and next action. Confirm the new thread has started, link it for the owner and continue the work there only.
+Give reviews and separate pieces of work to subagents of this thread, from any provider the owner uses. Settle a subagent's thread once its result is in. Start each report to the owner with what is done, what is in work and what waits for them.
+
+Keep the root checkout on `main` and up to date. Work in worktrees.
 
 ## Before you ask the owner
 
