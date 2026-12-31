@@ -224,7 +224,7 @@ speedTest(
       const page = (size: number) =>
         ["- text: Passport", ...Array.from({ length: size }, (_, at) => each(at))].join("\n");
       const took = (size: number) => fewestMs(() => elementsOf(page(size)), page(1));
-      within(took(2_000), 4 * took(500), 40, page(1));
+      within(took(1_000), 4 * took(250), 20, page(1));
     }
   },
 );
@@ -244,7 +244,7 @@ speedTest(
           ...Array.from({ length: size }, (_, at) => each(at)),
         ].join("\n");
       const took = (size: number) => fewestMs(() => elementsOf(page(size)), page(1));
-      within(took(8_000), 8 * took(1_000), 40, page(1));
+      within(took(4_000), 8 * took(500), 20, page(1));
     }
   },
 );

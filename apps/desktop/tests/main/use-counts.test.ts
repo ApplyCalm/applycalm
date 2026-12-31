@@ -208,7 +208,7 @@ void test("a file that something else changed starts the counts over", async () 
 });
 
 void test("off and on again while a day is on its way sends none of those that waited", async () => {
-  const { asked, counts, goesTo, server, startsAgain } = computer();
+  const { asked, counts, goesTo, network, server, startsAgain } = computer();
   await counts.turned(true);
   server.down = true;
   goesTo(1);
@@ -216,9 +216,12 @@ void test("off and on again while a day is on its way sends none of those that w
   server.down = false;
   goesTo(2);
   const later = startsAgain();
+  const answer = Promise.withResolvers<void>();
+  network.slow = answer.promise;
   const looking = later.look();
   while (server.days.length === 0) await setImmediate();
   const turning = [later.turned(false), later.turned(true)];
+  answer.resolve();
   await looking;
   await Promise.all(turning);
   await later.look();

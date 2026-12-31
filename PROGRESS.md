@@ -4,10 +4,10 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Grok Build with the person's own setup, on `feat/own-setup-grok`. Codex, Claude Code, OpenCode, Antigravity and Kiro have their switch on `main` already. Both review rounds are answered, and #741 waits for its checks.
-2. GitHub's checks. Two tests fail now and then on `main` (`use-counts.test.ts` and the speed tests of `elements-under.test.ts`), and their repair is on `fix/steady-checks`. After them comes the owner's request of 2026-12-29: aim for checks that are four times as fast, with a pull request for each win.
-3. The two reports of the audit that touch the app: a child tab missing from its opener's connection (R069-19) and frame notes kept until a tab closes (Next 1294). Then the audit is closed.
-4. Pi with the person's own setup, then applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
+1. GitHub's checks. Two tests failed now and then on `main`, and their repair is on `fix/steady-checks`. Then comes the owner's request of 2026-12-29: checks that are four times as fast, with a pull request for each win. The first is on `ci/storage-tests-in-parts`. The owner is asked before one of them merges.
+2. Pi with the person's own setup, then applications from another computer, then the open boxes of the roadmap that need nothing from the owner. Codex, Claude Code, OpenCode, Antigravity, Kiro and Grok Build have their switch on `main`.
+
+The code audit is closed. Its last reports are Next 1294 and 1402.
 
 Waiting for the owner:
 
@@ -38,6 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 Two tests no longer fail by chance on a busy machine. The test of a switch turned off and on holds the server's answer until both presses are in. The two speed tests of the fields under a heading read pages half as long. They compare the same way, and stay well inside the limit on their whole time, which GitHub's machines went over by up to a third. Code made slow on purpose still fails them.
 - 2027-01-01 The test of a stop while Grok Build starts ends at once when the start writes nothing. On older code it went on until the check's time ran out.
 - 2027-01-01 The next start of the app removes the folder of a turn that a crash or a force stop left. It can hold the turn's conversation.
 - 2027-01-01 Grok Build with the person's own setup refuses a change of a file whose path ends or starts with a space or a quote, as Grok would write another file than its card names. It starts where the person's settings turn on a sandbox, and no longer changes the skills Grok keeps in their folder. The person's hooks run from their own folder and find their scripts. A stop waits until its files are written. The switch's warning now says that the hooks run without asking.
@@ -67,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The desktop tests share one example of a ready Codex. The Settings tests can change a provider’s answer without creating the main tests’ temporary folders (audit M001-02).
 - 2026-12-31 Nine desktop test files now load English and Arabic through the same function. A language change in one file leaves the others alone (audit M001-01).
 - 2026-12-31 The phone tries every address once more with its full time after ApplyCalm's server, and never drops the key its computer waits with, as the council's second round asked (#724). Settings says so when that server is full. A test helper took a limit of the server's connection for the wait before the next call, which failed on GitHub alone, and a wait without an end held up its `red-check`.
-- 2026-12-31 Settings says that an Off of Away from home was not saved also while Phone access is off, and drops the trouble of a phone that was removed. On Android the phone also gets through a network’s proxy to our server.
