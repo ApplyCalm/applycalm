@@ -174,15 +174,17 @@ void test("the reports of several machines count only when every part left its o
 void test("a suite that passed and left no report is a fault", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-coverage-report-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const there = join(folder, "there.info");
-  writeFileSync(there, "");
-  requireReports([{ name: "core", report: there }]);
+  const [core, empty] = [join(folder, "core.info"), join(folder, "empty.info")];
+  writeFileSync(core, lcov(RUNS, [[1, 1]]));
+  writeFileSync(empty, "");
+  requireReports([{ name: "core", report: core }]);
   assert.throws(
     () =>
       requireReports([
-        { name: "core", report: there },
+        { name: "core", report: core },
         { name: "ui", report: join(folder, "gone.info") },
+        { name: "desktop", report: empty },
       ]),
-    /ui left no report/,
+    /ui, desktop left no report/,
   );
 });

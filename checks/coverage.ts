@@ -147,9 +147,12 @@ interface Measured {
   readonly report: string;
 }
 
+const isEmpty = (report: string): boolean =>
+  !existsSync(report) || !readFileSync(report, "utf8").includes("SF:");
+
 /** Fails when a suite that passed left no report, since its lines would count as run by no test. */
 export function requireReports(suites: readonly Measured[]): void {
-  const without = suites.filter(({ report: path }) => !existsSync(path)).map(({ name }) => name);
+  const without = suites.filter(({ report: path }) => isEmpty(path)).map(({ name }) => name);
   if (without.length > 0) throw new Error(`${without.join(", ")} left no report of its coverage.`);
 }
 
