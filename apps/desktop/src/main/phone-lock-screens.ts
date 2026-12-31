@@ -20,7 +20,7 @@ export interface PhoneLockScreensOptions {
   /** What keeps the way to each phone, with the status that stands there. */
   readonly notices: Pick<
     PhoneNotices,
-    "lockScreens" | "stillStands" | "allows" | "statusOver" | "listen"
+    "lockScreens" | "leftOn" | "stillStands" | "statusOver" | "tooOld" | "listen"
   >;
   readonly server: PassToLockScreen;
   /** What the phones are told, once Phone access is served. */
@@ -47,6 +47,8 @@ interface Told {
   /** Whether the phone's open app shows it, it stands for now, it has to be told again, or it takes
    * nothing until a wait is over. */
   now: "here" | "stands" | "again" | "waits";
+  /** Whether it was an end that did not get through, as far as this computer heard. */
+  readonly ending: boolean;
 }
 
 export class PhoneLockScreens {
@@ -90,31 +92,26 @@ export class PhoneLockScreens {
     const told = phones();
     if (told === undefined || this.#outdated) return;
     const standing = await notices.lockScreens();
-    const away = standing.filter(({ id }) => !told.isHere(id));
-    for (const to of standing) this.#finds(to, away.includes(to));
-    await Promise.all([this.#left(standing), this.#tells(away, told)]);
+    const left = notices.leftOn();
+    const away = [...standing].flatMap(([id, to]) => (told.isHere(id) ? [] : [to]));
+    for (const to of standing.values()) this.#finds(to, away.includes(to));
+    this.#keepsOnly([...standing.values(), ...left]);
+    await Promise.all([...left.map((to) => this.#ends(to)), this.#tells(away, told)]);
   }
 
   /** Keeps what is known of the status of `to`, which its open app changes by itself. */
   #finds(to: WithLockScreen, away: boolean): void {
     const last = this.#last(to);
     if (away && last !== undefined && last.now !== "here") return;
-    this.#told.set(to.publicKey, { to, shows: undefined, now: away ? "again" : "here" });
+    const now = away ? "again" : "here";
+    this.#told.set(to.publicKey, { to, shows: undefined, now, ending: false });
   }
 
-  /**
-   * Takes it off the phones the person removed, and tries until that got through or the app closes.
-   * A phone that wants no more of this, or shows none any more, sees to its own.
-   */
-  async #left(standing: readonly WithLockScreen[]): Promise<void> {
-    const still = new Set(standing.map(({ publicKey }) => publicKey));
-    const left = [...this.#told.values()].filter(({ to }) => !still.has(to.publicKey));
-    await Promise.all(
-      left.map(async ({ to }) => {
-        if (await this.#options.notices.allows(to.publicKey)) this.#told.delete(to.publicKey);
-        else await this.#ends(to);
-      }),
-    );
+  /** A phone that wants no more of this, or shows none any more, sees to its own status. */
+  #keepsOnly(phones: readonly WithLockScreen[]): void {
+    const known = new Set(phones.map(({ publicKey }) => publicKey));
+    for (const publicKey of this.#told.keys())
+      if (!known.has(publicKey)) this.#told.delete(publicKey);
   }
 
   async #tells(away: readonly WithLockScreen[], told: PhonesTold): Promise<void> {
@@ -127,7 +124,13 @@ export class PhoneLockScreens {
     if (!over) this.#quiet = undefined;
     // Nobody sees a list once Phone access is off, so nothing has to settle first.
     else if (needs !== undefined && !this.#settled()) return;
-    await Promise.all(away.map((to) => (over ? this.#ends(to) : this.#shows(to, needs))));
+    await Promise.all(
+      away.map(async (to) => {
+        if (!over) return this.#shows(to, needs);
+        // Its app can have opened since the look began, and then shows the status itself.
+        if (needs === undefined || (await this.#stillAway(to))) await this.#ends(to);
+      }),
+    );
   }
 
   /** Whether nothing waited and nothing worked for long enough. */
@@ -151,10 +154,13 @@ export class PhoneLockScreens {
 
   async #ends(to: WithLockScreen): Promise<void> {
     const last = this.#last(to);
-    if (last?.now === "waits") return;
+    // A change that waits does not hold it up, as names may still stand there.
+    if (last?.now === "waits" && last.ending) return;
     const { server, notices } = this.#options;
     const ended = await server.end(to.way, to.lockScreen.status);
-    if (ended !== "passed") return this.#went(to, ended, last?.shows);
+    // The answer to an end can be lost, and the next one then finds nothing there.
+    const over = ended === "passed" || (ended === "gone" && last?.ending === true);
+    if (!over) return this.#went(to, ended, { shows: last?.shows, ending: true });
     this.#told.delete(to.publicKey);
     await notices.statusOver(to, "tookOff");
   }
@@ -170,29 +176,34 @@ export class PhoneLockScreens {
     const oldAt = DateTime.makeUnsafe(Date.now() + OLD_MS);
     const now = { shows, oldAt, news: last?.shows !== shows };
     const passed = await this.#options.server.show(way, lockScreen.status, now);
-    return this.#went(to, passed, passed === "passed" ? shows : last?.shows);
+    const stands = passed === "passed" ? shows : last?.shows;
+    return this.#went(to, passed, { shows: stands, ending: false });
   }
 
   /** Whether `to` may still be told, as the person can have removed it or opened its app since the
    * look began. */
   async #stillAway(to: WithLockScreen): Promise<boolean> {
-    const stands = await this.#options.notices.stillStands(to);
+    const id = await this.#options.notices.stillStands(to);
     const told = this.#options.phones();
-    return stands && told?.turnedOff() === false && !told.isHere(to.id);
+    return id !== undefined && told?.turnedOff() === false && !told.isHere(id);
   }
 
-  /** Keeps how a word to `to` went, after which `shows` stands there as far as this computer knows. */
-  async #went(to: WithLockScreen, passed: Passed, shows: string | undefined): Promise<void> {
+  /** Keeps how a word to `to` went, and what stands there after it as far as this computer knows. */
+  async #went(
+    to: WithLockScreen,
+    passed: Passed,
+    after: Pick<Told, "shows" | "ending">,
+  ): Promise<void> {
     const { publicKey } = to;
     if (passed === "outdated") {
       this.#outdated = true;
-      return;
+      return this.#options.notices.tooOld(to);
     }
     if (passed === "gone") {
       this.#told.delete(publicKey);
       return this.#options.notices.statusOver(to, "gone");
     }
-    const told: Told = { to, shows, now: passed === "passed" ? "stands" : "waits" };
+    const told: Told = { ...after, to, now: passed === "passed" ? "stands" : "waits" };
     this.#told.set(publicKey, told);
     this.#options.after(
       () => {

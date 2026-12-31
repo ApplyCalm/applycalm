@@ -2,7 +2,7 @@
 // (phone-notices.ts). It stays outside the workspace, so no exported copy holds a key of the server.
 import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { type HandedLockScreen, NoticesWay } from "@applycalm/core/phone-link/notices";
+import { type HandedLockScreen, NoticesSet, NoticesWay } from "@applycalm/core/phone-link/notices";
 import { writePrivateFile } from "@applycalm/core/private-file";
 import { Option, Redacted, Schema } from "effect";
 import { isMissing } from "./file-errors.ts";
@@ -13,6 +13,8 @@ const KeptWay = Schema.Struct({
   ...NoticesWay.fields,
   /** Whether the last notification got through to the phone. */
   reached: Schema.Boolean,
+  /** The last status this computer took off the phone. */
+  tookOff: NoticesSet.fields.tookOff,
 });
 export type KeptWay = typeof KeptWay.Type;
 
@@ -25,11 +27,18 @@ export interface ToPhone {
   readonly way: NoticesWay;
 }
 
-/** A phone the person allows, with the status that stands on its lock screen. */
+/** A phone with the status that stands on its lock screen. */
 export interface WithLockScreen extends ToPhone {
-  readonly id: number;
   readonly lockScreen: HandedLockScreen;
 }
+
+/** The phone of `publicKey`, where `way` has a status on its lock screen. */
+export const showing = (publicKey: string, way: KeptWay | undefined): readonly WithLockScreen[] =>
+  way?.lockScreen === undefined ? [] : [{ publicKey, way, lockScreen: way.lockScreen }];
+
+/** The status this computer took off last, which outlives the next way the phone hands over. */
+export const tookOffIn = (way: KeptWay | undefined): Pick<KeptWay, "tookOff"> =>
+  way?.tookOff === undefined ? {} : { tookOff: way.tookOff };
 
 /** Whether both reach the same phone with the same key. */
 export const sameWay = (one: NoticesWay, other: NoticesWay): boolean =>

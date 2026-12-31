@@ -6,10 +6,11 @@ import { test } from "node:test";
 import { setImmediate as turnOfLoop } from "node:timers/promises";
 import { removePhone } from "@applycalm/core/paired-devices";
 import { OLD_MS, RENEW_MS } from "@applycalm/core/phone-link/lock-screen";
-import { AppTooOld, NotPassedOn, TooMany } from "@applycalm/server-contract/refusals";
+import { AppTooOld, NotPassedOn, TokenGone, TooMany } from "@applycalm/server-contract/refusals";
 import { DateTime } from "effect";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { PHONE_NOTICE_FILE } from "../../src/main/phone-notice-file.ts";
+import { standsAs } from "../lock-screen-handed.ts";
 import { lockScreensOn, showing } from "./phone-lock-screens-desk.ts";
 import { asksSite, type Desk, deskOn, HOST } from "./phone-notices-desk.ts";
 
@@ -20,6 +21,8 @@ const SETTLES_MS = 10_000;
 /** What the server passed on to lock screens since the last look. */
 const passedOn = ({ server }: Desk) =>
   server.lockScreens.splice(0).map(({ status, shows, news }) => ({ status, shows, news }));
+
+const endedOn = ({ server }: Desk) => server.ended.map(({ status }) => status);
 
 /** The person removes the phone at the computer. */
 async function removes({ workspace, notices }: Desk, phone: number) {
@@ -91,10 +94,7 @@ void test("it goes once nothing waits and nothing works, and is not called again
   assert.deepEqual(desk.server.ended, []);
   assert.deepEqual(await pass(), [RENEW_MS, SETTLES_MS]);
   assert.deepEqual(passedOn(desk), []);
-  assert.deepEqual(
-    desk.server.ended.map(({ status }) => status),
-    ["status-1"],
-  );
+  assert.deepEqual(endedOn(desk), ["status-1"]);
   assert.doesNotMatch(inFile(desk), /"lockScreen"/u);
   await asksSite(desk, "Harbor Grid", "Designer");
   await changed();
@@ -115,6 +115,22 @@ void test("it stays where the agent goes on a moment after the person's answer",
   // Later, nothing waits for a moment once more.
   assert.deepEqual(await pass(), [RENEW_MS, SETTLES_MS, RENEW_MS]);
   assert.deepEqual(desk.server.ended, []);
+});
+
+void test("one whose phone app opens as the computer is about to take it off stays", async () => {
+  const { desk, phone, application, state, changed, pass } = await closed();
+  await desk.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+  await changed();
+  const { read } = state;
+  const answer = Promise.withResolvers<void>();
+  state.slow = answer.promise;
+  const passed = pass();
+  while (state.read === read) await turnOfLoop();
+  state.here.add(phone.id);
+  answer.resolve();
+  await passed;
+  assert.deepEqual(desk.server.ended, []);
+  assert.match(inFile(desk), /"lockScreen"/u);
 });
 
 void test("it goes as the person turns Phone access off", async () => {
@@ -193,6 +209,41 @@ void test("nor does one that was removed before the computer told it anything", 
   await changed();
   assert.deepEqual(passedOn(desk), []);
   assert.equal(desk.server.ended.length, 1);
+});
+
+void test("nor does one that was removed while the computer still waited to hear of another phone", async () => {
+  const { desk, lockScreens } = await closed();
+  const { calls } = desk.state;
+  const answer = Promise.withResolvers<void>();
+  desk.state.slow = answer.promise;
+  await asksSite(desk, "Harbor Grid", "Designer");
+  lockScreens.changed();
+  while (desk.state.calls === calls) await turnOfLoop();
+  desk.state.slow = Promise.resolve();
+  const other = await showing(desk, "status-9");
+  await removes(desk, other.id);
+  answer.resolve();
+  await lockScreens.idle();
+  assert.deepEqual(endedOn(desk), ["status-9"]);
+});
+
+void test("an end does not wait until a change that did not get through is due again", async () => {
+  const { desk, phone, changed } = await closed();
+  desk.server.refuses.push(new NotPassedOn());
+  await asksSite(desk, "Harbor Grid", "Designer");
+  await changed();
+  await removes(desk, phone.id);
+  await changed();
+  assert.deepEqual(endedOn(desk), ["status-1"]);
+});
+
+void test("it goes on where Apple reaches the phone with no notification any more", async () => {
+  const { desk, phone, changed, drawn } = await closed();
+  await phone.says({ notices: null, lockScreen: standsAs("status-1") });
+  const application = await asksSite(desk, "Harbor Grid", "Designer");
+  await desk.changed(application);
+  await changed();
+  assert.deepEqual(passedOn(desk), [{ status: "status-1", shows: await drawn(), news: true }]);
 });
 
 void test("a phone removed while the computer reads the applications hears no name of them", async () => {
@@ -281,8 +332,20 @@ void test("the phone hears which status the computer took off, and not of one th
   assert.deepEqual(await desk.notices.set(way, asker), { reached: true, tookOff: "status-1" });
 });
 
-void test("a computer too old for the server calls it no more", async () => {
-  const { desk, changed, pass } = await closed();
+void test("it hears so after a restart too, and where the answer to the end was lost", async () => {
+  const { desk, phone, state, changed, pass } = await closed();
+  const { way, asker } = phone;
+  // Apple took it away, and the server forgot it, but the computer heard nothing of that.
+  desk.server.refuses.push(new NotPassedOn(), new TokenGone());
+  state.turnedOff = true;
+  await changed();
+  await pass();
+  const next = await deskOn(desk.server, desk.data);
+  assert.deepEqual(await next.notices.set(way, asker), { reached: true, tookOff: "status-1" });
+});
+
+void test("a computer too old for the server calls it no more, and says so", async () => {
+  const { desk, phone, changed, pass } = await closed();
   desk.server.tooOld = new AppTooOld();
   await asksSite(desk, "Harbor Grid", "Designer");
   await changed();
@@ -290,6 +353,9 @@ void test("a computer too old for the server calls it no more", async () => {
   await asksSite(desk, "Quay Side Press", "Editor");
   await changed();
   await pass();
+  assert.deepEqual([...(await desk.notices.standing())], [[phone.id, "outdated"]]);
+  const told = await desk.notices.set(phone.way, phone.asker);
+  assert.deepEqual(told, { reached: false, outdated: true });
   assert.equal(desk.state.calls, calls);
 });
 
