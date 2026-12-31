@@ -17,7 +17,7 @@ import * as Hex from "effect/encoding/Hex";
 import { type CallOver, type CallTools, ComputerCall } from "./call.ts";
 import { type CallEnd, Calls } from "./calls.ts";
 import { type Kept, KeptComputer, type SafeBox } from "./kept.ts";
-import { keptAfter, keptWaiting, sameKept } from "./kept-after.ts";
+import { keptAfter, keptRefused, keptWaiting, sameKept } from "./kept-after.ts";
 
 /** How long the phone waits before each new call to a computer it lost. The last one repeats. */
 const AGAIN_MS = [1000, 2000, 4000, 8000, 15_000] as const;
@@ -39,6 +39,8 @@ interface Paired {
   readonly throughServer?: true;
   /** Whether the phone has a key for that. */
   readonly canMeet?: true;
+  /** Whether the server said that this app is too old for it. */
+  readonly tooOldForServer?: true;
   /** What the computer calls itself, once it said so. */
   readonly name?: string;
   /** What the computer calls this phone, once it said so. */
@@ -85,14 +87,14 @@ export class PhoneLink {
   #kept: Kept | undefined;
   /** The computer that just allowed the phone, until the safe holds it. No screen shows it yet. */
   #saving: Kept | undefined;
-  /** Whether the safe holds what the phone knows of its computer, once the last write ended. */
-  #written: Promise<boolean> = Promise.resolve(true);
   #paired: Paired | undefined;
   #call: ComputerCall | undefined;
   /** The address that answered last, which is called first. */
   #host: string | undefined;
   /** Whether the phone last had the computer through the server. */
   #there = false;
+  /** Whether the server said that this app is too old for it. The app goes on without it then. */
+  #tooOld = false;
   /** The calls the computer carries out, as it said last. */
   #carriesOut: readonly string[] = FIRST_CALLS;
   #phoneName: string | undefined;
@@ -268,6 +270,7 @@ export class PhoneLink {
       host: this.#host ?? this.#kept?.hosts[0] ?? "",
       ...(this.#there ? { throughServer: true } : {}),
       ...(this.#kept?.meet === undefined ? {} : { canMeet: true }),
+      ...(this.#tooOld ? { tooOldForServer: true } : {}),
       ...(this.#kept?.name === undefined ? {} : { name: this.#kept.name }),
       ...(this.#phoneName === undefined ? {} : { phone: this.#phoneName }),
       waiting,
@@ -357,7 +360,8 @@ export class PhoneLink {
       this.#told(message);
       const { hosts, port, key } = invite;
       const known = { ownKey: own.privateKey, key, hosts, port };
-      void this.#admitted(keptAfter(known, message, this.#host), this.#saysKept(message.meet));
+      const said = this.#usable(message);
+      void this.#admitted(keptAfter(known, said, this.#host), this.#saysKept(said.meet));
     }
   }
 
@@ -367,8 +371,7 @@ export class PhoneLink {
     this.#saving = kept;
     this.#asking = undefined;
     this.#connected();
-    this.#written = this.#write(kept);
-    const written = await this.#written;
+    const written = await this.#keep.write(kept);
     // The person or the computer ended it meanwhile.
     if (this.#saving !== kept) return;
     this.#saving = undefined;
@@ -390,10 +393,11 @@ export class PhoneLink {
     if (!this.#inFront) return;
     const { ownKey, ...computer } = this.#kept;
     const { hosts } = computer;
-    const [first] = hosts.filter((host) => host === this.#host);
+    const last = this.#host ?? computer.home;
+    const [first] = hosts.filter((host) => host === last);
     const order = first === undefined ? hosts : [first, ...hosts.filter((host) => host !== first)];
     const call = new ComputerCall(
-      this.#tools,
+      { ...this.#tools, meets: this.#tooOld ? undefined : this.#tools.meets },
       {
         own: this.#tools.crypto.keyPairOf(ownKey),
         computer: { ...computer, hosts: order, wasThere: this.#there },
@@ -401,6 +405,9 @@ export class PhoneLink {
       {
         opened: (host) => this.#reached(host),
         heard: (message) => this.#heard(message),
+        tooOldForServer: () => {
+          this.#tooOld = true;
+        },
         over: (why) => this.#lost(why),
       },
     );
@@ -427,7 +434,7 @@ export class PhoneLink {
     }
     if (message.state === "allowed") {
       this.#told(message);
-      void this.#moved(message);
+      void this.#moved(this.#usable(message));
       this.#connected();
     } else if (message.state === "refused") void this.#removed();
   }
@@ -437,6 +444,12 @@ export class PhoneLink {
     this.#carriesOut = calls ?? FIRST_CALLS;
     this.#phoneName = phone;
     this.#ahead = now === undefined ? undefined : now - this.#tools.clock.steady();
+  }
+
+  /** What this build can use of it. One that knows no server keeps no key for it, and must not tell
+   * the computer that it does. */
+  #usable(computer: Computer): Computer {
+    return this.#tools.meets === undefined ? { ...computer, meet: null } : computer;
   }
 
   #connected(): void {
@@ -456,19 +469,12 @@ export class PhoneLink {
     const before = this.#kept;
     if (before === undefined) return false;
     const after = next(before);
-    if (sameKept(before, after)) return this.#written;
-    this.#kept = after;
-    this.#written = this.#write(after);
-    const written = await this.#written;
-    // The computer says it again on the next connection, and it is written then. Meanwhile the
-    // phone may have been removed.
-    if (!written && this.#kept === after) this.#kept = before;
-    return written;
-  }
-
-  async #write(kept: Kept): Promise<boolean> {
-    const [{ status }] = await Promise.allSettled([this.#keep.write(kept)]);
-    return status === "fulfilled";
+    if (!sameKept(before, after)) this.#kept = after;
+    const held = await this.#keep.write(after);
+    // The computer says it again on the next connection, and the safe is asked again then.
+    // Meanwhile the phone may have been removed.
+    if (!held && this.#kept === after) this.#kept = keptRefused(before, after);
+    return held;
   }
 
   /** Answers how to tell the computer, on the connection of now, that the phone keeps `key`. It
@@ -478,7 +484,7 @@ export class PhoneLink {
     return () => {
       if (key === undefined || key === null) return;
       // It fails only when the call is over, and the next one says it.
-      void Promise.allSettled([call?.send({ type: "meetKept", key })]);
+      void Promise.allSettled([(async () => call?.send({ type: "meetKept", key }))()]);
     };
   }
 

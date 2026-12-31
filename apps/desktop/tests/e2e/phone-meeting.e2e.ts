@@ -3,7 +3,9 @@
 // comes in from elsewhere, and Off cuts it off. Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-meeting
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdirSync, rmdirSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
@@ -112,6 +114,47 @@ void test(
     } finally {
       await app.close();
       await place.close();
+    }
+  },
+);
+
+void test(
+  "with a port taken at home, Settings says that phones connect through the server while it answers",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const folder = freshFolder("phone-meeting-port");
+    const other = createServer().unref();
+    other.listen(0, "::1");
+    await once(other, "listening");
+    const at = other.address();
+    assert.ok(typeof at === "object" && at !== null);
+    const place = await meetingPlace();
+    const phones = { on: true, port: at.port };
+    const app = await startApp(
+      folder,
+      { language: "ar", appearance: "light", phones },
+      { APPLYCALM_PHONE_ADDRESSES: "127.0.0.1 ::1", APPLYCALM_SERVER: place.address },
+    );
+    try {
+      const { page } = app;
+      const { phone } = await pairOne(page, say, folder, "هاتف رنا");
+      const none = page.getByText(say("settings.phones.portTakenPartly"));
+      const through = page.getByText(say("settings.phones.portTakenPartlyServer"));
+      await shown(none);
+      await awayChoice(page, say, "on").click();
+      await keeps(phone, (await welcomed(phone)).meet);
+      await place.computer();
+      await shown(through);
+      assert.equal(await none.count(), 0);
+      await place.close();
+      await shown(page.getByText(say("settings.phones.awayNoServer")), { timeout: STEP_MS });
+      await shown(none);
+      assert.equal(await through.count(), 0);
+    } finally {
+      await app.close();
+      await place.close();
+      other.close();
     }
   },
 );

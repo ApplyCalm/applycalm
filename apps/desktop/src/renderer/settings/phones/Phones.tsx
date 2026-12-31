@@ -30,13 +30,18 @@ type Run = (action: Promise<void>, failed?: Failed) => void;
 const chosenOf = ({ state }: PhonesView["access"]) =>
   state === "offNotSaved" ? null : state === "off" ? "off" : "on";
 
-/** Why no phone can connect though Phone access is on, or what the firewall may ask. */
+/** Whether the phones that know the way can come through ApplyCalm's own server now. */
+const isServed = (away: PhonesView["away"]) => away?.choice === "on" && away.trouble === undefined;
+
+/** Why no phone can connect at home though Phone access is on, or what the firewall may ask. */
 function AccessNote({
   access,
+  served,
   connected,
   onOtherPort,
 }: {
   readonly access: PhonesView["access"];
+  readonly served: boolean;
   /** A phone is here, so the firewall lets them in. */
   readonly connected: boolean;
   readonly onOtherPort: () => void;
@@ -52,10 +57,10 @@ function AccessNote({
     );
   const says = {
     offNotSaved: t("settings.phones.offNotSaved"),
-    noAddress: t("settings.phones.noAddress"),
+    noAddress: served ? t("settings.phones.noAddressServer") : t("settings.phones.noAddress"),
     failed: t("settings.phones.notStarted"),
-    portTaken: t("settings.phones.portTaken"),
-    on: t("settings.phones.portTakenPartly"),
+    portTaken: served ? t("settings.phones.portTakenServer") : t("settings.phones.portTaken"),
+    on: served ? t("settings.phones.portTakenPartlyServer") : t("settings.phones.portTakenPartly"),
   };
   return (
     <div className="flex flex-col items-start gap-3">
@@ -113,6 +118,7 @@ function AccessRow({
     >
       <AccessNote
         access={access}
+        served={isServed(away)}
         connected={connected}
         onOtherPort={() => run(actions.otherPhonePort())}
       />
@@ -146,13 +152,15 @@ function PhoneNotices({ notices, off }: Pick<Phone, "notices"> & { readonly off:
 
 function PhoneRow({
   phone,
+  served,
   off,
   onRemove,
 }: {
   readonly phone: Phone;
+  readonly served: boolean;
   /** Phone access is off, so nothing goes to it. */
   readonly off: boolean;
-  readonly onRemove: () => void;
+  readonly onRemove: (phone: Phone) => void;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -174,13 +182,13 @@ function PhoneRow({
           size="small"
           kind="remove"
           aria-label={t("settings.phones.removeNamed", { name: isolated(phone.name) })}
-          onClick={onRemove}
+          onClick={() => onRemove(phone)}
         >
           {t("settings.phones.remove")}
         </Button>
       }
     >
-      <PhoneAway away={off ? null : phone.away} />
+      <PhoneAway away={off || !served ? null : phone.away} />
       <PhoneNotices notices={phone.notices} off={off} />
     </SettingsRow>
   );
@@ -195,7 +203,7 @@ const Trouble = ({ children }: { readonly children: string }) => (
 
 /** The phones the person allowed, each with its Remove, which asks first. */
 function YourPhones({
-  view: { access, phones },
+  view: { access, away, phones },
   stays,
   onRemove,
 }: {
@@ -205,6 +213,7 @@ function YourPhones({
   readonly onRemove: (phone: Phone) => void;
 }) {
   const { t } = useTranslation();
+  const served = isServed(away);
   const off = access.state === "off" || access.state === "offNotSaved";
   const list = useRef<HTMLDivElement>(null);
   const confirmed = useRef(false);
@@ -231,7 +240,7 @@ function YourPhones({
           <p className="px-4 py-3 text-body text-ink-muted">{t("settings.phones.none")}</p>
         ) : (
           phones.map((phone) => (
-            <PhoneRow key={phone.id} phone={phone} off={off} onRemove={() => ask(phone)} />
+            <PhoneRow key={phone.id} phone={phone} served={served} off={off} onRemove={ask} />
           ))
         )}
       </SettingsSection>

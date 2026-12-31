@@ -7,6 +7,8 @@ interface Ways {
   readonly server: boolean;
   /** Whether the phone has a key to meet its computer there. */
   readonly canMeet: boolean;
+  /** Whether the server said that this app is too old for it. */
+  readonly tooOld: boolean;
 }
 
 interface AwayWords {
@@ -18,9 +20,15 @@ interface AwayWords {
   readonly howTo: string;
 }
 
-export function awayWords(t: TFunction, { server, canMeet }: Ways): AwayWords {
+export function awayWords(t: TFunction, { server, canMeet, tooOld }: Ways): AwayWords {
   if (!server)
     return { help: t("needs.awayHelp"), short: t("needs.awayShort"), howTo: t("help.awayHelp") };
+  if (tooOld)
+    return {
+      help: t("needs.awayHelpOld"),
+      short: t("needs.awayShortOld"),
+      howTo: t("help.awayHelpOld"),
+    };
   if (canMeet)
     return {
       help: t("needs.awayHelpServer"),

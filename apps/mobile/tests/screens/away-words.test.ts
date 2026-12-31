@@ -10,8 +10,8 @@ for (const [language, choice] of [
   ["ar", "«خارج المنزل»"],
 ] as const) {
   const { t }: { readonly t: TFunction } = wordsIn(language);
-  const said = (server: boolean, canMeet: boolean) => {
-    const { help, short, howTo } = awayWords(t, { server, canMeet });
+  const said = (server: boolean, canMeet: boolean, tooOld = false) => {
+    const { help, short, howTo } = awayWords(t, { server, canMeet, tooOld });
     return [help, short, howTo];
   };
 
@@ -23,6 +23,11 @@ for (const [language, choice] of [
     const [help, short, howTo] = said(true, false);
     assert.ok(help?.includes(choice) === true && howTo?.includes(choice) === true);
     assert.ok(short?.includes("Tailscale") === false);
+  });
+
+  void test(`in ${language}, an app too old for the server is told to update`, () => {
+    for (const text of said(true, true, true)) assert.match(text, /[Uu]pdate|حدّث/u);
+    for (const text of said(true, true)) assert.doesNotMatch(text, /[Uu]pdate|حدّث/u);
   });
 
   void test(`in ${language}, a phone that has one is not sent to Tailscale`, () => {

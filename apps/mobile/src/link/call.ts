@@ -18,6 +18,8 @@ interface CallEvents {
   /** The computer answered at its address `host`, or through the server where there is none. */
   readonly opened: (host: string | undefined) => void;
   readonly heard: (message: FromComputer) => void;
+  /** The server says that this app is too old for it. The call goes on with the addresses. */
+  readonly tooOldForServer?: () => void;
   /** Said once, and never after `end`. */
   readonly over: (why: CallOver) => void;
 }
@@ -48,7 +50,8 @@ interface Listening {
   readonly line: PhoneEnd;
   /** Something took the call. */
   readonly met: () => void;
-  readonly leave: (why?: CallOver) => void;
+  readonly closed: (code: number | undefined) => void;
+  readonly leave: () => void;
 }
 
 export class ComputerCall {
@@ -142,7 +145,13 @@ export class ComputerCall {
     const met = () => {
       this.#met ||= way.host !== undefined;
     };
-    this.#listen(socket, { line, met, leave });
+    // Any device at an address could close with the same code.
+    const closed = (code: number | undefined) => {
+      const isTooOld = way.host === undefined && code === MEET_CLOSED.tooOld;
+      if (isTooOld && !left && !this.#over) this.#events.tooOldForServer?.();
+      leave();
+    };
+    this.#listen(socket, { line, met, closed, leave });
   }
 
   #waitForMore({ quietMs }: Way, leave: () => void): void {
@@ -150,7 +159,7 @@ export class ComputerCall {
     this.#stopWaiting = this.#tools.clock.after(quietMs, () => leave());
   }
 
-  #listen(socket: WebSocket, { line, met, leave }: Listening): void {
+  #listen(socket: WebSocket, { line, met, closed, leave }: Listening): void {
     let work: Promise<unknown> = Promise.resolve();
     // A step fails only on a fault of this app's own, and has then closed the socket.
     const then = (step: Promise<void>) => {
@@ -172,8 +181,7 @@ export class ComputerCall {
     });
     // What came before the close may still be waiting to be decrypted. An error comes with a close.
     socket.addEventListener("close", ({ code }) => {
-      const why = code === MEET_CLOSED.tooOld ? "updatePhone" : undefined;
-      void work.then(() => leave(why));
+      void work.then(() => closed(code));
     });
   }
 }

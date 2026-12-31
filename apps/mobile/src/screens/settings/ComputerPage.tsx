@@ -24,9 +24,9 @@ export function ComputerPage() {
         <Fact name={t("settings.connection")}>
           <Marked {...connectionWords(t)[connection]} size="body" state />
         </Fact>
-        <Fact name={t("settings.address")}>
+        <Fact name={throughServer ? t("settings.through") : t("settings.address")}>
           {throughServer ? (
-            <Words>{t("settings.throughServer")}</Words>
+            <Words>{t("settings.ourServer")}</Words>
           ) : (
             <Words selectable address>
               {host}
