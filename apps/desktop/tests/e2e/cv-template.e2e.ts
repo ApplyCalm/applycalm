@@ -25,13 +25,12 @@ import {
 import {
   appWith,
   attachmentShot,
-  FIT_TURN,
+  firstBulletTurns,
   importCvs,
   importTurn,
   LUMEN,
   toFitCard,
 } from "./fit-steps.ts";
-import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
 
@@ -51,23 +50,7 @@ const LINE = {
   en: "Built the renderer that couriers read in 12 cities.",
   ar: "بنيت المحرك الذي يقرؤه السعاة في 12 مدينة.",
 };
-const turnsAfterImport = (language: Language) => [
-  { calls: firstTurnCalls(FORM) },
-  FIT_TURN,
-  {
-    calls: [
-      {
-        name: "ac_resume_propose_diff",
-        arguments: {
-          patches: [
-            { kind: "rewrite_bullet", entry: 1, bullet: 0, text: LINE[language], cites: [1] },
-          ],
-        },
-      },
-    ],
-  },
-  { calls: [] },
-];
+const turnsAfterImport = (language: Language) => firstBulletTurns(FORM, LINE[language]);
 
 const TEMPLATES = ["cvs.classic", "cvs.compact", "cvs.modern"] as const;
 type Named = (typeof TEMPLATES)[number];
