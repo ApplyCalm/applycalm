@@ -17,6 +17,7 @@
 /packages/core/tsconfig.json @AbanoubNassem
 /packages/harness-bridge/tsconfig.json @AbanoubNassem
 /packages/resume-engine/tsconfig.json @AbanoubNassem
+/packages/server-contract/tsconfig.json @AbanoubNassem
 /bunfig.toml @AbanoubNassem
 /package.json @AbanoubNassem
 /approved-dependencies.txt @AbanoubNassem

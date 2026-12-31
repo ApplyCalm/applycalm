@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-31 The checks cover the package of the server's calls: its types, its settings on the judge's list, and a floor of 99% for its coverage.
 - 2026-12-31 The calls of ApplyCalm's own optional server are written down in a package that both apps and the private server will share. A phone registers without an account and makes the keys of its computers. It says all of itself in one call with a number that rises, so a call can be repeated and one that arrives late changes nothing. Neither app calls the server yet, and it runs nowhere.
 - 2026-12-31 The Phase 0 request log counted 14 bytes for `café مكتب` in a text stream after the test first gave `NaN`. The five isolated tests passed under Bun and Node.
 - 2026-12-31 The Phase 0 request log now reads split UTF-8 characters correctly and reports the original byte count, including whitespace. It used to count 15 for a 23-byte request.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-30 ApplyCalm can go on with its window closed: a switch in Settings, off at first, keeps the agent, the job checks and the reminders going behind an icon. A quit now asks first while filled forms are open.
 - 2026-12-30 The desktop tests now check where a new tab posts its form. The local pages accept Arabic text and half-width kana and ignore events outside forms. Each server holds its own first request. A failed send ends the wait, a reader can leave before a download starts, and the socket reads a split message once in full (audit R045-07, R045-18, R045-19, R045-22, R045-25, R045-27 and R045-30).
 - 2026-12-30 The Windows build that GitHub signs keeps latest.yml beside the installer, by which an installed app finds its next version.
-- 2026-12-30 An update that goes quiet is now really ended, so a late answer can't damage the next download, and a copy from the .deb finds newer versions again. The second council round found both.
