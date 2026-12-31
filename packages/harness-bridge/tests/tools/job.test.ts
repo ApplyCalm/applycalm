@@ -8,14 +8,11 @@ import { addApplication, listApplications } from "@applycalm/core/applications";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer, ManagedRuntime, Schema, Stream } from "effect";
-import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import { jobHandlers, JobToolkit } from "../../src/tools/job.ts";
 import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
+import { store } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
-
-const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
 
 // Made-up data only (AGENTS.md, rule 8). The person pasted a link, so the job is not read yet.
 const UNREAD = {

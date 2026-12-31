@@ -2,15 +2,13 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { Server } from "node:net";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { DATABASE_FILE, storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { serveTools, startFitTools } from "../../src/tools/server.ts";
-
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+import { runs } from "./test-folder.ts";
 
 /** Runs `body` in a folder of its own, which has to go in one step once the server has stopped. */
 async function inFolder(body: (folder: string) => Promise<void>) {

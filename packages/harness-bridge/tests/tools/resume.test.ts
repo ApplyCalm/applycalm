@@ -6,26 +6,13 @@ import { addApplication, listApplications, recordJob } from "@applycalm/core/app
 import { addCv } from "@applycalm/core/cvs";
 import { skipFit } from "@applycalm/core/fit";
 import { addEntry, type Entry, updateEntry } from "@applycalm/core/profile";
-import { askSite, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import { askSite, proposeRoute, startRun } from "@applycalm/core/runs";
 import { answerCard } from "../../../core/tests/site-card.ts";
-import { connect } from "../../src/mcp-client.ts";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
+import { call, kinds as eventsOf, store, UNREAD } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
 
-const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
-
-// Made-up data only (AGENTS.md, rule 8). The person pasted a link, so the job is not read yet.
-const UNREAD = {
-  company: null,
-  roleTitle: null,
-  location: null,
-  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
-  status: "in_progress" as const,
-};
+// Made-up data only (AGENTS.md, rule 8).
 const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
@@ -96,28 +83,8 @@ async function withRun(body: (run: Run) => Promise<void>) {
   }
 }
 
-const CallResult = Schema.Struct({
-  isError: Schema.Boolean,
-  structuredContent: Schema.optionalKey(Schema.Unknown),
-  content: Schema.Array(
-    Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
-  ),
-});
-
-/** The tool's answer, or undefined when its input broke the schema and MCP refused it. */
-async function call(server: ToolServer, name: string, args: object) {
-  const reply = await (await connect(server)).call("tools/call", { name, arguments: args });
-  return reply.result === undefined
-    ? undefined
-    : Schema.decodeUnknownSync(CallResult)(reply.result);
-}
-
 const statuses = async (folder: string) =>
   (await store(folder, listApplications)).map((row) => [row.id, row.status]);
-const eventsOf = async (folder: string, application: number) =>
-  (await store(folder, runsOf(application))).flatMap((run) =>
-    run.events.map((event) => event.kind),
-  );
 
 void test("ac_resume_list gives each CV with the entries it may show, and changes nothing", () =>
   withRun(async ({ server, folder, application, cv, role }) => {

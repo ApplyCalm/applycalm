@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addEntry, type Entry, type Profile, saveProfile } from "@applycalm/core/profile";
-import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
-import { connect } from "../../src/mcp-client.ts";
+import { call, store } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
 
 /** A fresh workspace folder with the tool server on it, both gone after the test. */
@@ -19,9 +17,6 @@ async function withServer(body: (server: ToolServer, folder: string) => Promise<
     await server.stop();
   }
 }
-
-const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
 
 // Made-up data only (AGENTS.md, rule 8).
 const PROFILE: Profile = {
@@ -62,20 +57,14 @@ const ARABIC: Entry = {
   skills: ["الكتابة"],
 };
 
-const CallResult = Schema.Struct({
-  isError: Schema.Boolean,
-  structuredContent: Schema.optionalKey(Schema.Unknown),
-  content: Schema.Array(
-    Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
-  ),
-});
 const Found = Schema.Struct({
   entries: Schema.Array(Schema.Struct({ id: Schema.Number, title: Schema.String })),
 });
 
 async function callTool(server: ToolServer, name: string, args: object) {
-  const reply = await (await connect(server)).call("tools/call", { name, arguments: args });
-  return Schema.decodeUnknownSync(CallResult)(reply.result);
+  const result = await call(server, name, args);
+  assert.ok(result, `${name} returned no tool result`);
+  return result;
 }
 
 async function search(server: ToolServer, query: string): Promise<string[]> {

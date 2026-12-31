@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { getTestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
+export const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 /** The folders of each test, and whether they are gone, as Bun does not tell that a test is over. */
 const foldersOf = new WeakMap<object, { readonly folders: string[]; gone: boolean }>();
 

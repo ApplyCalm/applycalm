@@ -1,7 +1,5 @@
 // An application at work with the thread tools, and the person's others beside it (ARCHITECTURE §3.6).
 import assert from "node:assert/strict";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { addApplication } from "@applycalm/core/applications";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
@@ -17,8 +15,6 @@ import type {
 } from "../../src/tools/threads.ts";
 import { call, store, toolNames } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
-
-export const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 
 // Made-up data only (AGENTS.md, rule 8).
 export const job = (company: string | null, roleTitle: string | null) => ({

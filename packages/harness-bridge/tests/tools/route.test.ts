@@ -13,24 +13,12 @@ import {
   startRun,
   waitingAsk,
 } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
+import { call, kinds as eventsOf, store, UNREAD } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
 
-const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
-
-// Made-up data only (AGENTS.md, rule 8). The person pasted a link, so the job is not read yet.
-const UNREAD = {
-  company: null,
-  roleTitle: null,
-  location: null,
-  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
-  status: "in_progress" as const,
-};
+// Made-up data only (AGENTS.md, rule 8).
 const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
 const HOST = "apply.workable.example";
 const EVIDENCE = "Kestrel Maps' careers page links to this form on Workable.";
@@ -65,28 +53,8 @@ async function withRun(
   }
 }
 
-const CallResult = Schema.Struct({
-  isError: Schema.Boolean,
-  structuredContent: Schema.optionalKey(Schema.Unknown),
-  content: Schema.Array(
-    Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
-  ),
-});
-
-/** The tool's answer, or undefined when its input broke the schema and MCP refused it. */
-async function call(server: ToolServer, name: string, args: object) {
-  const reply = await (await connect(server)).call("tools/call", { name, arguments: args });
-  return reply.result === undefined
-    ? undefined
-    : Schema.decodeUnknownSync(CallResult)(reply.result);
-}
-
 const routes = async (folder: string) =>
   (await store(folder, listApplications)).map((row) => [row.id, row.route, row.status]);
-const eventsOf = async (folder: string, application: number) =>
-  (await store(folder, runsOf(application))).flatMap((run) =>
-    run.events.map((event) => event.kind),
-  );
 
 void test("ac_route_propose keeps the route for the run's application only, and the feed shows it", () =>
   withRun(async ({ server, folder, application, other }) => {
