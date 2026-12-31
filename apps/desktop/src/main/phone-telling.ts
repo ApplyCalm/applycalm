@@ -1,13 +1,13 @@
 // What a phone gets while its app is closed, its notifications (phone-notices.ts) and its lock screen
 // (phone-lock-screens.ts), with the clock, the windows and the network of this app. A build that was
 // given no address of ApplyCalm's own server has none.
-import { app, net, powerMonitor } from "electron";
+import { app, powerMonitor } from "electron";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
+import { ownServer } from "./own-server.ts";
 import { PhoneLockScreens } from "./phone-lock-screens.ts";
 import { PhoneNotices, type PhoneNoticesOptions } from "./phone-notices.ts";
 import type { ServedPhones } from "./phones-ipc.ts";
 import { passerOn, passerToLockScreen } from "./server-notices.ts";
-import { serverOf } from "./test-run.ts";
 
 // How long after their last key or click the person counts as gone from the computer.
 const IDLE_SECONDS = 60;
@@ -26,10 +26,6 @@ interface TellsPhones extends Pick<
   readonly gone: () => boolean;
 }
 
-// The app's own page goes the same way, through a proxy that the computer's system names.
-const throughChromium = (input: string | URL | Request, init?: RequestInit) =>
-  net.fetch(input instanceof URL ? input.href : input, init);
-
 export interface ClosedPhones {
   readonly notices: PhoneNotices;
   /** Reads how to reach the phones as the app starts. */
@@ -40,9 +36,8 @@ export interface ClosedPhones {
 
 export function closedPhonesIn(options: TellsPhones): ClosedPhones | undefined {
   const { phones, inFront, gone, send, failed } = options;
-  const address = serverOf(process.env, APPLYCALM_TEST_BUILD, APPLYCALM_SERVER);
-  if (address === undefined) return undefined;
-  const server = { address, version: app.getVersion(), fetch: throughChromium };
+  const server = ownServer();
+  if (server === undefined) return undefined;
   const after = (then: () => void, ms: number) => void setTimeout(() => gone() || then(), ms);
   const notices = new PhoneNotices({
     ...options,

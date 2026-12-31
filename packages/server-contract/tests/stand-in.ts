@@ -6,6 +6,7 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "../src/api.ts";
 import { AppVersion, ByKey, Caller, VERSION_HEADER } from "../src/caller.ts";
+import type { DayOfUse } from "../src/counts.ts";
 import {
   type AppTooOld,
   KeyRefused,
@@ -39,6 +40,8 @@ export class StandInServer {
   readonly lockScreens: (Status & typeof LockScreen.Type)[] = [];
   /** The statuses it took off a lock screen. */
   readonly ended: Status[] = [];
+  /** The days of use it counted. */
+  readonly days: (typeof DayOfUse.Type)[] = [];
   /** What it says to the next calls of a computer instead, one for each. */
   readonly refuses: (NotPassedOn | TooMany | TokenGone)[] = [];
   /** Nothing answers at its address. */
@@ -50,7 +53,9 @@ export class StandInServer {
 
   constructor() {
     const routes = HttpApiBuilder.layer(Api).pipe(
-      Layer.provide(Layer.mergeAll(this.#registering(), this.#phone(), this.#sending())),
+      Layer.provide(
+        Layer.mergeAll(this.#registering(), this.#phone(), this.#sending(), this.#counting()),
+      ),
       Layer.provide(Layer.mergeAll(this.#key(), this.#version())),
       Layer.provide(HttpServer.layerServices),
     );
@@ -111,6 +116,12 @@ export class StandInServer {
           return { id, key: Redacted.make(key) };
         }),
       ),
+    );
+  }
+
+  #counting() {
+    return HttpApiBuilder.group(Api, "counting", (handlers) =>
+      handlers.handle("countDay", ({ payload }) => Effect.sync(() => void this.days.push(payload))),
     );
   }
 

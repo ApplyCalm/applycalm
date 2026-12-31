@@ -117,6 +117,7 @@
     "./settle": "./src/settle.ts",
     "./follow-ups": "./src/follow-ups.ts",
     "./calendar-day": "./src/calendar-day.ts",
+    "./day-of-use": "./src/day-of-use.ts",
     "./delete": "./src/delete.ts",
     "./delivery": "./src/delivery.ts",
     "./pack": "./src/pack.ts",

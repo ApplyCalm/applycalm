@@ -13,6 +13,15 @@
         "required": ["_tag"],
         "additionalProperties": false
       },
+      "TooManyEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": { "type": "string", "enum": ["TooMany"] },
+          "seconds": { "type": "integer", "minimum": 1, "maximum": 86400 }
+        },
+        "required": ["_tag", "seconds"],
+        "additionalProperties": false
+      },
       "KeyRefusedEncoded": {
         "type": "object",
         "properties": { "_tag": { "type": "string", "enum": ["KeyRefused"] } },
@@ -23,15 +32,6 @@
         "type": "object",
         "properties": { "_tag": { "type": "string", "enum": ["NotPassedOn"] } },
         "required": ["_tag"],
-        "additionalProperties": false
-      },
-      "TooManyEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": { "type": "string", "enum": ["TooMany"] },
-          "seconds": { "type": "integer", "minimum": 1, "maximum": 86400 }
-        },
-        "required": ["_tag", "seconds"],
         "additionalProperties": false
       },
       "TokenGoneEncoded": {
@@ -65,7 +65,8 @@
     {
       "name": "sending",
       "description": "The server asks the phone's system while the computer waits, for up to 10 seconds. So a computer waits 15 seconds for an answer before it takes a call for lost."
-    }
+    },
+    { "name": "counting" }
   ],
   "paths": {
     "/v1/phones": {
@@ -497,6 +498,113 @@
           }
         },
         "description": "Takes this status off the lock screen. Where it is refused with TokenGone, it does not stand there any more."
+      }
+    },
+    "/v1/days-of-use": {
+      "parameters": [
+        {
+          "name": "applycalm-version",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "post": {
+        "tags": ["counting"],
+        "operationId": "counting.countDay",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "204": { "description": "<No Content>" },
+          "426": {
+            "description": "AppTooOld",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AppTooOldEncoded" } }
+            }
+          },
+          "429": {
+            "description": "TooMany",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TooManyEncoded" } }
+            }
+          }
+        },
+        "description": "Adds one computer's day of use to the sums of that day. It takes no key and says nothing of who calls, and the server keeps the sums alone.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "day": { "type": "string" },
+                  "first": {
+                    "type": "object",
+                    "properties": {
+                      "ever": { "type": "boolean" },
+                      "month": { "type": "boolean" },
+                      "week": { "type": "boolean" }
+                    },
+                    "required": ["ever", "month", "week"],
+                    "additionalProperties": false
+                  },
+                  "system": { "type": "string", "enum": ["mac", "windows", "linux"] },
+                  "language": { "type": "string", "enum": ["ar", "en"] },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["codex", "opencode", "pi", "claude", "antigravity", "grok", "kiro"]
+                    },
+                    "uniqueItems": true
+                  },
+                  "phone": { "type": "boolean" },
+                  "applications": {
+                    "type": "object",
+                    "properties": {
+                      "started": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                      "sent": { "type": "integer", "minimum": 0, "maximum": 10000 }
+                    },
+                    "required": ["started", "sent"],
+                    "additionalProperties": false
+                  },
+                  "searches": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                  "turns": {
+                    "type": "object",
+                    "properties": {
+                      "done": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                      "stopped": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                      "failed": {
+                        "type": "object",
+                        "properties": {
+                          "limit": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                          "signedOut": { "type": "integer", "minimum": 0, "maximum": 10000 },
+                          "other": { "type": "integer", "minimum": 0, "maximum": 10000 }
+                        },
+                        "required": ["limit", "signedOut", "other"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["done", "stopped", "failed"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "day",
+                  "first",
+                  "system",
+                  "language",
+                  "tools",
+                  "phone",
+                  "applications",
+                  "searches",
+                  "turns"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
       }
     }
   }

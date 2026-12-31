@@ -4,6 +4,7 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import { AppVersion, ByKey, Id, VERSION_HEADER } from "./caller.ts";
+import { DayOfUse } from "./counts.ts";
 import { NoSuchPhone, NotPassedOn, Outdated, TokenGone, TooMany } from "./refusals.ts";
 import { LockScreen, Notice, PhoneState, Registered } from "./sent.ts";
 
@@ -75,6 +76,17 @@ const Sending = HttpApiGroup.make("sending")
     "The server asks the phone's system while the computer waits, for up to 10 seconds. So a computer waits 15 seconds for an answer before it takes a call for lost.",
   );
 
+const Counting = HttpApiGroup.make("counting").add(
+  HttpApiEndpoint.post("countDay", "/v1/days-of-use", {
+    payload: DayOfUse,
+    success: HttpApiSchema.NoContent,
+    error: TooMany,
+  }).annotate(
+    OpenApi.Description,
+    "Adds one computer's day of use to the sums of that day. It takes no key and says nothing of who calls, and the server keeps the sums alone.",
+  ),
+);
+
 /** Middleware asks for this header, which the description of a call otherwise leaves out. */
 const versionHeader = {
   name: VERSION_HEADER,
@@ -96,6 +108,7 @@ export class Api extends HttpApi.make("applycalm")
   .add(Registering)
   .add(Phone)
   .add(Sending)
+  .add(Counting)
   .middleware(AppVersion)
   .annotate(OpenApi.Title, "ApplyCalm's own server")
   .annotate(OpenApi.Version, "1")

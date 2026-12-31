@@ -22,6 +22,7 @@ void test("with nothing chosen, the app looks and asks as it did before the choi
     background: "balanced",
     toolVersions: true,
     runsWithoutWindow: false,
+    countsUse: false,
     followUpAfterDays: 7,
     traceAddress: "",
   });

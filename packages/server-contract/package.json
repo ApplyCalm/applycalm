@@ -9,6 +9,7 @@
     "./caller": "./src/caller.ts",
     "./channel": "./src/channel.ts",
     "./client": "./src/client.ts",
+    "./counts": "./src/counts.ts",
     "./refusals": "./src/refusals.ts",
     "./sent": "./src/sent.ts"
   },

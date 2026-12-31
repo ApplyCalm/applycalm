@@ -18,6 +18,7 @@ import { showMenu } from "./show-menu.ts";
 import type { Telling } from "./telling.ts";
 import { testCollector } from "./trace-post.ts";
 import { appTraces } from "./traces.ts";
+import { serveUseCounts } from "./use-counts-ipc.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** The traces go where `settings` says, or nowhere, from this moment on. */
@@ -52,6 +53,8 @@ export function serveSettings(
 ): void {
   servePolicy(window, policy, playbooks);
   sendTraces(settings.current());
+  const countUse = serveUseCounts(window, { workspace, settings: settings.current });
+  void countUse(settings.current());
   handle(window, TEST_COLLECTOR, CollectorAddress, (address) => testCollector(address));
   handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
     ...loaded,
@@ -61,6 +64,7 @@ export function serveSettings(
     const merge = (current: Settings) => mergeSettings(current, change);
     const saved = await settings.edit(keepingFollowers(workspace, merge));
     sendTraces(saved);
+    void countUse(saved);
     nativeTheme.themeSource = saved.appearance;
     if (change.browserLook !== undefined) browser.lookAll(change.browserLook);
     await followLanguage(text, saved.language, {

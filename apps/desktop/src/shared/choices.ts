@@ -48,6 +48,8 @@ export const choiceFields = {
   toolVersions: Schema.optionalKey(Schema.Boolean),
   /** Whether the app goes on after the person closed its window (ARCHITECTURE §8). */
   runsWithoutWindow: Schema.optionalKey(Schema.Boolean),
+  /** Whether ApplyCalm's own server gets the counts of each day of use (ARCHITECTURE §9). */
+  countsUse: Schema.optionalKey(Schema.Boolean),
   /** Where a developer's own collector takes traces (ARCHITECTURE §9). */
   traceAddress: Schema.optionalKey(TraceSetting),
 };
@@ -77,6 +79,7 @@ export const DEFAULT_CHOICES: Choices = {
   background: "balanced",
   toolVersions: true,
   runsWithoutWindow: false,
+  countsUse: false,
   traceAddress: "",
 };
 
