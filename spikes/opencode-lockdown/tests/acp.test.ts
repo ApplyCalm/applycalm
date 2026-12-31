@@ -9,22 +9,26 @@ import { AcpConnection } from "../acp.ts";
 
 function connect(t: TestContext, mode: "exit" | "ready") {
   const cwd = mkdtempSync(join(tmpdir(), "applycalm-acp-exit-"));
-  t.after(() => rmSync(cwd, { recursive: true }));
-  const connection = new AcpConnection({
+  let connection: AcpConnection | undefined;
+  t.after(async () => {
+    const child = connection?.proc;
+    try {
+      if (child?.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+      const exited = once(child, "exit");
+      child.kill("SIGKILL");
+      await exited;
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+  connection = new AcpConnection({
     command: process.execPath,
     args: [join(import.meta.dirname, "agent.ts"), mode],
     cwd,
-    env: {},
+    env: { ELECTRON_RUN_AS_NODE: "1" },
     wireLog: join(cwd, "wire.jsonl"),
     onRequest: () => Promise.reject(new Error("Unexpected request")),
     onNotification: () => assert.fail("Unexpected notification"),
-  });
-  const child = connection.proc;
-  t.after(async () => {
-    if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
-    const exited = once(child, "exit");
-    child.kill("SIGKILL");
-    await exited;
   });
   return connection;
 }
@@ -53,9 +57,13 @@ await test("closing a live connection waits for the child to read EOF", async (t
 await test("close also finishes after a signal stopped the child", async (t) => {
   const connection = connect(t, "ready");
   assert.equal(await connection.request("initialize", {}, 10_000), "ready");
+  const pending = assert.rejects(
+    connection.request("session/new", {}, 10_000),
+    /agent exited \(SIGTERM\)/,
+  );
   const exited = once(connection.proc, "exit", { signal: AbortSignal.timeout(10_000) });
   assert.equal(connection.proc.kill("SIGTERM"), true);
-  await exited;
+  await Promise.all([exited, pending]);
   assert.equal(connection.proc.signalCode, "SIGTERM");
   await closeAfterExit(connection);
 });
