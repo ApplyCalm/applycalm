@@ -36,13 +36,14 @@ The website `applycalm.com` is registered, with no site yet.
 
 ### Installing the first builds
 
-There is nothing to download yet. The first builds will appear under this repository's **Releases**. Until ApplyCalm has signing certificates, macOS and Windows warn you before they open it. Install it only from that page.
+There is nothing to download yet. The first builds will appear under this repository's **Releases**. The Mac app is signed and checked by Apple. ApplyCalm has no certificate for Windows yet, so Windows warns you before it opens. Install it only from that page.
 
 **macOS 13 or later.** Take the `arm64` disk image for a Mac with Apple silicon, or `x64` for one with an Intel processor.
 
 1. Open the disk image and drag ApplyCalm to Applications.
-2. Open ApplyCalm. macOS says it could not check the app. Close the message.
-3. Open System Settings, then Privacy & Security. Scroll to Security and press **Open Anyway** beside ApplyCalm.
+2. Open ApplyCalm. macOS asks whether to open an app from the internet. Press **Open**.
+
+If macOS says that it could not check the app or that the app is damaged, don't open it. Delete it and download it again from **Releases**. If the message comes back, leave the app closed and open an issue here.
 
 **Windows 10 or later.** Run the `.exe` file. If a blue window says Windows protected your PC, press **More info**, then **Run anyway**. The installer needs no administrator.
 
