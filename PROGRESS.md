@@ -38,6 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 GitHub's `check`, `coverage` and `analyze` jobs leave the design pictures out of their checkout, which are 437 of its 476 MB. No check reads them.
 - 2027-01-01 `bun run test` takes 121 seconds on a busy Mac in place of 239. The desktop's storage tests share five processes and the core package's share two, on GitHub and in its coverage job too.
 - 2027-01-01 Two tests no longer fail by chance on a busy machine. The test of a switch turned off and on holds the server's answer until both presses are in. The two speed tests of the fields under a heading are four, one for each kind of page, each with the limit on the whole time that two kinds shared before. GitHub's machines had gone over it by up to a third. Long pages are compared with short ones at least as strictly as before.
 - 2027-01-01 The test of a stop while Grok Build starts ends at once when the start writes nothing. On older code it went on until the check's time ran out.
@@ -67,4 +68,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Three provider suites used to leave 93 files when run together on Bun. Each made-up computer now has a separate folder that its test removes. The sign-in and tool tests use the same cleanup helper (audit R047-26, Next 1383).
 - 2026-12-31 ApplyCalm’s own optional server runs. A real Android phone got a notification through it with its app closed, opened that application with a tap and answered, with its direct way to the computer cut. The iPhone simulator did the same through Apple, and its lock screen followed the computer. Cloudflare stands in front of the server and can read what the server can, so the privacy page and the phone app now say so. No released build has the server’s address yet.
 - 2026-12-31 The desktop tests share one example of a ready Codex. The Settings tests can change a provider’s answer without creating the main tests’ temporary folders (audit M001-02).
-- 2026-12-31 Nine desktop test files now load English and Arabic through the same function. A language change in one file leaves the others alone (audit M001-01).
