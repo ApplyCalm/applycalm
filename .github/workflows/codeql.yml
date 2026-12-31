@@ -48,7 +48,8 @@ jobs:
           # The scans of main and of each Monday read them too.
           config: >-
             ${{ github.event_name == 'pull_request' && matrix.language == 'javascript-typescript'
-            && '{"paths-ignore":["**/tests/**"]}' || '' }}
+            && '{"paths-ignore":["apps/*/tests/**","packages/*/tests/**","spikes/*/tests/**","checks/tests/**"]}'
+            || '' }}
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
