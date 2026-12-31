@@ -1,14 +1,14 @@
 // What the tests of the fit card share: a made-up job and CVs, and a clock that stands still, so
 // each saved time is known.
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
 import { addCv, type Cv } from "../src/cvs.ts";
 import { addEntry, type Entry } from "../src/profile.ts";
 import { proposeRoute, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { plain, run } from "./folder.ts";
+import { atTime, failure, iso, MINUTE } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 export const KESTREL: NewApplication = {
@@ -55,16 +55,7 @@ export const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "I
 
 // 2026-12-03 at 09:30 UTC, then a minute at a time, so each saved time is known.
 export const NOW = Date.UTC(2026, 11, 3, 9, 30);
-export const MINUTE = 60_000;
-export const iso = (at: number) => new Date(at).toISOString();
-const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
-export const atTime = <A, E>(
-  folder: string,
-  at: number,
-  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
-) => run(withClock(folder), TestClock.setTime(at).pipe(Effect.andThen(effect)));
-export const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), Effect.flip(effect));
+export { atTime, failure, iso, MINUTE };
 
 /** An application whose job is recorded, a run of it, and two CVs, at NOW, routed when `routed`. */
 export const recorded = async (folder: string, routed = true) => {

@@ -11,15 +11,13 @@ import fs, {
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect, Layer } from "effect";
-import type { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 import { addApplication, type NewApplication } from "../src/applications.ts";
 import { downloadName, keepCopy, keepDownload, noRoom, noteDownload } from "../src/downloads.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
+import { atTime, iso, MINUTE } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ORCHARD: NewApplication = {
@@ -30,17 +28,6 @@ const ORCHARD: NewApplication = {
   status: "in_progress",
 };
 const NOW = Date.UTC(2026, 11, 3, 10, 0);
-const MINUTE = 60_000;
-const iso = (at: number) => new Date(at).toISOString();
-const atTime = <A, E>(
-  folder: string,
-  at: number,
-  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
-) =>
-  run(
-    Layer.merge(storageLayer(folder), TestClock.layer()),
-    TestClock.setTime(at).pipe(Effect.andThen(effect)),
-  );
 
 /** A file a page downloaded, as the tab saved it while it came, outside the application. */
 function staged(folder: string, name: string, text: string): string {

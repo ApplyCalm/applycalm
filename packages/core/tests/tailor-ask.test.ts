@@ -2,9 +2,8 @@
 // again, and until it answers the changes it proposed before still wait on the person.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 import { addApplication, recordJob, statusOf } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
@@ -15,7 +14,6 @@ import type { KeptPatch } from "../src/run-events.ts";
 import { startHelperRun } from "../src/helpers.ts";
 import { endWorkingRuns, goesOn, leftOver } from "../src/resume.ts";
 import { endRun, proposeRoute, runsOf, startRun } from "../src/runs.ts";
-import { storageLayer } from "../src/storage.ts";
 import {
   approveTailoring,
   keepTailoring,
@@ -32,20 +30,16 @@ import {
   NoTailoringNow,
 } from "../src/tailor-ask.ts";
 import { moveApplication } from "../src/tracking.ts";
-import { inFolder, run } from "./folder.ts";
+import { inFolder } from "./folder.ts";
+import { atTime, MINUTE } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const NOW = Date.UTC(2026, 11, 23, 9, 0);
-const MINUTE = 60_000;
 const inStore = <A, E>(
   folder: string,
   effect: Effect.Effect<A, E, SqlClient.SqlClient>,
   minute = 0,
-) =>
-  run(
-    Layer.merge(storageLayer(folder), TestClock.layer()),
-    TestClock.setTime(NOW + minute * MINUTE).pipe(Effect.andThen(effect)),
-  );
+) => atTime(folder, NOW + minute * MINUTE, effect);
 const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   inStore(folder, Effect.flip(effect));
 

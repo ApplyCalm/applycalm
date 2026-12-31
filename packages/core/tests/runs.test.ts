@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 import { addApplication, listApplications, type NewApplication } from "../src/applications.ts";
 import {
   addRunEvent,
@@ -27,6 +26,7 @@ import { storageLayer } from "../src/storage.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inFolder, plain, run } from "./folder.ts";
 import { answerCard } from "./site-card.ts";
+import { atTime, failure, iso, MINUTE } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const KESTREL: NewApplication = {
@@ -43,17 +43,6 @@ const ON_SITE: RouteProposal = { kind: "employer_site", url: FORM, evidence: EVI
 
 // 2026-12-02 at 09:30 UTC, then a minute at a time, so each saved time is known.
 const NOW = Date.UTC(2026, 11, 2, 9, 30);
-const MINUTE = 60_000;
-const iso = (at: number) => new Date(at).toISOString();
-const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
-const atTime = <A, E>(
-  folder: string,
-  at: number,
-  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
-) => run(withClock(folder), TestClock.setTime(at).pipe(Effect.andThen(effect)));
-/** The kind of error `effect` fails with. */
-const failure = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), Effect.flip(effect));
 
 /** A new application and a run of it, both started at NOW. */
 const started = async (folder: string) => {
