@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { needLines } from "../../src/screens/need-lines.ts";
-import { ROW } from "../link/phone-here.ts";
+import { needLines } from "../../src/phone-link/need-lines.ts";
+
+const ROW = {
+  application: "7",
+  company: "Harbour Lane Books",
+  role: "Shop manager",
+  kind: "question",
+  key: "question 1",
+} as const;
 
 void test("a row says what waits and that only the computer answers it", () => {
   assert.deepEqual(needLines(ROW), ["question"]);

@@ -184,13 +184,16 @@ void test(
 );
 
 void test("turned off, neither the server nor the phone nor the computer knows of it", LIMIT, () =>
-  turnedOn(async ({ notices, server, box, wants }, guest) => {
+  turnedOn(async ({ notices, server, system, box, wants }, guest) => {
+    const { cleared } = system;
     wants(false);
     equal(await answers(guest, ["setNotices", 2]), null);
     await notices.settled();
     equal(notices.shown(), "off");
     equal(server.phones.size, 0);
     equal(box.text, null);
+    // A tap on one that still stood there would open nothing.
+    equal(system.cleared, cleared + 1);
   }),
 );
 

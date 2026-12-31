@@ -145,8 +145,15 @@ void test("a phone that lost its network is cut off, as its socket alone would e
     }
     listener.asksPhones();
     assert.equal(await heard.next(), "gone");
-    assert.deepEqual([busy.readyState, here.readyState], [WebSocket.OPEN, WebSocket.OPEN]);
     resolve();
+    // Neither of the others went, or their "gone" would come first.
+    for (const [phone, says] of [
+      [busy, 8],
+      [here, 9],
+    ] as const) {
+      phone.send(new Uint8Array([says]));
+      assert.equal(await inTime(heard.next()), says);
+    }
   }, meet);
 });
 

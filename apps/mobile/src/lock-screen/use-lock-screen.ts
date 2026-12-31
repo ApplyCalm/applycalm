@@ -3,12 +3,11 @@ import { useEffect } from "react";
 import { Linking } from "react-native";
 import type { Language } from "../languages.ts";
 import { lockScreen } from "../phone.ts";
-import { type Need, needLines } from "../screens/need-lines.ts";
-import { needWords } from "../screens/need-words.ts";
+import { needTexts } from "../screens/need-texts.ts";
 import { useSettings } from "../use.ts";
 import { type Tap, tapAt } from "@applycalm/core/phone-link/app-address";
 import { useTapped } from "./use-tapped.ts";
-import { lockScreenWords } from "./words.ts";
+import { lockScreenTexts } from "./words.ts";
 
 interface Frame {
   readonly language: Language;
@@ -32,8 +31,7 @@ function useTaps(opens: Frame["opens"]): void {
 export function useLockScreen({ language, t, opens }: Frame): void {
   const { choices } = useSettings();
   useEffect(() => {
-    const says = (need: Need) => needWords(t, needLines(need)[0] ?? need.kind);
-    lockScreen?.speaks(lockScreenWords(language, t, says));
+    lockScreen?.speaks(language, lockScreenTexts(language, t, needTexts(t)));
   }, [language, t]);
   useEffect(() => {
     if (choices !== undefined) lockScreen?.wanted(choices.lockScreen ?? true);

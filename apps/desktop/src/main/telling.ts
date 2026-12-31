@@ -17,7 +17,7 @@ import type { JobRuns } from "./job-run.ts";
 import { followUpWords, noticeWords, severalWords } from "./notice-words.ts";
 import { outsideNotice } from "./outside-notice.ts";
 import type { PhoneNotices } from "./phone-notices.ts";
-import { phoneNoticesIn } from "./phone-telling.ts";
+import { closedPhonesIn } from "./phone-telling.ts";
 import type { ServedPhones } from "./phones-ipc.ts";
 import { type WaitsNow, waitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
@@ -62,8 +62,8 @@ export interface TellingOptions {
   readonly text: i18n;
   /** The turns, once they are served. */
   readonly runs: () => Pick<JobRuns, "anyWorking" | "goingOn" | "line" | "pagesHand"> | undefined;
-  /** Phone access, once it is served: whether it is on, and whether a phone has its app open. */
-  readonly phones: () => Pick<ServedPhones, "on" | "here"> | undefined;
+  /** Phone access, once it is served. */
+  readonly phones: () => Pick<ServedPhones, "on" | "here" | "isHere" | "needs"> | undefined;
   /** Brings the app's window to the front, as the person's press on a notification asks. */
   readonly toFront: () => void;
   readonly failed: (error: unknown) => void;
@@ -93,7 +93,7 @@ export interface Telling {
   readonly outsideJob: (job: OutsideJob | undefined) => void;
   /** Tells the person how a look for jobs ended. */
   readonly look: (told: LookTold) => void;
-  /** Keeps the computer awake for the phones from now on, or no more. */
+  /** Follows Phone access as it turns on or off, and each phone that comes or goes. */
   readonly phonesTurned: () => void;
   /** Tells a phone whose app is closed, in a build that knows ApplyCalm's own server. */
   readonly phoneNotices: PhoneNotices | undefined;
@@ -254,13 +254,13 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   const again = againIn(gone, options.failed);
   const shared = { ...ways, ...again, waits };
   const told = noticesIn(page, draw, options, shared);
-  const phoneNotices = phoneNoticesIn({ ...options, ...page, ...shared });
+  const closedPhones = closedPhonesIn({ ...options, ...page, ...shared });
   const followUps = followUpsIn(page, draw, options);
   const tell = (application: number) => {
     send(CHANNELS.jobChanged, String(application));
     options.also(application);
     void told.changed(application);
-    void phoneNotices?.changed(application);
+    closedPhones?.changed(application);
   };
   const family = familyTold(workspace, tell, again);
   const changed = (application: number) => {
@@ -274,10 +274,11 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     rested: (application) => {
       send(CHANNELS.jobChanged, String(application));
       options.also(application);
+      closedPhones?.changed();
     },
     waits,
     seen: async () => {
-      await Promise.all([primes(workspace, told), phoneNotices?.begin()]);
+      await Promise.all([primes(workspace, told), closedPhones?.begin()]);
     },
     started: () => {
       // A timer stands still while the computer sleeps, and the day may have come by then.
@@ -286,10 +287,14 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     },
     outsideJob: outsideIn(page, draw, options, ways),
     look: looksIn(page, draw, options, ways),
-    phonesTurned: awake,
-    phoneNotices,
+    phonesTurned: () => {
+      awake();
+      closedPhones?.changed();
+    },
+    phoneNotices: closedPhones?.notices,
     settingsChanged: () => {
       options.also();
+      closedPhones?.changed();
       awake();
       void followUps.look();
     },

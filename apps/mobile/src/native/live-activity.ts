@@ -1,4 +1,6 @@
 // An iPhone's Live Activity, as the lock screen's status uses it.
+import { HandedLockScreen } from "@applycalm/core/phone-link/notices";
+import { Schema } from "effect";
 import type { LiveActivity } from "expo-widgets";
 import { DynamicColorIOS, Platform } from "react-native";
 import { addressOf } from "@applycalm/core/phone-link/app-address";
@@ -14,11 +16,13 @@ const factory = async () => (await import("../lock-screen/AtWork.tsx")).atWork;
  * lock screen's card and the place beside the camera black, and tells the layout nothing of it. */
 const themed = (name: "attention" | "progress") =>
   DynamicColorIOS({ light: COLOURS.light[name], dark: COLOURS.dark[name] });
-const drawn = (content: Content): Drawn => ({
-  ...content,
+const LOOKS: Omit<Drawn, keyof Content> = {
   colours: { needs: themed("attention"), works: themed("progress") },
   space: SPACE,
-});
+};
+const drawn = (content: Content): Drawn => ({ ...content, ...LOOKS });
+/** The same, as the part that draws gets them: it is given all of it as JSON. */
+const written = Schema.decodeUnknownSync(Schema.fromJsonString(HandedLockScreen.fields.looks));
 
 /** What the system answers where Live Activities are off for this app, or on an old iPhone. */
 const isRefusal = (error: unknown): boolean =>
@@ -29,6 +33,19 @@ const isGone = (error: unknown): boolean =>
   error instanceof Error && "code" in error && error.code === "ERR_LIVE_ACTIVITY_NOT_FOUND";
 
 const asStatus = (activity: LiveActivity<Drawn>): Status => ({
+  id: activity.getId(),
+  token: async () => {
+    try {
+      return await activity.getPushToken();
+    } catch (error) {
+      if (!isGone(error)) throw error;
+      return null;
+    }
+  },
+  onToken: (heard) => {
+    const hearing = activity.addPushTokenListener(heard);
+    return () => hearing.remove();
+  },
   update: (content, old) => activity.update(drawn(content), old),
   end: async () => {
     try {
@@ -40,6 +57,7 @@ const asStatus = (activity: LiveActivity<Drawn>): Status => ({
 });
 
 const live: Phone = {
+  looks: written(JSON.stringify(LOOKS)),
   start: async (content, old) => {
     try {
       // The address of a tap beside every line, and on the place beside the camera. It cannot change.

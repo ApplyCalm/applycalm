@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { hostname } from "node:os";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
+import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import type { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
 import { listPhones, renamePhone, stillPaired } from "@applycalm/core/paired-devices";
 import type { PairingShown, PhoneNoticesGo, PhonesView } from "../shared/phones.ts";
@@ -75,6 +76,16 @@ export class PhoneAccess {
   /** Whether a phone has its app open now. */
   get anyHere(): boolean {
     return this.#guests.anyHere;
+  }
+
+  /** Whether `phone` has its app open now. */
+  isHere(phone: number): boolean {
+    return this.#guests.isHere(phone);
+  }
+
+  /** What waits on the person and what works, as a connected phone hears it. */
+  needs(): Promise<NeedsYou> {
+    return this.#guests.needs();
   }
 
   /** Listens again as the app starts, when the person had Phone access on. */

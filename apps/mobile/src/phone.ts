@@ -62,6 +62,7 @@ export const notices =
         clock,
         box: safeBox("notices"),
         system: notifications,
+        lockScreen,
         server: async () => (await import("./notices/server.ts")).serverOf(SERVER, VERSION),
         newKey: newServerKey,
         now: Date.now,

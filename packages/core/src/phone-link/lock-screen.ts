@@ -4,6 +4,11 @@
 import { addressOf } from "./app-address.ts";
 import type { NeedsYou } from "./messages.ts";
 
+/** How long after the last word of it the lock screen says that it may be out of date. */
+export const OLD_MS = 5 * 60_000;
+/** Soon enough before that to say it again, while nothing changed. */
+export const RENEW_MS = 4 * 60_000;
+
 /** As many as an iPhone's lock screen has the height for, under the heading. */
 const MOST_ROWS = 3;
 /** What the opened place beside the camera shows whole in the 160 points the system gives it. */
@@ -53,8 +58,8 @@ type Line = NonNullable<NeedsYou["line"]>;
 /** The words of one language, which each app has in its own message file. */
 export interface LockScreenWords {
   readonly fromRight: boolean;
-  /** What `need` asks of the person. */
-  readonly says: (need: Need) => string;
+  /** What `need` asks of the person, where there are words for it. */
+  readonly says: (need: Need) => string | undefined;
   readonly newApplication: string;
   /** What the agent does with one that is named beside those that wait. */
   readonly working: string;
@@ -118,9 +123,10 @@ function rowsOf(
   const job = ({ role }: Named) => cut(waiting.length > 0 ? now : (role ?? now), MOST_LETTERS);
   return [
     ...waiting.flatMap((need) => {
-      const says = cut(words.says(need), MOST_LETTERS);
-      const name = nameOf(need, words);
-      return rowOf(need, true, waiting.length === 1 ? onlyWords(need, says) : { name, says });
+      const asks = words.says(need);
+      const says = asks === undefined ? undefined : cut(asks, MOST_LETTERS);
+      if (waiting.length === 1) return rowOf(need, true, onlyWords(need, says));
+      return rowOf(need, true, { name: nameOf(need, words), ...(says !== undefined && { says }) });
     }),
     ...works.flatMap((one) => rowOf(one, false, { name: nameOf(one, words), says: job(one) })),
   ];
@@ -133,6 +139,12 @@ function headingOf(needs: boolean, counted: readonly Named[], words: LockScreenW
   const name = isolated(nameOf(only, words));
   return needs ? words.needsName(name) : words.worksName(name);
 }
+
+/** What the content speaks of, by a name for each thing that waits and each application at work. */
+export const aboutOf = (applications: AtWork): readonly string[] => [
+  ...applications.waiting.map(({ application, key }) => `${application} ${key}`),
+  ...working(applications).map(({ application }) => application),
+];
 
 /** What to show of `applications`, or undefined where nothing works and nothing waits. */
 export function contentOf(applications: AtWork, words: LockScreenWords): Content | undefined {

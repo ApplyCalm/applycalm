@@ -6,6 +6,7 @@ import { Redacted } from "effect";
 import { askServer } from "@applycalm/server-contract/client";
 import { Effect } from "effect";
 import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
+import type { standsAs } from "../lock-screen-handed.ts";
 
 async function asRequest(message: IncomingMessage, origin: string): Promise<Request> {
   const parts: Buffer[] = [];
@@ -41,8 +42,12 @@ export async function startServer() {
   return { server, address, close };
 }
 
-/** Registers a phone at `address` with a key for its computer, as the phone app does. */
-export async function registers(address: string) {
+/** Registers a phone at `address` with a key for its computer, as the phone app does. `lockScreen` is
+ * the status that stands there. */
+export async function registers(
+  address: string,
+  lockScreen: ReturnType<typeof standsAs> | null = null,
+) {
   const at = { address, version: "0.0.1", fetch: globalThis.fetch };
   const { id, key } = await Effect.runPromise(
     askServer(at, undefined, ({ registering }) => registering.register()),
@@ -53,7 +58,7 @@ export async function registers(address: string) {
     system: "ios",
     sandbox: true,
     notices: "ab".repeat(32),
-    lockScreen: null,
+    lockScreen,
     computers: [Redacted.make(computer)],
   } as const;
   await Effect.runPromise(askServer(at, key, ({ phone }) => phone.setPhone({ payload })));

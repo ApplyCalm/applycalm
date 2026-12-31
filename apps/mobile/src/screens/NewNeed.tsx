@@ -1,3 +1,4 @@
+import { needLines } from "@applycalm/core/phone-link/need-lines";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import X from "lucide-react-native/icons/x";
 import { type ReactNode, useEffect, useState } from "react";
@@ -15,7 +16,7 @@ import { cardLanding, newNeeds } from "../phone.ts";
 import { useBeside, useColours } from "../theme/look.tsx";
 import { CORNER, HAIRLINE, MOST, ROW_PRESSED, SPACE, TOUCH, WIDEST } from "../theme/tokens.ts";
 import { useNewNeeds } from "../use.ts";
-import { type Need, needLines } from "./need-lines.ts";
+import type { Need } from "./need-lines.ts";
 import { needMark, needWords } from "./need-words.ts";
 
 interface SaysProps {

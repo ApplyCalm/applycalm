@@ -4,9 +4,9 @@ import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { CODE_LASTS_MS, PairingCodes, sixDigits } from "@applycalm/core/phone-link/codes";
 import { ComputerEnd } from "@applycalm/core/phone-link/link";
 import type {
-  BrowserState,
   Computer,
   FromPhone,
+  NeedsYou,
   PairAsk,
   PairingCode,
 } from "@applycalm/core/phone-link/messages";
@@ -21,21 +21,11 @@ import type { Caller as Visitor, Visit } from "./phone-listener.ts";
 import type { PhoneLive } from "./phone-live.ts";
 import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
+import { shortened } from "./phone-tab.ts";
 import { welcomeOf } from "./phone-welcome.ts";
 
 /** More calls at once than a person makes. One over it is refused, and none waits in a line. */
 const CALLS_AT_ONCE = 8;
-
-/** More of a title and an address than a phone shows. A page can make either of any length. */
-const TITLE_LONGEST = 500;
-const ADDRESS_LONGEST = 2000;
-
-/** A tab as a phone hears of it, so all of them fit one message, however many are open. */
-const shortened = (tab: BrowserState["tabs"][number]): typeof tab => ({
-  ...tab,
-  title: tab.title.slice(0, TITLE_LONGEST),
-  address: tab.address.slice(0, ADDRESS_LONGEST),
-});
 
 interface Asking {
   readonly state: "asking";
@@ -81,7 +71,7 @@ export class PhoneGuests {
   readonly #needs: PhoneNeeds;
   readonly #looks = oneAtATime();
   #look: Promise<void> | undefined;
-  /** Whether the person's own setup keeps every phone off the live tab, as the last look found. */
+  /** Whether the person's own setup keeps every phone off the live tab, as the phones know it. */
   #tabLocked = false;
   /** The phones removed since the start, and how often Phone access was turned off. */
   readonly #removed = new Set<number>();
@@ -92,7 +82,8 @@ export class PhoneGuests {
 
   constructor(options: GuestsOptions) {
     this.#options = options;
-    this.#needs = new PhoneNeeds({ ...options, tabLocked: () => this.#tabLocked });
+    const { live } = options;
+    this.#needs = new PhoneNeeds({ ...options, tabLocked: () => live.locked() === "ownSetup" });
   }
 
   get pairing(): Pairing | undefined {
@@ -106,6 +97,11 @@ export class PhoneGuests {
   /** Whether a phone has its app open now. Its connection ends as the app goes to the back. */
   get anyHere(): boolean {
     return this.#here.size > 0;
+  }
+
+  /** What waits on the person, as a phone hears it, also while none is here (phone-lock-screens.ts). */
+  needs(): Promise<NeedsYou> {
+    return this.#looks.inTurn(() => this.#needs.look());
   }
 
   /** Tells, from now on, whether the person still allows `phone`. */

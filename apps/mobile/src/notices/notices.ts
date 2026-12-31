@@ -5,6 +5,7 @@ import { Option, Schema } from "effect";
 import type { Language } from "../languages.ts";
 import type { Clock } from "../link/clock.ts";
 import type { PhoneLink } from "../link/phone-link.ts";
+import type { LockScreen, Standing } from "../lock-screen/lock-screen.ts";
 import { type PlaceParts, type Registration, ServerPlace } from "./server-place.ts";
 import type { Missed } from "./server.ts";
 
@@ -53,6 +54,8 @@ interface Parts extends PlaceParts {
   readonly link: Link;
   readonly clock: Clock;
   readonly system: System;
+  /** The lock screen's status, on a phone that can show one. */
+  readonly lockScreen: Pick<LockScreen, "standing" | "onStanding"> | undefined;
 }
 
 const encodeWay = Schema.encodeSync(NoticesWay);
@@ -76,6 +79,7 @@ export class Notices {
     this.#parts = parts;
     this.#place = new ServerPlace(parts);
     parts.link.listen(() => this.#heard());
+    parts.lockScreen?.onStanding(() => this.#changed());
   }
 
   readonly listen = (changed: () => void): (() => void) => {
@@ -158,8 +162,12 @@ export class Notices {
     await this.#place.read();
     const computer = this.#computer();
     const allowed = computer !== undefined && (await system.allows());
-    if (!allowed || this.#place.computer !== computer) await this.#ends();
+    const before = this.#place.computer;
+    const over = !allowed || before !== computer;
+    if (over) await this.#ends();
     const left = await this.#place.forgets();
+    // Those on show are of the registration that ended, and a tap on one opens nothing any more.
+    if (over && before !== undefined) await system.clears();
     if (this.#due) return undefined;
     if (computer !== undefined) return allowed ? this.#turnsOn(computer) : "refused";
     if (left === "updatePhone") return "updateToLeave";
@@ -181,7 +189,7 @@ export class Notices {
   }
 
   async #turnsOn(computer: string): Promise<NoticesShown | undefined> {
-    const { link, system } = this.#parts;
+    const { link, system, lockScreen: screen } = this.#parts;
     // They worked before the app started, and most likely go on.
     if (this.#works(computer) && this.#shown === "starting") this.#shows("on");
     if (!link.isOpen()) {
@@ -193,9 +201,10 @@ export class Notices {
     }
     const address = await this.#address();
     if (address === undefined) return "serverAway";
-    const stands = await this.#place.stands(computer, address);
+    const lockScreen = await screen?.standing();
+    const stands = await this.#place.stands(computer, { address, lockScreen });
     if (typeof stands === "string") return stands;
-    return this.#due ? undefined : this.#handsOver(stands);
+    return this.#due ? undefined : this.#handsOver(stands, lockScreen);
   }
 
   /** The app's address, or undefined where the system gives none in time. */
@@ -212,13 +221,18 @@ export class Notices {
     return this.#place.handed === computer && this.#place.reached;
   }
 
-  async #handsOver({ id, computer, computerKey }: Registration): Promise<NoticesShown> {
+  async #handsOver(
+    { id, computer, computerKey }: Registration,
+    lockScreen: Standing | undefined,
+  ): Promise<NoticesShown> {
     const { link } = this.#parts;
     if (!link.isOpen()) return this.#works(computer) ? "on" : "computerAway";
     // Kept first, as the answer can be lost, and the computer has to hear once it is over.
     await this.#place.hands(computer);
     const language = this.#language ?? "en";
-    const end = await link.ask("setNotices", encodeWay({ phone: id, key: computerKey, language }));
+    const way = { phone: id, key: computerKey, language };
+    const handed = lockScreen && { lockScreen: lockScreen.handed };
+    const end = await link.ask("setNotices", encodeWay({ ...way, ...handed }));
     if (end.state === "updateComputer") return "updateComputer";
     if (end.state !== "done") return "unreached";
     const set = readSet(end.value);
