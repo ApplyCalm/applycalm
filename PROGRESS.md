@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The lock file holds Bun's types at 1.5.0, as package.json names them.
 - 2027-01-01 The type check reads Bun's types at 1.5.0.
 - 2027-01-01 The app reads a CV in Word format with mammoth 1.13.1.
 - 2027-01-01 The phone app draws its icons with react-native-svg 15.16.2. No phone build was made with it yet.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The archived packaging test now checks the full reply against the running Electron version. It used to accept an incomplete reply (audit R099-26).
 - 2026-12-31 Each test of the computer's line to our server holds its own clock. A clock held for the whole file stopped the timers of other files on GitHub, where one process runs them all.
 - 2026-12-31 The SQLite test checks the open connection as well as the reopened file. The archived runner recognises Bun’s output when an agent starts the tests. It rejects quoted assertion details, extra results and a suite in place of a test.
-- 2026-12-31 The archived SQLite test checks the insert before rollback and the empty table after reopening. Each runner must report the named pass and the intended assertion failure in the same run (audit R099-21 and R099-22).
