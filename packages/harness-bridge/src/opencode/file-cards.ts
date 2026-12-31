@@ -1,6 +1,6 @@
 // The files a call of OpenCode changes, as the person reads them on a card. The shapes are those of
 // 2.7.0. The owner reads every change to this file line by line (rule 28).
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type * as acp from "@agentclientprotocol/sdk";
 import { Option, Schema } from "effect";
@@ -80,13 +80,24 @@ const LONGEST = 1_000_000;
 const isMissing = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
 
+/** The text of an open file, which is the one its size and kind are of, whatever takes its place. */
+function textOf(file: number): string | undefined {
+  const seen = fstatSync(file);
+  if (!seen.isFile() || seen.size > LONGEST) return undefined;
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file));
+  return text.includes("\0") ? undefined : text;
+}
+
 /** The text of the file at `path`, null where there is none, or nothing for one no card can show. */
 function textAt(path: string): string | null | undefined {
   try {
-    const { size } = statSync(path);
-    if (!statSync(path).isFile() || size > LONGEST) return undefined;
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path));
-    return text.includes("\0") ? undefined : text;
+    // A pipe would keep the app waiting for someone to write to it. Windows has no such flag.
+    const file = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    try {
+      return textOf(file);
+    } finally {
+      closeSync(file);
+    }
   } catch (error) {
     return isMissing(error) ? null : undefined;
   }
