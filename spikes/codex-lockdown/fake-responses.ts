@@ -4,6 +4,7 @@
 // Event shapes follow codex-rs/core/tests/common/responses.rs at rust-v0.172.0.
 import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { readBody } from "./request-log.ts";
 
 type Json = any;
 
@@ -50,9 +51,7 @@ export function startFakeResponses(opts: {
   const otherRequests: FakeResponses["otherRequests"] = [];
   let seq = 0;
   const server = createServer((req, res) => {
-    let raw = "";
-    req.on("data", (c) => (raw += c));
-    req.on("end", () => {
+    readBody(req, (raw, bytes) => {
       const path = new URL(req.url ?? "/", "http://x").pathname;
       if (req.method === "GET" && path.endsWith("/models")) {
         modelListRequests.push(req.url ?? "");
@@ -88,7 +87,7 @@ export function startFakeResponses(opts: {
       ];
       const offered = toolNames(listed);
       const nested = [...JSON.stringify(listed).matchAll(/### `([^`]+)`/g)].map((m) => m[1]);
-      const record = { t: Date.now(), path, main, done, offered, nested, headers, body };
+      const record = { t: Date.now(), path, main, done, offered, nested, headers, body, bytes };
       requests.push(record);
       appendFileSync(opts.logFile, JSON.stringify(record) + "\n");
 
