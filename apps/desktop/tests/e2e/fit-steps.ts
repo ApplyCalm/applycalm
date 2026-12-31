@@ -16,7 +16,7 @@ import {
   startApp,
   STEP_MS,
 } from "./app.ts";
-import { send, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, send, siteCard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 import { usualAgent } from "./usual-agent.ts";
 
@@ -102,6 +102,17 @@ export const FIT_TURN = {
     { name: "ac_resume_propose", arguments: { cv: 2, reasons: REASONS, fit: FIT } },
   ],
 };
+
+// The template test restarts the app between importing the CVs and opening the job.
+export function firstBulletTurns(form: string, text: string) {
+  const patch = { kind: "rewrite_bullet", entry: 1, bullet: 0, text, cites: [1] };
+  return [
+    { calls: firstTurnCalls(form) },
+    FIT_TURN,
+    { calls: [{ name: "ac_resume_propose_diff", arguments: { patches: [patch] } }] },
+    { calls: [] },
+  ];
+}
 
 /** The app in `language`, whose fake harness runs `turns` in order, the last one again. */
 export async function appWith(

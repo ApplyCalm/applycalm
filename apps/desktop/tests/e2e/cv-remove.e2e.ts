@@ -12,13 +12,12 @@ import { LIMIT, setPageSize, shown, shownAt, STEP_MS, watchFront } from "./app.t
 import {
   appWith,
   attachmentShot,
-  FIT_TURN,
+  firstBulletTurns,
   importCvs,
   importTurn,
   LUMEN,
   toFitCard,
 } from "./fit-steps.ts";
-import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
 
@@ -41,21 +40,7 @@ const LINE = {
 };
 const turnsIn = (language: "en" | "ar") => [
   importTurn(language),
-  { calls: firstTurnCalls(FORM) },
-  FIT_TURN,
-  {
-    calls: [
-      {
-        name: "ac_resume_propose_diff",
-        arguments: {
-          patches: [
-            { kind: "rewrite_bullet", entry: 1, bullet: 0, text: LINE[language], cites: [1] },
-          ],
-        },
-      },
-    ],
-  },
-  { calls: [] },
+  ...firstBulletTurns(FORM, LINE[language]),
 ];
 const MAPS = { id: "1", name: "Maps" };
 const SUPPORT = { id: "2", name: "Support" };

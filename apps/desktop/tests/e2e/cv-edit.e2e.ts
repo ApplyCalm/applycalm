@@ -12,13 +12,12 @@ import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import {
   appWith,
   attachmentShot,
-  FIT_TURN,
+  firstBulletTurns,
   importCvs,
   importTurn,
   LUMEN,
   toFitCard,
 } from "./fit-steps.ts";
-import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
 
@@ -60,27 +59,7 @@ const WRITTEN = {
 
 const turnsIn = (language: "en" | "ar") => [
   importTurn(language),
-  { calls: firstTurnCalls(FORM) },
-  FIT_TURN,
-  {
-    calls: [
-      {
-        name: "ac_resume_propose_diff",
-        arguments: {
-          patches: [
-            {
-              kind: "rewrite_bullet",
-              entry: 1,
-              bullet: 0,
-              text: WRITTEN[language].line,
-              cites: [1],
-            },
-          ],
-        },
-      },
-    ],
-  },
-  { calls: [] },
+  ...firstBulletTurns(FORM, WRITTEN[language].line),
 ];
 
 /** Adds a study and an entry with a skill of its own under the imported job. */
