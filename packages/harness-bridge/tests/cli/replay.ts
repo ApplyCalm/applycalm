@@ -118,6 +118,8 @@ async function grok() {
     return;
   }
   if (args[0] === "agent") return grokLevels();
+  // With the person's own setup, a turn is a session of the same agent.
+  if (args.includes("agent")) return agent();
   writeFileSync(join(folder, "env"), JSON.stringify(process.env));
   process.once("SIGTERM", () => {
     writeFileSync(join(folder, "wound-down"), "");
@@ -175,6 +177,17 @@ function agentCalls() {
   return path ? [...calls, { toolCallId: id, status: "in_progress", ...stray }] : calls;
 }
 
+/** What Grok's agent counts as it answers a prompt, where the input holds what a cache had. */
+const ofPrompt = {
+  inputTokens: 40,
+  outputTokens: 20,
+  totalTokens: 60,
+  cachedReadTokens: 30,
+  cacheCreationTokens: 0,
+  reasoningTokens: 4,
+};
+const GROK_USED = { ...ofPrompt, modelUsage: { counted: ofPrompt } };
+
 const HELLO = { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { close: {} } } };
 const chosen = new Map([
   ["model", "one"],
@@ -182,7 +195,11 @@ const chosen = new Map([
   ["autopilot", "on"],
   ["memoryReflection", "on"],
 ]);
-const LEVEL = tool === "kiro" ? "effortLevel" : "thought_level";
+const LEVELS = new Map([
+  ["kiro", "effortLevel"],
+  ["grok", "reasoning_effort"],
+]);
+const LEVEL = LEVELS.get(tool) ?? "thought_level";
 /** The levels of a model come and go with it. The model named one has none. */
 const levels = () =>
   chosen.get("model") === "two"
@@ -271,7 +288,8 @@ async function agent() {
     reportsWork();
     const counted = existsSync(join(folder, "counted"));
     const usage = { inputTokens: 10, outputTokens: 20, cachedReadTokens: 30, totalTokens: 60 };
-    const end = () => answer({ stopReason: "end_turn", ...(counted ? { usage } : {}) });
+    const used = tool === "grok" ? { _meta: { usage: GROK_USED } } : { usage };
+    const end = () => answer({ stopReason: "end_turn", ...(counted ? used : {}) });
     if (asking) asking.asks(end);
     else end();
   }

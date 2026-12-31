@@ -126,6 +126,11 @@ const otherTools = (t: TFunction): readonly OtherTool[] => [
     warning: t("settings.advanced.antigravityWarning"),
   },
   {
+    tool: "grok",
+    onNote: t("settings.advanced.grokOnNote"),
+    warning: t("settings.advanced.grokWarning"),
+  },
+  {
     tool: "kiro",
     onNote: t("settings.advanced.kiroOnNote"),
     warning: t("settings.advanced.kiroWarning"),

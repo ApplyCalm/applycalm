@@ -25,6 +25,7 @@ import {
   cliEnv,
   CliFailure,
   type CliPick,
+  type CliProvider,
   type CliSetup,
   instructions,
   withInstructions,
@@ -242,8 +243,22 @@ const commandFor = (
   });
 
 const partsOf = ({ step, limit }: AcpFailure) => ({ step, ...(limit ? { limit } : {}) });
-const named = (provider: AcpProvider) => (failure: AcpFailure | CliFailure) =>
+const named = (provider: CliProvider) => (failure: AcpFailure | CliFailure) =>
   failure instanceof CliFailure ? failure : new CliFailure({ ...partsOf(failure), provider });
+
+/** Runs a turn on the tool of `provider` to its end, which any end but its own fails. */
+export const runToEnd = (
+  provider: CliProvider,
+  command: AcpCommand,
+  turn: HarnessTurn,
+  model: string,
+) =>
+  Effect.gen(function* () {
+    const end = yield* runAcp(command, turn, model);
+    if (end !== "completed")
+      return yield* Effect.fail(new CliFailure({ provider, step: "prompt" }));
+    return end;
+  }).pipe(Effect.mapError(named(provider)));
 
 // Kiro opens a browser to sign in when a signed-out person starts anything but this command.
 const signedIn = (provider: AcpProvider, setup: CliSetup, cwd: string) =>
@@ -294,8 +309,5 @@ export const runAcpCli = (
     const own = setup.ownSetup === true || ownAgent(provider, setup);
     const told = own ? withInstructions(turn) : turn;
     const shown = provider === "kiro" ? withoutNotes(told) : told;
-    const end = yield* runAcp({ ...command, select, effort }, shown, model);
-    if (end !== "completed")
-      return yield* Effect.fail(new CliFailure({ provider, step: "prompt" }));
-    return end;
-  }).pipe(Effect.mapError(named(provider)));
+    return yield* runToEnd(provider, { ...command, select, effort }, shown, model);
+  });

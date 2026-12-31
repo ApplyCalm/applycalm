@@ -281,6 +281,22 @@ void test("an Antigravity or a Kiro turn starts on the person's settings only wh
     }
 });
 
+void test("a Grok Build turn asks the person only when it is told the setup is their own", async () => {
+  for (const ownSetup of [false, true]) {
+    const { bin, services } = computer(`grok-${ownSetup}`, "grok");
+    const harness = importHarness(undefined, {}, { cli: (id) => cliSetup(id, services) });
+    const made = harness(undefined, ownSetup, { cliModel: "grok/two" });
+    const cwd = mkdtempSync(join(root, "turn-"));
+    assert.equal(await Effect.runPromise(made.runTurn({ ...TURN, cwd })), "completed");
+    // Only this start of Grok's can ask, and the locked one refuses each tool of its own.
+    const calls = readFileSync(join(bin, "calls"), "utf8");
+    assert.deepEqual(
+      [calls.includes("--no-leader"), calls.includes("--deny")],
+      [ownSetup, !ownSetup],
+    );
+  }
+});
+
 void test("an OpenCode turn starts on the person's settings only when it is told the setup is theirs", async () => {
   const openCode = { source: "direct", model: "openai/sample" } as const;
   for (const ownSetup of [false, true]) {

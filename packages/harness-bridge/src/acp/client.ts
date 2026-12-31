@@ -84,13 +84,12 @@ function connect(
     },
   });
   const output = Writable.toWeb(child.stdin);
-  const question = permits?.question;
   const app = acp.client({ name: "applycalm" });
-  if (question)
+  for (const { method, answer } of permits?.own ?? [])
     app.onRequest(
-      question.method,
+      method,
       (params) => params,
-      ({ params, signal }) => question.answer(params, signal),
+      ({ params, signal }) => answer(params, signal),
     );
   const connection = app
     .onRequest(

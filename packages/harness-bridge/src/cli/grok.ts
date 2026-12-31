@@ -1,4 +1,5 @@
-// Grok Build, the person's own install, started for one turn with its own tools refused.
+// Grok Build, the person's own install, started for one turn with its own tools refused, or with the
+// person's own setup.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Option, Schema } from "effect";
@@ -11,6 +12,8 @@ import {
   withoutConnection,
   withVariables,
 } from "../typed.ts";
+import { runToEnd } from "./acp.ts";
+import { grokOwnSetup } from "./grok-own-setup.ts";
 import { type CliCommand, type Heard, readTool, runLines } from "./lines.ts";
 import {
   cliEnv,
@@ -62,12 +65,17 @@ const QUIET = {
   GROK_STORAGE_MODE: "local",
 };
 
+/** The folder of the person's Grok, with `home` as theirs where none is known. */
+function theirFolder(setup: CliSetup, home: string) {
+  const { GROK_HOME, HOME, USERPROFILE } = withVariables(setup.env, typedOf(setup).variables);
+  return GROK_HOME ?? join(HOME ?? USERPROFILE ?? home, ".grok");
+}
+
 // Grok loads servers, hooks and plugins from its own folder, and those of other agents from the home
 // folder, so both are the run's own. Only the file of the person's sign-in stays where it is.
 function envOf(setup: CliSetup, home: string, cwd: string) {
   const { variables } = typedOf(setup);
-  const { GROK_HOME, HOME, USERPROFILE } = withVariables(setup.env, variables);
-  const theirs = GROK_HOME ?? join(HOME ?? USERPROFILE ?? home, ".grok");
+  const theirs = theirFolder(setup, home);
   const ours = {
     ...cliEnv(setup.env),
     HOME: home,
@@ -284,9 +292,27 @@ export const grokModels = (setup: CliSetup, cwd: string) =>
     });
   });
 
+// A leader is a Grok at work already, with the person's settings and none of the run's.
+const OWN_CONNECTION = { ...CONNECTION, alone: [...CONNECTION.alone, "--leader", "--no-leader"] };
+
+/** A turn with the person's own setup, for which Grok speaks the Agent Client Protocol and asks. */
+const runOwnSetup = (setup: CliSetup, turn: HarnessTurn, pick: CliPick) =>
+  Effect.gen(function* () {
+    const { args, variables } = typedOf(setup);
+    const theirs = theirFolder(setup, turn.cwd);
+    const env = { ...cliEnv(setup.env), ...QUIET, GROK_AUTH_PATH: join(theirs, "auth.json") };
+    const typed = { args: withoutConnection(args, OWN_CONNECTION), variables };
+    const command = yield* Effect.tryPromise({
+      try: () => grokOwnSetup({ program: setup.program, env, typed, theirs, turn, pick }),
+      catch: () => fail("config"),
+    });
+    return yield* runToEnd("grok", command, withInstructions(turn), pick.model);
+  });
+
 export const runGrok = (setup: CliSetup, turn: HarnessTurn, pick: CliPick) =>
   Effect.gen(function* () {
     if (turn.pictures?.length) return yield* Effect.fail(fail("pictures"));
+    if (setup.ownSetup === true) return yield* runOwnSetup(setup, turn, pick);
     yield* listedModels(setup, turn.cwd);
     const typed = typedOf(setup);
     const decided = names(typed.args, "--model", "-m", "--reasoning-effort", "--effort");

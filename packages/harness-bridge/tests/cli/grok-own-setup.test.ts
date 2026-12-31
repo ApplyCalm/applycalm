@@ -1,0 +1,262 @@
+// Grok Build with the person's own setup (ARCHITECTURE §3.3, "User override"): it starts with their
+// settings and without the lockdown, asks them before it acts, and leaves nothing in their folder.
+import assert from "node:assert/strict";
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import type { Typed } from "../../src/typed.ts";
+import { saying, sent, started } from "./own-start.ts";
+import { withTool } from "./tool.ts";
+
+const START = ["--permission-mode", "default", "--trust", "agent", "--no-leader", "stdio"];
+const RULES = '[permission]\nask = ["Bash", "Edit", "MCPTool", "WebFetch"]\n';
+
+void test("Grok Build gets the person's settings, rules and skills, and no grant of theirs", () =>
+  withTool(
+    "grok",
+    async (tool) => {
+      const theirs = join(tool.home, ".grok");
+      const put = (path: string) => {
+        mkdirSync(dirname(join(theirs, path)), { recursive: true });
+        writeFileSync(join(theirs, path), "sample");
+      };
+      const lent = ["AGENTS.md", "skills/letters/SKILL.md", "hooks/check.json", "agents/helper.md"];
+      const kept = ["sessions/a/permission.toml", "memory/a.md", "trusted_folders.toml", "logs/a"];
+      for (const path of ["config.toml", "auth.json", ...lent, ...kept]) put(path);
+      assert.equal(await tool.run("two"), "completed");
+      assert.deepEqual(tool.said, ["Filled"]);
+
+      const own = join(tool.cwd, "grok");
+      for (const path of ["config.toml", ...lent])
+        assert.equal(readFileSync(join(own, path), "utf8"), "sample", path);
+      // Grok writes to this one as it starts, which would change the person's through a link.
+      assert.ok(lstatSync(join(own, "config.toml")).isFile());
+      for (const path of ["auth.json", "sessions", "memory", "trusted_folders.toml", "logs"])
+        assert.equal(lstatSync(join(own, path), { throwIfNoEntry: false }), undefined, path);
+
+      const { cwd, ours, _meta } = await started(tool);
+      assert.match(ours, /^applycalm-[0-9a-f]{8}$/u);
+      assert.deepEqual([cwd, _meta], [join(tool.cwd, "work"), undefined]);
+      assert.deepEqual(await tool.lastArgs(), START);
+      assert.equal(await tool.kept("run/work/.grok/config.toml"), RULES);
+      const set = await sent(tool, "session/set_config_option");
+      assert.deepEqual(set, [{ sessionId: "s", configId: "model", value: "two" }]);
+      assert.match(await tool.kept("asked"), /Only fill the form\.[^\n]*Fill it/);
+    },
+    { ownSetup: true },
+  ));
+
+void test("Grok Build works in the person's home, with what it keeps in the run's folder", () =>
+  withTool(
+    "grok",
+    async (tool) => {
+      assert.equal(await tool.run("two"), "completed");
+      const env = await tool.kept("env");
+      for (const [name, value] of [
+        ["HOME", tool.home],
+        ["GROK_HOME", join(tool.cwd, "grok")],
+        ["GROK_AUTH_PATH", join(tool.home, ".grok", "auth.json")],
+        ["GROK_MEMORY", "0"],
+        ["DISABLE_TELEMETRY", "1"],
+        ["GROK_TELEMETRY_TRACE_UPLOAD", "false"],
+        ["GROK_ASK_USER_QUESTION_TIMEOUT_ENABLED", "false"],
+      ] as const)
+        assert.ok(env.includes(`"${name}":${JSON.stringify(value)}`), name);
+      // A command of the agent's gets these variables too.
+      assert.ok(!env.includes("sample-token") && !env.includes("OPENAI_API_KEY"));
+      assert.ok(!(await tool.kept("calls")).includes("sample-token"));
+    },
+    { ownSetup: true },
+  ));
+
+void test("the sign-ins to the person's servers stay in their one place", () =>
+  withTool(
+    "grok",
+    async (tool) => {
+      mkdirSync(join(tool.home, ".grok"));
+      const theirs = join(tool.home, ".grok", "mcp_credentials.json");
+      writeFileSync(theirs, "old");
+      assert.equal(await tool.run("two"), "completed");
+      const lent = join(tool.cwd, "grok", "mcp_credentials.json");
+      if (process.platform === "win32")
+        return assert.equal(lstatSync(lent, { throwIfNoEntry: false }), undefined);
+      // A server takes an old sign-in no more once Grok has renewed it.
+      writeFileSync(lent, "renewed");
+      assert.equal(readFileSync(theirs, "utf8"), "renewed");
+    },
+    { ownSetup: true },
+  ));
+
+void test("the picked level reaches Grok Build, and one its model lacks ends the turn", async () => {
+  await withTool(
+    "grok",
+    async (tool) => {
+      assert.equal(await tool.runAt("two", "high"), "completed");
+      const set = await sent(tool, "session/set_config_option");
+      assert.deepEqual(set.at(-1), {
+        sessionId: "s",
+        configId: "reasoning_effort",
+        value: "high",
+      });
+    },
+    { ownSetup: true },
+  );
+  await withTool(
+    "grok",
+    async (tool) => {
+      assert.equal(await tool.runAt("one", "high"), "effort");
+      assert.deepEqual(await sent(tool, "session/prompt"), []);
+    },
+    { ownSetup: true },
+  );
+});
+
+const typed = (...args: string[]): { typed: Typed; ownSetup: true } => ({
+  typed: { args, variables: {} },
+  ownSetup: true,
+});
+
+void test("each typed argument goes where Grok Build reads it, and wins", async () => {
+  await withTool(
+    "grok",
+    async (tool) => {
+      assert.equal(await tool.runAt("two", "sample"), "completed");
+      assert.deepEqual(await tool.lastArgs(), [
+        "--permission-mode",
+        "default",
+        "--trust",
+        "--disable-web-search",
+        "--sample",
+        "a b",
+        "agent",
+        "--no-leader",
+        "-m",
+        "one",
+        "--effort=high",
+        "--plugin-dir",
+        "/p",
+        "stdio",
+      ]);
+      assert.deepEqual(await sent(tool, "session/set_config_option"), []);
+    },
+    typed(
+      "-m",
+      "one",
+      "--disable-web-search",
+      "--effort=high",
+      "--plugin-dir",
+      "/p",
+      "--sample",
+      "a b",
+      "--trust",
+      "--leader",
+      "-p",
+      "Mine",
+      "--output-format=json",
+    ),
+  );
+  for (const [args, start] of [
+    [
+      ["--permission-mode", "auto"],
+      ["--trust", "--permission-mode", "auto", "agent", "--no-leader", "stdio"],
+    ],
+    [["--always-approve"], ["--trust", "agent", "--no-leader", "--always-approve", "stdio"]],
+    [["--yolo"], ["--trust", "agent", "--no-leader", "--yolo", "stdio"]],
+  ] as const)
+    await withTool(
+      "grok",
+      async (tool) => {
+        assert.equal(await tool.run("two"), "completed");
+        assert.deepEqual(await tool.lastArgs(), start);
+        await assert.rejects(tool.kept("run/work/.grok/config.toml"));
+      },
+      typed(...args),
+    );
+});
+
+const OPTIONS = [
+  { optionId: "allow-once", name: "allow once", kind: "allow_once" },
+  { optionId: "reject-once", name: "reject once", kind: "reject_once" },
+];
+const command = {
+  toolCall: {
+    toolCallId: "c",
+    title: "Execute `ls`",
+    kind: "execute",
+    rawInput: { variant: "Bash", command: "ls", description: "", is_background: false },
+  },
+  options: OPTIONS,
+};
+
+void test("Grok Build asks the person before a command, and hears a yes and a no", async () => {
+  for (const [allowed, option] of [
+    [true, "allow-once"],
+    [false, "reject-once"],
+  ] as const) {
+    const { cards, asks } = saying(allowed);
+    await withTool(
+      "grok",
+      async (tool) => {
+        tool.plant("permits", JSON.stringify([{ request: command }]));
+        assert.equal(await tool.run("two"), "completed");
+        const answer = await tool.kept("answers");
+        assert.match(answer, new RegExp(`"optionId":"${option}"`, "u"));
+        // Without these words Grok ends its turn at a no.
+        assert.equal(answer.includes('"followup_message":"The person did not allow'), !allowed);
+        assert.deepEqual(cards, [{ kind: "command", command: "ls", access: [] }]);
+      },
+      { ownSetup: true, asks },
+    );
+  }
+});
+
+void test("the questions and the plan of Grok Build reach the person", async () => {
+  const { cards, asks } = saying(false);
+  const question = { question: "Which letter?", options: [], multiSelect: null };
+  const permits = [
+    { method: "_x.ai/ask_user_question", request: { toolCallId: "q", questions: [question] } },
+    { method: "_x.ai/exit_plan_mode", request: { toolCallId: "p", planContent: "Write it" } },
+  ];
+  await withTool(
+    "grok",
+    async (tool) => {
+      tool.plant("permits", JSON.stringify(permits));
+      assert.equal(await tool.run("two"), "completed");
+      const answers = (await tool.kept("answers")).trim().split("\n");
+      assert.match(answers[0] ?? "", /"outcome":"accepted".*not a yes/u);
+      assert.deepEqual(JSON.parse(answers[1] ?? ""), { outcome: "abandoned" });
+    },
+    { ownSetup: true, asks },
+  );
+  assert.deepEqual(
+    cards.map(({ kind }) => kind),
+    ["questions", "server"],
+  );
+});
+
+void test("a Grok Build nobody is signed in to says so, and one with a picture does not start", async () => {
+  await withTool("grok", async (tool) => assert.equal(await tool.run("two"), "sign-in"), {
+    signedOut: true,
+    ownSetup: true,
+  });
+  await withTool(
+    "grok",
+    async (tool) => {
+      const picture = { kind: "png", bytes: new Uint8Array([1]) } as const;
+      assert.equal(await tool.run("two", [picture]), "pictures");
+    },
+    { ownSetup: true },
+  );
+});
+
+void test("what Grok Build used in such a turn reaches it", () =>
+  withTool(
+    "grok",
+    async (tool) => {
+      tool.plant("counted");
+      assert.equal(await tool.run("two"), "completed");
+      const tokens = { input: 10, cacheRead: 30, cacheWrite: 0, output: 20, reasoning: 4 };
+      assert.deepEqual(tool.used, [[{ model: "counted", tokens }]]);
+    },
+    { ownSetup: true },
+  ));

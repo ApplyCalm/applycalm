@@ -2,6 +2,7 @@
 
 ## Now
 
+- Each AI tool with the person's own setup, by a switch of its own under Settings, Advanced. Codex, Claude Code, OpenCode, Antigravity, Grok Build and Kiro have one. Pi follows.
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
 1. The updates of four packages, on `chore/updates-2027-01`. They replace Dependabot's #568, #569, #570 and #572, whose lock files would bring back `ws` 8.23.2 and its two known flaws.
@@ -39,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 Grok Build can run with the person's own setup, by a switch under Settings, Advanced. It asks on the cards the other tools use before each command, change of a file and tool of the person's, whatever their own settings allow, and it goes on after a no. It reads files and searches the web without asking, and the warning says so. Its conversation goes with the run, its memory is off, and what the person allowed for good in Grok stays out. Tried with the real Grok 1.0.104 on a made-up setup and a scripted model, with no account and no AI.
 - 2026-12-31 A locked turn of Grok Build sends xAI no counts, crash reports or copy of the session beside what the model needs, also for a person who had turned these off in Grok itself.
 - 2027-01-01 The owner has one thread for everything, and Now lists the work in its order and what waits for the owner. The code audit stops after its two reports on the app itself.
 - 2027-01-01 The lock file holds Bun's types at 1.5.0, as package.json names them.
@@ -68,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Three reviews of the phone’s way through our server found gaps, and they are closed. The phone tries every address again after the server, an Off counts also where its safe refuses to forget the key, and an app too old for the server still connects at home and says to update it. Settings no longer says that no phone can connect while the server way works.
 - 2026-12-31 A phone on another network can connect through ApplyCalm’s own optional server, without Tailscale. The switch Away from home in Settings, Phones turns it on, and a build without the server’s address has no such switch. The phone tries the computer’s own addresses first. It finds the computer at home again when the server fails or the switch is off, also after the computer was on another network.
 - 2026-12-31 A check refuses a clock that a test file holds for all its tests, as one process runs many files and the clock then stands still for all of them. That broke GitHub’s runs twice.
-- 2026-12-31 The archived packaging test now checks the full reply against the running Electron version. It used to accept an incomplete reply (audit R099-26).
