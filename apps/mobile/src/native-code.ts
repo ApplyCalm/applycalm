@@ -6,6 +6,10 @@ const ACTIVITY_START = "super.onCreate(null)\n";
  * every picture of the app, the person's own screenshots too. */
 const NO_PICTURE =
   "    if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false) else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)\n";
+/** Android builds an app it ended again with the intent that built it before. A tap on a newer
+ * notification comes after that, and `expo-notifications` hears the first of the two alone. */
+const NO_OLD_TAP =
+  "if (savedInstanceState != null || (intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) intent.replaceExtras(null as Bundle?)\n    ";
 const LINE =
   "    com.facebook.react.modules.websocket.WebSocketModule.setCustomClientBuilder { it.followRedirects(false).socketFactory(ShortFrames) }\n";
 
@@ -63,18 +67,29 @@ private class ShortFrameStream(from: java.io.InputStream) : java.io.FilterInputS
 }
 `;
 
-function withLine(code: string, start: string, line: string): string {
+function having(code: string, start: string, { before = "", after = "" }): string {
   if (!code.includes(start)) throw new Error(`Expo's code has no ${start.trim()}`);
-  return code.replace(start, () => start + line);
+  return code.replace(start, () => before + start + after);
 }
 
 /** Keeps the company and the role out of the picture Android shows of the app in its switcher. */
 export const withoutPicture = (activity: string): string =>
-  activity.includes(NO_PICTURE) ? activity : withLine(activity, ACTIVITY_START, NO_PICTURE);
+  activity.includes(NO_PICTURE)
+    ? activity
+    : having(activity, ACTIVITY_START, { after: NO_PICTURE });
+
+/** Lets a tap on a notification open its application once, and not each time Android builds the app
+ * again for the person who comes back to it. */
+export const withoutOldTap = (activity: string): string =>
+  activity.includes(NO_OLD_TAP)
+    ? activity
+    : having(activity, ACTIVITY_START, { before: NO_OLD_TAP });
 
 /**
  * Android's sockets go where a redirect sends them, past the check of the address, and take a
  * message of any size. With this code such an answer ends the connection.
  */
 export const withCheckedSockets = (application: string): string =>
-  application.includes(LINE) ? application : withLine(application, START, LINE) + SHORT_FRAMES;
+  application.includes(LINE)
+    ? application
+    : having(application, START, { after: LINE }) + SHORT_FRAMES;
