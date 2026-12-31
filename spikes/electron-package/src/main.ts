@@ -39,7 +39,7 @@ ipcMain.handle("spike:done", (_event, shown: unknown) => {
       node: process.versions.node,
       readyToDoneMs: Date.now() - startedAt,
     },
-    typeof shown === "string" && shown.startsWith("hello, from Electron") ? 0 : 1,
+    shown === `hello, from Electron ${process.versions.electron}` ? 0 : 1,
   );
 });
 
