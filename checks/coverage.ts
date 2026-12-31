@@ -1,15 +1,23 @@
 // ENGINEERING §3.2: the share of each package's lines its unit tests run never falls below the floor
 // in checks/coverage-floors.json, and the floor only rises. Bun's suites and those on Electron's
 // Node each write LCOV, and a line either of them runs counts as run.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { blankComments } from "./lexer.ts";
 import { git, printFindings, repositoryFiles, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
-import { findBunUnitFiles, planShards, shardArgs } from "./run-bun-unit.ts";
-import { ELECTRON_SUITES, runInOwnTemp, type Task } from "./run-parallel.ts";
+import { filesIn, findBunUnitFiles, planShards, shardArgs } from "./run-bun-unit.ts";
+import { electronTasks, readPart, runInOwnTemp, type Part, type Task } from "./run-parallel.ts";
 
 const FLOORS = "checks/coverage-floors.json";
 
@@ -126,46 +134,47 @@ export function raisedFloors(measured: Shares, floors: Shares): Shares {
   return new Map([...floors, ...raised]);
 }
 
+/** Runs `part` of the unit suites with coverage, and leaves their reports in `folder`. */
+async function writeReports(root: string, folder: string, part: Part): Promise<void> {
+  const files = findBunUnitFiles(root, false).filter((file) => !file.startsWith("checks/"));
+  const bun = planShards(filesIn(files, part), 4).map((shard, index): Task => {
+    const [test = "test", ...rest] = shardArgs(shard);
+    const out = `--coverage-dir=${join(folder, `bun-${index}`)}`;
+    // Counting lines slows a test, and `bun run test` holds the 5 s limit already.
+    const args = [test, "--timeout=30000", "--coverage", "--coverage-reporter=lcov", out, ...rest];
+    return { name: `bun ${index}`, command: "bun", args };
+  });
+  const electron = electronTasks(part).map((suite, index): Task => {
+    const args = [
+      ...suite.args,
+      `--import=${pathToFileURL(join(root, "checks/no-child-coverage.ts")).href}`,
+      "--experimental-test-coverage",
+      "--test-coverage-include=*/*/src/**",
+      "--test-reporter=spec",
+      "--test-reporter-destination=stdout",
+      "--test-reporter=lcov",
+      `--test-reporter-destination=${join(folder, `electron-${index}.info`)}`,
+    ];
+    return { ...suite, args };
+  });
+  const failed = (await runInOwnTemp([...bun, ...electron])).filter(({ code }) => code !== 0);
+  if (failed.length > 0) {
+    throw new Error(failed.map(({ name, output }) => `${name} failed:\n${output}`).join("\n"));
+  }
+}
+
+/** Each report in `folder`, also in the folders of several machines. */
+export const reportsIn = (folder: string): string[] =>
+  readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".info"))
+    .map((name) => readFileSync(join(folder, name), "utf8"));
+
 /** Runs every unit suite with coverage, and answers their reports. */
 export async function reportsOf(root: string): Promise<string[]> {
-  const files = findBunUnitFiles(root, false).filter((file) => !file.startsWith("checks/"));
-  const shards = planShards(files, 4);
   const folder = mkdtempSync(join(tmpdir(), "applycalm-coverage-"));
   try {
-    const bun = shards.map((shard, index): Task => {
-      const [test = "test", ...rest] = shardArgs(shard);
-      const out = `--coverage-dir=${join(folder, `bun-${index}`)}`;
-      // Counting lines slows a test, and `bun run test` holds the 5 s limit already.
-      const args = [
-        test,
-        "--timeout=30000",
-        "--coverage",
-        "--coverage-reporter=lcov",
-        out,
-        ...rest,
-      ];
-      return { name: `bun ${index}`, command: "bun", args };
-    });
-    const electron = ELECTRON_SUITES.map((suite, index): Task => {
-      const args = [
-        ...suite.args,
-        `--import=${pathToFileURL(join(root, "checks/no-child-coverage.ts")).href}`,
-        "--experimental-test-coverage",
-        "--test-coverage-include=*/*/src/**",
-        "--test-reporter=spec",
-        "--test-reporter-destination=stdout",
-        "--test-reporter=lcov",
-        `--test-reporter-destination=${join(folder, `electron-${index}.info`)}`,
-      ];
-      return { ...suite, args };
-    });
-    const failed = (await runInOwnTemp([...bun, ...electron])).filter(({ code }) => code !== 0);
-    if (failed.length > 0) {
-      throw new Error(failed.map(({ name, output }) => `${name} failed:\n${output}`).join("\n"));
-    }
-    return readdirSync(folder, { recursive: true, encoding: "utf8" })
-      .filter((name) => name.endsWith(".info"))
-      .map((name) => readFileSync(join(folder, name), "utf8"));
+    await writeReports(root, folder, readPart("1/1"));
+    return reportsIn(folder);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -178,10 +187,22 @@ function earlierFloors(): Shares {
   return listed === "" ? new Map() : readFloors(git(["show", `${start}:${FLOORS}`]));
 }
 
+const option = (name: string): string | undefined =>
+  process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+
 async function main(): Promise<void> {
+  // On GitHub several machines run a part each with `--out`, and one judges what they left, `--from`.
+  const out = option("out");
+  if (out !== undefined) {
+    mkdirSync(out, { recursive: true });
+    await writeReports(process.cwd(), resolve(out), readPart(option("part") ?? "1/1"));
+    return;
+  }
+  const from = option("from");
   const files = repositoryFiles().filter((path) => path.endsWith(".ts") && existsSync(path));
   const texts = files.map((path) => ({ path, text: readFileSync(path, "utf8") }));
-  const measured = measure(texts, await reportsOf(process.cwd()));
+  const reports = from === undefined ? await reportsOf(process.cwd()) : reportsIn(from);
+  const measured = measure(texts, reports);
   for (const [name, share] of measured) console.log(`${name}: ${share}%`);
   const floors = readFloors(readFileSync(FLOORS, "utf8"));
   if (process.argv.includes("--raise")) {

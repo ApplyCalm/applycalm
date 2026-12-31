@@ -34,27 +34,77 @@ const tsc = (name: string, project?: string): Task => {
   };
 };
 
-/**
- * A suite whose files Node runs one after another in a process, as `parts` processes that share them.
- * Many of its tests only wait, so several processes take little more of the computer than one.
- */
-const inParts = (name: string, script: string, parts: number): Task[] =>
-  Array.from({ length: parts }, (_, index) => ({
-    name: `${name} ${index + 1}`,
-    command: "bun",
-    args: [script, `--test-shard=${index + 1}/${parts}`],
-  }));
+/** One machine's share of the tests, such as the second of four. */
+export interface Part {
+  readonly index: number;
+  readonly of: number;
+}
 
-/** The unit suites on Electron's Node, which `checks/coverage.ts` runs too. */
-export const ELECTRON_SUITES: readonly Task[] = [
-  ...inParts("desktop-unit", "apps/desktop/scripts/unit.ts", 5),
-  ...inParts("core", "packages/core/scripts/test.ts", 2),
+const ALL: Part = { index: 1, of: 1 };
+
+/** Reads a share such as `2/4`. */
+export function readPart(text: string): Part {
+  const [index = 0, of = 0] = /^\d+\/\d+$/.test(text) ? text.split("/").map(Number) : [];
+  if (index < 1 || index > of) throw new Error(`"${text}" is no share of the tests, such as 2/4.`);
+  return { index, of };
+}
+
+interface Suite {
+  readonly name: string;
+  readonly script: string;
+  /** In how many processes a machine runs it: one that runs all tests, and one that has a part. */
+  readonly processes: { readonly all: number; readonly part: number };
+  readonly coresFlag?: string;
+}
+
+// Node runs a suite's files one after another in a process, and many of its tests only wait, so
+// several processes take little more of the computer than one.
+const ELECTRON_SUITES: readonly Suite[] = [
+  {
+    name: "desktop-unit",
+    script: "apps/desktop/scripts/unit.ts",
+    processes: { all: 5, part: 2 },
+  },
+  { name: "core", script: "packages/core/scripts/test.ts", processes: { all: 2, part: 1 } },
   {
     name: "harness-bridge",
-    command: "bun",
-    args: ["packages/harness-bridge/scripts/test.ts"],
+    script: "packages/harness-bridge/scripts/test.ts",
+    processes: { all: 1, part: 1 },
     coresFlag: "--test-concurrency",
   },
+];
+
+/** The unit suites on Electron's Node, or a machine's part of them. */
+export function electronTasks(part: Part = ALL): Task[] {
+  return ELECTRON_SUITES.flatMap(({ name, script, processes, ...rest }) => {
+    const here = part.of === 1 ? processes.all : processes.part;
+    const shards = here * part.of;
+    if (shards === 1) return [{ name, command: "bun", args: [script], ...rest }];
+    return Array.from({ length: here }, (_, at) => {
+      const shard = (part.index - 1) * here + at + 1;
+      const args = [script, `--test-shard=${shard}/${shards}`];
+      return { name: `${name} ${shard}`, command: "bun", args, ...rest };
+    });
+  });
+}
+
+const testTasks = (part: Part): Task[] => [
+  {
+    name: "bun-unit",
+    command: "bun",
+    args: ["checks/run-bun-unit.ts", ...(part.of === 1 ? [] : [`${part.index}/${part.of}`])],
+  },
+  ...electronTasks(part),
+];
+
+const STYLE: readonly Task[] = [
+  { name: "fmt:check", command: "bun", args: ["run", "fmt:check"], coresFlag: "--threads" },
+  { name: "lint", command: "bun", args: ["run", "lint"], coresFlag: "--threads" },
+];
+
+const RULES: readonly Task[] = [
+  { name: "typecheck", command: "bun", args: ["run", "typecheck"] },
+  { name: "check:repo", command: "bun", args: ["run", "check:repo"] },
 ];
 
 const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
@@ -74,17 +124,15 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
     ],
   ],
   ["typecheck:spikes", [tsc("spikes", "spikes")]],
-  [
-    "test",
-    [{ name: "bun-unit", command: "bun", args: ["checks/run-bun-unit.ts"] }, ...ELECTRON_SUITES],
-  ],
+  ["test", testTasks(ALL)],
+  // GitHub runs these two and the parts of the tests on a machine each (check.yml).
+  ["check:style", STYLE],
+  ["check:rules", RULES],
   [
     "check",
     [
-      { name: "fmt:check", command: "bun", args: ["run", "fmt:check"], coresFlag: "--threads" },
-      { name: "lint", command: "bun", args: ["run", "lint"], coresFlag: "--threads" },
-      { name: "typecheck", command: "bun", args: ["run", "typecheck"] },
-      { name: "check:repo", command: "bun", args: ["run", "check:repo"] },
+      ...STYLE,
+      ...RULES,
       {
         name: "test",
         command: "bun",
@@ -108,9 +156,13 @@ export interface Plan {
   readonly limit: number | undefined;
 }
 
+/** What `group` runs, or what a part of the tests does, such as `test:2/4`. */
+const tasksOf = (group: string): readonly Task[] | undefined =>
+  /^test:\d/.test(group) ? testTasks(readPart(group.slice(5))) : GROUPS.get(group);
+
 /** What `group` runs. With `cores` it runs the same tasks, and they use about that many cores. */
 export function planOf(group: string, cores: number | undefined): Plan | undefined {
-  const tasks = GROUPS.get(group);
+  const tasks = tasksOf(group);
   if (tasks === undefined) return undefined;
   const types = group === "typecheck";
   if (cores === undefined) return { tasks, limit: types ? 4 : undefined };
@@ -205,7 +257,7 @@ async function main(): Promise<void> {
   const { tasks, limit } = plan;
   if (group === "typecheck" || group === "typecheck:spikes")
     mkdirSync(TSC_CACHE, { recursive: true });
-  if (group === "test") {
+  if (group === "test" || group.startsWith("test:")) {
     report(await runInOwnTemp(tasks, limit));
     return;
   }

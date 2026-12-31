@@ -14,10 +14,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: check
+  # What `bun run check` runs, with each part on a machine of its own.
+  part:
+    name: part (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["check:style", "check:rules", "test:1/4", "test:2/4", "test:3/4", "test:4/4"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,32 +49,52 @@ jobs:
             ${{ runner.os }}-bun-electron-
       - name: Install from the lockfile
         run: bun install --frozen-lockfile --ignore-scripts
-      # The renderer's tests run on Electron's Node. The install above runs no package's script, so
-      # this runs Electron's own installer, which checks the download against the package's checksums.
-      - name: Download Electron for the renderer's tests
+      # Some tests run on Electron's Node. The install above runs no package's script, so this runs
+      # Electron's own installer, which checks the download against the package's checksums.
+      - name: Download Electron for the tests on its Node
         run: |
           mkdir -p "$HOME/.cache/electron"
           electron_config_cache="$HOME/.cache/electron" bun apps/desktop/node_modules/electron/install.js
-      - name: Format, lint, types, tests and repository rules
-        run: bun run check
+      - name: Format and lint, types and repository rules, or a part of the tests
+        env:
+          PART: ${{ matrix.part }}
+          # The repository rules run the guard's tests themselves, with their coverage.
+          APPLYCALM_GUARD_IN_REPO_CHECK: "1"
+        run: bun checks/run-parallel.ts "$PART"
       - name: Commit rules
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.part == 'check:style'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: bun checks/run-commit.ts --range "$BASE..$HEAD"
 
-  # ENGINEERING §3.2: the share of each package's lines its unit tests run keeps to its floor in
-  # checks/coverage-floors.json, and no floor falls below the one on main.
-  coverage:
-    name: coverage
+  # The branch rules on `main` ask for this one. A job that is left out counts as passed there, so
+  # it always runs and looks at the parts itself.
+  check:
+    name: check
+    needs: part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.part.result }}
+        run: test "$RESULT" = success
+
+  # The unit tests again, with coverage. Each machine leaves its reports for the job below.
+  covered:
+    name: covered (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/3", "2/3", "3/3"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The floors of main are read from origin/main.
-          fetch-depth: 0
           persist-credentials: false
           # The design pictures are 437 MB of the 476, and no check reads them.
           sparse-checkout: |
@@ -91,9 +116,55 @@ jobs:
             ${{ runner.os }}-bun-electron-
       - name: Install from the lockfile
         run: bun install --frozen-lockfile --ignore-scripts
+      # Some tests run on Electron's Node. The install above runs no package's script, so this runs
+      # Electron's own installer, which checks the download against the package's checksums.
       - name: Download Electron for the tests on its Node
         run: |
           mkdir -p "$HOME/.cache/electron"
           electron_config_cache="$HOME/.cache/electron" bun apps/desktop/node_modules/electron/install.js
-      - name: The unit tests with coverage, against each package's floor
-        run: bun checks/coverage.ts
+      - name: A part of the unit tests with coverage
+        env:
+          PART: ${{ matrix.part }}
+        run: bun checks/coverage.ts --part="$PART" --out=coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ strategy.job-index }}
+          path: coverage
+          retention-days: 1
+          if-no-files-found: error
+          # A second try of the job replaces what the first one left.
+          overwrite: true
+
+  # ENGINEERING §3.2: the share of each package's lines its unit tests run keeps to its floor in
+  # checks/coverage-floors.json, and no floor falls below the one on main.
+  coverage:
+    name: coverage
+    needs: covered
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.covered.result }}
+        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The floors of main are read from origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+          # The design pictures are 437 MB of the 476, and no check reads them.
+          sparse-checkout: |
+            /*
+            !/docs/design/**/*.png
+            !/docs/design/**/*.webp
+          sparse-checkout-cone-mode: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: coverage
+      - name: The parts together, against each package's floor
+        run: bun checks/coverage.ts --from=coverage

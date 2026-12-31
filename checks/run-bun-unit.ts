@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join, relative, sep } from "node:path";
 import { checkCores } from "./lib.ts";
-import { runAll, type Task } from "./run-parallel.ts";
+import { readPart, runAll, type Part, type Task } from "./run-parallel.ts";
 
 const ROOTS = ["apps", "checks", "packages"] as const;
 const SKIP_DIRS = new Set(["node_modules", "dist", ".git"]);
@@ -53,6 +53,10 @@ export function findBunUnitFiles(root: string, skipGuard: boolean): string[] {
     })
     .toSorted();
 }
+
+/** The files of one machine's part. Together the parts hold each file once. */
+export const filesIn = (files: readonly string[], part: Part): string[] =>
+  files.filter((_, at) => at % part.of === part.index - 1);
 
 /** Splits `files` round-robin across up to `workers` non-empty shards. */
 export function shardFiles(files: readonly string[], workers: number): string[][] {
@@ -118,7 +122,8 @@ export function unitTasks(files: readonly string[], cores: number | undefined): 
 
 async function main(): Promise<void> {
   const skipGuard = process.env["APPLYCALM_GUARD_IN_REPO_CHECK"] === "1";
-  const files = findBunUnitFiles(process.cwd(), skipGuard);
+  const part = readPart(process.argv[2] ?? "1/1");
+  const files = filesIn(findBunUnitFiles(process.cwd(), skipGuard), part);
   if (files.length === 0) throw new Error("No Bun unit tests found");
   const cores = checkCores(process.env);
   const results = await runAll(unitTasks(files, cores), undefined, cores);
