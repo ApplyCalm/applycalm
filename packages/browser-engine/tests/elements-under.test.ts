@@ -212,42 +212,42 @@ void test("a button beside its words, as one that opens a calendar, makes no gro
   assert.deepEqual(theirsIn(...read), []);
 });
 
-speedTest(
-  "a long page of bare numbers is read in time that grows with its length alone",
-  100,
-  () => {
-    const pages = [
-      (at: number) => `- text: Words ${at}\n- textbox "Number" [ref=e${at}]`,
-      (at: number) => `- text: Passport ${at}\n- textbox "Number" [ref=e${at}]`,
-    ];
-    for (const each of pages) {
-      const page = (size: number) =>
-        ["- text: Passport", ...Array.from({ length: size }, (_, at) => each(at))].join("\n");
-      const took = (size: number) => fewestMs(() => elementsOf(page(size)), page(1));
-      within(took(1_000), 4 * took(250), 20, page(1));
-    }
-  },
-);
+const LONG_PAGES: readonly [string, [number, number], string, (at: number) => string][] = [
+  [
+    "a long page of other words over bare numbers",
+    [2_000, 500],
+    "- text: Passport",
+    (at) => `- text: Words ${at}\n- textbox "Number" [ref=e${at}]`,
+  ],
+  [
+    "a long page of documents over bare numbers",
+    [2_000, 500],
+    "- text: Passport",
+    (at) => `- text: Passport ${at}\n- textbox "Number" [ref=e${at}]`,
+  ],
+  [
+    "one heading over a long page of the same field",
+    [8_000, 1_000],
+    '- heading "Passport" [level=2]',
+    (at) => `- textbox "Issued by" [ref=e${at}]`,
+  ],
+  [
+    "one heading over a long page of the same field with its words beside it",
+    [6_000, 375],
+    '- heading "Passport" [level=2]',
+    (at) => `- generic:\n  - text: Date\n  - textbox [ref=e${at}]`,
+  ],
+];
 
-speedTest(
-  "one heading over a long page of the same field is read in time that grows as it",
-  100,
-  () => {
-    const pages = [
-      (at: number) => `- textbox "Issued by" [ref=e${at}]`,
-      (at: number) => `- generic:\n  - text: Date\n  - textbox [ref=e${at}]`,
-    ];
-    for (const each of pages) {
-      const page = (size: number) =>
-        [
-          '- heading "Passport" [level=2]',
-          ...Array.from({ length: size }, (_, at) => each(at)),
-        ].join("\n");
-      const took = (size: number) => fewestMs(() => elementsOf(page(size)), page(1));
-      within(took(4_000), 8 * took(500), 20, page(1));
-    }
-  },
-);
+// Each kind of page has a limit of its own. Two in one test went over it on GitHub's machines.
+for (const [name, [long, short], first, each] of LONG_PAGES) {
+  const page = (size: number) =>
+    [first, ...Array.from({ length: size }, (_, at) => each(at))].join("\n");
+  speedTest(`${name} is read in time that grows with its length alone`, 100, () => {
+    const took = (size: number) => fewestMs(() => elementsOf(page(size)), page(1));
+    within(took(long), (long / short) * took(short), 40, page(1));
+  });
+}
 
 void test("a name as it is on an ID is the person's under a heading that names a document", () => {
   const name = "Nama Sesuai KTP";

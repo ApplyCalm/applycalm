@@ -221,9 +221,9 @@ void test("off and on again while a day is on its way sends none of those that w
   const looking = later.look();
   while (server.days.length === 0) await setImmediate();
   const turning = [later.turned(false), later.turned(true)];
+  await Promise.all(turning);
   answer.resolve();
   await looking;
-  await Promise.all(turning);
   await later.look();
   goesTo(3);
   await later.look();
