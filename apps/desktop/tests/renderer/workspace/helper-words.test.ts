@@ -1,9 +1,9 @@
 // What a helper's row and a screen reader say, in both languages, for every way it can stand.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../../src/main/main-i18n.ts";
 import { duration } from "../../../src/renderer/format.ts";
 import type { HelperRow } from "../../../src/renderer/preview/helper-row.ts";
 import {
@@ -26,15 +26,7 @@ const STATES = [
   "asking",
   "declined",
 ] as const;
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 const brief = (text: string) => text.slice(0, "Check".length);
 const row = (state: HelperRow["state"], seconds: number | null = 75): HelperRow => ({
   id: 3,

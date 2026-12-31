@@ -1,20 +1,10 @@
 // Who the notice names before a provider gets an application's details, in both languages.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
-import ar from "../../../../locales/ar/app.json" with { type: "json" };
-import en from "../../../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../../../src/main/main-i18n.ts";
 import { sharingWords } from "../../../../src/renderer/settings/providers/provider-words.ts";
 
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 
 void test("the notice names the company that gets the details, as the agent menu's does", () => {
   const t = i18n.getFixedT("en");

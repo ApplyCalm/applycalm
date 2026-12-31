@@ -1,21 +1,11 @@
 // A moment in the words of a sentence, on a button and after "until", in both languages.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
-import ar from "../../locales/ar/app.json" with { type: "json" };
-import en from "../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../src/main/main-i18n.ts";
 import type { Locale } from "../../src/renderer/format.ts";
 import { whenWords } from "../../src/renderer/when-words.ts";
 
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 // Friday 25 December 2026, late in the evening of this computer's own clock.
 const NOW = new Date(2026, 11, 25, 23, 30);
 const read = (language: "en" | "ar", at: Date) => {

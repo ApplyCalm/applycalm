@@ -2,9 +2,7 @@
 // nothing of its energy saver, so there no word and no choice may speak of low power mode.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
-import ar from "../../../locales/ar/app.json" with { type: "json" };
-import en from "../../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../../src/main/main-i18n.ts";
 import type { Locale } from "../../../src/renderer/format.ts";
 import {
   heldOn,
@@ -14,15 +12,7 @@ import {
 } from "../../../src/renderer/settings/background-words.ts";
 import { type BackgroundRules, rulesOf } from "../../../src/shared/background.ts";
 
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 const LOCALES = { en: "en", ar: "ar-u-nu-latn" } as const satisfies Record<string, Locale>;
 const words = (language: "en" | "ar", rules: BackgroundRules, system: System) =>
   rulesInWords(i18n.getFixedT(language), rules, system, LOCALES[language]);

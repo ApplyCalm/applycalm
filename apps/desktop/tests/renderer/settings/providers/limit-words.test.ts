@@ -1,24 +1,14 @@
 // How Settings words a usage limit: how long it counts, how much is used and when it resets.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createInstance } from "i18next";
-import ar from "../../../../locales/ar/app.json" with { type: "json" };
-import en from "../../../../locales/en/app.json" with { type: "json" };
+import { startMainI18n } from "../../../../src/main/main-i18n.ts";
 import {
   heardWords,
   limitWords,
   windowsAt,
 } from "../../../../src/renderer/settings/providers/limit-words.ts";
 
-const i18n = createInstance();
-await i18n.init({
-  lng: "en",
-  resources: { en: { app: en }, ar: { app: ar } },
-  ns: ["app"],
-  defaultNS: "app",
-  fallbackLng: false,
-  interpolation: { escapeValue: false },
-});
+const i18n = await startMainI18n("en");
 const t = i18n.getFixedT("en");
 // The person's own noon, so the words are the same in every time zone.
 const NOW = new Date(2026, 11, 3, 12);
