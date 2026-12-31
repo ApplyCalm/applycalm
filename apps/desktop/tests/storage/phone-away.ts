@@ -5,7 +5,7 @@ import { mock } from "node:test";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import type { Invite } from "@applycalm/core/phone-link/invite";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import { MEET_PATHS, type MeetKey } from "@applycalm/server-contract/meeting";
+import { MEET_PATHS } from "@applycalm/server-contract/meeting";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 import { Redacted } from "effect";
 import { type MeetingPlace, meetingPlace } from "../meeting-place.ts";
@@ -45,8 +45,8 @@ export async function welcomed(phone: KnownPhone): Promise<Allowed> {
 }
 
 /** The phone keeps the key it was offered, and hears that the computer waits with it. */
-export async function keeps(phone: KnownPhone, key: MeetKey | undefined): Promise<string> {
-  assert.ok(key !== undefined, "The phone was offered no key");
+export async function keeps(phone: KnownPhone, key: Allowed["meet"]): Promise<string> {
+  assert.ok(key !== undefined && key !== null, "The phone was offered no key");
   await phone.send({ type: "meetKept", key });
   const back = await hearsPast("list", phone);
   assert.ok(back.type === "meetKept", JSON.stringify(back));

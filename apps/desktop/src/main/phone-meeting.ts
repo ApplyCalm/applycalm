@@ -1,8 +1,8 @@
 // How a phone away from home reaches this computer: both open a socket at ApplyCalm's own server,
 // which joins the two (docs/ARCHITECTURE.md §8). It is off until the person turns it on, and
 // nothing else needs it. The two find each other by a key for each phone, which the phone hears
-// over its encrypted connection. A key lasts a day of use, so a copy of this computer's data from
-// before that opens nothing.
+// over its encrypted connection. One that is a day old is replaced as its phone connects, so a copy
+// of this computer's data from before that opens nothing.
 import { createHash, randomBytes } from "node:crypto";
 import { findPhone, keyOfPhone } from "@applycalm/core/paired-devices";
 import { type MeetKey, phonesKey } from "@applycalm/server-contract/meeting";
@@ -13,7 +13,7 @@ import { keepKeys, type Keys, keysIn, type PhoneKeys } from "./phone-meeting-fil
 import type { Caller, Visit } from "./phone-socket.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** How old a key may be as its phone connects. An older one is replaced. */
+/** How old a key may be as its phone connects, from when this computer made it. */
 export const KEY_LASTS_MS = 24 * 60 * 60_000;
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest();
@@ -29,6 +29,8 @@ export interface MeetingOptions {
   readonly data: string;
   readonly workspace: Workspace;
   readonly server: AtServer;
+  /** Whether the person has this on, also while no key can be read. */
+  readonly wanted: () => boolean;
   /** Meets a phone that came, which has to be the one of this public key. */
   readonly meet: (caller: Caller, publicKey: string) => Visit;
   readonly failed: (error: unknown) => void;
@@ -51,20 +53,23 @@ export class PhoneMeeting {
 
   /**
    * Waits at the server from now on, for each phone that keeps a key and is still allowed. Where the
-   * keys cannot be read now it stays off, and the next call of this tries again.
+   * keys cannot be read now it stays off, and the next call of this tries again. It answers whether
+   * the wait began with this call, as a phone that connected before that heard of no key.
    */
-  start(): Promise<void> {
+  start(): Promise<boolean> {
     return this.#saves.inTurn(async () => {
-      if (this.#on) return;
+      if (this.#on) return false;
       try {
         this.#keys = undefined;
         const keys = await this.#leaveOut();
         this.#failing = false;
         this.#on = true;
         for (const publicKey of keys.keys()) this.#wait(publicKey);
+        return true;
       } catch (error) {
         if (!this.#failing) this.#options.failed(error);
         this.#failing = true;
+        return false;
       }
     });
   }
@@ -99,17 +104,19 @@ export class PhoneMeeting {
     for (const line of this.#lines.values()) line.hurry();
   }
 
-  /** The key that `phone` is to keep, or nothing while this is off or can keep none. */
-  keyFor(phone: number): Promise<MeetKey | undefined> {
+  /** The key that `phone` is to keep, `null` while the person has this off, or nothing where no key
+   * can be read or written now. */
+  keyFor(phone: number): Promise<MeetKey | null | undefined> {
     return this.#saves.inTurn(async () => {
+      if (!this.#options.wanted()) return null;
       if (!this.#on) return undefined;
       const publicKey = await this.#publicKey(phone);
       const { kept, offered } = this.#keys?.get(publicKey) ?? {};
-      if (offered !== undefined) return forPhone(offered);
-      if (kept !== undefined && lasts(kept.at)) return forPhone(kept.key);
-      const next = newKey();
+      const latest = offered ?? kept;
+      if (latest !== undefined && lasts(latest.at)) return forPhone(latest.key);
+      const next = { key: newKey(), at: Date.now() };
       if (await this.#set(publicKey, { ...(kept === undefined ? {} : { kept }), offered: next }))
-        return forPhone(next);
+        return forPhone(next.key);
       return kept === undefined ? undefined : forPhone(kept.key);
     });
   }
@@ -121,8 +128,8 @@ export class PhoneMeeting {
       const publicKey = await this.#publicKey(phone);
       const { kept, offered } = this.#keys?.get(publicKey) ?? {};
       if (offered === undefined) return kept !== undefined && same(forPhone(kept.key), key);
-      if (!same(forPhone(offered), key)) return false;
-      const saved = await this.#set(publicKey, { kept: { key: offered, at: Date.now() } });
+      if (!same(forPhone(offered.key), key)) return false;
+      const saved = await this.#set(publicKey, { kept: offered });
       // The person can turn this off while the file is written.
       if (!saved || !this.#on) return false;
       this.#wait(publicKey);
