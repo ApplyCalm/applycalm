@@ -106,13 +106,11 @@ export function waysTo(computer: Computer, meets: Meets | undefined): readonly W
           answerMs: SERVER_MS,
           quietMs: SERVER_QUIET_MS,
         }));
-  const whole = (host: string) => toAddress([host, ANSWER_MS]);
   // The computer can be back where it was, and nothing said so if the server fails or is off now.
   const isGone = home !== undefined && !hosts.includes(home) && isPrivateAddress(home);
   const back = isGone ? [home] : [];
+  const whole = (host: string) => toAddress([host, ANSWER_MS]);
   if (there.length === 0) return [...hosts, ...back].map(whole);
-  const first = near(hosts, computer);
-  const had = new Map(first);
-  const short = hosts.filter((host) => (had.get(host) ?? 0) < timeOf(host));
-  return [...first.map(toAddress), ...there, ...[...back, ...short].map(whole)];
+  // A slow phone or computer at home can need more than the short time before the server.
+  return [...near(hosts, computer).map(toAddress), ...there, ...[...back, ...hosts].map(whole)];
 }

@@ -33,7 +33,10 @@ function keysAfter(before: readonly MeetKey[], said: Computer["meet"]): readonly
   if (said === undefined) return before;
   if (said === null) return [];
   const isSaid = same(said);
-  return [said, ...before.filter((key) => !isSaid(key))].slice(0, MOST_KEYS);
+  const keys = [said, ...before.filter((key) => !isSaid(key))];
+  if (keys.length <= MOST_KEYS) return keys;
+  // The computer took the oldest, and waits with it as long as its word of a later one gets lost.
+  return [...keys.slice(0, MOST_KEYS - 1), ...keys.slice(-1)];
 }
 
 /** What the phone keeps of a computer that it has at the address `at`, or through the server where

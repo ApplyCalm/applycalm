@@ -62,9 +62,10 @@ void test("a new key comes first, and the ones before it stay until the computer
   assert.equal(letters(keptWaiting(kept, c)), undefined);
 });
 
-void test("keys that nobody waits with do not pile up", () => {
+void test("keys that nobody waits with do not pile up, and the one the computer took stays", () => {
   const all = [a, b, c, d, e].reduce((before, meet) => keptAfter(before, { ...place, meet }), kept);
-  assert.equal(letters(all), "edcb");
+  // The word of each later one got lost, so the computer still waits with the first.
+  assert.equal(letters(all), "edca");
 });
 
 void test("the keys go once the person turns the way off, and stay where nothing is said", () => {
