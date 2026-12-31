@@ -38,7 +38,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2027-01-01 Two tests no longer fail by chance on a busy machine. The test of a switch turned off and on holds the server's answer until both presses are in. The two speed tests of the fields under a heading are four, one for each kind of page, each with the limit on the whole time that two kinds shared before. GitHub's machines had gone over it by up to a third. How long pages compare with short ones is as strict as it was.
+- 2027-01-01 Two tests no longer fail by chance on a busy machine. The test of a switch turned off and on holds the server's answer until both presses are in. The two speed tests of the fields under a heading are four, one for each kind of page, each with the limit on the whole time that two kinds shared before. GitHub's machines had gone over it by up to a third. Long pages are compared with short ones at least as strictly as before.
 - 2027-01-01 The test of a stop while Grok Build starts ends at once when the start writes nothing. On older code it went on until the check's time ran out.
 - 2027-01-01 The next start of the app removes the folder of a turn that a crash or a force stop left. It can hold the turn's conversation.
 - 2027-01-01 Grok Build with the person's own setup refuses a change of a file whose path ends or starts with a space or a quote, as Grok would write another file than its card names. It starts where the person's settings turn on a sandbox, and no longer changes the skills Grok keeps in their folder. The person's hooks run from their own folder and find their scripts. A stop waits until its files are written. The switch's warning now says that the hooks run without asking.

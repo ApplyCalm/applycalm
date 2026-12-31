@@ -233,7 +233,7 @@ const LONG_PAGES: readonly [string, [number, number], string, (at: number) => st
   ],
   [
     "one heading over a long page of the same field with its words beside it",
-    [6_000, 375],
+    [6_000, 200],
     '- heading "Passport" [level=2]',
     (at) => `- generic:\n  - text: Date\n  - textbox [ref=e${at}]`,
   ],
