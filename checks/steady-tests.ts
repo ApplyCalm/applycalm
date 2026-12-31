@@ -24,16 +24,24 @@ const unsteady = [
   testOptions("retry|retries"),
 ];
 
+/** `holdClock` is the tests' own helper for it, which a file imports. */
+const holdsAtTop = /^(?:mock\.timers\.enable|holdClock)\s*\(/;
+const holdsInBefore = /\btimers\.enable\s*\(|\bholdClock\b/;
+
 /**
- * The lines that hold the clock from a file's first test on, in a `before` or outside every test.
- * One process runs many test files, so the clock then stands still for all of them.
+ * The lines that hold the clock from the first test of a file or a group on, in a `before` or
+ * outside every test. One process runs many test files, so it then stands still for all of them.
  */
 function heldForAll(code: string): Set<number> {
-  let inBefore = false;
+  /** How far the open `before` is indented. */
+  let open: number | undefined;
   return new Set(
     code.split("\n").flatMap((line, at) => {
-      if (/^[^\s)}\]]/.test(line)) inBefore = /^before\s*\(/.test(line);
-      const holds = inBefore ? /\btimers\.enable\s*\(/ : /^mock\.timers\.enable\s*\(/;
+      const indent = line.search(/\S/);
+      const isNext = indent !== -1 && !/^\s*[)}\]]/.test(line);
+      if (/^\s*before\s*\(/.test(line)) open = indent;
+      else if (open !== undefined && isNext && indent <= open) open = undefined;
+      const holds = open === undefined ? holdsAtTop : holdsInBefore;
       return holds.test(line) ? [at + 1] : [];
     }),
   );

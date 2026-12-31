@@ -39,9 +39,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-31 The archived packaging test now checks the full reply against the running Electron version. It used to accept an incomplete reply (audit R099-26).
 - 2026-12-31 A phone on another network can connect through ApplyCalm’s own optional server, without Tailscale. The switch Away from home in Settings, Phones turns it on, and a build without the server’s address has no such switch. The phone tries the computer’s own addresses first. It finds the computer at home again when the server fails or the switch is off, also after the computer was on another network.
 - 2026-12-31 A check refuses a clock that a test file holds for all its tests, as one process runs many files and the clock then stands still for all of them. That broke GitHub’s runs twice.
+- 2026-12-31 The archived packaging test now checks the full reply against the running Electron version. It used to accept an incomplete reply (audit R099-26).
 - 2026-12-31 Each test of the computer's line to our server holds its own clock. A clock held for the whole file stopped the timers of other files on GitHub, where one process runs them all.
 - 2026-12-31 The SQLite test checks the open connection as well as the reopened file. The archived runner recognises Bun’s output when an agent starts the tests. It rejects quoted assertion details, extra results and a suite in place of a test.
 - 2026-12-31 The archived SQLite test checks the insert before rollback and the empty table after reopening. Each runner must report the named pass and the intended assertion failure in the same run (audit R099-21 and R099-22).
@@ -69,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Notifications for a phone whose app is closed hold after a removed phone, a lost answer, a server that lost the phone and Phone access that is off. A phone that lost its network counts as gone after 40 seconds. Forgetting the computer turns them off.
 - 2026-12-31 The archived ACP tests now distinguish a missing answer from a wrong one. They also catch an early stop on the first two turns and check every missing step.
 - 2026-12-31 The archived ACP log keeps split characters. The run now checks the first ping, the answer to the held question and how the turn after cancellation ended (audit R099-05 to R099-08).
-- 2026-12-31 The iPhone app has a switch for notifications while it is closed, off at first. The computer sends each one through ApplyCalm's own optional server, and a tap opens the application it names. The switch shows only in a build that knows the server's address, and none does yet.
