@@ -9,11 +9,14 @@ import { isMissing } from "./file-errors.ts";
 
 export const PHONE_MEETING_FILE = "phone-meeting.json";
 
+/** A key and when this computer made it. */
+const Made = Schema.Struct({ key: MeetKey, at: Schema.Int });
+
 const KeysSchema = Schema.Struct({
   /** The key this computer waits with. The phone has said that it keeps its own part. */
-  kept: Schema.optionalKey(Schema.Struct({ key: MeetKey, at: Schema.Int })),
+  kept: Schema.optionalKey(Made),
   /** The next one, from the welcome that offers it until the phone says the same of it. */
-  offered: Schema.optionalKey(MeetKey),
+  offered: Schema.optionalKey(Made),
 });
 export type Keys = typeof KeysSchema.Type;
 

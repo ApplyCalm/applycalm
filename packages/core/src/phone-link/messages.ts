@@ -72,9 +72,9 @@ const Allowed = Schema.Struct({
   now: Schema.optionalKey(Schema.Int),
   /** What it calls this phone. */
   phone: Schema.optionalKey(PhoneName),
-  /** The phone's key for meeting it at ApplyCalm's own server, while the person has that on. A phone
-   * that hears none keeps none. */
-  meet: Schema.optionalKey(MeetKey),
+  /** The phone's key for meeting it at ApplyCalm's own server. At `null` the person has that off, and
+   * the phone forgets the one it has. It keeps it where nothing is said, as it may still be good. */
+  meet: Schema.optionalKey(Schema.NullOr(MeetKey)),
 });
 /** What a phone hears of the computer that allowed it. */
 export type Computer = Omit<typeof Allowed.Type, "type" | "state">;

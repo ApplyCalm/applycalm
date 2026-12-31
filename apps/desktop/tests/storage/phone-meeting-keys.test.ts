@@ -9,9 +9,9 @@ import { Redacted } from "effect";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { KEY_LASTS_MS, PhoneMeeting } from "../../src/main/phone-meeting.ts";
 import { PHONE_MEETING_FILE } from "../../src/main/phone-meeting-file.ts";
-import { meetingPlace } from "../meeting-place.ts";
 import { hearsPast, scriptedPhone } from "../scripted-phone.ts";
 import {
+  type At,
   atServer,
   away,
   callsFrom,
@@ -23,13 +23,18 @@ import {
   VERSION,
   welcomed,
 } from "./phone-away.ts";
-import { type Desk, paired, withPhones } from "./phone-desk.ts";
+import { type Desk, paired } from "./phone-desk.ts";
+
+const textOf = ({ meet }: Awaited<ReturnType<typeof welcomed>>): string => {
+  assert.ok(meet !== undefined && meet !== null, "The phone was offered no key");
+  return Redacted.value(meet);
+};
 
 void test("a key lasts a day, and the one before works until the phone has the next one", () =>
   atServer(async (at) => {
     const { desk, place } = at;
     const { phone, invite, own, key, allowed } = await away(at);
-    assert.ok(allowed.meet !== undefined && Redacted.value(allowed.meet) === key);
+    assert.equal(textOf(allowed), key);
     const next = await place.computer();
     assert.equal(next.forPhone, key);
     const file = join(desk.data, PHONE_MEETING_FILE);
@@ -53,6 +58,35 @@ void test("a key lasts a day, and the one before works until the phone has the n
     assert.ok(!readFileSync(file, "utf8").includes(key));
   }));
 
+void test("a key nobody answered for is as old as its offer, so no copy from before a day opens a thing", async () => {
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    await atServer(async ({ desk }) => {
+      const { phone, invite } = await paired(desk, "Rana’s phone");
+      await desk.access.throughServer(true);
+      const first = textOf(await welcomed(phone));
+      const comes = async () => {
+        const again = scriptedPhone(invite, phone.own);
+        assert.deepEqual(await again.next(), { type: "opened" });
+        return { again, heard: await welcomed(again) };
+      };
+      // The phone is an app from before the server, or its yes got lost.
+      later(KEY_LASTS_MS - 1);
+      const { again, heard } = await comes();
+      assert.equal(textOf(heard), first);
+      assert.equal(await keeps(again, heard.meet), first);
+      later(1);
+      const next = await comes();
+      const second = textOf(next.heard);
+      assert.notEqual(second, first, "It lasts no day longer than its offer");
+      later(KEY_LASTS_MS);
+      assert.notEqual(textOf((await comes()).heard), second, "Nobody said yes to it for a day");
+    });
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 void test("the key of a phone removed since this computer last waited goes too", () =>
   atServer(async ({ desk, place }) => {
     await near(desk);
@@ -63,6 +97,7 @@ void test("the key of a phone removed since this computer last waited goes too",
       data,
       workspace,
       server: { address: place.address, version: VERSION },
+      wanted: () => true,
       meet: () => assert.fail("Nothing waits at the server"),
       failed: (error) => assert.fail(String(error)),
     });
@@ -118,8 +153,7 @@ void test("keys that cannot be written keep no phone out at home, and the one it
       const letGo = blocksKeys(desk);
       const home = scriptedPhone(invite, own);
       assert.deepEqual(await home.next(), { type: "opened" });
-      const { meet } = await welcomed(home);
-      assert.ok(meet !== undefined && Redacted.value(meet) === key);
+      assert.equal(textOf(await welcomed(home)), key);
       assert.equal(desk.faults.splice(0).length, 1);
       letGo();
     } finally {
@@ -132,7 +166,7 @@ void test("a key the computer could not keep is not said to be kept, and the pho
     const { phone } = await paired(desk, "Rana’s phone");
     await desk.access.throughServer(true);
     const { meet } = await welcomed(phone);
-    assert.ok(meet !== undefined);
+    assert.ok(meet !== undefined && meet !== null);
     const letGo = blocksKeys(desk);
     await phone.send({ type: "meetKept", key: meet });
     await phone.send({ type: "call", id: 1, name: "getJob", input: "42" });
@@ -156,12 +190,16 @@ void test("keys that cannot be read for a while are read again, and none is lost
       later(LOOK_MS);
       // A phone at home connects meanwhile, and gets no other key.
       const other = await paired(desk, "Omar’s phone");
+      const omar = scriptedPhone(other.invite, other.phone.own);
+      assert.deepEqual(await omar.next(), { type: "opened" });
+      // Nothing is said of a key, as "none" would make the phone forget a good one.
+      assert.equal((await welcomed(omar)).meet, undefined);
       assert.equal(desk.faults.splice(0).length, 1, "It is said once, and not at each look");
       rmdirSync(file);
       renameSync(`${file}.away`, file);
       later(LOOK_MS);
       assert.equal((await place.computer()).forPhone, key);
-      other.phone.leave();
+      await keeps(omar, (await welcomed(omar)).meet);
     });
   } finally {
     mock.timers.reset();
@@ -173,7 +211,7 @@ void test("a key whose save ends after the way was turned off opens nothing", ()
     const { phone, invite } = await paired(desk, "Rana’s phone");
     await desk.access.throughServer(true);
     const { meet } = await welcomed(phone);
-    assert.ok(meet !== undefined);
+    assert.ok(meet !== undefined && meet !== null);
     // The computer looks up which phone it is before it saves, and that waits here.
     const letGo = desk.holdWorkspace();
     await phone.send({ type: "meetKept", key: meet });
@@ -187,20 +225,79 @@ void test("a key whose save ends after the way was turned off opens nothing", ()
     assert.equal(place.waiting(), 0);
   }));
 
-void test("a file of keys that cannot be read is said once, and the phone gets a new key", async () => {
-  const place = await meetingPlace();
+/** What the way through the server is after an Off that failed, once this computer looked again. */
+async function staysOff({ desk, place }: At, { invite, own }: Awaited<ReturnType<typeof near>>) {
+  later(LOOK_MS);
+  // Phone access is on already, so this only waits for that look.
+  await desk.access.turn(true);
+  const home = scriptedPhone(invite, own);
+  assert.deepEqual(await home.next(), { type: "opened" });
+  assert.equal((await welcomed(home)).meet, null);
+  await endsFor(callsFrom(place, { own, invite, key: "nobody" }));
+  assert.equal(place.waiting(), 0);
+  return home;
+}
+
+void test("an Off holds though its keys cannot be deleted, and On brings none of them back", async () => {
+  holdClock();
   try {
-    await withPhones(
-      async (desk) => {
-        writeFileSync(join(desk.data, PHONE_MEETING_FILE), "{");
-        await desk.access.throughServer(true);
-        assert.equal(desk.faults.splice(0).length, 1);
-        const { key } = await near(desk);
-        assert.equal((await place.computer()).forPhone, key);
-      },
-      { address: place.address, version: VERSION },
-    );
+    await atServer(async (at) => {
+      const { desk, place } = at;
+      const phone = await near(desk);
+      await place.computer();
+      const file = join(desk.data, PHONE_MEETING_FILE);
+      const old = readFileSync(file, "utf8");
+      const letGo = blocksKeys(desk);
+      await assert.rejects(desk.access.throughServer(false));
+      writeFileSync(file, old);
+      const home = await staysOff(at, phone);
+      await assert.rejects(desk.access.throughServer(true), "Its old keys would come back");
+      await staysOff(at, phone);
+      letGo();
+      home.leave();
+      writeFileSync(file, old);
+      const again = await staysOff(at, phone);
+      await desk.access.throughServer(true);
+      assert.notEqual(await keeps(again, (await welcomed(again)).meet), phone.key);
+    });
   } finally {
-    await place.close();
+    mock.timers.reset();
   }
 });
+
+void test("an Off that cannot be saved holds until the person turns it on again", async () => {
+  holdClock();
+  try {
+    await atServer(async (at) => {
+      const { desk, place } = at;
+      const phone = await near(desk);
+      await place.computer();
+      // A folder where the settings are written first.
+      mkdirSync(join(desk.data, "settings.json.next"));
+      await assert.rejects(desk.access.throughServer(false));
+      const home = await staysOff(at, phone);
+      // The file says On already, so this needs no save.
+      await desk.access.throughServer(true);
+      assert.notEqual(await keeps(home, (await welcomed(home)).meet), phone.key);
+      await place.computer();
+    });
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+void test("a damaged file of keys is said once, and the phone gets a new key", () =>
+  atServer(async ({ desk, place }) => {
+    const { phone, invite, own, key } = await near(desk);
+    await place.computer();
+    await desk.access.turn(false);
+    await endsFor(phone);
+    writeFileSync(join(desk.data, PHONE_MEETING_FILE), "{");
+    await desk.access.turn(true);
+    assert.equal(desk.faults.splice(0).length, 1);
+    const again = scriptedPhone(invite, own);
+    assert.deepEqual(await again.next(), { type: "opened" });
+    const fresh = await keeps(again, (await welcomed(again)).meet);
+    assert.notEqual(fresh, key);
+    assert.equal((await place.computer()).forPhone, fresh);
+  }));

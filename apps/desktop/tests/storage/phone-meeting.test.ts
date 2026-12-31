@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { mock, test } from "node:test";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
+import { Redacted } from "effect";
 import { SILENT_MS } from "../../src/main/meeting-line.ts";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { BEAT_MS, FRESH_MS, GONE_MS } from "../../src/main/phone-beat.ts";
@@ -49,17 +50,21 @@ void test("a phone away from home is let in through the server, and the next cal
     assert.equal(await isHere(desk), true);
   }));
 
-void test("a phone hears no key while the way through the server is off, and older ones cost nothing", async () => {
+void test("a phone hears that it is to keep no key while the way through the server is off", async () => {
   const place = await meetingPlace();
   const server = { address: place.address, version: VERSION };
   try {
     await withPhones(async (desk) => {
-      const { phone } = await paired(desk, "Rana’s phone");
+      const { phone, invite } = await paired(desk, "Rana’s phone");
+      const again = scriptedPhone(invite, phone.own);
+      assert.deepEqual(await again.next(), { type: "opened" });
+      assert.equal((await welcomed(again)).meet, null);
+      await endsFor(phone);
       await desk.access.throughServer(true);
-      assert.ok((await welcomed(phone)).meet !== undefined);
+      assert.ok(Redacted.isRedacted((await welcomed(again)).meet), "It is offered one");
       // This phone says nothing of the key, as an app from before the server.
       await desk.access.throughServer(false);
-      assert.equal((await welcomed(phone)).meet, undefined);
+      assert.equal((await welcomed(again)).meet, null);
       assert.equal(place.waiting(), 0);
     }, server);
   } finally {
@@ -79,7 +84,7 @@ void test("turned off, the server is left at once and the keys are gone, and a p
     assert.equal(existsSync(file), false);
     const home = scriptedPhone(invite, own);
     assert.deepEqual(await home.next(), { type: "opened" });
-    assert.equal((await welcomed(home)).meet, undefined);
+    assert.equal((await welcomed(home)).meet, null);
     assert.deepEqual(await callsFrom(place, { key, own, invite }).next(), { type: "closed" });
     await desk.access.throughServer(true);
     // The phone at home hears of a new key, and the one from before opens nothing.

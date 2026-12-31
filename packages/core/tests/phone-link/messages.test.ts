@@ -110,11 +110,14 @@ void test("a key for the server's meeting place arrives, and does not print", ()
     readFromComputer(writeFromComputer(message)),
   );
   const said = readFromPhone(writeFromPhone(kept));
-  assert(welcome?.type === "pair" && welcome.state === "allowed" && welcome.meet !== undefined);
+  assert(welcome?.type === "pair" && welcome.state === "allowed");
+  assert(welcome.meet !== undefined && welcome.meet !== null);
   assert(back?.type === "meetKept" && said.type === "meetKept");
   for (const heard of [welcome.meet, back.key, said.key])
     assert.equal(Redacted.value(heard), "k".repeat(43));
   assert(!inspect([welcome, back, said], { depth: 9 }).includes("kkk"));
+  const none = readFromComputer(writeFromComputer({ ...allowed, meet: null }));
+  assert(none.type === "pair" && none.state === "allowed" && none.meet === null);
 });
 
 const named = (name: string) => () => readPairAsk(packed({ type: "pair", code: CODE, name }));

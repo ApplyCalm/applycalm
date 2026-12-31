@@ -60,6 +60,9 @@ export class PhoneAccess {
   #key: KeyPair | undefined;
   #listening: Listening = OFF;
   #looking: NodeJS.Timeout | undefined;
+  /** Whether the person turned the way through the server off since the app began. It holds until
+   * they turn it on again, also where the settings could not keep it. */
+  #leftServer = false;
 
   constructor(options: PhoneAccessOptions) {
     this.#options = options;
@@ -70,6 +73,7 @@ export class PhoneAccess {
         : new PhoneMeeting({
             ...options,
             server,
+            wanted: () => this.#atServer,
             meet: (caller, publicKey) => this.#guests.meet(this.#ownKey(), caller, publicKey),
           });
     this.#guests = new PhoneGuests({
@@ -153,6 +157,10 @@ export class PhoneAccess {
     }
   }
 
+  get #atServer(): boolean {
+    return !this.#leftServer && this.#saved()?.throughServer === true;
+  }
+
   /**
    * Lets the phones reach this computer through ApplyCalm's own server from now on, or not any more.
    * The ones connected now hear of it at once, and the others on their next connection.
@@ -160,21 +168,41 @@ export class PhoneAccess {
   throughServer(on: boolean): Promise<void> {
     return this.#turns.inTurn(async () => {
       try {
-        if (!on) await this.#meeting?.forget();
-        const { throughServer: _, ...phones } = this.#saved() ?? { on: false };
-        await this.#save(on ? { ...phones, throughServer: true } : phones);
-        await this.#meets();
-        await this.#guests.moved();
+        await (on ? this.#useServer() : this.#leaveServer());
       } finally {
         this.#options.changed();
       }
     });
   }
 
-  /** Waits for the phones at the server, when the person has both on. */
-  async #meets(): Promise<void> {
-    if (this.#looking === undefined || this.#key === undefined) return;
-    if (this.#saved()?.throughServer === true) await this.#meeting?.start();
+  async #useServer(): Promise<void> {
+    // The keys of an Off that could not delete them must not come back with this.
+    if (!this.#atServer) await this.#meeting?.forget();
+    this.#leftServer = false;
+    if (!this.#atServer) await this.#save({ on: false, ...this.#saved(), throughServer: true });
+    await this.#meets();
+    await this.#guests.moved();
+  }
+
+  async #leaveServer(): Promise<void> {
+    this.#leftServer = true;
+    const { throughServer: _, ...phones } = this.#saved() ?? { on: false };
+    try {
+      await this.#meeting?.forget();
+    } finally {
+      try {
+        await this.#save(phones);
+      } finally {
+        await this.#guests.moved();
+      }
+    }
+  }
+
+  /** Waits for the phones at the server when the person has both on, and answers whether that began
+   * now. */
+  async #meets(): Promise<boolean> {
+    if (this.#looking === undefined || this.#key === undefined || !this.#atServer) return false;
+    return (await this.#meeting?.start()) ?? false;
   }
 
   /**
@@ -335,7 +363,8 @@ export class PhoneAccess {
       await this.#guests.moved();
       this.#meeting?.hurry();
     }
-    await this.#meets();
+    // A phone that was quicker than this heard of no key.
+    if (await this.#meets()) await this.#guests.moved();
     if (this.#shown() !== before) this.#options.changed();
   }
 
