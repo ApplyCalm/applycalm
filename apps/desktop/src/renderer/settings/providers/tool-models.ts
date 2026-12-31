@@ -68,7 +68,8 @@ export function useToolModels(
   // The main process keeps an answer a few minutes. The first ask here is one of the tool itself, as
   // the person may have signed out in its own program since.
   const cli = useCliModels(cliProviders.flatMap(of), visible, { generation: generation + 1 });
-  const pi = usePiModels(of("pi"), { paused: checksPi(live), visit: generation });
+  // Hidden is paused too, so Pi is asked again as Providers opens.
+  const pi = usePiModels(of("pi"), { paused: !visible || checksPi(live), visit: generation });
   const openCode = useOpenCodeModels("direct", of("opencode"), generation);
   const signInStateOf = useSignInStates();
   const readOf = (key: ToolKey): SignInRead => {

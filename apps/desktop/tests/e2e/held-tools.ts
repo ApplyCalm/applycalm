@@ -44,8 +44,14 @@ type Asked = "version" | "models";
  */
 const HELD = `case "$*" in *--version*) asked=version ;; *) asked=models ;; esac
 echo x >> "$0.$asked.asked"
+mine=$(/usr/bin/wc -l < "$0.$asked.asked")
 turns=0
-while [ -e "$0.$asked.hold" ] && [ $turns -lt 1500 ]; do /bin/sleep 0.02; turns=$((turns + 1)); done
+through=0
+while [ -e "$0.$asked.hold" ] && [ $mine -gt $through ] && [ $turns -lt 1500 ]; do
+  /bin/sleep 0.02
+  turns=$((turns + 1))
+  [ -e "$0.$asked.through" ] && { read -r through < "$0.$asked.through" || through=0; }
+done
 [ -e "$0.$asked.fails" ] && exit 1
 [ $asked = version ] && [ -e "$0.version" ] && exec /bin/cat "$0.version"
 exec "\${0%/*}/real/\${0##*/}" "$@"`;
@@ -95,6 +101,9 @@ export const hold = (made: Computer, tool: HeldTool, asked: Asked) =>
   writeFileSync(cue(made, tool, asked + ".hold"), "");
 export const release = (made: Computer, tool: HeldTool, asked: Asked) =>
   unlinkSync(cue(made, tool, asked + ".hold"));
+/** The tool answers what it was asked so far, and `hold` keeps what it is asked later. */
+export const releaseSoFar = (made: Computer, tool: HeldTool, asked: Asked) =>
+  writeFileSync(cue(made, tool, asked + ".through"), `${timesAsked(made, tool, asked)}\n`);
 /** The tool ends with an error for what it is asked of this kind. */
 export const fails = (made: Computer, tool: HeldTool, asked: Asked) =>
   writeFileSync(cue(made, tool, asked + ".fails"), "");

@@ -96,8 +96,8 @@ type ReaderOf = ReturnType<typeof readsByKey<Answer>>;
 function useAskedOnce(request: Asked, readerOf: ReaderOf) {
   // The round each setup was last asked in. One that comes later has the others asked no more.
   const begun = useRef(new Map<ToolKey, Round>());
-  // The newest check of every tool each setup answered. Until it did, an answer kept from before
-  // that check must not take its place.
+  // The newest check of every tool each setup answered, in the last ask of it. Until it did, an
+  // answer kept from before that ask must not take its place.
   const checked = useRef(new Map<ToolKey, number>());
   useEffect(() => {
     const wanted = request.ids.split("\n").filter(Boolean);
@@ -114,7 +114,7 @@ function useAskedOnce(request: Asked, readerOf: ReaderOf) {
       const ended = signInsEndedOf(key);
       void readerOf(key).read(async () => {
         const view = await readModels(key, fresh);
-        if (fresh) checked.current.set(key, now.generation);
+        if (fresh && begun.current.get(key) === now) checked.current.set(key, now.generation);
         return { view, round: now, ended };
       });
     }
