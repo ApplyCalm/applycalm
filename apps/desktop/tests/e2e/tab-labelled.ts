@@ -184,27 +184,39 @@ export async function labelledOfTab(run: Run): Promise<void> {
   const folder = join(dirname(run.result), "application");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "cv.pdf"), "%PDF-1.4 made-up CV");
+  return withFormReader(run.result, async (reader, page, forms) => {
+    await navigateTab(page, reader, run.page, { kind: "job-link" });
+    return labelledIn(reader, page, run, forms);
+  });
+}
+
+export async function withFormReader(
+  result: string,
+  read: (reader: PageReader, page: WebContents, forms: { held: number }) => Promise<object>,
+): Promise<void> {
   const window = new BrowserWindow({
     show: false,
     ...SIZE,
     webPreferences: { backgroundThrottling: false },
   });
-  const forms = { held: 0 };
-  const { page, place } = openTab(window, {
-    onState: () => undefined,
-    downloads: () => undefined,
-    personDrives: () => false,
-    agentHas: () => true,
-    noMoreBoxes: () => "",
-    forms: { takes: () => true, held: () => (forms.held += 1), ended: () => undefined },
-  });
-  place({ x: 0, y: 0, ...SIZE });
-  const reader = pageReaderFor(page);
   try {
-    await navigateTab(page, reader, run.page, { kind: "job-link" });
-    writeFileSync(run.result, JSON.stringify(await labelledIn(reader, page, run, forms)));
+    const forms = { held: 0 };
+    const { page, place } = openTab(window, {
+      onState: () => undefined,
+      downloads: () => undefined,
+      personDrives: () => false,
+      agentHas: () => true,
+      noMoreBoxes: () => "",
+      forms: { takes: () => true, held: () => (forms.held += 1), ended: () => undefined },
+    });
+    place({ x: 0, y: 0, ...SIZE });
+    const reader = pageReaderFor(page);
+    try {
+      writeFileSync(result, JSON.stringify(await read(reader, page, forms)));
+    } finally {
+      await reader.close();
+    }
   } finally {
-    await reader.close();
     window.destroy();
   }
 }

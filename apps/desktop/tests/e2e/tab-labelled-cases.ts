@@ -6,9 +6,6 @@ import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementLinesOf } from "@applycalm/browser-engine/elements";
 import { agentDrives } from "@applycalm/browser-engine/owner";
-import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
-import { openTab } from "@applycalm/browser-engine/tab";
-import { BrowserWindow } from "electron";
 import { stillDrawn } from "../../../../packages/browser-engine/src/labelled.ts";
 import {
   type Case,
@@ -19,10 +16,8 @@ import {
   tickIn,
   toldTo,
 } from "./tab-labelled-open.ts";
-import { hiddenIn, inPage, theirsIn, treeOf } from "./tab-labelled.ts";
+import { hiddenIn, inPage, theirsIn, treeOf, withFormReader } from "./tab-labelled.ts";
 import { besideOf, nestedOf, postsOf, unlabelledOf } from "./tab-unlabelled.ts";
-
-const SIZE = { width: 1000, height: 800 };
 
 /** Each file field of the page that says the types it takes, with the line that says them. */
 async function typesOf(on: Case) {
@@ -293,27 +288,7 @@ async function casesOf(on: Case) {
 }
 
 export async function labelledCasesOfTab(run: Run): Promise<void> {
-  const window = new BrowserWindow({
-    show: false,
-    ...SIZE,
-    webPreferences: { backgroundThrottling: false },
-  });
-  const forms = { held: 0 };
-  const { page, place } = openTab(window, {
-    onState: () => undefined,
-    downloads: () => undefined,
-    personDrives: () => false,
-    agentHas: () => true,
-    noMoreBoxes: () => "",
-    forms: { takes: () => true, held: () => (forms.held += 1), ended: () => undefined },
-  });
-  place({ x: 0, y: 0, ...SIZE });
-  const reader = pageReaderFor(page);
-  try {
-    const seen = await casesOf({ page, reader, run, told: toldTo(page), forms });
-    writeFileSync(run.result, JSON.stringify(seen));
-  } finally {
-    await reader.close();
-    window.destroy();
-  }
+  return withFormReader(run.result, (reader, page, forms) =>
+    casesOf({ page, reader, run, told: toldTo(page), forms }),
+  );
 }
