@@ -1,9 +1,20 @@
 // Grok Build with the person's own setup (ARCHITECTURE §3.3, "User override"): it starts with their
 // settings and without the lockdown, asks them before it acts, and leaves nothing in their folder.
 import assert from "node:assert/strict";
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { Effect, Fiber } from "effect";
 import type { Typed } from "../../src/typed.ts";
 import { saying, sent, started } from "./own-start.ts";
 import { withTool } from "./tool.ts";
@@ -20,17 +31,29 @@ void test("Grok Build gets the person's settings, rules and skills, and no grant
         mkdirSync(dirname(join(theirs, path)), { recursive: true });
         writeFileSync(join(theirs, path), "sample");
       };
-      const lent = ["AGENTS.md", "skills/letters/SKILL.md", "hooks/check.json", "agents/helper.md"];
+      const lent = [
+        "AGENTS.md",
+        "skills/letters/SKILL.md",
+        "agents/helper.md",
+        "hooks/bin/check.sh",
+      ];
+      const copied = ["config.toml", "bundled/skills/a/SKILL.md"];
       const kept = ["sessions/a/permission.toml", "memory/a.md", "trusted_folders.toml", "logs/a"];
-      for (const path of ["config.toml", "auth.json", ...lent, ...kept]) put(path);
+      for (const path of ["auth.json", ...lent, ...copied, ...kept]) put(path);
       assert.equal(await tool.run("two"), "completed");
       assert.deepEqual(tool.said, ["Filled"]);
 
       const own = join(tool.cwd, "grok");
-      for (const path of ["config.toml", ...lent])
+      for (const path of [...lent, ...copied])
         assert.equal(readFileSync(join(own, path), "utf8"), "sample", path);
-      // Grok writes to this one as it starts, which would change the person's through a link.
-      assert.ok(lstatSync(join(own, "config.toml")).isFile());
+      // With a sandbox in the settings Grok takes no link here.
+      assert.ok(!lstatSync(join(own, "hooks")).isSymbolicLink());
+      // Grok writes to these, which would change the person's through a link.
+      for (const path of copied) {
+        writeFileSync(join(own, path), "changed");
+        assert.equal(readFileSync(join(theirs, path), "utf8"), "sample", path);
+        assert.ok(!lstatSync(join(own, path.split("/")[0] ?? "")).isSymbolicLink(), path);
+      }
       for (const path of ["auth.json", "sessions", "memory", "trusted_folders.toml", "logs"])
         assert.equal(lstatSync(join(own, path), { throwIfNoEntry: false }), undefined, path);
 
@@ -42,6 +65,68 @@ void test("Grok Build gets the person's settings, rules and skills, and no grant
       const set = await sent(tool, "session/set_config_option");
       assert.deepEqual(set, [{ sessionId: "s", configId: "model", value: "two" }]);
       assert.match(await tool.kept("asked"), /Only fill the form\.[^\n]*Fill it/);
+    },
+    { ownSetup: true },
+  ));
+
+void test("Grok Build runs the person's hooks where they are, once each", () =>
+  withTool(
+    "grok",
+    async (tool) => {
+      const [theirs, own] = [join(tool.home, ".grok"), join(tool.cwd, "grok")];
+      mkdirSync(join(theirs, "hooks"), { recursive: true });
+      writeFileSync(join(theirs, "hooks", "check.json"), "{}");
+      writeFileSync(join(theirs, "hooks-paths"), "/sample/hooks\n");
+      assert.equal(await tool.run("two"), "completed");
+      // From the run's folder a hook would miss a script that is in a folder beside `hooks`.
+      const listed = readFileSync(join(own, "hooks-paths"), "utf8");
+      assert.equal(listed, `${realpathSync(join(theirs, "hooks"))}\n/sample/hooks\n`);
+      assert.ok(!existsSync(join(own, "hooks", "check.json")));
+      assert.equal(readFileSync(join(theirs, "hooks-paths"), "utf8"), "/sample/hooks\n");
+    },
+    { ownSetup: true },
+  ));
+
+void test("a linked or read-only folder of the person's becomes a plain one of the run's", () =>
+  withTool(
+    "grok",
+    async (tool) => {
+      const [theirs, own] = [join(tool.home, ".grok"), join(tool.cwd, "grok")];
+      const elsewhere = join(tool.home, "dotfiles");
+      const hooks = join(theirs, "hooks");
+      mkdirSync(join(elsewhere, "skills"), { recursive: true });
+      writeFileSync(join(elsewhere, "skills", "a.md"), "sample");
+      mkdirSync(hooks, { recursive: true });
+      symlinkSync(elsewhere, join(theirs, "bundled"), "junction");
+      symlinkSync(elsewhere, join(hooks, "more"), "junction");
+      symlinkSync(join(elsewhere, "gone"), join(hooks, "broken"), "junction");
+      chmodSync(hooks, 0o555);
+      try {
+        assert.equal(await tool.run("two"), "completed");
+        assert.ok(!lstatSync(join(own, "bundled")).isSymbolicLink());
+        writeFileSync(join(own, "bundled", "skills", "a.md"), "changed");
+        assert.equal(readFileSync(join(elsewhere, "skills", "a.md"), "utf8"), "sample");
+        assert.equal(readFileSync(join(own, "hooks", "more", "skills", "a.md"), "utf8"), "sample");
+        // As the app does once the turn is over.
+        rmSync(own, { recursive: true });
+        assert.ok(existsSync(join(elsewhere, "skills", "a.md")));
+      } finally {
+        chmodSync(hooks, 0o755);
+      }
+    },
+    { ownSetup: true },
+  ));
+
+void test("a stop while Grok Build starts waits until its files are written", () =>
+  withTool(
+    "grok",
+    async (tool) => {
+      const running = Effect.runFork(tool.turn("two"));
+      while (!existsSync(join(tool.cwd, "grok"))) await new Promise((done) => setImmediate(done));
+      await Effect.runPromise(Fiber.interrupt(running));
+      // The app removes the folder after the stop, and a later write would bring it back.
+      assert.equal(await tool.kept("run/work/.grok/config.toml"), RULES);
+      await assert.rejects(tool.kept("calls"));
     },
     { ownSetup: true },
   ));

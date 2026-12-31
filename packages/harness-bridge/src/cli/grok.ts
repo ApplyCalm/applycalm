@@ -302,10 +302,13 @@ const runOwnSetup = (setup: CliSetup, turn: HarnessTurn, pick: CliPick) =>
     const theirs = theirFolder(setup, turn.cwd);
     const env = { ...cliEnv(setup.env), ...QUIET, GROK_AUTH_PATH: join(theirs, "auth.json") };
     const typed = { args: withoutConnection(args, OWN_CONNECTION), variables };
-    const command = yield* Effect.tryPromise({
-      try: () => grokOwnSetup({ program: setup.program, env, typed, theirs, turn, pick }),
-      catch: () => fail("config"),
-    });
+    // A stop waits for these files, as one written after it would bring back the run's folder.
+    const command = yield* Effect.uninterruptible(
+      Effect.tryPromise({
+        try: () => grokOwnSetup({ program: setup.program, env, typed, theirs, turn, pick }),
+        catch: () => fail("config"),
+      }),
+    );
     return yield* runToEnd("grok", command, withInstructions(turn), pick.model);
   });
 

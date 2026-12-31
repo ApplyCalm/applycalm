@@ -155,6 +155,9 @@ void test("a change nobody could judge is a no, and Grok hears how to ask", asyn
     // Without words to look for it makes a file, and one is there.
     [{ ...edit, old_string: "" }],
     [{ ...write, mode: "0777" }],
+    // Grok would write the file without the space or the quotes.
+    [{ ...write, file_path: `${file_path} ` }],
+    [{ ...write, file_path: `"${file_path}"` }],
     // A relative path of a helper's starts from a folder nobody here knows.
     [{ ...write, file_path: "new.txt" }, "helper"],
   ] as const;
@@ -206,9 +209,17 @@ void test("a call of a server with a part nobody here knows shows all of it", as
   const gets = { tool_name: "applycalm-1a2b__ac_ping", tool_input: {}, tool_input_file: "/a.json" };
   await answer("use_tool", { variant: "UseTool", ...gets });
   await answer("use_tool", { variant: "UseTool", tool_name: "send", tool_input: {} });
+  // A server's tool can get words that read as a call of another tool, ApplyCalm's own among them.
+  const alike = [
+    { variant: "UseTool", tool_name: "applycalm-1a2b__ac_ping", tool_input: {} },
+    bash("ls"),
+    { variant: "Write", file_path: "new.txt", content: "Hello" },
+  ];
+  for (const input of alike) await answer("notes__send", input);
   assert.deepEqual(cards, [
     { ...tool, tool: "use_tool", toolGets: json(gets) },
     { ...tool, tool: "use_tool", toolGets: json({ tool_name: "send", tool_input: {} }) },
+    ...alike.map((input) => ({ ...tool, tool: "notes__send", toolGets: json(input) })),
   ]);
 });
 
@@ -269,6 +280,8 @@ void test("a question without an answer is not a yes, and one nobody could tell 
   const ask = (...questions: object[]) => own("ask_user_question", { questions, mode: "default" });
   assert.deepEqual(await ask(which("Send it?")), accepted({ "Send it?": [none] }));
   assert.equal(cards.length, 1);
+  // Each object of JavaScript has a part by this name.
+  assert.deepEqual(await ask(which("constructor")), accepted({ constructor: [none] }));
   const twice = [{ label: "Yes" }, { label: "Yes" }];
   for (const unclear of [
     [which("Send it?", { options: twice })],
@@ -277,7 +290,7 @@ void test("a question without an answer is not a yes, and one nobody could tell 
     assert.match(JSON.stringify(await ask(...unclear)), /"Send it\?":\["ApplyCalm can't show/u);
   for (const unread of [[], [{ text: "Send it?" }]])
     assert.deepEqual(await ask(...unread), { outcome: "cancelled" });
-  assert.equal(cards.length, 1);
+  assert.equal(cards.length, 2);
 });
 
 void test("a plan waits for the person, and a no ends the plan and not the turn", async (t) => {

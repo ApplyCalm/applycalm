@@ -1,7 +1,8 @@
 // How Grok Build starts in a turn with the person's own setup (ARCHITECTURE §3.3, "User override"):
 // with their settings, and ApplyCalm's tool server beside those. The owner reads every change to this
 // file line by line (rule 28).
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AcpCommand } from "../acp/client.ts";
 import type { HarnessTurn } from "../harness.ts";
@@ -17,11 +18,9 @@ import { grokAnswered } from "./usage.ts";
 const LENT = [
   "AGENTS.md",
   "agents",
-  "bundled",
   "commands",
+  "config.toml",
   "disabled-hooks",
-  "hooks",
-  "hooks-paths",
   "installed-plugins",
   "lsp.json",
   "managed_config.sig.json",
@@ -43,16 +42,50 @@ const LENT = [
 const keep = (file: string, content: string | Uint8Array) =>
   writeFile(file, content, { flag: "wx", mode: 0o600 });
 
-/** Puts the person's settings in the run's own Grok folder. */
+/** Copies a folder, also one behind a link, to one that the app can remove again. */
+async function copyFolder(from: string, to: string) {
+  if ((await kindAt(from)) !== "folder") return;
+  await mkdir(to, { mode: 0o700 });
+  for (const entry of await readdir(from, { withFileTypes: true })) {
+    const [theirs, own] = [join(from, entry.name), join(to, entry.name)];
+    if (entry.isDirectory()) await copyFolder(theirs, own);
+    else if ((await kindAt(theirs)) === "file")
+      await copyFile(theirs, own, constants.COPYFILE_FICLONE);
+    // A link inside can lead back to where it is, so a folder behind one stays a link.
+    else await lend(theirs, own);
+  }
+}
+
+/**
+ * Names the person's folder of hooks as one more that Grok looks in, so a hook still finds its script
+ * by a path from there. The run's own folder leads to the scripts alone, which the settings can name.
+ */
+async function lendHooks(theirs: string, own: string) {
+  const [hooks, list] = [join(theirs, "hooks"), join(theirs, "hooks-paths")];
+  const listed = (await kindAt(list)) === "file" ? await readFile(list, "utf8") : "";
+  const isThere = (await kindAt(hooks)) === "folder";
+  const place = isThere ? `${await realpath(hooks)}\n` : "";
+  await keep(join(own, "hooks-paths"), `${place}${listed}`);
+  for (const name of isThere ? await readdir(hooks) : [])
+    if (!name.endsWith(".json")) await lend(join(hooks, name), join(own, "hooks", name));
+}
+
+/**
+ * Puts the person's settings in the run's own Grok folder. Grok writes to some files as it starts,
+ * and with a sandbox it starts only where its settings, hooks and own skills are no links.
+ */
 async function lendSettings(theirs: string, own: string) {
-  for (const part of LENT) await lend(join(theirs, part), join(own, part));
+  for (const part of LENT) {
+    const [from, to] = [join(theirs, part), join(own, part)];
+    if ((await kindAt(from)) === "file") await keep(to, await readFile(from));
+    else await lend(from, to);
+  }
+  // Grok renews the skills it comes with, which through a link would be the person's.
+  await copyFolder(join(theirs, "bundled"), join(own, "bundled"));
+  await lendHooks(theirs, own);
   // Grok renews a server's sign-in in this file, after which an older copy signs in no more.
   const signIns = "mcp_credentials.json";
   if (process.platform !== "win32") await lend(join(theirs, signIns), join(own, signIns));
-  // Grok writes to its settings as it starts, and through a link that would be the person's file.
-  const settings = join(theirs, "config.toml");
-  if ((await kindAt(settings)) === "file")
-    await keep(join(own, "config.toml"), await readFile(settings));
 }
 
 // `grok agent` reads these after its name. In front of it Grok passes over most of them in silence.

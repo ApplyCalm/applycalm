@@ -16,12 +16,16 @@ export interface Places {
   readonly home: string;
 }
 
+// Grok drops these from both ends of a path, and so reaches another file than the one it names.
+const DROPPED = /^[\p{White_Space}"']|[\p{White_Space}"']$/u;
+
 /**
  * Whether `path` can lead elsewhere than it seems. OpenCode can read `name:/path` as a place on
  * another computer. On Windows `\Users`, `D:a.txt`, `/c/` and `\\name` don't say a disk of this one
  * for sure, and only there `~\` is the home.
  */
 export const isUnclear = (path: string, platform: NodeJS.Platform = process.platform) =>
+  DROPPED.test(path) ||
   (platform === "win32" ? /^(?:[\\/]|(?![A-Za-z]:[\\/])[^\\/]+:)/u : /^(?:[^/]+:|~\\)/u).test(path);
 
 /** The place an agent reaches for `path`, or nothing where ApplyCalm can't tell. */

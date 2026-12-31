@@ -118,11 +118,16 @@ const grokCards =
     const parts: Readonly<Record<string, unknown>> =
       Option.getOrUndefined(readInput(rawInput)) ?? {};
     const { variant, ...input } = parts;
-    if (variant === "SearchReplace" || variant === "Write")
+    const asker = told?.[TOOL]?.name ?? "";
+    // What a server's tool gets can read as a call of a tool of Grok's own, whose names have no `__`.
+    const isServers = asker.includes("__");
+    if (!isServers && (variant === "SearchReplace" || variant === "Write"))
       return fileCard(rawInput, places) ?? HIDDEN;
-    const command = commandCard(rawInput, places.cwd);
+    const command = isServers ? undefined : commandCard(rawInput, places.cwd);
     if (command) return command;
-    const tool = Option.getOrUndefined(readServerTool(rawInput));
+    const read = Option.getOrUndefined(readServerTool(rawInput));
+    // The input of any other tool can read as a call of a server's.
+    const tool = read && ["use_tool", read.tool_name].includes(asker) ? read : undefined;
     // ApplyCalm's own tools ask the person themselves.
     if (tool?.tool_name.startsWith(`${ours}__ac_`)) return undefined;
     const [, server, named] = /^(.+?)__(.+)$/su.exec(tool?.tool_name ?? "") ?? [];
@@ -130,7 +135,8 @@ const grokCards =
       return {
         ask: { kind: "server", server, tool: named, message: "", ...asJson(tool?.tool_input) },
       };
-    const gets = Object.keys(input).length === 0 ? undefined : input;
+    const all = isServers ? parts : input;
+    const gets = Object.keys(all).length === 0 ? undefined : all;
     return { ask: builtInAsk(GROK, told?.[TOOL]?.name ?? title ?? undefined, gets) };
   };
 
@@ -172,9 +178,9 @@ async function answersOf(person: AskPerson | undefined, params: unknown, gone: A
   const given = isClear
     ? await answerTo(person, { ask: { kind: "questions", questions } }, gone)
     : undefined;
-  const said = given?.allowed ? (given.answers ?? {}) : {};
+  const said = new Map(Object.entries((given?.allowed ? given.answers : undefined) ?? {}));
   const none = isClear ? NO_ANSWER : HIDDEN_QUESTION;
-  const answers = questions.map(({ id }) => [id, [said[id]?.trim() || none]]);
+  const answers = questions.map(({ id }) => [id, [said.get(id)?.trim() || none]]);
   return { outcome: "accepted", answers: Object.fromEntries(answers) };
 }
 
