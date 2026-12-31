@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.
 - 2027-01-01 GitHub runs the check in six parts and the coverage in three, each on a machine of its own. The jobs check and coverage pass only when every part did.
 - 2027-01-01 Two tests that wait for a long question to be read had the 10 s limit, and one went over it on a busy GitHub computer and failed the test after it too. They have the 120 s of the other long reads now.
 - 2027-01-01 GitHub's `check`, `coverage` and `analyze` jobs leave the design pictures out of their checkout, which are 437 of its 476 MB. No check reads them.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The desktop build tests now remove a cache input, a partial Mac app and six Git folders even when setup fails. All 45 cases passed before and after the change (audit R026-04, R026-06 and R026-07).
 - 2026-12-31 Shared the clock helpers across the core tests. The same 86 cases passed before and after the change. Two overlapping calls kept different times, including after the tests reopened each database.
 - 2026-12-31 Shared the database helper, unread job and reply readers across the tool tests. All 64 cases passed before and after the change. The stop test still removes its folder as soon as the server stops.
-- 2026-12-31 Three provider suites used to leave 93 files when run together on Bun. Each made-up computer now has a separate folder that its test removes. The sign-in and tool tests use the same cleanup helper (audit R047-26, Next 1383).

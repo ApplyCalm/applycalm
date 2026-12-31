@@ -17,7 +17,14 @@ import { blankComments } from "./lexer.ts";
 import { git, printFindings, repositoryFiles, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 import { filesIn, findBunUnitFiles, planShards, shardArgs } from "./run-bun-unit.ts";
-import { electronTasks, readPart, runInOwnTemp, type Part, type Task } from "./run-parallel.ts";
+import {
+  electronTasks,
+  readPart,
+  report as showTimes,
+  runInOwnTemp,
+  type Part,
+  type Task,
+} from "./run-parallel.ts";
 
 const FLOORS = "checks/coverage-floors.json";
 
@@ -134,17 +141,31 @@ export function raisedFloors(measured: Shares, floors: Shares): Shares {
   return new Map([...floors, ...raised]);
 }
 
+interface Measured {
+  readonly name: string;
+  /** The LCOV file this suite leaves. */
+  readonly report: string;
+}
+
+/** Fails when a suite that passed left no report, since its lines would count as run by no test. */
+export function requireReports(suites: readonly Measured[]): void {
+  const without = suites.filter(({ report: path }) => !existsSync(path)).map(({ name }) => name);
+  if (without.length > 0) throw new Error(`${without.join(", ")} left no report of its coverage.`);
+}
+
 /** Runs `part` of the unit suites with coverage, and leaves their reports in `folder`. */
 async function writeReports(root: string, folder: string, part: Part): Promise<void> {
   const files = findBunUnitFiles(root, false).filter((file) => !file.startsWith("checks/"));
-  const bun = planShards(filesIn(files, part), 4).map((shard, index): Task => {
+  const bun = planShards(filesIn(files, part), 4).map((shard, index) => {
     const [test = "test", ...rest] = shardArgs(shard);
-    const out = `--coverage-dir=${join(folder, `bun-${index}`)}`;
+    const left = join(folder, `bun-${index}`);
+    const out = `--coverage-dir=${left}`;
     // Counting lines slows a test, and `bun run test` holds the 5 s limit already.
     const args = [test, "--timeout=30000", "--coverage", "--coverage-reporter=lcov", out, ...rest];
-    return { name: `bun ${index}`, command: "bun", args };
+    return { name: `bun ${index}`, command: "bun", args, report: join(left, "lcov.info") };
   });
-  const electron = electronTasks(part).map((suite, index): Task => {
+  const electron = electronTasks(part).map((suite, index) => {
+    const left = join(folder, `electron-${index}.info`);
     const args = [
       ...suite.args,
       `--import=${pathToFileURL(join(root, "checks/no-child-coverage.ts")).href}`,
@@ -153,21 +174,43 @@ async function writeReports(root: string, folder: string, part: Part): Promise<v
       "--test-reporter=spec",
       "--test-reporter-destination=stdout",
       "--test-reporter=lcov",
-      `--test-reporter-destination=${join(folder, `electron-${index}.info`)}`,
+      `--test-reporter-destination=${left}`,
     ];
-    return { ...suite, args };
+    return { ...suite, args, report: left };
   });
-  const failed = (await runInOwnTemp([...bun, ...electron])).filter(({ code }) => code !== 0);
+  const suites: (Task & Measured)[] = [...bun, ...electron];
+  const results = await runInOwnTemp(suites);
+  const failed = results.filter(({ code }) => code !== 0);
   if (failed.length > 0) {
     throw new Error(failed.map(({ name, output }) => `${name} failed:\n${output}`).join("\n"));
   }
+  requireReports(suites);
+  showTimes(results);
 }
 
-/** Each report in `folder`, also in the folders of several machines. */
-export const reportsIn = (folder: string): string[] =>
+const reportsIn = (folder: string): string[] =>
   readdirSync(folder, { recursive: true, encoding: "utf8" })
     .filter((name) => name.endsWith(".info"))
     .map((name) => readFileSync(join(folder, name), "utf8"));
+
+/** The folder a part leaves its reports in, so that one that is missing shows. */
+const folderOf = ({ index, of }: Part): string => `${index}-of-${of}`;
+
+/** The reports that every part of one run left in `folder`, and fails when one is missing. */
+export function reportsOfParts(folder: string): string[] {
+  const left = readdirSync(folder);
+  const of = Number(/^\d+-of-(\d+)$/.exec(left[0] ?? "")?.[1] ?? 0);
+  if (of === 0) throw new Error(`${folder} holds no part of the coverage.`);
+  const parts = Array.from({ length: of }, (_, at) => folderOf({ index: at + 1, of }));
+  const wrong = [
+    ...parts.filter((part) => !left.includes(part)),
+    ...left.filter((part) => !parts.includes(part)),
+  ];
+  if (wrong.length === 0) return reportsIn(folder);
+  throw new Error(
+    `The coverage needs ${parts.join(", ")} and got ${left.join(", ")}. Run every job of the check again.`,
+  );
+}
 
 /** Runs every unit suite with coverage, and answers their reports. */
 export async function reportsOf(root: string): Promise<string[]> {
@@ -194,14 +237,18 @@ async function main(): Promise<void> {
   // On GitHub several machines run a part each with `--out`, and one judges what they left, `--from`.
   const out = option("out");
   if (out !== undefined) {
-    mkdirSync(out, { recursive: true });
-    await writeReports(process.cwd(), resolve(out), readPart(option("part") ?? "1/1"));
+    const part = readPart(option("part") ?? "1/1");
+    // It has to be new, so that no report was there before.
+    const folder = join(resolve(out), folderOf(part));
+    mkdirSync(resolve(out), { recursive: true });
+    mkdirSync(folder);
+    await writeReports(process.cwd(), folder, part);
     return;
   }
   const from = option("from");
   const files = repositoryFiles().filter((path) => path.endsWith(".ts") && existsSync(path));
   const texts = files.map((path) => ({ path, text: readFileSync(path, "utf8") }));
-  const reports = from === undefined ? await reportsOf(process.cwd()) : reportsIn(from);
+  const reports = from === undefined ? await reportsOf(process.cwd()) : reportsOfParts(from);
   const measured = measure(texts, reports);
   for (const [name, share] of measured) console.log(`${name}: ${share}%`);
   const floors = readFloors(readFileSync(FLOORS, "utf8"));

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,8 @@ import {
   readFloors,
   readLines,
   reportsOf,
+  reportsOfParts,
+  requireReports,
   type Shares,
 } from "../coverage.ts";
 
@@ -147,4 +149,40 @@ void test("a run that finds no tests to start leaves no folder behind", async ()
     else process.env["TMPDIR"] = TMPDIR;
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+void test("the reports of several machines count only when every part left its own", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-coverage-parts-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const leave = (name: string) => {
+    mkdirSync(join(folder, name, "bun-0"), { recursive: true });
+    writeFileSync(join(folder, name, "bun-0", "lcov.info"), name);
+  };
+  assert.throws(() => reportsOfParts(folder), /no part/);
+  leave("1-of-3");
+  leave("3-of-3");
+  assert.throws(
+    () => reportsOfParts(folder),
+    /needs 1-of-3, 2-of-3, 3-of-3 and got 1-of-3, 3-of-3/,
+  );
+  leave("2-of-3");
+  assert.deepEqual(reportsOfParts(folder).toSorted(), ["1-of-3", "2-of-3", "3-of-3"]);
+  leave("2-of-4");
+  assert.throws(() => reportsOfParts(folder), /2-of-4/);
+});
+
+void test("a suite that passed and left no report is a fault", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-coverage-report-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const there = join(folder, "there.info");
+  writeFileSync(there, "");
+  requireReports([{ name: "core", report: there }]);
+  assert.throws(
+    () =>
+      requireReports([
+        { name: "core", report: there },
+        { name: "ui", report: join(folder, "gone.info") },
+      ]),
+    /ui left no report/,
+  );
 });
