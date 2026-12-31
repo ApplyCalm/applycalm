@@ -2,7 +2,7 @@
 // a stand-in and the clock is held.
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { after, before, mock, test } from "node:test";
+import { mock, test } from "node:test";
 import { MEET_CLOSED, MEET_PATHS } from "@applycalm/server-contract/meeting";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 import { Redacted } from "effect";
@@ -28,15 +28,15 @@ interface At {
 /** The waits the `ws` package and the phone's five seconds set, which are not the line's own. */
 const OTHERS: ReadonlySet<unknown> = new Set([MEETS_MS, 30_000]);
 
-// One clock for the whole file. A timer from an older one that is cleared late, as those of the `ws`
-// package are, takes a timer of the new clock with it.
-before(() => mock.timers.enable({ apis: ["setTimeout", "Date"] }));
-after(() => mock.timers.reset());
+/** The phones whose sockets are not closed yet. */
+const open = new Set<WebSocket>();
 
 const failed = (error: unknown) => assert.fail(String(error));
 
 async function waiting(body: (at: At) => Promise<void>): Promise<void> {
   const place = await meetingPlace();
+  // For this test alone, as the files of a run can share one process.
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const set = mock.method(globalThis, "setTimeout");
   const waits = () =>
     set.mock.calls.flatMap(({ arguments: [, ms] }) =>
@@ -66,8 +66,13 @@ async function waiting(body: (at: At) => Promise<void>): Promise<void> {
     await body({ place, line, met: met.next, later: (ms) => mock.timers.tick(ms), waitAfter });
   } finally {
     line.close();
-    set.mock.restore();
     await place.close();
+    // The `ws` package clears a timer as a socket closes, and on the next test's clock that would
+    // take one of its timers.
+    while (open.size > 0) await seen();
+    await seen();
+    set.mock.restore();
+    mock.timers.reset();
   }
 }
 
@@ -89,6 +94,8 @@ async function comes(place: MeetingPlace, forPhone: string): Promise<WebSocket> 
     headers: { authorization: `Bearer ${forPhone}` },
   });
   phone.on("error", () => undefined);
+  open.add(phone);
+  phone.on("close", () => open.delete(phone));
   await once(phone, "open");
   return phone;
 }
