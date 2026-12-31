@@ -39,7 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-31 The first signed Mac app exists. Apple notarized it, and macOS's own check accepts the app in its four files with the mark of a download. In a trial with a local server in place of GitHub, a signed build that was not notarized updated itself, kept a sign-in and refused a version with no signer. The iPhone app is signed for a real phone and has not been on one. Nothing is released.
+- 2026-12-31 The first signed Mac app exists. Apple notarized it, and macOS's own check accepts the app in its four files with the mark of a download. In a trial with a local server in place of GitHub, a signed build that was not notarized updated itself, kept a test cookie and refused a version with no signer. The iPhone app is signed for a real phone and has not been on one. Nothing is released.
 - 2026-12-31 The desktop build tests now remove a cache input, a partial Mac app and six Git folders even when setup fails. All 45 cases passed before and after the change (audit R026-04, R026-06 and R026-07).
 - 2026-12-31 Shared the clock helpers across the core tests. The same 86 cases passed before and after the change. Two overlapping calls kept different times, including after the tests reopened each database.
 - 2026-12-31 Shared the database helper, unread job and reply readers across the tool tests. All 64 cases passed before and after the change. The stop test still removes its folder as soon as the server stops.
