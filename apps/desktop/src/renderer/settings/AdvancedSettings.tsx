@@ -29,7 +29,7 @@ function OwnSetupConfirm({
     <div
       ref={intoSight}
       data-part="own-setup-warning"
-      className="flex flex-col gap-3 rounded-control bg-sunken p-3"
+      className="flex scroll-mb-4 flex-col gap-3 rounded-control bg-sunken p-3"
     >
       <p className="text-body text-pretty text-ink">{warning}</p>
       <p className="text-small text-ink-muted">{t("settings.advanced.keeps")}</p>

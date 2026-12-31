@@ -130,7 +130,8 @@ void test("Kiro starts in the person's home with their hooks, asks, and keeps no
     async (tool) => {
       assert.equal(await tool.run("two"), "completed");
       const { cwd, ours, _meta } = await started(tool);
-      assert.deepEqual([cwd, _meta], [tool.cwd, undefined]);
+      const memory = { mode: "disabled", reflection: false };
+      assert.deepEqual([cwd, _meta], [tool.cwd, { kiro: { settings: { memory } } }]);
       assert.match(ours, /^applycalm-[0-9a-f]{8}$/u);
       assert.equal(lstatSync(join(tool.cwd, ".kiro"), { throwIfNoEntry: false }), undefined);
       const [hello] = await sent(tool, "initialize");
@@ -168,7 +169,12 @@ void test("a Kiro with no memory to turn off starts, and one that keeps it on do
 const command = {
   antigravity: {
     request: {
-      toolCall: { toolCallId: "c", title: "ls", rawInput: { CommandLine: "ls", Cwd: "/made-up" } },
+      toolCall: {
+        toolCallId: "c",
+        title: "ls",
+        kind: "execute",
+        rawInput: { CommandLine: "ls", Cwd: "/made-up" },
+      },
       options: OPTIONS,
     },
   },

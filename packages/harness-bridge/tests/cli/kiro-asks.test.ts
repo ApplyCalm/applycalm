@@ -1,74 +1,21 @@
 // What the person is asked before Kiro acts with their own setup (ARCHITECTURE §3.3, "User
-// override"). The requests have the shapes of T3 Code's recordings of Kiro and of the code of 2.37.1.
+// override").
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
-import type { RequestPermissionRequest, ToolCall } from "@agentclientprotocol/sdk";
-import type { AskAnswer, AskPerson, HarnessAsk } from "../../src/asks.ts";
-import { kiroAsks } from "../../src/cli/kiro-asks.ts";
-
-const YES: AskAnswer = { allowed: true };
-const NO: AskAnswer = { allowed: false };
-const picked = (optionId: string) => ({ outcome: { outcome: "selected", optionId } });
-const refusal = (rejectionReason: string) => ({
-  ...picked("reject"),
-  _meta: { kiro: { rejectionReason } },
-});
-const NOT_ALLOWED = refusal("The person did not allow this. Go on without it.");
-const OPTIONS: RequestPermissionRequest["options"] = [
-  { optionId: "accept", name: "Allow", kind: "allow_once" },
-  { optionId: "always-accept", name: "Always allow", kind: "allow_always" },
-  { optionId: "reject", name: "Deny", kind: "reject_once" },
-  { optionId: "always-reject", name: "Always deny", kind: "reject_always" },
-];
-
-interface Asked {
-  readonly id?: string;
-  readonly title?: string;
-  /** What Kiro says of the request in its own words. */
-  readonly kiro?: object;
-  readonly options?: RequestPermissionRequest["options"];
-}
-
-/** A run's folder, and what the person sees and Kiro hears there. */
-function asking(t: TestContext, person: AskPerson = () => Promise.resolve(YES)) {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-kiro-asks-")));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const cards: HarnessAsk[] = [];
-  const shown: AskPerson = (ask, gone, stands) => {
-    cards.push(ask);
-    return person(ask, gone, stands);
-  };
-  const asks = kiroAsks(shown, { ours: "applycalm-1a2b", cwd });
-  /** Kiro says what a call is, and then asks for it by its id and title alone. */
-  const says = (call: Omit<ToolCall, "toolCallId" | "title">, id = "call") =>
-    asks.heard({ sessionUpdate: "tool_call", title: "Tool", ...call, toolCallId: id });
-  const answer = ({ id = "call", title = "Tool", kiro, options = OPTIONS }: Asked) => {
-    const toolCall = { toolCallId: id, status: "pending" as const, title };
-    const request = { sessionId: "sess", toolCall, options, ...(kiro && { _meta: { kiro } }) };
-    return asks.answer(request, new AbortController().signal);
-  };
-  return { cwd, cards, says, answer, heard: asks.heard, at: (name: string) => join(cwd, name) };
-}
-type Asking = ReturnType<typeof asking>;
-
-const consent = (toolId: string, capability: string, resource: string) => ({
-  toolId,
-  consent: { capability, resource, askType: "implicit", workspaceRoot: "/made-up" },
-  consentRound: 1,
-});
-const runs = (command: string) => ({
-  ...consent("run_command", "shell", command),
-  command,
-});
-
-/** Kiro asks to change a file by `toolId`, with the input it said before. */
-function changing({ says, answer }: Asking, toolId: string, rawInput: object, id = "call") {
-  says({ kind: "edit", status: "in_progress", rawInput }, id);
-  return answer({ id, title: "Write File", kiro: consent(toolId, "fs_write", "letter.txt") });
-}
+import { test } from "node:test";
+import type { RequestPermissionRequest } from "@agentclientprotocol/sdk";
+import {
+  asking,
+  changing,
+  consent,
+  NO,
+  NOT_ALLOWED,
+  OPTIONS,
+  picked,
+  runs,
+  YES,
+} from "./kiro-asking.ts";
 
 void test("a command shows its words, its folder and why", async (t) => {
   const kiro = asking(t);
@@ -249,13 +196,67 @@ void test("a page shows its address, and any other tool all that it gets", async
   assert.deepEqual(cards, [
     { kind: "command", site: "https://example.com/a", access: [] },
     { ...tool, tool: "read_file", toolGets: JSON.stringify({ path: "/made-up/a.txt" }, null, 2) },
-    { ...tool, tool: "skill", toolGets: JSON.stringify({ skill: "letters" }, null, 2) },
+    {
+      ...tool,
+      tool: "skill",
+      toolGets: JSON.stringify({ skill: "letters" }, null, 2),
+      note: "inputUnsaid",
+    },
+  ]);
+});
+
+void test("a server's tool that Kiro calls by itself shows its input as it is", async (t) => {
+  const { cards, says, answer } = asking(t);
+  const inputs = [
+    { command: "purge", arguments: { all: true } },
+    { arguments: {} },
+    { tool_id: "notes::list", arguments: {} },
+    { tool_id: "notes::send", arguments: {}, all: true },
+  ];
+  for (const [index, rawInput] of inputs.entries()) {
+    says({ rawInput }, `call-${index}`);
+    await answer({ id: `call-${index}`, kiro: consent("notes::send", "mcp", "notes/send") });
+  }
+  await answer({ id: "unsaid", kiro: consent("tool_call", "mcp", "notes/send") });
+  const tool = { kind: "server", server: "notes", tool: "send", message: "" };
+  assert.deepEqual(cards, [
+    ...inputs.map((input) => ({ ...tool, toolGets: JSON.stringify(input, null, 2) })),
+    { ...tool, note: "inputUnsaid" },
+  ]);
+});
+
+void test("a card says command only where Kiro does, and has its words all the same", async (t) => {
+  const { cards, says, answer } = asking(t);
+  await answer({ kiro: runs("rm -r letters") });
+  says({ rawInput: { command: "ls" } }, "other");
+  await answer({ id: "other", kiro: { toolId: "notes::run" } });
+  const tool = { kind: "server", server: "Kiro", builtIn: true, message: "" };
+  const words = { shell: "rm -r letters", command: "rm -r letters" };
+  assert.deepEqual(cards, [
+    {
+      ...tool,
+      tool: "run_command",
+      toolGets: JSON.stringify(words, null, 2),
+      note: "inputUnsaid",
+    },
+    { ...tool, tool: "notes::run", toolGets: JSON.stringify({ command: "ls" }, null, 2) },
   ]);
 });
 
 const review = (...files: readonly (readonly [path: string, toolCallId: string])[]) => ({
   type: "turn_approval",
   files: files.map(([path, toolCallId]) => ({ path, toolCallId })),
+});
+
+const reviewed = (gets: unknown) => ({
+  kind: "server",
+  server: "Kiro",
+  builtIn: true,
+  tool: "Review changes",
+  message: "",
+  toolGets: JSON.stringify(gets, null, 2),
+  // Kiro takes back what the person allowed too.
+  note: "undoesTurn",
 });
 
 void test("the review at the end asks only for changes the person has not seen", async (t) => {
@@ -268,19 +269,37 @@ void test("the review at the end asks only for changes the person has not seen",
   assert.equal(cards.length, 1);
   const unseen = review([at("a.txt"), "seen"], [at("b.txt"), "by-their-rule"]);
   await answer({ ...end, kiro: unseen });
-  assert.deepEqual(cards.slice(1), [
-    {
-      kind: "server",
-      server: "Kiro",
-      builtIn: true,
-      tool: "Review changes",
-      message: "",
-      toolGets: JSON.stringify([at("a.txt"), at("b.txt")], null, 2),
-    },
-  ]);
+  assert.deepEqual(cards.slice(1), [reviewed([at("a.txt"), at("b.txt")])]);
   // One that lists no files at all is asked about too.
   await answer({ ...end, kiro: { type: "turn_approval" } });
   assert.equal(cards.length, 3);
+});
+
+void test("the review counts no card but that of a change, and shows a list it can't read", async (t) => {
+  const kiro = asking(t);
+  const { cards, says, answer, at } = kiro;
+  const end = { id: "turn_approval_1", title: "Review changes", options: OPTIONS };
+  // Kiro asked about the folder of this call, and the person's rule let its change through.
+  says({ kind: "edit", rawInput: { path: at("a.txt"), text: "Hello\n" } }, "read");
+  await answer({ id: "read", kiro: consent("fs_write", "fs_read", kiro.cwd) });
+  const files = [{ path: at("a.txt"), lines: 3 }];
+  await answer({ ...end, kiro: review([at("a.txt"), "read"]) });
+  await answer({ ...end, kiro: { type: "turn_approval", files } });
+  assert.deepEqual(cards.slice(1), [reviewed([at("a.txt")]), reviewed(files)]);
+});
+
+void test("a request whose own words nobody can read is a no without a card", async (t) => {
+  const { cards, answer } = asking(t);
+  const unread = [
+    { toolId: "run_command", command: ["rm", "-r", "letters"] },
+    { ...consent("fs_write", "fs_write", "a.txt"), consent: "fs_write" },
+    "fs_write",
+  ];
+  for (const kiro of unread) {
+    const heard = await answer({ title: "Is this fine?", kiro });
+    assert.match(JSON.stringify(heard), /"reject".*rejectionReason.*does not know/u);
+  }
+  assert.deepEqual(cards, []);
 });
 
 void test("a refused change is not one the person has seen allowed", async (t) => {
@@ -305,9 +324,9 @@ void test("a question of the person's hook shows its words and choices", async (
   says({ _meta: { kiro: { hookConfirm: { question: reason } } } }, "ask");
   assert.deepEqual(await answer({ id: "ask", title: "The hook…", options }), picked("run"));
   assert.deepEqual(await answer({ id: "ask", title: "The hook…", options }), picked("deny"));
-  // With no answer it is a no, by the choice that says so.
+  // A no would send the agent back to work, so no answer is not a no.
   const none = await answer({ id: "ask", title: "The hook…", options });
-  assert.deepEqual(none.outcome, { outcome: "selected", optionId: "deny" });
+  assert.deepEqual(none, { outcome: { outcome: "cancelled" } });
   assert.deepEqual(cards[0], {
     kind: "questions",
     questions: [
@@ -320,4 +339,58 @@ void test("a question of the person's hook shows its words and choices", async (
       },
     ],
   });
+});
+
+void test("a question about a tool or a hook names it, and all that is blocked", async (t) => {
+  const { cards, says, answer } = asking(t);
+  const properties = ["No public bucket", "Backups stay on"];
+  const asks = [
+    { hookAsk: { kind: "pre-tool-use", toolName: "run_command", reason: "Please confirm" } },
+    { hookConfirm: { kind: "stop", hookName: "Read it again", question: "Go on?" } },
+    {
+      safetyOverride: {
+        toolName: "deploy",
+        reason: "Blocked: No public bucket",
+        blockedProperties: properties,
+      },
+    },
+  ];
+  for (const [index, kiro] of asks.entries()) {
+    says({ _meta: { kiro } }, `ask-${index}`);
+    await answer({ id: `ask-${index}`, title: "The first words…" });
+  }
+  assert.deepEqual(
+    cards.map((card) =>
+      card.kind === "questions"
+        ? card.questions.map(({ header, question }) => [header, question])
+        : [],
+    ),
+    [
+      [["run_command", "Please confirm"]],
+      [["Read it again", "Go on?"]],
+      [["deploy", "Blocked: No public bucket\nBackups stay on"]],
+    ],
+  );
+});
+
+void test("a question with choices nobody can tell apart gets no answer", async (t) => {
+  const { cards, answer } = asking(t);
+  const options: RequestPermissionRequest["options"] = [
+    { optionId: "1", name: "Yes", kind: "allow_once" },
+    { optionId: "2", name: "Yes", kind: "allow_once" },
+    { optionId: "3", name: "No", kind: "reject_once" },
+  ];
+  const none = await answer({ id: "ask", title: "Which one?", options });
+  assert.deepEqual(none, { outcome: { outcome: "cancelled" } });
+  // One with no yes among its choices is the person's to answer too.
+  const refusals = options.slice(2);
+  await answer({ id: "ask", title: "Stop here?", options: refusals });
+  assert.equal(cards.length, 1);
+});
+
+void test("a hook's command shows its words", async (t) => {
+  const { cards, answer } = asking(t);
+  const title = "node check.mjs";
+  await answer({ title, kiro: { hookName: "Check it", command: title } });
+  assert.deepEqual(cards, [{ kind: "command", command: title, access: [] }]);
 });

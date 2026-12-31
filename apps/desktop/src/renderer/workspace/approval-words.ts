@@ -27,6 +27,16 @@ export function approvalTitle(t: TFunction, ask: HarnessAsk, locale: Locale): st
   return ask.into === undefined ? t("approval.command") : t("approval.typing");
 }
 
+/** What the person has to know before they answer a tool's request, where it does not show there. */
+export function approvalNote(
+  t: TFunction,
+  { lasts, note, server }: Extract<HarnessAsk, { kind: "server" }>,
+): string | undefined {
+  if (lasts) return t("approval.skillLasts");
+  if (note === "undoesTurn") return t("approval.undoesTurn", { name: server });
+  return note === "inputUnsaid" ? t("approval.inputUnsaid") : undefined;
+}
+
 /**
  * The application a suggestion or a message was about, by the names the run or the person still has
  * of it.

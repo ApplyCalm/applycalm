@@ -24,7 +24,7 @@ import { ApprovalQuestions } from "./ApprovalQuestions.tsx";
 import { Line, Part, type Row, Rows, Text } from "./ApprovalParts.tsx";
 import { ApprovalSteps } from "./ApprovalSteps.tsx";
 import { type Judged, leavesOut, roomAt, ShownRoom } from "./approval-shown.ts";
-import { approvalLine, approvalTitle } from "./approval-words.ts";
+import { approvalLine, approvalNote, approvalTitle } from "./approval-words.ts";
 import { LineText } from "./ApprovalText.tsx";
 import { useLocale } from "../i18n.ts";
 import { CARD, HEADING } from "./Cards.tsx";
@@ -86,6 +86,7 @@ function Command({ ask }: { readonly ask: Ask<"command"> }) {
 
 function Server({ ask }: { readonly ask: Ask<"server"> }) {
   const { t } = useTranslation();
+  const note = approvalNote(t, ask);
   return (
     <>
       {ask.builtIn ? null : <Line label={t("approval.tool")} text={ask.server} />}
@@ -93,7 +94,7 @@ function Server({ ask }: { readonly ask: Ask<"server"> }) {
       <Text label={t("approval.message")} text={ask.message || undefined} words />
       <Text label={t("approval.toolGets")} text={ask.toolGets} />
       <Text label={t("approval.sends")} text={ask.sends} />
-      {ask.lasts ? <p className="mt-3 text-body text-pretty">{t("approval.skillLasts")}</p> : null}
+      {note === undefined ? null : <p className="mt-3 text-body text-pretty">{note}</p>}
     </>
   );
 }

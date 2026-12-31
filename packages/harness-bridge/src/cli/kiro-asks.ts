@@ -8,7 +8,6 @@ import {
   type Around,
   type CardOf,
   choiceCard,
-  type Told,
 } from "../acp/asks.ts";
 import { appendCard, deleteCard, editCard, type Places, writeCard } from "../acp/file-cards.ts";
 import type { AskPerson, HarnessAsk } from "../asks.ts";
@@ -23,21 +22,26 @@ const readMeta = Schema.decodeUnknownOption(
       type: Schema.optionalKey(Schema.String),
       toolId: Schema.optionalKey(Schema.String),
       command: Schema.optionalKey(Schema.String),
+      hookName: Schema.optionalKey(Schema.String),
       consent: Schema.optionalKey(
         Schema.Struct({ capability: Schema.String, resource: Schema.String }),
       ),
-      files: Schema.optionalKey(
-        Schema.Array(Schema.Struct({ path: Schema.String, toolCallId: Schema.String })),
-      ),
+      files: Schema.optionalKey(Schema.Unknown),
     }),
   }),
 );
-type Kiro = Option.Option.Value<ReturnType<typeof readMeta>>["kiro"];
+const readFiles = Schema.decodeUnknownOption(
+  Schema.Array(Schema.Struct({ path: Schema.String, toolCallId: Schema.String })),
+);
 
-// What a hook of the person's or Kiro's own check wants to know. The title has only its first words.
+// What a hook of the person's or Kiro's own check wants to know, and of which tool. The title has
+// only its first words.
 const Asks = Schema.Struct({
   question: Schema.optionalKey(Schema.String),
   reason: Schema.optionalKey(Schema.String),
+  toolName: Schema.optionalKey(Schema.String),
+  hookName: Schema.optionalKey(Schema.String),
+  blockedProperties: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 const readAsks = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -80,10 +84,22 @@ const readDelete = Schema.decodeUnknownOption(
   whole,
 );
 const readFetch = Schema.decodeUnknownOption(Schema.Struct({ url: Schema.String }));
-const readTool = Schema.decodeUnknownOption(Schema.Struct({ arguments: Schema.Unknown }));
+// Kiro's own way to a server's tool. A tool called without it gets its input as it is.
+const readTool = Schema.decodeUnknownOption(
+  Schema.Struct({ tool_id: Schema.String, arguments: Schema.Unknown }),
+  whole,
+);
+
+const UNREAD =
+  "ApplyCalm can't show the person this step, as the request for it has a part that ApplyCalm does not know. Go on without it.";
+
+const HIDDEN_QUESTION =
+  "ApplyCalm can't show the person this question. Ask it with choices of different names, or go on without an answer.";
 
 const asJson = (value: unknown) =>
-  value === undefined || value === null ? {} : { toolGets: JSON.stringify(value, null, 2) };
+  value === undefined || value === null
+    ? ({ note: "inputUnsaid" } as const)
+    : { toolGets: JSON.stringify(value, null, 2) };
 
 /** One of Kiro's own tools, with all that it gets. */
 const toolAsk = (tool: string | undefined, gets: unknown): HarnessAsk => ({
@@ -134,7 +150,8 @@ function commandCard(input: unknown, named: string | undefined, cwd: string): Ac
 function serverCard(resource: string, input: unknown, ours: string): AcpCard | undefined {
   if (resource.startsWith(`${ours}/ac_`)) return undefined;
   const at = resource.indexOf("/");
-  const gets = Option.getOrUndefined(readTool(input))?.arguments ?? input;
+  const called = Option.getOrUndefined(readTool(input));
+  const gets = called?.tool_id === resource.replace("/", "::") ? called.arguments : input;
   return {
     ask: {
       kind: "server",
@@ -148,18 +165,24 @@ function serverCard(resource: string, input: unknown, ours: string): AcpCard | u
 
 /**
  * The end of a turn, where Kiro asks for all of its changes once more. The person said yes to each
- * by its card, but not to one their own rules let through.
+ * by its card, but not to one their own rules let through. A no takes all of them back.
  */
-function reviewCard(files: Kiro["files"], title: string, { wasAllowed }: Around) {
+function reviewCard(listed: unknown, title: string, { wasAllowed }: Around) {
+  const files = Option.getOrUndefined(readFiles(listed));
   if (files !== undefined && files.length > 0 && files.every((file) => wasAllowed(file.toolCallId)))
     return undefined;
-  return { ask: toolAsk(title, files && [...new Set(files.map(({ path }) => path))]) };
+  const paths = files && [...new Set(files.map(({ path }) => path))];
+  return { ask: { ...toolAsk(title, paths ?? listed), note: "undoesTurn" } as const };
 }
 
-function questionOf({ _meta }: Told): string | undefined {
-  const asks = Option.getOrUndefined(readAsks(_meta))?.kiro;
+/** A question of a hook or of Kiro itself, under the name of the tool or the hook it is about. */
+function questionCard({ request, told: { _meta: meta } }: Around) {
+  const asks = Option.getOrUndefined(readAsks(meta))?.kiro;
   const said = asks?.hookAsk ?? asks?.hookConfirm ?? asks?.safetyOverride;
-  return said?.question ?? said?.reason;
+  const why = said?.question ?? said?.reason ?? request.toolCall.title ?? "";
+  const more = said?.blockedProperties?.filter((one) => !why.includes(one)) ?? [];
+  const about = said?.toolName ?? said?.hookName;
+  return choiceCard(request, [why, ...more].join("\n"), about) ?? { unasked: HIDDEN_QUESTION };
 }
 
 interface Run {
@@ -174,30 +197,33 @@ const kiroCards =
     const { request, told } = around;
     const { _meta: meta } = request;
     const kiro = Option.getOrUndefined(readMeta(meta))?.kiro;
+    if (kiro === undefined && meta?.["kiro"] !== undefined) return UNREAD;
     const title = call.title ?? "";
     if (kiro?.type === "turn_approval") return reviewCard(kiro.files, title, around);
-    // What asks by no tool is a question of a hook or of Kiro itself.
-    if (kiro?.toolId === undefined && kiro?.consent === undefined)
-      return choiceCard(request, questionOf(told)) ?? { ask: toolAsk(title, told.rawInput) };
+    // What asks by no tool is a command of a hook, or a question of a hook or of Kiro itself.
+    if (kiro?.hookName !== undefined && kiro.command !== undefined)
+      return { ask: { kind: "command", command: kiro.command, access: [] } };
+    if (kiro?.toolId === undefined && kiro?.consent === undefined) return questionCard(around);
     const { toolId, command, consent } = kiro;
     const input = told.rawInput;
     if (consent?.capability === "mcp") return serverCard(consent.resource, input, ours);
     // The run's folder is the one Kiro works in. Its `~` leads to a place nobody here knows.
     if (consent?.capability === "fs_write")
       return fileCard(toolId, input, { cwd, home: "" }) ?? HIDDEN;
-    const known = commandCard(input, command, cwd);
+    // A tool with neither can get a `command` that is none.
+    const isCommand = command !== undefined || consent !== undefined;
+    const known = isCommand ? commandCard(input, command, cwd) : undefined;
     if (known !== undefined) return known;
     const site =
       consent?.capability === "web_fetch" ? Option.getOrUndefined(readFetch(input)) : undefined;
     if (site !== undefined) return { ask: { kind: "command", site: site.url, access: [] } };
-    const named = command === undefined ? {} : { command };
-    const gets = typeof input === "object" && input !== null ? { ...input, ...named } : undefined;
-    return {
-      ask: toolAsk(
-        toolId ?? title,
-        gets ?? (consent && { [consent.capability]: consent.resource }),
-      ),
-    };
+    const isSaid = typeof input === "object" && input !== null;
+    const said = isSaid ? input : consent && { [consent.capability]: consent.resource };
+    const ask = toolAsk(toolId ?? title, {
+      ...said,
+      ...(command === undefined ? {} : { command }),
+    });
+    return { ask: isSaid ? ask : { ...ask, note: "inputUnsaid" } };
   };
 
 /** Answers what Kiro asks in one turn. It reads the words of a no beside the answer. */
