@@ -12,6 +12,7 @@ import { linkTo, readJobLink } from "../../shared/job-link.ts";
 import { MESSAGE_MAX } from "../../shared/job.ts";
 import { sentJob } from "../../shared/sent-job.ts";
 import { startMainI18n } from "../main-i18n.ts";
+import { NotPrivate } from "../private-folder.ts";
 import { peekSettings } from "../settings-store.ts";
 import { listEntries, showEntry, VERSION } from "./entries.ts";
 import { TAKEN_MS } from "./handover.ts";
@@ -27,7 +28,7 @@ import {
 } from "./lines.ts";
 import { asJson, inLine } from "./plain.ts";
 import { POLL_MS, type Seen, seen } from "./quiet.ts";
-import { reserveWait } from "./run-wait.ts";
+import { reserveWait, UnsafeWaitPath } from "./run-wait.ts";
 import { isEnd, type Stage, startedFrom } from "./stage.ts";
 import { type Command, type Handover, readMessage, readWords, type WrongText } from "./words.ts";
 
@@ -251,6 +252,8 @@ async function carriedOut(run: Run, command: Command): Promise<number> {
 function whyNot({ t, language }: Speech, error: unknown): readonly string[] {
   const product = t("product");
   if (error instanceof NotDone) return [error.message];
+  if (error instanceof UnsafeWaitPath || error instanceof NotPrivate)
+    return [t("commandLine.waitFolder")];
   if (error instanceof ApplicationNotFound)
     return [t("commandLine.noApplication", { number: error.id })];
   if (error instanceof WorkspaceUnread) {
