@@ -23,7 +23,7 @@ import { fitCard, importCvs } from "./fit-steps.ts";
 import { JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { personOn } from "./phone-person.ts";
-import { HERE, pairOne, phoneRow } from "./phone-steps.ts";
+import { accessChoice, HERE, pairOne, phoneRow } from "./phone-steps.ts";
 import { registers, startServer } from "./server-steps.ts";
 import { until } from "./until.ts";
 
@@ -87,6 +87,9 @@ void test(
       await openSettings(page, "phones");
       await shown(row.getByText(say("settings.phones.noticesFailing")));
       assert.equal(server.notices.length, 2);
+      await accessChoice(page, say, "off").click();
+      await shown(row.getByText(say("settings.phones.noticesOff")));
+      assert.equal(await row.getByText(say("settings.phones.noticesFailing")).count(), 0);
       assert.deepEqual(
         [...server.versions].toSorted((one, other) => one.localeCompare(other)),
         ["0.0.1"],

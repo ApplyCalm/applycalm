@@ -1161,16 +1161,18 @@
   },
   "notices": {
     "title": "Notify me while the app is closed",
-    "help": "Your computer tells this phone when an application needs you. Company and job names pass through ApplyCalm’s server and Apple, and ApplyCalm’s server doesn’t keep them. Anyone near your phone can read a notification.",
+    "help": "While your computer is awake and ApplyCalm runs on it, it tells this phone when an application needs you. Company and job names pass through ApplyCalm’s server and Apple, and ApplyCalm’s server doesn’t keep them. Anyone near your phone can read a notification.",
     "working": "Turning on notifications…",
     "leaving": "Notifications are off. ApplyCalm’s server still has this phone’s ID and deletes it once this app reaches the server.",
+    "deleting": "Deleting this phone’s ID…",
     "refused": "This phone doesn’t let ApplyCalm show notifications. Allow them in the phone’s settings.",
     "serverAway": "This phone couldn’t reach ApplyCalm’s server. Check its internet connection, then try again.",
     "computerAway": "Notifications turn on once this phone is connected to your computer.",
-    "unreached": "Your computer couldn’t send this phone a notification. Check its internet connection, then try again.",
+    "unreached": "Your computer couldn’t send this phone a notification. Check the computer’s internet connection, then try again.",
     "updateComputer": "Update ApplyCalm on your computer to get notifications here.",
     "updatePhone": "Update this app to get notifications.",
     "failed": "That didn’t work. Unlock the phone and try again.",
-    "keeps": "While notifications are on, ApplyCalm’s server keeps an ID for this phone and the address Apple gave it. It doesn’t keep names or what a notification says."
+    "keeps": "While notifications are on, ApplyCalm’s server keeps an ID for this phone and the address Apple uses to reach it. It deletes both once you turn notifications off or forget the computer. It never keeps names or what a notification says.",
+    "forget": "Notifications to this phone stop, and ApplyCalm’s server deletes this phone’s ID."
   }
 }

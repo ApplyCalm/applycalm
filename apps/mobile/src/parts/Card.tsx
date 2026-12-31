@@ -11,13 +11,15 @@ interface CardProps {
   readonly title?: string;
   /** Quiet words under it, which say more of the whole card. */
   readonly note?: string;
+  /** How what it chooses stands, before those words. */
+  readonly stands?: ReactNode;
   /** Where the lines between its rows start. */
   readonly inset?: number;
   readonly children: ReactNode;
 }
 
 /** A group of rows on a raised ground with a hairline between them, under its own heading. */
-export function Card({ title, note, inset = SPACE.l, children }: CardProps) {
+export function Card({ title, note, stands, inset = SPACE.l, children }: CardProps) {
   const colours = useColours();
   return (
     <View style={{ gap: SPACE.s }}>
@@ -31,6 +33,7 @@ export function Card({ title, note, inset = SPACE.l, children }: CardProps) {
       >
         <Rows inset={inset}>{children}</Rows>
       </View>
+      {stands}
       {note === undefined ? null : (
         <Outside>
           <Words size="meta" tone="inkMuted">

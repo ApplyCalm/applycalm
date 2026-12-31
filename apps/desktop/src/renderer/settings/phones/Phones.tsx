@@ -135,7 +135,39 @@ function AwayRow({ tailscale }: Pick<PhonesView, "tailscale">) {
   );
 }
 
-function PhoneRow({ phone, onRemove }: { readonly phone: Phone; readonly onRemove: () => void }) {
+/** Whether notifications go to a phone whose app is closed, and what keeps them from it. */
+function PhoneNotices({ notices, off }: Pick<Phone, "notices"> & { readonly off: boolean }) {
+  const { t } = useTranslation();
+  if (notices === null) return null;
+  const wrong = {
+    on: null,
+    failing: t("settings.phones.noticesFailing"),
+    outdated: t("settings.phones.noticesOutdated"),
+  }[notices];
+  return (
+    <>
+      <p className="text-small text-ink-muted">
+        {off ? t("settings.phones.noticesOff") : t("settings.phones.noticesOn")}
+      </p>
+      {off || wrong === null ? null : (
+        <p role="alert" className="text-small text-danger">
+          {wrong}
+        </p>
+      )}
+    </>
+  );
+}
+
+function PhoneRow({
+  phone,
+  off,
+  onRemove,
+}: {
+  readonly phone: Phone;
+  /** Phone access is off, so nothing goes to it. */
+  readonly off: boolean;
+  readonly onRemove: () => void;
+}) {
   const { t } = useTranslation();
   const locale = useLocale();
   const when = dayAndClock(new Date(phone.lastSeenAt), locale);
@@ -162,14 +194,7 @@ function PhoneRow({ phone, onRemove }: { readonly phone: Phone; readonly onRemov
         </Button>
       }
     >
-      {phone.notices === null ? null : (
-        <p className="text-small text-ink-muted">{t("settings.phones.noticesOn")}</p>
-      )}
-      {phone.notices === "failing" ? (
-        <p role="alert" className="text-small text-danger">
-          {t("settings.phones.noticesFailing")}
-        </p>
-      ) : null}
+      <PhoneNotices notices={phone.notices} off={off} />
     </SettingsRow>
   );
 }
@@ -183,16 +208,17 @@ const Trouble = ({ children }: { readonly children: string }) => (
 
 /** The phones the person allowed, each with its Remove, which asks first. */
 function YourPhones({
-  phones,
+  view: { access, phones },
   stays,
   onRemove,
 }: {
-  readonly phones: readonly Phone[];
+  readonly view: PhonesView;
   /** The name of a phone that could not be removed. */
   readonly stays: string | undefined;
   readonly onRemove: (phone: Phone) => void;
 }) {
   const { t } = useTranslation();
+  const off = access.state === "off" || access.state === "offNotSaved";
   const list = useRef<HTMLDivElement>(null);
   const confirmed = useRef(false);
   const [asked, setAsked] = useState<Phone | undefined>(undefined);
@@ -218,7 +244,7 @@ function YourPhones({
           <p className="px-4 py-3 text-body text-ink-muted">{t("settings.phones.none")}</p>
         ) : (
           phones.map((phone) => (
-            <PhoneRow key={phone.id} phone={phone} onRemove={() => ask(phone)} />
+            <PhoneRow key={phone.id} phone={phone} off={off} onRemove={() => ask(phone)} />
           ))
         )}
       </SettingsSection>
@@ -285,7 +311,7 @@ export function Phones({ view, codeEnded, actions }: PhonesProps) {
       </SettingsSection>
       {access.state === "off" && phones.length === 0 ? null : (
         <YourPhones
-          phones={phones}
+          view={view}
           stays={typeof failed === "object" ? failed.stays : undefined}
           onRemove={({ id, name }) => run(actions.removePhone(id), { stays: name })}
         />

@@ -27,7 +27,7 @@ import { useLink, useSettings } from "../use.ts";
 import { ComputerRow } from "./settings/ComputerRow.tsx";
 import { Forget } from "./settings/Forget.tsx";
 import { LockScreenCard } from "./settings/LockScreenCard.tsx";
-import { NoticesCard } from "./settings/NoticesCard.tsx";
+import { NoticesCard, NoticesLeft } from "./settings/NoticesCard.tsx";
 import { PhoneNameRow } from "./settings/PhoneNameRow.tsx";
 
 const looks = (t: TFunction) =>
@@ -111,11 +111,13 @@ export function Settings({ large }: { readonly large?: string }) {
       {lockScreen === undefined ? null : (
         <LockScreenCard of={lockScreen} on={choices.lockScreen ?? true} />
       )}
-      {notices === undefined || view.state !== "paired" ? null : (
+      {notices === undefined ? null : view.state === "paired" ? (
         <NoticesCard of={notices} on={choices.notices ?? false} />
+      ) : (
+        <NoticesLeft of={notices} />
       )}
       <ThisApp phone={view.state === "paired" ? view.phone : undefined} />
-      {view.state === "paired" ? <Forget /> : null}
+      {view.state === "paired" ? <Forget notified={choices.notices ?? false} /> : null}
     </Page>
   );
 }

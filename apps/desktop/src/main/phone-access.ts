@@ -6,7 +6,7 @@ import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
 import type { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
 import { listPhones, renamePhone, stillPaired } from "@applycalm/core/paired-devices";
-import type { PairingShown, PhonesView } from "../shared/phones.ts";
+import type { PairingShown, PhoneNoticesGo, PhonesView } from "../shared/phones.ts";
 import type { Settings } from "../shared/settings.ts";
 import { type Asker, checkStill, Refused } from "./asker.ts";
 import { computerName } from "./computer-name.ts";
@@ -37,7 +37,7 @@ export interface PhoneAccessOptions extends Pick<
   /** The calls this computer carries out for a phone (phone-calls.ts). */
   readonly calls: readonly string[];
   /** How notifications reach each phone whose app is closed, by its id (phone-notices.ts). */
-  readonly notices: () => Promise<ReadonlyMap<number, "on" | "failing">>;
+  readonly notices: () => Promise<ReadonlyMap<number, PhoneNoticesGo>>;
   readonly changed: () => void;
   readonly failed: (error: unknown) => void;
 }
@@ -236,6 +236,7 @@ export class PhoneAccess {
   async #begin(): Promise<void> {
     this.#looking = setInterval(() => {
       this.#guests.sayAgain();
+      this.#listener.asksPhones();
       void this.#turns.inTurn(() => this.#look()).catch(this.#options.failed);
     }, LOOK_MS);
     await this.#look();

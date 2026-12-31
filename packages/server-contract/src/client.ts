@@ -10,9 +10,14 @@ import { AppVersion, ByKey, type DeviceKey, VERSION_HEADER } from "./caller.ts";
 const ANSWER = "15 seconds";
 
 // Names go over this line, so it is encrypted wherever it leaves the person's own network.
-const OWN = /^(?:localhost|127(?:\.\d+){3}|10(?:\.\d+){3}|192\.168(?:\.\d+){2}|\[::1\])$/u;
+const OWN = [
+  /^(?:localhost|\[::1\]|(?:127|10)(?:\.\d+){3}|192\.168(?:\.\d+){2})$/u,
+  /^172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2}$/u,
+  // Tailscale's, 100.64.0.0/10.
+  /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d+){2}$/u,
+];
 const safe = ({ protocol, hostname }: URL) =>
-  protocol === "https:" || (protocol === "http:" && OWN.test(hostname));
+  protocol === "https:" || (protocol === "http:" && OWN.some((own) => own.test(hostname)));
 
 /** Where a server is. A build names it, and never a person or a phone. */
 const Address = Schema.URLFromString.check(

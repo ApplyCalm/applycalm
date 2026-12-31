@@ -144,6 +144,25 @@ void test("a computer that cannot reach the server is said to, and tries again",
   }),
 );
 
+void test("a computer too old for the server asks for its update", LIMIT, () =>
+  noticesHere(async ({ notices, says }, guest) => {
+    notices.wanted(true);
+    await answers(guest, ["setNotices", 1], { reached: false, outdated: true });
+    await says("updateComputer");
+  }),
+);
+
+void test("a phone whose computer never reached it does not say on as it starts", LIMIT, () =>
+  noticesHere(async (now, guest) => {
+    now.notices.wanted(true);
+    await takes(guest, false);
+    await now.says("unreached");
+    guest.end.end();
+    await now.restarts(true);
+    await now.says("computerAway");
+  }),
+);
+
 void test(
   "the app that starts again goes on with the same way, also without its computer",
   LIMIT,
@@ -185,6 +204,9 @@ void test(
       await answers(guest, ["setNotices", 2]);
       await says("leaving");
       equal(server.phones.size, 1);
+      notices.again();
+      equal(notices.shown(), "deleting");
+      await says("leaving");
       server.down = false;
       notices.front();
       await says("off");
@@ -207,6 +229,24 @@ void test("turned off without the computer, that hears it on the next connection
   }),
 );
 
+void test("a computer that may have the way hears that it is over", LIMIT, () =>
+  noticesHere(async (now, guest) => {
+    const { notices, server, box } = now;
+    notices.wanted(true);
+    await until(() => callsOf(guest, "setNotices").length === 1);
+    // It kept the way, and its answer never came.
+    guest.end.end();
+    await connection(now.at.link, "calling");
+    notices.wanted(false);
+    await notices.settled();
+    equal(notices.shown(), "off");
+    equal(server.phones.size, 0);
+    equal(await answers(await returns(now), ["setNotices", 1]), null);
+    await notices.settled();
+    equal(box.text, null);
+  }),
+);
+
 void test("turned off while it is turned on, it ends off with nothing left", LIMIT, () =>
   noticesHere(async (now) => {
     const { notices, server, box } = now;
@@ -222,19 +262,61 @@ void test("turned off while it is turned on, it ends off with nothing left", LIM
   }),
 );
 
-void test("another computer gets another way, and the first one's is over", LIMIT, () =>
+void test(
+  "a yes is for one computer, and another gets another way once it has its own",
+  LIMIT,
+  () =>
+    turnedOn(async (now, guest) => {
+      const { at, notices, server, says } = now;
+      const first = now.phone().key;
+      const before = wayIn(callsOf(guest, "setNotices")[0]?.input);
+      const { promise, resolve } = Promise.withResolvers<void>();
+      now.slow = promise;
+      await at.link.forget();
+      await state(at.link, "alone");
+      // The next computer comes while the phone still ends the first one's.
+      const next = await pairs(at);
+      resolve();
+      await until(() => server.phones.size === 0);
+      await notices.settled();
+      equal(notices.shown(), "off");
+      equal(now.takenBack, 1);
+      deepEqual(callsOf(next, "setNotices"), []);
+      notices.wanted(true);
+      const way = wayIn(await takes(next));
+      await says("on");
+      notEqual(way.phone, before.phone);
+      notEqual(Redacted.value(way.key), Redacted.value(before.key));
+      notEqual(now.phone().key, first);
+    }),
+);
+
+void test("a yes that settings could not take back holds for no computer that comes", LIMIT, () =>
+  turnedOn(async (now) => {
+    now.settingsFault = new Error("The safe is locked.");
+    await now.at.link.forget();
+    await now.says("failed");
+    // The app starts anew with the choice as it was, and no computer.
+    now.settingsFault = undefined;
+    await now.restarts(true);
+    await now.says("off");
+    equal(now.takenBack, 2);
+    equal(now.server.phones.size, 0);
+  }),
+);
+
+void test("a phone the server lost while the app is open registers again", LIMIT, () =>
   turnedOn(async (now, guest) => {
-    const { at, server, says } = now;
-    const first = now.phone().key;
-    const before = wayIn(callsOf(guest, "setNotices")[0]?.input);
-    await at.link.forget();
-    await state(at.link, "alone");
-    await until(() => server.phones.size === 0);
-    const way = wayIn(await takes(await pairs(at)));
+    const { notices, server, says } = now;
+    server.phones.clear();
+    // The computer heard so with its next notification, and deleted the way.
+    notices.front();
+    await takes(guest, false, 2);
+    await says("unreached");
+    notices.again();
+    const way = wayIn(await takes(guest, true, 3));
     await says("on");
-    notEqual(way.phone, before.phone);
-    notEqual(Redacted.value(way.key), Redacted.value(before.key));
-    notEqual(now.phone().key, first);
+    equal(way.phone, now.phone().id);
   }),
 );
 

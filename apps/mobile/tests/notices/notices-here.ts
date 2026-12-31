@@ -45,6 +45,9 @@ export class NoticesHere {
   /** What each call to the server waits for, and how many there were. */
   slow: Promise<void> = Promise.resolve();
   calls = 0;
+  /** How many times the phone took back the person's yes, and what its settings say to that. */
+  takenBack = 0;
+  settingsFault: Error | undefined;
   link: PhoneLink;
   notices: Notices;
 
@@ -75,6 +78,10 @@ export class NoticesHere {
       newKey: () => Redacted.make(randomBytes(32).toString("base64url")),
       now: Date.now,
       sandbox: true,
+      takesBack: async () => {
+        this.takenBack += 1;
+        if (this.settingsFault !== undefined) throw this.settingsFault;
+      },
     });
     notices.speaks("ar");
     return notices;

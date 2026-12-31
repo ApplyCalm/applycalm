@@ -7,6 +7,8 @@ import type { System } from "../notices/notices.ts";
 import { tapOn } from "../notices/tap.ts";
 
 const loaded = () => import("expo-notifications");
+/** The last one that asked to hear the taps, as the one before it can end only after it began. */
+let following: Follows | undefined;
 
 export interface Follows {
   readonly opens: (tap: Tap) => void;
@@ -32,7 +34,9 @@ const notifications: Notifications = {
     return String(data);
   },
   clears: async () => (await loaded()).dismissAllNotificationsAsync(),
-  follows: async ({ opens, shows }) => {
+  follows: async (says) => {
+    const { opens, shows } = says;
+    following = says;
     const ours = await loaded();
     ours.setNotificationHandler({
       handleNotification: async ({ request }) => {
@@ -54,7 +58,7 @@ const notifications: Notifications = {
     const watching = ours.addNotificationResponseReceivedListener(tapped);
     return () => {
       watching.remove();
-      ours.setNotificationHandler(null);
+      if (following === says) ours.setNotificationHandler(null);
     };
   },
 };

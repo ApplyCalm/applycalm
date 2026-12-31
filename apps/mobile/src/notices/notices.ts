@@ -27,6 +27,8 @@ export type NoticesShown =
   | "off"
   /** Off, and the server still has to delete the phone. */
   | "leaving"
+  /** The person asked to try that again. */
+  | "deleting"
   | "working"
   | "on"
   /** The phone's own settings keep the app from showing any. */
@@ -49,6 +51,8 @@ interface Parts extends PlaceParts {
   readonly link: Link;
   readonly clock: Clock;
   readonly system: System;
+  /** Keeps in the settings that the person wants none any more. */
+  readonly takesBack: () => Promise<void>;
 }
 
 const encodeWay = Schema.encodeSync(NoticesWay);
@@ -61,6 +65,8 @@ export class Notices {
   #shown: NoticesShown = "starting";
   /** Whether the person wants them, once the app read their choices. */
   #wanted: boolean | undefined;
+  /** Whether the settings still say yes, though the computer that yes was for is forgotten. */
+  #oldYes = false;
   #language: Language | undefined;
   /** Whether the computer was connected when the link said something last, and which it was. */
   #linked: { readonly open: boolean; readonly state: string } = { open: false, state: "" };
@@ -95,12 +101,13 @@ export class Notices {
     // The first one is what the person chose before the app started.
     if (this.#wanted !== undefined) this.#shows(wanted ? "working" : "off");
     this.#wanted = wanted;
+    this.#endsYes();
     this.#changed();
   };
 
   /** The person asks to try again. */
   readonly again = (): void => {
-    this.#shows("working");
+    this.#shows(this.#wanted === true ? "working" : "deleting");
     this.#changed();
   };
 
@@ -113,7 +120,15 @@ export class Notices {
     const before = this.#linked;
     if (now.open === before.open && now.state === before.state) return;
     this.#linked = now;
+    this.#endsYes();
     this.#changed();
+  }
+
+  /** The names of another computer's applications need a yes of their own. */
+  #endsYes(): void {
+    if (this.#wanted !== true || this.#linked.state !== "alone") return;
+    this.#wanted = false;
+    this.#oldYes = true;
   }
 
   #shows(shown: NoticesShown): void {
@@ -139,10 +154,14 @@ export class Notices {
 
   /** Brings the server and the computer to what holds now, and says how far that got. */
   async #next(): Promise<NoticesShown | undefined> {
-    const { link, system } = this.#parts;
+    const { link, system, takesBack } = this.#parts;
     const { state } = link.view();
     if (this.#wanted === undefined || state === "starting" || state === "unreadable")
       return undefined;
+    if (this.#oldYes) {
+      await takesBack();
+      this.#oldYes = false;
+    }
     await this.#place.read();
     const computer = link.computer();
     const on = this.#wanted && computer !== undefined;
@@ -170,9 +189,8 @@ export class Notices {
 
   async #turnsOn(computer: string): Promise<NoticesShown | undefined> {
     const { link, system } = this.#parts;
-    const handed = this.#place.handed === computer;
     // They worked before the app started, and most likely go on.
-    if (handed && this.#shown === "starting") this.#shows("on");
+    if (this.#works(computer) && this.#shown === "starting") this.#shows("on");
     if (!link.isOpen()) {
       if (this.#place.computer === undefined) return "computerAway";
     } else {
@@ -196,9 +214,16 @@ export class Notices {
     });
   }
 
+  /** Whether `computer` reached the phone the last time. */
+  #works(computer: string): boolean {
+    return this.#place.handed === computer && this.#place.reached;
+  }
+
   async #handsOver({ id, computer, computerKey }: Registration): Promise<NoticesShown> {
     const { link } = this.#parts;
-    if (!link.isOpen()) return this.#place.handed === computer ? "on" : "computerAway";
+    if (!link.isOpen()) return this.#works(computer) ? "on" : "computerAway";
+    // Kept first, as the answer can be lost, and the computer has to hear once it is over.
+    await this.#place.hands(computer);
     const language = this.#language ?? "en";
     const end = await link.ask("setNotices", encodeWay({ phone: id, key: computerKey, language }));
     if (end.state === "updateComputer") return "updateComputer";
@@ -208,7 +233,9 @@ export class Notices {
       link.outdated();
       return "updatePhone";
     }
-    await this.#place.hands(computer);
-    return set.value.reached ? "on" : "unreached";
+    const { reached, outdated } = set.value;
+    await this.#place.went(reached);
+    if (outdated) return "updateComputer";
+    return reached ? "on" : "unreached";
   }
 }

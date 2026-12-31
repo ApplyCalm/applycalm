@@ -6,10 +6,10 @@ import type { Notice } from "@applycalm/server-contract/sent";
 import { Effect } from "effect";
 
 /**
- * How it went: passed on, or refused as the phone cannot be reached this way any more, or not
- * passed on now, with the milliseconds the server asks to wait.
+ * How it went: passed on, or refused as the phone cannot be reached this way any more or as this app
+ * is too old for the server, or not passed on now, with the milliseconds the server asks to wait.
  */
-export type Passed = "passed" | "gone" | { readonly wait: number };
+export type Passed = "passed" | "gone" | "outdated" | { readonly wait: number };
 
 export type PassOn = (to: NoticesWay, notice: typeof Notice.Type) => Promise<Passed>;
 
@@ -26,6 +26,7 @@ export const passerOn =
         KeyRefused: gone,
         NoSuchPhone: gone,
         TokenGone: gone,
+        AppTooOld: () => Effect.succeed<Passed>("outdated"),
         TooMany: ({ seconds }) => Effect.succeed<Passed>({ wait: seconds * 1000 }),
       }),
       // No network, no answer in time, or a refusal of this moment. Settings shows that it failed.

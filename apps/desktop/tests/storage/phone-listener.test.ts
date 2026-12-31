@@ -10,11 +10,12 @@ import { WebSocket } from "@effect/platform-node/NodeWS";
 import {
   type Caller,
   MOST_STRANGERS,
+  MOST_SILENT,
   PhoneListener,
   STRANGER_MS,
   type Visit,
 } from "../../src/main/phone-listener.ts";
-import { inOrder } from "../scripted-phone.ts";
+import { inOrder, inTime } from "../scripted-phone.ts";
 
 const HERE = "127.0.0.1";
 type Event = "met" | "late" | "gone" | Uint8Array;
@@ -53,8 +54,9 @@ function noted() {
   return { meet, next: events.next, caller: callers.next };
 }
 
-const phoneAt = (port: number, origin?: string) =>
-  new WebSocket(`ws://${HERE}:${port}`, origin === undefined ? {} : { origin });
+/** A phone's WebSocket answers by itself when it is asked for a sign of life. */
+const phoneAt = (port: number, origin?: string, autoPong = true) =>
+  new WebSocket(`ws://${HERE}:${port}`, { autoPong, ...(origin === undefined ? {} : { origin }) });
 
 /** Ends as the socket closes, also after an error, which `once` would throw. */
 function closing(socket: WebSocket | Socket): Promise<void> {
@@ -111,6 +113,41 @@ void test("the addresses are given in the order asked for, also one that came la
     assert.deepEqual(listener.place.hosts, []);
   };
   return listening(later, noted().meet, undefined, "::1");
+});
+
+void test("a phone that lost its network is cut off, as its socket alone would end much later", () => {
+  const { promise: held, resolve } = Promise.withResolvers<void>();
+  const heard = inOrder<number | "gone">();
+  // One byte says what the phone is: 0 for the one whose message is still dealt with.
+  const meet = ({ known }: Caller): Visit => {
+    known();
+    return {
+      receive: async ([first = 0]) => {
+        heard.put(first);
+        if (first === 0) await held;
+      },
+      late: () => undefined,
+      gone: () => heard.put("gone"),
+    };
+  };
+  return listening(async ({ port, listener }) => {
+    const [lost, busy, here] = [phoneAt(port, undefined, false), phoneAt(port), phoneAt(port)];
+    await Promise.all([lost, busy, here].map((phone) => once(phone, "open")));
+    busy.send(new Uint8Array([0]));
+    assert.equal(await heard.next(), 0);
+    for (let asked = 1; asked <= MOST_SILENT; asked += 1) {
+      const asks = [lost, here].map((phone) => once(phone, "ping"));
+      listener.asksPhones();
+      await inTime(Promise.all(asks));
+      // This comes after its answer, so the listener has both by then.
+      here.send(new Uint8Array([asked]));
+      assert.equal(await heard.next(), asked);
+    }
+    listener.asksPhones();
+    assert.equal(await heard.next(), "gone");
+    assert.deepEqual([busy.readyState, here.readyState], [WebSocket.OPEN, WebSocket.OPEN]);
+    resolve();
+  }, meet);
 });
 
 void test("a caller has five seconds, unless it is known by then", async () => {

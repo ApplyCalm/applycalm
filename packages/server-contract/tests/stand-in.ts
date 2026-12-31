@@ -108,16 +108,20 @@ export class StandInServer {
 
   #phone() {
     const { phones } = this;
+    /** The phone whose own key this is. */
+    const own = Effect.gen(function* () {
+      const { device, kind } = yield* Caller;
+      return kind === "phone" ? device : yield* new KeyRefused();
+    });
     return HttpApiBuilder.group(Api, "phone", (handlers) =>
       handlers.handleAll({
         setPhone: Effect.fn(function* ({ payload }) {
-          const { device } = yield* Caller;
-          const kept = phones.get(device) ?? (yield* Effect.die("Its key is known"));
+          const kept = phones.get(yield* own) ?? (yield* Effect.die("Its key is known"));
           if (kept.state !== undefined && payload.change <= kept.state.change)
             yield* new Outdated({ latest: kept.state.change });
           kept.state = payload;
         }),
-        forget: () => Effect.map(Caller, ({ device }) => void phones.delete(device)),
+        forget: () => Effect.map(own, (device) => void phones.delete(device)),
       }),
     );
   }
