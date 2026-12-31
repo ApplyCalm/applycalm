@@ -14,7 +14,14 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { checkCores } from "../lib.ts";
-import { planOf, runAll, runInOwnTemp, type Task, type TaskResult } from "../run-parallel.ts";
+import {
+  ELECTRON_SUITES,
+  planOf,
+  runAll,
+  runInOwnTemp,
+  type Task,
+  type TaskResult,
+} from "../run-parallel.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "fixtures", "echo-exit.ts");
 const LEAVES = resolve(import.meta.dirname, "fixtures", "leave-temp.ts");
@@ -303,4 +310,30 @@ void test("without a set number of cores a group runs as before", () => {
     );
     assert.ok(plan?.tasks.every((task) => task.env?.["GOMAXPROCS"] === undefined));
   }
+});
+
+void test("the parts of a suite share all of its files", () => {
+  const parts = new Map<string, string[]>();
+  for (const { args } of ELECTRON_SUITES) {
+    const [script = "", ...rest] = args;
+    const part = rest.find((arg) => arg.startsWith("--test-shard="))?.split("=")[1] ?? "1/1";
+    parts.set(script, [...(parts.get(script) ?? []), part]);
+  }
+  assert.deepEqual(
+    [...parts.keys()],
+    [
+      "apps/desktop/scripts/unit.ts",
+      "packages/core/scripts/test.ts",
+      "packages/harness-bridge/scripts/test.ts",
+    ],
+  );
+  // Node gives a part each of the files whose turn it is, so one that no process asks for is lost.
+  for (const [script, shares] of parts)
+    assert.deepEqual(
+      shares,
+      shares.map((_, index) => `${index + 1}/${shares.length}`),
+      script,
+    );
+  const run = planOf("test", undefined)?.tasks ?? [];
+  assert.deepEqual(run.slice(1), ELECTRON_SUITES);
 });
