@@ -48,13 +48,19 @@ export async function daysIn(data: string): Promise<KeptDays | undefined> {
   return Option.getOrUndefined(read(text));
 }
 
+const besideIt = (file: string) => `${file}.next`;
+
 export async function keepDays(data: string, kept: KeptDays): Promise<void> {
   const file = join(data, USE_COUNTS_FILE);
   // Written beside its place first, so a crash never leaves half a file there.
-  const next = `${file}.next`;
+  const next = besideIt(file);
   await writePrivateFile(next, `${write(kept)}\n`, { flush: true });
   await rename(next, file);
 }
 
-export const forgetDays = (data: string): Promise<void> =>
-  rm(join(data, USE_COUNTS_FILE), { force: true });
+/** Also of a file that was written and never came to its place. */
+export async function forgetDays(data: string): Promise<void> {
+  const file = join(data, USE_COUNTS_FILE);
+  await rm(file, { force: true });
+  await rm(besideIt(file), { force: true });
+}

@@ -5,8 +5,8 @@ import { Effect } from "effect";
 import { addApplication } from "../src/applications.ts";
 import { useBetween } from "../src/day-of-use.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
-import { declineHelper } from "../src/helper-asks.ts";
-import { endHelperRun, startHelperRun } from "../src/helpers.ts";
+import { agreeTo, declineHelper } from "../src/helper-asks.ts";
+import { endHelperRun, startHelperRun, stopHelperRun } from "../src/helpers.ts";
 import { pairPhone, removePhone } from "../src/paired-devices.ts";
 import { addLook, beginRead } from "../src/job-looks.ts";
 import { beginSearch } from "../src/look-pages.ts";
@@ -85,12 +85,26 @@ void test("each tool that worked counts once, and a helper's turn is part of its
     const helping = startHelperRun(parent, { harness: "claude" });
     const { id: helper } = await atTime(folder, NOW + 5 * MINUTE, helping);
     await atTime(folder, NOW + 6 * MINUTE, endHelperRun(helper, "Read."));
-    const asking = startHelperRun(parent, { harness: "grok", asks: "grok" });
-    const { id: declined } = await atTime(folder, NOW + 5 * MINUTE, asking);
-    await atTime(folder, NOW + 6 * MINUTE, declineHelper(application, declined));
     await atTime(folder, NOW + 7 * MINUTE, endRun(parent, "ended"));
     const { tools, turns } = await at(folder);
     assert.deepEqual([tools.toSorted(), turns.done], [["claude", "codex", "pi"], 3]);
+  }));
+
+void test("a helper's tool counts only where the person let it start", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(KESTREL));
+    const parent = await atTime(folder, NOW, startRun(application, "codex"));
+    const asks = async (harness: string) => {
+      const asking = startHelperRun(parent, { harness, asks: harness });
+      return (await atTime(folder, NOW + MINUTE, asking)).id;
+    };
+    const [yes, no, unanswered] = [await asks("claude"), await asks("grok"), await asks("kiro")];
+    await atTime(folder, NOW + 2 * MINUTE, agreeTo(application, yes));
+    await atTime(folder, NOW + 2 * MINUTE, declineHelper(application, no));
+    await atTime(folder, NOW + 3 * MINUTE, endHelperRun(yes, "Read."));
+    await atTime(folder, NOW + 3 * MINUTE, stopHelperRun(unanswered, "stopped"));
+    await atTime(folder, NOW + 4 * MINUTE, endRun(parent, "ended"));
+    assert.deepEqual((await at(folder)).tools.toSorted(), ["claude", "codex"]);
   }));
 
 void test("a copy of an application starts one, and brings no turn with it", () =>

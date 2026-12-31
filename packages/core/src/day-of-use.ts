@@ -63,7 +63,7 @@ const Ended = Schema.Struct({
 });
 
 /** The turns that ended then. A run that began a copy of an application took no time, as no agent ran
- * it, and none ran a helper the person said no to. */
+ * it, and none ran a helper that asked and got no yes. */
 const turnsEnded = (between: typeof Between.Type) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -77,8 +77,9 @@ const turnsEnded = (between: typeof Between.Type) =>
         ) AS reason
         FROM agent_runs
         WHERE ended_at >= ${from} AND ended_at < ${to} AND ended_at <> started_at
-          AND NOT EXISTS (
-            SELECT 1 FROM json_each(events_json) WHERE value ->> 'kind' = 'helperDeclined'
+          AND (
+            EXISTS (SELECT 1 FROM json_each(events_json) WHERE value ->> 'kind' = 'helperAgreed')
+            OR NOT EXISTS (SELECT 1 FROM json_each(events_json) WHERE value ->> 'kind' = 'helperAsks')
           )
         ORDER BY id
       `,

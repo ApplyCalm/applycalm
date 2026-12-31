@@ -13,6 +13,9 @@ import { senderOfDays } from "../../src/main/server-counts.ts";
 import { USE_COUNTS_FILE, UseCounts } from "../../src/main/use-counts.ts";
 import { tempFolder } from "../temp-folder.ts";
 
+/** Off that waited for the server would wait without end here. */
+const LIMIT = { timeout: 5000 };
+
 type Use = Effect.Success<ReturnType<typeof useBetween>>;
 const USE: Use = {
   applications: { started: 2, sent: 1 },
@@ -22,13 +25,17 @@ const USE: Use = {
   phone: false,
 };
 
+const at = ({ fetch }: StandInServer) =>
+  ({ address: "https://server.example", version: "0.2.0", fetch }) as const;
+
 /** The app on a computer whose clock the test sets, in the computer's own time zone. */
 const computer = () => {
   const data = tempFolder("use-counts");
   const server = new StandInServer();
   const asked: { from: string; to: string }[] = [];
+  const network = { slow: Promise.resolve() };
+  const send = senderOfDays(at(server));
   const clock = { now: new Date(2026, 11, 30, 15, 0), version: "0.2.0" };
-  const at = { address: "https://server.example", version: "0.2.0", fetch: server.fetch };
   const starts = () =>
     new UseCounts({
       data,
@@ -36,7 +43,11 @@ const computer = () => {
         asked.push({ from, to });
         return USE;
       },
-      send: senderOfDays(at),
+      send: async (day) => {
+        const counted = await send(day);
+        await network.slow;
+        return counted;
+      },
       version: clock.version,
       language: () => "ar",
       system: "darwin",
@@ -44,6 +55,7 @@ const computer = () => {
     });
   return {
     server,
+    network,
     asked,
     clock,
     /** The app starts again, with the counts on as the person left them. */
@@ -222,6 +234,60 @@ void test("off and on again while a day is on its way sends none of those that w
   assert.deepEqual(asked.at(-1), { from: iso(2, 9), to: iso(3) });
 });
 
+void test(
+  "off and on again holds at once, also when the app ends before the server answered",
+  LIMIT,
+  async () => {
+    const { asked, counts, goesTo, network, server, startsAgain } = computer();
+    await counts.turned(true);
+    server.down = true;
+    goesTo(1);
+    await counts.look();
+    server.down = false;
+    goesTo(2);
+    const answer = Promise.withResolvers<void>();
+    network.slow = answer.promise;
+    const looking = counts.look();
+    while (server.days.length === 0) await setImmediate();
+    await counts.turned(false);
+    await counts.turned(true);
+    // The app starts again, and the one that ended hears of its call no more.
+    network.slow = Promise.resolve();
+    const later = startsAgain();
+    await later.look();
+    goesTo(3);
+    await later.look();
+    assert.deepEqual(
+      server.days.map(({ day }) => day),
+      ["2026-12-30", "2027-01-01"],
+    );
+    assert.deepEqual(asked.at(-1), { from: iso(2, 9), to: iso(3) });
+    answer.resolve();
+    await looking;
+    await later.look();
+    assert.equal(server.days.length, 2);
+  },
+);
+
+void test("turning it off leaves no days in a file that never came to its place", async () => {
+  const { counts, kept } = computer();
+  await counts.turned(true);
+  writeFileSync(`${kept}.next`, "{}");
+  await counts.turned(false);
+  assert.deepEqual([existsSync(kept), existsSync(`${kept}.next`)], [false, false]);
+});
+
+void test("an On that cannot be written down leaves none of the days before it", async () => {
+  const { counts, kept } = computer();
+  await counts.turned(true);
+  // No file can be written where a folder stands.
+  mkdirSync(`${kept}.next`);
+  const off = counts.turned(false);
+  await assert.rejects(counts.turned(true));
+  await off;
+  assert.equal(existsSync(kept), false);
+});
+
 void test("days that could not be deleted are not sent once it is on again", async () => {
   const { asked, counts, goesTo, kept, server } = computer();
   await counts.turned(true);
@@ -291,15 +357,19 @@ void test("a clock that was months ahead holds up no day once it is right again"
   assert.equal(server.days.at(-1)?.day, "2026-12-31");
 });
 
-void test("a clock that was ahead as it was turned on leaves out no day after that", async () => {
+void test("a clock that goes back never counts what came before the person turned it on", async () => {
   const { asked, counts, goesTo } = computer();
-  goesTo(200);
+  goesTo(8);
   await counts.turned(true);
-  goesTo(1);
-  await counts.look();
-  goesTo(2);
-  await counts.look();
-  assert.deepEqual(asked, [{ from: iso(1, 9), to: iso(2) }]);
+  for (const days of [1, 8, 9]) {
+    goesTo(days);
+    await counts.look();
+  }
+  // The wrong day is one of use with no numbers in it, as it ends before it could begin.
+  assert.deepEqual(asked, [
+    { from: iso(8, 9), to: iso(8, 9) },
+    { from: iso(8, 9), to: iso(9) },
+  ]);
 });
 
 void test("what was done in a short while after midnight counts with the day before", async () => {
