@@ -2,7 +2,8 @@
 // shared background service? Initialize + session/new only. No model call.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { handshake, processListing } from "./commands.ts";
 import { AcpConnection } from "./acp.ts";
 
 const root = join(import.meta.dir, "runs", "handshake");
@@ -56,7 +57,14 @@ const env: Record<string, string> = {
   OPENCODE_DISABLE_AUTOUPDATE: "1",
 };
 
-const ps = () => execSync("pgrep -fl opencode || true").toString().trim();
+function ps() {
+  try {
+    return processListing(spawnSync("pgrep", ["-fl", "opencode"], { encoding: "utf8" }));
+  } catch (error) {
+    process.exitCode = 1;
+    return `unavailable (${String(error)})`;
+  }
+}
 console.log("opencode processes before:\n" + ps());
 
 const conn = new AcpConnection({
@@ -76,18 +84,7 @@ const conn = new AcpConnection({
 });
 
 try {
-  const init = await conn.request("initialize", {
-    protocolVersion: 1,
-    clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-    clientInfo: { name: "applycalm-spike", version: "0.0.0" },
-  });
-  console.log("initialize ->", JSON.stringify(init, null, 2));
-  const session = await conn.request("session/new", { cwd: runDir, mcpServers: [] });
-  console.log("session/new ->", JSON.stringify(session, null, 2).slice(0, 6000));
-  console.log("opencode processes during:\n" + ps());
-} catch (e) {
-  console.error("FAILED:", e);
-  console.error("stderr:", conn.stderr.slice(-3000));
+  if (await handshake(conn, runDir)) console.log("opencode processes during:\n" + ps());
 } finally {
   await conn.close();
   await Bun.sleep(1500);

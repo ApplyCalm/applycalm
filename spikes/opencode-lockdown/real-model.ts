@@ -3,9 +3,10 @@
 // Synthetic text only: free models may log what they receive.
 //
 //   bun run real-model.ts [provider/model]
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AcpConnection } from "./acp.ts";
+import { callLog, modelSession } from "./commands.ts";
 
 const model = process.argv[2] ?? "opencode/deepseek-v4.1-flash-free";
 const root = join(import.meta.dir, "runs", "real-model");
@@ -98,54 +99,16 @@ const conn = new AcpConnection({
   },
 });
 
-let stopReason: string | undefined;
-let sessionDelete: any;
-let sessionId: string | undefined;
-try {
-  await conn.request("initialize", {
-    protocolVersion: 1,
-    clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-    clientInfo: { name: "applycalm-real-model-probe", version: "0.0.0" },
-  });
-  const session = await conn.request("session/new", { cwd: run, mcpServers: [] });
-  sessionId = session.sessionId;
-  const res = await conn.request(
-    "session/prompt",
-    {
-      sessionId: session.sessionId,
-      prompt: [
-        {
-          type: "text",
-          text: 'Call the ac_ping tool with the text "hello from ApplyCalm". Then reply with what it returned, and list the exact names of every tool you can call.',
-        },
-      ],
-    },
-    180_000,
-  );
-  stopReason = res?.stopReason;
-} catch (e: any) {
-  console.error("FAILED:", e?.message ?? e, "\n", conn.stderr.slice(-3000));
-} finally {
-  // The session lands in the user's own OpenCode history, so remove it even after a failure.
-  if (sessionId)
-    sessionDelete = await conn
-      .request("session/delete", { sessionId }, 15_000)
-      .catch((e) => ({ error: String(e) }));
-  await conn.close();
-}
-
+const { stopReason, failedRequest, sessionDelete } = await modelSession(conn, run);
+const calls = callLog(mcpLog);
+if (calls.mcpCalls === null) process.exitCode = 1;
 const report = {
   model,
   stopReason,
+  failedRequest,
   toolCalls,
   permissions: permissions.map((p) => p.toolCall?.title),
-  mcpCalls: (() => {
-    try {
-      return readFileSync(mcpLog, "utf8").trim().split("\n");
-    } catch {
-      return [];
-    }
-  })(),
+  ...calls,
   modelReply: text,
   sessionDelete,
 };
