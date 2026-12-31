@@ -9,21 +9,16 @@ import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { addEntry } from "@applycalm/core/profile";
 import { endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
-import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import { Schema } from "effect";
 import { connect } from "../../src/mcp-client.ts";
 import { emailTurn, packTurn, type ToldAfterSite } from "../../src/tools/job-task.ts";
 import { refusalOf } from "../../src/tools/person-reader.ts";
 import { startEmailTools, startPackTools } from "../../src/tools/server.ts";
-import { slowTest } from "./fill-run.ts";
+import { slowTest, store } from "./fill-run.ts";
 import { statusWithout } from "./mcp.ts";
 import { parted } from "./person-shapes.ts";
 import { testFolder } from "./test-folder.ts";
-
-const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOB = {

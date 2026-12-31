@@ -8,10 +8,8 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry } from "@applycalm/core/profile";
-import { proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Layer, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import { proposeRoute, startRun } from "@applycalm/core/runs";
+import { Layer, Schema } from "effect";
 import { connect } from "../../src/mcp-client.ts";
 import type { HelperRunner } from "../../src/tools/helpers.ts";
 import {
@@ -21,20 +19,11 @@ import {
   type ToolServer,
   workspaceTools,
 } from "../../src/tools/server.ts";
+import { kinds, store, UNREAD } from "./fill-run.ts";
 import { statusWithout } from "./mcp.ts";
 import { testFolder } from "./test-folder.ts";
 
-const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
-
 // Made-up data only (AGENTS.md, rule 8).
-const UNREAD = {
-  company: null,
-  roleTitle: null,
-  location: null,
-  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
-  status: "in_progress" as const,
-};
 const JOB = {
   company: "Kestrel Maps",
   role: "Frontend Engineer, Maps",
@@ -227,9 +216,7 @@ void test("startFitTools rejects browser, job and route calls while answering CV
     assert.equal(reply.error, undefined);
     assert.equal(Schema.decodeUnknownSync(CallResult)(reply.result).isError, false);
     assert.ok(answered.length > before);
-    const events = (await store(folder, runsOf(application))).flatMap((one) =>
-      one.events.map((event) => event.kind),
-    );
+    const events = await kinds(folder, application);
     assert.deepEqual(events, ["agent", "fit"]);
   }));
 

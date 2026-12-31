@@ -24,6 +24,14 @@ export const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClien
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
 
 // Made-up data only (AGENTS.md, rule 8).
+export const UNREAD = {
+  company: null,
+  roleTitle: null,
+  location: null,
+  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
+  status: "in_progress" as const,
+};
+
 const KESTREL = {
   company: "Kestrel Maps",
   roleTitle: "Frontend Engineer, Maps",

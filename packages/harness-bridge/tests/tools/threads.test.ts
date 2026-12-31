@@ -22,7 +22,8 @@ import {
 } from "../../src/tools/server.ts";
 import { MAX_LOOKS_PER_TURN, type Proposal, type ThreadCalls } from "../../src/tools/threads.ts";
 import { slowTest, store, toolNames } from "./fill-run.ts";
-import { Answers, job, lookEvents, other, Rows, runs, scene } from "./thread-scene.ts";
+import { runs } from "./test-folder.ts";
+import { Answers, job, lookEvents, other, Rows, scene } from "./thread-scene.ts";
 
 const THREAD_TOOLS = [
   "ac_thread_copy",

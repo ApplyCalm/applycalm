@@ -3,9 +3,8 @@
 // a new one is seen here first.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { listedPage } from "@applycalm/browser-engine/listed-page";
 import { Schema } from "effect";
 import { connect } from "../../src/mcp-client.ts";
@@ -23,8 +22,8 @@ import {
   startTailorTools,
   type ToolServer,
 } from "../../src/tools/server.ts";
+import { runs } from "./test-folder.ts";
 
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
 
 const unused = () => Promise.reject(new Error("Nothing is called in this test."));
