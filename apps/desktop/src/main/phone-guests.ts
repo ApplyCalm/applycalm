@@ -12,20 +12,17 @@ import type {
 } from "@applycalm/core/phone-link/messages";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { findPhone, pairPhone, removePhone, sawPhone } from "@applycalm/core/paired-devices";
-import { Effect, type Schema } from "effect";
-import { phoneAsker } from "./asker.ts";
+import { Effect } from "effect";
 import { oneAtATime } from "./one-at-a-time.ts";
-import type { Caller, PhoneCall } from "./phone-calls.ts";
+import { Beats } from "./phone-beat.ts";
 import { cut, type Guest, isGone, leavesTab, newGuest, sameKey, tell } from "./phone-guest.ts";
-import type { Caller as Visitor, Visit } from "./phone-listener.ts";
+import { cameLate, GuestCalls, type MakeCall } from "./phone-guest-calls.ts";
 import type { PhoneLive } from "./phone-live.ts";
+import type { PhoneMeeting } from "./phone-meeting.ts";
 import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
-import type { PhoneSeat } from "./phone-seat.ts";
+import type { Caller as Visitor, Visit } from "./phone-socket.ts";
 import { shortened } from "./phone-tab.ts";
 import { welcomeOf } from "./phone-welcome.ts";
-
-/** More calls at once than a person makes. One over it is refused, and none waits in a line. */
-const CALLS_AT_ONCE = 8;
 
 interface Asking {
   readonly state: "asking";
@@ -44,8 +41,9 @@ export type Pairing =
 export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   /** Where a phone finds this computer now, what it is called and what it carries out. */
   readonly place: () => Computer;
-  /** Carries out a call of an allowed phone, or fails (phone-calls.ts). */
-  readonly makeCall: (call: PhoneCall, caller: Caller) => Promise<Schema.Json | undefined>;
+  readonly makeCall: MakeCall;
+  /** Where the phones away from home meet this computer, in a build that knows the server. */
+  readonly meeting: Pick<PhoneMeeting, "keyFor" | "kept"> | undefined;
   readonly live: PhoneLive;
   readonly changed: () => void;
   /** Takes back what a phone the person removed still waits for. */
@@ -53,7 +51,6 @@ export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   readonly failed: (error: unknown) => void;
 }
 
-type Call = Extract<FromPhone, { readonly type: "call" }>;
 /** What a phone says of anything but its own place on the list. */
 type Said = Exclude<FromPhone, { readonly type: "unpair" }>;
 
@@ -77,12 +74,12 @@ export class PhoneGuests {
   readonly #removed = new Set<number>();
   #turnedOff = 0;
   #closed = false;
-  /** How many calls of each phone are being carried out, also those of a connection it lost. */
-  readonly #underWay = new Map<number, number>();
+  readonly #carries: GuestCalls;
 
   constructor(options: GuestsOptions) {
     this.#options = options;
-    const { live } = options;
+    const { live, makeCall } = options;
+    this.#carries = new GuestCalls(makeCall);
     this.#needs = new PhoneNeeds({ ...options, tabLocked: () => live.locked() === "ownSetup" });
   }
 
@@ -110,8 +107,11 @@ export class PhoneGuests {
     return () => this.#turnedOff === turnedOff && !this.#removed.has(phone);
   }
 
-  /** Meets a caller that knows nothing yet but this computer's address. */
-  meet(own: KeyPair, { wire, known }: Visitor): Visit {
+  /**
+   * Meets a caller that knows nothing yet but this computer's address. One that came through
+   * ApplyCalm's own server has to be the phone `must`, by its public key in base64url.
+   */
+  meet(own: KeyPair, { wire, known }: Visitor, must?: string): Visit {
     // What the messages so far still wait for, such as a look in the store.
     let work = Promise.resolve();
     const step = (run: () => Promise<void>) => {
@@ -120,7 +120,11 @@ export class PhoneGuests {
       work = Promise.all([work, done]).then(() => undefined);
     };
     const end: ComputerEnd = new ComputerEnd(nodeCrypto, own, wire, {
-      opened: (theirKey) => step(() => this.#opened(guest, theirKey)),
+      opened: (theirKey) => {
+        if (must === undefined || Buffer.from(theirKey).toString("base64url") === must)
+          step(() => this.#opened(guest, theirKey));
+        else cut(guest);
+      },
       message: (message) => {
         if (message.type === "unpair") this.#unpair(guest);
         else step(() => this.#heard(guest, message));
@@ -128,8 +132,14 @@ export class PhoneGuests {
       ended: () => leavesTab(guest),
     });
     this.#calls += 1;
-    const call = this.#calls;
-    const guest = newGuest({ call, end, known });
+    const beats =
+      must === undefined
+        ? undefined
+        : new Beats({
+            say: (number) => this.#sayTo(guest, { type: "beat", number }),
+            gone: () => cut(guest),
+          });
+    const guest: Guest = newGuest({ call: this.#calls, end, known, beats });
     return {
       receive: async (frame) => {
         await end.receive(frame);
@@ -241,7 +251,7 @@ export class PhoneGuests {
     if (guests.length === 0) return;
     this.tabsChanged();
     const message = { type: "jobChanged", application: String(application) } as const;
-    for (const guest of guests) void tell(guest, message).catch(this.#options.failed);
+    for (const guest of guests) this.#sayTo(guest, message);
     void this.#tellNeeds();
   }
 
@@ -287,7 +297,11 @@ export class PhoneGuests {
     // A phone that heard nothing yet knows of no tab.
     if (text === guest.tabs || (guest.tabs === undefined && tabs.tabs.length === 0)) return;
     guest.tabs = text;
-    void tell(guest, tabs).catch(this.#options.failed);
+    this.#sayTo(guest, tabs);
+  }
+
+  #sayTo(guest: Guest, message: Parameters<typeof tell>[1]): void {
+    void tell(guest, message).catch(this.#options.failed);
   }
 
   #welcomed(): Guest[] {
@@ -337,6 +351,7 @@ export class PhoneGuests {
     this.#here.set(id, guest);
     if (before !== undefined) cut(before);
     await this.#welcome(guest);
+    if (!isGone(guest)) guest.beats?.start();
     this.#needs.forget();
     this.#tabLocked = this.#options.live.locked() === "ownSetup";
     await this.#tellNeeds();
@@ -344,13 +359,13 @@ export class PhoneGuests {
     await this.#options.workspace(sawPhone(id));
   }
 
-  /** Tells an allowed phone where this computer is. Between two networks its connection is over. */
+  /** Tells an allowed phone where this computer is. Between two networks its connection is over,
+   * but for one that came through the server. */
   async #welcome(guest: Guest): Promise<void> {
-    const { place, workspace } = this.#options;
-    const here = place();
+    const here = this.#options.place();
     if (guest.phone === undefined) return;
-    if (here.hosts.length === 0) return cut(guest);
-    const welcome = await welcomeOf(workspace, here, guest.phone);
+    if (here.hosts.length === 0 && guest.beats === undefined) return cut(guest);
+    const welcome = await welcomeOf(this.#options, here, guest.phone);
     if (guest.gone) return;
     await guest.end.allow(welcome);
     guest.welcome = true;
@@ -373,47 +388,34 @@ export class PhoneGuests {
     if (phone === undefined || guest.gone || guest.seat !== undefined) return;
     const allowed = this.still(phone);
     guest.seat = this.#options.live.sit({
-      tell: (message) => void tell(guest, message).catch(this.#options.failed),
+      tell: (message) => this.#sayTo(guest, message),
       still: () => !this.#closed && allowed(),
       failed: this.#options.failed,
     });
   }
 
   async #heard(guest: Guest, message: Said): Promise<void> {
+    if (message.type === "beat") return guest.beats?.heard(message.number);
     if (message.type === "pair") return this.#asked(guest, message);
     const { phone, seat } = guest;
     // No phone the person has yet to allow may ask or do anything.
     if (phone === undefined || seat === undefined) return;
-    if (message.type !== "call") seat.hear(message);
-    // It is not waited for, as Remove and the phone's own Stop must not wait behind it.
-    else void this.#carryOut(guest, { phone, seat }, message).catch(this.#options.failed);
-  }
-
-  /** Carries out a call for as long as the person allows `phone`, also once its network is gone. */
-  async #carryOut(
-    guest: Guest,
-    { phone, seat }: { readonly phone: number; readonly seat: PhoneSeat },
-    { id, ...call }: Call,
-  ): Promise<void> {
-    const still = this.still(phone);
-    const refused = { type: "answer", id, done: false } as const;
-    const underWay = this.#underWay.get(phone) ?? 0;
-    if (this.#closed || underWay >= CALLS_AT_ONCE) return tell(guest, refused);
-    this.#underWay.set(phone, underWay + 1);
-    try {
-      const asker = { ...phoneAsker(still, phone), parts: guest.parts };
-      const value = await this.#options.makeCall(call, { asker, seat });
-      const answer = { type: "answer", id, done: true } as const;
-      await tell(guest, value === undefined ? answer : { ...answer, value });
-    } catch {
-      // The phone shows that it failed, as the app's page does of a call of its own.
-      await tell(guest, refused);
-    } finally {
-      this.#underWay.set(phone, (this.#underWay.get(phone) ?? 1) - 1);
+    if (message.type === "meetKept") {
+      if (await this.#options.meeting?.kept(phone, message.key)) await tell(guest, message);
+      return;
     }
+    const late = cameLate(guest, message);
+    if (late !== undefined) return late;
+    if (message.type !== "call") return seat.hear(message);
+    if (this.#closed) return tell(guest, { type: "answer", id: message.id, done: false });
+    const allowed = { phone, seat, still: this.still(phone) };
+    // It is not waited for, as Remove and the phone's own Stop must not wait behind it.
+    void this.#carries.carryOut(guest, allowed, message).catch(this.#options.failed);
   }
 
   async #asked(guest: Guest, { code, name }: PairAsk): Promise<void> {
+    // No phone is added through the server, and none that came that way is asked about.
+    if (guest.beats !== undefined) return cut(guest);
     const known = guest.phone !== undefined;
     await this.#lookAgain(guest);
     if (guest.gone) return;

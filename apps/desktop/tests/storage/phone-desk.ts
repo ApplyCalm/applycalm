@@ -7,6 +7,7 @@ import { after } from "node:test";
 import type { PagesHand } from "@applycalm/core/attention";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import type { AtServer } from "../../src/main/meeting-line.ts";
 import { waitsNow } from "../../src/main/waits-now.ts";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
 import { callsListed, PhoneCalls } from "../../src/main/phone-calls.ts";
@@ -120,8 +121,26 @@ export interface Desk {
 /** A build that knows no server of ApplyCalm's own (phone-notices-desk.ts has one). */
 const NO_SERVER = { calls: callsListed(false), notices: async () => new Map() };
 
-/** One start of the app on the folder `data`. */
-export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<Desk> {
+/** A store of which a test can hold back every answer. */
+function holdable(workspace: Workspace) {
+  let hold = Promise.withResolvers<void>();
+  hold.resolve();
+  const held: Workspace = async (effect) => {
+    await hold.promise;
+    return workspace(effect);
+  };
+  const holdWorkspace = () => {
+    hold = Promise.withResolvers();
+    return hold.resolve;
+  };
+  return { held, holdWorkspace, letGo: () => hold.resolve() };
+}
+
+/** One start of the app on the folder `data`, in a build that knows `server` where one is given. */
+export async function deskOn(
+  data = mkdtempSync(join(root, "data-")),
+  server?: AtServer,
+): Promise<Desk> {
   const file = join(data, "settings.json");
   const { settings } = await readSettings(file, ["en"]);
   const workspace = openWorkspace(join(data, "workspace"));
@@ -130,12 +149,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
   const live: Tabs = { tabs: [], ownSetup: false };
   let news = Promise.withResolvers<void>();
   let told = 0;
-  let hold = Promise.withResolvers<void>();
-  hold.resolve();
-  const held: Workspace = async (effect) => {
-    await hold.promise;
-    return workspace(effect);
-  };
+  const { held, holdWorkspace, letGo } = holdable(workspace);
   const quiet = quietTurns(held, (application) => access.jobChanged(application));
   const access = new PhoneAccess({
     data,
@@ -146,6 +160,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     makeCall: (call, caller) => calls.make(call, caller, { workspace, waits: quiet.options.waits }),
     live: liveWith(live),
     ...NO_SERVER,
+    server,
     changed: () => {
       told += 1;
       news.resolve();
@@ -162,11 +177,8 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     live,
     turns: quiet.turns,
     moment: quiet.moment,
-    holdWorkspace: () => {
-      hold = Promise.withResolvers();
-      return hold.resolve;
-    },
-    letGo: () => hold.resolve(),
+    holdWorkspace,
+    letGo,
     told: () => told,
     faults,
     addresses: [HERE],
@@ -183,8 +195,11 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
 }
 
 /** Runs `body` with Phone access on, and quits after it. */
-export async function withPhones(body: (desk: Desk) => Promise<void>): Promise<void> {
-  const desk = await deskOn();
+export async function withPhones(
+  body: (desk: Desk) => Promise<void>,
+  server?: AtServer,
+): Promise<void> {
+  const desk = await deskOn(undefined, server);
   try {
     await desk.access.turn(true);
     await body(desk);

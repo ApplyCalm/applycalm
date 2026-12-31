@@ -1,0 +1,190 @@
+// How a phone away from home reaches this computer: both open a socket at ApplyCalm's own server,
+// which joins the two (docs/ARCHITECTURE.md §8). It is off until the person turns it on, and
+// nothing else needs it. The two find each other by a key for each phone, which the phone hears
+// over its encrypted connection. A key lasts a day of use, so a copy of this computer's data from
+// before that opens nothing.
+import { createHash, randomBytes } from "node:crypto";
+import { findPhone, keyOfPhone } from "@applycalm/core/paired-devices";
+import { type MeetKey, phonesKey } from "@applycalm/server-contract/meeting";
+import { Redacted } from "effect";
+import { type AtServer, MeetingLine } from "./meeting-line.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
+import { keepKeys, type Keys, keysIn, type PhoneKeys } from "./phone-meeting-file.ts";
+import type { Caller, Visit } from "./phone-socket.ts";
+import type { Workspace } from "./workspace.ts";
+
+/** How old a key may be as its phone connects. An older one is replaced. */
+export const KEY_LASTS_MS = 24 * 60 * 60_000;
+
+const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest();
+const newKey = (): MeetKey => Redacted.make(randomBytes(32).toString("base64url"));
+const same = (one: MeetKey, other: MeetKey) => Redacted.value(one) === Redacted.value(other);
+/** One from later than now was kept while the clock was wrong, and its age is unknown. */
+const lasts = (at: number, now = Date.now()) => at <= now && now - at < KEY_LASTS_MS;
+/** What the phone gets of `key`. */
+const forPhone = (key: MeetKey) => phonesKey(key, sha256);
+
+export interface MeetingOptions {
+  /** The app's data folder, which holds the keys. */
+  readonly data: string;
+  readonly workspace: Workspace;
+  readonly server: AtServer;
+  /** Meets a phone that came, which has to be the one of this public key. */
+  readonly meet: (caller: Caller, publicKey: string) => Visit;
+  readonly failed: (error: unknown) => void;
+}
+
+export class PhoneMeeting {
+  readonly #options: MeetingOptions;
+  /** Each change of the keys, which ends once the file holds it. */
+  readonly #saves = oneAtATime();
+  readonly #lines = new Map<string, MeetingLine>();
+  /** Nothing until the file is read. */
+  #keys: PhoneKeys | undefined;
+  #on = false;
+  /** Whether the last start failed, which is said once however often it is tried. */
+  #failing = false;
+
+  constructor(options: MeetingOptions) {
+    this.#options = options;
+  }
+
+  /**
+   * Waits at the server from now on, for each phone that keeps a key and is still allowed. Where the
+   * keys cannot be read now it stays off, and the next call of this tries again.
+   */
+  start(): Promise<void> {
+    return this.#saves.inTurn(async () => {
+      if (this.#on) return;
+      try {
+        this.#keys = undefined;
+        const keys = await this.#leaveOut();
+        this.#failing = false;
+        this.#on = true;
+        for (const publicKey of keys.keys()) this.#wait(publicKey);
+      } catch (error) {
+        if (!this.#failing) this.#options.failed(error);
+        this.#failing = true;
+      }
+    });
+  }
+
+  /** Leaves the server. The keys stay for the next start. */
+  stop(): void {
+    this.#on = false;
+    for (const line of this.#lines.values()) line.close();
+    this.#lines.clear();
+  }
+
+  /** Leaves the server, and deletes the keys. Each phone hears of it on its next connection. */
+  forget(): Promise<void> {
+    this.stop();
+    return this.#saves.inTurn(() => this.#keep(new Map()));
+  }
+
+  /** Forgets the phones that the person does not allow any more. */
+  sweep(): Promise<void> {
+    return this.#saves.inTurn(async () => {
+      await this.#leaveOut();
+    });
+  }
+
+  /** Looks whether the server still knows this computer. */
+  look(): void {
+    for (const line of this.#lines.values()) line.look();
+  }
+
+  /** Tries again at once, on another network. */
+  hurry(): void {
+    for (const line of this.#lines.values()) line.hurry();
+  }
+
+  /** The key that `phone` is to keep, or nothing while this is off or can keep none. */
+  keyFor(phone: number): Promise<MeetKey | undefined> {
+    return this.#saves.inTurn(async () => {
+      if (!this.#on) return undefined;
+      const publicKey = await this.#publicKey(phone);
+      const { kept, offered } = this.#keys?.get(publicKey) ?? {};
+      if (offered !== undefined) return forPhone(offered);
+      if (kept !== undefined && lasts(kept.at)) return forPhone(kept.key);
+      const next = newKey();
+      if (await this.#set(publicKey, { ...(kept === undefined ? {} : { kept }), offered: next }))
+        return forPhone(next);
+      return kept === undefined ? undefined : forPhone(kept.key);
+    });
+  }
+
+  /** The phone keeps `key`. This computer waits with its own part from now on, and says so. */
+  kept(phone: number, key: MeetKey): Promise<boolean> {
+    return this.#saves.inTurn(async () => {
+      if (!this.#on) return false;
+      const publicKey = await this.#publicKey(phone);
+      const { kept, offered } = this.#keys?.get(publicKey) ?? {};
+      if (offered === undefined) return kept !== undefined && same(forPhone(kept.key), key);
+      if (!same(forPhone(offered), key)) return false;
+      const saved = await this.#set(publicKey, { kept: { key: offered, at: Date.now() } });
+      // The person can turn this off while the file is written.
+      if (!saved || !this.#on) return false;
+      this.#wait(publicKey);
+      return true;
+    });
+  }
+
+  /** The keys. After a damaged file each phone gets a new one the next time it is near. */
+  async #read(): Promise<PhoneKeys> {
+    const { data, failed } = this.#options;
+    return (this.#keys ??= await keysIn(data, failed));
+  }
+
+  async #publicKey(phone: number): Promise<string> {
+    const key = await this.#options.workspace(keyOfPhone(phone));
+    return Buffer.from(key).toString("base64url");
+  }
+
+  /** Waits for a phone with the key it keeps. One that was offered a key and said nothing of it can
+   * be an older app, which knows of no server. */
+  #wait(publicKey: string): void {
+    const key = this.#keys?.get(publicKey)?.kept?.key;
+    if (key === undefined) return;
+    const line = this.#lines.get(publicKey);
+    if (line !== undefined) return line.use(key);
+    const { server, failed, meet } = this.#options;
+    this.#lines.set(
+      publicKey,
+      new MeetingLine({ server, failed, key, meet: (caller) => meet(caller, publicKey) }),
+    );
+  }
+
+  /** Keeps what `publicKey` has now, and answers whether the file holds it. A phone at home needs
+   * none of this, so its connection goes on without. */
+  async #set(publicKey: string, keys: Keys): Promise<boolean> {
+    try {
+      await this.#keep(new Map([...(await this.#read()), [publicKey, keys]]));
+      return true;
+    } catch (error) {
+      this.#options.failed(error);
+      return false;
+    }
+  }
+
+  async #keep(keys: PhoneKeys): Promise<void> {
+    await keepKeys(this.#options.data, keys);
+    this.#keys = keys;
+  }
+
+  /** Forgets the phones the person does not allow, and answers what is left. */
+  async #leaveOut(): Promise<PhoneKeys> {
+    const all = await this.#read();
+    const allowed = new Map<string, Keys>();
+    for (const [publicKey, keys] of all) {
+      const phone = await this.#options.workspace(findPhone(Buffer.from(publicKey, "base64url")));
+      if (phone?.removed === false) allowed.set(publicKey, keys);
+      else {
+        this.#lines.get(publicKey)?.close();
+        this.#lines.delete(publicKey);
+      }
+    }
+    if (allowed.size < all.size) await this.#keep(allowed);
+    return allowed;
+  }
+}

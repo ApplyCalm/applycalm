@@ -256,6 +256,12 @@ const ListeningSchema = Schema.Struct({
   port: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65_535 }))),
 });
 
+/** Phone access, and whether phones may reach this computer through ApplyCalm's own server too. */
+const PhonesSettingSchema = Schema.Struct({
+  ...ListeningSchema.fields,
+  throughServer: Schema.optionalKey(Schema.Literal(true)),
+});
+
 /** The tools beside Codex that can run with the person's own setup, each by a yes of its own. */
 const OwnSetupToolsSchema = Schema.Array(Schema.Literals(["claude"])).check(Schema.isMaxLength(1));
 
@@ -298,7 +304,7 @@ export const SettingsSchema = Schema.Struct({
   browserLook: Schema.optionalKey(LookSchema),
   ...browserProfileFields,
   /** Phone access, and the port phones find this computer on. Only phone-access.ts changes it. */
-  phones: Schema.optionalKey(ListeningSchema),
+  phones: Schema.optionalKey(PhonesSettingSchema),
   /** Whether agents outside the app may suggest jobs. Only outside-agents.ts changes it. */
   outsideAgents: Schema.optionalKey(ListeningSchema),
   /** The person read once that the app goes on with its window closed (window-close.ts). */

@@ -8,13 +8,12 @@ import { connect, createServer, type Socket } from "node:net";
 import { mock, test } from "node:test";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 import {
-  type Caller,
   MOST_STRANGERS,
   MOST_SILENT,
   PhoneListener,
   STRANGER_MS,
-  type Visit,
 } from "../../src/main/phone-listener.ts";
+import type { Caller, Visit } from "../../src/main/phone-socket.ts";
 import { inOrder, inTime } from "../scripted-phone.ts";
 
 const HERE = "127.0.0.1";

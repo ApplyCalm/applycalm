@@ -30,13 +30,16 @@ export type PairingCode = typeof PairingCode.Type;
 export const MOST_HOSTS = 16;
 
 /** Where a phone finds the computer: its private IP addresses and the one port it listens on. */
+const Hosts = Schema.Array(Schema.String.check(Schema.isPattern(/^[\d.:a-f]{2,45}$/i)));
 export const Place = Schema.Struct({
-  hosts: Schema.Array(Schema.String.check(Schema.isPattern(/^[\d.:a-f]{2,45}$/i))).check(
-    Schema.isBetweenLength(1, MOST_HOSTS),
-  ),
+  hosts: Hosts.check(Schema.isBetweenLength(1, MOST_HOSTS)),
   port: Between(1, 65_535),
 });
 export type Place = typeof Place.Type;
+
+/** A key for the server's meeting place (packages/server-contract, meeting.ts). It prints as
+ * `<redacted>`. */
+const MeetKey = Schema.RedactedFromValue(Schema.String.check(Schema.isPattern(/^[\w-]{43}$/u)));
 
 const PairAsk = Schema.Struct({
   type: Schema.Literal("pair"),
@@ -57,7 +60,10 @@ const Refused = Schema.Struct({ ...pair, state: Schema.Literal("refused") });
 const Allowed = Schema.Struct({
   ...pair,
   state: Schema.Literal("allowed"),
-  ...Place.fields,
+  /** None, with port 0, while it is on no network of its own. A phone hears that only through
+   * ApplyCalm's own server, and keeps the place it had. */
+  hosts: Hosts.check(Schema.isMaxLength(MOST_HOSTS)),
+  port: Between(0, 65_535),
   /** What the computer calls itself. One from before this says only where it is. */
   name: Schema.optionalKey(PhoneName),
   /** The calls it carries out, by name. One from before this carries out `FIRST_CALLS` alone. */
@@ -66,6 +72,9 @@ const Allowed = Schema.Struct({
   now: Schema.optionalKey(Schema.Int),
   /** What it calls this phone. */
   phone: Schema.optionalKey(PhoneName),
+  /** The phone's key for meeting it at ApplyCalm's own server, while the person has that on. A phone
+   * that hears none keeps none. */
+  meet: Schema.optionalKey(MeetKey),
 });
 /** What a phone hears of the computer that allowed it. */
 export type Computer = Omit<typeof Allowed.Type, "type" | "state">;
@@ -297,8 +306,19 @@ const Answer = Schema.Union([
  * from before this message ends the connection, which the phone is about to do as well. */
 const Unpair = Schema.Struct({ type: Schema.Literal("unpair") });
 
+/**
+ * The computer counts, and the phone says each number back at once. The channel keeps its order, so
+ * whatever the phone says after number 5 was said after 5 left the computer. A server that holds a
+ * press back cannot make it look new. Only the connections through ApplyCalm's own server have it.
+ */
+const Beat = Schema.Struct({ type: Schema.Literal("beat"), number: Id });
+
+/** The phone keeps `meet` of the last welcome. Once the computer says the same it waits there, and
+ * the phone forgets the key it had before. */
+const MeetKept = Schema.Struct({ type: Schema.Literal("meetKept"), key: MeetKey });
+
 /** Everything a phone may say once the person allowed it. */
-const FromPhone = Schema.Union([PairAsk, Call, Unpair, ...FromWatcher]);
+const FromPhone = Schema.Union([PairAsk, Call, Unpair, Beat, MeetKept, ...FromWatcher]);
 export type FromPhone = typeof FromPhone.Type;
 
 const Words = Schema.Union([
@@ -309,6 +329,8 @@ const Words = Schema.Union([
   JobChanged,
   BrowserState,
   Answer,
+  Beat,
+  MeetKept,
   ...ToWatcher,
 ]);
 
