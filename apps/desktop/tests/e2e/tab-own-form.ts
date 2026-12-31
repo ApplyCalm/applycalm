@@ -1,16 +1,13 @@
 // What tab-host.ts runs for own-form.e2e.ts: answers questions with buttons on an employer's own
 // form, which no playbook knows, and tries the buttons there that take no answer.
-import { writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { actTab, type ActScope } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
-import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
-import { openTab } from "@applycalm/browser-engine/tab";
-import { BrowserWindow, type WebContents } from "electron";
-
-const SIZE = { width: 1000, height: 800 };
+import type { PageReader } from "@applycalm/browser-engine/snapshot";
+import type { WebContents } from "electron";
+import { withFormReader } from "./tab-labelled.ts";
 
 interface Run {
   readonly page: string;
@@ -115,27 +112,8 @@ async function answerIn(reader: PageReader, page: WebContents, run: Run, forms: 
 }
 
 export async function ownFormOfTab(run: Run): Promise<void> {
-  const window = new BrowserWindow({
-    show: false,
-    ...SIZE,
-    webPreferences: { backgroundThrottling: false },
-  });
-  const forms = { held: 0 };
-  const { page, place } = openTab(window, {
-    onState: () => undefined,
-    downloads: () => undefined,
-    personDrives: () => false,
-    agentHas: () => true,
-    noMoreBoxes: () => "",
-    forms: { takes: () => true, held: () => (forms.held += 1), ended: () => undefined },
-  });
-  place({ x: 0, y: 0, ...SIZE });
-  const reader = pageReaderFor(page);
-  try {
+  return withFormReader(run.result, async (reader, page, forms) => {
     await navigateTab(page, reader, run.page, { kind: "job-link" });
-    writeFileSync(run.result, JSON.stringify(await answerIn(reader, page, run, forms)));
-  } finally {
-    await reader.close();
-    window.destroy();
-  }
+    return answerIn(reader, page, run, forms);
+  });
 }
