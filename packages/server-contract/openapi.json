@@ -161,40 +161,71 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "change": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-                  "system": { "type": "string", "enum": ["ios"] },
-                  "sandbox": { "type": "boolean" },
-                  "notices": {
-                    "anyOf": [
-                      { "type": "string", "pattern": "^[\\da-f]{16,512}$" },
-                      { "type": "null" }
-                    ]
-                  },
-                  "lockScreen": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "status": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
-                          "card": { "type": "string", "pattern": "^\\w{1,40}$" },
-                          "token": { "type": "string", "pattern": "^[\\da-f]{16,512}$" }
-                        },
-                        "required": ["status", "card", "token"],
-                        "additionalProperties": false
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "change": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      "computers": {
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[\\w-]{43}$" },
+                        "maxItems": 10
                       },
-                      { "type": "null" }
-                    ]
+                      "system": { "type": "string", "enum": ["ios"] },
+                      "sandbox": { "type": "boolean" },
+                      "notices": {
+                        "anyOf": [
+                          { "type": "string", "pattern": "^[\\da-f]{16,512}$" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "lockScreen": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": { "type": "string", "pattern": "^[\\w-]{1,64}$" },
+                              "card": { "type": "string", "pattern": "^\\w{1,40}$" },
+                              "token": { "type": "string", "pattern": "^[\\da-f]{16,512}$" }
+                            },
+                            "required": ["status", "card", "token"],
+                            "additionalProperties": false
+                          },
+                          { "type": "null" }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "change",
+                      "computers",
+                      "system",
+                      "sandbox",
+                      "notices",
+                      "lockScreen"
+                    ],
+                    "additionalProperties": false
                   },
-                  "computers": {
-                    "type": "array",
-                    "items": { "type": "string", "pattern": "^[\\w-]{43}$" },
-                    "maxItems": 10
+                  {
+                    "type": "object",
+                    "properties": {
+                      "change": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      "computers": {
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[\\w-]{43}$" },
+                        "maxItems": 10
+                      },
+                      "system": { "type": "string", "enum": ["android"] },
+                      "notices": {
+                        "anyOf": [
+                          { "type": "string", "pattern": "^[\\w:.~-]{16,4096}$" },
+                          { "type": "null" }
+                        ]
+                      }
+                    },
+                    "required": ["change", "computers", "system", "notices"],
+                    "additionalProperties": false
                   }
-                },
-                "required": ["change", "system", "sandbox", "notices", "lockScreen", "computers"],
-                "additionalProperties": false
+                ]
               }
             }
           },

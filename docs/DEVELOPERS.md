@@ -168,11 +168,12 @@ The iPhone's lock screen is drawn by a second program inside the app, `ExpoWidge
 
 Notifications while the app is closed need ApplyCalm's own server ([ARCHITECTURE §8](./ARCHITECTURE.md)), which is optional and runs nowhere yet. Its code is in a private repository, and nothing here needs it. A build without its address offers no such notifications. These variables give a build the address, with `https` or on your own network:
 
-| Variable                       | Read by                                   | What it is                                                                                                                               |
-| :----------------------------- | :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
-| `APPLYCALM_SERVER`             | `bun run desktop:build` and `desktop:dev` | The server's address for the desktop app                                                                                                 |
-| `EXPO_PUBLIC_APPLYCALM_SERVER` | `expo prebuild` and `xcodebuild`          | The server's address for the phone app. With it the iPhone app asks Apple for push notifications, which a free Apple account cannot sign |
-| `EXPO_PUBLIC_APPLYCALM_PUSH`   | `expo prebuild` and `xcodebuild`          | `production` for a build that goes to the App Store or TestFlight. Without it the app gets its address from Apple's test service         |
+| Variable                       | Read by                                     | What it is                                                                                                                                                                       |
+| :----------------------------- | :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APPLYCALM_SERVER`             | `bun run desktop:build` and `desktop:dev`   | The server's address for the desktop app                                                                                                                                         |
+| `EXPO_PUBLIC_APPLYCALM_SERVER` | `expo prebuild`, `xcodebuild` and `gradlew` | The server's address for the phone app. With it the iPhone app asks Apple for push notifications, which a free Apple account cannot sign                                         |
+| `EXPO_PUBLIC_APPLYCALM_PUSH`   | `expo prebuild` and `xcodebuild`            | `production` for a build that goes to the App Store or TestFlight. Without it the app gets its address from Apple's test service                                                 |
+| `APPLYCALM_GOOGLE_SERVICES`    | `expo prebuild` for Android                 | The path of the `google-services.json` that Firebase gives for `com.applycalm.mobile`. An Android build with the server's address needs it. Keep the file out of this repository |
 
 To try it, open the desktop app on the same computer, turn on **Phone access** in Settings, under Phones, and paste the text of **Copy code** in the phone app. `bun run test` runs the phone app's unit tests with the others.
 

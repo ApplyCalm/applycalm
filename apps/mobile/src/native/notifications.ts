@@ -1,5 +1,5 @@
-// An iPhone's notifications. Their package is loaded once the person turns them on, and Android's
-// part of it is left out of the app.
+// The phone's notifications. Their package is loaded once the person turns them on.
+import { CHANNEL } from "@applycalm/server-contract/channel";
 import type { NotificationResponse } from "expo-notifications";
 import { Platform } from "react-native";
 import type { Tap } from "@applycalm/core/phone-link/app-address";
@@ -16,22 +16,45 @@ export interface Follows {
   readonly shows: (tap: Tap) => boolean;
 }
 
+/** Why Google's part of the phone gave the app no address. The rest are faults of the build. */
+const NO_GOOGLE = /MISSING_INSTANCEID_SERVICE/u;
+const NOT_NOW = /SERVICE_NOT_AVAILABLE|INTERNAL_SERVER_ERROR|InternalServerError/u;
+
+/** Gives Android the name of the app's notifications, which has to come before the question, and
+ * says whether the person left them on under it. */
+async function named(name: string): Promise<boolean> {
+  const { AndroidImportance, getNotificationChannelAsync, setNotificationChannelAsync } =
+    await loaded();
+  await setNotificationChannelAsync(CHANNEL, { name, importance: AndroidImportance.HIGH });
+  return (await getNotificationChannelAsync(CHANNEL))?.importance !== AndroidImportance.NONE;
+}
+
 interface Notifications extends System {
   /** Hears the taps, also the one that started the app, until the function it gives is called. */
   readonly follows: (says: Follows) => Promise<() => void>;
 }
 
-const notifications: Notifications = {
-  allows: async () => {
+export const phoneNotifications: Notifications = {
+  allows: async ({ name, now }) => {
     const { getPermissionsAsync, requestPermissionsAsync } = await loaded();
+    const android = Platform.OS === "android";
+    const on = !android || (await named(name));
     const { granted, canAskAgain } = await getPermissionsAsync();
-    if (granted || !canAskAgain) return granted;
+    // An iPhone asks once. Android would ask again right after a no, so only the switch asks there.
+    if (granted || !canAskAgain || (android && !now)) return granted && on;
     const asked = await requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } });
-    return asked.granted;
+    return asked.granted && on;
   },
   address: async () => {
-    const { data } = await (await loaded()).getDevicePushTokenAsync();
-    return String(data);
+    const { getDevicePushTokenAsync } = await loaded();
+    try {
+      return { at: String((await getDevicePushTokenAsync()).data) };
+    } catch (error) {
+      const why = String(error);
+      if (NO_GOOGLE.test(why)) return "noGoogle";
+      if (NOT_NOW.test(why)) return "serverAway";
+      throw error;
+    }
   },
   clears: async () => (await loaded()).dismissAllNotificationsAsync(),
   follows: async (says) => {
@@ -62,5 +85,3 @@ const notifications: Notifications = {
     };
   },
 };
-
-export const iPhoneNotifications = Platform.OS === "ios" ? notifications : undefined;

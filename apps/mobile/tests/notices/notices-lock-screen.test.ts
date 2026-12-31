@@ -8,7 +8,7 @@ import { LIMIT, needs, ROW } from "../link/phone-here.ts";
 import { until } from "../link/test-computer.ts";
 import { textsIn } from "../lock-screen/texts-in.ts";
 import { answers } from "../finds/look-here.ts";
-import { returns, takes, turnedOn } from "./notices-here.ts";
+import { lockScreenOf, returns, takes, turnedOn } from "./notices-here.ts";
 
 const STATUS_TOKEN = "ef".repeat(32);
 const wayIn = Schema.decodeUnknownSync(NoticesWay);
@@ -27,10 +27,10 @@ void test(
       const { looks } = screen;
       deepEqual(lockScreen, { status: "status-1", looks, texts: textsIn("ar") });
       const status = { status: "status-1", card: "AtWork", token: STATUS_TOKEN };
-      deepEqual(now.phone().state?.lockScreen, status);
+      deepEqual(lockScreenOf(now), status);
       await guest.end.send(needs());
       equal(wayIn(await takes(guest, true, 4)).lockScreen, undefined);
-      equal(now.phone().state?.lockScreen, null);
+      equal(lockScreenOf(now), null);
     }),
 );
 
@@ -68,6 +68,6 @@ void test(
       await now.restarts();
       await until(() => now.calls > calls);
       await now.notices.settled();
-      equal(now.phone().state?.lockScreen?.token, STATUS_TOKEN);
+      equal(lockScreenOf(now)?.token, STATUS_TOKEN);
     }),
 );

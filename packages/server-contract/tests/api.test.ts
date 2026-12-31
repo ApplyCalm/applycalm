@@ -39,6 +39,12 @@ const PHONE_STATE = {
   lockScreen: null,
   computers: [KEY],
 } as const;
+const ON_ANDROID = {
+  change: LATEST,
+  system: "android",
+  notices: `cWmX0_q-1kE:APA91b${"Fz-9_".repeat(25)}`,
+  computers: [KEY],
+} as const;
 const STATUS = { status: "status-1", card: "AtWork", token: "cd".repeat(32) };
 const SHOWN = {
   shows: '{"heading":"Northwind Books waits for you"}',
@@ -137,6 +143,14 @@ void test("a phone says which status stands on its lock screen, and which drawin
 void test("one address of Apple's has one form, so two phones cannot both have it", () => {
   const takes = Schema.is(PhoneState);
   assert.ok(!takes({ ...PHONE_STATE, notices: PHONE_STATE.notices.toUpperCase() }));
+});
+
+void test("an Android phone gives Google's address as it is, and an iPhone Apple's", () => {
+  const takes = Schema.is(PhoneState);
+  assert.ok(takes(ON_ANDROID));
+  assert.ok(takes({ ...ON_ANDROID, notices: null }));
+  assert.ok(!takes({ ...ON_ANDROID, notices: `${ON_ANDROID.notices}/../messages` }));
+  assert.ok(!takes({ ...PHONE_STATE, notices: ON_ANDROID.notices }));
 });
 
 void test("ten computers may reach a phone", () => {

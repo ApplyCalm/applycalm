@@ -123,6 +123,8 @@ export async function deskOn(
   return { data, workspace, waits, server, state, notices, at, pass, changed };
 }
 
+type IPhone = Extract<typeof PhoneState.Type, { system: "ios" }>;
+
 /** Pairs a phone, which registers with the server and makes a key for this computer. */
 export async function phoneOf({ workspace, server, at }: Desk, name: string, language = "en") {
   const id = await workspace(
@@ -143,7 +145,7 @@ export async function phoneOf({ workspace, server, at }: Desk, name: string, lan
     computers: [computer],
   } as const;
   /** Tells the server where Apple reaches the phone now. */
-  const says = (now: Pick<Partial<typeof PhoneState.Type>, "notices" | "lockScreen"> = {}) => {
+  const says = (now: Pick<Partial<IPhone>, "notices" | "lockScreen"> = {}) => {
     change += 1;
     const payload = { ...all, ...now, change };
     return Effect.runPromise(askServer(at, own.key, ({ phone }) => phone.setPhone({ payload })));

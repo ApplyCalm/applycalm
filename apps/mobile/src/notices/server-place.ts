@@ -4,6 +4,7 @@ import { Option, Schema } from "effect";
 import type { Standing } from "../lock-screen/lock-screen.ts";
 import type { SafeBox } from "../link/kept.ts";
 import type { Missed, Server } from "./server.ts";
+import type { PhoneState } from "@applycalm/server-contract/sent";
 
 const { phone: Id, key: Key } = NoticesWay.fields;
 
@@ -40,11 +41,14 @@ export interface PlaceParts {
   readonly server: () => Promise<Server>;
   readonly newKey: () => Registration["computerKey"];
   readonly now: () => number;
-  /** Whether the app's address is of Apple's test service, as in a build for a test. */
-  readonly sandbox: boolean;
+  /** Whose phone it is. In a build for a test, an iPhone's address is of Apple's test service. */
+  readonly kind: Pick<IPhone, "system" | "sandbox"> | Pick<AndroidPhone, "system">;
 }
 
-/** Where Apple reaches the app, and the status on the lock screen while one stands there. */
+type IPhone = Extract<typeof PhoneState.Type, { system: "ios" }>;
+type AndroidPhone = Extract<typeof PhoneState.Type, { system: "android" }>;
+
+/** Where Apple or Google reaches the app, and the status on the lock screen while one stands there. */
 export interface Places {
   readonly address: string;
   readonly lockScreen: Standing | undefined;
@@ -81,7 +85,7 @@ export class ServerPlace {
   async read(): Promise<void> {
     if (this.#kept !== undefined) return;
     // What the phone cannot read is lost, and it registers again. The server deletes the old place
-    // once Apple says that nothing reaches it any more.
+    // once Apple or Google says that nothing reaches it any more.
     this.#kept = Option.getOrElse(decode(await this.#parts.box.read()), () => NONE);
   }
 
@@ -139,21 +143,16 @@ export class ServerPlace {
   }
 
   async #tells({ id, key, computerKey }: Registration, { address, lockScreen }: Places) {
-    const { server, now, sandbox } = this.#parts;
+    const { server, now, kind } = this.#parts;
     const says = [id, address, lockScreen?.token].join(" ");
     if (this.#told === says) return "told";
-    const told = await (
-      await server()
-    ).tell(key, {
-      change: now(),
-      system: "ios",
-      sandbox,
-      notices: address,
-      lockScreen: lockScreen
-        ? { status: lockScreen.handed.status, card: CARD, token: lockScreen.token }
-        : null,
-      computers: [computerKey],
-    });
+    const phone = { change: now(), notices: address, computers: [computerKey] };
+    const stands = lockScreen
+      ? { status: lockScreen.handed.status, card: CARD, token: lockScreen.token }
+      : null;
+    const state =
+      kind.system === "ios" ? { ...phone, ...kind, lockScreen: stands } : { ...phone, ...kind };
+    const told = await (await server()).tell(key, state);
     if (told === "told") this.#told = says;
     return told;
   }

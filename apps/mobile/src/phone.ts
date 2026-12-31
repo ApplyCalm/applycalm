@@ -1,4 +1,5 @@
 // The one connection and the one set of choices of this app, on the phone's own safe.
+import { Platform } from "react-native";
 import { LookDesk } from "./finds/look-desk.ts";
 import { LookList } from "./finds/look-list.ts";
 import { ApplicationList } from "./jobs/application-list.ts";
@@ -15,7 +16,7 @@ import { LivePage } from "./live/live-page.ts";
 import { LiveTabs } from "./live/tabs.ts";
 import { LockScreen } from "./lock-screen/lock-screen.ts";
 import { iPhone } from "./native/live-activity.ts";
-import { iPhoneNotifications } from "./native/notifications.ts";
+import { phoneNotifications } from "./native/notifications.ts";
 import { RELEASED, SERVER } from "./notices/build.ts";
 import { Notices } from "./notices/notices.ts";
 import { MyProfile } from "./profile/my-profile.ts";
@@ -52,8 +53,8 @@ export const linePresses = new LinePresses(link);
 export const lockScreen =
   iPhone === undefined ? undefined : new LockScreen({ link, clock, phone: iPhone, now: Date.now });
 /** What the phone's system does with notifications, in a build that has the address of ApplyCalm's own
- * server. Only an iPhone gets them while the app is closed. */
-export const notifications = SERVER === "" ? undefined : iPhoneNotifications;
+ * server. */
+export const notifications = SERVER === "" ? undefined : phoneNotifications;
 export const notices =
   notifications === undefined
     ? undefined
@@ -66,7 +67,7 @@ export const notices =
         server: async () => (await import("./notices/server.ts")).serverOf(SERVER, VERSION),
         newKey: newServerKey,
         now: Date.now,
-        sandbox: !RELEASED,
+        kind: Platform.OS === "ios" ? { system: "ios", sandbox: !RELEASED } : { system: "android" },
       });
 export const newNeeds = new NewNeeds(link, clock);
 /** A card that came up over a screen, which itself goes on taking presses. */

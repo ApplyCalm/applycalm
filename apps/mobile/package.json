@@ -42,7 +42,6 @@
       "android": {
         "exclude": [
           "@expo/ui",
-          "expo-notifications",
           "expo-widgets"
         ]
       }

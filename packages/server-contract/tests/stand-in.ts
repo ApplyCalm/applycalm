@@ -146,7 +146,8 @@ export class StandInServer {
     });
     const stands = Effect.fn(function* ({ phone, status }: Status) {
       const state = yield* reached(phone);
-      if (state?.lockScreen?.status !== status) yield* new TokenGone();
+      const stood = state?.system === "ios" ? state.lockScreen : null;
+      if (stood?.status !== status) yield* new TokenGone();
     });
     return HttpApiBuilder.group(Api, "sending", (handlers) =>
       handlers.handleAll({

@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Outside } from "../../parts/Outside.tsx";
@@ -20,6 +20,7 @@ const words = (t: TFunction): Readonly<Record<Told, string>> => ({
   deleting: t("notices.deleting"),
   updateToLeave: t("notices.updateToLeave"),
   refused: t("notices.refused"),
+  noGoogle: t("notices.noGoogle"),
   serverAway: t("notices.serverAway"),
   computerAway: t("notices.computerAway"),
   unreached: t("notices.unreached"),
@@ -68,6 +69,7 @@ interface NoticesCardProps {
 /** Whether notifications come while the app is closed, and whose servers they pass. */
 export function NoticesCard({ of, on }: NoticesCardProps) {
   const { t } = useTranslation();
+  const help = Platform.OS === "ios" ? t("notices.help") : t("notices.helpGoogle");
   const [kept, setKept] = useState(true);
   const turn = (wanted: boolean) =>
     void settings.choose({ notices: wanted ? (link.computer() ?? null) : null }).then(
@@ -76,7 +78,7 @@ export function NoticesCard({ of, on }: NoticesCardProps) {
     );
   return (
     <View style={{ gap: SPACE.s }}>
-      <Card note={t("notices.help")} stands={<NoticesStanding of={of} />}>
+      <Card note={help} stands={<NoticesStanding of={of} />}>
         <View style={{ paddingHorizontal: SPACE.l, paddingVertical: SPACE.xs }}>
           <Toggle label={t("notices.title")} on={on} onTurn={turn} />
         </View>
