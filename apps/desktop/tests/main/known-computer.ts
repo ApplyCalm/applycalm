@@ -1,24 +1,20 @@
 // A made-up computer with Codex, Grok Build and Claude Code, for the tests of their last answers.
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after } from "node:test";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { stampIn } from "../../src/main/known-stamps.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
 import type { ProviderId, ProviderOverview } from "../../src/shared/providers.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { toolsOf } from "./tools-of.ts";
-
-export const root = mkdtempSync(join(tmpdir(), "applycalm-known-"));
-after(() => rmSync(root, { recursive: true, force: true }));
 
 export const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
 export const SIDE = "codex-33333333-1111-4111-8111-111111111111";
 
 /** A computer with a made-up Codex, Grok Build and Claude Code, and the app's data folder on it. */
 export function computer(name: string) {
-  const data = join(root, name);
+  const data = tempFolder(`known-${name}`);
   const bin = join(data, "providers", "bin");
   const homes = { own: join(data, "own"), work: join(data, "work"), side: join(data, "side") };
   for (const folder of [bin, ...Object.values(homes)]) mkdirSync(folder, { recursive: true });

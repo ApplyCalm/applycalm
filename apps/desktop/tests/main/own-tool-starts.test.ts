@@ -1,9 +1,8 @@
 // Each start of a provider's tool with what the person set for it, on stand-ins for the tools.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { Effect, Result } from "effect";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
@@ -20,10 +19,10 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { SecretUnreadable } from "../../src/main/tool-secrets.ts";
 import { typedTurns } from "../../src/main/typed-turns.ts";
 import type { ToolSetup } from "../../src/shared/tool-setup.ts";
+import { tempFolder } from "../temp-folder.ts";
 import { toolsOf } from "./tools-of.ts";
 
-const root = mkdtempSync(join(tmpdir(), "own-tool-starts-"));
-after(() => rmSync(root, { recursive: true, force: true }));
+const root = tempFolder("own-tool-starts");
 
 const PLAIN = { language: "en", appearance: "system" } as const;
 const GONE = [{ name: "GONE", sensitive: true }];
