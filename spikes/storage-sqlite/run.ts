@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { env, exit } from "node:process";
 import { fileURLToPath } from "node:url";
-import { expected, nodeTestArgs } from "./control.ts";
+import { bunTestEnv, expected, nodeTestArgs } from "./control.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The electron package downloads its binary on first use. Its default cache is
@@ -21,7 +21,11 @@ type Runner = {
 };
 
 const runners: Runner[] = [
-  { name: "bun test", reporter: "bun", command: (file) => ["bun", ["test", `./${file}`], env] },
+  {
+    name: "bun test",
+    reporter: "bun",
+    command: (file) => ["bun", ["test", `./${file}`], bunTestEnv(file, env)],
+  },
   {
     name: "Electron's Node, --test",
     reporter: "node",
@@ -51,9 +55,15 @@ for (const runner of runners) {
     });
     const ms = Math.round(performance.now() - started);
     const ok = expected(result, shouldPass, runner.reporter);
-    const as = ok ? "as expected" : "NOT as expected";
     if (!ok) wrong++;
-    console.log(`${runner.name}, ${file}: exit ${result.status ?? result.signal}, ${ms} ms, ${as}`);
+    const verdict = ok ? "as expected" : "NOT as expected";
+    const why =
+      !ok && !shouldPass && result.status === 1
+        ? ' (expected "passes" to pass and "fails on purpose" to fail on 1 !== 2)'
+        : "";
+    console.log(
+      `${runner.name}, ${file}: exit ${result.status ?? result.signal}, ${ms} ms, ${verdict}${why}`,
+    );
   }
 }
 exit(wrong === 0 ? 0 : 1);

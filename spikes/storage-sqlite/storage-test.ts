@@ -63,7 +63,10 @@ void test("rolls back a transaction that fails", () =>
     });
     const failing = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* sql.withTransaction(insertThenFail);
+      const result = yield* Effect.exit(sql.withTransaction(insertThenFail));
+      // Closing SQLite also discards an unfinished transaction.
+      assert.deepEqual(yield* listApplications, []);
+      return yield* result;
     });
     await assert.rejects(withStorage(file, failing), (error: unknown) => error === stop);
     assert.deepEqual(await withStorage(file, listApplications), []);
