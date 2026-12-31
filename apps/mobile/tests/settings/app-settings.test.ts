@@ -25,10 +25,15 @@ void test("the phone follows the system until the person chooses, and keeps each
   });
   await settings.choose({ language: "ar" });
   await settings.choose({ appearance: "dark" });
-  assert.equal(told, 2);
+  await settings.choose({ notices: "the public key of a computer" });
+  assert.equal(told, 3);
   leave();
   const again = await started(box);
-  const choices = { language: "ar", appearance: "dark" };
+  const choices = {
+    language: "ar",
+    appearance: "dark",
+    notices: "the public key of a computer",
+  };
   assert.deepEqual(again.view(), { choices, unread: false });
 });
 

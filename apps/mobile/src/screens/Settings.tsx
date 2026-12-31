@@ -18,7 +18,7 @@ import { Page } from "../parts/Page.tsx";
 import { Said } from "../parts/Said.tsx";
 import { Segmented } from "../parts/Segmented.tsx";
 import { SectionTitle } from "../parts/SectionTitle.tsx";
-import { lockScreen, notices, settings } from "../phone.ts";
+import { link, lockScreen, notices, settings } from "../phone.ts";
 import type { SettingsScreens } from "../screens.ts";
 import type { Appearance } from "../settings/app-settings.ts";
 import { useLanguage } from "../theme/look.tsx";
@@ -27,7 +27,7 @@ import { useLink, useSettings } from "../use.ts";
 import { ComputerRow } from "./settings/ComputerRow.tsx";
 import { Forget } from "./settings/Forget.tsx";
 import { LockScreenCard } from "./settings/LockScreenCard.tsx";
-import { NoticesCard, NoticesLeft } from "./settings/NoticesCard.tsx";
+import { NoticesCard, NoticesStanding } from "./settings/NoticesCard.tsx";
 import { PhoneNameRow } from "./settings/PhoneNameRow.tsx";
 
 const looks = (t: TFunction) =>
@@ -87,6 +87,8 @@ export function Settings({ large }: { readonly large?: string }) {
       () => setKept(false),
     );
   if (choices === undefined) return null;
+  const computer = link.computer();
+  const notified = computer !== undefined && choices.notices === computer;
   return (
     <Page {...(large === undefined ? {} : { large })}>
       {view.state === "paired" ? (
@@ -112,12 +114,12 @@ export function Settings({ large }: { readonly large?: string }) {
         <LockScreenCard of={lockScreen} on={choices.lockScreen ?? true} />
       )}
       {notices === undefined ? null : view.state === "paired" ? (
-        <NoticesCard of={notices} on={choices.notices ?? false} />
+        <NoticesCard of={notices} on={notified} />
       ) : (
-        <NoticesLeft of={notices} />
+        <NoticesStanding of={notices} />
       )}
       <ThisApp phone={view.state === "paired" ? view.phone : undefined} />
-      {view.state === "paired" ? <Forget notified={choices.notices ?? false} /> : null}
+      {view.state === "paired" ? <Forget notified={notified} /> : null}
     </Page>
   );
 }

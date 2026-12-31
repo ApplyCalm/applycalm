@@ -97,15 +97,16 @@ export class ServerPlace {
     if (now !== undefined) await this.#keep({ ...rest, over: [...rest.over, now.key] });
   }
 
-  /** Has the server delete all that is over, and says whether it did. */
-  async forgets(): Promise<boolean> {
+  /** Has the server delete all that is over, or says why it did not. */
+  async forgets(): Promise<"forgotten" | Missed> {
     for (const key of this.#kept?.over ?? []) {
       const server = await this.#parts.server();
-      if ((await server.forget(key)) !== "forgotten") return false;
+      const forgotten = await server.forget(key);
+      if (forgotten !== "forgotten") return forgotten;
       const kept = this.#kept ?? NONE;
       await this.#keep({ ...kept, over: kept.over.filter((other) => other !== key) });
     }
-    return true;
+    return "forgotten";
   }
 
   /** The registration for `computer`, whose phone is reached at `address`. */

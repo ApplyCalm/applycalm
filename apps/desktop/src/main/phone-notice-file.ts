@@ -9,11 +9,18 @@ import { isMissing } from "./file-errors.ts";
 
 export const PHONE_NOTICE_FILE = "phone-notices.json";
 
+const KeptWay = Schema.Struct({
+  ...NoticesWay.fields,
+  /** Whether the last notification got through to the phone. */
+  reached: Schema.Boolean,
+});
+export type KeptWay = typeof KeptWay.Type;
+
 /** Each phone's way, by the phone's own public key in base64url. */
-export type PhoneWays = ReadonlyMap<string, NoticesWay>;
+export type PhoneWays = ReadonlyMap<string, KeptWay>;
 
 const Kept = Schema.fromJsonString(
-  Schema.Struct({ phones: Schema.Record(Schema.String, NoticesWay) }),
+  Schema.Struct({ phones: Schema.Record(Schema.String, KeptWay) }),
 );
 const readWays = Schema.decodeUnknownOption(Kept);
 const writeWays = Schema.encodeSync(Kept);

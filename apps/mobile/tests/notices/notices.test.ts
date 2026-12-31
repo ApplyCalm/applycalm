@@ -10,7 +10,7 @@ import { TOKEN_MS } from "../../src/notices/notices.ts";
 import { callsOf } from "../jobs/open-here.ts";
 import { answers } from "../finds/look-here.ts";
 import { connection, LIMIT, state } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import { TestComputer, until } from "../link/test-computer.ts";
 import {
   allowsCalls,
   connects,
@@ -27,7 +27,7 @@ const wayIn = Schema.decodeUnknownSync(NoticesWay);
 void test("nothing leaves the phone before the person turned them on", LIMIT, () =>
   noticesHere(async (now) => {
     const { notices, server, system, box } = now;
-    notices.wanted(false);
+    now.wants(false);
     const guest = await returns(now);
     notices.front();
     await notices.settled();
@@ -40,8 +40,8 @@ void test("nothing leaves the phone before the person turned them on", LIMIT, ()
 void test("the computer gets a way to the phone that reaches it and no other", LIMIT, () =>
   noticesHere(async (now, guest) => {
     const { notices, server, says } = now;
-    notices.wanted(false);
-    notices.wanted(true);
+    now.wants(false);
+    now.wants(true);
     equal(notices.shown(), "working");
     const way = wayIn(await takes(guest));
     await says("on");
@@ -65,9 +65,9 @@ void test("the computer gets a way to the phone that reaches it and no other", L
 );
 
 void test("a phone that shows none asks for its settings, and turns on after them", LIMIT, () =>
-  noticesHere(async ({ notices, server, says, system }, guest) => {
+  noticesHere(async ({ notices, server, says, system, wants }, guest) => {
     system.allowed = false;
-    notices.wanted(true);
+    wants(true);
     await says("refused");
     equal(server.versions.size, 0);
     system.allowed = true;
@@ -84,9 +84,9 @@ void test("a phone that shows none asks for its settings, and turns on after the
 );
 
 void test("a server that does not answer leaves them off until the next try", LIMIT, () =>
-  noticesHere(async ({ notices, server, says }, guest) => {
+  noticesHere(async ({ notices, server, says, wants }, guest) => {
     server.down = true;
-    notices.wanted(true);
+    wants(true);
     await says("serverAway");
     server.down = false;
     notices.again();
@@ -98,9 +98,9 @@ void test("a server that does not answer leaves them off until the next try", LI
 );
 
 void test("a phone without internet gets no address from its system, and says so", LIMIT, () =>
-  noticesHere(async ({ at, notices, says, system }) => {
+  noticesHere(async ({ at, says, system, wants }) => {
     system.token = undefined;
-    notices.wanted(true);
+    wants(true);
     await until(() => at.clock.waiting.some(({ ms }) => ms === TOKEN_MS));
     at.clock.pass(TOKEN_MS);
     await says("serverAway");
@@ -108,19 +108,19 @@ void test("a phone without internet gets no address from its system, and says so
 );
 
 void test("an app too old for the server asks for its update", LIMIT, () =>
-  noticesHere(async ({ notices, server, says }) => {
+  noticesHere(async ({ server, says, wants }) => {
     server.tooOld = new AppTooOld();
-    notices.wanted(true);
+    wants(true);
     await says("updatePhone");
   }),
 );
 
 void test("the server hears nothing while no computer can take the way", LIMIT, () =>
   noticesHere(async (now, first) => {
-    const { at, notices, server, says } = now;
+    const { at, server, says } = now;
     first.end.end();
     await connection(at.link, "calling");
-    notices.wanted(true);
+    now.wants(true);
     await says("computerAway");
     // This one is from before the call.
     at.link.back();
@@ -134,8 +134,8 @@ void test("the server hears nothing while no computer can take the way", LIMIT, 
 );
 
 void test("a computer that cannot reach the server is said to, and tries again", LIMIT, () =>
-  noticesHere(async ({ notices, says }, guest) => {
-    notices.wanted(true);
+  noticesHere(async ({ notices, says, wants }, guest) => {
+    wants(true);
     const way = await takes(guest, false);
     await says("unreached");
     notices.again();
@@ -145,8 +145,8 @@ void test("a computer that cannot reach the server is said to, and tries again",
 );
 
 void test("a computer too old for the server asks for its update", LIMIT, () =>
-  noticesHere(async ({ notices, says }, guest) => {
-    notices.wanted(true);
+  noticesHere(async ({ says, wants }, guest) => {
+    wants(true);
     await answers(guest, ["setNotices", 1], { reached: false, outdated: true });
     await says("updateComputer");
   }),
@@ -154,11 +154,11 @@ void test("a computer too old for the server asks for its update", LIMIT, () =>
 
 void test("a phone whose computer never reached it does not say on as it starts", LIMIT, () =>
   noticesHere(async (now, guest) => {
-    now.notices.wanted(true);
+    now.wants(true);
     await takes(guest, false);
     await now.says("unreached");
     guest.end.end();
-    await now.restarts(true);
+    await now.restarts();
     await now.says("computerAway");
   }),
 );
@@ -171,7 +171,7 @@ void test(
       const before = now.phone();
       const way = callsOf(guest, "setNotices")[0]?.input;
       guest.end.end();
-      const starts = now.restarts(true);
+      const starts = now.restarts();
       equal(now.notices.shown(), "starting");
       await starts;
       await now.says("on");
@@ -184,8 +184,8 @@ void test(
 );
 
 void test("turned off, neither the server nor the phone nor the computer knows of it", LIMIT, () =>
-  turnedOn(async ({ notices, server, box }, guest) => {
-    notices.wanted(false);
+  turnedOn(async ({ notices, server, box, wants }, guest) => {
+    wants(false);
     equal(await answers(guest, ["setNotices", 2]), null);
     await notices.settled();
     equal(notices.shown(), "off");
@@ -198,9 +198,9 @@ void test(
   "turned off without the server, the phone says so and deletes it there later",
   LIMIT,
   () =>
-    turnedOn(async ({ notices, server, says, box }, guest) => {
+    turnedOn(async ({ notices, server, says, box, wants }, guest) => {
       server.down = true;
-      notices.wanted(false);
+      wants(false);
       await answers(guest, ["setNotices", 2]);
       await says("leaving");
       equal(server.phones.size, 1);
@@ -219,10 +219,10 @@ void test("turned off without the computer, that hears it on the next connection
   turnedOn(async (now, guest) => {
     guest.end.end();
     await connection(now.at.link, "calling");
-    now.notices.wanted(false);
+    now.wants(false);
     await now.notices.settled();
     equal(now.notices.shown(), "off");
-    await now.restarts(false);
+    await now.restarts();
     equal(await answers(await connects(now, 2), ["setNotices", 1]), null);
     await now.notices.settled();
     equal(now.box.text, null);
@@ -232,12 +232,12 @@ void test("turned off without the computer, that hears it on the next connection
 void test("a computer that may have the way hears that it is over", LIMIT, () =>
   noticesHere(async (now, guest) => {
     const { notices, server, box } = now;
-    notices.wanted(true);
+    now.wants(true);
     await until(() => callsOf(guest, "setNotices").length === 1);
     // It kept the way, and its answer never came.
     guest.end.end();
     await connection(now.at.link, "calling");
-    notices.wanted(false);
+    now.wants(false);
     await notices.settled();
     equal(notices.shown(), "off");
     equal(server.phones.size, 0);
@@ -252,9 +252,9 @@ void test("turned off while it is turned on, it ends off with nothing left", LIM
     const { notices, server, box } = now;
     const { promise, resolve } = Promise.withResolvers<void>();
     now.slow = promise;
-    notices.wanted(true);
+    now.wants(true);
     await until(() => now.calls > 0);
-    notices.wanted(false);
+    now.wants(false);
     resolve();
     await notices.settled();
     equal(notices.shown(), "off");
@@ -262,46 +262,72 @@ void test("turned off while it is turned on, it ends off with nothing left", LIM
   }),
 );
 
-void test(
-  "a yes is for one computer, and another gets another way once it has its own",
-  LIMIT,
-  () =>
-    turnedOn(async (now, guest) => {
-      const { at, notices, server, says } = now;
-      const first = now.phone().key;
-      const before = wayIn(callsOf(guest, "setNotices")[0]?.input);
+void test("a yes is for one computer, and another one needs its own", LIMIT, () =>
+  turnedOn(async (now, guest) => {
+    const { at, server, wants } = now;
+    const first = now.phone().key;
+    const before = wayIn(callsOf(guest, "setNotices")[0]?.input);
+    const other = new TestComputer();
+    await other.open();
+    try {
       const { promise, resolve } = Promise.withResolvers<void>();
       now.slow = promise;
       await at.link.forget();
       await state(at.link, "alone");
       // The next computer comes while the phone still ends the first one's.
-      const next = await pairs(at);
+      const next = await pairs({ ...at, computer: other });
       resolve();
       await until(() => server.phones.size === 0);
-      await notices.settled();
-      equal(notices.shown(), "off");
-      equal(now.takenBack, 1);
+      await now.notices.settled();
+      equal(now.notices.shown(), "off");
       deepEqual(callsOf(next, "setNotices"), []);
-      notices.wanted(true);
-      const way = wayIn(await takes(next));
-      await says("on");
+      // Nor does the yes that the settings still hold count for it as the app starts anew.
+      await now.restarts();
+      const again = await other.guest(2);
+      await allowsCalls(again, other.place);
+      await connection(now.link, "open");
+      await now.notices.settled();
+      equal(now.notices.shown(), "off");
+      deepEqual([callsOf(again, "setNotices"), server.phones.size], [[], 0]);
+      wants(true);
+      const way = wayIn(await takes(again));
+      await now.says("on");
       notEqual(way.phone, before.phone);
       notEqual(Redacted.value(way.key), Redacted.value(before.key));
       notEqual(now.phone().key, first);
+    } finally {
+      other.close();
+    }
+  }),
+);
+
+void test(
+  "a safe that fails as the computer is forgotten is said to, until the next try",
+  LIMIT,
+  () =>
+    turnedOn(async (now) => {
+      const { at, box, notices, server, says } = now;
+      box.fault = new Error("The safe is locked.");
+      await at.link.forget();
+      await says("failed");
+      equal(server.phones.size, 1);
+      notices.again();
+      equal(notices.shown(), "deleting");
+      await says("off");
+      deepEqual([server.phones.size, box.text], [0, null]);
     }),
 );
 
-void test("a yes that settings could not take back holds for no computer that comes", LIMIT, () =>
-  turnedOn(async (now) => {
-    now.settingsFault = new Error("The safe is locked.");
-    await now.at.link.forget();
-    await now.says("failed");
-    // The app starts anew with the choice as it was, and no computer.
-    now.settingsFault = undefined;
-    await now.restarts(true);
-    await now.says("off");
-    equal(now.takenBack, 2);
-    equal(now.server.phones.size, 0);
+void test("an app too old to have the server delete the phone asks for its update", LIMIT, () =>
+  turnedOn(async ({ notices, server, says, wants }, guest) => {
+    server.tooOld = new AppTooOld();
+    wants(false);
+    equal(await answers(guest, ["setNotices", 2]), null);
+    await says("updateToLeave");
+    server.tooOld = undefined;
+    notices.front();
+    await says("off");
+    equal(server.phones.size, 0);
   }),
 );
 
@@ -323,7 +349,7 @@ void test("a phone the server lost while the app is open registers again", LIMIT
 void test("a phone the server does not know any more registers again", LIMIT, () =>
   turnedOn(async (now) => {
     now.server.phones.clear();
-    await now.restarts(true);
+    await now.restarts();
     const way = wayIn(await takes(await connects(now, 2)));
     await now.says("on");
     equal(way.phone, now.phone().id);
@@ -362,11 +388,11 @@ void test("the app's language goes to the computer when the person changes it", 
 void test("what the safe lost begins anew, and a safe that fails is said to", LIMIT, () =>
   turnedOn(async (now) => {
     now.box.text = "nonsense";
-    await now.restarts(true);
+    await now.restarts();
     await takes(await connects(now, 2));
     await now.says("on");
     now.box.fault = new Error("The safe is locked.");
-    await now.restarts(true);
+    await now.restarts();
     await now.says("failed");
     now.notices.again();
     await takes(await connects(now, 3));

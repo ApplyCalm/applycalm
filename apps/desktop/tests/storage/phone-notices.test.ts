@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync
 import { join } from "node:path";
 import { test } from "node:test";
 import { removePhone } from "@applycalm/core/paired-devices";
+import { setSettled } from "@applycalm/core/settle";
 import { AppTooOld, NotPassedOn, TokenGone, TooMany } from "@applycalm/server-contract/refusals";
 import { Redacted } from "effect";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
@@ -204,6 +205,65 @@ void test("a phone removed while the app was closed gets nothing from the next s
   assert.equal(existsSync(join(desk.data, PHONE_NOTICE_FILE)), false);
 });
 
+void test("nothing goes to a phone before the app knows that the person still allows it", async () => {
+  const desk = await deskOn();
+  const [removed, stays] = [await withPhone(desk), await withPhone(desk)];
+  await desk.workspace(removePhone(removed.id));
+  const next = await deskOn(desk.server, desk.data, 1);
+  assert.equal(next.state.failures.length, 1);
+  await next.changed(await asksSite(next, "Harbor Grid", "Designer"));
+  assert.deepEqual(passedOn(next), []);
+  // Each phone hands its way over again as it calls.
+  await next.notices.set(stays.way, stays.asker);
+  desk.server.notices.length = 0;
+  await next.changed(await asksSite(next, "Orchard Lane", "Gardener"));
+  assert.deepEqual(passedOn(next), [[SITE, "Gardener, Orchard Lane"]]);
+});
+
+void test("a phone that was not reached is tried again after the next start, and then no more", async () => {
+  const desk = await deskOn();
+  const { way, asker, id } = await phoneOf(desk, "Rana’s phone");
+  desk.server.down = true;
+  assert.deepEqual(await desk.notices.set(way, asker), { reached: false });
+  desk.server.down = false;
+  const next = await deskOn(desk.server, desk.data);
+  assert.deepEqual([...(await next.notices.standing())], [[id, "failing"]]);
+  assert.deepEqual(await next.notices.set(way, asker), { reached: true });
+  assert.equal(desk.server.notices.length, 1);
+  const last = await deskOn(desk.server, desk.data);
+  assert.deepEqual([...(await last.notices.standing())], [[id, "on"]]);
+  assert.deepEqual(await last.notices.set({ ...way, language: "ar" }, asker), { reached: true });
+  assert.equal(desk.server.notices.length, 1);
+});
+
+void test("what the person saw and put aside is not told of, nor sent again", async () => {
+  const desk = await deskOn();
+  await withPhone(desk);
+  desk.state.sees = true;
+  const [seen, sooner] = [
+    await asksSite(desk, "Orchard Lane", "Gardener"),
+    await asksSite(desk, "Northwind Books", "Editor"),
+  ];
+  for (const application of [seen, sooner]) {
+    await desk.changed(application);
+    await desk.workspace(setSettled(application, true));
+  }
+  desk.state.sees = false;
+  // Something else of it changed before their minute was over.
+  await desk.changed(sooner);
+  await desk.pass();
+  await desk.pass();
+  assert.deepEqual(passedOn(desk), []);
+  desk.server.down = true;
+  const failed = await asksSite(desk, "Harbor Grid", "Designer");
+  await desk.changed(failed);
+  await desk.workspace(setSettled(failed, true));
+  desk.server.down = false;
+  await desk.pass();
+  assert.deepEqual(passedOn(desk), []);
+  assert.deepEqual(desk.state.waiting, []);
+});
+
 void test("a phone that the server knows no more is forgotten here too", async () => {
   const desk = await deskOn();
   const file = join(desk.data, PHONE_NOTICE_FILE);
@@ -237,6 +297,28 @@ void test("a refusal for a way the phone replaced meanwhile leaves the new one",
     desk.server.notices.map(({ phone }) => phone),
     [again.way.phone],
   );
+});
+
+void test("a refusal for the way before leaves the one that is being kept", async () => {
+  const desk = await deskOn();
+  const { id } = await withPhone(desk);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  desk.state.slow = promise;
+  desk.server.refuses.push(new TokenGone());
+  await desk.notices.changed(await asksSite(desk, "Orchard Lane", "Gardener"));
+  desk.state.slow = Promise.resolve();
+  const again = await phoneOf(desk, "Another registration");
+  // The refusal comes while the file with the new way is written.
+  let asked = 0;
+  const asker = phoneAsker(() => {
+    asked += 1;
+    if (asked === 2) resolve();
+    return true;
+  }, id);
+  assert.deepEqual(await desk.notices.set(again.way, asker), { reached: true });
+  await desk.notices.idle();
+  assert.equal(asked, 2);
+  assert.deepEqual([...(await desk.notices.standing())], [[id, "on"]]);
 });
 
 void test("a phone the person removes while it hands over its way leaves none here", async () => {
@@ -285,14 +367,21 @@ void test("a removed phone gets nothing, also where its key cannot be deleted fr
   assert.ok(kept.includes(Redacted.value(stays.way.key)));
 });
 
-void test("a computer too old for the server says so, and does not try again", async () => {
+void test("a computer too old for the server says so, and calls it no more", async () => {
   const desk = await deskOn();
   const { way, asker, id } = await phoneOf(desk, "Rana’s phone");
   desk.server.tooOld = new AppTooOld();
   assert.deepEqual(await desk.notices.set(way, asker), { reached: false, outdated: true });
   assert.deepEqual([...(await desk.notices.standing())], [[id, "outdated"]]);
+  const { calls } = desk.state;
   await desk.changed(await asksSite(desk, "Orchard Lane", "Gardener"));
+  assert.deepEqual(await desk.notices.set(way, asker), { reached: false, outdated: true });
+  assert.equal(desk.state.calls, calls);
   assert.deepEqual(desk.state.waiting, []);
+  // Another start may be of a newer app.
+  desk.server.tooOld = undefined;
+  const next = await deskOn(desk.server, desk.data);
+  assert.deepEqual(await next.notices.set(way, asker), { reached: true });
 });
 
 void test("nothing is sent while Phone access is off", async () => {

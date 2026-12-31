@@ -117,7 +117,7 @@ export class StandInServer {
       handlers.handleAll({
         setPhone: Effect.fn(function* ({ payload }) {
           const kept = phones.get(yield* own) ?? (yield* Effect.die("Its key is known"));
-          if (kept.state !== undefined && payload.change <= kept.state.change)
+          if (kept.state !== undefined && payload.change < kept.state.change)
             yield* new Outdated({ latest: kept.state.change });
           kept.state = payload;
         }),
