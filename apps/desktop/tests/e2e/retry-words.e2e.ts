@@ -17,7 +17,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { appWith, FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls, send, shownId } from "./job-steps.ts";
+import { firstTurnCalls, openAgain, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { untilNoCheck } from "./posting-steps.ts";
 
@@ -57,19 +57,6 @@ async function endsWithoutRetry(page: Page, say: Say): Promise<void> {
   assert.equal(await feed.getByText(say("run.tryAgain"), { exact: false }).count(), 0);
 }
 
-/** Leaves the open application for the list, and opens it again, as the person does. */
-async function openAgain(page: Page): Promise<void> {
-  const id = shownId(page);
-  await page.evaluate(() => {
-    location.hash = "#applications";
-  });
-  await shown(page.locator("main li").first(), { timeout: STEP_MS });
-  await page.evaluate((application) => {
-    location.hash = `#workspace/${application}`;
-  }, id);
-  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
-}
-
 void test(`a run's end after the posting closed offers no Try again, in ar`, LIMIT, async () => {
   const posting = postingOf("closed-ar");
   const since = forms.requests.length;
@@ -79,7 +66,7 @@ void test(`a run's end after the posting closed offers no Try again, in ar`, LIM
     // The watch drops a check asked while the workspace's own check still runs.
     await untilNoCheck(app.page, forms.requests, shownId(app.page), since);
     forms.closePosting(posting);
-    await openAgain(app.page);
+    await openAgain(app.page, shownId(app.page));
     await shown(app.page.getByText(say("feed.postingClosed"), { exact: true }), {
       timeout: STEP_MS,
     });

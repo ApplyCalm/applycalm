@@ -13,7 +13,7 @@ import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
-import { send, shownId } from "./job-steps.ts";
+import { openAgain, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -96,18 +96,6 @@ async function otherStarts(page: Page, startAsked: string): Promise<string> {
   if (started.kind !== "started") throw new Error("The other application did not start");
   await untilMade(startAsked);
   return started.application;
-}
-
-/** Leaves the open application for the list, and opens application `id` again, as the person does. */
-async function openAgain(page: Page, id: string): Promise<void> {
-  await page.evaluate(() => {
-    location.hash = "#applications";
-  });
-  await shown(page.locator("main li").first(), { timeout: STEP_MS });
-  await page.evaluate((application) => {
-    location.hash = `#workspace/${application}`;
-  }, id);
-  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
 
 /**
