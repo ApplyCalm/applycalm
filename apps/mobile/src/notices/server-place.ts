@@ -73,6 +73,11 @@ export class ServerPlace {
     return this.#kept?.now?.computer;
   }
 
+  /** Whether the server may still have a registration that is over. */
+  get ending(): boolean {
+    return (this.#kept ?? NONE).over.length > 0;
+  }
+
   get handed(): string | undefined {
     return this.#kept?.handed;
   }

@@ -5,19 +5,29 @@ import { test } from "node:test";
 import { mock } from "bun:test";
 import { CHANNEL } from "@applycalm/server-contract/channel";
 
-const android = {
+interface Android {
   /** What was asked of the phone, in turn. */
-  heard: [] as string[],
+  readonly heard: string[];
+  granted: boolean;
+  canAskAgain: boolean;
+  /** How loud the person left the app's notifications. */
+  importance: number;
+  fault: Error | undefined;
+  /** The tap that started the app. */
+  started: Response | undefined;
+  /** Whether Android has the page that this intent names. */
+  page: boolean;
+  readonly taps: Set<(response: Response) => void>;
+}
+const android: Android = {
+  heard: [],
   granted: false,
   canAskAgain: true,
-  /** How loud the person left the app's notifications. */
   importance: 6,
-  fault: undefined as Error | undefined,
-  /** The tap that started the app. */
-  started: undefined as Response | undefined,
-  /** Whether Android has the page that this intent names. */
+  fault: undefined,
+  started: undefined,
   page: true,
-  taps: new Set<(response: Response) => void>(),
+  taps: new Set(),
 };
 interface Response {
   readonly notification: { readonly request: { readonly content: { readonly data: unknown } } };

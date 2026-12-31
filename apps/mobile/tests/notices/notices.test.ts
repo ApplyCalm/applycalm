@@ -195,6 +195,25 @@ void test("turned off, neither the server nor the phone nor the computer knows o
 );
 
 void test(
+  "an app that ended while it was turned off takes the notifications away later",
+  LIMIT,
+  () =>
+    turnedOn(async (now, guest) => {
+      await now.notices.settled();
+      const { calls } = now;
+      const { cleared } = now.system;
+      now.slow = new Promise(() => undefined);
+      now.wants(false);
+      await answers(guest, ["setNotices", 2]);
+      await until(() => now.calls > calls);
+      now.slow = Promise.resolve();
+      await now.restarts();
+      await now.says("off");
+      equal(now.system.cleared, cleared + 1);
+    }),
+);
+
+void test(
   "turned off without the server, the phone says so and deletes it there later",
   LIMIT,
   () =>
