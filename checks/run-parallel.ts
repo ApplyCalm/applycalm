@@ -46,6 +46,7 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
       tsc("core", "packages/core"),
       tsc("harness-bridge", "packages/harness-bridge"),
       tsc("resume-engine", "packages/resume-engine"),
+      tsc("server-contract", "packages/server-contract"),
       tsc("spikes", "spikes"),
     ],
   ],
