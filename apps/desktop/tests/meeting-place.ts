@@ -25,6 +25,8 @@ export interface MeetingPlace {
   readonly waiting: () => number;
   /** Keeps what the phones say from now on, until what this answers is called. */
   readonly holdBack: () => () => void;
+  /** Closes each phone that comes from now on with `code`. */
+  readonly refuse: (code: number) => void;
   readonly close: () => Promise<void>;
 }
 
@@ -39,12 +41,12 @@ const passes = (from: WebSocket, say: (data: Uint8Array) => void) =>
     if (data instanceof Uint8Array) say(data);
   });
 
-export async function meetingPlace(): Promise<MeetingPlace> {
-  const server = createServer();
-  const upgrades = new WebSocketServer({ noServer: true });
+/** Who waits at the server, and how it joins a phone to its computer. */
+function meetings() {
   const waiting = new Map<string, WebSocket>();
   const computers = inOrder<Waiting>();
   let held: (() => void)[] | undefined;
+  let refused: number | undefined;
 
   const waits = (socket: WebSocket, request: IncomingMessage) => {
     const forPhone = createHash("sha256").update(keyOf(request)).digest("base64url");
@@ -56,6 +58,7 @@ export async function meetingPlace(): Promise<MeetingPlace> {
     computers.put({ socket, forPhone, version: versionOf(request) });
   };
   const comes = (phone: WebSocket, request: IncomingMessage) => {
+    if (refused !== undefined) return phone.close(refused);
     const key = keyOf(request);
     const computer = waiting.get(key);
     if (computer === undefined) return phone.close(MEET_CLOSED.nobody);
@@ -68,6 +71,25 @@ export async function meetingPlace(): Promise<MeetingPlace> {
     computer.on("close", () => phone.close(MEET_CLOSED.left));
     phone.on("close", () => computer.close(MEET_CLOSED.left));
   };
+  const holdBack = () => {
+    const kept: (() => void)[] = [];
+    held = kept;
+    return () => {
+      held = undefined;
+      for (const say of kept) say();
+    };
+  };
+  const refuse = (code: number) => {
+    refused = code;
+  };
+  return { waits, comes, holdBack, refuse, waiting: () => waiting.size, computer: computers.next };
+}
+
+export async function meetingPlace(): Promise<MeetingPlace> {
+  // Nothing but meetings is here, and an app that asks for more is told so.
+  const server = createServer((_request, response) => response.writeHead(404).end());
+  const upgrades = new WebSocketServer({ noServer: true });
+  const { waits, comes, ...place } = meetings();
   server.on("upgrade", (request, socket, head) =>
     upgrades.handleUpgrade(request, socket, head, (one) => {
       one.on("error", () => one.terminate());
@@ -81,20 +103,13 @@ export async function meetingPlace(): Promise<MeetingPlace> {
   const at = server.address();
   if (at === null || typeof at === "string") throw new Error("The server has no port.");
   return {
+    ...place,
     address: `http://127.0.0.1:${at.port}`,
-    computer: computers.next,
-    waiting: () => waiting.size,
-    holdBack: () => {
-      const kept: (() => void)[] = [];
-      held = kept;
-      return () => {
-        held = undefined;
-        for (const say of kept) say();
-      };
-    },
     close: async () => {
       for (const socket of upgrades.clients) socket.terminate();
+      if (!server.listening) return;
       server.close();
+      server.closeAllConnections();
       await once(server, "close");
     },
   };

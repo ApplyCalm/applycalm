@@ -6,7 +6,7 @@ import {
   withMainActivity,
   withMainApplication,
 } from "expo/config-plugins";
-import { addressOf } from "@applycalm/server-contract/client";
+import { addressOf } from "@applycalm/server-contract/address";
 import { ID } from "./src/app-id.ts";
 import { LANGUAGES } from "./src/languages.ts";
 import { SCHEME } from "@applycalm/core/phone-link/app-address";

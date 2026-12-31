@@ -153,6 +153,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.chooseCodexAccount,
   CHANNELS.revokeConfirmedSite,
   PHONE_CHANNELS.turnPhoneAccess,
+  PHONE_CHANNELS.turnPhonesAway,
   PHONE_CHANNELS.answerPhone,
   PHONE_CHANNELS.removePhone,
   OUTSIDE_CHANNELS.turn,

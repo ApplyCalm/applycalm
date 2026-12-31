@@ -8,6 +8,7 @@ import { findPhone, keyOfPhone } from "@applycalm/core/paired-devices";
 import { type MeetKey, phonesKey } from "@applycalm/server-contract/meeting";
 import { Redacted } from "effect";
 import { type AtServer, MeetingLine } from "./meeting-line.ts";
+import type { AwayTrouble } from "../shared/phones.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { keepKeys, type Keys, keysIn, type PhoneKeys } from "./phone-meeting-file.ts";
 import type { Caller, Visit } from "./phone-socket.ts";
@@ -18,6 +19,12 @@ export const KEY_LASTS_MS = 24 * 60 * 60_000;
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest();
 const newKey = (): MeetKey => Redacted.make(randomBytes(32).toString("base64url"));
+/** The one that Settings shows comes first. */
+const TROUBLES = [
+  ["outdated", "outdated"],
+  ["replaced", "replaced"],
+  ["away", "noServer"],
+] as const;
 const same = (one: MeetKey, other: MeetKey) => Redacted.value(one) === Redacted.value(other);
 /** One from later than now was kept while the clock was wrong, and its age is unknown. */
 const lasts = (at: number, now = Date.now()) => at <= now && now - at < KEY_LASTS_MS;
@@ -34,6 +41,8 @@ export interface MeetingOptions {
   /** Meets a phone that came, which has to be the one of this public key. */
   readonly meet: (caller: Caller, publicKey: string) => Visit;
   readonly failed: (error: unknown) => void;
+  /** Hears that `trouble` or a phone that can come this way may be another one now. */
+  readonly changed: () => void;
 }
 
 export class PhoneMeeting {
@@ -62,21 +71,41 @@ export class PhoneMeeting {
       try {
         this.#keys = undefined;
         const keys = await this.#leaveOut();
-        this.#failing = false;
+        this.#fails(false);
         this.#on = true;
         for (const publicKey of keys.keys()) this.#wait(publicKey);
         return true;
       } catch (error) {
         if (!this.#failing) this.#options.failed(error);
-        this.#failing = true;
+        this.#fails(true);
         return false;
       }
     });
   }
 
+  #fails(failing: boolean): void {
+    if (failing === this.#failing) return;
+    this.#failing = failing;
+    this.#options.changed();
+  }
+
+  /** What keeps every phone, or some of them, from coming this way now. */
+  get trouble(): AwayTrouble | undefined {
+    if (this.#failing) return "unread";
+    const states = new Set([...this.#lines.values()].map(({ state }) => state));
+    return TROUBLES.find(([state]) => states.has(state))?.[1];
+  }
+
+  /** Whether `phone` keeps a key and can come this way. Nothing while this does not wait at all. */
+  async knows(phone: number): Promise<boolean | undefined> {
+    const publicKey = await this.#publicKey(phone);
+    return this.#on ? this.#keys?.get(publicKey)?.kept !== undefined : undefined;
+  }
+
   /** Leaves the server. The keys stay for the next start. */
   stop(): void {
     this.#on = false;
+    this.#failing = false;
     for (const line of this.#lines.values()) line.close();
     this.#lines.clear();
   }
@@ -133,6 +162,7 @@ export class PhoneMeeting {
       // The person can turn this off while the file is written.
       if (!saved || !this.#on) return false;
       this.#wait(publicKey);
+      this.#options.changed();
       return true;
     });
   }
@@ -155,10 +185,11 @@ export class PhoneMeeting {
     if (key === undefined) return;
     const line = this.#lines.get(publicKey);
     if (line !== undefined) return line.use(key);
-    const { server, failed, meet } = this.#options;
+    const { server, failed, changed, meet } = this.#options;
+    const options = { server, failed, changed, key };
     this.#lines.set(
       publicKey,
-      new MeetingLine({ server, failed, key, meet: (caller) => meet(caller, publicKey) }),
+      new MeetingLine({ ...options, meet: (caller) => meet(caller, publicKey) }),
     );
   }
 

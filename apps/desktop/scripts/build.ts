@@ -11,7 +11,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addressOf } from "@applycalm/server-contract/client";
+import { addressOf } from "@applycalm/server-contract/address";
 import { build as pack } from "electron-builder";
 import { build as buildPage } from "vite";
 import { writeBesideMain } from "./beside-main.ts";

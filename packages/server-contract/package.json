@@ -5,6 +5,7 @@
   "description": "What ApplyCalm's own server can be asked, for a person who turned it on: each call, what it carries and how it is refused. The server's code is in a private repository.",
   "type": "module",
   "exports": {
+    "./address": "./src/address.ts",
     "./api": "./src/api.ts",
     "./caller": "./src/caller.ts",
     "./channel": "./src/channel.ts",

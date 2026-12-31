@@ -289,14 +289,26 @@ export class PhoneAccess {
     return {
       access: this.#listening,
       tailscale: this.#options.addresses().some(isTailscaleAddress),
-      phones: phones.map((phone) => ({
-        ...phone,
-        id: String(phone.id),
-        here: this.#guests.isHere(phone.id),
-        notices: notices.get(phone.id) ?? null,
-      })),
+      away: this.#away(),
+      phones: await Promise.all(
+        phones.map(async (phone) => ({
+          ...phone,
+          id: String(phone.id),
+          here: this.#guests.isHere(phone.id),
+          notices: notices.get(phone.id) ?? null,
+          away: (await this.#meeting?.knows(phone.id)) ?? null,
+        })),
+      ),
       pairing: this.#pairingShown(),
     };
+  }
+
+  #away(): PhonesView["away"] {
+    if (this.#meeting === undefined) return null;
+    if (this.#saved()?.throughServer !== true) return { choice: "off" };
+    if (this.#leftServer) return { choice: "offNotSaved" };
+    const { trouble } = this.#meeting;
+    return trouble === undefined ? { choice: "on" } : { choice: "on", trouble };
   }
 
   quit(): Promise<void> {

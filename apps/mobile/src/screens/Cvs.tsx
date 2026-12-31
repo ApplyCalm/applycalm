@@ -25,7 +25,7 @@ import { addWords } from "./cvs/add-words.ts";
 import { CvRow } from "./cvs/CvRow.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { whyOld } from "./pinned.ts";
-import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
+import { Away, isOutdated, OldList, OutdatedNotice } from "./Unreached.tsx";
 
 /** The way to the facts every CV is written from. */
 function ToProfile() {
@@ -96,7 +96,7 @@ function MayBeOld({ connection, list }: InsideProps) {
   const { t } = useTranslation();
   const why = whyOld(useHeld(connection !== "open", QUIET_MS), list);
   if (why === undefined) return null;
-  if (why === "away") return <OldBanner away={connection === "away"} text={t("needs.awayShort")} />;
+  if (why === "away") return <OldList away={connection === "away"} />;
   return (
     <Banner icon={CircleAlert} tone="attention" text={t("applications.notGiven")}>
       <Button label={t("action.again")} onPress={cvList.again} />

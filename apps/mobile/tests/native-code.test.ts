@@ -27,6 +27,14 @@ void test("on Android the app's connections read through the check of each frame
   match(code, /private object ShortFrames : javax\.net\.SocketFactory/);
 });
 
+void test("on Android the check leaves a connection with TLS alone, as it sees no frame there", () => {
+  const code = withCheckedSockets(MADE);
+  match(
+    code,
+    /if \(first\) sealed = byte == 0x15 \|\| byte == 0x16\n\s+first = false\n\s+if \(sealed\) return\n/,
+  );
+});
+
 void test("on Android a compressed frame ends the connection, as it could unpack to any size", () => {
   match(
     withCheckedSockets(MADE),

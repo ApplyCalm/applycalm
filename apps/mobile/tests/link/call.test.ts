@@ -5,7 +5,8 @@ import { createServer } from "node:net";
 import type { Duplex } from "node:stream";
 import { test } from "node:test";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import { type CallOver, ComputerCall, QUIET_MS, urlOf } from "../../src/link/call.ts";
+import { type CallOver, ComputerCall } from "../../src/link/call.ts";
+import { QUIET_MS } from "../../src/link/ways.ts";
 import { TestClock } from "./test-clock.ts";
 import { HERE, TestComputer, until } from "./test-computer.ts";
 import { testCrypto } from "./test-crypto.ts";
@@ -17,7 +18,7 @@ const NOBODY = ["127.0.0.3", "127.0.0.4"];
 function calling(computer: { hosts: readonly string[]; port: number; key: Uint8Array }) {
   const clock = new TestClock();
   const heard: FromComputer[] = [];
-  const opened: string[] = [];
+  const opened: (string | undefined)[] = [];
   const over: CallOver[] = [];
   const own = testCrypto.newKeyPair();
   const call = new ComputerCall(
@@ -43,12 +44,6 @@ async function withComputer(body: (computer: TestComputer) => Promise<void>): Pr
     computer.close();
   }
 }
-
-void test("an IPv6 address stands in brackets before its port", () => {
-  assert.equal(urlOf("192.168.1.20", 24_000), "ws://192.168.1.20:24000");
-  const { hostname, port } = new URL(urlOf("fd7a:115c:a1e0::7", 24_000));
-  assert.deepEqual([hostname, port], ["[fd7a:115c:a1e0::7]", "24000"]);
-});
 
 void test("a call reaches the computer, and each side hears the other", LIMIT, () =>
   withComputer(async (computer) => {
@@ -82,6 +77,25 @@ void test("a computer that falls silent is lost, also while the person there is 
     assert.deepEqual(waits(), [QUIET_MS]);
     phone.clock.pass();
     assert.deepEqual(phone.over, ["lost"]);
+  }),
+);
+
+void test("the phone says each number back at once, and hears nothing else of it", LIMIT, () =>
+  withComputer(async (computer) => {
+    const phone = calling({ ...computer.place, key: computer.own.publicKey });
+    const guest = await computer.guest();
+    await guest.end.allow(computer.place);
+    for (const number of [1, 2]) await guest.end.send({ type: "beat", number });
+    await until(() => guest.heard.length === 2);
+    assert.deepEqual(guest.heard, [
+      { type: "beat", number: 1 },
+      { type: "beat", number: 2 },
+    ]);
+    assert.deepEqual(
+      phone.heard.map(({ type }) => type),
+      ["pair"],
+    );
+    phone.call.end();
   }),
 );
 

@@ -12,7 +12,7 @@ export function ComputerPage() {
   const { t } = useTranslation();
   const view = useLink();
   if (view.state !== "paired") return <Page>{null}</Page>;
-  const { name, host, connection } = view;
+  const { name, host, connection, throughServer = false } = view;
   return (
     <Page>
       <Card note={t("settings.keepsShort")}>
@@ -25,9 +25,13 @@ export function ComputerPage() {
           <Marked {...connectionWords(t)[connection]} size="body" state />
         </Fact>
         <Fact name={t("settings.address")}>
-          <Words selectable address>
-            {host}
-          </Words>
+          {throughServer ? (
+            <Words>{t("settings.throughServer")}</Words>
+          ) : (
+            <Words selectable address>
+              {host}
+            </Words>
+          )}
         </Fact>
       </Card>
     </Page>

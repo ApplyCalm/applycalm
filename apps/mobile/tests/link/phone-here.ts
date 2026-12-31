@@ -2,8 +2,8 @@
 // phone's safe and its clock.
 import assert from "node:assert/strict";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import { ANSWER_MS, QUIET_MS } from "../../src/link/call.ts";
 import { PhoneLink } from "../../src/link/phone-link.ts";
+import { ANSWER_MS, type Meets, QUIET_MS } from "../../src/link/ways.ts";
 import { TestBox } from "./test-box.ts";
 import { TestClock } from "./test-clock.ts";
 import { type Guest, TestComputer, until } from "./test-computer.ts";
@@ -28,14 +28,15 @@ export interface Here {
   readonly link: PhoneLink;
 }
 
-export const phoneWith = (box: TestBox, clock: TestClock) =>
-  new PhoneLink({ crypto: testCrypto, digest: testDigest, clock }, box);
+export const phoneWith = (box: TestBox, clock: TestClock, meets?: Meets) =>
+  new PhoneLink({ crypto: testCrypto, digest: testDigest, clock, meets }, box);
 
-export async function here(body: (at: Here) => Promise<void>): Promise<void> {
+/** Runs `body` with a phone and a computer. The phone's build knows the server where `meets` is given. */
+export async function here(body: (at: Here) => Promise<void>, meets?: Meets): Promise<void> {
   const computer = new TestComputer();
   await computer.open();
   const [box, clock] = [new TestBox(), new TestClock()];
-  const link = phoneWith(box, clock);
+  const link = phoneWith(box, clock, meets);
   try {
     await link.start();
     await body({ computer, box, clock, link });

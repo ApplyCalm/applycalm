@@ -5,7 +5,10 @@ import { ComputerEnd } from "@applycalm/core/phone-link/link";
 import type { FromPhone } from "@applycalm/core/phone-link/messages";
 import type { Invite } from "@applycalm/core/phone-link/invite";
 import { Redacted } from "effect";
+import type { MeetKey } from "@applycalm/server-contract/meeting";
+import { MeetingLine } from "../../../desktop/src/main/meeting-line.ts";
 import { PhoneListener } from "../../../desktop/src/main/phone-listener.ts";
+import type { Caller, Visit } from "../../../desktop/src/main/phone-socket.ts";
 import { testCrypto } from "./test-crypto.ts";
 
 export const HERE = "127.0.0.1";
@@ -42,30 +45,46 @@ export class TestComputer {
   /** How many connections came, also those that got nowhere. */
   calls = 0;
   #port = 0;
-  readonly #listener = new PhoneListener({
-    failed: (error) => this.faults.push(error),
-    meet: ({ wire, known }) => {
-      this.calls += 1;
-      let guest: Guest | undefined;
-      const end: LaterEnd = new LaterEnd(testCrypto, this.own, wire, {
-        opened: (key) => {
-          known();
-          guest = { key, end, heard: [], gone: false };
-          this.guests.push(guest);
-        },
-        message: (message) => guest?.heard.push(message),
-        ended: () => undefined,
+  #line: MeetingLine | undefined;
+  readonly #hears = {
+    failed: (error: unknown) => this.faults.push(error),
+    meet: (caller: Caller) => this.#meet(caller),
+  };
+  readonly #listener = new PhoneListener(this.#hears);
+
+  #meet({ wire, known }: Caller): Visit {
+    this.calls += 1;
+    let guest: Guest | undefined;
+    const end: LaterEnd = new LaterEnd(testCrypto, this.own, wire, {
+      opened: (key) => {
+        known();
+        guest = { key, end, heard: [], gone: false };
+        this.guests.push(guest);
+      },
+      message: (message) => guest?.heard.push(message),
+      ended: () => undefined,
+    });
+    return {
+      receive: (frame) => end.receive(frame),
+      late: () => end.end(),
+      gone: () => {
+        end.end();
+        if (guest !== undefined) guest.gone = true;
+      },
+    };
+  }
+
+  /** Waits for the phone at the server at `address` too, or with another `key` from now on. */
+  waitsAt(address: string, key: MeetKey): void {
+    if (this.#line === undefined)
+      this.#line = new MeetingLine({
+        server: { address, version: "1.2.3" },
+        key,
+        ...this.#hears,
+        changed: () => undefined,
       });
-      return {
-        receive: (frame) => end.receive(frame),
-        late: () => end.end(),
-        gone: () => {
-          end.end();
-          if (guest !== undefined) guest.gone = true;
-        },
-      };
-    },
-  });
+    else this.#line.use(key);
+  }
 
   get place() {
     return { hosts: [HERE], port: this.#port };
@@ -82,8 +101,14 @@ export class TestComputer {
     return true;
   }
 
+  /** Leaves its network. It still waits at the server, where it does. */
+  leaveHome(): void {
+    this.#listener.close();
+  }
+
   close(): void {
     this.#listener.close();
+    this.#line?.close();
   }
 
   invite(): Invite {

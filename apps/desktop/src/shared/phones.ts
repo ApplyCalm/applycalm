@@ -17,6 +17,9 @@ const PhoneSchema = Schema.Struct({
   /** It gets notifications while its app is closed. The last one did not get through, or this
    * computer's ApplyCalm is too old for the server. */
   notices: Schema.NullOr(PhoneNoticesSchema),
+  /** It can also reach this computer through ApplyCalm's own server. Null while that is off or not
+   * known. */
+  away: Schema.NullOr(Schema.Boolean),
 });
 export type Phone = typeof PhoneSchema.Type;
 
@@ -39,6 +42,21 @@ const PairingSchema = Schema.Union([
 ]);
 export type PairingShown = typeof PairingSchema.Type;
 
+const AwayTroubleSchema = Schema.Literals(["unread", "outdated", "replaced", "noServer"]);
+export type AwayTrouble = typeof AwayTroubleSchema.Type;
+
+/** The way through ApplyCalm's own server, which the person turns on. */
+const AwaySchema = Schema.Union([
+  Schema.Struct({ choice: Schema.Literals(["off", "offNotSaved"]) }),
+  Schema.Struct({
+    choice: Schema.Literal("on"),
+    /** Why no phone can come this way now: this computer cannot read its keys, its ApplyCalm is too
+     * old for the server, another computer waits in its place, or no server answers. */
+    trouble: Schema.optionalKey(AwayTroubleSchema),
+  }),
+]);
+export type PhonesAway = typeof AwaySchema.Type;
+
 const PhonesSchema = Schema.Struct({
   access: Schema.Union([
     Schema.Struct({
@@ -52,6 +70,8 @@ const PhonesSchema = Schema.Struct({
   ]),
   /** This computer has an address of the person's Tailscale now. */
   tailscale: Schema.Boolean,
+  /** Null in a build that knows no server. */
+  away: Schema.NullOr(AwaySchema),
   phones: Schema.Array(PhoneSchema),
   pairing: Schema.NullOr(PairingSchema),
 });
@@ -66,6 +86,7 @@ type AnswerPhone = typeof AnswerPhoneSchema.Type;
 export const PHONE_CHANNELS = {
   getPhones: "phones:get",
   turnPhoneAccess: "phones:turn-access",
+  turnPhonesAway: "phones:turn-away",
   otherPhonePort: "phones:other-port",
   showPhoneCode: "phones:show-code",
   stopPairing: "phones:stop-pairing",
@@ -79,6 +100,8 @@ export interface PhonesBridge {
   /** Whether phones may connect, the ones allowed, and how adding one stands. */
   readonly getPhones: () => Promise<PhonesView>;
   readonly turnPhoneAccess: (on: boolean) => Promise<void>;
+  /** Lets the phones connect from other networks through ApplyCalm's own server, or not any more. */
+  readonly turnPhonesAway: (on: boolean) => Promise<void>;
   /** Leaves a port another program holds on any network. Each phone then has to read a new code. */
   readonly otherPhonePort: () => Promise<void>;
   /** Shows a code for one phone. It does nothing while no phone can reach this computer. */

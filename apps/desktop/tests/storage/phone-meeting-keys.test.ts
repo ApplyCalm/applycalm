@@ -9,20 +9,9 @@ import { Redacted } from "effect";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { KEY_LASTS_MS, PhoneMeeting } from "../../src/main/phone-meeting.ts";
 import { PHONE_MEETING_FILE } from "../../src/main/phone-meeting-file.ts";
+import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { hearsPast, scriptedPhone } from "../scripted-phone.ts";
-import {
-  type At,
-  atServer,
-  away,
-  callsFrom,
-  endsFor,
-  holdClock,
-  keeps,
-  later,
-  near,
-  VERSION,
-  welcomed,
-} from "./phone-away.ts";
+import { type At, atServer, away, holdClock, later, near, VERSION } from "./phone-away.ts";
 import { type Desk, paired } from "./phone-desk.ts";
 
 const textOf = ({ meet }: Awaited<ReturnType<typeof welcomed>>): string => {
@@ -98,6 +87,7 @@ void test("the key of a phone removed since this computer last waited goes too",
       workspace,
       server: { address: place.address, version: VERSION },
       wanted: () => true,
+      changed: () => assert.fail("Settings shows nothing of it"),
       meet: () => assert.fail("Nothing waits at the server"),
       failed: (error) => assert.fail(String(error)),
     });
@@ -195,6 +185,9 @@ void test("keys that cannot be read for a while are read again, and none is lost
       // Nothing is said of a key, as "none" would make the phone forget a good one.
       assert.equal((await welcomed(omar)).meet, undefined);
       assert.equal(desk.faults.splice(0).length, 1, "It is said once, and not at each look");
+      const unread = await desk.access.view();
+      assert.deepEqual(unread.away, { choice: "on", trouble: "unread" });
+      assert.deepEqual(new Set(unread.phones.map((phone) => phone.away)), new Set([null]));
       rmdirSync(file);
       renameSync(`${file}.away`, file);
       later(LOOK_MS);
@@ -276,8 +269,10 @@ void test("an Off that cannot be saved holds until the person turns it on again"
       mkdirSync(join(desk.data, "settings.json.next"));
       await assert.rejects(desk.access.throughServer(false));
       const home = await staysOff(at, phone);
+      assert.deepEqual((await desk.access.view()).away, { choice: "offNotSaved" });
       // The file says On already, so this needs no save.
       await desk.access.throughServer(true);
+      assert.deepEqual((await desk.access.view()).away, { choice: "on" });
       assert.notEqual(await keeps(home, (await welcomed(home)).meet), phone.key);
       await place.computer();
     });
