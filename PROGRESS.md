@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. GitHub's checks. The owner asked on 2026-12-29 for checks that are four times as fast, with a pull request for each win, and is asked before one of them merges. The four are #743, #744, #746 and #747, and build on each other in this order.
+1. GitHub's checks. The owner asked on 2026-12-29 for checks that are four times as fast, with a pull request for each win, and is asked before one of them merges. The four are #743, #744, #746 and #747, and build on each other in this order. Three reviewers read them in two rounds.
 2. Pi with the person's own setup, then applications from another computer, then the open boxes of the roadmap that need nothing from the owner. Codex, Claude Code, OpenCode, Antigravity, Kiro and Grok Build have their switch on `main`.
 
 The code audit is closed. Its last reports are Next 1294 and 1402.
