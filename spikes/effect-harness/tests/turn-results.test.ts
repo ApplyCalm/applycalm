@@ -32,9 +32,16 @@ await test("the ping after cancellation must run and finish normally", () => {
   assert.equal(passes({ ...steps, afterCancel: { ...afterCancel, toolRan: false } }), false);
 });
 
-await test("a complete reply still needs a hold, a cancellation and an interruption", () => {
+await test("a missing hold, interruption or expected stop reason fails the run", () => {
   assert.equal(passes({ ...steps, pause: { ...pause, stillWaitingAfterHold: false } }), false);
   assert.equal(passes({ ...steps, cancel: { ...cancel, stopReason: "end_turn" } }), false);
   assert.equal(passes({ ...steps, cancel: { ...cancel, toolServerSawInterrupt: false } }), false);
-  assert.equal(passes({}), false);
+  assert.equal(passes({ ...steps, tool: { ...tool, stopReason: "max_tokens" } }), false);
+  assert.equal(passes({ ...steps, pause: { ...pause, stopReason: "max_tokens" } }), false);
+});
+
+await test("when the run stops before the first step every turn check fails", () => {
+  const results = Object.values(turnChecks({}));
+  assert.ok(results.length > 0);
+  assert.ok(results.every((passed) => !passed));
 });
