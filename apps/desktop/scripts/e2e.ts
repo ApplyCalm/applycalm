@@ -165,15 +165,8 @@ function groupAlive(run: ActiveRun): boolean {
   if (pid === undefined) return false;
   if (process.platform === "win32")
     return run.child.exitCode === null && run.child.signalCode === null;
-  try {
-    process.kill(-pid, 0);
-    return true;
-  } catch (error) {
-    const code = errorCode(error);
-    if (code === "ESRCH") return false;
-    if (code === "EPERM") return true;
-    throw error;
-  }
+  // Unix takes a group's number below zero.
+  return processAlive(-pid);
 }
 
 async function waitGroupGone(run: ActiveRun, limitMs: number): Promise<boolean> {

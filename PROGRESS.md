@@ -43,6 +43,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2027-01-01 Five tests of the desktop no longer hang on the machine's pace or on a stand-in, as the council asked. One of them now has a real file that cannot be removed.
+- 2027-01-01 Six tests of the design checks fail now when a check goes blind to an inert page, misses words over the product's name, or takes the focus or a style sheet from the page it reads.
 - 2027-01-01 The preload code uses its two helpers for every call with no answer and every word with nothing beside it, where 13 files wrote them out. The page can call and hear what it could before.
 - 2027-01-01 The two tools that search what the person saved share one search, and sign-in and a turn read Codex's events in one way. What the agent gets stays the same.
 - 2027-01-01 The guard reads each address once and builds its lists of a name as on an ID without a step that did nothing. It decides as before.
@@ -78,4 +79,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Core tests now follow questions and submission notices across runs. They also check the application that waits, the files a turn reads and what happens to a queued message after an edit.
 - 2027-01-01 Core tests check what stays on disk after a refused write, which CV and job details survive a restart, and which application a change belongs to.
 - 2027-01-01 The core tests now share the temporary workspace, job and CV fixtures. The migration tests still name each version they load into SQLite.
-- 2027-01-01 Job board packs and email drafts now share the file and database writes. Questions and application records reuse the runs they read.

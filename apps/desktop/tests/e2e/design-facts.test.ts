@@ -211,7 +211,7 @@ void test("an icon button that centres its icon still lines up by the icon", () 
   assert.equal(lineFaults(drawn).length, 1);
 });
 
-void test("only the chosen one may show a highlight", () => {
+void test("each part keeps whether it showed a highlight", () => {
   const lit = drawnFrom([seen({ tag: "a", current: true, lit: true }), seen({ tag: "a" })]).map(
     (one) => one.lit,
   );

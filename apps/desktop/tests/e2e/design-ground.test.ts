@@ -8,9 +8,9 @@ import { block, CLEAR, page, WHITE } from "./design-fixtures.ts";
 const DARK = "rgb(28, 27, 25)";
 
 void test("a dark page is the ground of its parts, as a light one is", () => {
-  const dark = { ...page, fill: DARK };
   const wide = block(0, -8, 40, { box: { x: -8, y: 40, width: 1300, height: 24 } });
-  assert.deepEqual(designFaults([dark, wide]), designFaults([page, wide]));
+  for (const fill of [DARK, page.fill])
+    assert.deepEqual(designFaults([{ ...page, fill }, wide]), []);
 });
 
 void test("a field with no edge on a page that is no bigger is found, light or dark", () => {

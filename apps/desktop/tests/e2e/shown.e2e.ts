@@ -222,11 +222,19 @@ void test("a row that hides a part is still a row of the list it stands in", LIM
   }
 });
 
-/** In the page: the rules of every sheet and how many sheets the page adopted. */
-const pageRules = () => [
-  String(document.adoptedStyleSheets.length),
-  ...[...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)),
-];
+/** In the page: the rules of every sheet, and of each sheet the page adopted. */
+const pageRules = () =>
+  [document.styleSheets, document.adoptedStyleSheets].map((sheets) =>
+    [...sheets].map((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)),
+  );
+
+/** In the page: adopts a sheet of its own, and gives it. */
+const adoptSheet = () => {
+  const sheet = new CSSStyleSheet();
+  sheet.insertRule("#radios { color: inherit; }");
+  document.adoptedStyleSheets.push(sheet);
+  return sheet;
+};
 
 void test("reading the page changes nothing on it, as the focused choice", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-radios"), { language: "en", appearance: "light" });
@@ -235,10 +243,16 @@ void test("reading the page changes nothing on it, as the focused choice", LIMIT
     await app.page.evaluate(plantRadios);
     const choice = app.page.getByRole("radio", { name: "Kestrel Maps" });
     await choice.check();
+    const adopted = await app.page.evaluateHandle(adoptSheet);
     const before = await app.page.evaluate(pageRules);
     await shown(choice);
     assert.equal(await choice.isChecked(), true);
+    assert.equal(await choice.evaluate((radio) => radio === document.activeElement), true);
     assert.deepEqual(await app.page.evaluate(pageRules), before);
+    assert.equal(
+      await adopted.evaluate((sheet) => document.adoptedStyleSheets.at(-1) === sheet),
+      true,
+    );
   } finally {
     await app.close();
   }

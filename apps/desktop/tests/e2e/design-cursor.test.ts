@@ -38,6 +38,9 @@ void test("a switched-off control that shows the hand, or the text cursor over i
   assert.deepEqual(cursorFaults([page, button("auto", "off")]), [
     `button "Save" is switched off and shows the auto cursor, where it shows the arrow`,
   ]);
+  assert.deepEqual(cursorFaults([page, button("text", "off")]), [
+    `button "Save" is switched off and shows the text cursor, where it shows the arrow`,
+  ]);
 });
 
 void test("the design review finds a button without the hand", () => {
