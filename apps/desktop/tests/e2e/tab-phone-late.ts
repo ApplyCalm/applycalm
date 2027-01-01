@@ -29,6 +29,7 @@ import {
   scrollsTo,
   taps,
   tellFocus,
+  UNDRAWN,
 } from "./tab-phone.ts";
 import { FORM } from "./tab-phone-sends.ts";
 import { tapIn } from "./tab-phone-stale.ts";
@@ -38,8 +39,6 @@ const LONG = "a".repeat(40);
 /** Longer than what goes in key by key. */
 const AT_ONCE = "b".repeat(41);
 const BACKSPACE: RemoteInput = { kind: "key", key: "Backspace" };
-const UNDRAWN =
-  "new Promise((begun) => document.startViewTransition(() => new Promise(() => begun(true))))";
 
 /** Text while a button that sends has the focus, from its start or once the first letter came. */
 const onButton = (opening: Opening, moves: boolean) =>

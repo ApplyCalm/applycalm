@@ -4,17 +4,11 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT } from "./app.ts";
-import { actsInHost } from "./tab-host-run.ts";
+import { actsInHost, select } from "./tab-host-run.ts";
 
 const forms = await startFormServer();
 after(() => forms.close());
 
-const select = (name: string, option: string) => ({
-  kind: "select" as const,
-  role: "combobox",
-  name,
-  option,
-});
 const TEA = "How do you like your tea?";
 
 void test(

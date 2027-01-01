@@ -300,6 +300,14 @@ export const leftFramesInHost = (folder: string, address: string) =>
 export const lateFramesInHost = (folder: string, address: string) =>
   runHost(folder, address, "late-frames");
 
+/** A step of them that chooses `option` in the list `name`. */
+export const select = (name: string, option: string) => ({
+  kind: "select" as const,
+  role: "combobox",
+  name,
+  option,
+});
+
 /** Runs tab-host.ts's acts of `steps` on `address`, each by its element's role and name. */
 export async function actsInHost(folder: string, address: string, steps: Steps) {
   const { answers, kept } = await actsReadInHost(folder, address, steps);

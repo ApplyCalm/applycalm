@@ -4,7 +4,7 @@ import type { ActResult } from "@applycalm/browser-engine/act";
 import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { withElement } from "@applycalm/browser-engine/links";
-import { partsOf } from "@applycalm/browser-engine/read-line";
+import { depthOf, partsOf } from "@applycalm/browser-engine/read-line";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { holds, optionFor } from "./answers.ts";
 import { failuresBy } from "./cv-failed.ts";
@@ -29,7 +29,6 @@ export interface Question {
 }
 
 const ROLES = new Set(["textbox", "combobox", "radio", "checkbox", "button"]);
-export const depthOf = (line: string) => line.search(/\S/);
 
 /** The question marked at `mark`: from the line at `start` to the last line under that one. */
 export function questionFrom(

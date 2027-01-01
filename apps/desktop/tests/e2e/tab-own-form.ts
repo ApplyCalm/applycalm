@@ -8,6 +8,7 @@ import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import type { WebContents } from "electron";
 import { withFormReader } from "./tab-labelled.ts";
+import { pressedIn } from "./tab-press.ts";
 
 interface Run {
   readonly page: string;
@@ -37,9 +38,6 @@ async function answersOf(
   const long = () => actTab(reader, scope, { kind: "check", ref: unnamed, checked: true });
   return { tick, click, select, long };
 }
-
-const pressedIn = async (page: WebContents): Promise<unknown> =>
-  page.executeJavaScript("window.pressed.splice(0)");
 
 const chosenIn = async (page: WebContents): Promise<unknown> =>
   page.executeJavaScript(

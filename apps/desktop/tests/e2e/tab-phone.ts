@@ -77,6 +77,10 @@ function quietWindow(grow: number, frame: boolean): BrowserWindow {
   return window;
 }
 
+/** Starts a view transition that never ends, from whose start a page draws nothing. */
+export const UNDRAWN =
+  "new Promise((begun) => document.startViewTransition(() => new Promise(() => begun(true))))";
+
 /** Ends once the page has drawn, which one that is hidden and not told of the focus never does. */
 export const DRAWN =
   "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))";

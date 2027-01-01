@@ -4,13 +4,13 @@
 import { EventEmitter, once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { actTab } from "@applycalm/browser-engine/act";
-import { elementsOf } from "@applycalm/browser-engine/elements";
 import { dropForms, type FormEnd, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { frameIdOf } from "@applycalm/browser-engine/frames";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { movedBackToHttp } from "./tab-held-moves.ts";
+import { refOf } from "./tab-press.ts";
 import { endsInTime, waitsFor } from "./tab-waits.ts";
 import { app, BrowserWindow, type WebContents, type WebFrameMain } from "electron";
 
@@ -70,14 +70,6 @@ async function openPage(tab: Tab, path: string): Promise<void> {
   );
   // The page's load waits for its frames' own pages.
   await waitsFor(`${path} to load`, tab.page.mainFrame.executeJavaScript(LOADED));
-}
-
-async function refOf(reader: PageReader, role: string, name: string): Promise<string> {
-  const read = await reader.snapshot();
-  const tree = "read" in read ? read.read.tree : "";
-  return (
-    [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name)?.[0] ?? ""
-  );
 }
 
 /** Chooses March in the page's list, as the agent, and how long the act took to answer. */

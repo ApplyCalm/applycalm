@@ -16,7 +16,8 @@ import {
   tickIn,
   toldTo,
 } from "./tab-labelled-open.ts";
-import { hiddenIn, inPage, theirsIn, treeOf, withFormReader } from "./tab-labelled.ts";
+import { hiddenIn, theirsIn, treeOf, withFormReader } from "./tab-labelled.ts";
+import { inPage } from "./tab-press.ts";
 import { besideOf, nestedOf, postsOf, unlabelledOf } from "./tab-unlabelled.ts";
 
 /** Each file field of the page that says the types it takes, with the line that says them. */

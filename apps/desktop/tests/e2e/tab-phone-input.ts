@@ -4,7 +4,6 @@
 import { writeFileSync } from "node:fs";
 import { mayPost, personPoints } from "@applycalm/browser-engine/presses";
 import type { RemoteInput } from "@applycalm/browser-engine/remote-press";
-import type { WebFrameMain } from "electron";
 import {
   BACKSPACE,
   counts,
@@ -25,12 +24,7 @@ import {
   tellFocus,
   types,
 } from "./tab-phone.ts";
-import type { Run } from "./tab-press.ts";
-
-type Within = Pick<WebFrameMain, "executeJavaScript">;
-
-const run = async (within: Within, script: string): Promise<unknown> =>
-  within.executeJavaScript(script);
+import { inPage, type Run, type Runs } from "./tab-press.ts";
 
 // What a page hears of the person's own input, each with the field it reached.
 const LISTENS = `window.heard = []; for (const type of ["mousedown", "keydown", "input"])
@@ -43,19 +37,19 @@ const LAST_PRESSED =
   'new Promise((done) => { const look = () => heard.includes("mousedown last_name") ? done(true) : setTimeout(look, 10); look(); })';
 
 /** What `within` heard before `fence`, a tap on its last name, which comes after all sent before. */
-async function heardBefore(within: Within, fence: () => Promise<void>): Promise<unknown> {
+async function heardBefore(within: Runs, fence: () => Promise<void>): Promise<unknown> {
   await fence();
-  await run(within, LAST_PRESSED);
-  const heard = await run(within, HEARD);
+  await inPage(within, LAST_PRESSED);
+  const heard = await inPage(within, HEARD);
   return Array.isArray(heard) ? heard.filter((one) => one !== "mousedown last_name") : heard;
 }
 
 /** A tap on the first name, a name with a letter too many, and Backspace, in the page itself. */
 async function inPageItself(tab: PhoneTab, told: boolean) {
   const { page } = tab;
-  await run(page, LISTENS);
+  await inPage(page, LISTENS);
   if (told) await tellFocus(page);
-  const seen = await run(page, "document.visibilityState");
+  const seen = await inPage(page, "document.visibilityState");
   await scrollsTo(page, FIRST);
   const first = await middleOf(page, FIRST);
   const last = await middleOf(page, LAST);
@@ -67,20 +61,20 @@ async function inPageItself(tab: PhoneTab, told: boolean) {
   // The page takes a tap in every place once it is told, so this one ends the wait for the others.
   await tellFocus(page);
   const heard = await heardBefore(page, () => taps(page, last));
-  return { seen, counted, heard, value: await run(page, VALUE) };
+  return { seen, counted, heard, value: await inPage(page, VALUE) };
 }
 
 /** Where a tap over the frame lands after a scroll, while the page is told of no focus. */
 async function untoldFrame({ page, frameSession }: PhoneTab, place: Place) {
   const frame = otherSitesFrame(page);
   await scrollsTo(frame, FIRST);
-  for (const each of [page, frame]) await run(each, LISTENS);
-  if (place === "in-view") await run(frame, DRAWN);
+  for (const each of [page, frame]) await inPage(each, LISTENS);
+  if (place === "in-view") await inPage(frame, DRAWN);
   const last = await middleOf(frame, LAST);
   await taps(page, await placeInPage(page, await middleOf(frame, FIRST)));
   await tellFocus(page);
   const inFrameOnly = await heardBefore(frame, () => taps(page, last, frameSession()));
-  return { frame: inFrameOnly, page: await run(page, HEARD) };
+  return { frame: inFrameOnly, page: await inPage(page, HEARD) };
 }
 
 /** The same in the frame from another site, by the page's own session and by the frame's. */
@@ -91,8 +85,8 @@ async function inFrame(tab: PhoneTab) {
   const session = frameSession();
   await scrollsTo(frame, FIRST);
   for (const each of [page, frame]) {
-    await run(each, LISTENS);
-    await run(each, DRAWN);
+    await inPage(each, LISTENS);
+    await inPage(each, DRAWN);
   }
   const first = await middleOf(frame, FIRST);
   const last = await middleOf(frame, LAST);
@@ -100,7 +94,7 @@ async function inFrame(tab: PhoneTab) {
   const tapFirst = () => taps(page, first, session);
   const over = await placeInPage(page, first);
   const pageTap = await counts(page, () => taps(page, over));
-  const byPage = { counted: pageTap, frame: await heard(), page: await run(page, HEARD) };
+  const byPage = { counted: pageTap, frame: await heard(), page: await inPage(page, HEARD) };
   const byFrame = { counted: await counts(page, tapFirst), frame: await heard() };
   const after = async (send: () => Promise<unknown>) => {
     await tapFirst();
@@ -122,7 +116,7 @@ async function inFrame(tab: PhoneTab) {
 
 /** The same input through the engine's one way in, which tells the page of the focus itself. */
 async function byPhone({ page }: PhoneTab, framed: boolean) {
-  const within: Within = framed ? otherSitesFrame(page) : page;
+  const within: Runs = framed ? otherSitesFrame(page) : page;
   await scrollsTo(within, FIRST);
   const at = await middleOf(within, FIRST);
   const sends = async (input: RemoteInput) => {
@@ -135,7 +129,7 @@ async function byPhone({ page }: PhoneTab, framed: boolean) {
     tap: await sends({ kind: "tap", ...(framed ? await placeInPage(page, at) : at) }),
     text: await sends({ kind: "text", text: "Miraa" }),
     key: await sends({ kind: "key", key: "Backspace" }),
-    value: await run(within, VALUE),
+    value: await inPage(within, VALUE),
   };
 }
 

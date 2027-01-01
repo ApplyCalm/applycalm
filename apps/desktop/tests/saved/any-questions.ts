@@ -3,7 +3,7 @@
 // before it, and a page says which it requires by a mark, by a word or for all of them at once.
 import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
 import { asksNothing } from "@applycalm/browser-engine/said-before";
-import { endOf, isChoice, isMarked, type Shown, shownOf, wordsOf } from "./any-holds.ts";
+import { endOf, isChoice, isMarked, type Shown, shownOf, squashed, wordsOf } from "./any-holds.ts";
 import {
   ALL_ABROAD,
   NEXT_ABROAD,
@@ -136,8 +136,6 @@ const isField = ({ role, inList, name }: ElementLine["seen"]) =>
   inList !== true &&
   (FIELDS.has(role) || isChoice({ role }) || (role === "button" && LIST_BUTTON.test(name)));
 
-const squashed = (words: string) => words.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
-
 /** Whether `words` only name one of `choices`, as the text beside a radio does, or its letter. */
 const namesChoice = (words: string, choices: readonly Control[]) =>
   squashed(words).length < 2 || choices.some(({ seen }) => squashed(seen.name) === squashed(words));
@@ -154,9 +152,9 @@ interface Gathered {
 }
 
 /** Whether `next` is one more choice of the question before it, which no new words part them. */
-function goesWith(last: Gathered | undefined, next: Control, words: readonly string[]): boolean {
-  const [first] = last?.controls ?? [];
-  if (last === undefined || first === undefined || !isChoice(next.seen)) return false;
+function goesWith(last: Gathered, next: Control, words: readonly string[]): boolean {
+  const [first] = last.controls;
+  if (!isChoice(next.seen)) return false;
   const together =
     first.seen.role === next.seen.role && first.seen.groups?.at(-1) === next.seen.groups?.at(-1);
   const name = last.controls.at(-1)?.seen.name ?? "";

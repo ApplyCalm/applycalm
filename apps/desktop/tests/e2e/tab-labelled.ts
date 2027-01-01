@@ -9,6 +9,7 @@ import { PersonsTab } from "@applycalm/browser-engine/owner";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
+import { inPage } from "./tab-press.ts";
 
 const SIZE = { width: 1000, height: 800 };
 
@@ -73,9 +74,6 @@ async function actsOf(
     actTab(reader, scope, { kind: "upload", ref: refOf(name), path: "cv.pdf" });
   return { tick, upload, refOf };
 }
-
-export const inPage = async (page: WebContents, code: string): Promise<unknown> =>
-  page.executeJavaScript(code);
 
 const IN_PAGE = `(() => {
   const all = (root) => [...root.querySelectorAll("*")].flatMap((one) => [one, ...(one.shadowRoot ? all(one.shadowRoot) : [])]);

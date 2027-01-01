@@ -1,10 +1,14 @@
 // What the fill turn's end-to-end tests share: the fake agent's calls on the board's form, the
 // turns up to the fill, and the steps from the job link to it (Questions 14 and 15).
-import type { Page } from "playwright-core";
+import { Schema } from "effect";
+import type { Locator, Page } from "playwright-core";
 import { type RunningApp, shown, STEP_MS } from "./app.ts";
 import { FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
 import { endings, firstTurnCalls, JOB, untilKind } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
+import { findTab, tabPage } from "./tab-page.ts";
+
+export { findTab, tabPage };
 
 export const SUMMARY = "Frontend engineer who builds the map renderers couriers read.";
 export const TAILOR_TURN = {
@@ -58,18 +62,10 @@ export const turnsIn = (language: "en" | "ar", form: string, fills: readonly obj
   ...fills,
 ];
 
-/** The tab's own page at `form`, once the DevTools connection sees it there. */
-export function findTab(app: RunningApp, form: string): Page | undefined {
-  const contexts = app.page.context().browser()?.contexts();
-  return contexts?.flatMap((context) => context.pages()).find((page) => page.url() === form);
-}
-
-/** The tab's own page at `form`, as the DevTools connection sees it. */
-export function tabPage(app: RunningApp, form: string): Page {
-  const tab = findTab(app, form);
-  if (tab === undefined) throw new Error("No page of the app shows the form");
-  return tab;
-}
+const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
+/** What the agent's read of the page showed, from the tool's answer to it. */
+export const treeOf = (reply: unknown) =>
+  Schema.decodeUnknownSync(Read)(reply).structuredContent.tree;
 
 /** Has the form at `form` name the test's own job, so a picture of both says one thing. */
 export const namesJob = (app: RunningApp, form: string) =>
@@ -77,6 +73,14 @@ export const namesJob = (app: RunningApp, form: string) =>
     const title = document.querySelector("h1");
     if (title !== null) title.textContent = role;
   }, JOB.role);
+
+/** Presses Tailor and fill on the card `fit`, and approves the CV, which starts the next turn. */
+export async function tailorAndApprove(page: Page, say: Say, fit: Locator) {
+  await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
+  await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+  const feed = page.locator("[data-part=feed]");
+  await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+}
 
 /** Goes from the job link `form` to the card of the tailored CV, past Tailor and fill. */
 export async function toCv(page: Page, say: Say, form: string) {

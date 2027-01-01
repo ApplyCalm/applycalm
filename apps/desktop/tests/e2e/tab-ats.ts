@@ -5,7 +5,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
-import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act, GuardPlaybook } from "@applycalm/browser-engine/guard/act";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { agentDrives } from "@applycalm/browser-engine/owner";
@@ -14,6 +13,7 @@ import { openTab } from "@applycalm/browser-engine/tab";
 import { guardPlaybookOf, playbookFor } from "@applycalm/harness-bridge/playbooks";
 import { BrowserWindow } from "electron";
 import { pendingClicks } from "./tab-ats-races.ts";
+import { refOf } from "./tab-press.ts";
 
 const SIZE = { width: 1000, height: 800 };
 const HIDDEN = { show: false, ...SIZE, webPreferences: { backgroundThrottling: false } };
@@ -79,13 +79,6 @@ type ActFn = (
   playbook?: GuardPlaybook,
   mayDrive?: () => void,
 ) => ReturnType<typeof actTab>;
-
-async function refOf(reader: PageReader, role: string, name: string): Promise<string> {
-  const read = await reader.snapshot();
-  const tree = "read" in read ? read.read.tree : "";
-  const found = [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name);
-  return found?.[0] ?? "";
-}
 
 async function testTakeoverDuringDebounce(
   reader: PageReader,

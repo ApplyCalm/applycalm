@@ -40,7 +40,6 @@ const tapAt = (page: WebContents, at: Point) =>
   tapOpens(page, at, () => phones(page, { kind: "tap", ...at }));
 const taps = async (page: WebContents, id: string) => tapAt(page, await middleOf(page, named(id)));
 
-/** The list a tap on `id` opens, which has to be there. */
 async function opensOn(page: WebContents, id: string): Promise<OpenList> {
   const { list } = await taps(page, id);
   if (list === undefined) throw new Error(`No list opened on ${id}`);

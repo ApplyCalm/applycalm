@@ -114,7 +114,7 @@ async function triedBeside(page: WebContents, folder: string, other: Other) {
     held: { any: () => false, formsOf: () => new Set<string>() },
     runs: jobs,
   };
-  const { ...tries } = await phoneTries(services, view, asked);
+  const tries = await phoneTries(services, view, asked);
   const stands = async () => {
     const stood = (await tries.stands?.()) === true;
     looked.resolve();

@@ -72,9 +72,9 @@ const readSeen = Schema.decodeUnknownSync(
   }),
 );
 // The run, started once for the tests below.
-let ran: Promise<unknown> | undefined;
-const run = () => (ran ??= lookInHost(freshFolder("tab-look"), forms.pageUrl("employer")));
-const seen = async () => readSeen(await run());
+let ran: Promise<ReturnType<typeof readSeen>> | undefined;
+const seen = () =>
+  (ran ??= lookInHost(freshFolder("tab-look"), forms.pageUrl("employer")).then(readSeen));
 
 // Each reading is of the first tab's page, of its frame from another site, then of the tab it
 // opened, and says whether that page is told to prefer dark.
