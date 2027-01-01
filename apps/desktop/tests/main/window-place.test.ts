@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -81,12 +81,15 @@ void test("a place is written for the person alone and read back", async () => {
 
 void test("an unreadable place opens at the usual size and reports the error", async () => {
   const errors: unknown[] = [];
-  const place = await openingFrom(folder, [WIDE], (error) => errors.push(error));
+  // A folder in place of the file can be neither read nor written over.
+  const file = join(folder, "taken.json");
+  mkdirSync(file);
+  const place = await openingFrom(file, [WIDE], (error) => errors.push(error));
   assert.deepEqual(place, { bounds: USUAL, keeping: false, maximized: false });
   assert.equal(errors.length, 1);
-  assert.ok(statSync(folder).isDirectory());
+  assert.ok(statSync(file).isDirectory());
   // It cannot be written either, which the person hears of once, however often they move the window.
-  const saves = placeSaver(folder, (error) => errors.push(error));
+  const saves = placeSaver(file, (error) => errors.push(error));
   for (const x of [1, 2, 3]) saves({ ...PLACE, x });
   assert.equal(errors.length, 2);
 });
