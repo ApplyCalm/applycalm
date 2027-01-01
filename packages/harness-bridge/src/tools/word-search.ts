@@ -1,6 +1,6 @@
 // How a tool finds what the person saved by the words of a query. A change here is the owner's to
 // read line by line (AGENTS.md, rule 28).
-const folded = (text: string): string => text.normalize("NFKC").toLocaleLowerCase();
+const folded = (text: string): string => text.normalize("NFKC").toLowerCase();
 
 /**
  * The `items` whose text holds a word of `query`, most words first, each kind of tie in saved

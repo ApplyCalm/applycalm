@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A search finds "API" beside Arabic or any other letter outside Latin-1 on a computer set to Turkish or Azerbaijani too. The agent's two searches, the search of the applications and the names of their folders now make lower case in one way everywhere (Next 1445).
 - 2027-01-02 A person whose workspace is damaged and who has no copy can start with an empty one. The damaged one moves whole to a folder with the date in its name, and a notice in the app says where it is until they dismiss it (Next 450).
 - 2027-01-02 A CV's Word copy is opened first and then checked to be the file of that name and no link, as CodeQL asked.
 - 2027-01-02 The test of an app that starts without PowerShell passes on Linux, where Bun opens no script with a backslash in its name.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 A second computer goes back from ApplyCalm's server to the direct way once that answers, and calls one that is gone every five minutes after the first five. Off tells each device that its key is worth nothing before it hangs up.
 - 2027-01-01 The architecture, the privacy page and the README say how a second computer uses ApplyCalm's server and what the server and Cloudflare see of it.
 - 2027-01-01 A second computer says that it is connected through ApplyCalm's server, and what to check when it is not, by whether it has a key or needs an update. The texts of Away from home name computers beside phones.
-- 2027-01-01 ApplyCalm on a second computer also calls the first one through ApplyCalm's own server, in a build that knows it. It gets its key for that while both are on one network, as a phone does.

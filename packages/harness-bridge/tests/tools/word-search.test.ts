@@ -1,5 +1,7 @@
 // The search ac_experience_search and ac_qa_lookup share. Their own tests cover what each reads.
-import { deepEqual } from "node:assert/strict";
+import { deepEqual, equal } from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { test } from "node:test";
 import { byWords } from "../../src/tools/word-search.ts";
 
@@ -18,4 +20,13 @@ void test("the item with the most words of the query comes first, and a tie stay
 
 void test("a query of spaces alone gives every item", () => {
   deepEqual(found(" "), [1, 2, 3, 4]);
+});
+
+void test("a computer set to Turkish finds the same as any other", () => {
+  const { stdout, stderr } = spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, "turkish-search.ts")],
+    { encoding: "utf8", env: { ...process.env, LC_ALL: "tr_TR.UTF-8" } },
+  );
+  equal(stdout, "API – تصميم\n", stderr);
 });

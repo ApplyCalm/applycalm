@@ -17,6 +17,7 @@ import {
   setSnoozed,
 } from "../src/threads.ts";
 import { inFolder, plain, run } from "./folder.ts";
+import { wordsInTurkish } from "./turkish.ts";
 
 const seedSearchApps = (folder: string, secretFile: string) =>
   Effect.gen(function* () {
@@ -176,3 +177,7 @@ void test("a renamed application goes by its own name, and the job keeps its emp
     await run(layer, steps);
     await assert.rejects(() => run(layer, renameApplication(9999, "Nobody")));
   }));
+
+void test("a computer set to Turkish searches the same words as any other", () => {
+  assert.equal(wordsInTurkish().searched, "api مهندس");
+});
