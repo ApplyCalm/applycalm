@@ -211,9 +211,8 @@ function stepNow(
     ReturnType<typeof waitsOf> &
     Pick<Cards, "atWork" | "route"> & { readonly siteTaken: boolean },
 ): Pick<PhoneJob, "step"> {
-  const { atWork, route, waits, made, siteTaken } = now;
-  const known = { route, waits, made, cvSaved: now.cvSaved, siteTaken };
-  const step = atWork ? phoneStep(events, known) : undefined;
+  const { atWork, made, ...rest } = now;
+  const step = atWork ? phoneStep(events, { ...rest, made }) : undefined;
   return step === undefined ? {} : { step };
 }
 

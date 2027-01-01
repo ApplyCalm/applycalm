@@ -37,6 +37,8 @@ async function addDropped(run: CvImport, files: readonly DroppedFile[]): Promise
   return rows;
 }
 
+const namesOf = (files: readonly DroppedFile[]) => files.map(({ name }) => name);
+
 /** Whether application `id` is still there and at work, so a new CV is of use to it. */
 const atWork = (id: number) =>
   statusOf(id).pipe(
@@ -108,11 +110,7 @@ function serveSteps(window: BrowserWindow, text: i18n, kept: KeptImport) {
   handle(window, CHANNELS.stopCvImport, Schema.Undefined, kept.stop);
   handle(window, CHANNELS.saveCvImport, ImportSaveSchema, kept.save);
   handle(window, CHANNELS.addCvFiles, AddCvFilesSchema, ({ to, files }) =>
-    kept.add(
-      to,
-      files.map(({ name }) => name),
-      (run) => addDropped(run, files),
-    ),
+    kept.add(to, namesOf(files), (run) => addDropped(run, files)),
   );
   handle(window, CHANNELS.removeCvFile, RowIdSchema, (id) => kept.change((run) => run.remove(id)));
   handle(window, CHANNELS.chooseCvFiles, Schema.Undefined, async () => {
