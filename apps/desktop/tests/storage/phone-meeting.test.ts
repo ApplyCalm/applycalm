@@ -95,8 +95,9 @@ void test("turned off, a phone that answers nothing is cut off too, and what it 
     // Neither the phone nor the server hears this computer hang up.
     for (const line of place.lines()) line.pause();
     await desk.access.throughServer(false);
+    // Its socket is still open then, and would hold the notifications of the person's phone.
+    assert.deepEqual([await isHere(desk), desk.access.anyHere], [false, false]);
     letGo();
-    await desk.until(({ phones }) => (phones[0]?.here === false ? true : undefined));
     assert.deepEqual([done, place.waiting()], [[], 0]);
   }));
 

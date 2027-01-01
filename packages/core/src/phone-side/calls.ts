@@ -20,6 +20,8 @@ type Answer = Extract<FromComputer, { readonly type: "answer" }>;
 export class Calls {
   readonly #clock: Clock;
   readonly #waiting = new Map<number, (end: CallEnd) => void>();
+  /** Those of them that the person waits for. */
+  readonly #persons = new Set<number>();
   /** Never used again, so a late answer from an earlier connection ends no other call. */
   #last = 0;
 
@@ -35,6 +37,8 @@ export class Calls {
   ): Promise<CallEnd> {
     this.#last += 1;
     const id = this.#last;
+    // The app says by itself whether the person looks, and says it again on each connection.
+    if (name !== "setLooking") this.#persons.add(id);
     return new Promise((resolve) => {
       const stopWaiting = this.#clock.after(CALL_MS, () => this.#end(id, { state: "unknown" }));
       this.#waiting.set(id, (end) => {
@@ -47,9 +51,9 @@ export class Calls {
     });
   }
 
-  /** Whether an answer is still to come. */
+  /** Whether an answer to something the person did is still to come. */
   get waits(): boolean {
-    return this.#waiting.size > 0;
+    return this.#persons.size > 0;
   }
 
   answered(answer: Answer): void {
@@ -67,6 +71,7 @@ export class Calls {
   #end(id: number, end: CallEnd): void {
     const over = this.#waiting.get(id);
     this.#waiting.delete(id);
+    this.#persons.delete(id);
     over?.(end);
   }
 }

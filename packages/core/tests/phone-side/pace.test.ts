@@ -63,3 +63,15 @@ void test("connections that a full server ends at once count as none", () => {
   pace.full();
   assert.equal(pace.next(), 15_000);
 });
+
+void test("what a full server said of one call says nothing of the next one", () => {
+  const clock = new TestClock();
+  const pace = new Pace(clock, STAYS);
+  pace.full();
+  // The same call then found the computer at its own address.
+  pace.opened();
+  assert.equal(pace.next(), 1000);
+  pace.full();
+  pace.fresh();
+  assert.equal(pace.next(), 1000);
+});

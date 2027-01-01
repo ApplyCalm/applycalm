@@ -20,7 +20,11 @@ const keysIn = async ({ box }: Here) =>
 /** Waits until the safe holds these keys and no other. */
 async function keeps(at: Here, keys: readonly MeetKey[] | undefined): Promise<void> {
   const wanted = keys?.map((key) => Redacted.value(key));
-  while (!isDeepStrictEqual(await keysIn(at), wanted)) await new Promise(setImmediate);
+  const end = performance.now() + 15_000;
+  while (!isDeepStrictEqual(await keysIn(at), wanted)) {
+    if (performance.now() > end) throw new Error("The safe never held these keys");
+    await new Promise(setImmediate);
+  }
 }
 /** What a computer says of its place while it is on no network that a phone at home could use. */
 const NOWHERE = { hosts: [], port: 0 };
@@ -208,6 +212,25 @@ void test(
     await computer.open();
     link.front();
     await (await computer.guest(2)).end.allow({ ...computer.place, meet: null });
+    await keeps(at, undefined);
+  }),
+);
+
+void test(
+  "a key the safe refused to forget goes from it with the next call, whoever answers",
+  LIMIT,
+  withServer(async (at) => {
+    const { computer, clock, box } = at;
+    const home = await paired(at);
+    const key = newKey();
+    await home.end.allow({ ...computer.place, meet: key.phone });
+    await saysKept(home, key.phone);
+    box.fault = new Error("The safe is locked.");
+    await home.end.allow({ ...computer.place, meet: null });
+    await until(() => box.fault === undefined);
+    assert.deepEqual(await keysIn(at), [Redacted.value(key.phone)]);
+    computer.leaveHome();
+    await nextCall(clock);
     await keeps(at, undefined);
   }),
 );

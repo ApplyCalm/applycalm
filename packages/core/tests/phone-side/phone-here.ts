@@ -6,6 +6,7 @@ import type { Stays } from "../../src/phone-side/pace.ts";
 import { PhoneLink } from "../../src/phone-side/phone-link.ts";
 import {
   ANSWER_MS,
+  type Dials,
   type Meets,
   QUIET_MS,
   SERVER_MS,
@@ -35,18 +36,24 @@ export interface Here {
   readonly link: PhoneLink;
 }
 
-export const phoneWith = (box: TestBox, clock: TestClock, meets?: Meets, stays?: Stays) =>
-  new PhoneLink(
-    { crypto: nodeCrypto, digest: async (bytes) => nodeCrypto.sha256(bytes), clock, meets, stays },
-    box,
-  );
+/** An app that stays connected for days, and the way it dials where that is not the system's own. */
+export interface Stayer extends Stays {
+  readonly dials?: Dials;
+}
+
+const digest = async (bytes: Uint8Array) => nodeCrypto.sha256(bytes);
+
+export function phoneWith(box: TestBox, clock: TestClock, meets?: Meets, stayer?: Stayer) {
+  const dials = stayer?.dials === undefined ? {} : { dials: stayer.dials };
+  return new PhoneLink({ crypto: nodeCrypto, digest, clock, meets, stays: stayer, ...dials }, box);
+}
 
 /** Runs `body` with a phone and a computer. The phone's build knows the server where `meets` is given,
  * and it is an app that stays connected for days where `stays` is. */
 export async function here(
   body: (at: Here) => Promise<void>,
   meets?: Meets,
-  stays?: Stays,
+  stays?: Stayer,
 ): Promise<void> {
   const computer = new TestComputer();
   await computer.open();

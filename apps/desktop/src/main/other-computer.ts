@@ -132,8 +132,11 @@ export class OtherComputerLink {
   readonly #options: OtherComputerOptions;
   readonly #link: PhoneLink;
   #looking = true;
-  /** What the other computer heard of that on this connection. It starts from true on each. */
-  #told = true;
+  /** What the other computer heard of that on this connection, which starts from true. It is not
+   * known where no yes came back. */
+  #told: boolean | undefined = true;
+  /** How often it was said, as only the last word counts. */
+  #words = 0;
   /** How often pairing was stopped, so that one still checking its code begins no more. */
   #stops = 0;
   #open = false;
@@ -240,9 +243,20 @@ export class OtherComputerLink {
   #tell(): void {
     if (!this.#link.isOpen()) this.#told = true;
     else if (this.#told !== this.#looking && this.#link.carries("setLooking")) {
-      this.#told = this.#looking;
-      // It comes back without an answer only when the connection is over, and is said again then.
-      void this.#link.ask("setLooking", this.#looking);
+      const ready = this.#link.ready();
+      // What holds after a change of connections can be another thing.
+      if (ready === undefined) void this.#says(this.#looking);
+      else void ready.then(() => this.#tell());
     }
+  }
+
+  /** Says whether the person looks. Where no yes comes back, such as for a word that came too late,
+   * the next look at the window or word of the other computer says it again. */
+  async #says(now: boolean): Promise<void> {
+    this.#words += 1;
+    const word = this.#words;
+    this.#told = now;
+    const { state } = await this.#link.ask("setLooking", now);
+    if (state !== "done" && word === this.#words && this.#link.isOpen()) this.#told = undefined;
   }
 }

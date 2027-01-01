@@ -26,6 +26,8 @@ export interface MeetingPlace {
   readonly computer: () => Promise<Waiting>;
   /** The next phone that came, in order. */
   readonly phone: () => Promise<Came>;
+  /** How many phones came until now. */
+  readonly came: () => number;
   /** How many computers wait now. */
   readonly waiting: () => number;
   /** Keeps what the phones say from now on, until what this answers is called. */
@@ -59,6 +61,7 @@ function meetings() {
   let held: (() => void)[] | undefined;
   let refused: number | undefined;
   let keeps = false;
+  let came = 0;
   const lines = new Set<WebSocket>();
 
   const waits = (socket: WebSocket, request: IncomingMessage) => {
@@ -73,6 +76,7 @@ function meetings() {
     computers.put({ socket, forPhone, version: versionOf(request) });
   };
   const comes = (phone: WebSocket, request: IncomingMessage) => {
+    came += 1;
     phones.put(request.headers);
     if (refused !== undefined) return phone.close(refused);
     const key = keyOf(request);
@@ -102,7 +106,7 @@ function meetings() {
     keeps = true;
   };
   const more = { keepsPhones, lines: () => [...lines], waiting: () => waiting.size };
-  const next = { computer: computers.next, phone: phones.next };
+  const next = { came: () => came, computer: computers.next, phone: phones.next };
   return { waits, comes, holdBack, refuse, ...more, ...next };
 }
 
