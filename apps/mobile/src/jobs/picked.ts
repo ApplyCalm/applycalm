@@ -29,6 +29,17 @@ function tidily(what: string, tidies: () => void): void {
   }
 }
 
+export const COPY_PREFIX = "picked-";
+const COPY_LEFT = "The copy of a picked file was not deleted.";
+
+/** Android can close the app before the read finishes and deletes its copy. */
+export function clearPicked(files: () => readonly { name: string; delete(): void }[]): void {
+  tidily("The cache could not be read.", () => {
+    for (const file of files())
+      if (file.name.startsWith(COPY_PREFIX)) tidily(COPY_LEFT, () => file.delete());
+  });
+}
+
 /** Reads `file` until its end, or until it is longer than a CV may be. */
 async function readUpTo(file: ReturnType<OnPhone["open"]>): Promise<Uint8Array | "tooBig"> {
   const parts: Uint8Array[] = [];
@@ -53,7 +64,7 @@ async function readUpTo(file: ReturnType<OnPhone["open"]>): Promise<Uint8Array |
   return whole;
 }
 
-/** Reads a picked file once. Whatever comes of it, no copy of it stays with the app. */
+/** Reads a picked file once and tries to delete the copy even if the read fails. */
 export async function readPicked({
   size = 0,
   copy,
@@ -70,7 +81,7 @@ export async function readPicked({
     // The card says that the phone could not read it, over the button that picks one again.
     return "unread";
   } finally {
-    tidily("The copy of a picked file was not deleted.", drop);
+    tidily(COPY_LEFT, drop);
   }
 }
 
