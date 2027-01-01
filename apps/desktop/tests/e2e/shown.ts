@@ -241,10 +241,11 @@ export async function shownAt(
 
 type Values = Readonly<Record<string, string | number>>;
 
-/** Waits until `test` of `values` holds in the page, as `waitForFunction` does, then reviews it. */
+/** Waits until `test` of `values` holds in the page, as `waitForFunction` does, then reviews it.
+ * Playwright takes a promise for a yes at once, so `test` gives none: `until` asks for one. */
 export async function shownWhen(
   page: Page,
-  test: (values: Values) => unknown,
+  test: (values: Values) => boolean | null | undefined,
   values: Values = {},
   options?: { readonly timeout?: number },
 ): Promise<void> {
