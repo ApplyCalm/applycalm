@@ -12,7 +12,6 @@ import { same } from "./cv-import-jobs.ts";
 import { plain, saysEmail, saysPhone, standsWhole } from "./cv-plain.ts";
 
 interface Said {
-  /** The text itself. */
   readonly words: string;
   /** The jobs an answer can add to. Their dates, and names as a title or employer, count as said. */
   readonly jobs: readonly Pick<ProposedEntry, "org" | "title" | "startDate" | "endDate">[];

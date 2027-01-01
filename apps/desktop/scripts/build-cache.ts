@@ -170,7 +170,7 @@ export function canReuseTestApp(
   return readFileSync(stampFile, "utf8").trim() === expected;
 }
 
-/** Copies `cacheDir` into `targetDir` when its stamp matches `expected`. */
+/** A hit replaces the whole of `targetDir` with the cache. A miss leaves it as it is. */
 export function reuseCachedDir(
   stampFile: string,
   expected: string,

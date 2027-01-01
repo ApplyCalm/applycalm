@@ -17,7 +17,6 @@ interface Place {
 export const inAppImage = ({ APPIMAGE, APPDIR }: Variables, execPath: string): boolean =>
   Boolean(APPIMAGE) && Boolean(APPDIR) && execPath.startsWith(`${APPDIR ?? ""}/`);
 
-/** Who brings a newer version, by how the app was built and where it runs. */
 export function whoInstalls(
   built: AppUpdate["installs"],
   { platform, env, execPath }: Place,

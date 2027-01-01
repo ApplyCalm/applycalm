@@ -1,4 +1,5 @@
-// IPC handlers for the Applications page: listing, search, and thread state (rule 26).
+// IPC handlers for the Applications page: listing, search, and thread state (rule 26;
+// ARCHITECTURE §6).
 import { type BrowserWindow, clipboard } from "electron";
 import { Schema } from "effect";
 import { chooseFollowUp } from "@applycalm/core/agent-plans";
@@ -26,7 +27,6 @@ import { handle } from "./ipc.ts";
 import type { Telling } from "./telling.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** Serves the Applications page, search, and thread state from the workspace (ARCHITECTURE §6). */
 export function serveApplications(
   window: BrowserWindow,
   workspace: Workspace,

@@ -67,7 +67,6 @@ export type ReadsOnce = <T>(
   use: (reader: PageReader) => Promise<T>,
 ) => Promise<T>;
 
-/** A reader, with the page it reads and the application it reads for. */
 interface Reading {
   readonly application: number;
   readonly page: WebContents;

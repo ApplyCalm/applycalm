@@ -10,7 +10,6 @@ const runFile = promisify(execFile);
 const SAFE_VERSION =
   /^\d+\.\d+(?:\.\d+)?(?:-(?:alpha|beta|canary|dev|next|nightly|preview|rc)(?:\.\d+)*)?$/;
 
-/** Runs `codex --version` with a short timeout and returns stdout. */
 export async function defaultCodexVersion(
   env: Readonly<Record<string, string>>,
   program = "codex",
@@ -55,7 +54,6 @@ function codexLine(codex: CodexStatus): string {
   return "not found";
 }
 
-/** ApplyCalm's own versions and the system it runs on. */
 export const systemLines = (facts: SystemFacts): readonly string[] => [
   `ApplyCalm: ${facts.appVersion}`,
   `Electron: ${facts.electronVersion}`,

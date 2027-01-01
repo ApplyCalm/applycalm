@@ -299,10 +299,10 @@ export const SettingsSchema = Schema.Struct({
   setup: Schema.optionalKey(Schema.Literals(SETUP_STEPS)),
   language: LanguageSchema,
   appearance: AppearanceSchema,
-  /** The look every tab of the browser starts with. Omitted, its pages look as the app does. */
   digits: Schema.optionalKey(DigitsSchema),
   /** How much each run of the agent shows. Omitted, it shows its steps alone. */
   activity: Schema.optionalKey(ActivityViewSchema),
+  /** The look every tab of the browser starts with. Omitted, it is `system`, as the app looks. */
   browserLook: Schema.optionalKey(LookSchema),
   ...browserProfileFields,
   /** Phone access, and the port phones find this computer on. Only phone-access.ts changes it. */
@@ -419,7 +419,6 @@ export const followUpDaysOf = (settings: Settings) => choicesOf(settings).follow
 /** How many applications a week the person aims for, or 0. */
 export const weeklyGoalOf = (settings: Settings): WeeklyGoal => settings.weeklyGoal ?? 0;
 
-/** Throws when the value is not a whole, known set of settings. */
 export const parseSettings = Schema.decodeUnknownSync(SettingsSchema);
 export const parseLoadedSettings = Schema.decodeUnknownSync(LoadedSettingsSchema);
 export const isSettings = Schema.is(SettingsSchema);

@@ -12,7 +12,6 @@ export interface OffersModels {
   readonly offered: OfferedModels;
 }
 
-/** Serves the three calls. `goOn` starts the turn an application is due. */
 export function serveTwoModels(
   window: BrowserWindow,
   services: JobServices,

@@ -101,5 +101,4 @@ export interface PointCalls {
   readonly onPagePoint: (listener: (event: PagePointEvent) => void) => () => void;
 }
 
-/** Throws when the value is nothing the app's page hears of it. */
 export const parsePagePointEvent = Schema.decodeUnknownSync(PagePointEventSchema);

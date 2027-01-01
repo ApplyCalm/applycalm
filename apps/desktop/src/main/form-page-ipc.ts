@@ -48,7 +48,6 @@ export interface FormPages {
   readonly openForm: (application: number) => Promise<FormPress>;
 }
 
-/** What the first tab of an application has of its form. */
 function tabOf({ tabs }: Pick<Tabs, "tabs">, application: number): FormTab | undefined {
   const page = tabs.of(application)?.page;
   if (page === undefined || page.isDestroyed()) return undefined;

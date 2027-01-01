@@ -45,7 +45,6 @@ interface Tabs {
   readonly profile: string;
 }
 
-/** What makes and closes sets of tabs, and the browser profile each is for. */
 export interface TabSets<T extends Tabs> {
   /** How many are kept besides those that turns work in, as each costs memory (kept-limit.ts). */
   readonly most: number;

@@ -102,10 +102,8 @@ export type Bounds = typeof BoundsSchema.Type;
 export type TabState = typeof TabStateSchema.Type;
 export type Look = typeof LookSchema.Type;
 
-/** Throws when the value is not a whole tab state. */
 export const parseTabState = Schema.decodeUnknownSync(TabStateSchema);
 
-/** Throws when the value is nothing the find bar hears. */
 export const parsePageFindEvent = Schema.decodeUnknownSync(PageFindEventSchema);
 export const parsePageKey = Schema.decodeUnknownSync(PageKeySchema);
 

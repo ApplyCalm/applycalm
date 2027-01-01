@@ -177,5 +177,4 @@ export function traceKeeper(times: Partial<SenderTimes> = {}) {
 }
 export type Traces = ReturnType<typeof traceKeeper>;
 
-/** The traces of the whole app. */
 export const appTraces = traceKeeper();

@@ -54,7 +54,6 @@ function afterMessage(services: JobServices, id: number, current: Current): Prom
   return services.runs.goOnUnlessAtWork(id, link(), current);
 }
 
-/** Shows a message once it is kept, and starts the turn that is due where the message `starts` it. */
 function keptMessage(services: JobServices, id: number, starts: boolean, current: Current): void {
   services.changed(id);
   if (starts && current() && !services.runs.working(id)) againUnlessAtWork(services, id, current);

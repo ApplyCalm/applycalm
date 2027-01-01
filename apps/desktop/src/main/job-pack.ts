@@ -46,13 +46,11 @@ const approvedData = <K>(
     return { job, cv, kept: keptOf(events) };
   });
 
-/** The pack kept for the application, or null. */
 const keptPack = (events: readonly RunEvent[]) => {
   const pack = events.findLast((event) => event.kind === "pack");
   return pack?.kind === "pack" ? { answers: pack.answers, note: pack.note } : null;
 };
 
-/** The email draft kept for the application, or null. */
 const keptDraft = (events: readonly RunEvent[]) => {
   const draft = events.findLast((event) => event.kind === "emailDraft");
   return draft?.kind === "emailDraft"

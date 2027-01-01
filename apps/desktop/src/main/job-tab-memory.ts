@@ -2,7 +2,6 @@
 // it: that it had the tab, and the hosts its pages named and led to (ARCHITECTURE §4.4, Next 42).
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 
-/** A reader, with the application it reads for. */
 interface ReadFor {
   readonly application: number;
   readonly reader: Pick<PageReader, "namedHosts" | "ledHosts">;

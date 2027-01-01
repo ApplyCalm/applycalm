@@ -43,7 +43,6 @@ export interface DownloadLimits {
 
 const MEGABYTE = 1_000_000;
 
-/** The limits the app holds to. */
 const DOWNLOAD_LIMITS: DownloadLimits = {
   fileBytes: DOWNLOAD_MEGABYTES * MEGABYTE,
   atOnce: DOWNLOADS_AT_ONCE,
