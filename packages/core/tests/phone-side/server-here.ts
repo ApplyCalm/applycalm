@@ -4,9 +4,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { type MeetKey, phonesKey } from "@applycalm/server-contract/meeting";
 import { Redacted } from "effect";
 import { type MeetingPlace, meetingPlace } from "../../../../apps/desktop/tests/meeting-place.ts";
-import type { Stays } from "../../src/phone-side/pace.ts";
 import { type Meets, socketAt } from "../../src/phone-side/ways.ts";
-import { type Here, here } from "./phone-here.ts";
+import { type Here, here, type Stayer } from "./phone-here.ts";
 import { type Guest, until } from "./test-computer.ts";
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest();
@@ -27,7 +26,7 @@ export const meetsAt =
   };
 
 export const withServer =
-  (body: (at: Here, place: MeetingPlace) => Promise<void>, stays?: Stays) => async () => {
+  (body: (at: Here, place: MeetingPlace) => Promise<void>, stays?: Stayer) => async () => {
     const place = await meetingPlace();
     try {
       await here((at) => body(at, place), meetsAt(place.address), stays);

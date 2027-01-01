@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
+import { BEAT_MS, FRESH_MS } from "../../src/main/phone-beat.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import type { OtherComputer } from "../../src/shared/other-computer.ts";
 import { inTime } from "../scripted-phone.ts";
@@ -88,38 +89,99 @@ void test(
       await at.desk.access.throughServer(false);
       // It heard that before the connection ended, and leaves the server alone from now on.
       await here.until((view) => (away(view)?.server === "notYet" ? true : undefined));
-      assert.equal(at.place.waiting(), 0);
+      const came = at.place.came();
+      await here.link.callAgain();
+      await here.until(away);
+      assert.deepEqual([at.place.waiting(), at.place.came()], [0, came]);
       await here.link.quit();
       assert.equal(keyIn(here), undefined);
     }),
 );
 
+/** The first computer is back on the network of both, and hung up for nobody. */
+async function returns({ desk }: At): Promise<void> {
+  desk.addresses = [HERE];
+  later(LOOK_MS);
+  await desk.until(({ access }) => (access.state === "on" ? true : undefined));
+}
+
+const through = (view: OtherComputer) => (open(view)?.throughServer ? open(view) : undefined);
+const near = (view: OtherComputer) =>
+  open(view)?.throughServer === undefined ? open(view) : undefined;
+
+/** As `atServer`, with the clock of the first computer held. */
+async function withClock(body: (at: At) => Promise<void>): Promise<void> {
+  holdClock();
+  try {
+    await atServer(body);
+  } finally {
+    mock.timers.reset();
+  }
+}
+
 void test(
   "It goes back to the other computer's own address once that one answers again",
   LIMIT,
-  async () => {
-    holdClock();
-    try {
-      await atServer(async (at) => {
-        const { desk, place } = at;
+  () =>
+    withClock(async (at) => {
+      const { desk, place } = at;
+      const here = await home(at);
+      await leaves(at);
+      await here.until(through);
+      const opened = here.link.opened();
+      await returns(at);
+      here.link.atWindow();
+      await here.until(near);
+      assert.equal(here.link.opened(), opened + 1);
+      assert.equal((await desk.access.view()).phones[0]?.here, true);
+      assert.equal(place.waiting(), 1, "It can still come from elsewhere");
+    }),
+);
+
+for (const first of ["look", "word"] as const)
+  void test(
+    `Coming back to the window finds the address where the ${first} is first of the two things it does`,
+    LIMIT,
+    () =>
+      withClock(async (at) => {
         const here = await home(at);
         await leaves(at);
-        await here.until((now) => (open(now)?.throughServer ? true : undefined));
-        const opened = here.link.opened();
-        // The first computer is back on the network of both, and hung up for nobody.
-        desk.addresses = [HERE];
-        later(LOOK_MS);
-        await desk.until(({ access }) => (access.state === "on" ? true : undefined));
-        here.link.atWindow();
-        await here.until((now) => (open(now)?.throughServer === undefined ? open(now) : undefined));
-        assert.equal(here.link.opened(), opened + 1);
-        assert.equal((await desk.access.view()).phones[0]?.here, true);
-        assert.equal(place.waiting(), 1, "It can still come from elsewhere");
-      });
-    } finally {
-      mock.timers.reset();
-    }
-  },
+        await here.until(through);
+        here.link.looks(false);
+        await here.link.ask("getJob", "1");
+        assert.equal(at.desk.access.anyHere, false);
+        await returns(at);
+        // The word that the person looks has no answer while the look goes on.
+        const letGo = at.place.holdBack();
+        if (first === "look") here.link.atWindow();
+        here.link.looks(true);
+        if (first === "word") here.link.atWindow();
+        await here.until(near);
+        letGo();
+        await here.link.ask("getJob", "1");
+        assert.equal(at.desk.access.anyHere, true);
+      }),
+  );
+
+void test("It says again that nobody looks where that came too late to count", LIMIT, () =>
+  withClock(async (at) => {
+    const { desk } = at;
+    const here = await home(at);
+    await leaves(at);
+    await here.until(through);
+    // Each answer comes after all that the first computer said before it.
+    const answered = () => here.link.ask("getJob", "1");
+    later(BEAT_MS);
+    later(FRESH_MS);
+    here.link.looks(false);
+    await answered();
+    assert.equal(desk.access.anyHere, true, "The first computer refused it");
+    await answered();
+    // The app asks every ten seconds whether the person looks (other-computer-ipc.ts).
+    here.link.looks(false);
+    await answered();
+    assert.equal(desk.access.anyHere, false);
+  }),
 );
 
 void test("In a build that knows no server it keeps no key and says nothing of one", LIMIT, () =>

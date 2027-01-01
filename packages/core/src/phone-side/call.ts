@@ -4,7 +4,7 @@ import type { KeyPair, LinkCrypto } from "../phone-link/crypto.ts";
 import { PhoneEnd } from "../phone-link/link.ts";
 import type { FromComputer, FromPhone } from "../phone-link/messages.ts";
 import type { LinkEnding } from "../phone-link/refused.ts";
-import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
+import { MEET_CLOSED, type MeetKey } from "@applycalm/server-contract/meeting";
 import type { Clock } from "./clock.ts";
 import {
   type CallSocket,
@@ -205,4 +205,17 @@ export class ComputerCall {
       void work.then(() => closed(code));
     });
   }
+}
+
+/** Answers how to tell the computer, on `call`, that the phone keeps `key`. It waits with that key
+ * only then, so it is said again on each connection. */
+export function saysKept(
+  call: ComputerCall | undefined,
+  key: MeetKey | null | undefined,
+): () => void {
+  return () => {
+    if (key === undefined || key === null) return;
+    // It fails only when the call is over, and the next one says it.
+    void Promise.allSettled([(async () => call?.send({ type: "meetKept", key }))()]);
+  };
 }

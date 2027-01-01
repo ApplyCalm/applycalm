@@ -36,6 +36,7 @@ import {
   part,
   starts,
 } from "./other-computer-steps.ts";
+import { until } from "./until.ts";
 import { awayChoice, phoneRow, press, serverOfTest } from "./phone-steps.ts";
 
 const neverInFront = watchFront();
@@ -98,6 +99,15 @@ async function confirmsSite(both: Both): Promise<void> {
   await shown(part(page).getByText(new URL(FORM).pathname));
   await press(page, say("site.confirm"));
   await shown(part(page).getByText(REASONS[0] ?? ""), { timeout: STEP_MS });
+}
+
+/** The second computer calls the first one once more, at each way it has, and finds nobody. */
+async function callsOnce(page: Page): Promise<void> {
+  await page.evaluate(() => window.applycalm.callComputerAgain());
+  await until("the end of the call", async () => {
+    const view = await page.evaluate(() => window.applycalm.getOtherComputer());
+    return (view.state === "paired" && view.connection === "away") || undefined;
+  });
 }
 
 const LOOKS = [
@@ -178,7 +188,9 @@ for (const look of LOOKS)
         await shown(connected, { state: "detached" });
         // It heard of the Off, so it has no key any more and calls no server.
         await saysAway(page, [say("other.awayHelpNotYet", named)], `no-key-${language}`);
-        assert.equal(place.waiting(), 0);
+        const came = place.came();
+        await callsOnce(page);
+        assert.deepEqual([place.waiting(), place.came()], [0, came]);
         assert.equal(forms.requests.filter(({ submit }) => submit).length, 0);
       } finally {
         await Promise.all([here.close(), home.close()]);

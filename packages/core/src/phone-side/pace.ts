@@ -33,10 +33,12 @@ export class Pace {
   fresh(): void {
     this.#failed = 0;
     this.#goneAt = undefined;
+    this.#isFull = false;
   }
 
   opened(): void {
     this.#failed = 0;
+    this.#isFull = false;
     this.#openedAt ??= this.#clock.steady();
   }
 

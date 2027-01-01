@@ -8,14 +8,13 @@ import {
   FIRST_CALLS,
   type FromComputer,
 } from "../phone-link/messages.ts";
-import type { MeetKey } from "@applycalm/server-contract/meeting";
 import type { Schema } from "effect";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
-import { type CallOver, ComputerCall } from "./call.ts";
+import { type CallOver, ComputerCall, saysKept } from "./call.ts";
 import { type CallEnd, Calls } from "./calls.ts";
 import { type Kept, KeptComputer, type SafeBox } from "./kept.ts";
-import { keptAfter, keptRefused, keptWaiting, placeIn, sameKept } from "./kept-after.ts";
+import { keptAfter, keptRefused, keptWaiting, sameKept } from "./kept-after.ts";
 import {
   type LinkView,
   type Paired,
@@ -57,8 +56,10 @@ export class PhoneLink {
   #inFront = true;
   readonly #pace: Pace;
   readonly #wayBack: WayBack;
-  /** Whether the person watches a tab on this connection, and may hold it. */
-  #watches = false;
+  /** The tab that the person watches on this connection, and may hold. */
+  #watches: number | undefined;
+  /** Where the computer said last that it is. */
+  #place = "";
   /** Whether the computer said what waits on this connection. */
   #listed = false;
   #stopWaiting: () => void = () => undefined;
@@ -102,8 +103,8 @@ export class PhoneLink {
 
   /** Says something of the tab the phone watches. Without a connection it goes nowhere. */
   readonly tell = (message: FromWatcher): void => {
-    if (message.type === "watch" || message.type === "unwatch")
-      this.#watches = this.isOpen() && message.type === "watch";
+    if (message.type === "unwatch") this.#watches = undefined;
+    if (message.type === "watch" && this.isOpen()) this.#watches = message.tab;
     // It fails only when the call is over, and then `over` says so.
     if (this.isOpen()) void Promise.allSettled([this.#call?.send(message)]);
   };
@@ -111,10 +112,13 @@ export class PhoneLink {
   /** Whether the computer carries `name` out. One from before the call does not. */
   readonly carries = (name: CallName): boolean => this.#carriesOut.includes(name);
 
+  /** Ends once an ask would leave at once, or undefined where it does. */
+  readonly ready = (): Promise<void> | undefined => this.#wayBack.settled();
+
   /** Asks the computer for one thing, once. A connection that is not open leaves it not known. */
   readonly ask = async (name: CallName, input?: Schema.Json): Promise<CallEnd> => {
-    const { changing } = this.#wayBack;
-    if (changing !== undefined) await changing;
+    const ready = this.ready();
+    if (ready !== undefined) await ready;
     const call = this.#call;
     if (call === undefined || this.#paired?.connection !== "open") return { state: "unknown" };
     if (!this.carries(name)) return { state: "updateComputer" };
@@ -210,6 +214,7 @@ export class PhoneLink {
     if (this.#kept === undefined) return;
     this.#hangUp();
     this.#showPaired({ connection: "calling" });
+    this.#keepsAgain();
   }
 
   /** Forgets the computer and the phone's key for it. It fails when the safe does, and then the
@@ -257,7 +262,7 @@ export class PhoneLink {
   /** What belonged to a connection ends with it. */
   #over(): void {
     this.#listed = false;
-    this.#watches = false;
+    this.#watches = undefined;
     this.#calls.lost();
   }
 
@@ -332,7 +337,7 @@ export class PhoneLink {
       const { hosts, port, key } = invite;
       const known = { ownKey: own.privateKey, key, hosts, port };
       const said = this.#usable(message);
-      void this.#admitted(keptAfter(known, said, this.#host), this.#saysKept(said.meet));
+      void this.#admitted(keptAfter(known, said, this.#host), saysKept(this.#call, said.meet));
     }
   }
 
@@ -361,6 +366,7 @@ export class PhoneLink {
     if (this.#kept === undefined) return;
     this.#hangUp();
     this.#showPaired({ connection });
+    this.#keepsAgain();
     if (!this.#inFront) return;
     const { ownKey, ...computer } = this.#kept;
     const call = new ComputerCall(
@@ -392,7 +398,7 @@ export class PhoneLink {
   /** What to look for at the computer's own addresses, while nothing keeps the app at the server. */
   #wantsNear() {
     const kept = this.#kept;
-    const isBusy = this.#calls.waits || this.#watches;
+    const isBusy = this.#calls.waits || this.#watches !== undefined;
     if (kept === undefined || !this.#there || !this.isOpen() || isBusy) return undefined;
     const { ownKey, ...computer } = kept;
     return { own: this.#tools.crypto.keyPairOf(ownKey), computer };
@@ -415,7 +421,7 @@ export class PhoneLink {
       this.#showPaired({ said: message });
     }
     if (message.type === "answer") this.#calls.answered(message);
-    if (message.type === "unwatched") this.#watches = false;
+    if (message.type === "unwatched" && message.tab === this.#watches) this.#watches = undefined;
     if (message.type === "meetKept") void this.#keeps((kept) => keptWaiting(kept, message.key));
     if (message.type !== "pair") {
       for (const hears of this.#hearers) hears(message);
@@ -423,10 +429,11 @@ export class PhoneLink {
     }
     if (message.state === "allowed") {
       this.#told(message);
-      const before = placeIn(this.#kept);
+      const before = this.#place;
+      this.#place = JSON.stringify([message.hosts, message.port]);
       void this.#moved(this.#usable(message));
       this.#connected();
-      if (placeIn(this.#kept) !== before) this.#wayBack.look();
+      if (message.hosts.length > 0 && this.#place !== before) this.#wayBack.look();
     } else if (message.state === "refused") void this.#removed();
   }
 
@@ -451,7 +458,7 @@ export class PhoneLink {
 
   /** Keeps the computer's address, name and key for the server where one of them is new. */
   async #moved(computer: Computer): Promise<void> {
-    const saved = this.#saysKept(computer.meet);
+    const saved = saysKept(this.#call, computer.meet);
     const at = this.#there ? undefined : this.#host;
     if (await this.#keeps((kept) => keptAfter(kept, computer, at))) saved();
   }
@@ -472,15 +479,10 @@ export class PhoneLink {
     return held;
   }
 
-  /** Answers how to tell the computer, on the connection of now, that the phone keeps `key`. It
-   * waits with that key only then, so it is said again on each connection. */
-  #saysKept(key: MeetKey | null | undefined): () => void {
-    const call = this.#call;
-    return () => {
-      if (key === undefined || key === null) return;
-      // It fails only when the call is over, and the next one says it.
-      void Promise.allSettled([(async () => call?.send({ type: "meetKept", key }))()]);
-    };
+  /** Hands the safe what it refused before, such as that a key is gone, as the app would call the
+   * server with that one after a restart. It writes nothing where the safe holds it. */
+  #keepsAgain(): void {
+    if (this.#saving === undefined) void this.#keeps((kept) => kept);
   }
 
   async #removed(): Promise<void> {
@@ -493,6 +495,7 @@ export class PhoneLink {
     this.#call = undefined;
     this.#over();
     if (why === "updatePhone" || why === "updateComputer") {
+      this.#wayBack.end();
       this.#showPaired({ connection: why });
       return;
     }

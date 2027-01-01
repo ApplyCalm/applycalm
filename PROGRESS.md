@@ -4,9 +4,10 @@
 
 The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1450. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. The end-to-end tests are done (#762 and #763). What they led to follows: the words of a longer Arabic CV for a screen reader on the phone (`feat/arabic-cv-words`, Next 1450), and then a CV whose language was saved by its name (`fix/cv-language-names`, Next 1451).
-2. Applications from another computer (T3_FEATURES row 135). Built: the list, the questions, the site, a stopped run, the waiting line, "Mark as applied" (#749), the cards of fit and of CV changes (#750) and the live page (#751). The way through ApplyCalm's own server is written on the local branch `feat/other-at-server`, and the council's first round on it is being fixed.
-3. The open boxes of the roadmap that need nothing from the owner.
+1. The end-to-end tests are done (#762, #763), and so is what they led to: the words of a longer Arabic CV for a screen reader on the phone (#764), and a CV whose language was saved by its name (#765).
+2. Applications from another computer (T3_FEATURES row 135) are built, with the way through ApplyCalm's own server as the last part (`feat/other-at-server`). Nobody has tried that part with the real server or between two real networks.
+3. The open boxes of the roadmap that need nothing from the owner. Written, and with the council: a closed part of a form that the agent opens (`fix/closed-parts`, Next 460 and 461), and one press that sends one application (`fix/send-once`, Next 414, 419 and 1138).
+4. The first trial on a real Windows PC, which the owner allowed on 2027-01-01 (`fix/windows-trial`).
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
 
@@ -39,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A second computer finds the direct way again as the person comes back to its window, and says again whether they look where that did not arrive. A device cut off by Off counts as gone at once. The text for two computers on different networks says which one needs Away from home.
 - 2027-01-01 A wait in the phone's tests ends after 15 seconds and names what it looked for, so a failing one keeps no run open.
 - 2027-01-01 The privacy page says when a second computer uses ApplyCalm's server, how often it calls and what a copy of its file can do.
 - 2027-01-01 The texts for a lost second computer name the computer that has the switch, and the line over a live page says why it offers the updates.
@@ -68,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Six tests of the design checks fail now when a check goes blind to an inert page, misses words over the product's name, or takes the focus or a style sheet from the page it reads.
 - 2027-01-01 The preload code uses its two helpers for every call with no answer and every word with nothing beside it, where 13 files wrote them out. The page can call and hear what it could before.
 - 2027-01-01 The two tools that search what the person saved share one search, and sign-in and a turn read Codex's events in one way. What the agent gets stays the same.
-- 2027-01-01 The guard reads each address once and builds its lists of a name as on an ID without a step that did nothing. It decides as before.

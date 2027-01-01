@@ -70,13 +70,13 @@ export class PhoneGuests {
   }
 
   isHere(phone: number): boolean {
-    return this.#here.has(phone);
+    return this.#here.get(phone)?.gone === false;
   }
 
   /** Whether the person has the app open before them on a phone now. Its connection ends as the app
    * goes to the back, and a computer that stays connected says when nobody looks. */
   get anyHere(): boolean {
-    return [...this.#here.values()].some(({ seat }) => seat?.looking !== false);
+    return [...this.#here.values()].some(({ seat, gone }) => !gone && seat?.looking !== false);
   }
 
   /** What waits on the person, as a phone hears it, also while none is here (phone-lock-screens.ts). */

@@ -28,9 +28,15 @@ export class WayBack {
     this.#options = options;
   }
 
-  /** Ends once it is clear which connection is the one. Nothing is asked on either before that. */
-  get changing(): Promise<void> | undefined {
-    return this.#changing?.promise;
+  /** Ends once it is clear which connection is the one, or undefined where it is. Nothing is asked on
+   * either before that. */
+  settled(): Promise<void> | undefined {
+    return this.#changing === undefined ? undefined : this.#allSettled();
+  }
+
+  /** One address after another can begin to change over. */
+  async #allSettled(): Promise<void> {
+    while (this.#changing !== undefined) await this.#changing.promise;
   }
 
   /** The app is connected, `throughServer` or not. */
