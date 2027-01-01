@@ -226,11 +226,13 @@ function Line({
   const list = useFade();
   const steps = useSteps(rows, list);
   const full = rows.filter(({ room }) => !room);
+  // Its button is the one way on, so it stays in sight.
+  const stopped = rows.some(({ why }) => why === "restart");
   return (
     <section
       data-part="waiting-line"
       aria-label={t("line.title")}
-      className="flex max-h-2/5 min-h-22 shrink-99 flex-col px-2 py-1"
+      className={`flex max-h-2/5 shrink-99 flex-col px-2 py-1 ${stopped ? "min-h-38" : "min-h-24"}`}
     >
       <p className="flex h-8 shrink-0 items-center gap-2 px-2 text-small font-medium text-ink-muted">
         <span>{t("line.title")}</span>
@@ -242,7 +244,7 @@ function Line({
         className="working-list min-h-0 overflow-y-auto [scrollbar-width:none]"
       >
         {/* Over the rows, since a long line would hide it below them. */}
-        {rows.some(({ why }) => why === "restart") ? <AfterRestart /> : null}
+        {stopped ? <AfterRestart /> : null}
         <LineRests className="px-2 pb-2" except={strip} />
         <ol className="flex flex-col divide-y divide-line">
           {rows.map((row) => (

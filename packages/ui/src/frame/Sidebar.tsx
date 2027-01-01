@@ -324,13 +324,13 @@ function FootNotice({ said, undo }: Pick<SidebarProps, "said" | "undo">) {
  * where a low window has no room for the least of each, as T3 Code's sidebar does.
  */
 function Middle({ children }: { readonly children: ReactNode }) {
-  const part = useFade();
+  const part = useFade("parts");
   return (
     <div
       ref={part}
       data-part="sidebar-middle"
       onScroll={(event) => measureEdges(event.currentTarget)}
-      className="working-list flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]"
+      className="working-list -mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto pt-1 [scrollbar-width:none]"
     >
       {children}
     </div>

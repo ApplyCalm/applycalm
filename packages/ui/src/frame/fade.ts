@@ -10,15 +10,19 @@ export function measureEdges(list: HTMLElement) {
   list.style.setProperty("--below", `${room - above}px`);
 }
 
-/** Measures the part the ref is given to, as it or anything in it gets another height. */
-export function useFade<T extends HTMLElement = HTMLDivElement>() {
+/**
+ * Measures the part the ref is given to after each draw and as it gets another height. One that holds
+ * `parts` that draw by themselves follows their heights too.
+ */
+export function useFade<T extends HTMLElement = HTMLDivElement>(holds?: "parts") {
   const part = useRef<T>(null);
   // Each render may bring other rows.
   useLayoutEffect(() => {
     const element = part.current;
     if (element === null) return undefined;
     const observer = new ResizeObserver(() => measureEdges(element));
-    for (const one of [element, ...element.children]) observer.observe(one);
+    observer.observe(element);
+    if (holds === "parts") for (const one of element.children) observer.observe(one);
     return () => observer.disconnect();
   });
   return part;

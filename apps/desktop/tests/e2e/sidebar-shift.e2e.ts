@@ -140,6 +140,27 @@ void test("a scroll moves the rows for the person, who can press one at once", L
   }),
 );
 
+void test("a scroll of the whole sidebar moves the rows for the person too", LIMIT, () =>
+  withRows("middle", async (page) => {
+    // So low that the sidebar scrolls as one.
+    await setPageSize(page, { width: SIZE.width, height: 450 });
+    const whole = page.locator("[data-part=sidebar-middle]");
+    await shown(whole.and(page.locator("[data-scrollable]")));
+    const went = await whole.evaluate((part) => {
+      part.scrollTop = part.scrollHeight;
+      return part.scrollTop;
+    });
+    assert.ok(went > 40, `the sidebar went ${went} px`);
+    const [aimed, under] = [await rows(page).nth(1).boundingBox(), await row(page, 1)];
+    assert.ok(aimed);
+    // Another application changes in its place, and its new sign says that the list was drawn again.
+    await becomes(page, await row(page, 0), "ready");
+    await shown(rows(page).first().locator("[data-next]"), { state: "attached" });
+    await page.mouse.click(aimed.x + aimed.width / 2, aimed.y + 8);
+    assert.equal(await at(page), under);
+  }),
+);
+
 void test("no row of a hidden sidebar rests, as none moves there", LIMIT, () =>
   withRows("hidden", async (page) => {
     await setPageSize(page, { width: 900, height: SIZE.height });

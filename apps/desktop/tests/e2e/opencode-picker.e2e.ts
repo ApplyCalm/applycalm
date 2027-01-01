@@ -49,62 +49,66 @@ function connected(name: string) {
   return { folder, bin };
 }
 
-void test("in ar, OpenCode's second direct model starts new applications too", LIMIT, async () => {
-  const { folder, bin } = connected("opencode-picker-ar");
-  const say = messagesOf("ar");
-  const app = await startApp(folder, { language: "ar", appearance: "dark", openCode });
-  const { page } = app;
-  try {
-    await setPageSize(page, { width: 1280, height: 800 });
-    await send(page, say, link);
-    const trigger = page.locator("[data-part=agent-picker]");
-    await shown(trigger.filter({ hasText: openCode.model }));
-    await trigger.click();
-    const popup = page.locator("[data-part=agent-popup]");
-    const options = popup.getByRole("option");
-    await shown(options.filter({ hasText: alternate }));
-    await attachmentShot(page, join(shots, "ar-picker.png"));
-    assert.equal(await options.filter({ hasText: alternate }).count(), 1);
-    assert.equal(await options.filter({ hasText: "-free" }).count(), 0);
-    const providers = new Intl.ListFormat("ar", { type: "disjunction" }).format([
-      "openai",
-      "mistral",
-    ]);
-    const notice = say("settings.providers.openCode.sharing", { providers });
-    assert.ok(!notice.includes("\u2066" + providers + "\u2069"));
-    await shown(popup.getByText(notice));
-    assert.ok(
-      (await options.filter({ hasText: alternate }).locator("bdi").getAttribute("title"))?.includes(
-        alternate,
-      ),
-    );
-    await popup.getByRole("combobox").fill("Harbour");
-    assert.equal(await options.count(), 1);
-    await popup
-      .getByRole("button", { name: say("composer.favorite", { model: alternate }) })
-      .click();
-    await options.filter({ hasText: alternate }).click();
-    await shown(trigger.filter({ hasText: alternate }));
-    await page.reload();
-    await shown(trigger.filter({ hasText: alternate }));
-    await trigger.click();
-    await shown(options.filter({ hasText: alternate }));
-    assert.equal(await options.count(), 1);
-    await shown(popup.getByText(say("composer.checkingModels")), { state: "hidden" });
-    await attachmentShot(page, join(shots, "ar-star.png"));
-    const agent = await page.evaluate(
-      async (id) => (await window.applycalm.getJob(id)).agent,
-      shownId(page),
-    );
-    assert.equal(agent.openCode, true);
-    assert.equal(agent.model, alternate);
-    assert.equal(agent.effort, null);
-    assert.deepEqual(await savedChoice(page), picked);
-    assert.ok(!readFileSync(join(bin, "calls"), "utf8").includes("session/prompt"));
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "in ar, a second direct model of OpenCode is picked and kept for new applications",
+  LIMIT,
+  async () => {
+    const { folder, bin } = connected("opencode-picker-ar");
+    const say = messagesOf("ar");
+    const app = await startApp(folder, { language: "ar", appearance: "dark", openCode });
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await send(page, say, link);
+      const trigger = page.locator("[data-part=agent-picker]");
+      await shown(trigger.filter({ hasText: openCode.model }));
+      await trigger.click();
+      const popup = page.locator("[data-part=agent-popup]");
+      const options = popup.getByRole("option");
+      await shown(options.filter({ hasText: alternate }));
+      await attachmentShot(page, join(shots, "ar-picker.png"));
+      assert.equal(await options.filter({ hasText: alternate }).count(), 1);
+      assert.equal(await options.filter({ hasText: "-free" }).count(), 0);
+      const providers = new Intl.ListFormat("ar", { type: "disjunction" }).format([
+        "openai",
+        "mistral",
+      ]);
+      const notice = say("settings.providers.openCode.sharing", { providers });
+      assert.ok(!notice.includes("\u2066" + providers + "\u2069"));
+      await shown(popup.getByText(notice));
+      assert.ok(
+        (
+          await options.filter({ hasText: alternate }).locator("bdi").getAttribute("title")
+        )?.includes(alternate),
+      );
+      await popup.getByRole("combobox").fill("Harbour");
+      assert.equal(await options.count(), 1);
+      await popup
+        .getByRole("button", { name: say("composer.favorite", { model: alternate }) })
+        .click();
+      await options.filter({ hasText: alternate }).click();
+      await shown(trigger.filter({ hasText: alternate }));
+      await page.reload();
+      await shown(trigger.filter({ hasText: alternate }));
+      await trigger.click();
+      await shown(options.filter({ hasText: alternate }));
+      assert.equal(await options.count(), 1);
+      await shown(popup.getByText(say("composer.checkingModels")), { state: "hidden" });
+      await attachmentShot(page, join(shots, "ar-star.png"));
+      const agent = await page.evaluate(
+        async (id) => (await window.applycalm.getJob(id)).agent,
+        shownId(page),
+      );
+      assert.equal(agent.openCode, true);
+      assert.equal(agent.model, alternate);
+      assert.equal(agent.effort, null);
+      assert.deepEqual(await savedChoice(page), picked);
+      assert.ok(!readFileSync(join(bin, "calls"), "utf8").includes("session/prompt"));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test(
   "Pi and OpenCode catalogs can load at the same time without sharing model permissions",

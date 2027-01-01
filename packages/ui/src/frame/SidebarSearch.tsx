@@ -59,7 +59,7 @@ export function SearchResults({ search, openId, onPick, menu }: ResultsProps) {
   const { name, rows, searching: runs, failed, empty } = search.results;
   const line = failed ?? runs ?? (rows?.length === 0 ? empty : undefined);
   return (
-    <nav aria-label={name} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
+    <nav aria-label={name} className="mt-5 flex min-h-26 flex-1 flex-col px-2">
       {line === undefined ? null : (
         <p
           role={failed === undefined ? "status" : "alert"}

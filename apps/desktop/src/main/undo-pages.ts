@@ -114,12 +114,27 @@ export function closeLeft<T extends Tab>(browser: LeftBrowser<T>): void {
   browser.tabs.tidy(browser.now());
 }
 
+interface Leaving<T extends Tab> extends LeftBrowser<T> {
+  readonly window: {
+    readonly isDestroyed: () => boolean;
+    readonly once: (event: "closed", heard: () => void) => unknown;
+  };
+  /** Hears that tabs may be free for another application, here also where no page closed. */
+  readonly pageClosed: () => void;
+}
+
+/** Closes what is over, as no one waits any more for what stayed in some tabs. */
+function frees<T extends Tab>(browser: Leaving<T>): void {
+  closeLeft(browser);
+  if (!browser.window.isDestroyed()) browser.pageClosed();
+}
+
 /** Starts the minute of the leave `leave`. */
-function starts<T extends Tab>(browser: LeftBrowser<T>, leave: number): void {
+function starts<T extends Tab>(browser: Leaving<T>, leave: number): void {
   running.add(leave);
   setTimeout(() => {
     running.delete(leave);
-    closeLeft(browser);
+    frees(browser);
   }, UNDO_MS);
 }
 
@@ -128,18 +143,14 @@ function starts<T extends Tab>(browser: LeftBrowser<T>, leave: number): void {
  * What it gives back closes what is over as the person goes to another page of the app, with the
  * pages to look at of every application but the open one.
  */
-export function undoPages<T extends Tab>(
-  browser: LeftBrowser<T> & {
-    readonly window: { readonly once: (event: "closed", heard: () => void) => unknown };
-  },
-): () => void {
+export function undoPages<T extends Tab>(browser: Leaving<T>): () => void {
   const stops = [
     tabOwners.onLeave((leave, opened) => {
       starts(browser, leave);
       // A tab just opened shows no page yet, and nothing else is over because of it.
       if (!opened) closeLeft(browser);
     }),
-    onAnswered(() => closeLeft(browser)),
+    onAnswered(() => frees(browser)),
   ];
   browser.window.once("closed", () => stops.forEach((stop) => stop()));
   return () => {

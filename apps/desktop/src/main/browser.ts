@@ -356,7 +356,7 @@ function tabsOnShow(
     const application = open.now();
     if (application !== undefined) onSwitch(application);
   };
-  const wentTo = undoPages({ window, tabs, states, open: open.now, now: () => shown });
+  const wentTo = undoPages({ ...options, window, tabs, states, open: open.now, now: () => shown });
   followApplication(window, (application) => {
     const stay = application === open.now();
     open.set(application);

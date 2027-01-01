@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startedSites, startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -33,6 +33,7 @@ import {
   untilLine,
 } from "./line-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { quietRoles, seedQuiet } from "./settled-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
@@ -63,6 +64,14 @@ const firstTurn = (company: string, role: string) => ({
 });
 /** A first turn that has read its job and works until it is stopped. */
 const AT_WORK = { calls: firstTurnCalls(OTHER_FORM).slice(0, 3), waits: true };
+
+/** Whether all of `part` stands inside the part of the line that scrolls. */
+const inFull = (part: Locator) =>
+  part.evaluate((node) => {
+    const list = node.closest(".working-list")?.getBoundingClientRect();
+    const { top, bottom } = node.getBoundingClientRect();
+    return list !== undefined && top >= list.top && bottom <= list.bottom;
+  });
 
 /** The application `id` waits, says for which, and has its row in the line and none in Working on. */
 async function waitsBehind(page: Page, say: Say, id: string) {
@@ -237,6 +246,7 @@ for (const [language, appearance] of looks)
     LIMIT,
     async () => {
       const userData = freshFolder(`line-restart-${language}`);
+      await seedQuiet(userData, quietRoles(12));
       const say = messagesOf(language);
       const script = (turns: readonly object[]) =>
         writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
@@ -278,6 +288,10 @@ for (const [language, appearance] of looks)
         assert.equal(toldTasks(userData).length, 2);
         assert.equal((await endings(page)).length, 2);
         await shown(lineOf(page).getByText(say("line.afterRestart")));
+        // A long list of settled ones gives way before the line, whose button the person needs.
+        await page.locator("[data-part=settled]").getByRole("button").first().click();
+        await shown(page.locator("[data-part=settled] li").first());
+        assert.ok(await inFull(lineOf(page).getByRole("button", { name: say("line.goOn") })));
         await openFrom(page, say, second);
         await shown(notice(page).getByText(say("line.startsWhenPressed")));
         await attachmentShot(page, join(shots, `restart-${language}-${appearance}.png`));
