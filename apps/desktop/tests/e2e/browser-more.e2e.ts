@@ -4,7 +4,6 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts browser-more
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
@@ -29,7 +28,7 @@ import {
   watchMenu,
 } from "./more-steps.ts";
 import { tabPage } from "./tab-page.ts";
-import { awayAfter, STILL_GONE } from "./waits.ts";
+import { awayAfter, DOUBLE_CLICK_MS, STILL_GONE } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -127,14 +126,20 @@ void test(
       const byLook = await awayAfter(app.page, choose, STILL_GONE);
       await shown(still(app), { state: "detached" });
       // A timer may run a fraction of a millisecond early by the page's own clock.
-      assert.ok(byLook > HOLD_MS - 1, `the picture left ${byLook} ms after the press on a look`);
+      assert.ok(
+        byLook > DOUBLE_CLICK_MS - 1,
+        `the picture left ${byLook} ms after the press on a look`,
+      );
       // A press on the look already marked changes nothing, and still closes the menu by a press.
       const marking = await openLooks(app, EN);
       assert.deepEqual(await marked(marking), [EN.dark]);
       const again = () => marking.filter({ hasText: EN.dark }).click();
       const byMarked = await awayAfter(app.page, again, STILL_GONE);
       await shown(still(app), { state: "detached" });
-      assert.ok(byMarked > HOLD_MS - 1, `the picture left ${byMarked} ms after the marked look`);
+      assert.ok(
+        byMarked > DOUBLE_CLICK_MS - 1,
+        `the picture left ${byMarked} ms after the marked look`,
+      );
       // A press on the picture closes the menu too, as a press on the page would.
       await openLooks(app, EN);
       const box = await still(app).boundingBox();
@@ -143,7 +148,10 @@ void test(
         app.page.mouse.click(box.x + box.width / 2, box.y + (box.height * 3) / 4);
       const byPicture = await awayAfter(app.page, onPicture, STILL_GONE);
       await shown(still(app), { state: "detached" });
-      assert.ok(byPicture > HOLD_MS - 1, `the picture left ${byPicture} ms after the press on it`);
+      assert.ok(
+        byPicture > DOUBLE_CLICK_MS - 1,
+        `the picture left ${byPicture} ms after the press on it`,
+      );
       assert.equal(await menuOf(app).count(), 0);
     } finally {
       await app.close();

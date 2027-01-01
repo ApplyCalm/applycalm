@@ -216,6 +216,8 @@ void test(
       await untilStrip(app, three, "Orchard Lane account");
       await closesBy(job, () => closeOf(app, 1).click());
       await untilStrip(app, ["Orchard Lane links", "Orchard Lane account"], "Orchard Lane account");
+      await closesBy(account, () => closeOf(app, 1).click());
+      await untilStrip(app, ["Orchard Lane links"], "Orchard Lane links");
       assert.equal(submits(), sent);
     } finally {
       await app.close();
@@ -252,6 +254,8 @@ void test(
         tab.getByRole("button", { name: "Send in a new window" }).click(),
       );
       assert.equal(await answer.title(), "Application received");
+      const both = ["Orchard Lane quick apply", "Application received"];
+      await untilStrip(app, both, "Application received");
       assert.equal(submits(), sent + 1);
     } finally {
       await app.close();

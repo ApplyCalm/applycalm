@@ -3,6 +3,8 @@
 // takes the tab by a click in it or by Take control, and Hand back goes on. No attempt to submit
 // reaches the form server. Claude chose these while the owner was away (Questions 14).
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
@@ -153,6 +155,12 @@ void test(
       );
       await shown(browserBar(page).getByText(say("browser.personDriving")));
       assert.deepEqual(submitted(), []);
+      // Nobody turned recordings on, so the fill left no picture of the page.
+      const kept = readdirSync(join(app.userData, "workspace"), { recursive: true });
+      assert.deepEqual(
+        kept.filter((name) => String(name).includes("recording-")),
+        [],
+      );
     } finally {
       await app.close();
     }

@@ -20,6 +20,8 @@ const all = (old: string, fresh: string) => ({
   fresh,
 });
 const UNTOUCHED = ["not-ready", 0];
+/** Each round types four letters and takes the last one back. */
+const FOUR_ROUNDS = { answers: ["sent"], value: "MirHadOmaNou" };
 const TYPED = { tap: "sent", key: "sent", value: "Mira" };
 // Text and a scroll have no place on the picture, so they go on while the page is the same one.
 const PLACED = { tap: "old-picture", enter: "sent", text: "sent", scroll: "sent", fresh: "sent" };
@@ -66,6 +68,7 @@ void test(
       keys: {
         answers: ["sent"],
         value: "xa4é-",
+        dashes: 50,
         // A, B, 4, left, Backspace, right, up, X, down and Tab. A long text presses no key.
         codes: [65, 66, 52, 37, 8, 39, 38, 88, 40, 9],
         next: "last_name",
@@ -120,7 +123,7 @@ void test("an input that a page moves on from, or hears late, sends nothing", LI
     tabInText: ["Mira\tHaddad", "first_name"],
     closed: "none",
     // Nothing shows what such a tab draws, and it still draws on for each input.
-    putAway: { page: ["sent"], frame: ["sent"] },
+    putAway: { page: FOUR_ROUNDS, frame: FOUR_ROUNDS },
     undrawnScroll: { answer: "not-ready", heard: 0 },
     meanwhile: {
       heard: { counts: true, held: false },

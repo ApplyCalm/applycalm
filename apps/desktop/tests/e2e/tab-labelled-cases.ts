@@ -173,14 +173,13 @@ async function toldOf(on: Case, script: string) {
 /** How many more objects of the page each read keeps, once the first ones have readied it. */
 async function handlesOf(on: Case, name: string) {
   await open(on, name);
-  const read = () =>
-    treeOf(on.reader).then(
-      () => on.told.holds.size,
-      () => on.told.holds.size,
-    );
   const kept: number[] = [];
-  for (let reads = 0; reads < 5; reads += 1) kept.push(await read());
-  return kept.slice(2).map((each, index) => each - (kept[index + 1] ?? 0));
+  let hidden: readonly string[] = [];
+  for (let reads = 0; reads < 5; reads += 1) {
+    hidden = hiddenIn(await treeOf(on.reader));
+    kept.push(on.told.holds.size);
+  }
+  return { hidden, more: kept.slice(2).map((each, index) => each - (kept[index + 1] ?? 0)) };
 }
 
 async function manyOf(on: Case) {

@@ -54,7 +54,9 @@ const FilledSchema = Schema.Struct({
   last: Schema.Unknown,
   email: Schema.Unknown,
   draftCombo: Schema.Unknown,
+  draftCity: Schema.String,
   location: Schema.Unknown,
+  city: Schema.String,
   missingSearchable: Schema.Unknown,
   lineBreakCombo: Schema.Unknown,
   workAuth: Schema.Unknown,
@@ -370,6 +372,7 @@ void test(
       ],
       { acted: true },
     );
+    assert.deepEqual([outcome.draftCity, outcome.city], ["Berlin, DE", "London, UK"]);
     assertFilledRefusals(outcome);
     assert.deepEqual(outcome.values, FILLED_VALUES);
   },

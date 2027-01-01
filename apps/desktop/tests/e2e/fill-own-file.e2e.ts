@@ -22,6 +22,7 @@ import { appWith, attachmentShot, importCvs, importTurn, toFitCard } from "./fit
 import { wide } from "./frame-steps.ts";
 import { toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { applicationFolder } from "./read-back.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -217,7 +218,10 @@ for (const [language, appearance] of [
           await shown(ready.getByText(words));
         }
         await shot("ready");
-        assert.equal((await heldBy(tabPage(app, FORM))).name, "resume.docx");
+        const held = await heldBy(tabPage(app, FORM));
+        assert.equal(held.name, "resume.docx");
+        const made = readFileSync(join(applicationFolder(app.userData), "resume.docx"));
+        assert.ok(Buffer.from(held.bytes).equals(made));
         const record = await toRecord(page);
         await shown(record.getByText("resume.docx", { exact: true }), { timeout: STEP_MS });
         await shown(record.getByText(say("sentFile.madeWord"), { exact: true }));

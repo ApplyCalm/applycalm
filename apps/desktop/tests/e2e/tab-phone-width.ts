@@ -39,7 +39,7 @@ async function widths({ page, controls }: PhoneTab) {
     controls.sizeFor(page.id, undefined);
     page.setZoomFactor(1);
   });
-  // A tab no phone holds, and one that is gone, change nothing.
+  // The id of no tab there is changes nothing.
   await step("others", () => controls.sizeFor(page.id + 1000, PHONE));
   return seen;
 }

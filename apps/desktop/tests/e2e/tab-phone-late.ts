@@ -315,7 +315,7 @@ const stolenFocus = (opening: Opening) =>
     return { answers: [first, stolen, key, tapped], values };
   });
 
-/** What a tab behind another screen of the app, whose drawings nothing shows, answers to typing on. */
+/** What a tab behind another screen of the app answers to typing on, and what its field then holds. */
 const typesOn = (opening: Opening, framed: boolean) =>
   inPhoneTab({ ...opening, place: "put-away" }, async ({ page }) => {
     const within = framed ? otherSitesFrame(page) : page;
@@ -326,7 +326,7 @@ const typesOn = (opening: Opening, framed: boolean) =>
     for (const letters of ["Mira", "Hadd", "Omar", "Nour"])
       for (const input of [tap, { kind: "text", text: letters } as const, BACKSPACE])
         answers.add(await phones(page, input));
-    return [...answers];
+    return { answers: [...answers], value: await inPage(within, `${FIRST}.value`) };
   });
 
 export async function phoneLateOfTab({ page: address, result }: Run): Promise<void> {

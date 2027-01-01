@@ -163,7 +163,8 @@ const EXPECTED = {
   moved: [true, false, false],
   renamed: { tick: { refused: "sensitive_field" }, after: [] },
   regrouped: { tick: { refused: "sensitive_field" }, after: [] },
-  handles: [0, 0, 0],
+  // The frame that fails loses its own controls alone, and no read holds on to more of the page.
+  handles: { hidden: [DRIVE], more: [0, 0, 0] },
   // The person has the tab from their press on, and the box they saw ticked stays so.
   takes: { tick: ACTED, persons: true, next: { refused: "persons_tab" } },
   chooser: { tick: ACTED, heard: ["Page.fileChooserOpened"], asked: [true, false] },

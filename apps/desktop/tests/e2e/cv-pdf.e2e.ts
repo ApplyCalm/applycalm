@@ -236,6 +236,7 @@ async function markedAs(page: Page, on: number, text: string): Promise<void> {
 async function zoomedOut(viewer: Locator, say: Say): Promise<void> {
   const out = viewer.getByRole("button", { name: say("pdf.zoomOut") });
   while (await out.isEnabled()) await out.click();
+  await shown(viewer.getByRole("button", { name: say("pdf.zoomed", { percent: "25%" }) }));
 }
 
 /** Whether the region of pages has the focus. */

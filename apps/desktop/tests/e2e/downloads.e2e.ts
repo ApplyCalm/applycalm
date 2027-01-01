@@ -270,7 +270,7 @@ function pageAt(app: { readonly page: Page }, address: string): Page {
 }
 
 void test(
-  "a download whose tab closed before it came is cancelled, with nothing logged and nothing left coming",
+  "a download whose tab closed before it came is cancelled, with nothing left coming",
   LIMIT,
   async () => {
     const userData = freshFolder("downloads-tab-gone");

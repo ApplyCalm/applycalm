@@ -171,8 +171,13 @@ async function comesEarly(page: WebContents) {
     void page.loadURL(`${address}?round=${round}`);
     await parsed;
     const watcher = watches(page, true);
-    // The tab gives up the first load for this one.
-    await Promise.allSettled([page.loadURL(`${address}?then=${round}`)]);
+    // The tab gives up the first load for this one, whose promise can end with the error of that
+    // load. So the tab itself tells when the next page is there.
+    const then = `${address}?then=${round}`;
+    const opened = once(page, "did-navigate");
+    void page.loadURL(then).catch(() => undefined);
+    await opened;
+    if (page.getURL() !== then) throw new Error(`The tab went to ${page.getURL()}`);
     await numbers(page);
     await shows(page, round);
     await until(watcher, round);

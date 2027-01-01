@@ -93,14 +93,16 @@ for (const template of CV_TEMPLATES) {
 
   // PDF.js misreads some Arabic words of any PDF Chromium prints (spikes/arabic-pdf), so an Arabic
   // CV also gets a DOCX. A template must not make that worse.
+  const classic = template === "clean-classic";
+  const alike = classic ? "" : "what it gets of Classic, and ";
   void test(
-    `in ${template}, a reader gets of an Arabic CV what it gets of Classic, and each English line whole`,
+    `in ${template}, a reader gets of an Arabic CV ${alike}each English line whole`,
     LIMIT,
     async () => {
       for (const name of ["longArabic", "bareArabic"] as const) {
         const cv = PRINT_CVS[name];
         const text = await textIn(await printed(name, template));
-        assert.equal(text, await textIn(await printed(name)));
+        if (!classic) assert.equal(text, await textIn(await printed(name)));
         const latin = [...cv.contact, ...cv.sections.flatMap((s) => s.entries.flatMap(linesUnder))];
         const lines = latin.filter((line) => !/\p{Script=Arabic}/u.test(line));
         assert.ok(lines.length > 2);

@@ -70,7 +70,7 @@ void test(
   "an agent's step finds the field it read, also while a picture waits",
   LIMIT,
   async () => {
-    assert.deepEqual(await seen("relabelled"), { failures: [] });
+    assert.deepEqual(await seen("relabelled"), { holds: "Mira Haddad", failures: [] });
   },
 );
 

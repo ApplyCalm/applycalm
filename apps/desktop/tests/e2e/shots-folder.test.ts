@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 const WRITES = /freshFolder\(\s*["'`]shots["'`]|e2e\/shots\b|["']e2e["'],\s*["']shots["']/;
 
-void test("only the visual pass writes in its folder of pictures, which it empties", () => {
+void test("only the visual pass writes in its folder of pictures", () => {
   const files = readdirSync(import.meta.dirname).filter(
     (name) => name.endsWith(".ts") && name !== basename(import.meta.filename),
   );
