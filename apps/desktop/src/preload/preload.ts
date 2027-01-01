@@ -80,6 +80,7 @@ import { importCalls } from "./cv-import.ts";
 import { formCalls } from "./form-calls.ts";
 import { findBridge } from "./find-jobs.ts";
 import { pageCloseCalls } from "./page-close.ts";
+import { keptWorkspaceCalls } from "./kept-workspace.ts";
 import { lineBridge } from "./line.ts";
 import { linkCalls } from "./link-calls.ts";
 import { profilesBridge } from "./browser-profiles.ts";
@@ -97,6 +98,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...providerCalls,
   ...tabPictureCalls,
   ...linkCalls,
+  ...keptWorkspaceCalls,
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),

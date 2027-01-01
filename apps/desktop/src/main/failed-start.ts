@@ -1,12 +1,21 @@
 // A start that failed leaves no window, and the person has just opened the app, so the system's box
 // says why and names the log file before the app quits (ARCHITECTURE §9). On a workspace that is
-// damaged or from a newer build, the box also restores a copy, as Settings does.
+// damaged or from a newer build, the box also restores a copy, as Settings does. In place of a
+// damaged one the person can start with an empty one too.
 import { app, BrowserWindow, dialog } from "electron";
 import type { i18n } from "i18next";
 import { firstSupportedLanguage, type Language } from "../shared/settings.ts";
+import { damagedAside, moveDamagedAside } from "./empty-start.ts";
 import { described, type errorLog } from "./error-log.ts";
 import { startMainI18n } from "./main-i18n.ts";
-import { startFailureWords, stoppedBefore, workspaceTroubleWords } from "./start-failure.ts";
+import {
+  emptyStartWords,
+  notMovedWords,
+  startFailureWords,
+  stoppedBefore,
+  type WayOut,
+  workspaceTroubleWords,
+} from "./start-failure.ts";
 import { stamp, stampedAt } from "./workspace-export.ts";
 import {
   asideOf,
@@ -97,24 +106,47 @@ async function tellRefused(error: unknown, text: i18n, { errors }: FailedStart):
   await ask(said, "", [text.t("errors.startBack")]);
 }
 
-/** Asks what to do about the workspace until the person restores a copy or quits. */
-async function offerCopy(
+/** Asks whether to start with an empty workspace, and gives whether the next start makes one. */
+async function emptied(data: string, text: i18n, { errors }: FailedStart): Promise<boolean> {
+  const aside = damagedAside(data, stamp(new Date()));
+  const back = text.t("errors.startBack");
+  const { message, detail } = emptyStartWords(text, aside);
+  // It is a big step, so Return goes back.
+  if ((await ask(message, detail, [text.t("errors.startEmpty"), back], 1)) !== 0) return false;
+  try {
+    await moveDamagedAside(data, aside);
+    return true;
+  } catch (error) {
+    const notMoved = notMovedWords(text, errors.write(error, "start", new Date()));
+    await ask(notMoved.message, notMoved.detail, [back]);
+    return false;
+  }
+}
+
+/** Asks what to do about the workspace until the person restores a copy, starts empty or quits. */
+async function offerWays(
   words: ReturnType<typeof workspaceTroubleWords>,
   text: i18n,
   start: FailedStart,
 ): Promise<void> {
-  const buttons = [
-    text.t("settings.data.restoreTitle"),
-    text.t("menu.quit", { product: text.t("product") }),
-  ];
-  const pressed = await ask(words.message, words.detail, buttons, words.quitFirst ? 1 : 0);
-  if (pressed !== 0) return;
+  const { ways, quitFirst } = words;
+  const names: Record<WayOut, string> = {
+    restore: text.t("settings.data.restoreTitle"),
+    empty: text.t("errors.startEmpty"),
+    quit: text.t("menu.quit", { product: text.t("product") }),
+  };
+  const buttons = ways.map((way) => names[way]);
+  const first = quitFirst ? ways.indexOf("quit") : 0;
+  const way = ways[await ask(words.message, words.detail, buttons, first)];
+  if (way === undefined || way === "quit") return;
+  const data = app.getPath("userData");
   try {
-    if (await restoredCopy(app.getPath("userData"), text)) return app.relaunch();
+    const goesOn = way === "empty" ? emptied(data, text, start) : restoredCopy(data, text);
+    if (await goesOn) return app.relaunch();
   } catch (error) {
     await tellRefused(error, text, start);
   }
-  return offerCopy(words, text, start);
+  return offerWays(words, text, start);
 }
 
 /**
@@ -141,7 +173,7 @@ export async function failedToStart(cause: unknown, start: FailedStart): Promise
   // The start after this one goes back from a restored workspace by itself.
   const trouble = restored || stoppedBefore(cause) ? undefined : await workspaceTrouble(data);
   if (trouble !== undefined)
-    return offerCopy(workspaceTroubleWords(trouble, text, log), text, start);
+    return offerWays(workspaceTroubleWords(trouble, text, log), text, start);
   if (start.hidden) return;
   dialog.showErrorBox(text.t("errors.startTitle"), startFailureWords(cause, text, log, restored));
 }

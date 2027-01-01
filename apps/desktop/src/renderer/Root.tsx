@@ -25,6 +25,7 @@ import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import type { JobFailure } from "./frame/save-failure.ts";
 import { useAppUpdate } from "./frame/use-app-update.ts";
 import { useErrors } from "./frame/use-errors.ts";
+import { useKeptWorkspace } from "./frame/use-kept-workspace.ts";
 import { useJobLink } from "./frame/use-job-link.ts";
 import { useOutsideJob } from "./frame/use-outside-job.ts";
 import { usePerson } from "./frame/use-person.ts";
@@ -264,6 +265,7 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const { threads } = workingOn;
   const again = useOpenedFromOutside(threads && waitingNow(workingOn), page);
   const errors = useErrors();
+  const keptWorkspace = useKeptWorkspace();
   const search = useSidebarSearch();
   const jobLink = useJobLink(page, covered);
   const outside = useOutsideJob();
@@ -276,7 +278,7 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
     jobFailures: { failures, set: setFailures },
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
-  const waits = { errors, jobLink, outside, cvImport, update, other };
+  const waits = { errors, keptWorkspace, jobLink, outside, cvImport, update, other };
   return (
     <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...notSaved }}>
       <OpenedAgain value={again}>{children}</OpenedAgain>

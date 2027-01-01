@@ -28,8 +28,26 @@ export const BackupChoiceSchema = Schema.Union([
 export type BackupChoice = typeof BackupChoiceSchema.Type;
 export const parseBackupChoice = Schema.decodeUnknownSync(BackupChoiceSchema);
 
+/** The channels of a damaged workspace that ApplyCalm keeps beside the one in use. */
+export const KEPT_CHANNELS = {
+  get: "kept-workspace:get",
+  show: "kept-workspace:show",
+  putAway: "kept-workspace:put-away",
+} as const;
+export const parseKeptFolder = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));
+
+/** What the page asks of the main process about that workspace. */
+export interface KeptWorkspaceCalls {
+  /** Its folder, until the person puts the notice about it away. */
+  readonly getKeptWorkspace: () => Promise<string | undefined>;
+  /** The system's file manager opens where it is, with it chosen. */
+  readonly showKeptWorkspace: () => Promise<void>;
+  /** Shows the notice about it no more. The workspace stays where it is. */
+  readonly putKeptWorkspaceAway: () => Promise<void>;
+}
+
 /** What the page asks of the main process to use a copy of a workspace. */
-export interface BackupBridge {
+export interface BackupBridge extends KeptWorkspaceCalls {
   /** Prompts for a folder an export made, and tells what it holds. Nothing changes yet. */
   readonly chooseBackup: () => Promise<BackupChoice>;
   /** Uses the copy chosen last: the app closes and starts again on it. */

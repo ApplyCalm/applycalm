@@ -22,19 +22,41 @@ export const stoppedBefore = (cause: unknown): boolean =>
 const whereLogged = (text: i18n, log: StartLog): string =>
   `${log.written ? text.t("errors.logged") : text.t("errors.startLost")}\n${log.file}`;
 
+/** What the person can do about a workspace that a start failed on. */
+export type WayOut = "restore" | "empty" | "quit";
+
 /**
  * The box of a start on a workspace that is damaged, or that a newer build of ApplyCalm wrote. The
- * second advises the newest version, so its default button quits and restores nothing.
+ * second advises the newest version, so its default button quits and restores nothing, and it
+ * offers no empty workspace, which would only hide work that is whole. `ways` are its buttons.
  */
 export function workspaceTroubleWords(trouble: "damaged" | "newer", text: i18n, log: StartLog) {
   const damaged = trouble === "damaged";
   const detail = damaged ? text.t("errors.startDamagedDetail") : text.t("errors.startNewerDetail");
+  const ways: readonly WayOut[] = damaged ? ["restore", "empty", "quit"] : ["restore", "quit"];
   return {
     message: damaged ? text.t("errors.startDamaged") : text.t("errors.startNewer"),
     detail: `${detail}\n\n${whereLogged(text, log)}`,
+    ways,
     quitFirst: !damaged,
   };
 }
+
+/** What the person reads before an empty workspace takes the place of the damaged one. */
+export const emptyStartWords = (text: i18n, aside: string) => ({
+  message: text.t("errors.startEmptyAsk"),
+  detail: [
+    text.t("errors.startEmptyHides"),
+    `${text.t("errors.startEmptyKeeps")}\n${aside}`,
+    text.t("errors.startEmptyLater"),
+  ].join("\n\n"),
+});
+
+/** The box of a damaged workspace that could not move aside, and is where it was. */
+export const notMovedWords = (text: i18n, log: StartLog) => ({
+  message: text.t("errors.startNotMoved"),
+  detail: `${text.t("errors.startNotMovedDetail")}\n\n${whereLogged(text, log)}`,
+});
 
 /**
  * The box's words: why the app stopped, when its data folder could not be made or not made the
