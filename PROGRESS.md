@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A wait in the phone's tests ends after 15 seconds and names what it looked for, so a failing one keeps no run open.
 - 2027-01-01 The privacy page says when a second computer uses ApplyCalm's server, how often it calls and what a copy of its file can do.
 - 2027-01-01 The texts for a lost second computer name the computer that has the switch, and the line over a live page says why it offers the updates.
 - 2027-01-01 A second computer goes back from ApplyCalm's server to the direct way once that answers, and calls one that is gone every five minutes after the first five. Off tells each device that its key is worth nothing before it hangs up.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The preload code uses its two helpers for every call with no answer and every word with nothing beside it, where 13 files wrote them out. The page can call and hear what it could before.
 - 2027-01-01 The two tools that search what the person saved share one search, and sign-in and a turn read Codex's events in one way. What the agent gets stays the same.
 - 2027-01-01 The guard reads each address once and builds its lists of a name as on an ID without a step that did nothing. It decides as before.
-- 2027-01-01 On a prepared pack, an earlier press on “Show CV file” that worked no longer takes away the error of a later one.
