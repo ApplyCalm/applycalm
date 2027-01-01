@@ -4,7 +4,7 @@
 
 The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1450. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. The end-to-end tests. Ten waits that did not wait (Next 1413) are written on the local branch `test/waits-that-wait` and need a rebase, a review and their pull request. Then two small bugs, fourteen tests that are out of date and one that fails at times (Next 1446 to 1449).
+1. The end-to-end tests. The ten waits that did not wait are #762 (Next 1413). Then come, each on a local branch: two small bugs, a test that fails at times and the person's menu that a long Settled list pushed out of the window (`fix/small-e2e-bugs`, Next 1446, 1447 and 1449), fourteen tests that are out of date (`test/e2e-up-to-date`, Next 1448), and the words of an Arabic CV on the phone (`feat/arabic-cv-words`, Next 1450).
 2. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line, "Mark as applied" (#749), the cards of fit and of CV changes (#750) and the live page (#751) are built. What is left is the way through ApplyCalm's own server.
 3. The open boxes of the roadmap that need nothing from the owner.
 
@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A wait of the end-to-end tests ends at its limit also when one look never ends, the changed waits review the page again, and `mentions` waits for the new turn itself, as the council asked.
 - 2027-01-01 The type of `shownWhen` refuses a test that gives a promise, so no wait of the end-to-end tests can pass at once again.
 - 2027-01-01 Ten waits of the end-to-end tests now wait for what they name. Each passed at once before, as Playwright takes the promise of an async function for a yes. `phone-app` waited for an end that never comes, and now waits for the site's thanks.
 - 2027-01-01 A wait of the end-to-end tests for a file or a request holds one promise at a time, and five of these tests read their result whole, as the council asked.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The end-to-end tests of providers, pickers and settings fail when what they name breaks. They restart the app or wait for the last answer where they looked too early.
 - 2027-01-01 The end-to-end tests of a page in a tab fail when what they name breaks. Several passed on a wrong page or an empty answer before.
 - 2027-01-01 The end-to-end tests of approvals, turns, imports and usage limits share one copy of each step. They check what they checked before.
-- 2027-01-01 The end-to-end tests of the phone, the sidebar, messages and searches share one copy of each step. They check what they checked before.

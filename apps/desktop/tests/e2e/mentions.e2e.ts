@@ -266,14 +266,16 @@ function toldWhatWasShown(all: readonly string[], words: Words, line: string) {
 
 /** Goes on from the fit card, which starts the turn that reads the message, until it is over. */
 async function answered(page: Page, say: Say) {
+  const id = shownId(page);
+  const job = () => page.evaluate((of) => window.applycalm.getJob(of), id);
+  const before = (await job()).runs.length;
   const feed = page.locator("[data-part=feed]");
   await feed.getByRole("button", { name: say("fit.tailor") }).click();
-  const over = () =>
-    page.evaluate(async (id) => {
-      const { runs, working } = await window.applycalm.getJob(id);
-      return runs.length > 0 && !working && document.querySelector("[data-part=queued]") === null;
-    }, shownId(page));
-  await until("end of the turn", async () => (await over()) || undefined);
+  await until("end of the turn", async () => {
+    const { runs, working, goingOn } = await job();
+    return (runs.length > before && !working && !goingOn) || undefined;
+  });
+  await shown(page.locator("[data-part=queued]"), { state: "detached" });
 }
 
 for (const [language, appearance] of [

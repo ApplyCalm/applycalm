@@ -41,6 +41,7 @@ async function triesMore({ call, job }: Person, page: Page, application: string)
     const { working, goingOn } = await jobIn(page, application);
     return (!working && !goingOn) || undefined;
   });
+  await shown(page.locator("[data-part=feed]"));
   const [before, seen] = [await job(application), await jobIn(page, application)];
   const tries: readonly (readonly [CallName, Schema.Json?])[] = [
     ["takeControl"],
@@ -167,6 +168,7 @@ async function triesInVain({ call, job }: Person, page: Page, application: strin
     const { working, goingOn, turnDue } = await jobIn(page, application);
     return (!working && !goingOn && turnDue) || undefined;
   });
+  await shown(page.locator("[data-part=feed]"));
   const before = await jobIn(page, application);
   assert.equal((await job(application)).retry, null);
   assert.equal((await call("tryJobAgain", { application, searchModel: null })).done, false);

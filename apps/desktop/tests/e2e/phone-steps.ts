@@ -30,11 +30,13 @@ export const press = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
 /** Waits until the page's thanks moved the one application to Applied, with no word of the person. */
-export const untilApplied = (page: Page) =>
-  until("application under Applied", async () => {
+export async function untilApplied(page: Page): Promise<void> {
+  await until("application under Applied", async () => {
     const [only] = await page.evaluate(() => window.applycalm.listApplications());
     return only?.status === "applied" || undefined;
   });
+  await shown(page.locator("[data-part=feed]"));
+}
 
 /** The text Copy code gives in a hidden run, which writes it to a file of the app's `folder`. */
 export async function codeCopied(page: Page, say: Say, folder: string): Promise<string> {
