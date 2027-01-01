@@ -71,7 +71,8 @@ async function traced(run: () => Effect.Effect<string, unknown>) {
   return {
     harness,
     on,
-    until: (line: string) => until((sent) => lines(sent).includes(line)),
+    until: (line: string, times = 1) =>
+      until((sent) => lines(sent).filter((one) => one === line).length >= times),
     received,
   };
 }
@@ -90,7 +91,7 @@ void test("a turn tells its provider and how it ended, and answers as it did", L
     // oxlint-disable-next-line eslint/no-await-in-loop -- one turn after another
     assert.equal(await Effect.runPromise(codex.runTurn(TURN)), end);
   }
-  await until("agent.turn codex failed other");
+  await until("agent.turn codex failed other", 2);
   assert.equal(
     received.some(({ body }) => body.includes(MARK)),
     false,

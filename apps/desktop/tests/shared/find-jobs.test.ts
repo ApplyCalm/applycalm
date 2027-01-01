@@ -12,11 +12,11 @@ import {
   SetFilterSchema,
   StartChosenSchema,
   WISH_MAX,
-  WISHES_MAX,
 } from "../../src/shared/find-jobs.ts";
 
 const takes = <S extends Schema.Top>(schema: S, input: unknown) => Schema.is(schema)(input);
 
+const wishes = (count: number) => Array.from({ length: count }, (_, at) => `Wish ${String(at)}`);
 const chosen = (job: string, cv = "7") => ({ job, cv });
 
 void test("a yes starts from one to ten jobs, each named once by its number", () => {
@@ -40,8 +40,8 @@ void test("a wish is some words on one line, and a look has at most a dozen", ()
   assert.ok(!takes(NewLookSchema, { wishes: [""] }));
   assert.ok(!takes(NewLookSchema, { wishes: ["two\nlines"] }));
   assert.ok(!takes(NewLookSchema, { wishes: ["x".repeat(WISH_MAX + 1)] }));
-  const many = Array.from({ length: WISHES_MAX + 1 }, (_, at) => `Wish ${String(at)}`);
-  assert.ok(!takes(NewLookSchema, { wishes: many }));
+  assert.ok(takes(NewLookSchema, { wishes: wishes(12) }));
+  assert.ok(!takes(NewLookSchema, { wishes: wishes(13) }));
 });
 
 void test("the page never gives an address to read, only the site whose card it shows", () => {

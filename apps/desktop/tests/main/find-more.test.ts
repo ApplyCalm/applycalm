@@ -54,9 +54,14 @@ void test("the first control the guard lets through is pressed, and no other aft
 
 void test("a control the guard keeps from being pressed is left to the person", async () => {
   const off = { refused: "nothing_more" } as const;
-  const all = async (answer: MoreResult) => (await pressing({ e4: answer, e5: off, e3: off })).came;
-  assert.equal(await all({ handoff: "button_needs_human" }), "byHand");
-  assert.equal(await all({ handoff: "button_needs_human", pagePosted: true }), "byHand");
+  const first = (answer: MoreResult) => pressing({ e4: answer, e5: off, e3: off });
+  const all = async (answer: MoreResult) => (await first(answer)).came;
+  const handoff = "button_needs_human";
+  const left = await first({ handoff });
+  assert.deepEqual([left.came, left.tried], ["byHand", ["e4", "e5", "e3"]]);
+  // Nothing more is pressed once the page posted something.
+  const posted = await first({ handoff, pagePosted: true });
+  assert.deepEqual([posted.came, posted.tried], ["byHand", ["e4"]]);
   assert.equal(await all({ refused: "only_shows_more" }), "byHand");
   assert.equal(await all({ failed: "net::ERR_FAILED" }), "byHand");
   assert.equal(await all({ handoff: "site_not_confirmed" }), "away");
@@ -396,16 +401,23 @@ void test("the person's press ends the reading at once, before a press or after 
   before.presses();
   assert.equal(said(await before.next()), "taken");
   assert.deepEqual([before.page.reads, before.page.presses], [0, 0]);
+  // What fails in the press ends the reading as the person's own press does, so it is looked at after.
+  const seen = { aborted: false, drives: true };
   const during = follows({
     press: ({ mayDrive, taken }, _expects, shows) => {
       during.presses();
-      assert.equal(taken?.aborted, true);
-      assert.throws(() => mayDrive?.());
+      seen.aborted = taken?.aborted === true;
+      try {
+        mayDrive?.();
+      } catch {
+        seen.drives = false;
+      }
       shows(pageWith(4));
       return "acted";
     },
   });
   assert.equal(said(await during.next()), "taken");
+  assert.deepEqual(seen, { aborted: true, drives: false });
   const closed = follows();
   closed.at.gone = true;
   assert.equal(said(await closed.next()), "away");

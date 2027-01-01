@@ -81,10 +81,12 @@ void test("what is asked for waits for the time still being written", async () =
   clock.now = 5 * SECOND;
   await time.input(7);
   const leaving = time.leaves();
-  const first = Promise.race([time.kept().then(() => "kept"), writing.promise.then(() => "wrote")]);
+  const order: string[] = [];
+  const kept = time.kept().then(() => order.push("kept"));
+  const wrote = writing.promise.then(() => order.push("wrote"));
   writing.resolve();
-  assert.equal(await first, "wrote");
-  await leaving;
+  await Promise.all([kept, wrote, leaving]);
+  assert.deepEqual(order, ["wrote", "kept"]);
 });
 
 void test("only the Workspace of an application is one's, and a page with no address is none's", () => {

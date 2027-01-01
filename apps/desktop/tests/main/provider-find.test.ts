@@ -105,6 +105,7 @@ void test("parseToolVersion takes the first version number a tool prints", () =>
 
 void test("readToolVersion runs the tool with --version and reads its version", async () => {
   const tool = plantTool(join(root, "version", "madeup"), "madeup 4.5.6");
+  writeFileSync(tool, '#!/bin/sh\n[ "$*" = --version ] && echo madeup 4.5.6\n');
   assert.deepEqual(await readToolVersion(tool, { PATH: "/usr/bin:/bin" }), {
     kind: "ok",
     version: "4.5.6",

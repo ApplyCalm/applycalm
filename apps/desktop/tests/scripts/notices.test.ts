@@ -69,9 +69,18 @@ void test("the app's licences cover its photo decoder, its fonts and its browser
 void test("the source offer names the versions the app bundles", () => {
   const offer = readFileSync(join(desktop, "packaging/photo-decoder.txt"), "utf8");
   for (const { url } of DECODER_SOURCES) assert.ok(offer.includes(url), url);
+  const offered = new Map(
+    DECODER_SOURCES.map(({ url }) => {
+      const [, name = "", version = ""] =
+        /([a-z\d-]+)-(\d[\d.]*)\.(?:tgz|tar\.gz)$/.exec(url) ?? [];
+      return [name, version] as const;
+    }),
+  );
+  assert.deepEqual([...offered.keys()], ["heic-to", "libheif", "libde265"]);
   const heicTo = join(desktop, "node_modules/heic-to");
-  assert.match(readFileSync(join(heicTo, "package.json"), "utf8"), /"version": "1\.6\.7"/);
+  const manifest = readFileSync(join(heicTo, "package.json"), "utf8");
+  assert.ok(manifest.includes(`"version": "${offered.get("heic-to") ?? ""}"`));
   const decoder = readFileSync(join(heicTo, "src/lib/libheif-without-unsafe-eval.js"), "utf8");
-  assert.ok(decoder.includes("1.23.7"));
-  assert.ok(decoder.includes("1.0.16"));
+  for (const name of ["libheif", "libde265"])
+    assert.ok(decoder.includes(offered.get(name) ?? "no version"), name);
 });

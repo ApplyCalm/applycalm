@@ -38,6 +38,7 @@ void test("the page of the application before makes way for the person's new tab
 void test("it stays once a turn goes on there, or the person or another turn moved on meanwhile", async () => {
   const stays = { did: [], given: false };
   assert.deepEqual(await pressed((state) => void (state.goesOn = true)), stays);
+  assert.deepEqual(await pressed((state) => void (state.open = B)), stays);
   // The turn of the first one can work there by now, and the open one has none.
   assert.deepEqual(
     await pressed((state) => Object.assign(state, { open: B, goesOn: true })),

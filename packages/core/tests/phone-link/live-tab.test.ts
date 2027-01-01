@@ -26,8 +26,9 @@ const INPUTS: readonly FromPhone[] = [
   { type: "choose", id: 7, tab: 3, list: 1, option: 0 },
   { type: "answerBox", id: 7, tab: 3, box: 1, ok: false },
 ];
+const WATCH: FromPhone = { type: "watch", tab: 3, width: 390, height: 700 };
 const FROM_PHONE: readonly FromPhone[] = [
-  { type: "watch", tab: 3, width: 390, height: 700 },
+  WATCH,
   { type: "unwatch" },
   { type: "seen", picture: 1 },
   ...INPUTS,
@@ -70,8 +71,8 @@ void test("each message of the live tab reads back as it was written", () => {
     assert.deepEqual(readFromComputer(writeFromComputer(message)), message);
 });
 
-void test("an input that names no number of its own, tab or picture is refused", () => {
-  for (const input of INPUTS)
+void test("an input or a watch that leaves out any of its parts is refused", () => {
+  for (const input of [...INPUTS, WATCH])
     for (const part of Object.keys(input).filter((name) => name !== "type")) {
       const { [part]: _, ...rest } = Object.fromEntries(Object.entries(input));
       assert.throws(() => readFromPhone(packed(rest)), refusedAs("notUnderstood"), part);

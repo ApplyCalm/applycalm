@@ -148,9 +148,11 @@ void test("a confirmed provider goes to the account of the run that asked, thoug
   // Add account made the account's folder, as makeAccount does.
   mkdirSync(join(data, "codex-accounts", WORK.id), { recursive: true });
   const provider = { name: "corp", address: "https://llm.example.com/v1" };
-  await confirmAsk({ provider, account: asking.account, file: asking.providerFile }, SETTINGS);
+  const since = { ...SETTINGS, codexAccount: SIDE.id };
+  const sideFile = runAgent(data, since, undefined).providerFile;
+  await confirmAsk({ provider, account: asking.account, file: asking.providerFile }, since);
   assert.deepEqual(await providerStore(workFile).read(), provider);
-  assert.equal(existsSync(ownFile), false);
+  for (const file of [ownFile, sideFile]) assert.equal(existsSync(file), false);
   await confirmAsk(undefined, SETTINGS);
   assert.equal(existsSync(ownFile), false);
 });

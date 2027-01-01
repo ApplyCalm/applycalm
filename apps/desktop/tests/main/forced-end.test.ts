@@ -46,7 +46,8 @@ test("a stop waits for work that lets go, and keeps a failure of its last steps"
   await stopping;
   const exit = await exitOf(fiber);
   expect(early).toBeUndefined();
-  expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
+  const defects = Exit.isFailure(exit) ? exit.cause.reasons.filter(Cause.isDieReason) : [];
+  expect(defects.map(({ defect }) => defect)).toEqual([failure]);
 });
 
 test("force kills the programs before the work is over, and once however often it is asked", async () => {

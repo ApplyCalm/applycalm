@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type CvKind, memoizeAsync, textOf } from "../src/extract.ts";
+import { isBrokenPdf } from "../src/pdf-text.ts";
 
 // Made-up CVs only (AGENTS.md, rule 8): Electron printed the PDFs, and macOS's textutil wrote the DOCX.
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -36,7 +37,7 @@ void test("a PDF with no text gives none, so the person can be told it holds onl
 });
 
 void test("a file that is not the kind it claims fails, and gives no text", async () => {
-  await assert.rejects(read("pdf", "cv.docx"));
+  await assert.rejects(read("pdf", "cv.docx"), isBrokenPdf);
   await assert.rejects(read("docx", "cv.pdf"));
 });
 

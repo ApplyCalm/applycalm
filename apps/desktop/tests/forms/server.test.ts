@@ -16,7 +16,7 @@ const last = () => {
   return request === undefined ? undefined : [request.method, request.path, request.submit];
 };
 
-void test("every form page is served and its request is noted, but not as an attempt to submit", async () => {
+void test("the Greenhouse, Lever and Ashby pages are served and noted, but not as an attempt to submit", async () => {
   for (const name of ["greenhouse", "lever", "ashby"] as const) {
     const response = await fetch(server.pageUrl(name));
     const page = await response.text();

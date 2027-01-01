@@ -81,12 +81,16 @@ void test("a press finds a newer version, downloads it with its percent, and res
 
 void test("nothing is downloaded or installed without its press", async () => {
   const { played, update } = app();
+  let downloads = 0;
+  played.download = async () => void (downloads += 1);
   await update.download();
   await update.restart();
   assert.equal(await update.look(), true);
   assert.deepEqual(update.view().step, { kind: "out", version: "1.1.0" });
   await update.restart();
-  assert.equal(played.left, 0);
+  assert.deepEqual([downloads, played.left], [0, 0]);
+  await update.download();
+  assert.equal(downloads, 1);
 });
 
 void test("no newer version says when it was asked, and no answer says so to who asked alone", async () => {

@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import { writeBesideMain } from "../../scripts/beside-main.ts";
 import { CV_FACES } from "../../src/main/cv-fonts.ts";
 
+const FACES = CV_FACES.map(({ file }) => file).toSorted();
+
 void test("a build gets the CV's fonts, the pictures of the icon and the playbooks", () => {
   const out = mkdtempSync(join(tmpdir(), "beside-main-"));
   try {
@@ -25,8 +27,7 @@ void test("a build gets the CV's fonts, the pictures of the icon and the playboo
     assert.deepEqual(readdirSync(out).toSorted(), ["fonts", "playbooks.json", "tray"]);
     const pictures = ["tray.ico", "tray.png", "trayTemplate.png", "trayTemplate@2x.png"];
     assert.deepEqual(readdirSync(join(out, "tray")).toSorted(), pictures);
-    const faces = CV_FACES.map(({ file }) => file).toSorted();
-    assert.deepEqual(readdirSync(join(out, "fonts")).toSorted(), faces);
+    assert.deepEqual(readdirSync(join(out, "fonts")).toSorted(), FACES);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -39,6 +40,7 @@ void test("a run of its own writes them, so the dev build takes the list of font
     const { status } = spawnSync(process.execPath, [script, out], { stdio: "inherit" });
     assert.equal(status, 0);
     assert.deepEqual(readdirSync(out).toSorted(), ["fonts", "playbooks.json", "tray"]);
+    assert.deepEqual(readdirSync(join(out, "fonts")).toSorted(), FACES);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

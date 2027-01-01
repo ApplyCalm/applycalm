@@ -196,7 +196,7 @@ void test("stopping deletes the employer with every job kept of it, and no other
     assert.equal(await inStore(folder, keepProblem(id, "gone")), false);
   }));
 
-void test("an employer followed again waits for the moment its list may be asked for", () =>
+void test("an employer followed with a due time waits until its list may be asked for", () =>
   inFolder(async (folder) => {
     await atTime(folder, NOW, followEmployer(ORCHARD, NOW + 5 * HOUR));
     assert.deepEqual(await due(folder, NOW + HOUR), []);

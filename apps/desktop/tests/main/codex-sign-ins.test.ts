@@ -180,7 +180,9 @@ void test("the sign-in link expires before the account check starts", async () =
     configuredPath: null,
     selectedModel: null,
   });
-  await signIns.run(WORK, (_signal, offer) =>
+  // The link Settings has as Codex signs in, and then as the account is checked.
+  const links: (string | undefined)[] = [];
+  const result = await signIns.run(WORK, (_signal, offer) =>
     checkedSignIn({
       sessions: signIns.sessions,
       method: "chatgpt",
@@ -188,16 +190,18 @@ void test("the sign-in link expires before the account check starts", async () =
       changed: () => changed,
       signIn: () => {
         offer(LINK);
-        assert.equal(signIns.link(), LINK);
+        links.push(signIns.link());
         return Promise.resolve("signedIn");
       },
       clearPage: () => offer(undefined),
       overview: () => {
-        assert.equal(signIns.link(), undefined);
+        links.push(signIns.link());
         return Promise.resolve(changed);
       },
     }),
   );
+  assert.deepEqual(links, [LINK, undefined]);
+  assert.deepEqual(result, { kind: "homeChanged", overview: changed });
 });
 
 void test("the sign-in running now keeps the link Codex gave it, until it ends", async () => {
