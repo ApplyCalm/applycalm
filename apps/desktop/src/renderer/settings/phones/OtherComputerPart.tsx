@@ -6,6 +6,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PairedComputer } from "../../../shared/other-computer.ts";
 import { useOtherComputer } from "../../other/other-now.ts";
+import { awayHelp } from "../../other/away-words.ts";
 import { OTHER_ROUTE } from "../../other/other-route.ts";
 import { computerTitle, nameIn } from "../../other/other-words.ts";
 import { lostWords, SeeUpdates, TRY_AGAIN, TryNow } from "../../other/Reached.tsx";
@@ -81,11 +82,11 @@ function PairedRow({ view, onForget }: PairedRowProps) {
   const { t } = useTranslation();
   const computer = nameIn(t, view);
   const { connection } = view;
-  const lost = connection === "open" ? undefined : lostWords(t, connection, computer);
+  const lost = connection === "open" ? undefined : lostWords(t, { ...view, connection }, computer);
   const here = (
     <span className="flex items-center gap-1 text-ink">
       <Icon icon={CircleCheck} className="text-success" />
-      {t("settings.phones.here")}
+      {view.throughServer ? t("settings.computer.throughServer") : t("settings.phones.here")}
     </span>
   );
   return (
@@ -108,11 +109,11 @@ function PairedRow({ view, onForget }: PairedRowProps) {
       {connection === "open" || connection === "calling" ? null : (
         <div className="flex flex-col items-start gap-3">
           {connection === "away" ? (
-            <p className="text-small text-pretty text-ink-muted">{t("other.awayHelp")}</p>
+            <p className="text-small text-pretty text-ink-muted">{awayHelp(t, view)}</p>
           ) : null}
           <div className="flex flex-wrap gap-2">
             <TryNow />
-            <SeeUpdates connection={connection} />
+            <SeeUpdates view={view} />
           </div>
         </div>
       )}

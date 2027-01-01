@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A second computer says that it is connected through ApplyCalm's server, and what to check when it is not, by whether it has a key or needs an update. The texts of Away from home name computers beside phones.
 - 2027-01-01 ApplyCalm on a second computer also calls the first one through ApplyCalm's own server, in a build that knows it. It gets its key for that while both are on one network, as a phone does.
 - 2027-01-01 A CV whose language an AI saved by its name, such as "Arabic", counts as one in that language. It was printed from left to right under English headings, and a form got its PDF before the Word file (Next 1451).
 - 2027-01-01 The first page of a long Arabic CV says to a screen reader that it has the words of the whole CV, and a CV of more than 200,000 characters sends none, as the council asked. A CV whose language is saved by its name is Next 1451.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Settings rows, form pages, confirmations and the end of a held form in the desktop's pages now come from one place each, where two or more copies stood. Nothing changes for a person.
 - 2027-01-01 Comments in the desktop's pages that repeated the code are gone, and seven that were out of date or unclear are right again. Nothing changes for a person.
 - 2027-01-01 The check of the files that the phone app loads also looks into the server's contract, and refuses a database, a late import and a log behind a comment.
-- 2027-01-01 The record of an application never shows Applied without the site that confirmed it, also when it is read while the form arrives. The tests of a read beside a write now say when the two never met.

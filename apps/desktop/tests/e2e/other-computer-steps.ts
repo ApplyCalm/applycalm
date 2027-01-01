@@ -19,6 +19,7 @@ import { importCvs } from "./fit-steps.ts";
 import { send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { accessChoice, codeShown, HERE, press } from "./phone-steps.ts";
+import type { Cues } from "./start-options.ts";
 
 type Language = "en" | "ar";
 
@@ -27,21 +28,36 @@ export const nameOf = (say: Say) => computerName(hostname()).name ?? say("other.
 /** The same as it stands inside a sentence. */
 export const inside = (say: Say) => `\u2068${nameOf(say)}\u2069`;
 
+interface Starts {
+  readonly appearance?: "light" | "dark";
+  /** The stand-in of ApplyCalm's own server, for two computers that know it. */
+  readonly server?: Pick<Cues, "APPLYCALM_SERVER">;
+}
+
 /** The computer with the applications: the person's CVs are in it, and Phone access is on. */
-export async function computerWith(name: string, language: Language, turns: readonly object[]) {
+export async function computerWith(
+  name: string,
+  language: Language,
+  turns: readonly object[],
+  { appearance = "light", server = {} }: Starts = {},
+) {
   const folder = freshFolder(`${name}-there`);
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
-  const settings = { language, appearance: "light", stepMode: "fill" } as const;
-  const app = await startApp(folder, settings, HERE);
+  const settings = { language, appearance, stepMode: "fill" } as const;
+  const app = await startApp(folder, settings, { ...HERE, ...server });
   const say = messagesOf(language);
   await importCvs(app.page);
   return { app, folder, say };
 }
 
 /** The computer that opens them, with nothing in it. */
-export function otherOne(name: string, language: Language) {
+export function otherOne(
+  name: string,
+  language: Language,
+  { appearance = "light", server = {} }: Starts = {},
+) {
   const folder = freshFolder(`${name}-here`);
-  return startApp(folder, { language, appearance: "light" });
+  return startApp(folder, { language, appearance }, server);
 }
 
 export const part = (page: Page) => page.locator("[data-part=other-computer]");
