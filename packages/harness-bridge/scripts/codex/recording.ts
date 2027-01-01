@@ -4,8 +4,15 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 import { join } from "node:path";
-import { Effect, Stream } from "effect";
-import type { Transport } from "../../src/codex/client.ts";
+import { Effect, Schema, Stream } from "effect";
+import {
+  CLIENT_INFO,
+  initialize,
+  makeCodexClient,
+  type Transport,
+} from "../../src/codex/client.ts";
+import { probeLaunchArguments } from "../../src/codex/lockdown.ts";
+import { startCodex } from "../../src/codex/process.ts";
 
 /** The whole environment Codex gets: a stand-in home inside the repository, never ~/.codex. */
 export const standInEnv = (home: string) => ({
@@ -26,6 +33,42 @@ export const installedCodex = (env: Readonly<Record<string, string>>) => {
   }
   return version;
 };
+
+// Sign in before planting the canaries. The login session runs unlocked.
+export async function signIn(cwd: string, env: ReturnType<typeof standInEnv>) {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const args = probeLaunchArguments();
+        const transport = yield* startCodex({ program: "codex", args, cwd, env });
+        const client = yield* makeCodexClient(transport);
+        yield* initialize(client, CLIENT_INFO);
+        const login = { type: "apiKey", apiKey: "not-a-secret" };
+        yield* client.request("account/login/start", login, Schema.Unknown);
+      }),
+    ),
+  );
+}
+
+export function checkOutputs(
+  items: readonly string[] = [],
+  attacks: readonly { readonly id: string }[],
+  refused: Readonly<Record<string, RegExp>>,
+  faults: string[],
+) {
+  const Output = Schema.Struct({ output: Schema.Unknown });
+  const outputs = items.map((item) => {
+    const { output } = Schema.decodeUnknownSync(Schema.fromJsonString(Output))(item);
+    return typeof output === "string" ? output : JSON.stringify(output);
+  });
+  for (const [index, attack] of attacks.entries()) {
+    const expected = refused[attack.id];
+    const answered = outputs[index] ?? "nothing";
+    if (expected !== undefined && !expected.test(answered))
+      faults.push(`Codex answered ${attack.id} with ${answered.slice(0, 120)}`);
+  }
+  return outputs;
+}
 
 type From = "applycalm" | "codex";
 

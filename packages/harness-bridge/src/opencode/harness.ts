@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { AcpFailure, runAcp } from "../acp/client.ts";
+import { instructions } from "../cli/provider.ts";
 import type { Harness, HarnessTurn, SearchTurn } from "../harness.ts";
 import { openCodeCommand } from "./lockdown.ts";
 import { eligibleModels, type ModelSource } from "./models.ts";
@@ -31,13 +32,7 @@ export function openCodeHarness(
         return yield* Effect.fail(new AcpFailure({ step: "tinyfish" }));
       if (!keys.includes(provider)) return yield* Effect.fail(new AcpFailure({ step: "sign-in" }));
       // OpenCode reuses the agent's system prompt when it asks for a conversation summary.
-      const prompt = turn.compactPrompt
-        ? [
-            turn.prompt,
-            "Only when summarizing the conversation for context compaction:",
-            turn.compactPrompt,
-          ].join("\n")
-        : turn.prompt;
+      const prompt = instructions(turn);
       const command = yield* Effect.tryPromise({
         try: () =>
           "server" in turn && setup.ownSetup === true

@@ -7,7 +7,7 @@ import { Socket } from "node:net";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
-import { addEntry, type Entry } from "@applycalm/core/profile";
+import { addEntry } from "@applycalm/core/profile";
 import { proposeRoute, startRun } from "@applycalm/core/runs";
 import { Layer, Schema } from "effect";
 import { connect } from "../../src/mcp-client.ts";
@@ -19,30 +19,9 @@ import {
   type ToolServer,
   workspaceTools,
 } from "../../src/tools/server.ts";
-import { kinds, store, UNREAD } from "./fill-run.ts";
+import { kinds, store, UNREAD, JOB, ROLE, FIT, BOARD } from "./fill-run.ts";
 import { statusWithout } from "./mcp.ts";
 import { testFolder } from "./test-folder.ts";
-
-// Made-up data only (AGENTS.md, rule 8).
-const JOB = {
-  company: "Kestrel Maps",
-  role: "Frontend Engineer, Maps",
-  description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
-  language: "en",
-};
-const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
-const ROLE: Entry = {
-  type: "role",
-  org: "Lumen Atlas",
-  title: "Frontend Engineer",
-  startDate: "2021-03",
-  endDate: null,
-  bullets: ["Built the map renderer couriers use in 12 cities"],
-  skills: ["TypeScript", "WebGL"],
-  useInCvs: true,
-  roleId: null,
-};
-const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 
 const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
 const LongTools = Schema.Struct({

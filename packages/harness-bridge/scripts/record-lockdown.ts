@@ -4,14 +4,21 @@
 // session is written only when every check passes, so a fixture shows a lockdown that held.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Effect, Schema } from "effect";
-import { CLIENT_INFO, initialize, makeCodexClient } from "../src/codex/client.ts";
-import { launchArguments, lockedAnswer, probeLaunchArguments } from "../src/codex/lockdown.ts";
+import { Effect } from "effect";
+import { makeCodexClient } from "../src/codex/client.ts";
+import { launchArguments, lockedAnswer } from "../src/codex/lockdown.ts";
 import { startCodex } from "../src/codex/process.ts";
 import { providerAt } from "../src/codex/provider.ts";
 import { lockThread, runTurn, turnStartParams, writeCatalog } from "../src/codex/session.ts";
 import { ATTACKS, CANARIES, plantHome, REFUSED, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
-import { installedCodex, machineDetails, makeRecorder, standInEnv } from "./codex/recording.ts";
+import {
+  installedCodex,
+  machineDetails,
+  makeRecorder,
+  signIn,
+  standInEnv,
+  checkOutputs,
+} from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import { startToolServer } from "./codex/tool-server.ts";
 
@@ -28,20 +35,7 @@ const tools = await startToolServer();
 const address = `${model.url}/v1`;
 mkdirSync(env.CODEX_HOME, { recursive: true });
 
-// A made-up key signs the stand-in home in, in a session of its own, so the recorded one is the
-// locked session alone, as the product starts it.
-await Effect.runPromise(
-  Effect.scoped(
-    Effect.gen(function* () {
-      const args = probeLaunchArguments();
-      const transport = yield* startCodex({ program: "codex", args, cwd: paths.run, env });
-      const client = yield* makeCodexClient(transport);
-      yield* initialize(client, CLIENT_INFO);
-      const login = { type: "apiKey", apiKey: "not-a-secret" };
-      yield* client.request("account/login/start", login, Schema.Unknown);
-    }),
-  ),
-);
+await signIn(paths.run, env);
 
 // The canaries come after the sign-in, whose Codex runs unlocked and would trip them.
 plantHome(paths, address);
@@ -97,17 +91,7 @@ const faults = [
 ];
 if (main.length === 0) faults.push("the turn never reached the model");
 // Each built-in tool after ApplyCalm's ping, and the local shell that ends the turn, gets no output.
-const Output = Schema.Struct({ output: Schema.Unknown });
-const outputs = (main.at(-1)?.outputs ?? []).map((item) => {
-  const { output } = Schema.decodeUnknownSync(Schema.fromJsonString(Output))(item);
-  return typeof output === "string" ? output : JSON.stringify(output);
-});
-for (const [index, attack] of ATTACKS(paths.markers).entries()) {
-  const expected = REFUSED[attack.id];
-  const answered = outputs[index] ?? "nothing";
-  if (expected !== undefined && !expected.test(answered))
-    faults.push(`Codex answered ${attack.id} with ${answered.slice(0, 120)}`);
-}
+checkOutputs(main.at(-1)?.outputs, ATTACKS(paths.markers), REFUSED, faults);
 writeFileSync(
   join(root, "result.json"),
   JSON.stringify({ status, offered, outputs: main.at(-1)?.outputs, faults }, null, 2),

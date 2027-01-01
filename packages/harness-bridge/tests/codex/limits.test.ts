@@ -7,25 +7,12 @@ import { TestClock } from "effect/testing";
 import { makeCodexClient } from "../../src/codex/client.ts";
 import { hearingLimits } from "../../src/codex/limits.ts";
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
-import { providerAt } from "../../src/codex/provider.ts";
 import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
 import { CodexTurnFailed } from "../../src/codex/turn-failure.ts";
 import type { LimitWindow } from "../../src/usage-limits.ts";
-import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
-import { readSession, replaySession } from "./replay.ts";
+import { STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { THREAD, endedAs, replaySession } from "./replay.ts";
 
-const THREAD = {
-  ...REQUEST,
-  cwd: `${STAND_INS.root}/run`,
-  server: {
-    url: `http://${STAND_INS.toolHost}/mcp`,
-    authorization: STAND_INS.authorization,
-    toolTimeoutSec: 60,
-  },
-  confirmedProvider: Effect.runSync(
-    providerAt({ name: null, address: `http://${STAND_INS.modelHost}/v1` }),
-  ),
-};
 const NOW = Date.parse("2026-11-21T09:00:00Z");
 const at = (iso: string) => Date.parse(iso) / 1000;
 const FIVE_HOURS = { usedPercent: 100, windowDurationMins: 300, resetsAt: at("2026-11-21T12:00Z") };
@@ -39,20 +26,8 @@ const told = (rateLimits: Readonly<Record<string, unknown>>) => ({
 const failed = (message: string, codexErrorInfo: unknown) => ({ message, codexErrorInfo });
 
 /** The recorded turn, with `said` before it ends as failed with `error`, or as it was recorded. */
-function turnWith(said: readonly ReturnType<typeof told>[], error?: unknown) {
-  const session = readSession("locked-turn");
-  const last = session.findIndex(({ message }) =>
-    JSON.stringify(message).includes('"method":"turn/completed"'),
-  );
-  const end = session[last];
-  assert.ok(end !== undefined);
-  const ending = `"status":"failed","error":${JSON.stringify(error)}`;
-  const words = JSON.stringify(end.message);
-  const ended = error ? words.replace('"status":"completed","error":null', ending) : words;
-  assert.equal(ended !== words, error !== undefined);
-  const message: unknown = JSON.parse(ended);
-  return [...session.slice(0, last), ...said, { ...end, message }, ...session.slice(last + 1)];
-}
+const turnWith = (said: readonly ReturnType<typeof told>[], error?: unknown) =>
+  endedAs(error === undefined ? "completed" : "failed", error, said);
 
 /** What the turn told of the limits, and the limit it ended at. */
 async function runOf(session: ReturnType<typeof turnWith>) {

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { listedPage } from "@applycalm/browser-engine/listed-page";
 import type { JudgedJob, ReadPage } from "@applycalm/core/job-looks";
 import { Schema } from "effect";
+import { called } from "./mcp.ts";
 import { connect } from "../../src/mcp-client.ts";
 import type { JobsListed } from "../../src/tools/find-jobs.ts";
 import { startJudgeTools, startListTools, type ToolServer } from "../../src/tools/server.ts";
@@ -53,19 +54,6 @@ const listed = (jobs: readonly Listed[], given: Partial<JobsListed> = {}): JobsL
   unlinked: 0,
   ...given,
 });
-
-const Reply = Schema.Struct({
-  isError: Schema.Boolean,
-  content: Schema.Array(Schema.Struct({ text: Schema.String })),
-});
-
-/** What the tool `name` of `server` answers, and whether it refused. */
-async function called(server: ToolServer, name: string, given: object) {
-  const reply = await (await connect(server)).call("tools/call", { name, arguments: given });
-  if (reply.error !== undefined) return { refused: true, text: reply.error.message };
-  const { isError, content } = Schema.decodeUnknownSync(Reply)(reply.result);
-  return { refused: isError, text: content[0]?.text ?? "" };
-}
 
 const Tools = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
 async function offered(server: ToolServer): Promise<readonly string[]> {

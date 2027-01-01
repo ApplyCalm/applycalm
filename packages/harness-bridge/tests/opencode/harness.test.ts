@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { Effect, Result } from "effect";
+import { readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile, readFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { setInterval } from "node:timers/promises";
+import { Cause, Effect, Exit, Fiber, Result } from "effect";
+import { plantOpenCode } from "./installation.ts";
+import { acpModels } from "../../src/acp/client.ts";
 import type { ModelUse } from "../../src/token-usage.ts";
 import { openCodeHarness } from "../../src/opencode/harness.ts";
 
@@ -22,11 +29,6 @@ async function testMismatchedSelection() {
 }
 
 async function testDirectRunRechecksKey() {
-  const { readFileSync } = await import("node:fs");
-  const { mkdtemp, rm, writeFile, readFile, mkdir } = await import("node:fs/promises");
-  const { join } = await import("node:path");
-  const { tmpdir } = await import("node:os");
-  const { plantOpenCode } = await import("./installation.ts");
   const root = await mkdtemp(join(tmpdir(), "oc-test-"));
   try {
     const program = plantOpenCode(root);
@@ -75,10 +77,6 @@ async function testDirectRunRechecksKey() {
 }
 
 async function testDeletionFailure() {
-  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
-  const { join } = await import("node:path");
-  const { tmpdir } = await import("node:os");
-  const { plantOpenCode } = await import("./installation.ts");
   const root = await mkdtemp(join(tmpdir(), "oc-cleanup-"));
   try {
     const program = plantOpenCode(root);
@@ -119,10 +117,6 @@ async function testDeletionFailure() {
 
 /** OpenCode's own error for the task, as it sends one for a limit of the person's key. */
 async function testLimit() {
-  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
-  const { join } = await import("node:path");
-  const { tmpdir } = await import("node:os");
-  const { plantOpenCode } = await import("./installation.ts");
   const root = await mkdtemp(join(tmpdir(), "oc-limit-"));
   try {
     const setup = { program: plantOpenCode(root), home: root, path: root };
@@ -144,9 +138,6 @@ async function testLimit() {
 }
 
 async function waitForCall(root: string, name: string) {
-  const { readFileSync } = await import("node:fs");
-  const { join } = await import("node:path");
-  const { setInterval } = await import("node:timers/promises");
   // It looks again and again, as a watch may miss a call made before or as it starts.
   const isMade = () => readFileSync(join(root, "calls"), "utf8").includes(name);
   const end = performance.now() + 6500;
@@ -158,12 +149,6 @@ async function waitForCall(root: string, name: string) {
 }
 
 async function testStopStalledHandshake() {
-  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
-  const { join } = await import("node:path");
-  const { tmpdir } = await import("node:os");
-  const { plantOpenCode } = await import("./installation.ts");
-  const { acpModels } = await import("../../src/acp/client.ts");
-  const { Fiber, Exit, Cause } = await import("effect");
   const root = await mkdtemp(join(tmpdir(), "oc-init-"));
   try {
     const program = plantOpenCode(root);
@@ -184,11 +169,6 @@ async function testStopStalledHandshake() {
 }
 
 async function testStopCancelsActiveRequest() {
-  const { mkdtemp, rm, readFile, writeFile } = await import("node:fs/promises");
-  const { join } = await import("node:path");
-  const { tmpdir } = await import("node:os");
-  const { plantOpenCode } = await import("./installation.ts");
-  const { Fiber } = await import("effect");
   const root = await mkdtemp(join(tmpdir(), "oc-cancel-"));
   try {
     const program = plantOpenCode(root);
