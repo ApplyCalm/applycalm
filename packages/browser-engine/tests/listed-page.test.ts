@@ -222,6 +222,8 @@ void test("a page's words are said whatever its spaces, marks and letter case", 
   for (const part of ["a", "ma", "72", "م"]) assert.equal(says(words, part), part === "72", part);
   assert.ok(says("東京で働く", "東京"));
   assert.ok(!says("東京で働く", "京"));
+  assert.ok(!says("東京𠮷野町", "𠮷"));
+  assert.ok(says("東京𠮷野町", "𠮷野"));
   // Marks alone say nothing, so they prove nothing.
   assert.ok(!says(words, "…"));
 });
@@ -236,6 +238,21 @@ void test("a number or a Latin word is said only where it starts and ends", () =
   assert.ok(says("خبرة في React وTypeScript وUI", "TypeScript"));
   assert.ok(says("خبرة في React وTypeScript وUI", "UI"));
   assert.ok(!says("خبرة في React وTypeScript وUI", "Type"));
+});
+
+void test("a digit outside the basic plane belongs to the number on either side", () => {
+  assert.equal(says("1234𐒠", "1234"), false);
+  assert.equal(says("𐒠1234", "1234"), false);
+  assert.equal(says("1234𐒠", "234𐒠"), false);
+  assert.equal(says("𐒠1234", "𐒠123"), false);
+  assert.equal(says("𐒠1234 USD", "𐒠1234"), true);
+});
+
+void test("two lines fit exactly when the newline between them takes the last place", () => {
+  const lines = ["a".repeat(30_000), "b".repeat(29_999)];
+  const page = read(lines.map((line) => `- text: ${line}`).join("\n"), new Map());
+  assert.equal(page.cut, false);
+  assert.equal(page.text, lines.join("\n"));
 });
 
 void test("a very long page is cut at a line, and says so", () => {

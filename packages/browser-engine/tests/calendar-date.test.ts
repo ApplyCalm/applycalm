@@ -113,6 +113,15 @@ void test("a month is counted from 0 or from 1, as its list does, or known by it
   );
 });
 
+void test("a date and a partial month list recognise September in full or abbreviated", () => {
+  const day = { year: 2027, month: 9, day: 9 };
+  for (const month of ["September", "Sept.", "Sep"]) {
+    assert.equal(showsDay(`9 ${month} 2027`, day), "yes");
+    assert.equal(showsDay(`9 ${month} 2027`, { ...day, month: 3 }), "no");
+    assert.equal(monthValue(list("8", [["8", month]]), 9), "8");
+  }
+});
+
 void test("numbers are the same in any script and with zeros before them", () => {
   assert.equal(numberOf("٠٩"), 9);
   assert.ok(Number.isNaN(numberOf("9th")));
