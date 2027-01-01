@@ -59,6 +59,7 @@ void test("a model the tool did not switch to does not get the levels of the one
     ]);
   }));
 
+/** The words after the tool's name on the command line that ran the turn, without the run's folder. */
 const commandOf = async (tool: { cwd: string; lastArgs: () => Promise<readonly string[]> }) =>
   (await tool.lastArgs()).map((arg) => arg.replaceAll(tool.cwd, "<run>"));
 

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { Schema } from "effect";
 
+/** A made-up CV file, and what the scripted model proposes from it. */
 export const file = "sample.pdf";
 export const sampleProposal = {
   cvs: [

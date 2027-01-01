@@ -9,7 +9,7 @@ import { SPACE } from "../../theme/tokens.ts";
 import { needMark } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
 import { OpenAskedSite } from "./OpenAskedSite.tsx";
-import { type Site, siteAbout, siteWords } from "./site-words.ts";
+import { type Site, siteAbout, siteAnswers, siteWords } from "./site-words.ts";
 
 interface SiteCardProps extends CardOf {
   readonly site: Site;
@@ -20,22 +20,21 @@ interface SiteCardProps extends CardOf {
 export function SiteCard({ job, open, off, site, onOpen }: SiteCardProps) {
   const { t } = useTranslation();
   const { domain, asked, address } = site;
-  const words = siteWords(t, site);
+  const [main, other] = siteAnswers(t, site);
   const answer = (confirmed: boolean) =>
     void open.press({
       name: "answerSite",
       input: { application: job.application, domain, asked, confirmed },
     });
-  const yes = () => answer(true);
   // A job board that is no portal gets the board's own card first, which says what follows.
-  const hint = site.onBoard === true ? undefined : t("site.portalNotOneHint");
-  const byHand = { label: words.reject, disabled: off, onPress: () => answer(false) };
+  const says = site.portal === true && site.onBoard !== true;
+  const hint = says ? t("site.portalNotOneHint") : undefined;
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
         <Marked {...needMark("site")} text={t("job.site")} state />
         <Words size="heading" weight="strong" heading>
-          {words.question}
+          {siteWords(t, site).question}
         </Words>
         <Quoted title={t("site.address")} site={domain} text={address} />
         <OpenAskedSite
@@ -46,26 +45,22 @@ export function SiteCard({ job, open, off, site, onOpen }: SiteCardProps) {
           <Words key={about}>{about}</Words>
         ))}
         <View style={{ gap: SPACE.m }}>
-          {site.portal === true ? (
-            <>
-              <Button kind="main" {...byHand} />
-              <Button
-                label={words.confirm}
-                {...(hint === undefined ? {} : { hint })}
-                disabled={off}
-                onPress={yes}
-              />
-              {hint === undefined ? null : (
-                <Words size="small" tone="inkMuted">
-                  {hint}
-                </Words>
-              )}
-            </>
-          ) : (
-            <>
-              <Button kind="main" label={words.confirm} disabled={off} onPress={yes} />
-              <Button {...byHand} />
-            </>
+          <Button
+            kind="main"
+            label={main.label}
+            disabled={off}
+            onPress={() => answer(main.confirmed)}
+          />
+          <Button
+            label={other.label}
+            {...(hint === undefined ? {} : { hint })}
+            disabled={off}
+            onPress={() => answer(other.confirmed)}
+          />
+          {hint === undefined ? null : (
+            <Words size="small" tone="inkMuted">
+              {hint}
+            </Words>
           )}
         </View>
       </View>

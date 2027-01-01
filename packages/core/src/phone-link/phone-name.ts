@@ -41,6 +41,7 @@ const showsPlainly = (name: string) => {
     !letters.some((letter) => among(letter, DISGUISES))
   );
 };
+/** The longest name the computer takes. */
 export const MOST_LETTERS = 60;
 /** What a phone calls itself, which the computer shows beside Allow and in Settings. */
 export const PhoneName = Schema.String.check(

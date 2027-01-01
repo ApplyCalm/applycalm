@@ -12,7 +12,8 @@ export function currencyName(code: string, language: Language): string {
   return name === undefined || name === code ? code : `${name} (${code})`;
 }
 
-/** Show matching preferred currencies first, then the rest by name. */
+/** The currencies whose name or code holds what the person typed: those of `first`, and the others by
+ * name. */
 export function currenciesWith(typed: string, language: Language, first: readonly string[] = []) {
   const query = plain(typed);
   const all = names[language];

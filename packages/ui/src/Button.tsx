@@ -74,7 +74,7 @@ interface IconButtonProps extends ComponentProps<"button"> {
 }
 
 const ICON_KINDS = {
-  main: "bg-action text-on-action hover:bg-action-lit disabled:bg-sunken disabled:text-line-strong",
+  main: KINDS.main,
   outlined: "border border-line-strong bg-raised text-line-strong hover:bg-lit disabled:bg-raised",
   plain:
     "text-ink-muted hover:bg-lit hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",

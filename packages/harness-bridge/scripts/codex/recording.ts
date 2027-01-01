@@ -34,7 +34,10 @@ export const installedCodex = (env: Readonly<Record<string, string>>) => {
   return version;
 };
 
-// Sign in before planting the canaries. The login session runs unlocked.
+/**
+ * A made-up key signs the stand-in home in, in a session of its own, so the recorded one is the
+ * locked session alone, as the product starts it.
+ */
 export async function signIn(cwd: string, env: ReturnType<typeof standInEnv>) {
   await Effect.runPromise(
     Effect.scoped(
@@ -50,25 +53,27 @@ export async function signIn(cwd: string, env: ReturnType<typeof standInEnv>) {
   );
 }
 
-export function checkOutputs(
-  items: readonly string[] = [],
-  attacks: readonly { readonly id: string }[],
-  refused: Readonly<Record<string, RegExp>>,
-  faults: string[],
-) {
-  const Output = Schema.Struct({ output: Schema.Unknown });
-  const outputs = items.map((item) => {
-    const { output } = Schema.decodeUnknownSync(Schema.fromJsonString(Output))(item);
+const Output = Schema.fromJsonString(Schema.Struct({ output: Schema.Unknown }));
+
+/** What Codex answered each call of the model, in order. */
+export const outputsOf = (items: readonly string[] = []) =>
+  items.map((item) => {
+    const { output } = Schema.decodeUnknownSync(Output)(item);
     return typeof output === "string" ? output : JSON.stringify(output);
   });
-  for (const [index, attack] of attacks.entries()) {
-    const expected = refused[attack.id];
+
+/** A fault for each of `attacks` whose answer is not the one `refused` has for it. */
+export const answerFaults = (
+  outputs: readonly string[],
+  attacks: readonly { readonly id: string }[],
+  refused: Readonly<Record<string, RegExp>>,
+) =>
+  attacks.flatMap(({ id }, index) => {
     const answered = outputs[index] ?? "nothing";
-    if (expected !== undefined && !expected.test(answered))
-      faults.push(`Codex answered ${attack.id} with ${answered.slice(0, 120)}`);
-  }
-  return outputs;
-}
+    return refused[id]?.test(answered) === false
+      ? [`Codex answered ${id} with ${answered.slice(0, 120)}`]
+      : [];
+  });
 
 type From = "applycalm" | "codex";
 

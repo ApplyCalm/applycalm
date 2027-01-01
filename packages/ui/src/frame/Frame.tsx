@@ -220,7 +220,7 @@ export function Frame({ screen, sidebar, names, dock, isToggle, notice, children
             className="fixed inset-y-0 start-0 z-20 flex w-sidebar shadow-menu wide:hidden"
             ref={overlay}
           >
-            {sidebar(() => setOver(false))}
+            {sidebar(hideOverlay)}
           </div>
         ) : null}
         <main className="flex min-w-0 flex-1 flex-col">

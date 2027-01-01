@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { calendarDay } from "../../ago.ts";
+import { dayOf } from "../../ago.ts";
 import type { Language } from "../../languages.ts";
 
 interface Used {
@@ -12,8 +12,8 @@ interface Used {
 /** When an application last used a CV, by the day. */
 export function lastUsed(t: TFunction, { at, now, language }: Used): string {
   if (at === null) return t("cvs.notUsed");
-  const date = calendarDay(at, now, language);
-  if (date === "today") return t("cvs.usedToday");
-  if (date === "yesterday") return t("cvs.usedYesterday");
+  const { days, date } = dayOf(at, now, language);
+  if (days <= 0) return t("cvs.usedToday");
+  if (days === 1) return t("cvs.usedYesterday");
   return t("cvs.usedOn", { date });
 }

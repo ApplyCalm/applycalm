@@ -1,3 +1,5 @@
+// What the tool server's tests need beside the MCP client: a call's answer in words, and a request
+// without the run's token.
 import { Schema } from "effect";
 import { connect } from "../../src/mcp-client.ts";
 import type { ToolServer } from "../../src/tools/server.ts";

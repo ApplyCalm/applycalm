@@ -120,6 +120,7 @@ const profileScreens = (t: TFunction) => (
   </>
 );
 
+/** The searches for jobs, one of them, and the one yes to the jobs ticked in it. */
 const searchScreens = (t: TFunction) => (
   <>
     <Stack.Screen name="searches" component={Searches} options={{ title: t("findJobs.title") }} />

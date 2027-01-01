@@ -9,7 +9,7 @@ import { importTurn } from "../src/tools/import-task.ts";
 import { startImportTools } from "../src/tools/server.ts";
 import { piCommand } from "../src/pi/lockdown.ts";
 import { runPi, piModels } from "../src/pi/client.ts";
-import { scriptedModel, file, sampleProposal as proposal } from "./scripted-model.ts";
+import { file, sampleProposal as proposal, scriptedModel } from "./scripted-model.ts";
 
 async function checkFiles(root: string, authorization: string) {
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {

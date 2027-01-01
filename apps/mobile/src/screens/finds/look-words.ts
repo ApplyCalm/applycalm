@@ -2,7 +2,7 @@
 // and its own page say it. The words of the desktop are its own (tests/words.test.ts).
 import type { PhoneLook } from "@applycalm/core/phone-link/find-jobs";
 import type { TFunction } from "i18next";
-import { calendarDay, dayNumber } from "../../ago.ts";
+import { dayNumber, dayOf } from "../../ago.ts";
 import type { ListedLook } from "../../finds/look-list.ts";
 import type { LookShown } from "../../finds/open-look.ts";
 import { isAtWork } from "../../finds/told.ts";
@@ -19,9 +19,9 @@ export interface Now {
 /** When a search was looked at last, by the day. */
 export function lookedWords(t: TFunction, at: string | null, { now, language }: Now): string {
   if (at === null) return t("findJobs.notYet");
-  const date = calendarDay(at, now, language);
-  if (date === "today") return t("finds.lookedToday");
-  if (date === "yesterday") return t("finds.lookedYesterday");
+  const { days, date } = dayOf(at, now, language);
+  if (days <= 0) return t("finds.lookedToday");
+  if (days === 1) return t("finds.lookedYesterday");
   return t("finds.lookedOn", { date });
 }
 

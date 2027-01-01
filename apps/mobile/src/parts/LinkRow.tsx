@@ -59,6 +59,7 @@ interface RowProps {
   readonly children: ReactNode;
 }
 
+/** A row of a card that is a button as a whole. */
 export function CardRow({ hint, disabled, onPress, children }: RowProps) {
   const colours = useColours();
   return (
