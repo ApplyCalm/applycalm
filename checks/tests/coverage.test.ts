@@ -156,7 +156,7 @@ void test("the reports of several machines count only when every part left its o
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const leave = (name: string) => {
     mkdirSync(join(folder, name, "bun-0"), { recursive: true });
-    writeFileSync(join(folder, name, "bun-0", "lcov.info"), name);
+    writeFileSync(join(folder, name, "bun-0", "lcov.info"), `SF:${name}`);
   };
   assert.throws(() => reportsOfParts(folder), /no part/);
   leave("1-of-3");
@@ -167,11 +167,15 @@ void test("the reports of several machines count only when every part left its o
   );
   mkdirSync(join(folder, "2-of-3"));
   assert.throws(() => reportsOfParts(folder), /2-of-3 left no report/);
-  mkdirSync(join(folder, "2-of-3", "bun-0"));
-  writeFileSync(join(folder, "2-of-3", "bun-0", "lcov.info"), "");
-  assert.throws(() => reportsOfParts(folder), /2-of-3 left no report/);
   leave("2-of-3");
-  assert.deepEqual(reportsOfParts(folder).toSorted(), ["1-of-3", "2-of-3", "3-of-3"]);
+  // One suite of the part left a report that names no file.
+  const other = join(folder, "2-of-3", "electron-0.info");
+  for (const nothing of ["", "TN:unit\n"]) {
+    writeFileSync(other, nothing);
+    assert.throws(() => reportsOfParts(folder), /2-of-3 left no report/);
+  }
+  rmSync(other);
+  assert.deepEqual(reportsOfParts(folder).toSorted(), ["SF:1-of-3", "SF:2-of-3", "SF:3-of-3"]);
   leave("2-of-4");
   assert.throws(() => reportsOfParts(folder), /2-of-4/);
 });

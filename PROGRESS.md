@@ -44,6 +44,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The phone asks you to choose again if your CV disappears and to check which files employers get if a profile reply is lost. VoiceOver announces trouble opening a site, and the Arabic confirmation warns that taking the computer’s version discards your edits.
 - 2027-01-01 When ApplyCalm starts on Android, it tries again to delete temporary CV copies left in its cache after a failed deletion or an interrupted read.
 - 2027-01-01 The phone reads a job link even when thousands of full stops follow it. Only currency codes in the list can come first in a salary search.
+- 2027-01-01 The coverage check fails when one suite of a part left a report that names no file, also beside a full one.
 - 2027-01-01 The test of a quote from a job list checks a digit that takes two places in memory at the start of the quote too.
 - 2027-01-01 The design check reads the page again when a nested media rule starts to apply or the same scroll moves a different column.
 - 2027-01-01 The design check now counts text under an opaque red, yellow or black cover as hidden.
@@ -73,4 +74,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The council's two rounds on Pi's own setup found thirteen faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
 - 2027-01-01 Pi can run with the person's own setup too, the last of the seven. Pi has no permission requests, so ApplyCalm's extension asks before each command, change of a file and tool of theirs, and runs what the card showed. The real Pi 1.12.0 did so with a made-up setup and a scripted model. No real AI has asked yet.
 - 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
-- 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.

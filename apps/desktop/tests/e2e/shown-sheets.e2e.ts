@@ -15,7 +15,7 @@ void test("a nested media rule starts to apply when motion changes", LIMIT, asyn
     await page.evaluate(() => {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(
-        "@supports (display: grid) { @media (prefers-reduced-motion: reduce) { input::placeholder { text-align: end } } }",
+        "input { @media (prefers-reduced-motion: reduce) { &::placeholder { text-align: end } } }",
       );
       document.adoptedStyleSheets.push(sheet);
     });
