@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A note of the person's press that the database refuses at a start, as on a full disk, stays in its file and is tried again, as CodeRabbit asked. No CV goes back to an application whose form may have been sent, also when the note of the press was lost.
 - 2027-01-02 After a crash or a power cut, a form that waited for Send it says "Not sent" in place of asking for a form that is gone, and a CV can go back. The application's row offers "Open form". A form that may have been sent is left as it is (Next 1431).
 - 2027-01-02 A quit keeps the answer to an approval card pressed just before it, and still stops every agent at once. A yes to a step that meets the quit starts nothing (Next 1339).
 - 2027-01-01 Editing a job, a study or a certification in My profile keeps the month of a date whose year stays as it was. It fell back to the year alone (Next 1121).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 A fault planted for the design checks says so when the page has no product name to cover, where it used to cover the page's own middle.
 - 2027-01-01 The test of an event that Codex sends as it stops also reads once the client knows of the stop.
 - 2027-01-01 Two faults planted for the design checks stand where nothing on the page can cover them, so their tests don't lean on the page's layout.
-- 2027-01-01 The app's page gets nothing of Electron's own back when it stops hearing of a change. It got the list of what the preload code hears.
