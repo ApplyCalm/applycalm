@@ -248,9 +248,10 @@ void test("a key that can press a button hands the tab over, and any other key i
     assert.equal(keys(key), "refuse:not_a_moving_key", key);
 });
 
+const uploadOf = (path: string) => verdictOf({ kind: "upload", ref: "e8", path }, FILE);
+
 void test("a file uploads only from the application's own folder", () => {
-  const upload = (path: string) => verdictOf({ kind: "upload", ref: "e8", path }, FILE);
-  assert.equal(upload("/workspace/applications/orchard-lane/cv.pdf"), "allow");
+  assert.equal(uploadOf("/workspace/applications/orchard-lane/cv.pdf"), "allow");
   for (const path of [
     "/workspace/applications/orchard-lane/../kestrel/cv.pdf",
     "/workspace/applications/orchard-lane-2/cv.pdf",
@@ -258,8 +259,8 @@ void test("a file uploads only from the application's own folder", () => {
     "cv.pdf",
     "/workspace/applications/orchard-lane",
   ])
-    assert.equal(upload(path), "refuse:outside_application_folder", path);
-  assert.equal(upload("/workspace/applications/orchard-lane/..cv.pdf"), "allow");
+    assert.equal(uploadOf(path), "refuse:outside_application_folder", path);
+  assert.equal(uploadOf("/workspace/applications/orchard-lane/..cv.pdf"), "allow");
   const slashes = { ...CONTEXT, applicationFolder: `${CONTEXT.applicationFolder}///` };
   const inside = "/workspace/applications/orchard-lane/cv.pdf";
   assert.equal(verdictOf({ kind: "upload", ref: "e8", path: inside }, FILE, slashes), "allow");
@@ -271,8 +272,6 @@ void test("a file uploads only from the application's own folder", () => {
     "refuse:not_a_file_field",
   );
 });
-
-const uploadOf = (path: string) => verdictOf({ kind: "upload", ref: "e8", path }, FILE);
 
 void test("a file a page saved in the application's downloads folder is not uploaded", () => {
   for (const path of [

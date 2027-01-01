@@ -2,10 +2,15 @@
 import { elementsOf } from "../src/elements.ts";
 import { isPersonsField } from "../src/guard/odd.ts";
 
-const inside = (lines: readonly string[], by = 2) => lines.map((line) => " ".repeat(by) + line);
+export const besideOf = (
+  lines: readonly string[],
+  ref: string,
+  lists?: ReadonlyMap<string, boolean>,
+) => elementsOf(lines.join("\n"), lists).get(ref)?.beside;
+
 export const block = (role: string, ...lines: readonly string[]) => [
   `- ${role}:`,
-  ...inside(lines),
+  ...lines.map((line) => `  ${line}`),
 ];
 export const heading = (title: string) => `- heading "${title}" [level=2]`;
 export const title = (words: string) => `- heading "${words}" [level=1]`;

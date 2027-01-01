@@ -14,7 +14,6 @@ const MOST_WORDS = 30;
 // Buttons whose words are a value, which is no text of the page.
 const VALUED = "input:is([type=submit i], [type=button i], [type=image i], [type=reset i])";
 
-// What the page's own code answers is parsed.
 const readWords = Schema.decodeUnknownSync(Schema.NullOr(Schema.Array(Schema.String)));
 
 /** Finds where `field` shows, once it is in the middle of the window. */

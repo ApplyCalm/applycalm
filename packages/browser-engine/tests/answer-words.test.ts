@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPart, onlyHow, saysChoose } from "../src/answer-words.ts";
-import { elementsOf } from "../src/elements.ts";
+import { besideOf } from "./read-lines.ts";
 import { asksNothing } from "../src/said-before.ts";
 import { fewestMs, speedTest, within } from "./guard/speed.ts";
 
@@ -32,9 +32,6 @@ const DATES: Readonly<Record<string, readonly string[]>> = {
   zh: ["出生日期", "日", "月", "年", "年-月-日", "请选择"],
   ko: ["생년월일", "일", "월", "년", "년/월/일", "선택하세요"],
 };
-
-const besideOf = (tree: readonly string[], ref: string) =>
-  elementsOf(tree.join("\n")).get(ref)?.beside;
 
 for (const [language, [asks = "", ...names]] of Object.entries(DATES))
   void test(`${language}: a field named only by a part of its answer, or by how to answer, shows its question`, () => {

@@ -6,11 +6,6 @@
 import type { ElementHandle } from "playwright-core";
 import type { Lists } from "./combobox-lists.ts";
 
-/** Minimal node surface needed in page evaluation without importing DOM lib types. */
-export interface FocusNode {
-  readonly shadowRoot?: { readonly activeElement: FocusNode | null } | null;
-}
-
 /** Verifies focus actually landed on `element`, following open shadow roots via prototypes. */
 export async function isFocused(element: ElementHandle): Promise<boolean> {
   return element.evaluate((node: unknown) => {

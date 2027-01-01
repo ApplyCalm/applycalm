@@ -13,7 +13,6 @@ const ODD = [0x200b, 0x200e, 0x200f, 0x2060, 0x2066, 0x00ad, 0x034f, 0xfe0f, 0xf
   String.fromCodePoint(code),
 );
 const HINTS = ["Optional", "Obligatoire", "Bitte wählen", "اختياري", "必須", "Select"];
-// The character at the end, at the start and inside a hint.
 const oddHints = HINTS.flatMap((hint) =>
   ODD.flatMap((odd) => [
     `${hint}${odd}`,

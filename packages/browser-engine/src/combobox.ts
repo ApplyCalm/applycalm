@@ -30,7 +30,6 @@ import {
   type Before,
   collectShown,
   findLinkedTargets,
-  type FocusNode,
   isConnected,
   isFocused,
   readLinkedIds,
@@ -58,7 +57,7 @@ import {
 } from "./combobox-safety.ts";
 import type { Element as Control } from "./guard/act.ts";
 
-export { type FocusNode, isFocused, isUnsafeOptionText };
+export { isFocused, isUnsafeOptionText };
 
 const TEXT_INPUT_TYPES = new Set(["", "text", "search", "email", "tel", "url"]);
 

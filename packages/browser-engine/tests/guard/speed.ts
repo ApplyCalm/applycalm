@@ -7,8 +7,6 @@ import { test } from "node:test";
 // it, so the CPU bounds below are what fail a slow test.
 const SPEED = { timeout: 120_000 };
 
-// A read past this much CPU fails at once, so a guard that hangs on one input does not hold the
-// test while its other reads run.
 const READ_MS = 5_000;
 
 // The kind of work the guard does: each letter in its one form, lower case, cut into words.

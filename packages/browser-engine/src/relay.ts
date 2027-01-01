@@ -277,10 +277,7 @@ async function announceChild(state: RelayState, child: RelayTab): Promise<true |
     const entry: AttachedTarget = { sessionId, targetId, tab: child, stops: [] };
     entry.stops.push(
       child.onDetach(() => detachChild(state, child)),
-      child.onMessage((method, params, sub) => {
-        trackSubSession(state, entry, method, params);
-        if (state.named) state.emit({ method, params, sessionId: sub === "" ? sessionId : sub });
-      }),
+      listenTo(state, entry),
     );
     state.targets.set(sessionId, entry);
     state.byTab.set(child, entry);
@@ -348,6 +345,13 @@ async function attachAllChildren(
   }
 }
 
+function listenTo(state: RelayState, entry: AttachedTarget) {
+  return entry.tab.onMessage((method, params, sub) => {
+    trackSubSession(state, entry, method, params);
+    if (state.named) state.emit({ method, params, sessionId: sub === "" ? entry.sessionId : sub });
+  });
+}
+
 async function startPrimary(
   state: RelayState,
   tab: RelayTab,
@@ -357,13 +361,7 @@ async function startPrimary(
   const { targetId } = readTarget(await tab.send("Target.getTargetInfo", {}, undefined)).targetInfo;
   const entry: AttachedTarget = { sessionId: PAGE_SESSION, targetId, tab, stops: [] };
   state.targets.set(PAGE_SESSION, entry);
-  stops.push(
-    tab.onDetach(closeWith),
-    tab.onMessage((method, params, sub) => {
-      trackSubSession(state, entry, method, params);
-      if (state.named) state.emit({ method, params, sessionId: sub === "" ? PAGE_SESSION : sub });
-    }),
-  );
+  stops.push(tab.onDetach(closeWith), listenTo(state, entry));
 }
 
 function makeRelayState(tab: RelayTab, emit: (message: object) => void): RelayState {

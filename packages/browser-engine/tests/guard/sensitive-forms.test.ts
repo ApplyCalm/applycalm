@@ -3,15 +3,12 @@
 // question that asks for the thing after it (README, ARCHITECTURE §4.4). Made-up labels only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
+import { isSensitive } from "../../src/guard/sensitive.ts";
 import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
-const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
-const list = { role: "combobox", tag: "select" };
+import { agents, named } from "./sensitive-fields.ts";
 
-/** The names of the fields of `fields` the guard leaves to the agent. */
-const agents = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => !isSensitive(field)).map((field) => field.name);
+const list = { role: "combobox", tag: "select" };
 
 void test("a tax number, a residence permit's or a routing number beside an employer's or an applicant's words, and a document in a group's brackets, are the person's", () => {
   assert.deepEqual(

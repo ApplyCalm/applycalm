@@ -7,12 +7,10 @@ import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
 import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
-const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
-const list = { role: "combobox", tag: "select" };
+import { agents, named } from "./sensitive-fields.ts";
 
-/** The names of the fields of `fields` the guard leaves to the agent. */
-const agents = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => !isSensitive(field)).map((field) => field.name);
+const hint = (placeholder: string) => named("Document", { tag: "textarea", placeholder });
+const list = { role: "combobox", tag: "select" };
 
 void test("a card's name after any marks, a group whose bracket is left open read both ways, an empty bracket, an Arabic count of a document's digits, an account's adjective and a held Arabic question that asks a name are the person's", () => {
   assert.deepEqual(
@@ -159,7 +157,6 @@ void test("an Arabic count of a document's own digits with a pronoun, an article
 });
 
 void test("a mark after an unseen character joins no letter, but a hamza still joins its letter, in a name, a placeholder or a text area's hint", () => {
-  const hint = (placeholder: string) => named("Document", { tag: "textarea", placeholder });
   assert.deepEqual(
     agents([
       named("Passport number\u200B\u0301"),
@@ -174,7 +171,6 @@ void test("a mark after an unseen character joins no letter, but a hamza still j
 });
 
 void test("a mark after one or more unseen characters parts two words or joins no letter, either way, and a later mark after a hamza joins no Latin letter", () => {
-  const hint = (placeholder: string) => named("Document", { tag: "textarea", placeholder });
   assert.deepEqual(
     agents([
       named("Password\u200B\u0301required"),

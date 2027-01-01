@@ -9,7 +9,6 @@ export interface Point {
   readonly y: number;
 }
 
-// What the page's own code answers is parsed.
 export const readHolder = Schema.decodeUnknownSync(
   Schema.NullOr(Schema.Struct({ holder: Schema.Int, x: Schema.Number, y: Schema.Number })),
 );

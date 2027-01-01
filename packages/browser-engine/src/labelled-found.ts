@@ -43,7 +43,6 @@ const Own = Schema.Struct({
   /** Whether a tick presses its words, as it has no label. */
   pressed: Schema.Boolean,
 });
-// What the page's own code answers is parsed.
 const readShown = Schema.decodeUnknownSync(Schema.NullOr(Schema.Array(Shows)));
 const readOwn = Schema.decodeUnknownSync(Schema.NullOr(Schema.Array(Own)));
 const readSays = Schema.decodeUnknownSync(Schema.Array(Schema.String));

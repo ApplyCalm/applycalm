@@ -14,6 +14,16 @@ export class NotReady extends Error {
   }
 }
 
+/**
+ * Tells the page it has the focus and waits until it drew, as a page out of sight hears nothing
+ * before, and Chromium finds a tap's frame by what the page drew last.
+ */
+export async function readies(page: WebContents): Promise<void> {
+  const params = { enabled: true };
+  await send(page, { method: "Emulation.setFocusEmulationEnabled", params });
+  await drawn(page, await mainFrameOf(page));
+}
+
 /** What the engine follows of a tab's page from the tab's start. */
 interface Followed {
   /** The debugger's session of each frame in a process of its own, by the frame's id. */

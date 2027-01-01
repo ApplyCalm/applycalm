@@ -140,7 +140,7 @@ const holdsItsOwn = ({ role, name }: Seen): boolean =>
 export function answersBeside(tree: string): Beside[] {
   const read = readOf(tree);
   const found: Beside[] = [];
-  let open: readonly { readonly element: ElementLine; readonly at: number }[] = [];
+  let open: readonly Open[] = [];
   for (const [at, field] of read.elements.entries()) {
     open = open.filter(({ element }) => element.depth < field.depth);
     const inList = open.some(({ element }) => LIST_ROLES.has(element.seen.role));

@@ -28,7 +28,6 @@ const Sight = Schema.Struct({
   /** From 0 to 1. */
   strength: Schema.Number,
 });
-// What the page's own code answers is parsed.
 const readSight = Schema.decodeUnknownSync(Sight);
 const readAround = Schema.decodeUnknownSync(Around);
 

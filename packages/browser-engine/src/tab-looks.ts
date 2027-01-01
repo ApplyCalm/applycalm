@@ -1,7 +1,6 @@
 // The look of a window's browser tabs, and the picture of the one on show.
-import type { WebContentsView } from "electron";
 import { type Look, pictureOf, setLook } from "./look.ts";
-import { pageOf } from "./tab-views.ts";
+import { pageOf, type TabViews } from "./tab-views.ts";
 
 export interface TabLooks {
   /** Sets the look of the tab on show, and ends once its page is told (look.ts). */
@@ -12,19 +11,16 @@ export interface TabLooks {
   readonly picture: () => Promise<string | undefined>;
 }
 
+type Shown = Pick<TabViews, "views" | "shown">;
+
+// A closing tab on show has no page to tell or to draw, and no other tab stands for it.
+export const shownPage = ({ views, shown }: Shown) => views[shown]?.webContents;
+
 /** Each look calls `report` at once, as its telling may wait for a renderer or fail. */
-export function lookCalls(
-  tabs: { readonly views: readonly WebContentsView[]; readonly shown: number },
-  report: () => void,
-): TabLooks {
-  // A closing tab on show has no page to tell or to draw, and no other tab stands for it.
-  const shownPage = () => {
-    const view = tabs.views[tabs.shown];
-    return view && pageOf(view);
-  };
+export function lookCalls(tabs: Shown, report: () => void): TabLooks {
   return {
     look: async (look) => {
-      const shown = shownPage();
+      const shown = shownPage(tabs);
       const told = shown === undefined ? undefined : setLook(shown, look);
       report();
       await told;
@@ -37,7 +33,7 @@ export function lookCalls(
       await Promise.all(told);
     },
     picture: async () => {
-      const shown = shownPage();
+      const shown = shownPage(tabs);
       return shown === undefined ? undefined : pictureOf(shown);
     },
   };

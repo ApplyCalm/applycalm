@@ -11,15 +11,7 @@ import {
 } from "../../src/guard/sensitive.ts";
 import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
-const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
-
-/** The names of the fields of `fields` the guard leaves to the agent. */
-const agents = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => !isSensitive(field)).map((field) => field.name);
-
-/** The names of the fields of `fields` the guard keeps for the person. */
-const persons = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => isSensitive(field)).map((field) => field.name);
+import { agents, named, persons } from "./sensitive-fields.ts";
 
 void test("a number's name after a run of dots, a list's number or before another name, under a document's group, is the person's", () => {
   assert.deepEqual(

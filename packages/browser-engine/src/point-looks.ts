@@ -34,7 +34,6 @@ const Looks = Schema.Struct({
   unread: Schema.Boolean,
 });
 export type Looks = typeof Looks.Type;
-// What the page's own code answers is parsed.
 export const readLooks = Schema.decodeUnknownSync(Looks);
 
 interface Tools {

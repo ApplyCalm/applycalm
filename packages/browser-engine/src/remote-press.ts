@@ -17,7 +17,7 @@ import {
   frameAt,
   inFrame,
   listens,
-  mainFrameOf,
+  readies,
   NotReady,
   type Point,
   send,
@@ -142,16 +142,6 @@ async function looksAs(page: WebContents, made: Picture): Promise<boolean> {
   const { left, top, width, height } = await viewOf(page);
   const sized = width === made.width && height === made.height;
   return sized && left === made.left && top === made.top;
-}
-
-/**
- * Tells the page it has the focus and waits until it drew, as a page out of sight hears nothing
- * before, and Chromium finds a tap's frame by what the page drew last.
- */
-async function readies(page: WebContents): Promise<void> {
-  const params = { enabled: true };
-  await send(page, { method: "Emulation.setFocusEmulationEnabled", params });
-  await drawn(page, await mainFrameOf(page));
 }
 
 /** What a picture made before an input of the phone's shows may be elsewhere now, or gone. */

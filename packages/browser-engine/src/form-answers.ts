@@ -119,8 +119,7 @@ export function loadsForm(page: WebContents, { type, frame }: Pick<Left, "type" 
 }
 
 /** What to open again for the page at `address` of the tab `tab`, or nothing. */
-export const opensAgain = (tab: number, address: string): string | undefined =>
-  answers.again(tab, address);
+export const opensAgain = answers.again;
 
 /** Notes, from now on, which pages of `page` answer a form. */
 export function followAnswers(page: WebContents): void {

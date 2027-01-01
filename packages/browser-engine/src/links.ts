@@ -46,8 +46,7 @@ export async function withElement<A>(
 async function addressOf(link: ElementHandle): Promise<string | undefined> {
   const href = await link.getAttribute("href");
   const base = await link.evaluate((element) => element.baseURI);
-  if (href === null || !URL.canParse(href, base)) return undefined;
-  return new URL(href, base).href;
+  return href === null ? undefined : URL.parse(href, base)?.href;
 }
 
 // Links are looked up this many at a time, so each one's time limit starts near its own turn.

@@ -2,17 +2,8 @@
 // stay the agent's (README, ARCHITECTURE §4.4). Made-up labels only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
 
-const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
-
-/** The names of the fields of `fields` the guard leaves to the agent. */
-const agents = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => !isSensitive(field)).map((field) => field.name);
-
-/** The names of the fields of `fields` the guard keeps for the person. */
-const persons = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => isSensitive(field)).map((field) => field.name);
+import { agents, named, persons } from "./sensitive-fields.ts";
 
 void test("a short name read with its group's name, either way round, names the field's number", () => {
   assert.deepEqual(

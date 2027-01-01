@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  type FieldWords,
   isNumberName,
   isSensitive,
   isShortName,
@@ -11,15 +10,7 @@ import {
   wholeOnly,
 } from "../../src/guard/sensitive.ts";
 
-const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
-
-/** The names of the fields of `fields` the guard leaves to the agent. */
-const agents = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => !isSensitive(field)).map((field) => field.name);
-
-/** The names of the fields of `fields` the guard keeps for the person. */
-const persons = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => isSensitive(field)).map((field) => field.name);
+import { agents, named, persons } from "./sensitive-fields.ts";
 
 void test("a password field is the person's, by its type, its autocomplete or its name", () => {
   assert.deepEqual(

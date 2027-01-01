@@ -3,7 +3,15 @@
 // line by line (AGENTS.md, rule 28).
 import { answersInside } from "./answers-inside.ts";
 import { type ElementLine, elementLinesOf, type Seen } from "./elements.ts";
-import { type KeyParts, keyPartsOf, type LineParts, partsOf, textOf } from "./read-line.ts";
+import {
+  depthOf,
+  endsAt,
+  type KeyParts,
+  keyPartsOf,
+  type LineParts,
+  partsOf,
+  textOf,
+} from "./read-line.ts";
 import { isPersonsField } from "./guard/odd.ts";
 import { isAnswerIn } from "./unpicked.ts";
 
@@ -96,18 +104,7 @@ function showsValue(line: string): boolean {
 
 /** The index past the last line under each line of `lines`, in one pass. */
 export function endsOf(lines: readonly string[]): number[] {
-  const ends = lines.map(() => lines.length);
-  const open: { readonly index: number; readonly depth: number }[] = [];
-  for (const [index, line] of lines.entries()) {
-    const depth = line.search(/\S/);
-    if (depth === -1) continue;
-    for (let last = open.at(-1); last !== undefined && last.depth >= depth; last = open.at(-1)) {
-      ends[last.index] = index;
-      open.pop();
-    }
-    open.push({ index, depth });
-  }
-  return ends;
+  return endsAt(lines.map(depthOf));
 }
 
 /** How many lines before each index of `lines` pass `test`, so a field's lines are counted at once. */

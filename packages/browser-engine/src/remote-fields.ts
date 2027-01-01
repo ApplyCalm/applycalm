@@ -7,17 +7,15 @@ import { Schema } from "effect";
 import type { WebContents } from "electron";
 import { agentDrivesTab, textEndsPresses, turnsOf } from "./presses.ts";
 import {
-  drawn,
   fieldIn,
   focusedFrame,
   followedOf,
   type Frame,
   frameAt,
   inFrame,
-  mainFrameOf,
   NotReady,
   type Point,
-  send,
+  readies,
   tappedIn,
 } from "./remote-frames.ts";
 import type { RemoteAnswer } from "./remote-press.ts";
@@ -187,10 +185,7 @@ async function listIn(page: WebContents, frame: Frame): Promise<OpenList | undef
 export async function tapOpens(page: WebContents, at: Point, tap: () => Promise<RemoteAnswer>) {
   let frame: Frame;
   try {
-    // A page out of sight draws, and so tells what is where, only once it has the focus.
-    const params = { enabled: true };
-    await send(page, { method: "Emulation.setFocusEmulationEnabled", params });
-    await drawn(page, await mainFrameOf(page));
+    await readies(page);
     ({ frame } = await frameAt(page, at));
     await inFrame(page, frame, { script: SHUTS, args: [SHUT_MS], gives: "value" });
   } catch (cause) {

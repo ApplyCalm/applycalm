@@ -14,6 +14,13 @@ const CONTEXT: ActContext = {
   playbook: undefined,
   applicationFolder: "/workspace/applications/orchard-lane",
 };
+const tested: GuardPlaybook = {
+  status: "tested",
+  allowedButtons: ["Apply for this job"],
+  submitRequests: [],
+  multiStep: false,
+};
+const click = { kind: "click", ref: "e5" } as const;
 const BOX: Element = {
   role: "checkbox",
   name: "I agree",
@@ -47,12 +54,6 @@ void test("ticking an option of a list the page draws, or a box in one, is refus
 });
 
 void test("an allowed button click is refused off a confirmed site or when it acts elsewhere", () => {
-  const tested: GuardPlaybook = {
-    status: "tested",
-    allowedButtons: ["Apply for this job"],
-    submitRequests: [],
-    multiStep: false,
-  };
   const reveal: Element = {
     role: "button",
     name: "Apply for this job",
@@ -60,7 +61,6 @@ void test("an allowed button click is refused off a confirmed site or when it ac
     type: "button",
     inForm: false,
   };
-  const click = { kind: "click", ref: "e5" } as const;
   const onSite = { ...CONTEXT, playbook: tested };
   assert.deepEqual(decideAct(click, reveal, onSite), { verdict: "allow" });
   assert.deepEqual(
@@ -103,13 +103,6 @@ void test("an allowed button click is refused off a confirmed site or when it ac
 });
 
 void test("a submit button inside a custom list hands over immediately", () => {
-  const click = { kind: "click", ref: "e5" } as const;
-  const tested: GuardPlaybook = {
-    status: "tested",
-    allowedButtons: ["Apply for this job"],
-    submitRequests: [],
-    multiStep: false,
-  };
   for (const pb of [
     undefined,
     { ...tested, status: "draft" as const },
@@ -135,13 +128,6 @@ void test("a submit button inside a custom list hands over immediately", () => {
 });
 
 void test("file inputs, reset controls, and multi-step buttons without request holds hand over", () => {
-  const click = { kind: "click", ref: "e5" } as const;
-  const tested: GuardPlaybook = {
-    status: "tested",
-    allowedButtons: ["Apply for this job"],
-    submitRequests: [],
-    multiStep: false,
-  };
   const onSite = { ...CONTEXT, playbook: tested };
   for (const el of [
     { role: "button", name: "Apply for this job", tag: "input", type: "file", inForm: true },
