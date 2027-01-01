@@ -155,7 +155,9 @@ export async function openAnew(page: Page, id: string): Promise<void> {
   }, id);
 }
 
-/** The line that says what comes next. */
+/** What the page says of the agent that stands in for the one at its limit. */
+export const standIn = (page: Page) => page.locator("[data-part=stand-in]");
+
 export const nextLine = (page: Page, words: string) =>
   page.locator("[data-part=limit-next]").getByText(words, { exact: true });
 

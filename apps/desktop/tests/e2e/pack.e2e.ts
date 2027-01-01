@@ -371,6 +371,4 @@ void test("email waits its turn when a newer job started before approval", async
   }
 });
 
-void test("the app never came to the front while the tests ran", () => {
-  neverInFront();
-});
+void test("the app never came to the front while the tests ran", neverInFront);

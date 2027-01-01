@@ -25,7 +25,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { fieldOf, openFind } from "./find-steps.ts";
+import { drawn, fieldOf, openFind } from "./find-steps.ts";
 import { FIT_TURN, IMPORT_TURN } from "./fit-steps.ts";
 import { connected, picture, rowOf, stands, toFitTurn } from "./helper-steps.ts";
 import { firstTurnCalls, JOB, send, siteCard } from "./job-steps.ts";
@@ -66,12 +66,6 @@ const feedAtEnd = (): boolean => {
   const feed = document.querySelector("[data-part=feed]");
   return feed !== null && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 2;
 };
-
-/** Ends once the page has drawn two frames, so the feed has answered its new size. */
-const answered = (): Promise<void> =>
-  new Promise((done) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => done()));
-  });
 
 /** Another application, for the person to have open while the helper of the first one waits. */
 async function addOther(userData: string): Promise<void> {
@@ -277,7 +271,8 @@ for (const finding of [false, true]) {
           await shown(fieldOf(page, say), { state: "detached" });
         }
         await setPageSize(page, SMALLEST);
-        await page.evaluate(answered);
+        // The feed has answered its new size by then.
+        await drawn(page);
         assert.equal(await page.evaluate(feedAtEnd), true);
       } finally {
         await app.close();

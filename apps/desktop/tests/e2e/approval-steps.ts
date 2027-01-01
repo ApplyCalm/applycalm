@@ -12,11 +12,10 @@ import { assertFromStart, attachmentShot, FIT_TURN, IMPORT_TURN, importCvs } fro
 import { firstTurnCalls, runsShown, send, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
-const forms = await startFormServer();
-export const closeForms = () => forms.close();
+/** The forms of `askedApp`, which starts them, as most suites have forms of their own. */
+let forms: ReturnType<typeof startFormServer> | undefined;
+export const closeForms = async () => (await forms)?.close();
 
-const LINK = forms.pageUrl("employer");
-const FORM = forms.pageUrl("greenhouse");
 export const PICTURES = fileURLToPath(new URL("../../dist/e2e/approvals", import.meta.url));
 mkdirSync(PICTURES, { recursive: true });
 const WIDE = { width: 1280, height: 800 };
@@ -41,7 +40,10 @@ export async function askedApp(name: string, asks: readonly FakeAsk[], start: St
   const { language = "en", appearance = "light", args, main, claude } = start;
   const { ownSetup = claude === undefined } = start;
   const userData = freshFolder(name);
-  const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, { ...FIT_TURN, asks }];
+  forms ??= startFormServer();
+  const { pageUrl } = await forms;
+  const form = pageUrl("greenhouse");
+  const turns = [IMPORT_TURN, { calls: firstTurnCalls(form) }, { ...FIT_TURN, asks }];
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
   const typed = args === undefined ? {} : { tools: { codex: { args } } };
   const theirs = claude ? CLAUDE : {};
@@ -50,8 +52,8 @@ export async function askedApp(name: string, asks: readonly FakeAsk[], start: St
   const say = messagesOf(language);
   try {
     await importCvs(app.page);
-    await send(app.page, say, LINK);
-    const site = await siteCard(app.page, say, FORM);
+    await send(app.page, say, pageUrl("employer"));
+    const site = await siteCard(app.page, say, form);
     await site.getByRole("button", { name: say("site.confirm") }).click();
   } catch (error) {
     await app.close();

@@ -28,7 +28,9 @@ import {
   watchFront,
 } from "./app.ts";
 import { keepSent } from "./follow-ups-steps.ts";
+import { openAgain } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 import { WAKES } from "./wake-words.ts";
 
 const neverInFront = watchFront();
@@ -251,16 +253,8 @@ const watchAsked = (page: "employer" | "greenhouse" | "lever") =>
     ({ path, agent }) => path === new URL(forms.pageUrl(page)).pathname && agent === "node",
   ).length;
 
-async function until(met: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  while (!met()) {
-    if (Date.now() > deadline) throw new Error(`Never came: ${what}`);
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one look after another
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-}
 const untilAsked = (page: "employer" | "greenhouse" | "lever", times = 1) =>
-  until(() => watchAsked(page) >= times, `request ${String(times)} for ${page}`);
+  until(`request ${times} for ${page}`, () => watchAsked(page) >= times || undefined);
 
 /** The computer of the test: what it tells, and that the app looked at it. */
 function computerOf(userData: string) {
@@ -287,7 +281,7 @@ async function wakeHeld(page: Page, looks: () => number): Promise<void> {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one wake after another
     await page.evaluate((words) => console.info(words), WAKES);
     // oxlint-disable-next-line eslint/no-await-in-loop -- the wake's own look
-    await until(() => looks() > before, `the look of the ${wake} wake`);
+    await until(`look of the ${wake} wake`, () => looks() > before || undefined);
   }
 }
 
@@ -300,18 +294,6 @@ async function answerKept(userData: string, application: string): Promise<void> 
   // oxlint-disable-next-line eslint/no-await-in-loop -- one look after another
   while ((await state()) !== "open")
     if (Date.now() > deadline) throw new Error(`No answer kept for ${application}`);
-}
-
-/** Opens `application` from the list, as the person does. */
-async function openFromList(page: Page, application: string): Promise<void> {
-  await page.evaluate(() => {
-    location.hash = "#applications";
-  });
-  await shown(page.locator("main li").first(), { timeout: STEP_MS });
-  await page.evaluate((id) => {
-    location.hash = `#workspace/${id}`;
-  }, application);
-  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
 }
 
 const WAITS = { language: "en", appearance: "light", background: "battery-saver" } as const;
@@ -331,16 +313,16 @@ void test(
     const app = await startApp(userData, WAITS, { main: MAIN });
     try {
       const { page } = app;
-      await until(() => looks() > 0, "the look at the start");
+      await until("look at the start", () => looks() > 0 || undefined);
       await wakeHeld(page, looks);
-      await openFromList(page, opened);
+      await openAgain(page, opened);
       await untilAsked("greenhouse");
       await answerKept(userData, opened);
       assert.equal(watchAsked("employer"), 0);
       // Unlocked, but on battery, which Battery saver waits out and Balanced does not.
       tells({ locked: false, onBattery: true });
       await wakeHeld(page, looks);
-      await openFromList(page, opened);
+      await openAgain(page, opened);
       await untilAsked("greenhouse", 2);
       assert.equal(watchAsked("employer"), 0);
       await openSettings(page, "general");

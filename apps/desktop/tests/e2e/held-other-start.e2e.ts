@@ -7,14 +7,14 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
-import { openAgain, send, shownId } from "./job-steps.ts";
+import { endsOf, heldEnds, openAgain, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -46,35 +46,6 @@ const sent = () => forms.requests.filter((request) => request.submit).length;
 const shots = join(import.meta.dirname, "../../dist/e2e/held-other-start");
 mkdirSync(shots, { recursive: true });
 
-/** Waits until the file `path` exists, as a scripted harness makes it once its turn's tools are up. */
-async function untilMade(path: string): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  while (!existsSync(path)) {
-    if (Date.now() > deadline) throw new Error("The other turn's harness did not start");
-    await setImmediate();
-  }
-}
-
-/** Whether each form application `id` held, and that has ended, was sent. */
-async function endsOf(page: Page, id: string): Promise<boolean[]> {
-  const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
-  return view.runs
-    .flatMap((run) => run.events)
-    .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
-}
-
-/** Reads application `id` until a form it held ended, and gives whether each that ended was sent. */
-async function heldEnds(page: Page, id: string): Promise<boolean[]> {
-  const deadline = Date.now() + STEP_MS;
-  const ends = async (): Promise<boolean[]> => {
-    const each = await endsOf(page, id);
-    if (each.length > 0) return each;
-    if (Date.now() > deadline) throw new Error("No form the application held ended in time");
-    return ends();
-  };
-  return ends();
-}
-
 /** Waits until a turn of application `id` is over. */
 async function untilOver(page: Page, id: string): Promise<void> {
   const deadline = Date.now() + STEP_MS;
@@ -94,7 +65,7 @@ async function otherStarts(page: Page, startAsked: string): Promise<string> {
     forms.pageUrl("employer"),
   );
   if (started.kind !== "started") throw new Error("The other application did not start");
-  await untilMade(startAsked);
+  await until("start of the other turn's harness", () => existsSync(startAsked) || undefined);
   return started.application;
 }
 

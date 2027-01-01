@@ -34,6 +34,7 @@ import {
   untilKind,
 } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -167,15 +168,11 @@ async function stopThenTryAgain(page: Page, say: Say): Promise<void> {
 }
 
 /** Reads the runs until the first turn has ended and the fit turn works, so Stop stops that one. */
-async function untilFitWorks(page: Page): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  const works = async (): Promise<void> => {
-    if ((await endings(page)).join() === "ended,working") return;
-    if (Date.now() > deadline) throw new Error("The fit turn was not at work in time");
-    await works();
-  };
-  await works();
-}
+const untilFitWorks = (page: Page) =>
+  until(
+    "fit turn at work",
+    async () => (await endings(page)).join() === "ended,working" || undefined,
+  );
 
 void test(
   "in ar, Try again after a Stop in the fit turn proposes the CV, and reads the job and asks about the site no more",

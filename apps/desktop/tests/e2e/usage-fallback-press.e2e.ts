@@ -13,8 +13,9 @@ import { LIMIT_CHANNELS } from "../../src/shared/limits.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, providerRootOf, shown, STEP_MS, watchFront } from "./app.ts";
 import { shownId, siteCard } from "./job-steps.ts";
-import { endWords, inHours, limitedCodex, reachLimit, wayOf } from "./limit-steps.ts";
+import { endWords, inHours, limitedCodex, reachLimit, standIn, wayOf } from "./limit-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { goTo } from "./sign-steps.ts";
 import { ANSWERS, FAILS } from "./wake-words.ts";
 
 const neverInFront = watchFront();
@@ -34,18 +35,11 @@ const NAMES = {
   claude: say("settings.providers.names.claude"),
 };
 
-const open = (page: Page, address: string) =>
-  page.evaluate((to) => {
-    location.hash = to;
-  }, address);
-
 /** Picks the fallback agent. The page reads the settings once, as it opens. */
 async function picks(page: Page, fallback: typeof OWN | typeof CLAUDE | typeof SHARED) {
   await page.evaluate((to) => window.applycalm.changeSettings({ fallback: to }), fallback);
   await page.reload();
 }
-
-const notice = (page: Page) => page.locator("[data-part=stand-in]");
 
 interface Of extends Pick<Parameters<typeof limitedCodex>[1], "shared"> {
   readonly finds?: string;
@@ -113,15 +107,15 @@ void test(
       await picks(page, CLAUDE);
       await reachLimit(page, say, LINK, endWords(say, "en", reset));
       const search = await page.evaluate(() => window.applycalm.addSearch("Maps, remote"));
-      await open(page, `#workspace/new/${search}`);
-      await shown(notice(page), { timeout: STEP_MS });
+      await goTo(page, `#workspace/new/${search}`);
+      await shown(standIn(page), { timeout: STEP_MS });
       const pick = { search, cli: "grok", model: "grok/grok-one" } as const;
       await page.evaluate(async (to) => {
         // The app takes a model its tool has listed.
         await window.applycalm.getCliModels({ provider: to.cli, fresh: true });
         await window.applycalm.pickSearchAgent(to);
       }, pick);
-      await shown(notice(page), { state: "hidden" });
+      await shown(standIn(page), { state: "hidden" });
       const grok = {
         name: say("settings.providers.names.grok"),
         vendor: say("settings.providers.cli.vendors.grok"),
@@ -141,23 +135,23 @@ void test("the usual agent chosen in one job search is not chosen in another", L
     await picks(page, CLAUDE);
     await reachLimit(page, say, LINK, endWords(say, "en", reset));
     const search = await page.evaluate(() => window.applycalm.addSearch("Maps, remote"));
-    const anyway = notice(page).getByRole("button", {
+    const anyway = standIn(page).getByRole("button", {
       name: say("limits.anyway", { name: NAMES.codex }),
       exact: true,
     });
-    await open(page, "#workspace/new");
+    await goTo(page, "#workspace/new");
     await shown(anyway, { timeout: STEP_MS });
     await anyway.click();
-    await shown(notice(page), { state: "hidden" });
-    await open(page, `#workspace/new/${search}`);
+    await shown(standIn(page), { state: "hidden" });
+    await goTo(page, `#workspace/new/${search}`);
     await shown(anyway, { timeout: STEP_MS });
     await anyway.click();
-    await shown(notice(page), { state: "hidden" });
+    await shown(standIn(page), { state: "hidden" });
     // Back in the first, the choice made there still stands.
-    await open(page, "#workspace/new");
+    await goTo(page, "#workspace/new");
     await sendIs(page, true);
     await shown(page.getByText(say("training.note")));
-    assert.equal(await notice(page).count(), 0);
+    assert.equal(await standIn(page).count(), 0);
   } finally {
     await app.close();
   }
@@ -172,11 +166,11 @@ void test(
     const { page } = app;
     try {
       await reachLimit(page, say, LINK, endWords(say, "en", reset));
-      await open(page, "#workspace/new");
+      await goTo(page, "#workspace/new");
       await page.getByRole("textbox", { name: say("composer.label") }).fill(LINK);
       await sendIs(page, false);
       await neverAnswers(page);
-      await open(page, "#settings/codex");
+      await goTo(page, "#settings/codex");
       const row = page.locator("[data-part=fallback-agent]");
       const picker = row.locator("[data-part=agent-picker]");
       await picker.click();
@@ -185,7 +179,7 @@ void test(
       await shown(picker.filter({ hasText: NAMES.claude }));
       await page.keyboard.press("Escape");
       await shown(list, { state: "hidden" });
-      await open(page, "#workspace/new");
+      await goTo(page, "#workspace/new");
       await sendIs(page, true);
     } finally {
       await app.close();
@@ -202,7 +196,7 @@ void test(
     const { page } = app;
     try {
       await picks(page, SHARED);
-      await open(page, "#settings/codex");
+      await goTo(page, "#settings/codex");
       const row = page.locator("[data-part=fallback-agent]");
       await shown(row.getByText(say("settings.fallback.same")), { timeout: STEP_MS });
     } finally {
@@ -222,15 +216,15 @@ void test(
     try {
       await picks(page, CLAUDE);
       await neverAnswers(page);
-      await open(page, "#applications");
+      await goTo(page, "#applications");
       await shown(page.locator("[data-screen=applications]"));
-      await open(page, "#workspace/new");
+      await goTo(page, "#workspace/new");
       await box.fill(LINK);
       await sendIs(page, true);
       await page.evaluate((words) => console.info(words), `${FAILS}${LIMIT_CHANNELS.standIn}`);
-      await open(page, "#applications");
+      await goTo(page, "#applications");
       await shown(page.locator("[data-screen=applications]"));
-      await open(page, "#workspace/new");
+      await goTo(page, "#workspace/new");
       await sendIs(page, false);
       await page.getByRole("button", { name: say("composer.send"), exact: true }).click();
       await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });

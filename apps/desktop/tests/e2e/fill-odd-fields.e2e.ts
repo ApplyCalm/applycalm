@@ -6,7 +6,17 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { browserBar, choose, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import {
+  browserBar,
+  choose,
+  handoff,
+  read,
+  tabPage,
+  toFill,
+  treeOf,
+  turnsIn,
+  type,
+} from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -68,8 +78,6 @@ const outcomeOf = (reply: unknown) =>
   Schema.is(Acted)(reply)
     ? "acted"
     : Schema.decodeUnknownSync(Refused)(reply).content[0].text.message;
-const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
-const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structuredContent.tree;
 
 // What the person types, which the agent's reads never show.
 const THEIR_START = "first of July";

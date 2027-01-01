@@ -18,6 +18,7 @@ import {
 } from "./app.ts";
 import { followedBefore, SENT_ROLE, standInSystems, type Systems } from "./job-scout-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { goTo } from "./sign-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/job-scout");
@@ -37,10 +38,6 @@ const button = (page: Page, name: string) => main(page).getByRole("button", { na
 const dialogButton = (page: Page, name: string) =>
   page.getByRole("dialog").getByRole("button", { name, exact: true });
 const holdsFocus = (row: Element) => row.contains(document.activeElement);
-const goTo = (page: Page, hash: string) =>
-  page.evaluate((to) => {
-    location.hash = to;
-  }, hash);
 
 /** The start reads each list due once, and the Applications page says how many jobs are new. */
 async function found({ page, say, systems, picture }: Looking) {

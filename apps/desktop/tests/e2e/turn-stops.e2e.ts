@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -31,6 +30,7 @@ import {
   toldTasks,
 } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -48,18 +48,6 @@ const TWO = ["Lead with the map work, please.", "And keep the cover note short."
 /** The Stop of the turn at work in the application the page shows. */
 const stopOf = (page: Page, say: Say) =>
   page.getByRole("button", { name: say("composer.stop"), exact: true });
-
-/**
- * Resolves once `ready` holds, with no fixed wait, and fails past a step's time, so the test
- * still closes the app.
- */
-async function until(ready: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  while (!ready()) {
-    if (Date.now() > deadline) throw new Error(`Never came: ${what}`);
-    await setImmediate();
-  }
-}
 
 /** Sends `text` to application `application` as its message box does, whichever page shows. */
 const sendTo = (page: Page, application: string, text: string) =>
@@ -138,11 +126,14 @@ void test(
       await shown(stopOf(page, say), { timeout: STEP_MS });
       await sendTo(page, first, TWO[0]);
       await stopOf(page, say).click();
-      await until(() => existsSync(asked), "the stop of the other application's turn");
+      await until("stop of the other application's turn", () => existsSync(asked) || undefined);
       // The first message's turn waits for the other one to end, and the second message comes.
       await sendTo(page, first, TWO[1]);
       writeFileSync(ends, "");
-      await until(() => toldTasks(userData).length === 3, "the first application's new turn");
+      await until(
+        "new turn of the first application",
+        () => toldTasks(userData).length === 3 || undefined,
+      );
       assert.deepEqual(readNew(toldData(userData).at(-1) ?? "").newMessages, TWO);
       await jobRow(page, first).click();
       await shown(stopOf(page, say), { timeout: STEP_MS });

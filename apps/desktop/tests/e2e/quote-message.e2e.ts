@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { Schema } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -20,7 +19,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { boxReads } from "./draft-steps.ts";
-import { firstTurnCalls, send, siteCard, toldData } from "./job-steps.ts";
+import { firstTurnCalls, messagesTold, send, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -49,9 +48,6 @@ const WORDS = {
     second: "في مارس.",
   },
 } as const;
-
-const Told = Schema.Struct({ messages: Schema.Array(Schema.String) });
-const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
 
 const box = (page: Page) => page.locator("#composer");
 const feed = (page: Page) => page.locator("[data-part=feed]");
@@ -159,10 +155,10 @@ for (const [language, appearance] of [
         await card.getByRole("button", { name: say("site.reject") }).click();
         await shown(page.locator("[data-part=queued]"), { state: "detached", timeout: STEP_MS });
         await siteCard(page, say, FORM);
-        assert.deepEqual(
-          toldData(userData).map((data) => readData(data).messages),
-          [[], [`${both}${words.second}\n\n> ${words.reply}`]],
-        );
+        assert.deepEqual(messagesTold(userData), [
+          [],
+          [`${both}${words.second}\n\n> ${words.reply}`],
+        ]);
       } finally {
         await close();
       }

@@ -19,6 +19,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { tabPage } from "./fill-steps.ts";
 import { appWith, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import {
   endings,
@@ -134,13 +135,7 @@ for (const language of ["en", "ar"] as const) {
         await send(page, say, WORDS[language]);
         await siteCard(page, say, FORM);
         const tabs = page.getByRole("list", { name: say("browser.tabs") });
-        const original = page
-          .context()
-          .browser()
-          ?.contexts()
-          .flatMap((ctx) => ctx.pages())
-          .find((p) => p.url() === FORM);
-        assert.ok(original);
+        const original = tabPage(app, FORM);
         const field = original.locator("#first_name");
         await field.fill("Example");
         const worked = say("feed.worked", { duration: "" }).trim();
@@ -309,6 +304,4 @@ void test(
   },
 );
 
-void test("the app never came to the front while the tests ran", () => {
-  neverInFront();
-});
+void test("the app never came to the front while the tests ran", neverInFront);

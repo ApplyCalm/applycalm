@@ -5,9 +5,8 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts board-form
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, type RunningApp, shown, STEP_MS, watchFront } from "./app.ts";
@@ -16,9 +15,9 @@ import {
   click,
   handoff,
   read,
-  SUMMARY,
   tabPage,
   TAILOR_TURN,
+  tailorAndApprove,
   type,
   untilEnded,
   upload,
@@ -32,14 +31,7 @@ const forms = await startFormServer();
 after(async () => {
   await forms.close();
 });
-const shots = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "dist",
-  "e2e",
-  "board-form",
-);
+const shots = join(import.meta.dirname, "../../dist/e2e/board-form");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
@@ -111,15 +103,6 @@ async function signIn(app: RunningApp, say: Say) {
   await handBack(page, say);
 }
 
-/** From the fit card to the CV the person approves, whose approval starts the turn after it. */
-async function approve(page: Page, say: Say) {
-  const fit = await fitCard(page, say);
-  await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-  await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-  const feed = page.locator("[data-part=feed]");
-  await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
-}
-
 /** Waits until the feed shows the agent's `words`. */
 const said = (page: Page, words: string) =>
   shown(page.locator("[data-part=feed]").getByText(words, { exact: true }), { timeout: STEP_MS });
@@ -184,7 +167,7 @@ for (const language of ["en", "ar"] as const)
         assert.match(reads[1] ?? "", /The tab is the person's now/);
         assert.match(toldData(userData).at(-1) ?? "", /"handedBack":true/);
         await card.getByRole("button", { name: say("site.boardConfirm") }).click();
-        await approve(page, say);
+        await tailorAndApprove(page, say, await fitCard(page, say));
         await said(page, words.press);
         assert.match(toldData(userData).at(-1) ?? "", /"board":true/);
         const tab = tabPage(app, BOARD);
@@ -237,7 +220,7 @@ void test(
       const card = await boardCard(page, say, OPEN_BOARD);
       await page.screenshot({ path: join(shots, `${name}-card.png`) });
       await card.getByRole("button", { name: say("site.boardReject") }).click();
-      await approve(page, say);
+      await tailorAndApprove(page, say, await fitCard(page, say));
       await untilKind(page, "pack");
       await shown(page.locator('[data-part="pack-card"]'), { timeout: STEP_MS });
       await shown(page.getByText(say("site.boardRefused"), { exact: true }));
@@ -279,7 +262,7 @@ void test(
       await send(page, say, link);
       const card = await boardCard(page, say, link);
       await card.getByRole("button", { name: say("site.boardConfirm") }).click();
-      await approve(page, say);
+      await tailorAndApprove(page, say, await fitCard(page, say));
       await said(page, press);
       await untilEnded(page, "ended");
       const form = new URL("/greenhouse", BOARD);

@@ -34,9 +34,9 @@ import {
   reads,
   titleOf,
   tomorrow,
-  turnsBegun,
   type Way,
 } from "./find-again-steps.ts";
+import { turnsBegun } from "./job-steps.ts";
 import { goTo } from "./sign-steps.ts";
 import { until } from "./until.ts";
 

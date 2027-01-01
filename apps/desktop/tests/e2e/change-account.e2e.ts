@@ -3,7 +3,7 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts change-account
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
@@ -13,8 +13,7 @@ import { messagesOf, type Say } from "./messages.ts";
 const neverInFront = watchFront();
 
 // A picture of each new state, for the owner.
-const here = dirname(fileURLToPath(import.meta.url));
-const shots = join(here, "..", "..", "dist", "e2e", "change-account");
+const shots = join(import.meta.dirname, "../../dist/e2e/change-account");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 

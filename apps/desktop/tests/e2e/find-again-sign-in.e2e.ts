@@ -19,20 +19,19 @@ import {
   numbered,
   onBoard,
   reads,
-  turnsBegun,
   type Way,
 } from "./find-again-steps.ts";
 import {
   findHere,
   judgedTurn,
-  listCard,
   listedTurn,
   openList,
+  pressAndAgree,
   savePerson,
   scriptTurns,
   SITE,
 } from "./find-jobs-steps.ts";
-import { toldTasks } from "./job-steps.ts";
+import { toldTasks, turnsBegun } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -57,12 +56,8 @@ async function readsThree(way: Way): Promise<void> {
   const { page, say, app } = way;
   for (const [at, address] of LISTS.entries()) {
     await openList(page, say, address);
-    await findHere(page, say).click();
-    if (at !== 1) {
-      const yes = listCard(page).getByRole("button", { name: say("findJobs.site.yes") });
-      await shown(yes, { timeout: STEP_MS });
-      await yes.click();
-    }
+    if (at === 1) await findHere(page, say).click();
+    else await pressAndAgree(page, say);
     // One turn reads it and one compares its jobs.
     await turnsBegun(way, 2 * at + 2);
     await ended(way);

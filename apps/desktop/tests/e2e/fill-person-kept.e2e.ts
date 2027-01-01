@@ -3,11 +3,10 @@
 // of such fields are tested in fill-person-fields.e2e.ts. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { browserBar, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { browserBar, handoff, read, tabPage, toFill, treeOf, turnsIn, type } from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -18,8 +17,6 @@ after(async () => {
 });
 
 const READY = "Every field is filled. Read the form, then press Send.";
-const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
-const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structuredContent.tree;
 
 const KEYS = forms.pageUrl("person-values-kept");
 const KEY = "birch-417";

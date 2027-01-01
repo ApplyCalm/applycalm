@@ -8,20 +8,20 @@ import type { Say } from "./messages.ts";
 // Made-up data only (AGENTS.md, rule 8).
 export const FILE = "lina.pdf";
 
-/** The call that hands back what the agent found in the dropped FILE: one job. */
-export const PROPOSE = {
+/** The call that hands back what the agent found in the dropped `file`: one job. */
+export const proposes = (file: string, email: string | null) => ({
   name: "ac_profile_import_propose",
   arguments: {
     cvs: [
       {
-        file: FILE,
+        file,
         language: "en",
         name: "Shop",
         title: "Bookseller",
         summary: "",
         contact: {
           fullName: "Lina Example",
-          email: "lina@example.com",
+          email,
           phone: null,
           location: null,
           links: [],
@@ -31,7 +31,7 @@ export const PROPOSE = {
     ],
     entries: [
       {
-        files: [FILE],
+        files: [file],
         id: "shop",
         type: "role",
         org: "Harbor Books",
@@ -43,7 +43,8 @@ export const PROPOSE = {
       },
     ],
   },
-};
+});
+export const PROPOSE = proposes(FILE, "lina@example.com");
 
 export const status = (page: Page) => page.evaluate(() => window.applycalm.getCvImportStatus());
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -65,9 +66,9 @@ export async function comeBack(page: Page, say: Say): Promise<void> {
   await shown(page.locator('[data-screen="cv/import"]'), { timeout: STEP_MS });
 }
 
-/** Drops FILE on the open import and starts Read my CVs. */
-export async function read(page: Page, say: Say): Promise<void> {
-  await dropFile(page, FILE);
+/** Drops `file` on the open import and starts Read my CVs. */
+export async function read(page: Page, say: Say, file = FILE): Promise<void> {
+  await dropFile(page, file);
   await shown(page.getByText(say("import.read"), { exact: true }), { timeout: STEP_MS });
   await button(page, say("import.find")).click();
 }

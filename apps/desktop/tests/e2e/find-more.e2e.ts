@@ -4,13 +4,12 @@
 // (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts find-more
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startedSites, startFormServer } from "../forms/server.ts";
 import {
-  fakeTasksFile,
   freshFolder,
   LIMIT,
   type RunningApp,
@@ -35,7 +34,7 @@ import {
   SITE,
 } from "./find-jobs-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
-import { send, siteCard, toldTasks } from "./job-steps.ts";
+import { send, siteCard, turnsBegun } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { newWorkspace, opens } from "./profile-steps.ts";
 import { until } from "./until.ts";
@@ -114,12 +113,6 @@ function listTab(app: RunningApp): Page {
   assert.ok(tab !== undefined, "no tab shows the list");
   return tab;
 }
-/** Waits until the AI has `count` turns, the last of them at work. The first one makes the file. */
-const turnsBegun = ({ userData }: Way, count: number) =>
-  until(`turn ${String(count)}`, () => {
-    const begun = existsSync(fakeTasksFile(userData)) ? toldTasks(userData).length : 0;
-    return begun >= count ? true : undefined;
-  });
 /** How many new jobs the head says there are by now. */
 const soFar = ({ say }: Way, n: string) => say("findJobs.look.soFar", { n, max: "40" });
 const rowsOnPage = (app: RunningApp): Promise<number> => listTab(app).locator("main li").count();

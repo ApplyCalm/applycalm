@@ -13,6 +13,7 @@ import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import type { Page } from "playwright-core";
+import { until } from "./until.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 export interface Job {
@@ -364,6 +365,25 @@ export const asksElsewhere = (folder: string, application: number, form: string)
   );
 
 export const turnPage = (page: Page) => page.locator("[data-part=your-turn]");
+
+/** What the person answered in the application `id`, in turn, with null for a file or a site. */
+export const answersOf = (page: Page, id: number) =>
+  page.evaluate(async (of) => {
+    const { runs } = await window.applycalm.getJob(of);
+    return runs.flatMap(({ events }) =>
+      events.flatMap((event) => {
+        if (event.kind !== "answer") return [];
+        return ["text" in event ? event.text : null];
+      }),
+    );
+  }, String(id));
+
+/** Waits until the page takes a press again after what came up on it. */
+export const rested = (page: Page) =>
+  until("page at rest", async () =>
+    (await turnPage(page).locator("[data-moved]").count()) === 0 ? true : undefined,
+  );
+
 export const addressOf = (page: Page, id: number) =>
   turnPage(page).locator(`[data-part=address][data-application="${id}"]`);
 export const jobShown = (page: Page) => turnPage(page).locator("[data-part=turn-job]");

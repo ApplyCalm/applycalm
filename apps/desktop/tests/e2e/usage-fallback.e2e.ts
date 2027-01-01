@@ -20,10 +20,12 @@ import {
   limitShots,
   openAnew,
   reachLimit,
+  standIn,
   wayOf,
   whenOf,
 } from "./limit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { goTo } from "./sign-steps.ts";
 import { ANSWERS } from "./wake-words.ts";
 
 const neverInFront = watchFront();
@@ -43,18 +45,11 @@ const GROK = { ...OWN, cli: "grok", model: "grok/sample" } as const;
 const MISTRAL = { ...OWN, openCode: true, model: "mistral/sample" } as const;
 const WORDS = "Orchard Lane, garden planner engineer";
 
-const open = (page: Page, address: string) =>
-  page.evaluate((to) => {
-    location.hash = to;
-  }, address);
-
 const agentOf = (page: Page, id: string) =>
   page.evaluate(async (job) => (await window.applycalm.getJob(job)).agent, id);
 
 const picks = (page: Page, fallback: typeof CLAUDE | typeof GROK | typeof MISTRAL) =>
   page.evaluate((to) => window.applycalm.changeSettings({ fallback: to }), fallback);
-
-const notice = (page: Page) => page.locator("[data-part=stand-in]");
 
 const names = (say: Say) => ({
   codex: say("settings.providers.names.codex"),
@@ -64,7 +59,7 @@ const names = (say: Say) => ({
 
 /** Picks Claude Code's Opus as the fallback agent in Settings, where there was none. */
 async function pickInSettings(page: Page, say: Say, look: string) {
-  await open(page, "#settings/codex");
+  await goTo(page, "#settings/codex");
   const row = page.locator("[data-part=fallback-agent]");
   const picker = row.locator("[data-part=agent-picker]");
   await shown(picker.filter({ hasText: say("settings.fallback.none") }), { timeout: STEP_MS });
@@ -144,35 +139,35 @@ for (const at of LOOKS) {
       await reachLimit(page, say, LINK, endWords(say, language, reset));
       // Off by default: nothing stands in, and the end offers no other agent by name.
       assert.equal(await page.locator("[data-part=limit-fallback]").count(), 0);
-      await open(page, "#workspace/new");
+      await goTo(page, "#workspace/new");
       await shown(page.getByText(say("start.title")));
       assert.equal(await page.evaluate(() => window.applycalm.standIn({ search: null })), null);
-      assert.equal(await notice(page).count(), 0);
+      assert.equal(await standIn(page).count(), 0);
       await pickInSettings(page, say, look);
-      await open(page, "#workspace/new");
+      await goTo(page, "#workspace/new");
       const { when, point } = whenOf(reset, language);
       const words = say("limits.standIn", { name: codex, when, fallback: claude });
-      await shown(notice(page).getByText(words, { exact: true }), { timeout: STEP_MS });
-      await shown(notice(page).getByText(say("training.cli", recipient), { exact: true }));
-      await shown(notice(page).getByText(say("limits.anywayWaits", { name: codex, point })));
+      await shown(standIn(page).getByText(words, { exact: true }), { timeout: STEP_MS });
+      await shown(standIn(page).getByText(say("training.cli", recipient), { exact: true }));
+      await shown(standIn(page).getByText(say("limits.anywayWaits", { name: codex, point })));
       const goesTo = say("composer.toVendor", recipient);
       await shown(page.getByText(goesTo, { exact: true }));
       const [first, last] = await boxSays(page, say);
       assert.deepEqual([first, last], [`${words}${say("training.cli", recipient)}`, goesTo]);
-      await limitShots(page, shots, `${look}-fallback-new`, notice(page));
-      await notice(page)
+      await limitShots(page, shots, `${look}-fallback-new`, standIn(page));
+      await standIn(page)
         .getByRole("button", { name: say("limits.anyway", { name: codex }), exact: true })
         .click();
-      await shown(notice(page), { state: "hidden" });
+      await shown(standIn(page), { state: "hidden" });
       const box = page.getByRole("textbox", { name: say("composer.label") });
       await shown(box.and(page.locator(":focus")));
       await shown(page.getByText(say("training.note")));
       assert.deepEqual(await boxSays(page, say), [say("composer.toProvider")]);
       // The choice was for that visit of the page.
-      await open(page, "#applications");
+      await goTo(page, "#applications");
       await shown(page.locator("[data-screen=applications]"));
-      await open(page, "#workspace/new");
-      await shown(notice(page), { timeout: STEP_MS });
+      await goTo(page, "#workspace/new");
+      await shown(standIn(page), { timeout: STEP_MS });
       await send(page, say, LINK);
       await siteCard(page, say, FORM);
       const { cli, model } = await agentOf(page, shownId(page));
@@ -264,16 +259,16 @@ for (const at of LOOKS) {
       const made = JSON.stringify({ channel: LIMIT_CHANNELS.standIn, answer });
       await page.evaluate((words) => console.info(words), `${ANSWERS}${made}`);
       await picks(page, CLAUDE);
-      await open(page, "#applications");
-      await open(page, "#workspace/new");
+      await goTo(page, "#applications");
+      await goTo(page, "#workspace/new");
       await page.reload();
-      await shown(notice(page).getByText(say("limits.codexSends", { name: names(say).codex })), {
+      await shown(standIn(page).getByText(say("limits.codexSends", { name: names(say).codex })), {
         timeout: STEP_MS,
       });
-      await shown(notice(page).getByRole("link", { name: say("training.link"), exact: true }));
+      await shown(standIn(page).getByRole("link", { name: say("training.link"), exact: true }));
       // The refusal is the only button, so nothing else asks to be pressed first.
-      assert.equal(await notice(page).getByRole("button").count(), 1);
-      await limitShots(page, shots, `${look}-fallback-codex`, notice(page));
+      assert.equal(await standIn(page).getByRole("button").count(), 1);
+      await limitShots(page, shots, `${look}-fallback-codex`, standIn(page));
     } finally {
       await app.close();
     }

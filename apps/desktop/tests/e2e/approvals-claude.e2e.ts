@@ -121,6 +121,4 @@ for (const look of LOOKS) {
   );
 }
 
-void test("the app never came to the front while the tests ran", () => {
-  neverInFront();
-});
+void test("the app never came to the front while the tests ran", neverInFront);

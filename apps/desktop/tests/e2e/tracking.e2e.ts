@@ -165,18 +165,19 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+/** A turn that waits with the job's page open, so Move to stops it or leaves it. */
+const WAITING = [
+  {
+    calls: [{ name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } }],
+    waits: true,
+  },
+];
+
 void test(
   "Move to Archived while the agent works stops its turn, and no turn follows",
   LIMIT,
   async () => {
-    // The first turn opens the job, then works until it is stopped.
-    const turns = [
-      {
-        calls: [{ name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } }],
-        waits: true,
-      },
-    ];
-    const app = await appWith("tracking-archived", "en", turns);
+    const app = await appWith("tracking-archived", "en", WAITING);
     const say = messagesOf("en");
     try {
       const { page } = app;
@@ -205,14 +206,6 @@ void test(
 
 /** Whether the open list holds its first choice, which Enter picks. */
 const lit = () => document.querySelector("[role=option]")?.hasAttribute("data-highlighted");
-
-/** A turn that waits with the job's page open, so Move to stops it or leaves it. */
-const WAITING = [
-  {
-    calls: [{ name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } }],
-    waits: true,
-  },
-];
 
 void test(
   "in ar, a letter typed on the closed Move to searches, moves nothing, and Enter moves to its first find",

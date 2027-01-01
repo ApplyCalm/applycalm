@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
-import { closeForms, stopClock } from "./approval-steps.ts";
+import { stopClock } from "./approval-steps.ts";
 import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -32,7 +32,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 
 // Made-up data only (AGENTS.md, rule 8).

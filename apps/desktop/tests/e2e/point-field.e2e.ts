@@ -30,6 +30,7 @@ import {
   untilEnded,
 } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
+import { middle } from "./frame-steps.ts";
 import { endings, heard, send, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -68,13 +69,6 @@ const draft = (page: Page) => page.locator("[data-part=pointed-fields]:not([data
 const inFeed = (page: Page) => page.locator("[data-part=feed] [data-part=pointed-fields]");
 const chip = (list: Locator, name: string) => list.getByRole("listitem").filter({ hasText: name });
 const submitted = () => forms.requests.filter((request) => request.submit);
-
-/** The middle of `field` in the tab's own window, a field of another site's frame too. */
-async function middle(field: Locator) {
-  const box = await field.boundingBox();
-  if (box === null) throw new Error("The form shows no such field");
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
 
 /** Leaves an event of the mouse unanswered, since the app takes it and the page never answers. */
 const sent = (event: Promise<void>) => void event.catch(() => undefined);

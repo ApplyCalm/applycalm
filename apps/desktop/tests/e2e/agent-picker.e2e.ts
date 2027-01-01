@@ -69,7 +69,6 @@ async function openPicker(page: Page, group: string): Promise<void> {
   await shown(menuOf(page).getByText(group, { exact: true }));
 }
 
-/** The left and right edges of the one part a selector finds. */
 const edgesOf = (page: Page, selector: string) =>
   page.locator(selector).evaluate((found) => {
     const { left, right } = found.getBoundingClientRect();
@@ -101,7 +100,6 @@ const menuOverBox = (page: Page) =>
 const speedOf = (page: Page, say: Say) =>
   menuOf(page).getByRole("radiogroup", { name: say("composer.speed"), exact: true });
 
-/** The edges of the one part of the picker's menu named `part`. */
 const boxOf = (page: Page, part: string) =>
   page.locator(`[data-part=agent-popup] [data-part=${part}]`).evaluate((found) => {
     const { left, right, top, bottom } = found.getBoundingClientRect();

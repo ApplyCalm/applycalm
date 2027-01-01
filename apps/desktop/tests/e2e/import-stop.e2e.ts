@@ -7,7 +7,6 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import type { Page } from "playwright-core";
 import { count, localeOf } from "../../src/renderer/format.ts";
 import {
   fakeHarnessFile,
@@ -20,9 +19,9 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { dropFile } from "./cv-drop.ts";
+import { comeBack, FILE, PROPOSE, proposes, read } from "./import-steps.ts";
 import { heard } from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
+import { messagesOf } from "./messages.ts";
 
 const neverInFront = watchFront();
 
@@ -31,50 +30,17 @@ const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", 
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-/** What the agent hands back for `file`: one made-up job (AGENTS.md, rule 8). */
-function proposal(file: string) {
-  const contact = { fullName: "Lina Example", email: null, phone: null, location: null, links: [] };
-  const cv = { file, language: "en", name: "Shop", title: "Bookseller", summary: "", contact };
-  const job = {
-    files: [file],
-    id: "shop",
-    type: "role",
-    org: "Harbor Books",
-    title: "Bookseller",
-    startDate: "2019",
-    endDate: "2021",
-    bullets: ["Ran the children's corner."],
-    skills: [],
-  };
-  return { cvs: [{ ...cv, entryIds: ["shop"] }], entries: [job] };
-}
-
-/** Opens the import from the CVs page, drops `file` and starts Read my CVs. */
-async function findEntries(page: Page, say: Say, file: string): Promise<void> {
-  await page
-    .locator("[data-part=sidebar]")
-    .getByRole("link", { name: say("frame.cv") })
-    .click();
-  await page.getByRole("button", { name: say("cvs.add") }).click();
-  await shown(page.locator('[data-screen="cv/import"]'), { timeout: STEP_MS });
-  await dropFile(page, file);
-  await shown(page.getByText(say("import.read"), { exact: true }), { timeout: STEP_MS });
-  await page.getByRole("button", { name: say("import.find") }).click();
-}
-
-const PROPOSE = "ac_profile_import_propose";
-
 /**
  * Resolves once the import tool has answered the agent's proposal, with no fixed wait, and fails
  * past a step's time, so the test still closes the app.
  */
 async function proposed(userData: string): Promise<unknown> {
   const deadline = Date.now() + STEP_MS;
-  while (!existsSync(fakeRepliesFile(userData)) || heard(userData, PROPOSE).length === 0) {
+  while (!existsSync(fakeRepliesFile(userData)) || heard(userData, PROPOSE.name).length === 0) {
     if (Date.now() > deadline) throw new Error("The import tool never answered the proposal");
     await setImmediate();
   }
-  return heard(userData, PROPOSE)[0];
+  return heard(userData, PROPOSE.name)[0];
 }
 
 void test(
@@ -84,14 +50,15 @@ void test(
     const say = messagesOf("ar");
     const file = "لينا.pdf";
     const userData = freshFolder("import-stop-ar");
-    const propose = [{ name: PROPOSE, arguments: proposal(file) }];
+    const propose = [proposes(file, null)];
     // The first turn proposes and keeps working until it is stopped. The second ends.
     const turns = [{ calls: propose, waits: true }, { calls: propose }];
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
     const app = await startApp(userData, { language: "ar", appearance: "light" });
     try {
       await setPageSize(app.page, { width: 1280, height: 800 });
-      await findEntries(app.page, say, file);
+      await comeBack(app.page, say);
+      await read(app.page, say, file);
       const stop = app.page.getByRole("button", { name: say("import.stop") });
       await shown(stop, { timeout: STEP_MS });
       // The tool has taken the proposal, and the turn goes on, when the person presses Stop.
@@ -144,7 +111,7 @@ void test(
     writeFileSync(marker, "chatgpt");
     const file = "lina.pdf";
     const id = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
-    const turns = [{ calls: [{ name: PROPOSE, arguments: proposal(file) }], waits: true }];
+    const turns = [{ calls: [proposes(file, null)], waits: true }];
     writeFileSync(fakeHarnessFile(folder), JSON.stringify({ turns }));
     const app = await startApp(
       folder,
@@ -157,7 +124,8 @@ void test(
       { CODEX_HOME: home },
     );
     try {
-      await findEntries(app.page, say, file);
+      await comeBack(app.page, say);
+      await read(app.page, say, file);
       await proposed(folder);
       const logout = () =>
         app.page.evaluate((account) => window.applycalm.signOutCodex(account), id);
@@ -182,7 +150,7 @@ void test(
     const id = "codex-33333333-3333-4333-8333-333333333333";
     const home = join(data, "codex-accounts", id, "home");
     mkdirSync(home, { recursive: true, mode: 0o700 });
-    const turns = [{ calls: [{ name: PROPOSE, arguments: proposal("lina.pdf") }], waits: true }];
+    const turns = [{ calls: [proposes(FILE, null)], waits: true }];
     writeFileSync(fakeHarnessFile(data), JSON.stringify({ turns }));
     const app = await startApp(
       data,
@@ -194,7 +162,8 @@ void test(
       { CODEX_HOME: home },
     );
     try {
-      await findEntries(app.page, say, "lina.pdf");
+      await comeBack(app.page, say);
+      await read(app.page, say);
       await proposed(data);
       const remove = () =>
         app.page.evaluate(

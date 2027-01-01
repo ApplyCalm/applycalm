@@ -3,18 +3,18 @@
 // The AI is the scripted stand-in and every employer is made up.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts your-turn-ticked
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import { test } from "node:test";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { closeForms } from "./approval-steps.ts";
 import { appWith, importCvs, importTurn } from "./fit-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
 import {
+  answersOf,
   asksNotice,
   HARBOUR,
   MAPS,
   refusesToKeep,
+  rested,
   said,
   seedNotice,
   turnPage,
@@ -22,28 +22,10 @@ import {
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
-after(closeForms);
 
 // Made-up data only (AGENTS.md, rule 8).
 const TYPED = "Two months, or less";
 const say = messagesOf("en");
-
-const answersOf = (page: Page, id: number) =>
-  page.evaluate(async (of) => {
-    const { runs } = await window.applycalm.getJob(of);
-    return runs.flatMap(({ events }) =>
-      events.flatMap((event) => {
-        if (event.kind !== "answer") return [];
-        return ["text" in event ? event.text : null];
-      }),
-    );
-  }, String(id));
-
-/** Waits until the page takes a press again after what came up on it. */
-const rested = (page: Page) =>
-  until("the page at rest", async () =>
-    (await turnPage(page).locator("[data-moved]").count()) === 0 ? true : undefined,
-  );
 
 void test("words typed after a late form was ticked go to it on Try again", LIMIT, async () => {
   const app = await appWith("your-turn-ticked", "en", [importTurn("en")], "light");

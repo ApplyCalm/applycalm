@@ -9,7 +9,7 @@ import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
+import { ANSWER, ANSWERED_TURN, TWO_QUESTIONS, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -23,11 +23,6 @@ const FORM = forms.pageUrl("greenhouse");
 const START = "When could you start?";
 const FROM = "From 1 March.";
 const EDITED = { en: "From 1 February, or sooner.", ar: "من أول فبراير، أو قبله." } as const;
-
-/** The fill turn that asks the person two questions, both of which they may save. */
-const ASK_TWO_TURN = {
-  calls: [...ASK_TURN.calls, { name: "ac_ask_user", arguments: { question: START } }],
-};
 
 /** Answers the card that asks `question` with `text`, saved for later applications. */
 async function answerSaving(page: Page, say: Say, question: string, text: string) {
@@ -133,7 +128,7 @@ for (const language of ["en", "ar"] as const) {
     `in ${language}, answers saved on question cards are found, changed and removed on Saved answers`,
     LIMIT,
     async () => {
-      const turns = turnsIn(language, FORM, [ASK_TWO_TURN, ANSWERED_TURN]);
+      const turns = turnsIn(language, FORM, [TWO_QUESTIONS, ANSWERED_TURN]);
       const app = await appWith(`answers-${language}`, language, turns);
       const say = messagesOf(language);
       try {
