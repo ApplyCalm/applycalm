@@ -4,13 +4,12 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { AppState } from "react-native";
 import type { LooksShown } from "./finds/look-list.ts";
 import type { LookShown, OpenLook } from "./finds/open-look.ts";
-import { CvPages } from "./jobs/cv-pages.ts";
+import { CvPages, type SentCv } from "@applycalm/core/phone-side/cv-pages";
 import { approval, sendsSame } from "@applycalm/core/phone-side/cv-review";
 import { writtenFromRight } from "./languages.ts";
 import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 import type { JobShown, OpenJob } from "@applycalm/core/phone-side/open-job";
 import type { ListShown } from "@applycalm/core/phone-side/application-list";
-import type { SentCv } from "./jobs/cv-covers.ts";
 import type { CvsShown } from "./jobs/cv-list.ts";
 import type { CvShown, OpenCv } from "./jobs/open-cv.ts";
 import type { FormOf } from "./profile/forms.ts";

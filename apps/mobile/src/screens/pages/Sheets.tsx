@@ -7,7 +7,7 @@ import {
   ScrollView,
   View,
 } from "react-native";
-import type { CvPages, PagesShown } from "../../jobs/cv-pages.ts";
+import type { CvPages, PagesShown } from "@applycalm/core/phone-side/cv-pages";
 import type { Shown } from "../../parts/Page.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useColours } from "../../theme/look.tsx";

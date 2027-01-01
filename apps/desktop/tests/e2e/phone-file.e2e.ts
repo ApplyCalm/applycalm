@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CvDesk } from "../../../mobile/src/jobs/cv-desk.ts";
-import { CvPages } from "../../../mobile/src/jobs/cv-pages.ts";
+import { CvPages } from "@applycalm/core/phone-side/cv-pages";
 import type { CvShown } from "../../../mobile/src/jobs/open-cv.ts";
 import { LIMIT, shown, watchFront } from "./app.ts";
 import { importTurn } from "./fit-steps.ts";

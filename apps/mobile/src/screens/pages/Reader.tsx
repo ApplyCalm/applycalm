@@ -2,7 +2,7 @@ import Monitor from "lucide-react-native/icons/monitor";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import type { CvPages } from "../../jobs/cv-pages.ts";
+import type { CvPages } from "@applycalm/core/phone-side/cv-pages";
 import { Notice } from "../../parts/Notice.tsx";
 import { Page } from "../../parts/Page.tsx";
 import { useColours } from "../../theme/look.tsx";

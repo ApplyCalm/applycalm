@@ -137,6 +137,7 @@
     "./phone-side/application-list": "./src/phone-side/application-list.ts",
     "./phone-side/asked-site": "./src/phone-side/asked-site.ts",
     "./phone-side/computer-link": "./src/phone-side/computer-link.ts",
+    "./phone-side/cv-pages": "./src/phone-side/cv-pages.ts",
     "./phone-side/cv-review": "./src/phone-side/cv-review.ts",
     "./phone-side/desk": "./src/phone-side/desk.ts",
     "./phone-side/fit-choice": "./src/phone-side/fit-choice.ts",

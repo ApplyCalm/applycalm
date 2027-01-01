@@ -1,16 +1,10 @@
 // The pages of the PDF that an approval would send, or of a CV of the person's, as the computer
 // draws them. They are held in memory alone, for as long as their screen is open and in front. One
 // page is asked for at a time.
-import { CvPicture } from "@applycalm/core/phone-link/cvs";
-import {
-  type ApproveCv,
-  CV_PAGES_MAX,
-  CvPage,
-  type PagePicture,
-} from "@applycalm/core/phone-link/job";
+import { CvPicture } from "../phone-link/cvs.ts";
+import { type ApproveCv, CV_PAGES_MAX, CvPage, type PagePicture } from "../phone-link/job.ts";
 import { Option, Schema } from "effect";
-import type { SentCv } from "./cv-covers.ts";
-import type { Ask } from "@applycalm/core/phone-side/open-job";
+import type { Ask } from "./open-job.ts";
 
 /** Why there are no pages: the CV changed, is gone or waits no more, the agent is at work, or the
  * file is one the computer draws no pages of. */
@@ -40,6 +34,12 @@ const EMPTY: PagesShown = {
 
 // The one with a mark comes first, as the other would pass over it.
 const decode = Schema.decodeUnknownOption(Schema.Union([CvPicture, CvPage]));
+
+/** The file of a CV that employers get: the person's own, or ApplyCalm's PDF. */
+export interface SentCv {
+  readonly id: string;
+  readonly own: boolean;
+}
 
 /** What the pages are of: an approval the person could give, or a CV as it is saved. */
 type Of = typeof ApproveCv.Type | SentCv;
