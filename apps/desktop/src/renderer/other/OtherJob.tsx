@@ -12,7 +12,7 @@ import { CARD } from "../workspace/Cards.tsx";
 import { CardActionsContext } from "../workspace/card-actions.ts";
 import { DraftOwnerContext } from "../workspace/kept.ts";
 import { needLines } from "@applycalm/core/phone-link/need-lines";
-import { useHeld } from "./held.ts";
+import { underWay, useHeld } from "./held.ts";
 import { JobCards } from "./JobCards.tsx";
 import { useOtherActions } from "./other-actions.ts";
 import type { JobNow } from "./other-now.ts";
@@ -66,8 +66,8 @@ function Head({ job }: { readonly job: PhoneJob }) {
 /** What became of the last press, or that one is on its way for longer than a moment. */
 function PressSaid({ now, computer }: Pick<OtherJobProps, "now"> & { readonly computer: string }) {
   const { t } = useTranslation();
-  const { told, sending, old, open } = now;
-  const slow = useHeld(sending !== undefined && !old);
+  const { told, open } = now;
+  const slow = useHeld(underWay(now));
   if (slow)
     return (
       <Banner
@@ -137,7 +137,7 @@ function NoJob({ now: { missing, open }, view }: Omit<OtherJobProps, "applicatio
 
 export function OtherJob({ application, view, now }: OtherJobProps) {
   const { t } = useTranslation();
-  const { job, open, old, sending } = now;
+  const { job, open, old } = now;
   const computer = nameIn(t, view);
   const actions = useOtherActions({ application, open, computer, off: old });
   if (job === undefined) return <NoJob now={now} view={view} />;
@@ -150,11 +150,7 @@ export function OtherJob({ application, view, now }: OtherJobProps) {
       <Head job={job} />
       <CardActionsContext value={actions}>
         <DraftOwnerContext value={otherJobRoute(application)}>
-          <JobCards
-            {...{ job, open, computer, old }}
-            line={view.line}
-            sending={sending !== undefined}
-          />
+          <JobCards {...{ job, open, computer, old }} line={view.line} sending={underWay(now)} />
         </DraftOwnerContext>
       </CardActionsContext>
       <NextThere after={job} view={view} />

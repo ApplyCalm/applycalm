@@ -6,7 +6,14 @@ import type { FromComputer, FromPhone } from "../phone-link/messages.ts";
 import type { LinkEnding } from "../phone-link/refused.ts";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
 import type { Clock } from "./clock.ts";
-import { type Computer, type Meets, type Way, waysTo } from "./ways.ts";
+import {
+  type CallSocket,
+  type Computer,
+  type Dials,
+  type Meets,
+  type Way,
+  waysTo,
+} from "./ways.ts";
 
 /**
  * How a call came to its end: no address answered, one answered without the computer's key, the
@@ -34,6 +41,8 @@ export interface CallTools {
   readonly clock: Clock;
   /** The way to ApplyCalm's own server, in a build that has its address. */
   readonly meets?: Meets | undefined;
+  /** In place of the system's own WebSocket, for an app that can hold it to a longest message. */
+  readonly dials?: Dials;
 }
 
 /**
@@ -71,7 +80,8 @@ export class ComputerCall {
   }
 
   start(): void {
-    this.#dial(waysTo(this.#parties.computer, this.#tools.meets));
+    const { meets, dials } = this.#tools;
+    this.#dial(waysTo(this.#parties.computer, meets, dials));
   }
 
   send(message: FromPhone): Promise<void> {
@@ -159,7 +169,7 @@ export class ComputerCall {
     this.#stopWaiting = this.#tools.clock.after(quietMs, () => leave());
   }
 
-  #listen(socket: WebSocket, { line, met, closed, leave }: Listening): void {
+  #listen(socket: CallSocket, { line, met, closed, leave }: Listening): void {
     let work: Promise<unknown> = Promise.resolve();
     // A step fails only on a fault of this app's own, and has then closed the socket.
     const then = (step: Promise<void>) => {

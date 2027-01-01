@@ -9,7 +9,7 @@ import { isNearby } from "./phone-addresses.ts";
 import { type Caller, readsPhone, type Visit, wireOf } from "./phone-socket.ts";
 
 /** The longest message of the encrypted connection, one part of it (channel.ts). */
-const FRAME_MAX = 65_535;
+export const FRAME_MAX = 65_535;
 /** How long a caller has to show that it is a phone the person knows, or holds the code. */
 export const STRANGER_MS = 5000;
 /** The most callers not yet known at once. One more takes the place of the oldest. */

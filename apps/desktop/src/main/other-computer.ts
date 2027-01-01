@@ -8,13 +8,23 @@ import type { Clock } from "@applycalm/core/phone-side/clock";
 import { readCode } from "@applycalm/core/phone-side/code";
 import type { SafeBox } from "@applycalm/core/phone-side/kept";
 import { type LinkView, PhoneLink } from "@applycalm/core/phone-side/phone-link";
+import type { Dials } from "@applycalm/core/phone-side/ways";
 import { writePrivateFile } from "@applycalm/core/private-file";
+import { WebSocket } from "@effect/platform-node/NodeWS";
 import type { OtherComputer, PairStart } from "../shared/other-computer.ts";
 import { isMissing } from "./file-errors.ts";
 import { keptKey } from "./phone-key.ts";
+import { FRAME_MAX } from "./phone-listener.ts";
 
 /** It stays outside the workspace, so no exported copy holds the key for the other computer. */
 export const OTHER_COMPUTER_FILE = "other-computer.json";
+
+/**
+ * The person looks at this computer while its window is in front and the last key or mouse move is
+ * at most `idleS` seconds old, which is asked every `everyMs`. Both together are shorter than the
+ * minute after which the other computer decides whether to tell the phone (phone-notices.ts).
+ */
+export const LOOKS = { idleS: 45, everyMs: 10_000 } as const;
 
 const clock: Clock = {
   after: (ms, run) => {
@@ -22,6 +32,14 @@ const clock: Clock = {
     return () => clearTimeout(timer);
   },
   steady: () => performance.now(),
+};
+
+/** Whatever answers at an address, no message it sends can fill this computer's memory. */
+const dials: Dials = (url) => {
+  const socket = new WebSocket(url, { maxPayload: FRAME_MAX, perMessageDeflate: false });
+  // Its close comes next, and the call goes on from that.
+  socket.on("error", () => undefined);
+  return socket;
 };
 
 /** What this computer keeps of the other one, in the app's `data` folder. */
@@ -81,11 +99,13 @@ export class OtherComputerLink {
   #looking = true;
   /** What the other computer heard of that on this connection. It starts from true on each. */
   #told = true;
+  /** How often pairing was stopped, so that one still checking its code begins no more. */
+  #stops = 0;
 
   constructor(options: OtherComputerOptions) {
     this.#options = options;
     this.#link = new PhoneLink(
-      { crypto: nodeCrypto, digest: async (bytes) => nodeCrypto.sha256(bytes), clock },
+      { crypto: nodeCrypto, digest: async (bytes) => nodeCrypto.sha256(bytes), clock, dials },
       fileBox(options.data),
     );
     this.#link.listen(() => {
@@ -105,19 +125,27 @@ export class OtherComputerLink {
   async pair(text: string): Promise<PairStart> {
     const invite = readCode(text);
     if (invite === undefined) return "notCode";
+    const stops = this.#stops;
     const own = await keptKey(this.#options.data);
     if (own !== undefined && Buffer.from(own.publicKey).equals(invite.key)) return "own";
-    this.#link.pair(invite, this.#options.name);
+    const isPaired = this.#link.view().state === "paired";
+    if (stops === this.#stops && !isPaired) this.#link.pair(invite, this.#options.name);
     return "started";
   }
 
-  readonly stopPairing = (): void => this.#link.stopPairing();
+  readonly stopPairing = (): void => {
+    this.#stops += 1;
+    this.#link.stopPairing();
+  };
 
-  /** The person asks, or the computer woke up. */
+  /** The person asks or is back at the window, or the computer woke up. */
   readonly callAgain = async (): Promise<void> => {
     if (this.#link.view().state === "unreadable") await this.#link.start();
     else this.#link.front();
   };
+
+  /** The computer goes to sleep. The call could not go on, and would still look open afterwards. */
+  readonly sleeps = (): void => this.#link.back();
 
   readonly forget = (): Promise<void> => this.#link.forget();
 
@@ -128,8 +156,11 @@ export class OtherComputerLink {
     this.#tell();
   }
 
-  /** The app quits, so nothing calls again. */
-  readonly quit = (): void => this.#link.back();
+  /** The app quits, so nothing calls again, and no Allow comes for a pairing under way. */
+  readonly quit = (): void => {
+    this.stopPairing();
+    this.#link.back();
+  };
 
   #tell(): void {
     if (!this.#link.isOpen()) this.#told = true;

@@ -31,7 +31,7 @@ import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** How long the person who sees it for themselves has, before the phone tells them. */
-const SEES_MS = 61_000;
+export const SEES_MS = 61_000;
 /** The waits before one that did not get through is sent again. */
 const AGAIN_MS = [10_000, 60_000] as const;
 

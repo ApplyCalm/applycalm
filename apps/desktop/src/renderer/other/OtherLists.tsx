@@ -15,10 +15,9 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { ReadFailed } from "../ReadFailed.tsx";
 import { CARD } from "../workspace/Cards.tsx";
-import { statusMark, statusWord } from "../workspace/words.ts";
 import { useHeld } from "./held.ts";
 import { useOtherList } from "./other-now.ts";
-import { lineWord, nameIn, needMark, needWord } from "./other-words.ts";
+import { lineWord, nameIn, needMark, needWord, standing } from "./other-words.ts";
 import { OtherRow } from "./OtherRow.tsx";
 import { ConnectionSaid } from "./Reached.tsx";
 
@@ -89,14 +88,10 @@ function Others({ rows, title }: OthersProps) {
   return (
     <div className="flex flex-col items-start gap-2 *:first:self-stretch">
       <Part title={title} many={rows.length}>
-        {shown.map((row) => (
-          <OtherRow
-            key={row.application}
-            of={row}
-            says={[statusWord(t, row.status)]}
-            mark={statusMark(row.status)}
-          />
-        ))}
+        {shown.map((row) => {
+          const { says: word, mark } = standing(t, row);
+          return <OtherRow key={row.application} of={row} says={[word]} mark={mark} />;
+        })}
       </Part>
       {shown.length === rows.length ? null : (
         <Button onClick={() => setAll(true)}>{t("other.showAll")}</Button>
@@ -150,6 +145,7 @@ function Everything({ above, view, list }: EveryProps) {
 
 export function OtherLists({ view }: { readonly view: PairedComputer }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const list = useOtherList();
   const { waiting, line } = view;
   const computer = nameIn(t, view);
@@ -181,7 +177,12 @@ export function OtherLists({ view }: { readonly view: PairedComputer }) {
       {inLine.length === 0 ? null : (
         <Part title={t("line.title")} many={inLine.length}>
           {inLine.map((row) => (
-            <OtherRow key={row.application} of={row} says={[lineWord(t, row)]} mark={IN_LINE} />
+            <OtherRow
+              key={row.application}
+              of={row}
+              says={[lineWord(t, row, locale)]}
+              mark={IN_LINE}
+            />
           ))}
         </Part>
       )}

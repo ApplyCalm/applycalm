@@ -2,6 +2,7 @@
 // answer to each card has to name. It is apart from the desktop's own view, so that one can change
 // without breaking a phone.
 import { Schema } from "effect";
+import { Moment } from "./fields.ts";
 import { MadeKind, NeedKind } from "./messages.ts";
 
 const Texts = Schema.Array(Schema.String);
@@ -26,7 +27,7 @@ const Site = Schema.Struct({
   address: Schema.String,
   domain: Schema.String,
   /** When the agent asked, which the answer repeats, so a late one answers no later question. */
-  asked: Schema.String,
+  asked: Moment,
   /** The form is a job board's own. */
   board: Schema.optionalKey(Schema.Literal(true)),
   /** It is a government job portal, which an older app asks about as a board. */
@@ -199,7 +200,7 @@ export type PastStep =
 /** One thing that happened. A phone passes over a `what` it does not know. */
 const Past = Schema.Struct({
   what: Schema.String,
-  at: Schema.String,
+  at: Moment,
   /** The site, the CV or the question it is about. */
   about: Schema.optionalKey(Schema.String),
 });
@@ -261,7 +262,7 @@ export const PhoneJob = Schema.Struct({
       reason: Schema.String,
       said: Schema.optionalKey(Schema.String),
       /** When the usage limit it ended at resets, where the agent said it. */
-      resetsAt: Schema.optionalKey(Schema.String),
+      resetsAt: Schema.optionalKey(Moment),
     }),
   ),
   /** Whether the approved CV's PDF can be asked for, which is always ApplyCalm's. */
