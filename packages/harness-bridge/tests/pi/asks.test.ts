@@ -26,20 +26,37 @@ function asking(t: TestContext, person: AskPerson = () => Promise.resolve(YES)) 
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const cards: HarnessAsk[] = [];
   const over = new AbortController();
-  const answers = piAsks((ask, gone, stands) => {
+  const { answer, ended } = piAsks((ask, gone, stands) => {
     cards.push(ask);
     return person(ask, gone, stands);
   }, "mark");
   const frame = { type: "extension_ui_request", id: "one" };
   /** An extension opens a dialog. */
-  const dialog = (given: object) => answers(JSON.stringify({ ...frame, ...given }), over.signal);
+  const dialog = (given: object) => answer(JSON.stringify({ ...frame, ...given }), over.signal);
   /** ApplyCalm's extension asks for a step. */
   const step = (given: object) =>
-    dialog({ method: "input", title: "mark", placeholder: JSON.stringify(given) });
+    dialog({
+      method: "input",
+      title: "mark",
+      placeholder: JSON.stringify({ call: "call", ...given }),
+    });
   const places = { cwd: root, home: join(root, "home") };
   /** Pi wants to run its own tool `tool`. */
   const pi = (tool: string, input?: object) => step({ from: "pi", tool, input, ...places });
-  return { cards, dialog, step, pi, over, root, at: (name: string) => join(root, name) };
+  /** The script "one" wants to take its step `call`. */
+  const taking = (call: string, tool: string, input: object) =>
+    step({ from: "pi", tool, input, call, script: "one", ...places });
+  return {
+    cards,
+    dialog,
+    step,
+    pi,
+    taking,
+    ended,
+    over,
+    root,
+    at: (name: string) => join(root, name),
+  };
 }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
@@ -218,4 +235,20 @@ void test("a card goes with the turn, and with an extension that stops waiting",
   over.abort();
   assert.deepEqual(await Promise.all(waiting), [NO_ANSWER, NOT_ALLOWED]);
   assert.equal(cards.length, 3);
+});
+
+void test("a script that writes a file twice shows what the first write left", async (t) => {
+  const { cards, taking, ended, at } = asking(t, () => Promise.resolve(YES));
+  const path = at("letter.txt");
+  const writes = ["Dear", "Hello"].map((content, step) =>
+    taking(`one/${step}`, "write", { path, content: `${content}\n` }),
+  );
+  assert.deepEqual(await writes[0], GOES_ON);
+  writeFileSync(path, "Dear\n");
+  ended("one/0");
+  assert.deepEqual(await writes[1], GOES_ON);
+  assert.match(json(cards[1]), /Dear/u);
+  ended("one");
+  assert.deepEqual(await taking("one/2", "bash", { command: "ls" }), NOT_ALLOWED);
+  assert.equal(cards.length, 2);
 });

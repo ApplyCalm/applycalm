@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import * as Schema from "effect/Schema";
 
@@ -42,7 +42,12 @@ if (scenario === "catalog" && process.argv[3] === "--version") {
   process.exit(0);
 }
 let thinkingLevel = scenario === "own" ? "high" : "low";
-if (scenario !== "missing") writeFileSync(process.env["APPLYCALM_READY"] ?? "ready", "");
+const start = process.env["APPLYCALM_START"];
+const readStart = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ ready: Schema.String })),
+);
+const ready = start === undefined ? "ready" : readStart(readFileSync(start, "utf8")).ready;
+if (scenario !== "missing") writeFileSync(ready, "");
 const asks = (id: string) => answer({ type: "extension_ui_request", id, method: "confirm" });
 if (scenario === "own") asks("early");
 for await (const line of createInterface({ input: process.stdin })) {
@@ -113,6 +118,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     answer({ type: "message_end", message: { role: "user", content: "Sample" } });
     reply("First\u2028line\u2029second", "toolUse");
+    if (scenario === "own") answer({ type: "tool_execution_end", toolCallId: "one/1" });
     asks("permission");
   } else if (type === "extension_ui_response" && id === "early") {
     assert.equal(cancelled, true);

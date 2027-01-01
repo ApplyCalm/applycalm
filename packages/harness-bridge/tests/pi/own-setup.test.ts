@@ -1,10 +1,10 @@
 // How Pi starts with the person's own setup (ARCHITECTURE §3.3, "User override").
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { piHarness } from "../../src/pi/harness.ts";
 import { piOwnSetup } from "../../src/pi/own-setup.ts";
 import { NOTHING_TYPED, type Typed } from "../../src/typed.ts";
@@ -27,6 +27,10 @@ const turnIn = (cwd: string) => ({
   },
 });
 
+const readStart = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
+);
+
 /** How Pi starts for a person who typed `typed`, with the run's folder and its one name cut out. */
 async function started(t: TestContext, typed: Typed = NOTHING_TYPED, effort?: string) {
   const cwd = folder(t);
@@ -43,25 +47,35 @@ async function started(t: TestContext, typed: Typed = NOTHING_TYPED, effort?: st
     effort,
   });
   const env: Readonly<Record<string, string | undefined>> = command.env;
-  const name = env["APPLYCALM_MCP_NAME"] ?? "";
+  const start = readStart(readFileSync(join(cwd, "pi", "start.json"), "utf8"));
+  const name = start["name"] ?? "";
   const cut = (text = "") =>
     text.replaceAll(cwd, "<run>").replaceAll(name.replaceAll("-", "_"), "<ours>");
-  return { command, cwd, env, name, cut, args: command.args.map((arg) => cut(arg)) };
+  return { command, cwd, env, start, name, cut, args: command.args.map((arg) => cut(arg)) };
 }
 const typing = (...args: string[]): Typed => ({ args, variables: {} });
 
 const START = ["--mode", "rpc", "--no-session", "--offline"];
-const OURS = ["-e", "<run>/pi/applycalm.ts"];
+const OURS = ["-e", "<run>/pi/applycalm.ts", "-e", "builtin:mcp"];
 const PICKED = ["--provider", "openai", "--model", "sample"];
 
 void test("Pi starts with the person's folder and settings, and ApplyCalm's extension first", async (t) => {
-  const { command, cwd, env, name, cut, args } = await started(t, NOTHING_TYPED, "high");
+  const { command, cwd, env, start, name, cut, args } = await started(t, NOTHING_TYPED, "high");
   assert.deepEqual(args, [...START, ...OURS, ...PICKED, "--thinking", "high"]);
   assert.match(name, /^applycalm-[0-9a-f]{8}$/u);
-  assert.match(env["APPLYCALM_ASK_MARK"] ?? "", /^[0-9a-f]{32}$/u);
-  const { APPLYCALM_MCP_NAME: _name, APPLYCALM_ASK_MARK: _mark, ...rest } = env;
-  const seen = Object.entries(rest).map(([key, value]) => [key, cut(value)]);
-  assert.deepEqual(Object.fromEntries(seen), {
+  assert.match(start["mark"] ?? "", /^[0-9a-f]{32}$/u);
+  const { name: _name, mark: _mark, ...rest } = start;
+  const seen = (all: object) =>
+    Object.fromEntries(Object.entries(all).map(([key, value]) => [key, cut(String(value))]));
+  assert.deepEqual(seen(rest), {
+    url: "http://127.0.0.1:1/mcp",
+    authorization: "Bearer sample-token",
+    timeout: "60",
+    instructions: "Only fill the form.",
+    ready: "<run>/pi/ready",
+  });
+  // The variables of a program stay readable on Linux, so they only say where that file is.
+  assert.deepEqual(seen(env), {
     HOME: "/home/sample",
     PI_CODING_AGENT_DIR: "/home/sample/pi",
     PATH: "/bin",
@@ -70,12 +84,10 @@ void test("Pi starts with the person's folder and settings, and ApplyCalm's exte
     TEMP: "<run>/temp",
     TMP: "<run>/temp",
     PI_OFFLINE: "1",
-    APPLYCALM_MCP_URL: "http://127.0.0.1:1/mcp",
-    APPLYCALM_MCP_AUTH: "Bearer sample-token",
-    APPLYCALM_MCP_TIMEOUT: "60",
-    APPLYCALM_INSTRUCTIONS: "Only fill the form.",
-    APPLYCALM_READY: "<run>/pi/ready",
+    APPLYCALM_START: "<run>/pi/start.json",
   });
+  if (process.platform !== "win32")
+    assert.equal(statSync(join(cwd, "pi", "start.json")).mode & 0o777, 0o600);
   assert.equal(command.cwd, join(cwd, "work"));
   assert.ok(existsSync(command.cwd) && existsSync(join(cwd, "temp")));
   const extension = new URL("../../src/pi/own-extension.ts", import.meta.url);
@@ -86,25 +98,24 @@ void test("Pi starts with the person's folder and settings, and ApplyCalm's exte
 });
 
 void test("no two runs share the name of ApplyCalm's server or the mark of its questions", async (t) => {
-  const [one, other] = [(await started(t)).env, (await started(t)).env];
-  for (const name of ["APPLYCALM_MCP_NAME", "APPLYCALM_ASK_MARK"])
-    assert.notEqual(one[name], other[name], name);
+  const [one, other] = [(await started(t)).start, (await started(t)).start];
+  for (const name of ["name", "mark"]) assert.notEqual(one[name], other[name], name);
 });
 
 void test("what is typed for Pi wins, but for how ApplyCalm speaks to it", async (t) => {
-  const { args, env } = await started(
+  const { args, env, cut } = await started(
     t,
     {
       args: ["--mode", "json", "-p", "--no-mcp", "--model=other", "--thinking", "low", "--offline"],
-      variables: { PI_OFFLINE: "0", HOME: "/other", APPLYCALM_MCP_AUTH: "other" },
+      variables: { PI_OFFLINE: "0", HOME: "/other", APPLYCALM_START: "other" },
     },
     "high",
   );
   const typed = ["--model", "other", "--thinking", "low", "--offline"];
   assert.deepEqual(args, [...START.slice(0, 3), ...OURS, ...typed]);
   assert.deepEqual(
-    [env["PI_OFFLINE"], env["HOME"], env["APPLYCALM_MCP_AUTH"]],
-    ["0", "/other", "Bearer sample-token"],
+    [env["PI_OFFLINE"], env["HOME"], cut(env["APPLYCALM_START"])],
+    ["0", "/other", "<run>/pi/start.json"],
   );
 });
 
@@ -112,15 +123,20 @@ void test("ApplyCalm's tools join a list of tools the person typed", async (t) =
   const tools = async (...args: string[]) =>
     (await started(t, typing(...args))).args.slice(START.length + OURS.length + PICKED.length);
   const ours = "mcp__<ours>__ac_*";
-  assert.deepEqual(await tools("--tools", "read", "--verbose"), [
+  // Such a list leaves the tools of every server on, until one in it names a server's.
+  assert.deepEqual(await tools("--tools", "read,codemode", "--verbose"), [
     "--tools",
-    `read,${ours}`,
+    "read,codemode,mcp__*",
     "--verbose",
   ]);
-  assert.deepEqual(await tools("-t", "read,bash", "--tools=+grep"), [
+  assert.deepEqual(await tools("--tools=read, mcp__notes__*"), [
     "--tools",
-    `read,bash,+grep,${ours}`,
+    `read,mcp__notes__*,${ours}`,
   ]);
+  // Pi takes the last list.
+  assert.deepEqual(await tools("-t", "read", "--tools", "bash"), ["--tools", "bash,mcp__*"]);
+  for (const none of [["--tools", ""], ["--no-tools"], ["-nt"]])
+    assert.deepEqual((await tools(...none)).slice(0, 2), ["--tools", ours], none.join(" "));
   // A list that only adds and takes away leaves every other tool.
   assert.deepEqual(await tools("--tools", "+grep, -bash"), ["--tools", "+grep, -bash"]);
 });
