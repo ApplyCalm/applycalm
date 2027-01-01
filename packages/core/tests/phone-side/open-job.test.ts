@@ -84,6 +84,28 @@ void test("an answer that came too late says so and shows what waits now", LIMIT
   }),
 );
 
+void test("a press tells whether the computer took it", LIMIT, () =>
+  opened(async ({ guest, job, shown }) => {
+    const taken = job.press(ANSWER);
+    assert.equal(await job.press(ANSWER), false);
+    await give(guest, await callTo(guest, "answerQuestion"));
+    assert.equal(await taken, true);
+    await give(guest, await callTo(guest, "getJob", 2), JOB);
+    await shown((one) => one.sending === undefined);
+
+    const refused = job.press(ANSWER);
+    await refuse(guest, await callTo(guest, "answerQuestion", 2));
+    assert.equal(await refused, false);
+    await give(guest, await callTo(guest, "getJob", 3), JOB);
+    await shown((one) => one.sending === undefined);
+
+    const lost = job.press(ANSWER);
+    await callTo(guest, "answerQuestion", 3);
+    guest.end.end();
+    assert.equal(await lost, false);
+  }),
+);
+
 void test("an answer the computer refused and still waits for can be sent again", LIMIT, () =>
   opened(async ({ guest, job, shown }) => {
     job.write(3, { text: "I love them.", save: true });

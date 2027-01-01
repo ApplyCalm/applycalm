@@ -66,7 +66,7 @@ export const AskComputerSchema = Schema.Struct({
 type AskComputer = typeof AskComputerSchema.Type;
 
 const AskedSchema = Schema.Union([
-  Schema.Struct({ state: Schema.Literal("done"), value: Schema.optionalKey(Schema.Json) }),
+  Schema.Struct({ state: Schema.Literal("done"), value: Schema.optional(Schema.Json) }),
   /** `unknown` is where the connection ended first, so the other computer may have done it. */
   Schema.Struct({ state: Schema.Literals(["refused", "updateComputer", "unknown"]) }),
 ]);

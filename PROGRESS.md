@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A press on another application's card tells whether the other computer took it, and an answer of that computer without a value reaches the page. Such a page would have said that it was still sending.
 - 2027-01-01 The desktop app can connect to ApplyCalm on another computer as a phone does, by that computer's code, and keeps its own key for it. No page shows it yet.
 - 2027-01-01 A phone, or another computer that stands for one, can say that nobody is looking at it (setLooking). It then no longer keeps notifications from a phone whose app is closed.
 - 2027-01-01 The phone's rules for an open application, its presses, the line and what waits are shared code in `packages/core/src/phone-side`, so the desktop can use them for another computer.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Three desktop form tests now share the hidden tab and reader setup. Each run counts its own stopped submissions and closes the reader before destroying the window (audit R040-26).
 - 2026-12-31 Coming back to Settings' Providers from another section asks Pi again too, and a second return to the window while Check again runs no longer brings its older answer back. CodeRabbit found both on the pull request.
 - 2026-12-31 Settings' Providers says “Ready” for every AI the person is signed in to, and no longer for Codex alone, as the owner asked. Claude Code, Antigravity, Grok Build and Kiro say “Signed out” when nobody is. Pi and OpenCode say “Not set up” while they have no key for a model ApplyCalm can run. The list, the head of the page and its Status row follow one rule. “Installed” stays where ApplyCalm could not find out, and the page says so.
-- 2026-12-31 A card for a file that OpenCode wants to change reads that file through one open handle. Another file that takes its place in between, or a pipe, can't be read by mistake or keep the app waiting. CodeQL found it on the pull request.

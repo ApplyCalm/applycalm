@@ -91,7 +91,7 @@ function cvTold(value: unknown, press: Press, job: PhoneJob): Told | undefined {
 const cameAnyway = ({ press, end }: Pressed, job: PhoneJob): boolean =>
   end.state === "unknown" && press.name === "askCvChanges" && arrived(press.input, job);
 
-/** Whether the computer said yes to a press on the CV, and not why it did not take it. */
+/** Whether the computer said yes to a press, and not why it did not take it. */
 const tookIt = ({ end }: Pressed): boolean =>
   end.state === "done" && end.value !== false && typeof end.value !== "string";
 
@@ -200,15 +200,18 @@ export class OpenJob {
     if (changes.asked) void this.press(switchesPress(this.#application, changes, review));
   };
 
-  /** Sends what the person pressed, unless another press is under way or the screen is old. */
-  readonly press = async (press: Press): Promise<void> => {
+  /** Sends what the person pressed, unless another press is under way or the screen is old. It gives
+   * whether the computer said that it took it. */
+  readonly press = async (press: Press): Promise<boolean> => {
     const { sending, old } = this.#shown;
-    if (old || sending !== undefined) return;
+    if (old || sending !== undefined) return false;
     this.#show({ sending: press, told: undefined });
     const end = await this.#computer.ask(press.name, press.input);
-    this.#pressed = { press, end };
+    const pressed = { press, end };
+    this.#pressed = pressed;
     if (end.state === "unknown") this.#show({ told: "lost" });
     this.#look();
+    return tookIt(pressed);
   };
 
   /** What was said of an earlier press goes too: the screen says one thing at a time. */
