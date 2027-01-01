@@ -50,10 +50,6 @@ export type NavigateDecision =
 
 const refuse = (reason: NavigateRefusal): NavigateDecision => ({ verdict: "refuse", reason });
 
-function parsed(address: string): URL | undefined {
-  return URL.canParse(address) ? new URL(address) : undefined;
-}
-
 const isWeb = (url: URL): boolean => url.protocol === "https:" || url.protocol === "http:";
 
 /** A home address: the scheme and the host, and nothing a page could read data from. */
@@ -74,14 +70,14 @@ function addressOf(target: Target, page: PageLinks): NavigateDecision {
     const address = page.links.get(target.ref);
     return address === undefined ? refuse("unknown_link") : { verdict: "allow", address };
   }
-  const url = parsed(target.address);
-  if (url === undefined || !isWeb(url) || !isHome(url, target.address))
+  const url = URL.parse(target.address);
+  if (url === null || !isWeb(url) || !isHome(url, target.address))
     return refuse("not_a_home_address");
   return { verdict: "allow", address: url.href };
 }
 
 const hostOf = (address: string): string | undefined =>
-  parsed(address)?.hostname.replace(/\.$/, "");
+  URL.parse(address)?.hostname.replace(/\.$/, "");
 
 /**
  * A home address opens only on a host the application already named, or a site above one, since a
@@ -98,8 +94,8 @@ function isNamed(host: string, page: PageLinks): boolean {
 export function decideNavigate(target: Target, page: PageLinks): NavigateDecision {
   const found = addressOf(target, page);
   if (found.verdict === "refuse") return found;
-  const url = parsed(found.address);
-  if (url === undefined || !isWeb(url)) return refuse("not_web");
+  const url = URL.parse(found.address);
+  if (url === null || !isWeb(url)) return refuse("not_web");
   if (keptOff(url.href)) return refuse("managed_site");
   const host = url.hostname.replace(/\.$/, "");
   const allow: NavigateDecision = { verdict: "allow", address: url.href };

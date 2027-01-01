@@ -47,17 +47,13 @@ const [SPACED_DOCUMENTS, UNSPACED_DOCUMENTS] = [
   phrases(RUN_DOCUMENTS.join(","), true),
 ];
 const listsOf = ({ as, shown, or, last, after, unspaced = false }: SaysAsOn): Lists => {
-  const [asked, before, either, ends, told] = [as, shown, or, last, after].map((list) =>
-    phrases(list, unspaced),
-  );
-  const none = new Set<string>();
   const lists = {
-    as: asked ?? none,
-    shown: before ?? none,
+    as: phrases(as, unspaced),
+    shown: phrases(shown, unspaced),
     document: unspaced ? UNSPACED_DOCUMENTS : SPACED_DOCUMENTS,
-    or: either ?? none,
-    last: ends ?? none,
-    after: told ?? none,
+    or: phrases(or, unspaced),
+    last: phrases(last, unspaced),
+    after: phrases(after, unspaced),
   };
   const lengths = Object.values(lists)
     .flatMap((list) => [...list])
