@@ -10,7 +10,14 @@ import {
 } from "@applycalm/browser-engine/child-tabs";
 import { forgetStarted, markStarted } from "@applycalm/browser-engine/page-started";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { closeLeft, leftNow, undoing, UNDO_MS, undoPages } from "../../src/main/undo-pages.ts";
+import {
+  closeLeft,
+  frees,
+  leftNow,
+  undoing,
+  UNDO_MS,
+  undoPages,
+} from "../../src/main/undo-pages.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const [FIRST, OPENED, PLUS, WINDOW] = [8951, 8952, 8953, 8954];
@@ -185,6 +192,14 @@ void test("the end of the minute says that tabs are free, also where no page clo
   assert.equal(freed.times, 0);
   t.mock.timers.tick(1);
   assert.deepEqual([closed, freed.times], [[], 1]);
+});
+
+void test("a phone that lets a page go says that tabs are free, unless the window is gone", () => {
+  const browserNow = browserOf([FIRST]);
+  frees(browserNow);
+  assert.deepEqual([browserNow.tidied.times, browserNow.freed.times], [1, 1]);
+  frees({ ...browserNow, window: { isDestroyed: () => true } });
+  assert.deepEqual([browserNow.tidied.times, browserNow.freed.times], [1, 1]);
 });
 
 void test("tabs that wait for nobody are looked at as an application leaves and as its minute ends", (t) => {

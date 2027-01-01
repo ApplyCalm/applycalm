@@ -232,7 +232,7 @@ function Line({
     <section
       data-part="waiting-line"
       aria-label={t("line.title")}
-      className={`flex max-h-2/5 shrink-99 flex-col px-2 py-1 ${stopped ? "min-h-38" : "min-h-24"}`}
+      className={`flex max-h-2/5 shrink-99 flex-col px-2 py-1 ${stopped ? "min-h-44" : "min-h-24"}`}
     >
       <p className="flex h-8 shrink-0 items-center gap-2 px-2 text-small font-medium text-ink-muted">
         <span>{t("line.title")}</span>
