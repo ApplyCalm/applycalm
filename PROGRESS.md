@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The design check reads the page again when a media rule inside a style rule starts to apply. Its test used a setting that the app's own sheet has too, which hid that the last change had lost this.
 - 2027-01-01 The phone's line that asks you to check your CV files stays until you close it, also when the phone locks. It no longer shows for a change that no CV can have, such as the pay you look for. A job link beside a very long run of spaces no longer freezes the phone app.
 - 2027-01-01 The phone asks you to choose again if your CV disappears and to check which files employers get if a profile reply is lost. VoiceOver announces trouble opening a site, and the Arabic confirmation warns that taking the computer’s version discards your edits.
 - 2027-01-01 When ApplyCalm starts on Android, it tries again to delete temporary CV copies left in its cache after a failed deletion or an interrupted read.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 A press on another application's card tells whether the other computer took it, and an answer of that computer without a value reaches the page. Such a page would have said that it was still sending.
 - 2027-01-01 The desktop app can connect to ApplyCalm on another computer as a phone does, by that computer's code, and keeps its own key for it. No page shows it yet.
 - 2027-01-01 A phone, or another computer that stands for one, can say that nobody is looking at it (setLooking). It then no longer keeps notifications from a phone whose app is closed.
-- 2027-01-01 The phone's rules for an open application, its presses, the line and what waits are shared code in `packages/core/src/phone-side`, so the desktop can use them for another computer.

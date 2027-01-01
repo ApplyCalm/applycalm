@@ -105,7 +105,7 @@ function readState(): string {
         sheetSeed = Math.imul(sheetSeed, 16777619);
       }
       if (rule instanceof CSSMediaRule) queries.add(rule.conditionText);
-      if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
+      if (rule instanceof CSSGroupingRule || rule instanceof CSSStyleRule) walk(rule.cssRules);
     }
   };
   const sheets = [...document.styleSheets, ...document.adoptedStyleSheets];

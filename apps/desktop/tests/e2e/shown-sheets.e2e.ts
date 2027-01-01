@@ -6,26 +6,34 @@ import { plantRowField } from "./plants.ts";
 
 const neverInFront = watchFront();
 
-void test("a nested media rule starts to apply when motion changes", LIMIT, async () => {
-  const app = await startApp(freshFolder("sheet-motion"), { language: "ar", appearance: "light" });
-  try {
-    const { page } = app;
-    const field = page.locator("input[inputmode=url]");
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.evaluate(() => {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(
-        "input { @media (prefers-reduced-motion: reduce) { &::placeholder { text-align: end } } }",
-      );
-      document.adoptedStyleSheets.push(sheet);
+void test(
+  "a media rule in a style rule starts to apply as the contrast changes",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("sheet-nested"), {
+      language: "ar",
+      appearance: "light",
     });
-    await shown(field);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await assert.rejects(shown(field), /input placeholder/);
-  } finally {
-    await app.close();
-  }
-});
+    try {
+      const { page } = app;
+      const field = page.locator("input[inputmode=url]");
+      await page.emulateMedia({ contrast: "no-preference" });
+      await page.evaluate(() => {
+        const sheet = new CSSStyleSheet();
+        // The app's own sheet asks nothing about contrast, so only this rule shows the change.
+        sheet.replaceSync(
+          "input { @media (prefers-contrast: more) { &::placeholder { text-align: end } } }",
+        );
+        document.adoptedStyleSheets.push(sheet);
+      });
+      await shown(field);
+      await page.emulateMedia({ contrast: "more" });
+      await assert.rejects(shown(field), /input placeholder/);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("scrolling the other column by the same amount gives another view", LIMIT, async () => {
   const app = await startApp(freshFolder("shown-scroll"), { language: "en", appearance: "light" });
