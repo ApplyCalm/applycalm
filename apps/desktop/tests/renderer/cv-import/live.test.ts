@@ -11,6 +11,7 @@ import {
 import type { ImportState } from "../../../src/shared/import-state.ts";
 import {
   droppedFile,
+  entryFields,
   filesOf,
   linesUnder,
   readSave,
@@ -319,6 +320,21 @@ void test("each text longer than Save takes is flagged with its limit, and what 
   // An entry left out is not saved, so nothing in it holds Save up.
   const unticked = { [FIELD.fullName]: "Rana Example", [FIELD.keep("help")]: "", [text]: lines };
   assert.deepEqual(problemsOf(unticked), {});
+});
+
+void test("each problem that Save finds in an entry is in a field of its row, which opens for it", () => {
+  const edits = [
+    { [FIELD.entryName("help")]: " " },
+    { [FIELD.entryText("help")]: long(1001) },
+    { [FIELD.entrySkills("help")]: long(101) },
+  ];
+  for (const edit of edits) {
+    const read = readSave(REVIEW, startedWith(REVIEW, edit));
+    assert.ok("problems" in read);
+    const [field = "", ...others] = Object.keys(read.problems);
+    assert.deepEqual(others, []);
+    assert.ok(entryFields("help").includes(field), field);
+  }
 });
 
 void test("an entry the person did not touch never holds Save up, whatever its skills hold", () => {

@@ -7,7 +7,7 @@ import {
   waitingBySection,
   waitingNow,
 } from "../../../src/renderer/frame/waiting-now.ts";
-import type { Waiting } from "../../../src/renderer/preview/model.ts";
+import type { Status, Waiting } from "../../../src/renderer/preview/model.ts";
 import { waitingCards } from "../../../src/renderer/turn/waiting-cards.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import type { FeedEvent, JobView } from "../../../src/shared/job.ts";
@@ -143,21 +143,21 @@ const PLACES: Readonly<Record<Waiting, TurnKind>> = {
 };
 const ROW = { id: "7", company: "Kestrel Maps", role: "Frontend Engineer", changed: NOW } as const;
 
-/** The places of Your turn with a row for an application that waits for `waiting`. */
-const placesOf = (waiting: Waiting): TurnKind[] =>
-  waitingBySection(
-    waitingNow({ workingOn: [{ ...ROW, status: "needsYou", waiting }], now: NOW }),
-  ).flatMap(({ kind, rows }) => rows.map(() => kind));
+/** The places of Your turn with a row for an application of `status` that waits for `waiting`. */
+const placesOf = (status: Status, waiting: Waiting): TurnKind[] =>
+  waitingBySection(waitingNow({ workingOn: [{ ...ROW, status, waiting }], now: NOW })).flatMap(
+    ({ kind, rows }) => rows.map(() => kind),
+  );
 
 void test("each thing that waits has a card to answer it on, or a row that opens it", () => {
   for (const [name, views] of Object.entries(WAITS))
     for (const [index, one] of views.entries()) {
-      const { waiting, feed } = applicationOf(one, WORDS, NOW);
+      const { status, waiting, feed } = applicationOf(one, WORDS, NOW);
       const which = `${name} ${String(index)}`;
       assert.equal(waiting, name, which);
       if (waiting === undefined) continue;
       const kind = PLACES[waiting];
-      assert.deepEqual(placesOf(waiting), [kind], which);
+      assert.deepEqual(placesOf(status, waiting), [kind], which);
       if (kind !== "rest") assert.equal(waitingCards(feed, kind).length, 1, which);
     }
 });

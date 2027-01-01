@@ -16,6 +16,8 @@ void test("a pick of another provider leaves nothing of the agent before it", ()
     effort: null,
   });
   assert.deepEqual(pickedOn(CLAUDE, { account: null, model: null }), OWN);
+  const opus = { cli: "claude", model: "claude/opus" } as const;
+  assert.deepEqual(pickedOn(CLAUDE, { ...opus, effort: "low" }), { ...CLAUDE, effort: "low" });
   assert.deepEqual(pickedOn(CLAUDE, { cli: "claude", model: "claude/sonnet" }), {
     ...CLAUDE,
     model: "claude/sonnet",
@@ -26,6 +28,8 @@ void test("a pick of another provider leaves nothing of the agent before it", ()
 void test("a pick of a part of Codex keeps the rest", () => {
   const work: Agent = { ...OWN, model: "gpt-made-up", effort: "low" };
   assert.deepEqual(pickedOn(work, { effort: "high" }), { ...work, effort: "high" });
+  const other = { account: "codex-1", model: null };
+  assert.deepEqual(pickedOn(work, other), { ...work, ...other });
 });
 
 const saved = (fallback?: Agent): Settings => (fallback ? { ...BASE, fallback } : BASE);
