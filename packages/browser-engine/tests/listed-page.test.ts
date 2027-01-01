@@ -243,8 +243,7 @@ void test("a number or a Latin word is said only where it starts and ends", () =
 void test("a digit outside the basic plane belongs to the number on either side", () => {
   assert.equal(says("1234𐒠", "1234"), false);
   assert.equal(says("𐒠1234", "1234"), false);
-  assert.equal(says("1234𐒠", "234𐒠"), false);
-  assert.equal(says("𐒠1234", "𐒠123"), false);
+  assert.equal(says("9𐒠1234", "𐒠1234"), false);
   assert.equal(says("𐒠1234 USD", "𐒠1234"), true);
 });
 
