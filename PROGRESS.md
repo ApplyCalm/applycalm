@@ -81,7 +81,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The coverage check fails when one suite of a part left a report that names no file, also beside a full one.
 - 2027-01-01 The test of a quote from a job list checks a digit that takes two places in memory at the start of the quote too.
 - 2027-01-01 The design check reads the page again when a nested media rule starts to apply or the same scroll moves a different column.
-- 2027-01-01 The design check now counts text under an opaque red, yellow or black cover as hidden.
-- 2027-01-01 The coverage check now rejects a part that has a folder but no report or only empty reports.
-- 2027-01-01 When two CVs list contracts that began together and ended on different dates, ApplyCalm flags a missing contract if the agent combines them during a correction.
-- 2027-01-01 The calendar recognises September in full. Job lists keep the last line when it fits exactly and check whole letters and digits when matching a quote.
