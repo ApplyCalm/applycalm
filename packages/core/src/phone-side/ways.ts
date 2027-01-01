@@ -24,6 +24,22 @@ export const QUIET_MS = 35_000;
 /** Through the server it says something every five seconds. */
 export const SERVER_QUIET_MS = 20_000;
 
+/** What a call needs of a socket, which the one of Node's `ws` has too. */
+export interface CallSocket {
+  binaryType: string;
+  send(frame: Uint8Array<ArrayBuffer>): void;
+  close(): void;
+  addEventListener(type: "open", hears: () => void): void;
+  addEventListener(type: "message", hears: (event: { readonly data?: unknown }) => void): void;
+  addEventListener(
+    type: "close",
+    hears: (event: { readonly code?: number | undefined }) => void,
+  ): void;
+}
+
+/** Opens a socket at an address of the computer's own. */
+export type Dials = (url: string) => CallSocket;
+
 /** Opens a socket at the server, where the computer waits with its part of `key`. */
 export type Meets = (key: MeetKey) => WebSocket;
 
@@ -53,7 +69,7 @@ export interface Computer extends Place {
 export interface Way {
   /** The computer's own address, or undefined for the server. */
   readonly host: string | undefined;
-  readonly open: () => WebSocket;
+  readonly open: () => CallSocket;
   /** How long it has to answer. */
   readonly answerMs: number;
   /** How long it may be silent once it is open. */
@@ -88,12 +104,16 @@ function near(hosts: readonly string[], { home, wasThere = false }: Computer): r
 
 /** The ways to `computer` in the order to try them. `meets` is there in a build that knows the
  * server, and the phone calls no address outside private networks but the server's. */
-export function waysTo(computer: Computer, meets: Meets | undefined): readonly Way[] {
+export function waysTo(
+  computer: Computer,
+  meets: Meets | undefined,
+  dials: Dials = (url) => new WebSocket(url),
+): readonly Way[] {
   const { port, meet = [], home } = computer;
   const hosts = computer.hosts.filter(isPrivateAddress);
   const toAddress = ([host, answerMs]: Try): Way => ({
     host,
-    open: () => new WebSocket(urlOf(host, port)),
+    open: () => dials(urlOf(host, port)),
     answerMs,
     quietMs: QUIET_MS,
   });

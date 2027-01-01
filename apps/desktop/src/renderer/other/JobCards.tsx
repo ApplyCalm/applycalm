@@ -37,6 +37,7 @@ import { Said } from "../workspace/EndLine.tsx";
 import { QuestionCard } from "../workspace/QuestionCard.tsx";
 import { SiteCard } from "../workspace/SiteCard.tsx";
 import { questionItem, siteItem } from "./card-items.ts";
+import { appliedStill } from "./held.ts";
 import { limitWords, lineWord, needWord, startWord, thereWords, whyWord } from "./other-words.ts";
 
 interface OfJob {
@@ -164,12 +165,13 @@ function Stopped(props: OfJob) {
 /** Its next turn waits in the line there. The person can start it, or take it out of the line. */
 function InLine({ job: { application }, open, line }: InTheLine) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const row = line && lineRows(line).find((one) => one.application === application);
   return (
     <Stand
       icon={ListOrdered}
       tone="text-ink-muted"
-      title={row === undefined ? t("line.waits") : lineWord(t, row)}
+      title={row === undefined ? t("line.waits") : lineWord(t, row, locale)}
     >
       {row?.room === false ? <Words>{t("other.noRoom")}</Words> : null}
       <div className="flex flex-wrap gap-2">
@@ -218,14 +220,18 @@ function Working({ job, open }: OfJob) {
 }
 
 interface Marks extends OfJob {
+  /** What shows is from before the connection was lost. */
+  readonly old: boolean;
   /** The other computer took it as applied. */
   readonly onApplied: () => void;
 }
 
 /** Mark as applied, which asks first, as it closes the page there. */
-function MarkApplied({ job: { application }, open, computer, onApplied }: Marks) {
+function MarkApplied({ job: { application }, open, computer, old, onApplied }: Marks) {
   const { t } = useTranslation();
   const [asks, setAsks] = useState(false);
+  // Nothing can be sent now, so the question goes. The page says why.
+  if (asks && old) setAsks(false);
   return (
     <>
       <Button onClick={() => setAsks(true)}>{t("workspace.markApplied")}</Button>
@@ -302,7 +308,10 @@ function Quiet({ applied, computer }: Pick<OfJob, "computer"> & { readonly appli
 export function JobCards({ line, old, sending, ...props }: JobCardsProps) {
   const { job, computer } = props;
   const { t } = useTranslation();
-  const [applied, setApplied] = useState(false);
+  const isQuiet = quiet(job);
+  const [marked, setMarked] = useState({ applied: false, quiet: isQuiet });
+  const stands = appliedStill(marked, isQuiet);
+  if (stands !== marked) setMarked(stands);
   const atWork = job.busy && job.inLine !== true;
   return (
     <>
@@ -316,9 +325,13 @@ export function JobCards({ line, old, sending, ...props }: JobCardsProps) {
         {stopped(job) ? <Stopped {...props} /> : null}
         {job.inLine === true ? <InLine {...props} line={line} /> : null}
         {atWork ? <Working {...props} /> : null}
-        <There {...props} onApplied={() => setApplied(true)} />
+        <There
+          {...props}
+          old={old}
+          onApplied={() => setMarked({ applied: true, quiet: isQuiet })}
+        />
         {settles(job) ? <Stand {...TURNING} title={t("other.settles")} /> : null}
-        {quiet(job) ? <Quiet applied={applied} computer={computer} /> : null}
+        {isQuiet ? <Quiet applied={stands.applied} computer={computer} /> : null}
       </FieldSet>
     </>
   );

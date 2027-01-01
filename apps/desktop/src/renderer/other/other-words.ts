@@ -3,15 +3,17 @@
 // connected computer is told no agent's name, so none is named here either.
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { NeedLine } from "@applycalm/core/phone-link/need-lines";
+import type { Listed } from "@applycalm/core/phone-side/application-list";
 import type { LineRow } from "@applycalm/core/phone-side/line-rows";
 import type { Told } from "@applycalm/core/phone-side/open-job";
 import type { Need } from "@applycalm/core/phone-side/needs";
 import { onComputerOnly, revising, waitsNow } from "@applycalm/core/phone-side/waits";
 import type { TFunction } from "i18next";
+import { CircleSlash } from "lucide-react";
 import type { OtherComputer } from "../../shared/other-computer.ts";
-import { isolated, type Locale } from "../format.ts";
+import { count, isolated, type Locale } from "../format.ts";
 import { whenWords } from "../when-words.ts";
-import { statusMark } from "../workspace/words.ts";
+import { statusMark, statusWord } from "../workspace/words.ts";
 
 const ownName = (view: OtherComputer | undefined): string | undefined =>
   view?.state === "paired" ? view.name : undefined;
@@ -53,15 +55,24 @@ export function needWord(t: TFunction, line: NeedLine): string {
 export const needMark = ({ kind }: Pick<Need, "kind">) =>
   statusMark(kind === "ready" ? "ready" : "needsYou");
 
+/** Where an application stands, in words and by its mark. One whose posting closed says that. */
+export const standing = (t: TFunction, { status, closed }: Pick<Listed, "status" | "closed">) =>
+  closed === true
+    ? { says: t("posting.closed"), mark: { icon: CircleSlash, tone: "text-ink-muted" } }
+    : { says: statusWord(t, status), mark: statusMark(status) };
+
 /** What an application in the line there waits for. */
-export function lineWord(t: TFunction, { says }: Pick<LineRow, "says">): string {
+export function lineWord(t: TFunction, { says }: Pick<LineRow, "says">, locale: Locale): string {
   if (says.kind === "startsAfter") return t("line.startsAfter", { name: isolated(says.name) });
   if (says.kind === "waitsForSite")
     return says.name === undefined
       ? t("line.waitsForSiteOther")
       : t("line.waitsForSite", { name: isolated(says.name) });
   if (says.kind === "place")
-    return t("line.placeOf", { place: String(says.place), total: String(says.total) });
+    return t("line.placeOf", {
+      place: count(says.place, locale),
+      total: count(says.total, locale),
+    });
   const words = {
     notStarted: t("line.notStarted"),
     waitsForRoom: t("line.waitsForRoom"),

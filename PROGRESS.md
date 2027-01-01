@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Applications from another computer (T3_FEATURES row 135), on `feat/other-computer`. ApplyCalm on a second computer pairs like a phone, by the code of the first one, and has a page with its applications. The list, the questions, the site to confirm, a stopped run, the waiting line and "Mark as applied" are built. The design review is done and its flaws are fixed. Next: the council, then the merge. Then the cards of fit and of CV changes with what happened so far, then the live tab, each in a pull request of its own.
+1. Applications from another computer (T3_FEATURES row 135), on `feat/other-computer`. ApplyCalm on a second computer pairs like a phone, by the code of the first one, and has a page with its applications. The list, the questions, the site to confirm, a stopped run, the waiting line and "Mark as applied" are built. The design review and the first round of the council are done, and what they found is fixed. Next: the second round on the fixes, then the merge. Then the cards of fit and of CV changes with what happened so far, then the live tab, each in a pull request of its own.
 2. The open boxes of the roadmap that need nothing from the owner.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The council's first round on another computer's applications (#749) is fixed: a press lost with the connection locks no field, a closed posting says so, Cancel and quitting end a pairing at once, the computer hangs up before it sleeps, and the phone is told in time of what nobody at the second computer sees.
 - 2027-01-01 Fixed what a design review found on the pages of another computer: an answer can be written while that computer is away, Mark as applied says where the application went, a pairing shows that it waits, and the cards name the computer where a saved answer is kept.
 - 2027-01-01 ApplyCalm on a second computer can open the applications of the first. The person adds it in Settings, under Phones and computers, and its page lists what waits there. From it they answer the agent, confirm a site, stop or start the agent and mark an application as applied. The CV cards and the live page are not there yet.
 - 2027-01-01 A press on another application's card tells whether the other computer took it, and an answer of that computer without a value reaches the page. Such a page would have said that it was still sending.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 A locked turn of Grok Build sends xAI no counts, crash reports or copy of the session beside what the model needs, also for a person who had turned these off in Grok itself.
 - 2026-12-31 Six desktop test suites share one way to reopen an application. The tests keep its ID before leaving, wait for the list and then wait for the application’s feed (audit M003-07 and R038-05).
 - 2026-12-31 Antigravity and Kiro can run with the person's own setup too, each by a switch under Settings, Advanced. Antigravity asks before each command, change of a file and tool of the person's, in a settings folder of the run's own that leaves their hooks, plugins and permission rules out. Kiro runs with all of their settings but its memory, and asks where neither it nor their rules already allow the step. Both ask on the cards that Codex, Claude Code and OpenCode use. A list of edits in one call shows its lines too, and Kiro's own questions come on a card, where no answer is never a yes. Tried against stand-ins that ask in the shapes of Antigravity 1.6.7 and Kiro 2.37.1. No real AI has asked yet.
-- 2026-12-31 Three desktop form tests now share the hidden tab and reader setup. Each run counts its own stopped submissions and closes the reader before destroying the window (audit R040-26).

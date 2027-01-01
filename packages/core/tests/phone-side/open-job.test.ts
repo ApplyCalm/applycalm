@@ -76,7 +76,8 @@ void test("an answer that came too late says so and shows what waits now", LIMIT
   opened(async ({ guest, job, shown }) => {
     void job.press(ANSWER);
     await refuse(guest, await callTo(guest, "answerQuestion"));
-    const site = { address: "https://jobs.example/7", domain: "jobs.example", asked: "now" };
+    const asked = "2026-12-27T09:00:00.000Z";
+    const site = { address: "https://jobs.example/7", domain: "jobs.example", asked };
     const next = { ...ANSWERED, busy: false, turn: null, waits: "site", site } as const;
     await give(guest, await callTo(guest, "getJob", 2), next);
     const { told, job: now } = await shown((one) => one.sending === undefined);

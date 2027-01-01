@@ -3344,7 +3344,7 @@
     "applied": {
       "ask": "Did you send this application?",
       "help": "It moves to Applied, and its page closes on {{computer}}. You can move it back there.",
-      "done": "It is under Applied on {{computer}} now."
+      "done": "It moved to Applied on {{computer}}."
     },
     "signIn": "On {{computer}}, open ApplyCalm's Settings, choose Providers, then the agent, and press Sign in. Then press Try again here.",
     "signInThere": "On {{computer}}, open ApplyCalm's Settings, choose Providers, then the agent, and press Sign in. Then go on there.",

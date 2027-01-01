@@ -6,11 +6,7 @@ import { Schema } from "effect";
 import { AskComputerSchema, COMPUTER_CHANNELS, PairTextSchema } from "../shared/other-computer.ts";
 import { computerName } from "./computer-name.ts";
 import { handle } from "./ipc.ts";
-import { OtherComputerLink } from "./other-computer.ts";
-
-/** How long without a key or the mouse the person still looks at this computer, in seconds. */
-const LOOKS_S = 60;
-const LOOK_EVERY_MS = 15_000;
+import { LOOKS, OtherComputerLink } from "./other-computer.ts";
 
 /** Says to `link` whether the person looks at `window`, for as long as the app runs. */
 function followLooks(window: BrowserWindow, link: OtherComputerLink): () => void {
@@ -18,11 +14,11 @@ function followLooks(window: BrowserWindow, link: OtherComputerLink): () => void
     link.looks(
       !window.isDestroyed() &&
         window.isFocused() &&
-        powerMonitor.getSystemIdleState(LOOKS_S) === "active",
+        powerMonitor.getSystemIdleState(LOOKS.idleS) === "active",
     );
   window.on("focus", look);
   window.on("blur", look);
-  const timer = setInterval(look, LOOK_EVERY_MS);
+  const timer = setInterval(look, LOOKS.everyMs);
   look();
   return () => clearInterval(timer);
 }
@@ -53,13 +49,18 @@ export function serveOtherComputer(
   );
   handle(window, COMPUTER_CHANNELS.outdated, Schema.Undefined, async () => link.outdated());
   const wake = () => void link.callAgain().catch(failed);
+  powerMonitor.on("suspend", link.sleeps);
   powerMonitor.on("resume", wake);
+  // The person may have updated the other computer meanwhile, which ends no wait by itself.
+  window.on("focus", wake);
   const stopLooking = followLooks(window, link);
   void link.start().catch(failed);
   return {
     quit: async () => {
       stopLooking();
+      powerMonitor.off("suspend", link.sleeps);
       powerMonitor.off("resume", wake);
+      window.off("focus", wake);
       link.quit();
     },
   };

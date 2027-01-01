@@ -6,13 +6,15 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import { OTHER_COMPUTER_FILE, OtherComputerLink } from "../../src/main/other-computer.ts";
+import { LOOKS, OTHER_COMPUTER_FILE, OtherComputerLink } from "../../src/main/other-computer.ts";
 import { computerKey } from "../../src/main/phone-key.ts";
+import { SEES_MS } from "../../src/main/phone-notices.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import type { OtherComputer } from "../../src/shared/other-computer.ts";
 import { inTime } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
-import { asking, type Desk, newInvite, withPhones } from "./phone-desk.ts";
+import { longMessage } from "./long-message.ts";
+import { asking, type Desk, newInvite, shows, withPhones } from "./phone-desk.ts";
 
 const root = testFolder("other-computer");
 const links: OtherComputerLink[] = [];
@@ -117,6 +119,62 @@ void test("It says when nobody looks at this computer, so the phone is told of w
     await heard(false);
     assert.equal(desk.access.anyHere, false);
   }));
+
+void test("It says so before the other computer decides whether to tell the phone", () => {
+  // The last key was pressed just as something began to wait there.
+  assert.ok(LOOKS.idleS * 1000 + LOOKS.everyMs < SEES_MS);
+});
+
+void test("Cancel while the code is still being checked asks the other computer nothing", () =>
+  withPhones(async (desk) => {
+    const here = second();
+    await here.link.start();
+    const pairing = here.link.pair(writeInvite(await newInvite(desk)));
+    here.link.stopPairing();
+    await pairing;
+    assert.deepEqual(here.link.view(), { state: "alone", removed: false });
+  }));
+
+void test("Quitting while the other computer asks about this one ends the request there", () =>
+  withPhones(async (desk) => {
+    const here = second();
+    await here.link.start();
+    await here.link.pair(writeInvite(await newInvite(desk)));
+    await asking(desk);
+    here.link.quit();
+    await desk.until(shows("gone"));
+    assert.equal(statSync(here.file, { throwIfNoEntry: false }), undefined);
+  }));
+
+void test("A code changes nothing while it has another computer", () =>
+  withPhones(async (desk) => {
+    const here = second();
+    await pairs(desk, here);
+    await here.link.pair(writeInvite(await newInvite(desk)));
+    assert.equal(here.link.view().state, "paired");
+  }));
+
+void test("It hangs up as this computer goes to sleep, and calls again once it is awake", () =>
+  withPhones(async (desk) => {
+    const here = second();
+    await pairs(desk, here);
+    here.link.sleeps();
+    assert.equal(open(here.link.view()), undefined);
+    await here.link.callAgain();
+    await here.until(open);
+  }));
+
+void test("It takes no longer message than the connection has, whatever an address sends", async () => {
+  const here = second();
+  await here.link.start();
+  const { closed, port } = await longMessage();
+  const { publicKey } = await computerKey(mkdtempSync(join(root, "data-")));
+  await withPhones(async (desk) => {
+    const { code } = await newInvite(desk);
+    await here.link.pair(writeInvite({ hosts: ["127.0.0.1"], port, key: publicKey, code }));
+    assert.equal(await inTime(closed), 1009);
+  });
+});
 
 void test("It refuses a text that is no code, and the code of this computer itself", async () => {
   const here = second();
