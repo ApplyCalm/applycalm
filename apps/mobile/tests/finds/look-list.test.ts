@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { LookList } from "../../src/finds/look-list.ts";
-import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { connection, here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { allowed, answers, carriedOut, changed, comesBack } from "./look-here.ts";
@@ -88,5 +88,27 @@ void test("a computer from before the searches is not asked for them", LIMIT, ()
     list.watched(true);
     await until(() => list.shown().trouble === "updateComputer");
     assert.equal(callsOf(guest, "listLooks").length, 0);
+  }),
+);
+
+void test("a list this app cannot read says that the app is too old", LIMIT, () =>
+  here(async (at) => {
+    const guest = await allowed(at);
+    const list = new LookList(at.link);
+    list.watched(true);
+    await answers(guest, ["listLooks", 1], "of a later version");
+    await connection(at.link, "updatePhone");
+    assert.equal(list.shown().rows, undefined);
+  }),
+);
+
+void test("a read that the connection cut off is asked again on the next one", LIMIT, () =>
+  here(async (at) => {
+    const guest = await allowed(at);
+    const list = new LookList(at.link);
+    list.watched(true);
+    await callTo(guest, "listLooks");
+    await answers(await comesBack(at), ["listLooks", 1], { looks: [row("Maps")] });
+    await until(() => names(list) === "Maps");
   }),
 );

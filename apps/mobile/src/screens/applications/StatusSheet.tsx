@@ -9,7 +9,8 @@ import { Choice } from "../Choice.tsx";
 import { SheetCancel, SheetHead } from "../live/sheet-ends.tsx";
 import { countOf } from "./counted.ts";
 import type { Chosen, OtherStatus, othersOf } from "./rows.ts";
-import { STATUS_MARKS, statusWords } from "./status-words.ts";
+import { STATUS_MARKS } from "./status-marks.ts";
+import { statusWords } from "./status-words.ts";
 
 interface StatusSheetProps {
   readonly others: ReturnType<typeof othersOf>;

@@ -18,7 +18,8 @@ import { Tick } from "../../parts/Tick.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useBeside, useColours, useDirection, useLanguage } from "../../theme/look.tsx";
 import { type Colours, CORNER, EDGE, OFF, SPACE, SWITCH, TOUCH } from "../../theme/tokens.ts";
-import { STATUS_MARKS, statusWords } from "../applications/status-words.ts";
+import { STATUS_MARKS } from "../applications/status-marks.ts";
+import { statusWords } from "../applications/status-words.ts";
 import { aboutWords, reasonWords } from "./job-words.ts";
 
 interface FactProps {
