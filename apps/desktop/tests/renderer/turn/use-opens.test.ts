@@ -18,7 +18,11 @@ void test("a page that did not open says so while the person is still there", as
   const { address } = leaving();
   assert.equal(await openedAt(address, HERE, () => Promise.resolve(false)), false);
   assert.equal(await openedAt(address, HERE, () => Promise.resolve(true)), true);
-  await assert.rejects(openedAt(address, HERE, () => Promise.reject(new Error("no answer"))));
+  const none = new Error("no answer");
+  await assert.rejects(
+    openedAt(address, HERE, () => Promise.reject(none)),
+    (thrown) => thrown === none,
+  );
 });
 
 void test("an answer that comes after the person left the row says nothing there", async () => {

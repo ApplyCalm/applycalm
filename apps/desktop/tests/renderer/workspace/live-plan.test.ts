@@ -49,8 +49,9 @@ void test("the line promises only a reminder that comes", () => {
   const off = "Reminders to follow up are off in Settings, so you get none for this application.";
   assert.deepEqual([says(PLAN, "inProgress", 0), says(TAKEN, "inProgress", 0)], [off, off]);
   // The reminder has its day by then, and the person may have moved or removed it.
-  assert.doesNotMatch(says(PLAN, "applied", 7), /will/u);
-  assert.doesNotMatch(says(TAKEN, "applied", 7), /will/u);
+  const planned = "The agent planned your reminder to follow up 21 days after sending.";
+  const took = "You took your usual time to follow up in place of the agent's.";
+  assert.deepEqual([says(PLAN, "applied", 7), says(TAKEN, "applied", 7)], [planned, took]);
 });
 
 void test("a screen reader hears the line again as its days change", () => {

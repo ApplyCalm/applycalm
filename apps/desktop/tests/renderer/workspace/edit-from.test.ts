@@ -2,6 +2,7 @@
 // T3 Code's rewind does (chatViewSend.ts, `rewindToMessage`).
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { MENTIONS_MOST } from "@applycalm/core/mentions";
 import { FIELDS_MOST } from "@applycalm/core/message-fields";
 import type { FeedItem } from "../../../src/renderer/preview/model.ts";
@@ -108,19 +109,25 @@ void test("when the app does not go back, the box keeps what it holds and says s
 });
 
 void test("the app sets the message aside before its files are read, and one that fails is named", async () => {
-  const steps: string[] = [];
+  const aside = Promise.withResolvers<boolean>();
+  const reads: string[] = [];
   const actions = {
-    ...answers(() => {
-      steps.push("aside");
-      return Promise.resolve(true);
-    }),
+    ...answers(() => aside.promise),
+    picture: (id: number) => {
+      reads.push("picture");
+      return read.picture(id);
+    },
     documentText: () => {
-      steps.push("read");
+      reads.push("document");
       return Promise.reject(new Error("The disk is gone."));
     },
   };
-  await editFrom(APPLICATION, MESSAGE, actions);
-  assert.deepEqual(steps, ["aside", "read"]);
+  const editing = editFrom(APPLICATION, MESSAGE, actions);
+  await setImmediate();
+  assert.deepEqual(reads, []);
+  aside.resolve(true);
+  await editing;
+  assert.deepEqual(new Set(reads), new Set(["picture", "document"]));
   assert.equal(box().text, MESSAGE.text);
   assert.deepEqual(box().refused, { reason: "readFailed", picture: "notes.txt" });
 });

@@ -30,9 +30,9 @@ const told = (rows: ReturnType<typeof jobCvs>) =>
 const NONE = new Map<string, string>();
 
 void test("each job has a line of its own with the CV that fits it best", () => {
-  assert.deepEqual(told(jobCvs([job("1", "8"), job("2", "8")], CVS, NONE)), [
+  assert.deepEqual(told(jobCvs([job("1", "8"), job("2", "7")], CVS, NONE)), [
     ["1", "8", true],
-    ["2", "8", true],
+    ["2", "7", true],
   ]);
 });
 

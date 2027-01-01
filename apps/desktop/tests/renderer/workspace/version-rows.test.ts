@@ -21,12 +21,21 @@ void test("a section only one version has leaves its row free in the other", () 
 });
 
 void test("each version keeps its own order, also with one heading twice", () => {
-  const rows = sharedRows(["Maps", "Skills", "Maps"], ["Skills", "Maps", "Maps"]);
+  const [first, fork] = [
+    ["Maps", "Skills", "Maps"],
+    ["Skills", "Maps", "Maps"],
+  ];
+  const rows = sharedRows(first, fork);
   for (const side of [rows.first, rows.fork])
     assert.deepEqual(
       side,
-      [...side].toSorted((one, two) => one - two),
+      [...new Set(side)].toSorted((one, two) => one - two),
     );
-  assert.equal(new Set(rows.first).size, 3);
+  const headings = new Map(rows.first.map((row, at) => [row, first[at]]));
+  const shared = rows.fork.flatMap((row, at) =>
+    headings.has(row) ? [[headings.get(row), fork[at]]] : [],
+  );
+  assert.equal(shared.length, 2);
+  for (const [one, two] of shared) assert.equal(one, two);
   assert.equal(Math.max(...rows.first, ...rows.fork), rows.count);
 });

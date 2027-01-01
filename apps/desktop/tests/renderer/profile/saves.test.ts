@@ -95,15 +95,26 @@ void test("after a removal the page goes back to My profile, which no longer sho
   assert.deepEqual({ removed, visits }, { removed: ["4"], visits: ["#profile"] });
 });
 
+const contactForm = () => formShowing("profile/contact", () => "#profile/contact");
+
 void test("a save that ends after the person left and reopened the same form takes them nowhere", async () => {
-  const form = formShowing("profile/contact", () => "#profile/contact");
+  const form = contactForm();
   const visits: string[] = [];
-  const saves = profileSaves(bridge(), goesTo(visits, form.open));
+  const answer = Promise.withResolvers<typeof SAVED>();
+  const saves = profileSaves(
+    { ...bridge(), saveContact: () => answer.promise },
+    goesTo(visits, form.open),
+  );
   const leave = form.shown();
   assert.equal(form.open(), true);
+  const saving = saves.contact?.(CONTACT);
   // Leaving draws another screen. Coming back to the same address draws a new one.
   leave();
-  await saves.contact?.(CONTACT);
+  const again = contactForm();
+  again.shown();
+  assert.equal(again.open(), true);
+  answer.resolve(SAVED);
+  await saving;
   const job = { company: "Orchard Lane", role: "Support engineer", from: "2021", to: null };
   await saves.job?.({ jobId: null, ...job });
   assert.deepEqual(visits, []);

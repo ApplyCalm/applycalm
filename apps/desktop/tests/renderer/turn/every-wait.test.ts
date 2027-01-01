@@ -2,7 +2,11 @@
 // page never says of one that it can't be read. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kindOf } from "../../../src/renderer/frame/waiting-now.ts";
+import {
+  type TurnKind,
+  waitingBySection,
+  waitingNow,
+} from "../../../src/renderer/frame/waiting-now.ts";
 import type { Waiting } from "../../../src/renderer/preview/model.ts";
 import { waitingCards } from "../../../src/renderer/turn/waiting-cards.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
@@ -114,6 +118,37 @@ const WAITS: Readonly<Record<Waiting, readonly JobView[]>> = {
   ],
 };
 
+/** Where each wait stands on Your turn. Other steps has a row for it, and the others its card. */
+const PLACES: Readonly<Record<Waiting, TurnKind>> = {
+  site: "addresses",
+  portal: "addresses",
+  frameSite: "addresses",
+  cvChanges: "changes",
+  question: "questions",
+  ready: "ready",
+  fit: "rest",
+  approval: "rest",
+  suggestion: "rest",
+  message: "rest",
+  helper: "rest",
+  page: "rest",
+  form: "rest",
+  refill: "rest",
+  goAhead: "rest",
+  stopped: "rest",
+  noCv: "rest",
+  tryAgain: "rest",
+  provider: "rest",
+  savedStatus: "rest",
+};
+const ROW = { id: "7", company: "Kestrel Maps", role: "Frontend Engineer", changed: NOW } as const;
+
+/** The places of Your turn with a row for an application that waits for `waiting`. */
+const placesOf = (waiting: Waiting): TurnKind[] =>
+  waitingBySection(
+    waitingNow({ workingOn: [{ ...ROW, status: "needsYou", waiting }], now: NOW }),
+  ).flatMap(({ kind, rows }) => rows.map(() => kind));
+
 void test("each thing that waits has a card to answer it on, or a row that opens it", () => {
   for (const [name, views] of Object.entries(WAITS))
     for (const [index, one] of views.entries()) {
@@ -121,7 +156,8 @@ void test("each thing that waits has a card to answer it on, or a row that opens
       const which = `${name} ${String(index)}`;
       assert.equal(waiting, name, which);
       if (waiting === undefined) continue;
-      const kind = kindOf({ waiting });
+      const kind = PLACES[waiting];
+      assert.deepEqual(placesOf(waiting), [kind], which);
       if (kind !== "rest") assert.equal(waitingCards(feed, kind).length, 1, which);
     }
 });

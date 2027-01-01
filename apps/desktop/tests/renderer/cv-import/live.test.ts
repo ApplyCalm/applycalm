@@ -160,7 +160,7 @@ void test("files held back as the AI changed stand beside that, ready to be read
 
 void test("a refusal over the provider comes as its question, so one as a refusal is an error", () => {
   const result = { kind: "refused", reason: "provider" } as const;
-  assert.throws(() => at({ kind: "answered", result, ran: {} }));
+  assert.throws(() => at({ kind: "answered", result, ran: {} }), /refused over its provider/u);
 });
 
 void test("Save sends the names, the chosen facts and the ticked entries, trimmed", () => {
@@ -264,7 +264,8 @@ void test("an edit of an unticked entry is not sent, and an entry left with no n
     REVIEW,
     startedWith(REVIEW, { [FIELD.keep("help")]: "", [FIELD.entryName("help")]: "Help centre" }),
   );
-  assert.equal("input" in unticked && "edits" in unticked.input, false);
+  assert.ok("input" in unticked);
+  assert.ok(!("edits" in unticked.input));
   const unnamed = readSave(REVIEW, startedWith(REVIEW, { [FIELD.entryName("help")]: " " }));
   assert.deepEqual(unnamed, { problems: { [FIELD.entryName("help")]: "required" } });
 });

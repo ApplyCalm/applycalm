@@ -30,7 +30,9 @@ function calls() {
   };
   const listen = (to: keyof typeof heard) => (listener: () => void) => {
     heard[to] = listener;
-    return () => undefined;
+    return () => {
+      heard[to] = () => undefined;
+    };
   };
   const actions: WatchedActions = {
     getUsage: async (from) => {
@@ -69,11 +71,15 @@ void test("a limit an agent told of and a new sign-in both show at once", async 
   await setImmediate();
   assert.equal(shown(states.at(-1)), 60);
   assert.deepEqual(read, { usage: 2, limits: 3 });
-  stop();
+  // The page leaves with a read on its way, and then hears of no change.
   now.limits = [limitAt(70)];
   heard.limits();
+  stop();
+  heard.limits();
+  heard.usage();
   await setImmediate();
   assert.equal(shown(states.at(-1)), 60);
+  assert.deepEqual(read, { usage: 2, limits: 4 });
 });
 
 /** A run at `at` that a tool counted. */

@@ -27,7 +27,6 @@ const question = (minute: number, sentAt?: Date): FeedItem => ({
   ...(sentAt === undefined ? {} : { sentAt }),
 });
 
-/** The news of each feed after the one before it. */
 function readings(...feeds: readonly (readonly FeedItem[])[]) {
   let heard: Heard | undefined;
   return feeds.map((feed) => {
@@ -53,7 +52,7 @@ void test("opening an application says nothing of what already happened in it", 
 void test("a run is news when it begins and when it ends, and each step once", () => {
   const first = step(1);
   const second = step(2);
-  const [, began, went, , ended] = readings(
+  const [, began, went, same, ended] = readings(
     [],
     [run(1, true, [first])],
     [run(1, true, [first, second])],
@@ -63,6 +62,7 @@ void test("a run is news when it begins and when it ends, and each step once", (
   assert.equal(began?.started, true);
   assert.equal(began?.step, first);
   assert.deepEqual(went, { ...QUIET, step: second });
+  assert.deepEqual(same, QUIET);
   assert.deepEqual(ended, { ...QUIET, done: true });
 });
 

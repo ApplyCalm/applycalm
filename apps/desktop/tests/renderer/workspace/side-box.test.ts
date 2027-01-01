@@ -245,6 +245,10 @@ void test("a delete that fails gives the draft back, before what the person wrot
     await assert.rejects(deleting, failed);
     // The next Send goes out again, so nothing says that the side chat is being deleted.
     assert.deepEqual(box(application), { text, asks, unsent: false });
+    [asked, came] = [[], "asked"];
+    await askSide({ application, agent: OWN, ask });
+    assert.deepEqual(asked, [{ application, text, to: "claude", agent: asks.agent }]);
+    assert.deepEqual(box(application), EMPTY);
   }
 });
 

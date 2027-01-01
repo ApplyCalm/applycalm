@@ -22,12 +22,38 @@ void test("a rejected pick still lets the person undo a switch before the job re
   assert.equal(pending.latest(), undefined);
 });
 
-void test("replies arriving out of order never bring back a rejected pick", async () => {
+/** Two picks on their way, the second made before the first has its reply. */
+function twoPicks() {
   const pending = pendingPicks();
   const first = Promise.withResolvers<boolean>();
   const last = Promise.withResolvers<boolean>();
   const a = pending.save(codex, () => first.promise);
   const b = pending.save(direct, () => last.promise);
+  return { pending, first, last, a, b };
+}
+
+void test("replies arriving out of order never bring back a rejected pick", async () => {
+  const refused = twoPicks();
+  refused.last.resolve(false);
+  await refused.b;
+  assert.deepEqual(refused.pending.latest(), codex, "the first still waits for its reply");
+  refused.first.resolve(false);
+  await refused.a;
+  assert.equal(refused.pending.latest(), undefined);
+
+  const { pending, first, last, a, b } = twoPicks();
+  last.resolve(true);
+  await b;
+  assert.equal(pending.latest()?.model, direct.model);
+  pending.shown({ ...codex, ...direct });
+  assert.equal(pending.latest(), undefined);
+  first.resolve(false);
+  await a;
+  assert.equal(pending.latest(), undefined);
+});
+
+void test("a pick rejected before a newer one's reply leaves the newer one shown", async () => {
+  const { pending, first, last, a, b } = twoPicks();
   first.resolve(false);
   await a;
   assert.equal(pending.latest()?.model, direct.model);

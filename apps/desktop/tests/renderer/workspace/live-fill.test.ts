@@ -295,20 +295,25 @@ void test("a form that goes on only after a button waits on the person, with Han
   });
 });
 
+const SIGN_IN = {
+  kind: "handoff",
+  reason: "login_required",
+  message: "Sign in on this job board, then press Hand back.",
+  at: at(30),
+} as const;
+
 void test("a job link's turn that a Hand back started and that read nothing leaves Hand back to try once more", () => {
-  const handed = {
-    kind: "handoff",
-    reason: "login_required",
-    message: "Sign in on this job board, then press Hand back.",
-    at: at(30),
-  } as const;
   const words = { kind: "agent", text: "The board still asks for a sign-in.", at: at(40) } as const;
-  const again = view([run([handed]), run([words])], { fillDue: false });
+  const again = view([run([SIGN_IN]), run([words])], { fillDue: false });
   const shown = applicationOf(again, WORDS, NOW);
   assert.deepEqual([shown.waiting, shown.handBack], ["page", true]);
   // One that failed has Try again, and one that is still at work has neither.
   const ended = { kind: "ended", reason: "stopped", at: at(41) } as const;
-  const failed = applicationOf(view([run([handed]), run([ended])], { fillDue: false }), WORDS, NOW);
+  const failed = applicationOf(
+    view([run([SIGN_IN]), run([ended])], { fillDue: false }),
+    WORDS,
+    NOW,
+  );
   assert.deepEqual([failed.waiting, failed.handBack], [undefined, undefined]);
   const working = applicationOf({ ...again, working: true }, WORDS, NOW);
   assert.deepEqual([working.waiting, working.handBack], [undefined, undefined]);
@@ -317,26 +322,16 @@ void test("a job link's turn that a Hand back started and that read nothing leav
 void test("an earlier failed run offers no Try again while the page waits for Hand back", () => {
   const failed = run([{ kind: "ended", reason: "stopped", at: at(20) }]);
   assert.equal(retryOffFor(view([failed], { fillDue: false })), false);
-  const handed = {
-    kind: "handoff",
-    reason: "login_required",
-    message: "Sign in on this job board, then press Hand back.",
-    at: at(30),
-  } as const;
-  assert.equal(retryOffFor(view([failed, run([handed])], { fillDue: false })), true);
+  assert.equal(retryOffFor(view([failed, run([SIGN_IN])], { fillDue: false })), true);
   // The turn that Hand back started failed, so its own end offers Try again.
-  assert.equal(retryOffFor(view([failed, run([handed]), failed], { fillDue: false })), false);
+  assert.equal(retryOffFor(view([failed, run([SIGN_IN]), failed], { fillDue: false })), false);
 });
 
 void test("a sign-in turn that stopped or failed after it asked still waits for Hand back", () => {
-  const asked = {
-    kind: "handoff",
-    reason: "login_required",
-    message: "Sign in on this job board, then press Hand back.",
-    at: at(30),
-  } as const;
   for (const reason of ["byPerson", "otherApplication", "codexError"] as const) {
-    const stopped = view([run([asked, { kind: "ended", reason, at: at(31) }])], { fillDue: false });
+    const stopped = view([run([SIGN_IN, { kind: "ended", reason, at: at(31) }])], {
+      fillDue: false,
+    });
     const shown = applicationOf(stopped, WORDS, NOW);
     assert.deepEqual([shown.waiting, shown.handBack], ["page", true], reason);
     assert.equal(retryOffFor(stopped), true, reason);
@@ -344,18 +339,12 @@ void test("a sign-in turn that stopped or failed after it asked still waits for 
 });
 
 void test("a sign-in holds back no Try again once a later turn found no CV or asks about a provider", () => {
-  const asked = {
-    kind: "handoff",
-    reason: "login_required",
-    message: "Sign in on this job board, then press Hand back.",
-    at: at(30),
-  } as const;
   const later: readonly FeedEvent[] = [
     { kind: "noCv", at: at(50) },
     { kind: "provider", provider: "Kestrel gateway", at: at(50) },
   ];
   for (const event of later) {
-    const wentOn = view([run([asked]), run([event])], { fillDue: false });
+    const wentOn = view([run([SIGN_IN]), run([event])], { fillDue: false });
     const shown = applicationOf(wentOn, WORDS, NOW);
     assert.deepEqual([shown.waiting, shown.handBack], [undefined, undefined], event.kind);
     assert.equal(retryOffFor(wentOn), false, event.kind);

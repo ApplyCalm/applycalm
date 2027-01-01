@@ -13,7 +13,9 @@ void test("a currency is found by its name or its code, once each", () => {
 });
 
 void test("the phone offers every currency the computer does", () => {
-  const codes = currencyChoices("en").map(({ value }) => value);
-  for (const language of ["en", "ar"] as const)
-    assert.deepEqual(new Set(Object.keys(NAMES[language])), new Set(codes));
+  for (const language of ["en", "ar"] as const) {
+    const codes = new Set(currencyChoices(language).map(({ value }) => value));
+    assert.ok(codes.size > 0);
+    assert.deepEqual(new Set(Object.keys(NAMES[language])), codes);
+  }
 });

@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 Another 38 tests of the desktop's pages fail when the behaviour they name breaks. Each was seen to fail on source that was broken for it.
 - 2027-01-01 Settings rows, form pages, confirmations and the end of a held form in the desktop's pages now come from one place each, where two or more copies stood. Nothing changes for a person.
 - 2027-01-01 Comments in the desktop's pages that repeated the code are gone, and seven that were out of date or unclear are right again. Nothing changes for a person.
 - 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Save this job keeps the page you clicked, even if you switch tabs. Find jobs recognizes closing notices with HTML character references, and you can retry a failed read of a recording or another computer's applications.
 - 2027-01-01 After a crash during CV replacement, the app restores the last approved files. An older build leaves unreadable CV drafts intact, a failed queue refresh lets deletion finish, and an unreadable window position no longer prevents startup.
 - 2027-01-01 The council's second round on #751 found two serious flaws, now fixed. Enter held down on a page pressed OK in the question that page then asked, which could send the form. For some seconds after "Send it", the card said that the form was not sent yet, here and on the phone. Four smaller points are Next 1415 to 1418.
-- 2027-01-01 The council's first round on the live page of another computer (#751) is fixed. Shift and Enter, Enter that is held down, and Enter after a click that missed send no form. The second press of a double one does not reach the page under a window that closed, and a form on its way is no longer said to wait, on the phone too.

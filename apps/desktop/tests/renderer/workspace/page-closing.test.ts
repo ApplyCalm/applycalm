@@ -8,7 +8,6 @@ const TABS = [1, 2].map((id) => ({ id, title: "", address: "", visit: 1 }));
 const STAYS = { tab: 1, visit: 1, what: "stays" } as const;
 const held = () => "held" as const;
 const page = (id: number, address = "https://jobs.kestrel.example/7") => ({ id, address });
-/** The same tabs, each at its page `visit`. */
 const showing = (visit: number) => TABS.map((tab) => ({ ...tab, visit }));
 
 void test("why a page stays shows beside that page alone, and again once the person is back at it", () => {

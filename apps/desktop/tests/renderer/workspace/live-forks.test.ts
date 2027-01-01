@@ -57,9 +57,8 @@ void test("a run of the agent's after the fork's first shows its line as in any 
   assert.deepEqual(kinds({ ...job, runs: [...job.runs, later] }), ["forked", "fit", "cv", "run"]);
 });
 
-const cardOf = (job: JobView) => shown(job).feed.find((item) => item.kind === "cv");
 const forkIn = (job: JobView) => {
-  const card = cardOf(job);
+  const card = shown(job).feed.find((item) => item.kind === "cv");
   return card?.kind === "cv" ? card.fork : undefined;
 };
 

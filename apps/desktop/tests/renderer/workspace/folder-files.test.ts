@@ -50,9 +50,23 @@ void test("a cancelled listing stops before sorting the chosen files", async () 
 });
 
 void test("the selected folder lists supported files without opening their contents", async () => {
-  const file = new File([], "Draft.pdf");
-  const source = { picked: [file, new File([], "notes.txt")] };
+  let opened = 0;
+  const read = () => {
+    opened += 1;
+    throw new Error("The contents were read");
+  };
+  const unread = (name: string) =>
+    Object.assign(new File(["Sample"], name), {
+      arrayBuffer: read,
+      bytes: read,
+      slice: read,
+      stream: read,
+      text: read,
+    });
+  const file = unread("Draft.pdf");
+  const source = { picked: [file, unread("notes.txt")] };
   const listing = await listFolder(source, new AbortController().signal);
+  assert.equal(opened, 0);
   assert.equal(listing.incomplete, false);
   assert.equal(listing.files.length, 1);
   assert.equal(listing.files[0]?.file, file);

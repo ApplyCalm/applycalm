@@ -62,8 +62,13 @@ void test("an added setup is asked for its own list, and a pick of a level stays
   assert.deepEqual(toolInUse(agent, cli, direct)?.source, { cli: "claude", account });
   assert.deepEqual(asked, [account]);
   const pi = "pi-00000000-0000-4000-8000-000000000002";
-  assert.deepEqual(
-    toolInUse({ ...own, account: pi, pi: true, model: sample.id }, cli, direct)?.source,
-    { pi: true, account: pi },
-  );
+  const added = { ...sample, reasoningEfforts: ["low", "high"] };
+  const piOf = (key: string) => {
+    asked.push(key);
+    return lists([added])();
+  };
+  const onPi = { ...own, account: pi, pi: true as const, model: sample.id };
+  const tool = toolInUse(onPi, cli, { ...direct, piOf });
+  assert.deepEqual([tool?.source, tool?.model], [{ pi: true, account: pi }, added]);
+  assert.deepEqual(asked, [account, pi]);
 });

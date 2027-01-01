@@ -44,11 +44,15 @@ void test("an answer that was kept leaves no words behind", () => {
   assert.equal(ownWords(ask("5")), undefined);
 });
 
+const FILE = { kind: "txt", key: "a", name: "notes.txt", text: "Notes", size: 5 } as const;
+const attach = (...pictures: readonly (typeof FILE)[]) =>
+  boxes.change("6/question/1", (box) => ({ ...box, pictures }));
+
 void test("an answer with files is known by them", () => {
   assert.equal(hasFiles(ask("6")), false);
-  const file = { kind: "txt", key: "a", name: "notes.txt", text: "Notes", size: 5 } as const;
-  boxes.change("6/question/1", (box) => ({ ...box, pictures: [file] }));
+  attach(FILE);
   assert.equal(hasFiles(ask("6")), true);
+  attach();
 });
 
 const SEEN = new Set(["7/1", "8/1"]);
@@ -243,7 +247,9 @@ void test("an empty card has nothing to send again, and one with files sends the
   assert.equal(notAgain(ask("7")), undefined);
   writes("7", "  ");
   assert.equal(notAgain(ask("7")), "empty");
+  attach(FILE);
   assert.equal(notAgain(ask("6")), "files");
+  attach();
   writes("7", `${"a".repeat(ANSWER_MAX)} `);
   assert.equal(notAgain(ask("7")), undefined);
   writes("7", "a".repeat(ANSWER_MAX + 1));
