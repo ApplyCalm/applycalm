@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { listApplications } from "../src/applications.ts";
 import { refusedSite } from "../src/fill.ts";
-import { dueTurn } from "../src/fit.ts";
+import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import {
   askSite,
   confirmedHosts,
@@ -16,9 +16,11 @@ import {
   RouteNeedsAddress,
   runsOf,
   SiteNotRouted,
+  startRun,
 } from "../src/runs.ts";
+import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { approved } from "./filling.ts";
-import { atTime, failure, iso, NOW, recorded } from "./fit-job.ts";
+import { atTime, failure, FIT, iso, NOW, REASONS, recorded } from "./fit-job.ts";
 import { inFolder, run } from "./folder.ts";
 import { storageLayer } from "../src/storage.ts";
 import { answerCard } from "./site-card.ts";
@@ -34,10 +36,10 @@ const ON_BOARD = {
 
 /** An application whose job is recorded, with the site card for the board's form waiting. */
 const asked = async (folder: string) => {
-  const { application, runId } = await recorded(folder, false);
+  const { application, runId, maps } = await recorded(folder, false);
   await atTime(folder, NOW, proposeRoute(runId, ON_BOARD));
   await atTime(folder, NOW, askSite(runId, HOST));
-  return { application, runId };
+  return { application, runId, maps };
 };
 
 const routeOf = async (folder: string) =>
@@ -170,7 +172,7 @@ void test("with the CV approved, a board's form is due its fill, as an employer'
 
 void test("a no to the board leaves the job to the pack, with no new search for a page", () =>
   inFolder(async (folder) => {
-    const { application } = await asked(folder);
+    const { application, runId, maps } = await asked(folder);
     await atTime(folder, NOW, answerCard(application, { domain: HOST, confirmed: false }));
     assert.deepEqual(await routeOf(folder), [{ route: "board_only", status: "in_progress" }]);
     assert.deepEqual(await run(storageLayer(folder), confirmedHosts(application)), []);
@@ -180,4 +182,10 @@ void test("a no to the board leaves the job to the pack, with no new search for 
     );
     assert.deepEqual(kept?.events.at(-1), { kind: "siteAnswer", confirmed: false, at: iso(NOW) });
     assert.equal(await atTime(folder, NOW, dueTurn(application)), "fit");
+    await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+    await atTime(folder, NOW, chooseCv(application, maps, "en"));
+    const tailoring = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, keepTailoring(tailoring, []));
+    await atTime(folder, NOW, approveTailoring(application, [], "maps.pdf"));
+    assert.equal(await atTime(folder, NOW, dueTurn(application)), "pack");
   }));

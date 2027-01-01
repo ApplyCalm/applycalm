@@ -115,12 +115,18 @@ void test("a pair counts while each of the two names the other alone", () =>
 void test("a deleted, archived or applied one leaves nothing to compare and names no one", () =>
   inFolder(async (folder) => {
     const { application, made } = await compared(folder);
-    await atTime(folder, LATER, moveApplication(made, "archived"));
-    assert.equal(await beside(folder, application), undefined);
-    await atTime(folder, LATER, moveApplication(made, "needs_you"));
-    assert.equal((await beside(folder, application))?.with, made);
-    await atTime(folder, LATER, moveApplication(made, "applied"));
-    assert.equal(await beside(folder, application), undefined);
+    const pair = async () => [
+      (await beside(folder, application))?.with,
+      (await beside(folder, made))?.with,
+    ];
+    assert.deepEqual(await pair(), [made, application]);
+    for (const status of ["archived", "applied"] as const) {
+      await atTime(folder, LATER, moveApplication(made, status));
+      assert.equal(await beside(folder, application), undefined);
+      assert.equal(await beside(folder, made), undefined);
+      await atTime(folder, LATER, moveApplication(made, "needs_you"));
+      assert.deepEqual(await pair(), [made, application]);
+    }
     await atTime(folder, LATER, deleteApplication(folder, made, deletedIn(folder, made)));
     assert.equal(await beside(folder, application), undefined);
   }));
@@ -191,8 +197,17 @@ void test("a version brought from a copy no press made ends the pair", () =>
     const { application } = await compared(folder);
     const third = await fork(folder, application);
     await approve(folder, third, []);
+    const from = (await choices(folder, third)).at(-1);
+    assert.ok(from);
+    const before = await choices(folder, application);
     await atTime(folder, LATER, bringBack(third));
-    assert.equal("two" in ((await choices(folder, application)).at(-1) ?? {}), false);
+    const after = await choices(folder, application);
+    assert.equal(after.length, before.length + 1);
+    const last = after.at(-1);
+    assert.ok(last);
+    assert.equal(last.cv, from.cv);
+    assert.equal("two" in last, false);
+    assert.equal(await beside(folder, application), undefined);
   }));
 
 void test("a build from before two models reads the choice of a CV that names a second one", () =>

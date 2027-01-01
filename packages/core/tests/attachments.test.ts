@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { inspect } from "node:util";
+import { Effect, Exit, Result } from "effect";
 import { addApplication, applicationFolder, ApplicationNotFound } from "../src/applications.ts";
 import {
   keepPictures,
@@ -55,10 +56,10 @@ const NOT_STARTED = {
 const one = (name: string, size: number) => [{ name, bytes: png(size) }];
 const named = (length: number) => [{ name: "n".repeat(length), bytes: png() }];
 // One more than half of what an application may hold, so two such messages do not both fit.
-const overHalf = (name: string) =>
+const overHalf = (name: string, size: number) =>
   Array.from({ length: PICTURES_MAX / 2 + 1 }, (_, at) => ({
     name: `${name}-${at}.png`,
-    bytes: png(32 + at),
+    bytes: png(size + at),
   }));
 
 const stored = (folder: string, application: number) =>
@@ -158,9 +159,11 @@ void test("a picture whose file cannot be written is undone with the store held 
       { name: "first.png", bytes: png() },
       { name: "second.png", bytes: png() },
     ];
-    const { kept, loop, fiber } = await picturesAlongside(folder, application, ASKS, sent);
+    const { exit, loop, fiber } = await picturesAlongside(folder, application, ASKS, sent);
     assert.deepEqual([...loop.failed, ...fiber.failed], []);
-    assert.ok(!kept && loop.writes > 0 && fiber.writes > 0);
+    assert.ok(loop.writes > 0 && fiber.writes > 0);
+    assert.ok(Exit.isFailure(exit));
+    assert.match(inspect(exit.cause, { depth: 9 }), /EEXIST.*2\.png/);
     assert.deepEqual(filesIn(dir), ["2.png"]);
     assert.equal(statSync(join(dir, "2.png")).size, 0);
   }));
@@ -250,19 +253,21 @@ void test("a message without a picture is kept as any message, before the site t
 void test("two messages sent at once each keep their own pictures, within the application's count", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
-    const both = [overHalf("a"), overHalf("b")].map((sent) =>
+    const batches = [overHalf("a", 32), overHalf("b", 64)];
+    const both = batches.map((sent) =>
       Effect.result(keepPictures(folder, application, ASKS, sent)),
     );
     const ended = await atTime(folder, NOW, Effect.all(both, { concurrency: 2 }));
-    assert.deepEqual(ended.map(({ _tag }) => _tag).toSorted(), ["Failure", "Success"]);
-    const told = await inStore(folder, toldPictures(folder, application));
-    assert.equal(told.length, PICTURES_MAX / 2 + 1);
+    const kept = ended.findIndex(Result.isSuccess);
+    assert.deepEqual(
+      ended.filter(Result.isFailure).map(({ failure: why }) => why),
+      [new PictureRefused({ reason: "count" })],
+    );
     // Each file holds the bytes of the picture its row names.
     assert.deepEqual(
-      told.map(({ name, bytes }) => [name.slice(2), bytes.length]),
-      overHalf("a").map(({ name, bytes }) => [name.slice(2), bytes.length]),
+      await inStore(folder, toldPictures(folder, application)),
+      batches[kept]?.map((picture) => ({ ...picture, kind: "png" })),
     );
-    assert.equal(new Set(told.map(({ name }) => name.slice(0, 1))).size, 1);
     assert.equal((await inStore(folder, messagesOf(application))).length, 1);
   }));
 

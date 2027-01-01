@@ -94,9 +94,15 @@ void test("the person can keep the CV they had, and nothing of the other stays",
     const { id, made } = await pair(folder);
     const before = await inStore(folder, runsOf(id));
     const { cv } = await inStore(folder, tailoringOf(id));
-    await atTime(folder, LATER, bringBack(made));
+    const brought = async () =>
+      (await inStore(folder, runsOf(id)))
+        .flatMap((run) => run.events)
+        .flatMap((event) => (event.kind === "tailor" && event.brought ? [event.brought.off] : []));
+    await atTime(folder, LATER, bringBack(made, [0]));
+    assert.deepEqual(await brought(), [[0]]);
     // Brought twice, the second takes the first one's place.
-    await atTime(folder, LATER + MINUTE, bringBack(made));
+    await atTime(folder, LATER + MINUTE, bringBack(made, [1]));
+    assert.deepEqual(await brought(), [[1]]);
     await atTime(folder, LATER + MINUTE, keepOwnCv(id));
     assert.deepEqual(await inStore(folder, runsOf(id)), before);
     assert.equal((await inStore(folder, tailoringOf(id))).cv, cv);

@@ -344,31 +344,35 @@ void test("the confirmed form and sites read beside a yes to a revoked host's ne
     const larkspur = "https://apply.larkspur.example/form";
     const alder = "careers.alder.example";
     const fresh = "https://careers.alder.example/new";
-    const site = await run(
+    // The read starts later in each round, so in one of them the yes lands between its two parts.
+    const steps = Array.from({ length: 32 }, (_, each) => each);
+    const rounds = await run(
       storageLayer(folder),
-      Effect.gen(function* () {
-        const job = "https://jobs.example.com/10";
-        const appId = yield* confirmApplicationSite(job, "apply.larkspur.example", larkspur);
-        yield* askAndAnswer(appId, "https://careers.alder.example/old", true);
-        const rows = yield* listConfirmedSites;
-        const row = rows.find((each) => each.applicationId === appId && each.domain === alder);
-        if (row === undefined) return yield* Effect.die(new Error("alder is not confirmed"));
-        yield* revokeConfirmedSite(row.id);
-        const runId = yield* startRun(appId, "codex");
-        yield* proposeRoute(runId, { kind: "employer_site", url: fresh, evidence: "Another." });
-        yield* askSite(runId, alder);
-        const yes = answerCard(appId, { domain: alder, confirmed: true });
-        const both = Effect.all([confirmedSite(appId), yes], { concurrency: "unbounded" });
-        const [read] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
-        return read;
-      }),
+      Effect.forEach(steps, (step) =>
+        Effect.gen(function* () {
+          const job = `https://jobs.example.com/10/${step}`;
+          const appId = yield* confirmApplicationSite(job, "apply.larkspur.example", larkspur);
+          yield* askAndAnswer(appId, "https://careers.alder.example/old", true);
+          yield* revokeHost(appId, alder);
+          const runId = yield* startRun(appId, "codex");
+          yield* proposeRoute(runId, { kind: "employer_site", url: fresh, evidence: "Another." });
+          yield* askSite(runId, alder);
+          const before = yield* confirmedSite(appId);
+          const later = Effect.forEach(Array.from({ length: step }), () => Effect.yieldNow);
+          const yes = answerCard(appId, { domain: alder, confirmed: true });
+          const both = Effect.all([Effect.andThen(later, confirmedSite(appId)), yes], {
+            concurrency: "unbounded",
+          });
+          const [during] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
+          return { before, during, after: yield* confirmedSite(appId) };
+        }),
+      ),
     );
-    const before = { form: larkspur, sites: [larkspur] };
-    const after = { form: fresh, sites: [larkspur, fresh] };
-    assert.ok(
-      [before, after].some((pair) => JSON.stringify(pair) === JSON.stringify(site)),
-      JSON.stringify(site),
-    );
+    for (const { before, during, after } of rounds) {
+      assert.deepEqual(before, { form: larkspur, sites: [larkspur] });
+      assert.deepEqual(after, { form: fresh, sites: [larkspur, fresh] });
+      assert.deepEqual(during, during.form === fresh ? after : before);
+    }
   }));
 
 void test("the confirmed form is read while the tool server's connection holds a write", () =>
@@ -416,7 +420,7 @@ void test("an application whose card the person never confirmed has no confirmed
     assert.equal(form, undefined);
   }));
 
-void test("backupDatabase writes a private 0600 single-file SQLite backup", () =>
+void test("backupDatabase writes a backup that only the person can read", () =>
   inFolder(async (folder) => {
     const backupFile = join(folder, "backup.db");
     await run(storageLayer(folder), backupDatabase(backupFile));

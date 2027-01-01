@@ -60,7 +60,8 @@ const given = (number: number, text = ANSWER, save = false) => ({ number, text, 
 void test("an answer is kept with its files, and the next turn is told both", () =>
   inFolder(async (folder) => {
     const application = await asking(folder);
-    await atTime(folder, NOW, keepPictures(folder, application, "See this.", [PICTURE]));
+    const sketch = { name: "sketch.png", bytes: Uint8Array.of(...png(), 1) };
+    await atTime(folder, NOW, keepPictures(folder, application, "See this.", [sketch]));
     await atTime(folder, NOW, answerWithFiles(folder, application, given(1), FILES));
     assert.deepEqual(filesIn(folder, application), ["1.png", "1000000001.png", "1000000002.txt"]);
     assert.deepEqual(await inStore(folder, toldAnswers(application)), [
@@ -69,7 +70,7 @@ void test("an answer is kept with its files, and the next turn is told both", ()
     const told = await inStore(folder, toldAfterSite(folder, application));
     assert.deepEqual(told.messages, ["See this."]);
     assert.deepEqual(told.pictures, [
-      { ...PICTURE, kind: "png" },
+      { ...sketch, kind: "png" },
       { ...PICTURE, kind: "png" },
     ]);
     assert.deepEqual(told.documents, [{ name: NOTES.name, text: NOTES.text }]);

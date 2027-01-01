@@ -1,7 +1,7 @@
 // The ready card shows the form as a fill run handed it over (PRD, Journey B step 8). The picture
 // may show what the person typed, so it is theirs alone, and no upload may send it.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -55,9 +55,14 @@ void test("a picture is listed only once all its bytes are written", () =>
   inFolder(async (folder) => {
     const whole = png(32 * 1024 * 1024);
     const key = { application: APPLICATION, run: 3, handoff: 0 };
+    const dir = join(folder, "attachments", String(APPLICATION));
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "form-3-0.png");
+    writeFileSync(`${file}.part`, PNG);
+    assert.deepEqual(await keptFormPictures(folder, APPLICATION), []);
+    assert.equal(await formPictureBytes(folder, key), null);
     const keeping = keepFormPicture(folder, key, whole).then(() => "kept" as const);
     // What the folder holds at each turn of the write, as a listing made then would find it.
-    const file = join(folder, "attachments", String(APPLICATION), "form-3-0.png");
     const seen: number[] = [];
     for (;;) {
       if (existsSync(file)) seen.push(statSync(file).size);
@@ -67,4 +72,7 @@ void test("a picture is listed only once all its bytes are written", () =>
       seen.filter((length) => length !== whole.length),
       [],
     );
+    assert.deepEqual(readdirSync(dir), ["form-3-0.png"]);
+    assert.deepEqual(await keptFormPictures(folder, APPLICATION), [{ run: 3, handoff: 0 }]);
+    assert.deepEqual(await formPictureBytes(folder, key), whole);
   }));

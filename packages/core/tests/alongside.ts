@@ -63,8 +63,8 @@ const writingAlongside = (folder: string, application: number) => {
 
 /**
  * Runs `effect` while another connection writes to `application` at each turn of the event loop
- * and another at each turn of a second fiber, and says whether it succeeded and what each one's
- * writes did.
+ * and another at each turn of a second fiber, and says how it ended and what each one's writes
+ * did.
  */
 export const keptAlongside = <A, E>(
   folder: string,
@@ -82,10 +82,10 @@ export const keptAlongside = <A, E>(
       // The keeping fiber lets the others in at each step it may, as one that spent its budget of
       // steps before the transaction would.
       const keeping = effect.pipe(Effect.provideService(Scheduler.MaxOpsBeforeYield, 1));
-      const kept = yield* Effect.exit(keeping);
+      const exit = yield* Effect.exit(keeping);
       yield* Fiber.interrupt(writer);
       const loop = yield* Effect.promise(stop);
-      return { kept: Exit.isSuccess(kept), loop, fiber: other.close() };
+      return { exit, kept: Exit.isSuccess(exit), loop, fiber: other.close() };
     }),
   );
 

@@ -182,12 +182,18 @@ void test("a version its model has not made is due", () =>
     assert.deepEqual((await versions(folder, application))?.[1], [made, "due"]);
   }));
 
-void test("nothing is left to compare once one was kept, deleted, sent or put away", () =>
+void test("bringing back the fork's version ends the comparison", () =>
   inFolder(async (folder) => {
     const { application, made } = await compared(folder);
     await atTime(folder, LATER, bringBack(made));
     assert.equal(await versions(folder, application), undefined);
     assert.equal(await versions(folder, made), undefined);
+  }));
+
+void test("deleting a fork removes its version from a visible comparison", () =>
+  inFolder(async (folder) => {
+    const { application, made } = await compared(folder);
+    assert.deepEqual((await versions(folder, application))?.[1], [made, TWO, "opus"]);
     await atTime(folder, LATER, deleteApplication(folder, made, deletedIn(folder, made)));
     assert.equal(await versions(folder, application), undefined);
   }));

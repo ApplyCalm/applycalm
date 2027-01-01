@@ -80,8 +80,13 @@ void test("with one of the two gone or at work again, none is kept", () =>
     assert.equal(busy.reason, "working");
     assert.equal(await kept(folder, application), undefined);
     await atTime(folder, LATER, deleteApplication(folder, made, deletedIn(folder, made)));
+    const runs = await inStore(folder, runsOf(application));
+    const before = await patches(folder, application);
     const gone = await failure(folder, keepVersion(application, "first", asRead));
     assert.ok(gone instanceof VersionsChanged);
+    assert.deepEqual(await inStore(folder, runsOf(application)), runs);
+    assert.deepEqual(await patches(folder, application), before);
+    assert.equal(await kept(folder, application), undefined);
   }));
 
 void test("of a plain copy the first one's version is kept with no mark, as no press made the two", () =>

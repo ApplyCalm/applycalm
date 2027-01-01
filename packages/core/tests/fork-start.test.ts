@@ -109,23 +109,28 @@ const cameBy = async (folder: string, made: number) => {
   return [begins?.kind === "forked" && begins.found, card?.kind === "site" && card.linked];
 };
 
-void test("a fork keeps whether a page led to the site, and that the agent found the job", () =>
-  inFolder(async (folder) => {
-    const id = await tailored(folder);
-    assert.deepEqual(await cameBy(folder, await fork(folder, id)), [undefined, undefined]);
-    const run = await atTime(folder, NOW, startRun(id, "codex"));
-    const found = { kind: "step", step: "foundJob", detail: "jobs.example.com/7" } as const;
-    await atTime(folder, NOW, addRunEvent(run, found));
-    await atTime(folder, NOW, askSite(run, HOST));
-    await inStore(folder, noteLinked({ application: id, run }, []));
-    await atTime(folder, NOW, answerCard(id, { domain: HOST, confirmed: true }));
-    await atTime(folder, NOW, endRun(run, "ended"));
-    const made = await fork(folder, id);
-    assert.deepEqual(await cameBy(folder, made), [true, false]);
-    await yes(folder, made);
-    await approve(folder, made, [0]);
-    assert.deepEqual(await cameBy(folder, await fork(folder, made)), [true, false], "a fork's too");
-  }));
+for (const linked of [true, false])
+  void test(`a fork keeps that ${linked ? "a" : "no"} page led to the site, and that the agent found the job`, () =>
+    inFolder(async (folder) => {
+      const id = await tailored(folder);
+      assert.deepEqual(await cameBy(folder, await fork(folder, id)), [undefined, undefined]);
+      const run = await atTime(folder, NOW, startRun(id, "codex"));
+      const found = { kind: "step", step: "foundJob", detail: "jobs.example.com/7" } as const;
+      await atTime(folder, NOW, addRunEvent(run, found));
+      await atTime(folder, NOW, askSite(run, HOST));
+      await inStore(folder, noteLinked({ application: id, run }, linked ? [HOST] : []));
+      await atTime(folder, NOW, answerCard(id, { domain: HOST, confirmed: true }));
+      await atTime(folder, NOW, endRun(run, "ended"));
+      const made = await fork(folder, id);
+      assert.deepEqual(await cameBy(folder, made), [true, linked]);
+      await yes(folder, made);
+      await approve(folder, made, [0]);
+      assert.deepEqual(
+        await cameBy(folder, await fork(folder, made)),
+        [true, linked],
+        "a fork's too",
+      );
+    }));
 
 /** What the site card of `made` says of a yes that was taken back, and of a page that led there. */
 const siteFacts = async (folder: string, made: number) =>
