@@ -68,6 +68,15 @@ void test("the card of a script that ended goes, and the steps behind it ask not
   assert.deepEqual(shown, ["a", "c"]);
 });
 
+void test("the card of a tool that a script uses goes with the script", async () => {
+  const { steps, takes, card } = scripts();
+  const inside = takes("one/1/1", { script: "one/1" });
+  await setImmediate();
+  steps.ended("one");
+  assert.ok(card("one/1/1").until.aborted);
+  assert.equal(await inside, NO);
+});
+
 void test("a turn that ends lets no step wait", async () => {
   const { gone, shown, takes, card } = scripts();
   const [change, next] = [takes("a", { changes: true }), takes("b")];

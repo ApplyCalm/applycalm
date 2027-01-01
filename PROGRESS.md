@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Pi with the person's own setup, on `feat/own-setup-pi`. Built and tried with Pi 1.12.0 and a scripted model. The council's first round is answered. Next: its second round on the fixes, then the merge.
+1. Pi with the person's own setup, on `feat/own-setup-pi`. Built and tried with Pi 1.12.0 and a scripted model. Pull request #748 holds it, and both rounds of the council are answered. Next: green checks, then the merge.
 2. Applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
 
 The four pull requests for faster checks on GitHub are on `main` since 2027-01-01, as the owner chose. Codex, Claude Code, OpenCode, Antigravity, Kiro and Grok Build have their switch there too.
@@ -40,7 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2027-01-01 The council's first round on Pi's own setup found seven faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
+- 2027-01-01 The council's two rounds on Pi's own setup found eleven faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
 - 2027-01-01 Pi can run with the person's own setup too, the last of the seven. Pi has no permission requests, so ApplyCalm's extension asks before each command, change of a file and tool of theirs, and runs what the card showed. The real Pi 1.12.0 did so with a made-up setup and a scripted model. No real AI has asked yet.
 - 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
 - 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.
