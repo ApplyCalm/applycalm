@@ -3,11 +3,14 @@
 // Codex has gone before the app exits. A stop that fails still lets the app quit, and rises.
 import { app } from "electron";
 import { type QuitAsk, quitAsk } from "./quit-ask.ts";
+import { limitQuit } from "./quit-limit.ts";
+import { quitSteps } from "./quit-steps.ts";
+import { appSites, SAVE_MS } from "./sites-saved.ts";
 import { appTraces } from "./traces.ts";
 
-// Longer than a turn takes to stop, by force if need be (PATIENCE_MS in turn-ends.ts), so a second
-// Quit as the first starts waits.
-const STALL_MS = 13_000;
+// Longer than a turn takes to stop, by force if need be (PATIENCE_MS in turn-ends.ts), and than the
+// save after it, so a second Quit as the first starts waits.
+const STALL_MS = 13_000 + SAVE_MS;
 
 let atOnce = false;
 /** Quits without the question about work it loses, once the person already said the app ends. */
@@ -31,32 +34,34 @@ export function quitAfter(
   stops: readonly (() => Promise<void>)[],
   finish: (stopping: Promise<void>) => Promise<void>,
 ): QuitAsk {
-  let phase: "running" | "waiting" | "allowed" = "running";
-  let since = 0;
+  let steps: ReturnType<typeof quitSteps> | undefined;
+  let saved = false;
+  app.on("session-created", appSites.opened);
   const ask = quitAsk(() => {
     // First, as a turn can take seconds to stop, and PRIVACY.md says that a quit sends nothing.
     appTraces.quit();
-    phase = "waiting";
-    since = performance.now();
-    void finish(endAll(stops)).finally(() => {
-      phase = "allowed";
-      leave();
+    steps = quitSteps({
+      finish: () => finish(endAll(stops)),
+      save: async () => {
+        saved = await appSites.save();
+      },
+      leave: () => leave(),
+      exit: () => app.exit(0),
+      stallMs: STALL_MS,
     });
+    void steps.run();
   });
-  // While a stop hangs, a repeated Quit or signal is the person's way out.
-  const again = () => {
-    if (performance.now() - since >= STALL_MS) app.exit(0);
-  };
   app.on("before-quit", (event) => {
-    if (phase === "allowed") return;
+    if (steps?.isGone()) return;
     event.preventDefault();
-    if (phase === "waiting") again();
+    // While a stop hangs, a repeated Quit or signal is the person's way out.
+    if (steps) steps.again();
     else if (atOnce) ask.signalled();
     else ask.quit();
   });
   const fromSignal = () => {
-    if (phase === "waiting") again();
-    else if (phase === "running") ask.signalled();
+    if (steps) steps.again();
+    else ask.signalled();
   };
   // Electron sets handlers of its own as it starts, which would turn a signal into a plain quit.
   const listen = async () => {
@@ -65,6 +70,7 @@ export function quitAfter(
     process.on("SIGTERM", fromSignal);
   };
   void listen();
+  limitQuit(() => saved);
   return ask;
 }
 

@@ -78,11 +78,11 @@ function startApp(): void {
   const { ELECTRON_RUN_AS_NODE: _asNode, ...inherited } = process.env;
   const env = { ...inherited, APPLYCALM_DEV_URL: pageAddress };
   const started = spawn(electronBinary, [join(out, "main.js")], { stdio: "inherit", env });
-  started.on("exit", (code) => {
+  started.on("exit", (code, signal) => {
     if (app !== started) return;
     app = undefined;
     // The person closed the app, or it failed: the dev run ends as it did.
-    if (!restarting) void stop(endOf(code));
+    if (!restarting) void stop(endOf(code, signal));
   });
   app = started;
 }

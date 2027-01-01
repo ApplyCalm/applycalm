@@ -23,8 +23,8 @@ void test("the dev app starts again on a save in any package its main process ru
 });
 
 void test("a dev run ends as its app did", () => {
-  assert.equal(endOf(0), 0);
-  assert.equal(endOf(3), 3);
+  assert.equal(endOf(0, null), 0);
+  assert.equal(endOf(3, null), 3);
   // A signal ended the app, so it has no code of its own.
-  assert.equal(endOf(null), 1);
+  assert.equal(endOf(null, "SIGKILL"), 1);
 });

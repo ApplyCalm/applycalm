@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { partitionOf } from "@applycalm/browser-engine/browser-profiles";
 import type { Resolve } from "@applycalm/browser-engine/guard/public";
 import { resolverOf } from "@applycalm/browser-engine/resolver";
+import { sessionOf } from "@applycalm/browser-engine/tab";
 import { type BrowserWindow, session } from "electron";
 import type { i18n } from "i18next";
 import { MadeProfileSchema, ProfileIdSchema, ProfileSchema } from "../shared/browser-profiles.ts";
@@ -20,6 +21,7 @@ import type { JobRuns } from "./job-run.ts";
 import { eraseProfile, sitesIn } from "./profile-data.ts";
 import type { ProfilePages } from "./profile-pages.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
+import { appSites } from "./sites-saved.ts";
 import type { Workspace } from "./workspace.ts";
 
 type Runs = Pick<JobRuns, "betweenTurns" | "keepsTabs" | "movesTabs" | "keptIn" | "clearsPages">;
@@ -86,6 +88,8 @@ function serveProfiles(window: BrowserWindow, served: Served): void {
     runs.betweenTurns(() =>
       profiles.remove(id, async () => {
         pages.close(id);
+        // It is out of the settings by now.
+        appSites.removed(sessionOf(id));
         await eraseProfile(id);
       }),
     ),

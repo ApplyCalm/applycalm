@@ -3,6 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { Schema } from "effect";
 import { chromium } from "playwright-core";
+import { codeOfEnd } from "../src/main/limit-end.ts";
 
 // A Mac with Apple silicon translates the whole Intel app the first time it starts, which took
 // longer than a minute on a busy one.
@@ -37,17 +38,21 @@ export function devTools(child: ChildProcess): Promise<string> {
   });
 }
 
-/** Resolves with the exit code of `child` once it has ended by itself, or if it already has. */
+/**
+ * Resolves with the exit code of `child` once it has ended by itself, or if it already has. It is 0
+ * for a quit that the app's own limit ended.
+ */
 export function ended(child: ChildProcess): Promise<number | null> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(child.exitCode);
+  if (child.exitCode !== null || child.signalCode !== null)
+    return Promise.resolve(codeOfEnd(child.exitCode, child.signalCode));
   return new Promise((resolve, reject) => {
     const timer = globalThis.setTimeout(
       () => reject(new Error(`The app still ran ${STEP_MS} ms after its window closed`)),
       STEP_MS,
     );
-    child.once("exit", (code) => {
+    child.once("exit", (code, signal) => {
       clearTimeout(timer);
-      resolve(code);
+      resolve(codeOfEnd(code, signal));
     });
   });
 }
