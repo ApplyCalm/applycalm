@@ -25,10 +25,9 @@ for (const [code, said] of CASES) {
       said.arrived.filter((text) => after(text) !== "applied"),
       [],
     );
-    // A page that thanks the person too, and keeps a menu, a search and a link home.
     const [receipt = ""] = said.arrived;
     const thanked = `Obstgasse\n${DOUBTS[code]?.thanks}\n${receipt}\ninfo@example.com`;
-    assert.equal(after(thanked), "applied");
+    assert.equal(after(thanked, { buttons: ["Home"] }), "applied");
   });
 
   void test(`${code}: a receipt beside a denial, an unfinished step or a list tells nothing`, () => {

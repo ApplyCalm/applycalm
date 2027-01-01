@@ -283,6 +283,11 @@ void test("a birth date is one alone, in any of the languages", () => {
     assert.deepEqual([words, isBirthDate(words)], [words, false]);
 });
 
+function noQuestion(box: ReturnType<typeof seenIn>, first = "combobox") {
+  assert.ok(box, first);
+  assert.equal(box.own, undefined, first);
+}
+
 void describe("a list with no name", () => {
   const FIRST = "--- Select country of birth ---";
   const own = { option: FIRST, asks: "country of birth" };
@@ -303,7 +308,7 @@ void describe("a list with no name", () => {
       '  - option "Oman"',
     ];
     const seen = elementsOf(treeOf(parts, [FIRST, ...COUNTRIES]));
-    assert.equal(seen.get("e3")?.own, undefined);
+    noQuestion(seen.get("e3"));
     assert.equal(seen.get("e4")?.own?.asks, "country of residence");
     const last = seen.get("e9");
     assert.deepEqual([last?.beside, last?.own], ["Date of birth", own]);
@@ -324,11 +329,11 @@ void describe("a list with no name", () => {
 
   void test("keeps that question for a part of the date, and with words of its own beside it", () => {
     for (const first of ["Day", "Select day", "Select number", "Select..."])
-      assert.deepEqual([first, seenIn(BIRTH, [first, "1", "2"])?.own], [first, undefined]);
+      noQuestion(seenIn(BIRTH, [first, "1", "2"]), first);
     const told = [...BIRTH, "- text: (as in your passport)"];
-    assert.equal(seenIn(told, [FIRST, ...COUNTRIES])?.own, undefined);
+    noQuestion(seenIn(told, [FIRST, ...COUNTRIES]));
     const named = treeOf(BIRTH, [FIRST, ...COUNTRIES]).replace("combobox", 'combobox "Day"');
-    assert.equal(elementsOf(named).get("e9")?.own, undefined);
+    noQuestion(elementsOf(named).get("e9"));
   });
 
   void test("of dates in Arabic digits is the person's, whatever its first option asks", () => {
@@ -344,6 +349,6 @@ void describe("a list with no name", () => {
     const grouped = treeOf(BIRTH, []).concat(
       `\n      - group "Asia":\n        - option "${FIRST}"\n        - option "Oman"`,
     );
-    assert.equal(elementsOf(grouped).get("e9")?.own, undefined);
+    noQuestion(elementsOf(grouped).get("e9"));
   });
 });

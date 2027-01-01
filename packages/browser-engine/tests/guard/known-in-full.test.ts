@@ -50,8 +50,10 @@ const labelsOf = (tails: readonly string[], says: readonly SaysAsOn[], gap: stri
   });
 // Every document is tried with some of the words, as all with all take a minute. A list of fewer words
 // than this tries more of the documents with each, so none is left out.
-const some = (all: readonly string[], from: number, spread: number) =>
-  all.filter((_, at) => at % spread === from % spread);
+const some = (all: readonly string[], from: number, spread: number) => {
+  const step = Math.min(all.length, spread);
+  return all.filter((_, at) => at % step === from % step);
+};
 /**
  * `all` cut into `count` parts, each entry with its place in `all`, which picks what it is tried with.
  * A test tries one part, as Bun gives it five seconds and a slow computer needs most of a minute for all.
@@ -107,6 +109,7 @@ void describe("a name as on a document", () => {
             `${one}-${said}`,
           ]);
           const labels = labelsOf(tails, says, gap);
+          assert.ok(labels.length > 0);
           assert.deepEqual([said, opened(labels), lost(labels)], [said, [], []]);
         }
       });
@@ -119,6 +122,7 @@ void describe("a name as on a document", () => {
             return [`${one}${gap}${join}${gap}${next}`, `${one}${gap}${join}${gap}nr`];
           });
           const labels = labelsOf(tails, says, gap);
+          assert.ok(labels.length > 0);
           assert.deepEqual([join, opened(labels), lost(labels)], [join, [], []]);
         }
       });

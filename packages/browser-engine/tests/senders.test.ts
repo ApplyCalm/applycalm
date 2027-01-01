@@ -21,6 +21,7 @@ function collect(): void {
 
 void test("a page's own form is its own", () => {
   const senders = sendersOf<object>();
+  senders.note(HERE, { url: FORM, frame }, OTHER);
   senders.note(HERE, { url: FORM, frame }, HERE);
   assert.equal(senders.of(HERE, { url: FORM, frame }), HERE);
 });

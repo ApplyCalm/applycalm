@@ -91,6 +91,9 @@ void test("the agent's next act waits for what an answer made its page ask, and 
 });
 
 void test("a page that asks for nothing is held after its file until the agent acts or time is up", () => {
+  const idle = gave(ANSWERS);
+  answerOver(idle, 1000);
+  assert.equal(weighSent(idle, saying(FORM), 1010), "pass");
   assert.equal(weighSent(gave(ANSWERS), saying(FORM), MOST_MS), "hold");
   assert.equal(weighSent(gave(ANSWERS), saying(FORM), MOST_MS + 1), "pass");
 });

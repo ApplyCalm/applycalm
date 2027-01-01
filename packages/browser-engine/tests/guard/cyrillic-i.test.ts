@@ -43,7 +43,21 @@ void test("an ordinary word with a Latin i is the agent's, as with its own lette
     "Iмя па бацьку",
   ];
   assert.deepEqual(agents(names), names);
-  assert.deepEqual(agents(names.map(withCyrillicI)), names.map(withCyrillicI));
+  const cyrillic = [
+    "Ім'я",
+    "Ім’я",
+    "ІМ'Я",
+    "ІМ’Я",
+    "ПРІЗВИЩЕ ТА ІМ'Я",
+    "ПІБ",
+    "ПІБ до зміни",
+    "Прізвище та ім'я",
+    "Ваше місто",
+    "Досвід роботи",
+    "Імя па бацьку",
+  ];
+  assert.deepEqual(names.map(withCyrillicI), cyrillic);
+  assert.deepEqual(agents(cyrillic), cyrillic);
 });
 
 void test("a private word is the person's in both spellings", () => {
@@ -57,7 +71,17 @@ void test("a private word is the person's in both spellings", () => {
     "Кредитна картка: дiйсна до",
   ];
   assert.deepEqual(agents(names), []);
+  const cyrillic = [
+    "Ідентифікаційний код",
+    "Ідентифікаційний номер",
+    "Податковий номер, ідентифікаційний код",
+    "Посвідчення особи: серія і номер",
+    "Місяць народження",
+    "Рік народження",
+    "Кредитна картка: дійсна до",
+  ];
   assert.deepEqual(agents(names.map(withCyrillicI)), []);
+  assert.deepEqual(agents(cyrillic), []);
 });
 
 void test("a private word whose Latin i stands for an и, or for an и and an і, is the person's", () => {
