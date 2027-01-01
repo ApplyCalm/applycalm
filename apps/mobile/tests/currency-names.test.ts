@@ -21,3 +21,8 @@ void test("the chosen currency and the one of the phone's region come first, onc
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(ids.length, currenciesWith("", "en").length);
 });
+
+void test("inherited names cannot become preferred currencies", () => {
+  assert.deepEqual(currenciesWith("constructor", "en", ["constructor"]), []);
+  assert.deepEqual(currenciesWith("__proto__", "ar", ["__proto__"]), []);
+});

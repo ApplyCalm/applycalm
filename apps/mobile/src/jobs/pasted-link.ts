@@ -22,11 +22,18 @@ const count = (text: string, sign: string) => text.split(sign).length - 1;
 
 /** The link without the signs at its end that belong to the text around it. */
 function trimmed(link: string): string {
-  const last = link.slice(-1);
-  const opens = OPENS[last];
-  const isAfter =
-    AFTER.test(link) || (opens !== undefined && count(link, last) > count(link, opens));
-  return isAfter ? trimmed(link.slice(0, -1)) : link;
+  const extra = new Map<string, number>();
+  let end = link.length;
+  for (; end > 0; end -= 1) {
+    const last = link.charAt(end - 1);
+    if (AFTER.test(last)) continue;
+    const opens = OPENS[last];
+    if (opens === undefined) break;
+    const left = extra.get(last) ?? count(link, last) - count(link, opens);
+    if (left <= 0) break;
+    extra.set(last, left - 1);
+  }
+  return link.slice(0, end);
 }
 
 export function linkIn(text: string): string | undefined {

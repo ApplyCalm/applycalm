@@ -15,7 +15,7 @@ export function currencyName(code: string, language: Language): string {
 export const currenciesWith = (typed: string, language: Language, first: readonly string[] = []) =>
   [
     ...new Set([
-      ...first.filter((code) => code in NAMES[language]),
+      ...first.filter((code) => Object.hasOwn(NAMES[language], code)),
       ...Object.keys(NAMES[language]),
     ]),
   ]
