@@ -65,9 +65,9 @@ function NoPage({ gone, job, navigation, route }: NoPageProps) {
   );
 }
 
-/** The form of `tab` that waits for Send it. */
-function useHeldForm(page: LivePage, job: PhoneJob | undefined, tab: number | undefined) {
-  const form = heldOn(job, tab);
+/** The form of the page on show that waits for Send it. */
+function useHeldForm(page: LivePage, job: PhoneJob | undefined, { tab, sent }: PageShown) {
+  const form = heldOn(job, tab?.id, sent);
   const held = form?.form;
   // The page takes no more text, and Send it stands where the keys were.
   useEffect(() => {
@@ -144,7 +144,7 @@ export function Live({ route, navigation }: Props) {
   const keyboard = useKeyboard();
   const reader = useScreenReader();
   const [over, setOver] = useState<Over>();
-  const form = useHeldForm(page, job, shown.tab?.id);
+  const form = useHeldForm(page, job, shown);
   // A list has a search of its own, and its sheet makes the room for that.
   const under = shown.list === undefined ? keyboard : { up: false, room: 0 };
   const connection = view.state === "paired" ? view.connection : "away";

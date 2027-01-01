@@ -230,3 +230,25 @@ void test("a field stays in view as the keyboard takes its room, until the perso
   fingers.sized({ ...low, height: 280 });
   assert.equal(fingers.lie().y, -100);
 });
+
+void test("a wheel scrolls the page under the pointer, and a page that went on by itself stops", () => {
+  const { fingers, taps, scrolls, goes, clock } = fingersOn(WIDE);
+  fingers.wheel({ x: 100, y: 50 }, { x: 0, y: 30 });
+  assert.deepEqual(scrolls, [{ place: { x: 200, y: 100 }, by: { x: 0, y: 60 } }]);
+  fingers.touches([], goes({ x: 9, y: 300 }, { x: 9, y: 290 }, { x: 9, y: 280 }));
+  assert.equal(clock.waiting.length, 1);
+  fingers.wheel({ x: 100, y: 50 }, { x: 10, y: -5 });
+  assert.deepEqual(clock.waiting, []);
+  assert.deepEqual(scrolls.at(-1)?.by, { x: 20, y: -10 });
+  // Nothing lies beside the picture, and without one there is nothing to scroll.
+  fingers.wheel({ x: 500, y: 50 }, { x: 0, y: 30 });
+  fingers.shows(undefined);
+  fingers.wheel({ x: 100, y: 50 }, { x: 0, y: 30 });
+  assert.deepEqual([scrolls.length, taps], [4, []]);
+});
+
+void test("a wheel moves a picture that is higher than its room, and then the page", () => {
+  const { fingers, scrolls } = fingersOn({ ...PAGE, height: 700 });
+  fingers.wheel({ x: 100, y: 50 }, { x: 0, y: 130 });
+  assert.deepEqual([fingers.lie().y, scrolls.at(-1)?.by.y], [-100, 30]);
+});

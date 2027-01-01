@@ -64,6 +64,8 @@ export interface PageShown {
   readonly yours: boolean;
   readonly locked: Said<"control">["locked"];
   readonly told: Told | undefined;
+  /** The held form that went out last on the person's Send it here. */
+  readonly sent: string | undefined;
   readonly asking: Asked | undefined;
   readonly question: string | undefined;
   /** What the phone's own field holds, or undefined while the keyboard is closed. */
@@ -87,6 +89,7 @@ export const NOTHING: PageShown = {
   yours: false,
   locked: null,
   told: undefined,
+  sent: undefined,
   asking: undefined,
   question: undefined,
   typing: undefined,

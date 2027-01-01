@@ -105,11 +105,14 @@ export const onField = (body: (now: Watching) => Promise<void>): Promise<void> =
   });
 
 /** The page of application 7 with one tab, before its first picture. */
-export const watching = (body: (now: Watching) => Promise<void>): Promise<void> =>
+export const watching = (
+  body: (now: Watching) => Promise<void>,
+  atComputer = false,
+): Promise<void> =>
   here(async (at) => {
     const guest = await paired(at);
     const tabs = new LiveTabs(at.link, at.clock);
-    const page = new LivePage("7", { ...at, tabs, now: () => 0, cut: new Set() });
+    const page = new LivePage("7", { ...at, tabs, now: () => 0, cut: new Set(), atComputer });
     const shown = (fits: (now: PageShown) => boolean) =>
       until(() => (fits(page.shown()) ? page.shown() : undefined));
     page.sized(SIZE);

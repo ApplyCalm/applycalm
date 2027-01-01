@@ -219,6 +219,12 @@ const PictureHead = Schema.Struct({
   document: Between(0, 2 ** 32 - 1),
 });
 const isPictureHead = Schema.is(PictureHead);
+/** A picture as the desktop app's own window hears of it, with its JPEG beside what it shows. */
+export const PictureSaid = Schema.Struct({
+  type: Schema.Literal("picture"),
+  ...PictureHead.fields,
+  jpeg: Schema.Uint8Array,
+});
 const HEAD = 20;
 
 /** A JPEG of the tab the phone watches. */

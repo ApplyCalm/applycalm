@@ -147,6 +147,14 @@ export class Fingers {
     else this.#goes(this.#doing, first, time);
   }
 
+  /** A computer's wheel or trackpad over the picture at `at`, which goes `by` down and to the end. */
+  wheel(at: Point, by: Point): void {
+    const [room, picture] = [this.#room, this.#picture];
+    if (!room || !picture) return;
+    this.halt();
+    this.#moves({ picture, place: placeAt(at, this.#lie, room, picture) }, { x: -by.x, y: -by.y });
+  }
+
   /** The phone took the touch for itself, as for its way back. */
   cancel(): void {
     this.#doing = undefined;
@@ -215,7 +223,7 @@ export class Fingers {
   }
 
   /** Moves the picture under the finger, and the page by what is past the picture's edge. */
-  #moves({ picture: on, place }: Landed, by: Point): void {
+  #moves({ picture: on, place }: Omit<Landed, "at">, by: Point): void {
     const [room, picture] = [this.#room, this.#picture];
     if (!room || !picture || picture.tab !== on.tab || picture.document !== on.document) return;
     const { lie, rest } = moved(this.#lie, by, room, picture);

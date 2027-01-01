@@ -196,7 +196,7 @@ export const JobChanged = Schema.Struct({
  * The tabs of applications, from the desktop's `browser:state`. A tab the person opened for no
  * application stays on the computer: a phone hears neither its name nor its address.
  */
-const BrowserState = Schema.Struct({
+export const BrowserState = Schema.Struct({
   type: Schema.Literal("browserState"),
   tabs: Schema.Array(
     Schema.Struct({

@@ -4,19 +4,34 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
 import { LOOKS, OTHER_COMPUTER_FILE, OtherComputerLink } from "../../src/main/other-computer.ts";
 import { computerKey } from "../../src/main/phone-key.ts";
 import { SEES_MS } from "../../src/main/phone-notices.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
-import type { OtherComputer } from "../../src/shared/other-computer.ts";
+import { isOfTabs, type OtherComputer } from "../../src/shared/other-computer.ts";
 import { inTime } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
 import { longMessage } from "./long-message.ts";
 import { asking, type Desk, newInvite, shows, withPhones } from "./phone-desk.ts";
 
 const root = testFolder("other-computer");
+const FORM = { id: 61, title: "Apply", address: "https://harbour.example/apply" };
+const MOVES = { canGoBack: false, canGoForward: false, loading: false };
+const SAID = {
+  type: "browserState",
+  tabs: [{ ...FORM, application: "7" }],
+  shown: [{ tab: FORM.id, ...MOVES }],
+};
+/** The other computer with the form of application 7 open. */
+function opensForm({ live }: Desk): void {
+  tabOwners.bindPrimary(FORM.id, 7);
+  const tabs = [{ ...FORM, visit: 1 }];
+  const state = { title: "", address: "", look: "system", shown: 0, tabs, ...MOVES } as const;
+  live.tabs = [{ application: 7, state }];
+}
 const links: OtherComputerLink[] = [];
 // A test that fails before its own quit must not keep the run open.
 after(() => Promise.all(links.map((link) => link.quit())));
@@ -98,6 +113,27 @@ void test("It asks the other computer, and hears what changes there", () =>
     await here.until(() => here.heard.find(({ type }) => type === "jobChanged"));
     const answer = await here.link.ask("listApplications", { after: null });
     assert.deepEqual(answer, { state: "done", value: { applications: [], total: 0, more: false } });
+  }));
+
+void test("It keeps what was said last of the tabs there, for each connection apart", () =>
+  withPhones(async (desk) => {
+    const here = second();
+    opensForm(desk);
+    await pairs(desk, here);
+    assert.deepEqual(await here.until(() => here.link.tabs()), { opened: 1, said: SAID });
+
+    // No page is behind the tab in this test.
+    here.link.tell({ type: "watch", tab: FORM.id, width: 900, height: 700 });
+    const none = await here.until(() => here.heard.find(({ type }) => type === "unwatched"));
+    assert.deepEqual([none, isOfTabs(none)], [{ type: "unwatched", tab: FORM.id }, true]);
+
+    here.link.sleeps();
+    assert.deepEqual([here.link.tabs(), here.link.opened()], [undefined, 1]);
+    // It goes nowhere, and nothing throws.
+    here.link.tell({ type: "unwatch" });
+    await here.link.callAgain();
+    await here.until(open);
+    assert.deepEqual(await here.until(() => here.link.tabs()), { opened: 2, said: SAID });
   }));
 
 void test("It says when nobody looks at this computer, so the phone is told of what waits", () =>

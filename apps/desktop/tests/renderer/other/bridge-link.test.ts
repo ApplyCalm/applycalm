@@ -9,6 +9,7 @@ import { answers as drafts } from "../../../src/renderer/workspace/answer-draft.
 import type {
   ComputerAnswer,
   ComputerChange,
+  ComputerTabs,
   OtherComputer,
   PairedComputer,
 } from "../../../src/shared/other-computer.ts";
@@ -23,25 +24,38 @@ const NEED = {
 const PAIRED: PairedComputer = {
   state: "paired",
   connection: "open",
+  opened: 1,
   name: "Reading room",
   host: "192.168.4.20",
   waiting: [NEED],
   old: false,
 };
 
+const TABS: ComputerTabs = {
+  opened: 1,
+  said: {
+    type: "browserState",
+    tabs: [{ id: 4, application: "7", title: "Apply", address: "https://harbour.example/apply" }],
+    shown: [{ tab: 4, canGoBack: false, canGoForward: false, loading: false }],
+  },
+};
+
 /** The bridge, with every read of the view and every question held until the test answers it. */
 function bridge() {
   const reads: ((view: OtherComputer) => void)[] = [];
   const asked: unknown[] = [];
-  const told: { view: () => void; job: (change: ComputerChange) => void } = {
-    view: () => {},
-    job: () => {},
-  };
+  const said: unknown[] = [];
+  const told: {
+    view: () => void;
+    job: (change: ComputerChange) => void;
+    tabs: (tabs: ComputerTabs) => void;
+  } = { view: () => {}, job: () => {}, tabs: () => {} };
   let answer: ComputerAnswer = { state: "done", value: true };
   let outdated = 0;
   return {
     reads,
     asked,
+    said,
     told,
     answers: (next: ComputerAnswer) => void (answer = next),
     outdated: () => outdated,
@@ -51,6 +65,7 @@ function bridge() {
         asked.push(ask);
         return answer;
       },
+      tellComputer: async (message) => void said.push(message),
       computerOutdated: async () => void (outdated += 1),
       onOtherComputer: (listener) => {
         told.view = listener;
@@ -58,6 +73,10 @@ function bridge() {
       },
       onComputerJob: (listener) => {
         told.job = listener;
+        return () => {};
+      },
+      onComputerTabs: (listener) => {
+        told.tabs = listener;
         return () => {};
       },
     }),
@@ -91,7 +110,7 @@ void test("a computer that is away is not open, and one that said nothing tells 
   const { link, reads } = bridge();
   const heard: FromComputer[] = [];
   link.onMessage((message) => heard.push(message));
-  reads[0]?.({ state: "paired", connection: "away", host: "192.168.4.20", old: true });
+  reads[0]?.({ state: "paired", connection: "away", opened: 1, host: "192.168.4.20", old: true });
   await settled();
   assert.deepEqual([link.isOpen(), heard], [false, []]);
 });
@@ -101,7 +120,7 @@ void test("only what a page here has a button for is asked", async () => {
   assert.deepEqual(await link.ask("getJob", "7"), { state: "done", value: true });
   answers({ state: "unknown" });
   assert.deepEqual(await link.ask("stopJob", "7"), { state: "unknown" });
-  for (const name of ["startJob", "sendHeldForm"] as const)
+  for (const name of ["startJob", "renamePhone"] as const)
     assert.deepEqual(await link.ask(name, { application: "7" }), { state: "refused" });
   assert.deepEqual(asked, [
     { name: "getJob", input: "7" },
@@ -109,6 +128,51 @@ void test("only what a page here has a button for is asked", async () => {
   ]);
   link.outdated();
   assert.equal(outdated(), 1);
+});
+
+void test("what it says of its tabs counts once the page knows of that connection", async () => {
+  const { link, reads, said, told } = bridge();
+  const heard: FromComputer[] = [];
+  const order: string[] = [];
+  link.listen(() => order.push(link.isOpen() ? "open" : "lost"));
+  link.onMessage((message) => {
+    heard.push(message);
+    order.push(message.type);
+  });
+  // The other computer names its tabs while the page still reads that it is there.
+  told.tabs(TABS);
+  link.tell({ type: "unwatch" });
+  assert.deepEqual([heard, said], [[], []]);
+  reads[0]?.({ ...PAIRED, waiting: [] });
+  await settled();
+  assert.deepEqual(order, ["open", "needsYou", "browserState"]);
+
+  const control = { type: "control", tab: 4, yours: true, locked: null } as const;
+  told.tabs({ opened: 1, said: control });
+  // What is left of an earlier connection, or comes before the page knows of the next one.
+  told.tabs({ opened: 2, said: { type: "unwatched", tab: 4 } });
+  assert.deepEqual(heard.at(-1), control);
+  link.tell({ type: "watch", tab: 4, width: 900, height: 700 });
+  assert.deepEqual(said, [{ type: "watch", tab: 4, width: 900, height: 700 }]);
+});
+
+void test("a connection that came back between two looks was lost all the same", async () => {
+  const { link, reads, told } = bridge();
+  const order: string[] = [];
+  link.listen(() => order.push(link.isOpen() ? "open" : "lost"));
+  link.onMessage(({ type }) => order.push(type));
+  reads[0]?.({ ...PAIRED, waiting: [] });
+  await settled();
+  told.tabs({ ...TABS, opened: 2 });
+  told.view();
+  reads[1]?.({ ...PAIRED, waiting: [], opened: 2 });
+  await settled();
+  assert.deepEqual(order, ["open", "needsYou", "lost", "open", "needsYou", "browserState"]);
+  // The next look finds the same connection.
+  told.view();
+  reads[2]?.({ ...PAIRED, waiting: [], opened: 2 });
+  await settled();
+  assert.deepEqual(order.slice(6), ["open", "needsYou"]);
 });
 
 void test("what the person wrote for one computer is gone once this one left it", async () => {

@@ -39,9 +39,16 @@ export function leadsOn(job: PhoneJob): boolean {
 
 export type HeldForm = NonNullable<PhoneJob["forms"]>[number];
 
-/** The form the page of `tab` tried to send last, which waits for its Send it. */
-export const heldOn = (job: PhoneJob | undefined, tab: number | undefined): HeldForm | undefined =>
-  job?.forms?.findLast((form) => form.tab === tab);
+/** The form the page of `tab` tried to send last, which waits for its Send it. The job still names
+ * the one that went out as `sent` until the computer tells of it again. */
+export function heldOn(
+  job: PhoneJob | undefined,
+  tab: number | undefined,
+  sent?: string,
+): HeldForm | undefined {
+  const last = job?.forms?.findLast((form) => form.tab === tab);
+  return last?.form === sent ? undefined : last;
+}
 
 /** Whether the application has a page open, which nobody knows until this connection said it. */
 export type HasPage = boolean | "unknown";
