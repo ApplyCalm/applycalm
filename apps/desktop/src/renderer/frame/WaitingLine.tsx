@@ -9,6 +9,7 @@ import {
   IconButton,
   JobRow,
   measureEdges,
+  useFade,
   type RowMenu,
   RowName,
 } from "@applycalm/ui";
@@ -19,7 +20,6 @@ import { type LineRow, lineRows } from "./line-rows.ts";
 import { LineRests } from "./LineRests.tsx";
 import { RoomHolders } from "./RoomHolders.tsx";
 import { useLineJobs, useLineWords } from "./line-words.ts";
-import { useFade } from "./use-fade.ts";
 
 type Step = "up" | "down" | "start" | "remove";
 
@@ -230,19 +230,19 @@ function Line({
     <section
       data-part="waiting-line"
       aria-label={t("line.title")}
-      className="flex max-h-1/3 min-h-19 flex-col px-2 py-1"
+      className="flex max-h-2/5 min-h-22 shrink-99 flex-col px-2 py-1"
     >
       <p className="flex h-8 shrink-0 items-center gap-2 px-2 text-small font-medium text-ink-muted">
         <span>{t("line.title")}</span>
         <span className="font-normal tabular-nums">{count(rows.length, locale)}</span>
       </p>
-      {rows.some(({ why }) => why === "restart") ? <AfterRestart /> : null}
       <div
         ref={list}
         onScroll={(event) => measureEdges(event.currentTarget)}
         className="working-list min-h-0 overflow-y-auto [scrollbar-width:none]"
       >
         {/* Over the rows, since a long line would hide it below them. */}
+        {rows.some(({ why }) => why === "restart") ? <AfterRestart /> : null}
         <LineRests className="px-2 pb-2" except={strip} />
         <ol className="flex flex-col divide-y divide-line">
           {rows.map((row) => (

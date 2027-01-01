@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { FOCUS } from "../Button.tsx";
 import { Icon } from "../Icon.tsx";
+import { measureEdges, useFade } from "./fade.ts";
 import { JobRow, type RowMenu } from "./JobRow.tsx";
 import { QuietJob, type QuietRow } from "./QuietJob.tsx";
 
@@ -25,13 +26,14 @@ interface SettledGroupProps {
 /** T3 Code's Settled section: its heading folds its rows, which scroll apart from Working on's. */
 export function SettledGroup({ settled, menu, openId, onPick }: SettledGroupProps) {
   const list = useId();
+  const faded = useFade<HTMLUListElement>();
   const { title, count, rows, open, onOpen } = settled;
   if (rows.length === 0) return null;
   return (
     <section
       data-part="settled"
       aria-label={title}
-      className="flex max-h-1/2 shrink-0 flex-col px-2 py-1"
+      className={`flex max-h-3/5 shrink-99 flex-col px-2 py-1 ${open ? "min-h-22" : "min-h-10"}`}
     >
       <button
         type="button"
@@ -46,8 +48,10 @@ export function SettledGroup({ settled, menu, openId, onPick }: SettledGroupProp
       </button>
       <ul
         id={list}
+        ref={faded}
         hidden={!open}
-        className="flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none] [&[hidden]]:hidden"
+        onScroll={(event) => measureEdges(event.currentTarget)}
+        className="working-list flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none] [&[hidden]]:hidden"
       >
         {rows.map((row) => (
           <JobRow
