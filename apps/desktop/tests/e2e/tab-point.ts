@@ -9,19 +9,18 @@ import { fieldAgain } from "@applycalm/browser-engine/pointed";
 import { mayPost } from "@applycalm/browser-engine/presses";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
-import { BrowserWindow, nativeImage, type WebContents } from "electron";
+import { BrowserWindow, type WebContents } from "electron";
 import { Schema } from "effect";
 import { pointApartOnTab } from "./tab-point-apart.ts";
 import { pointBusyOnTab } from "./tab-point-busy.ts";
 import { pointEndsOnTab } from "./tab-point-ends.ts";
 import { pointNamesOnTab } from "./tab-point-names.ts";
+import { COLOUR, outlined } from "./tab-pointed.ts";
 
 const SIZE = { width: 900, height: 700 };
 const VIEW = { x: 120, y: 60, width: 600, height: 640 };
-const COLOUR = { r: 200, g: 66, b: 0 };
 
 const readSpot = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
-const readShot = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.String }));
 
 /** Runs `code` in the page's frame of `name`, its own with none. */
 function inFrame(page: WebContents, name: string, code: string): Promise<unknown> {
@@ -77,17 +76,6 @@ function hears() {
 
 // The page says nothing new between two answers of one question, so another field is in between.
 const IDS = ["city", "yes", "arrow", "legend", "birth", "start", "send"];
-
-/** How many dots of the page's picture have the outline's own colour, which the page never uses. */
-async function outlined(page: WebContents): Promise<number> {
-  const shot = readShot(await page.debugger.sendCommand("Page.captureScreenshot"));
-  const dots = nativeImage.createFromBuffer(Buffer.from(shot.data, "base64")).toBitmap();
-  let found = 0;
-  // A bitmap holds each dot as blue, green, red and alpha.
-  for (let at = 0; at < dots.length; at += 4)
-    if (dots[at] === COLOUR.b && dots[at + 1] === COLOUR.g && dots[at + 2] === COLOUR.r) found += 1;
-  return found;
-}
 
 /** Picks the button that would send the form while the agent has the tab, and then while none does. */
 async function picksSend(page: WebContents, pick: () => Promise<PointedField | undefined>) {

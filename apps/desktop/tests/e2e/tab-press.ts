@@ -44,6 +44,13 @@ export interface Named {
   readonly checked?: boolean;
 }
 
+/** The ref of the element with this role and name in a new read, or "" when it shows none. */
+export async function refOf(reader: PageReader, role: string, name: string): Promise<string> {
+  const read = await reader.snapshot();
+  const found = [...elementsOf("read" in read ? read.read.tree : "")];
+  return found.find(([, seen]) => seen.role === role && seen.name === name)?.[0] ?? "";
+}
+
 /** Takes the act `asked` gives for the element named `name`, on a read of its own. */
 export async function takeOn(
   { reader, run }: Tab,

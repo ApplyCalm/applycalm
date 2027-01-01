@@ -47,10 +47,9 @@ const readSeen = Schema.decodeUnknownSync(
   }),
 );
 // The run, started once for the tests below.
-let ran: Promise<unknown> | undefined;
-const run = () =>
-  (ran ??= lookAllInHost(freshFolder("tab-look-all"), forms.pageUrl("told-scheme")));
-const seen = async () => readSeen(await run());
+let ran: Promise<ReturnType<typeof readSeen>> | undefined;
+const seen = () =>
+  (ran ??= lookAllInHost(freshFolder("tab-look-all"), forms.pageUrl("told-scheme")).then(readSeen));
 
 void test("the first page sees only Light, and Back has no earlier page", LIMIT, async () => {
   const address = forms.pageUrl("told-scheme");

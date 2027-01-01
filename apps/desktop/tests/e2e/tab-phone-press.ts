@@ -30,6 +30,7 @@ import {
   scrollsTo,
   SIZE,
   tellFocus,
+  UNDRAWN,
 } from "./tab-phone.ts";
 import { endOf, FORM, PAGE_SENDS, tapsOn } from "./tab-phone-sends.ts";
 import { inPage, type Run } from "./tab-press.ts";
@@ -76,10 +77,7 @@ async function unready(open: (address: string) => Opening, address: string) {
       await inPage(page, LISTENS);
       const made = await pictured(page);
       const at = await middleOf(page, HEADING);
-      await inPage(
-        page,
-        "new Promise((begun) => document.startViewTransition(() => new Promise(() => begun(true))))",
-      );
+      await inPage(page, UNDRAWN);
       return thenSends(tab, () => phonesOn(page, made, { kind: "tap", ...at }));
     }),
     // This one runs its scripts for a drawing, and yet takes no input before its look is there.

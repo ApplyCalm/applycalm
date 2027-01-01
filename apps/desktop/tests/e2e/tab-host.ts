@@ -1,9 +1,7 @@
-// An Electron main of its own for snapshot.e2e.ts, for held.e2e.ts when APPLYCALM_TAB_RUN is
-// "held", for tab-scheme.e2e.ts when it is "scheme", for tab-look.e2e.ts when it is "look", for
-// tab-look-all.e2e.ts when it is "look-all", for public-web.e2e.ts when it is "public" for turn-person.e2e.ts when it is "turn"
-// for slow-lists.e2e.ts when it is "slow-lists" and for settles.e2e.ts when it is "settles". It imports Electron alone and loads the run's file
-// itself, because a main file that fails to load makes Electron's default app take the focus and
-// wait behind an error box. Any failure here exits with 1 and shows nothing (AGENTS.md, rule 1).
+// An Electron main of its own for the tests that read and act on a real tab: APPLYCALM_TAB_RUN names
+// the run (tab-host-run.ts). It imports Electron alone and loads the run's file itself, because a
+// main file that fails to load makes Electron's default app take the focus and wait behind an error
+// box. Any failure here exits with 1 and shows nothing (AGENTS.md, rule 1).
 import { app } from "electron";
 
 const fail = (cause: unknown): void => {
@@ -92,11 +90,6 @@ async function submitsRun(name: "hold-gaps" | "acts-apart", at: { page: string; 
   return (await import("./tab-acts-apart.ts")).actsApartOfTab(at);
 }
 
-/** The runs of a turn that looks for jobs. */
-async function moreRun(name: "more" | "more-turns", at: { page: string; result: string }) {
-  return (await import("./tab-more.ts")).moreOfTab(name, at);
-}
-
 /** The runs of what a phone sees of the tab, sends to it and starts beside it. */
 async function phoneRun(name: string, made: { readonly page: string; readonly result: string }) {
   if (name === "phone-tries") return (await import("./tab-phone-tries.ts")).phoneTriesOfTab(made);
@@ -160,7 +153,8 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "send-keys")
         return (await import("./tab-send-keys.ts")).sendKeysOfTab({ page, result });
       if (run === "steps") return (await import("./tab-steps.ts")).stepsOfTab({ page, result });
-      if (run === "more" || run === "more-turns") return moreRun(run, { page, result });
+      if (run === "more" || run === "more-turns")
+        return (await import("./tab-more.ts")).moreOfTab(run, { page, result });
       if (run === "slow-lists")
         return (await import("./tab-slow-lists.ts")).slowListsOfTab({ page, result });
       if (run === "settles")

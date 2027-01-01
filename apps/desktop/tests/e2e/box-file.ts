@@ -1,18 +1,16 @@
 // The system's message boxes in a hidden run, which writes each one to a file and reads the pressed
 // button from another (test-run.ts).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "./until.ts";
 
 /** What the file `name` of the app on `userData` holds, or undefined while there is none. */
 export function heldIn(userData: string, name: string): string | undefined {
-  const file = join(userData, name);
-  if (!existsSync(file)) return undefined;
   try {
-    return readFileSync(file, "utf8") || undefined;
+    return readFileSync(join(userData, name), "utf8") || undefined;
   } catch (error) {
-    // The app took the file away between the two looks.
+    // There is none yet, or the app took it away.
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
     throw error;
   }

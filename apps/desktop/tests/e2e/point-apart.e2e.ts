@@ -96,7 +96,7 @@ const toldPast = (userData: string, before: number) =>
     return told > before ? told : undefined;
   });
 
-/** Picks the city in the form on show, with the row's own buttons, and gives its chip. */
+/** Picks the city in the form on show, with the row's own buttons, and waits for its chip. */
 async function picksCity(page: Page, say: Say) {
   await page.locator("[data-part=point]").click();
   const bar = page.locator("[data-part=point-bar]");

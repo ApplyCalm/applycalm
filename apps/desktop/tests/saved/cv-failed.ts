@@ -1,4 +1,5 @@
 // Whether a page that names cv.pdf says that it did not take the file, on its line or beside it.
+import { depthOf } from "@applycalm/browser-engine/read-line";
 
 const TOO_LARGE = String.raw`\btoo (large|big)\b`;
 const FAILED = new RegExp(
@@ -21,12 +22,11 @@ export const bareOf = (line: string): string => line.replaceAll(/ \[[^\]"]*\]/g,
 const FIELD = /^\s*- '?(textbox|combobox|checkbox|radio|spinbutton|listbox|slider|switch)\b/;
 const OTHER_FILE = /[\w)-]\.(pdf|docx?|odt|rtf|txt|png|jpe?g)\b/i;
 const ONE_FILE = /^\s*- '?(listitem|group)\b/;
-const indent = (line: string) => line.search(/\S/);
 
 /** The lines under the one at `start`, with it. */
 export function under(lines: readonly string[], start: number): readonly string[] {
-  const depth = indent(lines[start] ?? "");
-  const after = lines.findIndex((line, at) => at > start && indent(line) <= depth);
+  const depth = depthOf(lines[start] ?? "");
+  const after = lines.findIndex((line, at) => at > start && depthOf(line) <= depth);
   return lines.slice(start, after === -1 ? lines.length : after);
 }
 
@@ -34,8 +34,8 @@ export function under(lines: readonly string[], start: number): readonly string[
 function aroundFile(lines: readonly string[], at: number): readonly string[] {
   let [start, around] = [at, under(lines, at)];
   while (!ONE_FILE.test(lines[start] ?? "")) {
-    const depth = indent(lines[start] ?? "");
-    const parent = lines.findLastIndex((line, index) => index < start && indent(line) < depth);
+    const depth = depthOf(lines[start] ?? "");
+    const parent = lines.findLastIndex((line, index) => index < start && depthOf(line) < depth);
     if (parent === -1) break;
     const wider = under(lines, parent);
     const others = wider.filter((_line, index) => parent + index !== at);

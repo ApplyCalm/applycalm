@@ -3,22 +3,13 @@
 // from another site, and a click after the agent handed the tab over. It gives back how many
 // times each gave the tab to the person, and what an act of the agent's answered after that.
 import { actTab } from "@applycalm/browser-engine/act";
-import { elementsOf } from "@applycalm/browser-engine/elements";
 import { LOAD_LIMIT_MS, navigateTab, navigateWithin } from "@applycalm/browser-engine/navigate";
 import { agentDrives, type TabOwner } from "@applycalm/browser-engine/owner";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { type WebContents, webContents } from "electron";
 import type { Locator, Page } from "playwright-core";
-
-/** The ref of the element with this role and name in a new read, or "" when it shows none. */
-async function refOf(reader: PageReader, role: string, name: string): Promise<string> {
-  const read = await reader.snapshot();
-  const tree = "read" in read ? read.read.tree : "";
-  return (
-    [...elementsOf(tree)].find(([, seen]) => seen.role === role && seen.name === name)?.[0] ?? ""
-  );
-}
+import { refOf } from "./tab-press.ts";
 
 /**
  * Clicks inside the element `selector` as DevTools clicks, which Chromium routes to the frame

@@ -5,6 +5,7 @@ import { navigateWithin } from "@applycalm/browser-engine/navigate";
 import { Schema } from "effect";
 import type { WebContents } from "electron";
 import {
+  acting,
   answerIn,
   boxThenAgent,
   casesOfTab,
@@ -49,17 +50,10 @@ async function agentsBoxes(tab: Tab) {
   const { page, boxes } = tab;
   await opens(tab, "?welcome");
   const welcome = [await reads(tab), await reads(tab)];
-  const acting = {
-    ...tab,
-    held: [],
-    ends: [],
-    letGo: { count: 0, noted: Promise.resolve() },
-    ending: [],
-    waiting: [],
-  };
-  const named = await actOn(acting, { kind: "type", name: "Full name" });
+  const held = acting(tab);
+  const named = await actOn(held, { kind: "type", name: "Full name" });
   const typed = [named, await reads(tab)];
-  const next = await actOn(acting, { kind: "click", name: "Next" });
+  const next = await actOn(held, { kind: "click", name: "Next" });
   const pressed = [next, await reads(tab), await answerIn(page)];
   return { welcome, typed, pressed, drawn: boxes.drawn.length };
 }

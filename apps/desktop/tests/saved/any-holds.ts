@@ -1,9 +1,8 @@
 // What a question of any site's form holds, as the read of its page shows it. The words that ask
 // the question and the choices a list only offers are no answer, whatever they say.
 import type { ElementLine } from "@applycalm/browser-engine/elements";
-import { keyPartsOf, partsOf, textOf } from "@applycalm/browser-engine/read-line";
+import { depthOf, keyPartsOf, partsOf, textOf } from "@applycalm/browser-engine/read-line";
 import type { AnyQuestion, Control } from "./any-questions.ts";
-import { depthOf } from "./questions.ts";
 
 const CHOICES = new Set(["radio", "checkbox", "switch"]);
 export const isChoice = ({ role }: Pick<ElementLine["seen"], "role">) => CHOICES.has(role);
@@ -106,7 +105,7 @@ export function shownOf(
 }
 
 const digits = (words: string) => words.replaceAll(/\D/g, "");
-const squashed = (words: string) => words.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
+export const squashed = (words: string) => words.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
 
 /** Whether `words` hold `asked`, with what a page adds to a date, a phone number or an amount. */
 function wordsHold(words: string, asked: string, role: string): boolean {

@@ -2,9 +2,10 @@
 // and acts. Lever marks a question with ✱ and gives most fields no label, so a question here is the
 // list item around its mark. What each field shows is read last, as Lever empties and fills some.
 import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
+import { depthOf } from "@applycalm/browser-engine/read-line";
 import { optionFor, pickFor, textFor } from "./answers.ts";
 import type { FieldScore, FillScope } from "./fill.ts";
-import { depthOf, fillEach, type Question, questionFrom, type Step } from "./questions.ts";
+import { fillEach, type Question, questionFrom, type Step } from "./questions.ts";
 
 /** The question whose mark is at `mark`: its item, from its first line to the last under it. */
 function questionAt(lines: readonly string[], found: readonly ElementLine[], mark: number) {

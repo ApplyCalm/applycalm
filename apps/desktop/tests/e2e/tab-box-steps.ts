@@ -39,6 +39,16 @@ export async function othersAnswer(page: WebContents): Promise<void> {
   }
 }
 
+/** The tab as `actOn` takes it, with a line that holds no form. */
+export const acting = (tab: Tab) => ({
+  ...tab,
+  held: [],
+  ends: [],
+  letGo: { count: 0, noted: Promise.resolve() },
+  ending: [],
+  waiting: [],
+});
+
 export const titleOf = async (reader: PageReader) => {
   const read = await reader.snapshot();
   return "read" in read ? read.read.title : read.refused;

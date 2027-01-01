@@ -9,10 +9,10 @@ import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapsh
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { BrowserWindow, type Input, type WebContents } from "electron";
-import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { type PagePointing, pagePointing } from "../../src/main/page-pointing.ts";
 import type { PagePointEvent } from "../../src/shared/page-point.ts";
+import { inPage, middleOf, type Spot } from "./tab-pointed.ts";
 
 const SIZE = { width: 900, height: 900 };
 const VIEW = { x: 120, y: 60, width: 640, height: 800 };
@@ -20,10 +20,6 @@ const APPLICATION = 7;
 const ask = (session: number) => ({ application: "7", session, colour: "#c84200" });
 /** What the agent types while the person presses, long enough for many presses between its keys. */
 const TYPED = "Porto ".repeat(60).trim();
-
-const Spot = Schema.Struct({ x: Schema.Number, y: Schema.Number });
-const readSpot = Schema.decodeUnknownSync(Spot);
-type Spot = typeof Spot.Type;
 
 interface Host {
   readonly tab: BrowserTab;
@@ -42,18 +38,6 @@ interface Host {
   reads: () => Promise<PageReader | undefined>;
   now: number;
 }
-
-const inPage = (page: WebContents, code: string): Promise<unknown> =>
-  page.mainFrame.executeJavaScript(code);
-
-/** The middle of the element `id` in the page's window, in its own pixels. */
-const middleOf = async (page: WebContents, id: string): Promise<Spot> =>
-  readSpot(
-    await inPage(
-      page,
-      `(() => { const b = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
-    ),
-  );
 
 /** Leaves what the app takes unanswered, as the page never answers it. */
 const sends = (page: WebContents, method: string, params: object) =>

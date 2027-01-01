@@ -120,14 +120,11 @@ async function askAsAgent(reader: PageReader, tab: WebContents, account: string,
  */
 async function readStillLoading(reader: PageReader, tab: WebContents, slow: string) {
   const parsed = once(tab, "dom-ready");
-  // The load ends only when the next page replaces it, which the result notes.
-  const load = tab.loadURL(slow).then(
-    () => "loaded",
-    (cause: unknown) => String(cause),
-  );
+  // The load ends only when the next page replaces it, which Electron gives as an error.
+  void tab.loadURL(slow).catch(() => undefined);
   await parsed;
   const read = await reader.snapshot();
-  return { read, loading: tab.isLoading(), load };
+  return { read, loading: tab.isLoading() };
 }
 
 /** The ref of the link named `name` in a new read of the tab, or "" when it has none. */
@@ -455,7 +452,7 @@ export async function readTab({ page, result, linkedIn }: Run): Promise<void> {
     employer,
     widget,
     tools,
-    still: { read: slow.read, loading: slow.loading },
+    still: slow,
     navigated,
     acted,
     owned,

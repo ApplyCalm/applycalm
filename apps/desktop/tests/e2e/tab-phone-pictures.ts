@@ -43,7 +43,6 @@ async function streamOf(page: WebContents, answers: boolean): Promise<Stream> {
   };
 }
 
-/** How many pictures a second of a page that moves gives. */
 async function inOneSecond(page: WebContents, answers: boolean): Promise<number> {
   const stream = await streamOf(page, answers);
   await inPage(page, DRAWS);

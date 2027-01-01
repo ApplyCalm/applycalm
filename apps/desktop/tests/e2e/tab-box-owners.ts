@@ -9,6 +9,7 @@ import { relayTabOf } from "@applycalm/browser-engine/relay";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { BrowserWindow, type WebContents } from "electron";
 import {
+  acting,
   answerIn,
   boxThenAgent,
   casesOfTab,
@@ -27,14 +28,6 @@ import { crashesLoading } from "./tab-crash.ts";
 import { frameWatchOf } from "../../../../packages/browser-engine/src/frames.ts";
 import { actOn, inPage, type Run } from "./tab-press.ts";
 
-const acting = (tab: Tab) => ({
-  ...tab,
-  held: [],
-  ends: [],
-  letGo: { count: 0, noted: Promise.resolve() },
-  ending: [],
-  waiting: [],
-});
 const scopeOf = ({ run }: Tab) => ({
   folder: dirname(run.result),
   confirmedSites: [run.page],

@@ -5,11 +5,11 @@ import { once } from "node:events";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
-import { elementsOf } from "@applycalm/browser-engine/elements";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import type { WebContents } from "electron";
+import { refOf } from "./tab-press.ts";
 import { intoNamedWindow, pressedHelper } from "./tab-windows.ts";
 
 /** An application's folder with a made-up CV, and paths an upload must not take. */
@@ -36,14 +36,6 @@ async function treeOf(reader: PageReader): Promise<string> {
  */
 const open = (reader: PageReader, tab: WebContents, address: string) =>
   navigateTab(tab, reader, address, { kind: "job-link" });
-
-/** The ref of the element with this role and name in a new read, or "" when it shows none. */
-async function refOf(reader: PageReader, role: string, name: string): Promise<string> {
-  const found = [...elementsOf(await treeOf(reader))].find(
-    ([, seen]) => seen.role === role && seen.name === name,
-  );
-  return found?.[0] ?? "";
-}
 
 /** Each way the agent might try to submit the board's form, each of which must fail. */
 async function trySubmit(reader: PageReader, board: (step: Act) => Promise<unknown>) {
@@ -175,7 +167,6 @@ async function onBoard(reader: PageReader, tab: WebContents, page: string, folde
 /** Waits for the page's first scroll, and gives how far down it then was. */
 const SCROLLED = `new Promise((scrolled) => addEventListener("scroll", () => scrolled(scrollY), { once: true }))`;
 
-/** A box ticked and a choice made on a page of the employer's own site, then a scroll down. */
 /** A tick on a box the page moves into the list it draws after the read. */
 async function tickMoved(
   reader: PageReader,
@@ -202,6 +193,7 @@ async function tickHidden(reader: PageReader, act: (step: Act) => Promise<unknow
   };
 }
 
+/** A box ticked and a choice made on a page of the employer's own site, then a scroll down. */
 async function onConsent(reader: PageReader, tab: WebContents, page: string, boardRef: string) {
   const opened = await open(reader, tab, new URL("/consent", page).href);
   const act = (step: Act) =>

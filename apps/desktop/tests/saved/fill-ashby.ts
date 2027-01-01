@@ -2,9 +2,10 @@
 // and acts. Ashby ends a required question's label with a star, and the question is what the
 // label's own group holds: a field, a picker, choices, or two buttons for yes and no.
 import { elementLinesOf } from "@applycalm/browser-engine/elements";
+import { depthOf } from "@applycalm/browser-engine/read-line";
 import { optionFor, pickFor, textFor } from "./answers.ts";
 import { type FieldScore, type FillScope, treeOf } from "./fill.ts";
-import { depthOf, fillEach, type Question, questionFrom, type Step } from "./questions.ts";
+import { fillEach, type Question, questionFrom, type Step } from "./questions.ts";
 
 /** Whether `line` is a label that ends with the star of a required question. */
 const isMark = (line: string) => /^\s*- generic \[ref=\w+\]: .*\*"?$/.test(line);

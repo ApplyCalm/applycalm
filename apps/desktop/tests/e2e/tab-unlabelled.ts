@@ -2,7 +2,8 @@
 import { PersonsTab } from "@applycalm/browser-engine/owner";
 import { elementLinesOf } from "@applycalm/browser-engine/elements";
 import { type Case, hiddenOf, open, type Tick, tickIn } from "./tab-labelled-open.ts";
-import { inPage, theirsIn, treeOf } from "./tab-labelled.ts";
+import { theirsIn, treeOf } from "./tab-labelled.ts";
+import { inPage } from "./tab-press.ts";
 
 /** Boxes a page hides and draws with words of its own, which no label joins to them. */
 export async function unlabelledOf(on: Case) {
