@@ -20,6 +20,7 @@ import {
 } from "../shared/tool-calls.ts";
 import { parseCollectorAnswer, TEST_COLLECTOR, type TracesBridge } from "../shared/traces.ts";
 import { parseCountsToday, USE_TODAY, type UseCountsBridge } from "../shared/use-counts.ts";
+import { listens } from "./send.ts";
 
 export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   KnownProvidersBridge &
@@ -32,8 +33,7 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
   getKnownProviders: async () => parseKnownProviders(await ipcRenderer.invoke(KNOWN_CHANNELS.get)),
   onKnownProviders: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseKnownProviders(raw));
-    ipcRenderer.on(KNOWN_CHANNELS.changed, receive);
-    return () => ipcRenderer.off(KNOWN_CHANNELS.changed, receive);
+    return listens(KNOWN_CHANNELS.changed, receive);
   },
   changeTool: async (change) =>
     parseToolSaved(await ipcRenderer.invoke(TOOL_CHANNELS.change, change)),
@@ -47,8 +47,7 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
     parseToolUpdated(await ipcRenderer.invoke(TOOL_CHANNELS.update, update)),
   onToolUpdating: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseToolUpdating(raw));
-    ipcRenderer.on(TOOL_CHANNELS.updating, receive);
-    return () => ipcRenderer.off(TOOL_CHANNELS.updating, receive);
+    return listens(TOOL_CHANNELS.updating, receive);
   },
   addSetup: async (add) => parseSetupAdded(await ipcRenderer.invoke(SETUP_CHANNELS.add, add)),
   changeSetupLook: async (look) =>

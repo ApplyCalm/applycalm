@@ -112,6 +112,32 @@ void test(
   },
 );
 
+/** In the page: hears of each change the bridge tells of, ends that, and gives what came back. */
+const endsHearing = () =>
+  Object.entries(window.applycalm)
+    .filter(([name]) => name.startsWith("on"))
+    .map(([name, hear]) => {
+      const end: unknown = Reflect.apply(hear, undefined, [() => undefined]);
+      return [
+        name,
+        typeof end === "function" ? typeof Reflect.apply(end, undefined, []) : "no end",
+      ];
+    });
+
+void test("the page gets no part of ipcRenderer back once it hears no more", LIMIT, async () => {
+  const app = await startApp(freshFolder("security-hearing"), SETTINGS);
+  try {
+    const given = await app.page.evaluate(endsHearing);
+    assert.ok(given.length > 20, `${given.length} changes`);
+    assert.deepEqual(
+      given.filter(([, back]) => back !== "undefined"),
+      [],
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 after(() => {
   neverInFront();
 });

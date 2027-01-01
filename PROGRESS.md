@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The app's page gets nothing of Electron's own back when it stops hearing of a change. It got the list of what the preload code hears.
 - 2027-01-01 Five tests of the desktop no longer hang on the machine's pace or on a stand-in, as the council asked. One of them now has a real file that cannot be removed.
 - 2027-01-01 Six tests of the design checks fail now when a check goes blind to an inert page, misses words over the product's name, or takes the focus or a style sheet from the page it reads.
 - 2027-01-01 The preload code uses its two helpers for every call with no answer and every word with nothing beside it, where 13 files wrote them out. The page can call and hear what it could before.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The harness tests share a recorded Codex turn, a CV and a job. The OpenCode harness uses the same summary instructions as the other command line tools.
 - 2027-01-01 Browser tests now catch a missing field, a repeated tab announcement and a listing cut before its last complete line.
 - 2027-01-01 The browser now uses the same rules for reading indentation in forms and labels. Its tests share examples of fields, buttons and pages after submission.
-- 2027-01-01 Three end-to-end tests now check the day an application is snoozed to, the file kept with an answer as the app quits, and a job that is dismissed on the page of followed employers and goes out on the phone.

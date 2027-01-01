@@ -9,7 +9,7 @@ import {
   parseOtherComputer,
   parsePairStart,
 } from "../shared/other-computer.ts";
-import { done, hears } from "./send.ts";
+import { done, hears, listens } from "./send.ts";
 
 export const otherComputerBridge: OtherComputerBridge = {
   getOtherComputer: async () => parseOtherComputer(await ipcRenderer.invoke(COMPUTER_CHANNELS.get)),
@@ -26,12 +26,10 @@ export const otherComputerBridge: OtherComputerBridge = {
   onComputerJob: (listener) => {
     const receive = (_event: IpcRendererEvent, said: unknown) =>
       listener(parseComputerChange(said));
-    ipcRenderer.on(COMPUTER_CHANNELS.jobChanged, receive);
-    return () => ipcRenderer.off(COMPUTER_CHANNELS.jobChanged, receive);
+    return listens(COMPUTER_CHANNELS.jobChanged, receive);
   },
   onComputerTabs: (listener) => {
     const receive = (_event: IpcRendererEvent, said: unknown) => listener(parseComputerTabs(said));
-    ipcRenderer.on(COMPUTER_CHANNELS.tabs, receive);
-    return () => ipcRenderer.off(COMPUTER_CHANNELS.tabs, receive);
+    return listens(COMPUTER_CHANNELS.tabs, receive);
   },
 };

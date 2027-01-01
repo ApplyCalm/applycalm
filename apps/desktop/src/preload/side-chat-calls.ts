@@ -7,7 +7,7 @@ import {
   SIDE_CHANNELS,
   type SideChatCalls,
 } from "../shared/side-chat.ts";
-import { done } from "./send.ts";
+import { done, listens } from "./send.ts";
 
 export const sideChatCalls: SideChatCalls = {
   sideChat: async (application) =>
@@ -17,7 +17,6 @@ export const sideChatCalls: SideChatCalls = {
   clearSideChat: (application) => done(SIDE_CHANNELS.clear, application),
   onSideChatChanged: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
-    ipcRenderer.on(SIDE_CHANNELS.changed, receive);
-    return () => ipcRenderer.off(SIDE_CHANNELS.changed, receive);
+    return listens(SIDE_CHANNELS.changed, receive);
   },
 };
