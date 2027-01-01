@@ -3,12 +3,15 @@
 // owner reads every change to this file line by line (rule 28).
 import { NO, YES } from "./own-extension.ts";
 
-interface ScriptStep {
+interface Allowed {
   readonly call: string;
-  /** The call of the script that takes it. */
-  readonly script: string;
   /** Whether it changes a file. */
   readonly changes: boolean;
+  readonly isScript?: boolean;
+}
+interface ScriptStep extends Allowed {
+  /** The call of the script that takes it. */
+  readonly script: string;
 }
 
 export class ScriptSteps {
@@ -40,9 +43,19 @@ export class ScriptSteps {
     next.goes();
   }
 
+  /** A step has a yes. Nothing waits for a script, as it asks for each step, and Pi runs only some
+   * of them at once. */
+  allowed({ call, changes, isScript = false }: Allowed): void {
+    // An agent can give a step the id of one that is over.
+    this.#calls.delete(call);
+    if (!isScript) this.#running.set(call, changes);
+  }
+
   ended(call: string): void {
     this.#running.delete(call);
     this.#over(call).abort();
+    // A step is named after the tool that takes it, as `call/1`.
+    for (const [inside, over] of this.#calls) if (inside.startsWith(`${call}/`)) over.abort();
     this.#next();
   }
 
@@ -63,17 +76,18 @@ export class ScriptSteps {
 
   /** What Pi hears for a step, which `ask` asks the person about until its signal aborts. */
   async alone(
-    { call, script, changes }: ScriptStep,
+    step: ScriptStep,
     gone: AbortSignal,
     ask: (until: AbortSignal) => Promise<string>,
   ): Promise<string> {
+    const { script, changes } = step;
     // A tool that takes steps of its own asks for each, so nothing has to wait for the tool.
     this.#running.delete(script);
     const until = AbortSignal.any([gone, this.#over(script).signal]);
     if (!(await this.#turnOf(changes, until))) return NO;
     try {
       const said = await ask(until);
-      if (said === YES && !until.aborted) this.#running.set(call, changes);
+      if (said === YES && !until.aborted) this.allowed(step);
       return said;
     } finally {
       this.#isAsking = false;

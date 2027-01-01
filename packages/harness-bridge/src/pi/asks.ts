@@ -179,8 +179,13 @@ export function piAsks(person: AskPerson | undefined, mark: string): PiAnswers {
       if (step === undefined) return { value: HIDDEN };
       const ask = (until: AbortSignal) => stepAnswer(step, person, until);
       const { call, script } = step;
-      if (script === undefined) return { value: await ask(gone) };
-      return { value: await scripts.alone({ call, script, changes: isChange(step) }, gone, ask) };
+      const isScript = step.from === "pi" && step.tool === "codemode";
+      const about = { call, changes: isChange(step), isScript };
+      if (script !== undefined)
+        return { value: await scripts.alone({ ...about, script }, gone, ask) };
+      const said = await ask(gone);
+      if (said === YES) scripts.allowed(about);
+      return { value: said };
     },
   };
 }

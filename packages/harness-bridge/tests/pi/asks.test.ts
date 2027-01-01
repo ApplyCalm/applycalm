@@ -5,6 +5,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { AskAnswer, AskPerson, HarnessAsk } from "../../src/asks.ts";
 import { piAsks } from "../../src/pi/asks.ts";
 
@@ -251,4 +252,40 @@ void test("a script that writes a file twice shows what the first write left", a
   ended("one");
   assert.deepEqual(await taking("one/2", "bash", { command: "ls" }), NOT_ALLOWED);
   assert.equal(cards.length, 2);
+});
+
+/** A message of the agent that takes the steps `calls`, each with its tool, all with a yes. */
+async function inOneMessage(t: TestContext, calls: Readonly<Record<string, string>>) {
+  const run = asking(t);
+  const places = { cwd: run.root, home: join(run.root, "home") };
+  const take = (call: string, tool: string) =>
+    run.step({ from: "pi", ...places, call, tool, input: { command: "make letters" } });
+  for (const [call, tool] of Object.entries(calls)) await take(call, tool);
+  const write = (call = "one/1") =>
+    run.taking(call, "write", { path: run.at("letter.txt"), content: "Hello" });
+  return { ...run, take, write };
+}
+
+void test("a script's change of a file waits for a command of the same message", async (t) => {
+  const { cards, write, ended, at } = await inOneMessage(t, { two: "bash", one: "codemode" });
+  const change = write();
+  await setImmediate();
+  assert.equal(cards.length, 2);
+  writeFileSync(at("letter.txt"), "Dear\n");
+  ended("two");
+  assert.deepEqual(await change, GOES_ON);
+  assert.match(json(cards[2]), /Dear/u);
+});
+
+void test("a script's change of a file waits for no other script, which Pi can hold back", async (t) => {
+  const { write } = await inOneMessage(t, { one: "codemode", two: "codemode" });
+  assert.deepEqual(await write(), GOES_ON);
+});
+
+void test("a script can have the id of a step that is over", async (t) => {
+  const { take, write, ended } = await inOneMessage(t, { one: "bash" });
+  ended("one");
+  assert.deepEqual(await write(), NOT_ALLOWED);
+  await take("one", "codemode");
+  assert.deepEqual(await write("one/2"), GOES_ON);
 });
