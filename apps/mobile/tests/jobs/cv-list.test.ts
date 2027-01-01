@@ -8,7 +8,12 @@ import type { Schema } from "effect";
 import { CvCovers, coverOf } from "../../src/jobs/cv-covers.ts";
 import { CvList } from "../../src/jobs/cv-list.ts";
 import type { CallEnd } from "@applycalm/core/phone-side/calls";
-import { here, LIMIT, needs } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import {
+  connection,
+  here,
+  LIMIT,
+  needs,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { allowed, answers, comesBack } from "./cv-here.ts";
 import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
@@ -155,4 +160,15 @@ void test(
     await until(() => calls.length === 2);
     assert.equal(coverOf(covers.shown(), "4", false), undefined);
   },
+);
+
+void test("a list this app cannot read says that the app is too old", LIMIT, () =>
+  here(async (at) => {
+    const guest = await allowed(at);
+    const list = new CvList(at.link);
+    list.watched(true);
+    await answers(guest, ["listCvs", 1], null);
+    await connection(at.link, "updatePhone");
+    assert.equal(list.shown().rows, undefined);
+  }),
 );

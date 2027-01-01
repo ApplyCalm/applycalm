@@ -2,11 +2,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TFunction } from "i18next";
-import { recipientWords, aboutWords, leftOutWords } from "../../../src/screens/finds/job-words.ts";
+import {
+  aboutWords,
+  filterWords,
+  leftOutWords,
+  reasonWords,
+  recipientWords,
+} from "../../../src/screens/finds/job-words.ts";
 import {
   endedWords,
   endWords,
   lookedWords,
+  missedWords,
   newsOutWords,
   newsWords,
   notAnewWords,
@@ -253,4 +260,48 @@ void test("the person hears which company gets their profile", () => {
   );
   assert.match(recipientWords(t, { provider: "pi", model: "mistral/large" }), /go to mistral/);
   assert.match(recipientWords(t, { provider: "codex", model: null }), /your Codex account uses/);
+});
+
+void test("a job in Left out says why, but not where its gap or the person's no says it", () => {
+  const why = (kind: "against" | "silent" | "requires" | "mentions" | "unfit" | "saidNo") =>
+    plain(reasonWords(t, { kind, what: "German" }));
+  assert.equal(why("against"), "Doesn’t match: German");
+  assert.equal(why("silent"), "Doesn’t mention German");
+  assert.equal(why("requires"), "Requires German");
+  assert.equal(why("mentions"), "Mentions German");
+  assert.deepEqual(
+    [why("unfit"), why("saidNo"), reasonWords(t, undefined)],
+    [undefined, undefined, undefined],
+  );
+});
+
+void test("what a list is sorted by reads as the person chose it", () => {
+  const label = "a visa";
+  assert.equal(filterWords(t, { wish: "Close to a station" }), "Close to a station");
+  assert.equal(plain(filterWords(t, { label, keep: "only" })), "Only jobs with a visa");
+  assert.equal(plain(filterWords(t, { label, keep: "plus" })), "Not required: a visa");
+  assert.equal(plain(filterWords(t, { label, keep: "out" })), "Without a visa");
+});
+
+void test("each reason for a page that was not read has words of its own", () => {
+  const reasons = [
+    "signIn",
+    "needsYes",
+    "keptOff",
+    "notOpened",
+    "noTab",
+    "unreadable",
+    "private",
+    "noList",
+  ] as const;
+  const said = reasons.map((why) => missedWords(t, why));
+  assert.equal(new Set(said).size, reasons.length);
+  assert.match(said[0] ?? "", /password.*on your computer/);
+});
+
+void test("a search that found nothing to read says so, and goes on at the computer", () => {
+  assert.equal(ends({ now: "noPages" })?.title, "The search found no pages");
+  assert.equal(ends({ now: "cut", problem: "noList" })?.title, "No jobs found on the page");
+  for (const more of [{ now: "noPages" }, { now: "cut", problem: "noList" }] as const)
+    assert.equal(ends(more)?.there, true);
 });

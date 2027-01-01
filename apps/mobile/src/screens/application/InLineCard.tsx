@@ -8,7 +8,8 @@ import { SPACE } from "../../theme/tokens.ts";
 import { useLink } from "../../use.ts";
 import { LimitNote } from "../LimitNote.tsx";
 import { type LineRow, lineRows } from "@applycalm/core/phone-side/line-rows";
-import { reasonOf, startOf, WAITS } from "../line-words.ts";
+import { WAITS } from "../applications/status-marks.ts";
+import { reasonOf, startOf } from "../line-words.ts";
 import type { CardOf } from "./card.ts";
 
 /** Where the application stands in the line. The list tells of it, and can come after the job. */

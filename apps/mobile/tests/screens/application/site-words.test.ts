@@ -9,6 +9,8 @@ const SITE = {
   domain: "vacancies.gov.qz",
   asked: "2026-12-25T08:00:00.000Z",
 };
+const BOARD = { ...SITE, board: true } as const;
+const FRAMED = { ...SITE, framed: true } as const;
 const PORTAL = { ...SITE, board: true, portal: true } as const;
 
 void test("a portal's card says who fills it, and that its form on Ashby saves each answer", () => {
@@ -32,4 +34,22 @@ void test("a portal's card offers by hand, and to say it is none, and never the 
   const { confirm, reject } = siteWords(t, PORTAL);
   assert.equal(reject, "I’ll apply myself");
   assert.equal(confirm, "Not a government portal");
+});
+
+void test("each kind of site has its own question, and words for its two answers", () => {
+  const { t } = wordsIn("en");
+  assert.deepEqual(siteWords(t, SITE), {
+    question: "Is this the employer’s site?",
+    confirm: "This is the employer’s site",
+    reject: "Not this site",
+  });
+  assert.deepEqual(siteWords(t, BOARD), {
+    question: "Let the agent fill this job board’s form?",
+    confirm: "Fill it for me",
+    reject: "I’ll apply myself",
+  });
+  const framed = siteWords(t, FRAMED);
+  assert.equal(framed.question, "Let the agent fill the form from this site?");
+  const questions = [SITE, BOARD, FRAMED, PORTAL].map((site) => siteWords(t, site).question);
+  assert.equal(new Set(questions).size, questions.length);
 });

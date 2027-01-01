@@ -16,7 +16,7 @@ import { useColours, useLanguage } from "../../theme/look.tsx";
 import { HAIRLINE, ICON, LINE_HEIGHT, MOST, SIZE, SPACE, TOUCH } from "../../theme/tokens.ts";
 import { AskSite, type SiteAsk } from "./AskSite.tsx";
 import { KeyBar } from "./KeyBar.tsx";
-import { lineLooks } from "./line-words.ts";
+import { lineLook } from "./line-words.ts";
 
 interface ToldProps {
   readonly line: Line | undefined;
@@ -36,7 +36,7 @@ function Told({ line, most, onHeight, yours }: ToldProps) {
     Math.round(SIZE.small * LINE_HEIGHT[language]) * Math.min(PixelRatio.getFontScale(), MOST.bar);
   // A phone draws lines a part of a point higher than they are, and that must not move the page.
   const room = Math.ceil(row * (yours ? 2 : line === undefined ? 0 : 1)) + 1;
-  const look = line === undefined ? undefined : lineLooks(t)[line];
+  const look = line === undefined ? undefined : lineLook(t, line);
   if (look === undefined && most === 0 && !yours) return null;
   return (
     <View

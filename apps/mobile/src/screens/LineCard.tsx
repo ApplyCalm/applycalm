@@ -20,7 +20,8 @@ import {
   waitsUntilContinue,
 } from "@applycalm/core/phone-side/line-rows";
 import { LimitNote } from "./LimitNote.tsx";
-import { reasonOf, WAITS } from "./line-words.ts";
+import { WAITS } from "./applications/status-marks.ts";
+import { reasonOf } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";
 import { WorkingRow } from "./WorkingRow.tsx";
 

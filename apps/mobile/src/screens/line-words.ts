@@ -1,11 +1,7 @@
 // What a row of the waiting line says, in the desktop's own words (renderer/frame/line-words.ts).
 import type { TFunction } from "i18next";
-import Clock from "lucide-react-native/icons/clock";
 import { isolated } from "../isolated.ts";
-import type { Mark } from "../parts/Marked.tsx";
 import type { LineRow } from "@applycalm/core/phone-side/line-rows";
-
-export const WAITS: Mark = { icon: Clock, tone: "inkMuted" };
 
 /** What an application waits for. */
 export function reasonOf(t: TFunction, { says }: Pick<LineRow, "says">): string {

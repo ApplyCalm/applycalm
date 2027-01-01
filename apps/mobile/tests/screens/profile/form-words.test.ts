@@ -8,6 +8,7 @@ import {
   clashing,
   fieldsFor,
   problemWords,
+  saveWords,
   titleOf,
 } from "../../../src/screens/profile/form-words.ts";
 import { wordsIn } from "../../../src/words.ts";
@@ -69,4 +70,11 @@ void test("what both sides changed is named, and the end of a job by its last ye
 void test("the button that adds a removed job or entry again names which it is", () => {
   equal(anewWords(t, "job"), "Add as a new job");
   equal(anewWords(t, "entry"), "Add as a new entry");
+});
+
+void test("the button that saves a form says what it saves", () => {
+  equal(saveWords(t, "contact"), "Save contact facts");
+  const kinds = ["contact", "preferences", "job", "work", "entry", "study"] as const;
+  const said = [...kinds, "certification" as const].map((kind) => saveWords(t, kind));
+  equal(new Set(said).size, said.length);
 });
