@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { browser } from "./kept-tabs-browser.ts";
+import { browser, MOST_KEPT } from "./kept-tabs-browser.ts";
 
 /** Sets of tabs that nine applications had, all of them out of work by now. */
 function leftOver(first: number) {
@@ -106,6 +106,37 @@ void test("no turn of another application takes tabs whose form is on its way", 
     held.clear();
     assert.equal(tabs.all().length, 2);
     assert.ok([sends, 11_101].includes(turn(3)), "the site answered, so both are free");
+  } finally {
+    end();
+  }
+});
+
+void test("a set Undo can still bring back makes room for one application, not for each that asks", () => {
+  const { tabs, waiting, held, turn, end } = browser(11_200);
+  try {
+    const all = Array.from({ length: MOST_KEPT + 1 }, (_, at) => at + 1);
+    for (const application of all) {
+      waiting.add(application);
+      turn(application);
+    }
+    assert.equal(tabs.room(20), false);
+    // Its minute runs, so no other turn takes the set it left.
+    tabOwners.leaveOwner(1);
+    held.add(11_200);
+    assert.equal(tabs.room(20), true);
+    waiting.add(20);
+    assert.equal(turn(20), 11_206);
+    assert.equal(tabs.room(21), false, "as many forms wait again as the app keeps");
+    // Tabs that stay for a phone are still there for the next turn of their own application.
+    waiting.delete(2);
+    held.add(11_201);
+    waiting.add(30);
+    turn(30);
+    assert.deepEqual([tabs.room(21), tabs.room(2)], [false, true]);
+    // With the minute over the next turn can have the set.
+    held.clear();
+    assert.equal(tabs.room(21), true);
+    assert.equal(turn(21), 11_200);
   } finally {
     end();
   }
