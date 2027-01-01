@@ -1,7 +1,7 @@
 // Deleting an application with everything kept of it (T3_FEATURES §2), as T3 Code deletes a
 // thread. Saved answers, the profile and the CVs are the person's own and stay. A CV they removed
 // goes with the last application that names it.
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
@@ -9,6 +9,7 @@ import { applicationFolder } from "./applications.ts";
 import { folderOf } from "./attachments.ts";
 import { leaveFamily } from "./fork-hold.ts";
 import { markMessages } from "./mention-marks.ts";
+import { removeTreeSync } from "./private-file.ts";
 import { dropRemovedCvs } from "./remove-cv.ts";
 
 /** The applications whose runs tell of application `id`: as one looked at, suggested or written to. */
@@ -102,7 +103,7 @@ function putBack(folders: readonly string[], aside: string): void {
 function setAside(folders: readonly string[], aside: string): () => void {
   const undo = () => {
     putBack(folders, aside);
-    rmSync(aside, { recursive: true, force: true });
+    removeTreeSync(aside);
   };
   mkdirSync(aside, { recursive: true });
   try {

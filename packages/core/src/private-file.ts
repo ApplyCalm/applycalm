@@ -1,6 +1,17 @@
 // Keeps personal-data files readable only by the person (0600 on Unix, Next 66 / Next 71).
-import { closeSync, fchmodSync, fsyncSync, openSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fchmodSync,
+  fsyncSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { chmod, open, readdir } from "node:fs/promises";
+import { join } from "node:path";
 
 /** Owner read and write only, matching the error log's file mode. */
 export const PRIVATE_FILE_MODE = 0o600;
@@ -82,12 +93,43 @@ export function removeFilesSync(files: readonly string[]): void {
   const failed: unknown[] = [];
   for (const file of files) {
     try {
-      rmSync(file, { force: true });
+      unlinkSync(file);
     } catch (error) {
-      failed.push(error);
+      if (!isMissing(error)) failed.push(error);
     }
   }
   if (failed.length > 0) throw new AggregateError(failed, "Some files were not removed");
+}
+
+function removeTree(path: string): void {
+  try {
+    if (!lstatSync(path).isDirectory()) return unlinkSync(path);
+    for (const name of readdirSync(path)) removeTree(join(path, name));
+    rmdirSync(path);
+  } catch (error) {
+    // It is not there, or another program took it away first.
+    if (!isMissing(error)) throw error;
+  }
+}
+
+const RETRY_MS = 50;
+const HELD = new Set<unknown>(["EBUSY", "EPERM", "EACCES", "ENOTEMPTY"]);
+const isHeld = (error: unknown): boolean =>
+  error instanceof Error && "code" in error && HELD.has(error.code);
+
+/**
+ * Removes `path` with all in it, when it is there, and of a link the link alone. Node's `rmSync`
+ * deletes what is in the folder a Windows junction leads to. Windows also keeps the folder of a
+ * program until that has ended, so one that is held is tried again `retries` times.
+ */
+export function removeTreeSync(path: string, retries = 0): void {
+  try {
+    removeTree(path);
+  } catch (error) {
+    if (retries === 0 || !isHeld(error)) throw error;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_MS);
+    removeTreeSync(path, retries - 1);
+  }
 }
 
 /**

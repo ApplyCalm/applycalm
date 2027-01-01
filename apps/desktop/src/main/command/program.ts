@@ -1,15 +1,16 @@
 // Runs the program for one command of the command line tool, with no window and before the app
 // itself would start (ARCHITECTURE §9). The app's own program is the only one the packages hold
 // that can read a workspace, as its fuses keep it from running a script.
-import { spawn } from "node:child_process";
 import { sep } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { app } from "electron";
 import { SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import { readInput } from "./input.ts";
 import { CODES } from "./lines.ts";
+import { openApp } from "./open-app.ts";
 import { inLine } from "./plain.ts";
 import { type Outside, runCommand } from "./run.ts";
+import { dropOpened } from "../windows-tools.ts";
 import { commandIn, type Handover } from "./words.ts";
 
 /** Writes to `stream`. A reader that left, such as `head`, has all it wanted. */
@@ -35,20 +36,6 @@ function appFile({ APPIMAGE, APPDIR }: NodeJS.ProcessEnv): string {
   return inside && APPIMAGE ? APPIMAGE : process.execPath;
 }
 
-/**
- * Starts the app with `link`, as the system does for the bookmark. An app that is open takes it
- * from this second start, and otherwise the started one stays open.
- */
-const openApp = (link: string, env: NodeJS.ProcessEnv): Promise<void> =>
-  new Promise((done, fail) => {
-    const started = spawn(appFile(env), [link], { detached: true, stdio: "ignore", env });
-    started.once("error", fail);
-    started.once("spawn", () => {
-      started.unref();
-      done();
-    });
-  });
-
 /** Gives `message` to the app that holds the lock of this data folder, if one is open. */
 function handOver(message: Handover): boolean {
   if (!app.requestSingleInstanceLock(message)) return true;
@@ -62,7 +49,7 @@ function handOver(message: Handover): boolean {
  */
 export async function runIfCommand(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<void> {
   const words = commandIn(argv);
-  if (words === undefined) return undefined;
+  if (words === undefined) return dropOpened(process.env);
   if (process.platform === "darwin") app.setActivationPolicy("prohibited");
   const say = writerTo(process.stderr);
   const outside = {
@@ -72,7 +59,7 @@ export async function runIfCommand(argv: readonly string[], env: NodeJS.ProcessE
     say,
     input: async () => readInput(),
     rereads: process.platform === "win32",
-    open: (link: string) => openApp(link, env),
+    open: (link: string) => openApp({ program: appFile(env), link, env }),
     handOver,
     now: Date.now,
     elapsed: () => performance.now(),

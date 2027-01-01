@@ -1,6 +1,15 @@
 // Which file of a CV goes to a form first (ARCHITECTURE §12.4).
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { tmpdir } from "node:os";
@@ -60,4 +69,31 @@ void test("a saved record that cannot be read stops no fill, and its Word file g
   const at = approved("ar", cvDocx(printedIn("ar")));
   writeFileSync(join(at, "resume.json"), '{"printed":{"language":"ar"');
   assert.equal(await wordCopyIn(at), "none");
+});
+
+void test("a folder, a link to one and a link to nothing in the Word file's place are no Word copy", async () => {
+  const at = approved("ar");
+  const file = join(at, "resume.docx");
+  const other = join(folder, "a-folder");
+  mkdirSync(other, { recursive: true });
+  const places = [
+    () => mkdirSync(file),
+    () => symlinkSync(other, file, "junction"),
+    () => symlinkSync(join(folder, "gone"), file, "junction"),
+  ];
+  for (const place of places) {
+    place();
+    assert.equal(await wordCopyIn(at), "none");
+    rmSync(file, { recursive: true });
+  }
+});
+
+void test("a Word file or a record the system refuses to read is no Word copy, and stops no fill", async () => {
+  // Windows has no right that keeps a file from its own person.
+  const refused = process.platform === "win32" ? "first" : "none";
+  for (const name of ["resume.docx", "resume.json"]) {
+    const at = approved("ar", cvDocx(printedIn("ar")));
+    chmodSync(join(at, name), 0o000);
+    assert.equal(await wordCopyIn(at), refused, name);
+  }
 });

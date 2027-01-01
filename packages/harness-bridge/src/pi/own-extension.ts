@@ -2,7 +2,7 @@
 // override"). Pi asks nothing by itself, so this asks before each step but a read, as T3 Code's
 // extension does. Pi loads a copy of this file, so it imports nothing of ApplyCalm's. The owner reads
 // every change to it line by line (rule 28).
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 
 /** The one answer that lets a step through. Any other is why it doesn't. */
@@ -59,7 +59,7 @@ function given() {
   const file = process.env["APPLYCALM_START"] ?? "";
   delete process.env["APPLYCALM_START"];
   const text = readFileSync(file, "utf8");
-  rmSync(file);
+  unlinkSync(file);
   const parts: unknown = JSON.parse(text);
   return (name: string): string => {
     const value: unknown = parts instanceof Object ? Reflect.get(parts, name) : undefined;

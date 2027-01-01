@@ -30,7 +30,7 @@ export type Installer = (typeof INSTALLERS)[Flag]["system"];
 
 export interface BuildTarget {
   readonly forTests: boolean;
-  /** Absent for a plain app folder on this Mac, the quick build of development. */
+  /** Absent for a plain app folder for this computer, the quick build of development. */
   readonly installer: Installer | undefined;
   /** The folder under `dist` its code is put together in, which it empties as it starts. */
   readonly stage: string;
@@ -48,7 +48,7 @@ export function buildTarget(args: readonly string[]): BuildTarget {
   const [flag] = flags;
   if (flag === undefined) {
     const [stage, output] = forTests ? ["app-test", "pack-test"] : ["app", "pack"];
-    const targets = Platform.MAC.createTarget("dir");
+    const targets = Platform.current().createTarget("dir");
     return { forTests, installer: undefined, stage, output, targets };
   }
   if (forTests) throw new Error("An installer cannot include test code.");

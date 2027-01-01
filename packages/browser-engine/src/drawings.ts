@@ -21,6 +21,16 @@ const FRAME_DRAWN = `new Promise((ends) => {
   sight.observe(document.documentElement);
   ${DRAWS}
 })`;
+
+/**
+ * Lets a watched tab draw in a window nobody can see, or ends that: one the person closed while the
+ * app goes on, one behind another window or a locked screen. Chromium on Windows stops drawing in
+ * each of them, and a picture asked for then never comes. The other systems draw on.
+ */
+export function drawsUnseen(page: WebContents, draws: boolean): void {
+  if (process.platform === "win32") page.setBackgroundThrottling(!draws);
+}
+
 // How often to look whether a frame that has yet to answer is still there, as one that goes or
 // moves on never answers.
 const LOOK_MS = 50;

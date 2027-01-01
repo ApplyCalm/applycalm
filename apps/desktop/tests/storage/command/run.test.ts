@@ -12,6 +12,7 @@ import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { joinLine } from "@applycalm/core/waiting-line";
 import { Effect, Schema } from "effect";
+import { AppNotOpened } from "../../../src/main/command/open-app.ts";
 import { readMessage } from "../../../src/main/command/words.ts";
 import { readJobLink } from "../../../src/shared/job-link.ts";
 import { MESSAGE_MAX } from "../../../src/shared/job.ts";
@@ -374,3 +375,22 @@ void test("on Windows send refuses letters that arrived as question marks", soon
   }
   assert.equal((await sentAs("elsewhere", "??", false)).code, 0);
 });
+
+void test(
+  "an app that does not open is told of in the app's language, with the system's reason",
+  soon,
+  async () => {
+    const desk = new Desk("broken");
+    desk.broken = new AppNotOpened("spawn EACCES");
+    for (const [language, says] of [
+      ["en", /^ApplyCalm did not open\. Open it yourself/u],
+      ["ar", /لم يُفتح ApplyCalm/u],
+    ] as const) {
+      const settings = JSON.stringify({ language, appearance: "system" });
+      writeFileSync(join(desk.data, "settings.json"), settings);
+      assert.equal(await desk.run("start", LINK), 4);
+      assert.match(desk.said, says);
+      assert.match(desk.said, /spawn EACCES/u);
+    }
+  },
+);

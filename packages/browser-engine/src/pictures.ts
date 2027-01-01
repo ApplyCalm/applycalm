@@ -7,7 +7,7 @@
 // phone-zoom.e2e.ts.
 import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
-import { asksOf, DRAWN, framesDrew, untilHeld } from "./drawings.ts";
+import { asksOf, DRAWN, drawsUnseen, framesDrew, untilHeld } from "./drawings.ts";
 import { type Shared, shareDebugger } from "./look.ts";
 
 export interface TabPicture<Mark> {
@@ -286,6 +286,7 @@ function starts(page: WebContents): Stream {
     () => page.off("destroyed", closed),
   );
   streams.set(page, stream);
+  drawsUnseen(page, true);
   stream.stops.push(shareDebugger(page, (shared) => shares(stream, shared)));
   return stream;
 }
@@ -296,6 +297,7 @@ function ends(stream: Stream): void {
   streams.delete(page);
   clearTimeout(stream.again);
   stream.awaited?.takes(undefined);
+  if (!page.isDestroyed()) drawsUnseen(page, false);
   if (!page.isDestroyed() && stream.relay !== undefined) {
     tells(page, "Page.stopScreencast");
     if (!stream.relay) {

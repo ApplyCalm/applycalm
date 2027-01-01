@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARK, TOOL } from "../src/main/command/words.ts";
-import type { BuildTarget } from "./build-target.ts";
+import type { BuildTarget, Installer } from "./build-target.ts";
 
 /** Where the program is, seen from the script's folder. */
 const PROGRAMS = { mac: "../../MacOS/ApplyCalm", linux: "../../applycalm" } as const;
@@ -18,9 +18,15 @@ exec "$(dirname -- "$self")/${program}" ${MARK.join(" ")} "$@"
 // can end the command. A link and a text go on standard input there (DEVELOPERS.md).
 const batch = ["@echo off", `"%~dp0..\\..\\ApplyCalm.exe" ${MARK.join(" ")} %*`, ""].join("\r\n");
 
+/** The system a plain app folder is for, which is this computer's. */
+const here = (): Installer => {
+  if (process.platform === "win32") return "windows";
+  return process.platform === "darwin" ? "mac" : "linux";
+};
+
 export function writeCommand(
   folder: string,
-  { installer = "mac" }: Pick<BuildTarget, "installer">,
+  { installer = here() }: Pick<BuildTarget, "installer">,
 ) {
   mkdirSync(folder, { recursive: true });
   if (installer === "windows") writeFileSync(join(folder, `${TOOL}.cmd`), batch);

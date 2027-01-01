@@ -63,7 +63,10 @@ export class Desk implements Outside {
     this.said += text;
   };
   readonly input = async () => ({ text: this.given });
+  /** Why the app does not open, or undefined while it does. */
+  broken: Error | undefined;
   readonly open = async (link: string) => {
+    if (this.broken !== undefined) throw this.broken;
     this.opened.push(link);
   };
   readonly handOver = (message: Handover) => {

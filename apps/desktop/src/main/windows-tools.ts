@@ -22,6 +22,39 @@ function systemTool(env: Env, ...parts: readonly string[]): string {
 export const powershell = (env: Env): string =>
   systemTool(env, "WindowsPowerShell", "v1.0", "powershell.exe");
 
+const OPENS = "APPLYCALM_OPENS";
+const OPENS_WITH = "APPLYCALM_OPENS_WITH";
+
+// The words come in variables, so PowerShell reads none of them as a command. The program it starts
+// would hand them on to all it starts, so they go first.
+const OPEN = [
+  "$ErrorActionPreference = 'Stop'",
+  `$program = $env:${OPENS}`,
+  `$word = $env:${OPENS_WITH}`,
+  `Remove-Item Env:${OPENS}, Env:${OPENS_WITH}`,
+  "Start-Process -FilePath $program -ArgumentList $word",
+].join("; ");
+
+/**
+ * What starts `program` with the one word `word`, and ends at once. A program Node starts on Windows
+ * keeps the output of the one that started it, so whoever reads that waits until both have ended.
+ * One PowerShell starts keeps nothing. It puts no quotation marks around a word with a space.
+ */
+export function openApart(env: Env, program: string, word: string) {
+  if (/[\s"]/u.test(word))
+    throw new Error("The word to open a program with has a space or a quote");
+  return {
+    command: powershell(env),
+    args: ["-NoProfile", "-NonInteractive", "-Command", OPEN],
+    env: { ...env, [OPENS]: program, [OPENS_WITH]: word },
+  };
+}
+
+/** Takes out of `env` what `openApart` gives PowerShell, so nothing the app starts gets the link. */
+export function dropOpened(env: NodeJS.ProcessEnv): void {
+  for (const name of [OPENS, OPENS_WITH]) delete env[name];
+}
+
 /** What ends process `pid` and every program it started, which Windows leaves running by itself. */
 export function endTree(env: Env, pid: number) {
   return { command: systemTool(env, "taskkill.exe"), args: ["/pid", String(pid), "/t", "/f"] };

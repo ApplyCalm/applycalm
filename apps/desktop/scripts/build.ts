@@ -36,6 +36,7 @@ import { ABOUT, encryptsCookies, packConfig, updatesOf } from "./pack-config.ts"
 import { buildPdfPage } from "./pdf-page.ts";
 import { sideBundles } from "./preload-bundle.ts";
 import { signingOf, withKeyFile } from "./signing.ts";
+import { unpackedResources } from "./unpacked.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = buildTarget(process.argv.slice(2));
@@ -201,8 +202,7 @@ const config = packConfig(target, {
   command,
 });
 
-const macDir = process.arch === "arm64" ? "mac-arm64" : "mac";
-const resourcesApp = join(output, macDir, "ApplyCalm.app", "Contents", "Resources", "app");
+const resourcesApp = join(output, ...unpackedResources(process), "app");
 const stampFile = join(output, ".electron-stamp");
 const packed = { packConfig: config, version, arch: process.arch, builderVersion };
 const stamp = stampOf(packed, [legal, command]);
@@ -220,5 +220,5 @@ if (forTests && !clean && canReuseTestApp(stampFile, stamp, resourcesApp)) {
     `Packed ApplyCalm ${version} with Electron ${electronVersion}${forTests ? " for tests" : ""}.`,
   );
 }
-if (installer === undefined || installer === "mac")
+if (installer === "mac" || (installer === undefined && process.platform === "darwin"))
   for (const app of macApps(output)) checkMacApp(app, { signed: signing.signed, forTests });

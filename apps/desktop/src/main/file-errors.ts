@@ -40,6 +40,11 @@ export function isBusy(error: unknown): boolean {
   return codeOf(error) === "EBUSY";
 }
 
+/** True when Windows keeps a file or a folder because a program has it, or a file in it, open. */
+export function isHeld(error: unknown): boolean {
+  return isBusy(error) || isRefused(error) || codeOf(error) === "ENOTEMPTY";
+}
+
 /** True when a file operation failed for a reason the system gives, such as a missing file. */
 export function isFileError(error: unknown): boolean {
   return codeOf(error) !== undefined;

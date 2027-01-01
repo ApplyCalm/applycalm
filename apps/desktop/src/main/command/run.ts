@@ -26,6 +26,7 @@ import {
   speechOf,
   stageLines,
 } from "./lines.ts";
+import { AppNotOpened } from "./open-app.ts";
 import { asJson, inLine } from "./plain.ts";
 import { POLL_MS, type Seen, seen } from "./quiet.ts";
 import { reserveWait, UnsafeWaitPath } from "./run-wait.ts";
@@ -254,6 +255,8 @@ function whyNot({ t, language }: Speech, error: unknown): readonly string[] {
   if (error instanceof NotDone) return [error.message];
   if (error instanceof UnsafeWaitPath || error instanceof NotPrivate)
     return [t("commandLine.waitFolder")];
+  if (error instanceof AppNotOpened)
+    return [t("commandLine.notOpened", { product }), inLine(error.message, language)];
   if (error instanceof ApplicationNotFound)
     return [t("commandLine.noApplication", { number: error.id })];
   if (error instanceof WorkspaceUnread) {

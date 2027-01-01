@@ -22,7 +22,7 @@ import type { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { defaultProfile, profileOr, profilesOf } from "../shared/browser-profiles.ts";
 import type { Settings } from "../shared/settings.ts";
-import { isMissing } from "./file-errors.ts";
+import { isHeld, isMissing } from "./file-errors.ts";
 import {
   withDefault,
   withFound,
@@ -97,8 +97,21 @@ export interface BrowserProfiles {
   readonly remove: (id: string, erase: () => Promise<void>) => Promise<Settings | "busy">;
 }
 
-const removed = (data: string, id: string) =>
-  rm(profileFolder(data, id), { recursive: true, force: true, maxRetries: 3 });
+const removed = (data: string, id: string, maxRetries = 3) =>
+  rm(profileFolder(data, id), { recursive: true, force: true, maxRetries });
+
+/**
+ * Deletes the folder of a profile the person just removed, whose sites' data is erased. On Windows
+ * it stays for the next start (`settle`), as Chromium has files in it open until the app ends.
+ */
+async function deletes(data: string, id: string): Promise<void> {
+  if (process.platform !== "win32") return removed(data, id);
+  try {
+    await removed(data, id, 0);
+  } catch (error) {
+    if (!isHeld(error)) throw error;
+  }
+}
 
 /** The profiles besides the first that have a folder in `data`. */
 async function foundIn(data: string): Promise<string[]> {
@@ -268,7 +281,7 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
       // The page open on New application goes with it, so the next new one follows the default.
       if (next.now() === id) next.put(undefined);
       // It is gone for the person now. What fails here is reported, and the next start ends it.
-      const steps = [() => workspace(forgetProfile(id)), changed, erase, () => removed(data, id)];
+      const steps = [() => workspace(forgetProfile(id)), changed, erase, () => deletes(data, id)];
       for (const step of steps) await step().catch(failed);
       return saved;
     },
