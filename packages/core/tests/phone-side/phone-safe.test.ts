@@ -72,6 +72,17 @@ void test("a person who leaves as the computer is being kept is not paired", LIM
   }),
 );
 
+void test("an app that closes then waits until its safe has let the computer go", LIMIT, () =>
+  here(async (at) => {
+    const { saved } = await saving(at);
+    at.link.stopPairing();
+    const settled = at.link.settled();
+    saved();
+    await settled;
+    assert.equal(at.box.text, null);
+  }),
+);
+
 void test("a phone that cannot forget a computer it left shows it, to forget it again", LIMIT, () =>
   here(async (at) => {
     const { guest, saved } = await saving(at);

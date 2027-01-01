@@ -51,8 +51,7 @@ export function serveOtherComputer(
   const wake = () => void link.callAgain().catch(failed);
   powerMonitor.on("suspend", link.sleeps);
   powerMonitor.on("resume", wake);
-  // The person may have updated the other computer meanwhile, which ends no wait by itself.
-  window.on("focus", wake);
+  window.on("focus", link.atWindow);
   const stopLooking = followLooks(window, link);
   void link.start().catch(failed);
   return {
@@ -60,8 +59,8 @@ export function serveOtherComputer(
       stopLooking();
       powerMonitor.off("suspend", link.sleeps);
       powerMonitor.off("resume", wake);
-      window.off("focus", wake);
-      link.quit();
+      window.off("focus", link.atWindow);
+      await link.quit();
     },
   };
 }
