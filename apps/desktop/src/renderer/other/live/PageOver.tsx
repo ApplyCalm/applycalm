@@ -5,11 +5,12 @@ import type { Box, PageShown } from "@applycalm/core/phone-side/live/page-shown"
 import type { HeldForm } from "@applycalm/core/phone-side/waits";
 import { Button, Dialog } from "@applycalm/ui";
 import { Send } from "lucide-react";
-import { type RefObject, useEffect, useRef } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Choices } from "../../workspace/HandBack.tsx";
 import { LANDED_MS } from "../../workspace/stop-phase.ts";
 import { useHeld } from "../held.ts";
+import { heldOn } from "./keys.ts";
 
 interface OverProps {
   readonly page: LivePage;
@@ -31,18 +32,25 @@ interface MessageProps {
   readonly stage: OverProps["stage"];
 }
 
+/** Enter that is still down from the page would else press the button that took the focus. */
+const onKeyDown = (event: KeyboardEvent) => {
+  if (heldOn(event)) event.preventDefault();
+};
+
 /** The page's own message, whose words are the site's and not the app's. A site can stand in the
  * page of another, so it names the one the other computer says, or none. */
 function PageMessage({ box, answering, onAnswer, stage }: MessageProps) {
   const { t } = useTranslation();
-  const ok = useRef<HTMLButtonElement>(null);
+  // Cancel where there is one, as the other answer can send the form.
+  const first = useRef<HTMLButtonElement>(null);
   // It opens over the page whenever that says so, and what is pressed just then was for the page.
   const stands = useHeld(box !== undefined, LANDED_MS, box?.id);
   useEffect(() => {
-    if (stands) ok.current?.focus();
+    if (stands) first.current?.focus();
   }, [stands]);
   const site = box?.site;
   const off = answering || !stands;
+  const asks = box?.kind === "confirm";
   return (
     <Dialog
       open={box !== undefined}
@@ -52,12 +60,17 @@ function PageMessage({ box, answering, onAnswer, stage }: MessageProps) {
       focusAfter={stage}
       footer={
         <>
-          {box?.kind === "confirm" ? (
-            <Button disabled={off} onClick={() => onAnswer(false)}>
+          {asks ? (
+            <Button ref={first} disabled={off} onClick={() => onAnswer(false)} {...{ onKeyDown }}>
               {t("commands.cancel")}
             </Button>
           ) : null}
-          <Button ref={ok} disabled={off} onClick={() => onAnswer(true)}>
+          <Button
+            ref={asks ? undefined : first}
+            disabled={off}
+            onClick={() => onAnswer(true)}
+            {...{ onKeyDown }}
+          >
             {t("other.page.ok")}
           </Button>
         </>

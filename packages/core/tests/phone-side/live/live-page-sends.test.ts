@@ -87,9 +87,12 @@ void test(
       guest.end.end();
       await shown(({ told }) => told === "maybeSent");
       const again = await connectsAgain(now);
+      const taken = page.takeControl();
+      const call = await hears(again, "call");
       await holds(again, true);
-      await shown(({ yours }) => yours);
-      assert.equal(page.shown().told, "maybeSent");
+      await again.end.send({ type: "answer", id: call.id, done: true });
+      await taken;
+      assert.deepEqual([page.shown().yours, page.shown().told], [true, "maybeSent"]);
     }),
 );
 
