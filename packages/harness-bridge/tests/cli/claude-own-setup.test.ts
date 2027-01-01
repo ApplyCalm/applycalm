@@ -183,6 +183,8 @@ void test("two requests at once each get their own answer, and one Claude Code t
     answers.map(({ request_id }) => request_id),
     ["second"],
   );
+  assert.equal(answers[0]?.response?.["behavior"], "allow");
+  assert.equal(answers[0]?.response?.["toolUseID"], "use-second");
   assert.equal(gone[0]?.aborted, true);
 });
 

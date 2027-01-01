@@ -215,7 +215,11 @@ void test("the fill prompt fills the other fields and asks its questions before 
   const { prompt } = EMPTY_FILL;
   const handedOver = [...prompt.matchAll(/sensitive_field/g)].map(({ index }) => index);
   assert.equal(handedOver.length, 1);
-  assert.ok((handedOver[0] ?? -1) > prompt.indexOf("8. When every field you can fill is filled"));
+  const ask = prompt.indexOf("7. When a required field");
+  const handoff = prompt.indexOf("8. When every field you can fill is filled");
+  assert.ok(ask >= 0 && handoff > ask);
+  assert.ok((handedOver[0] ?? -1) > handoff);
+  assert.match(prompt.slice(handoff).split("\n")[0] ?? "", /sensitive_field/);
   assert.match(prompt, /7\. When a required field other than the person's own is still empty, ask/);
   assert.match(prompt, /and the CV is attached where the form takes one, call ac_handoff/);
   // A page with a person's field and a Next button is handed over once, for both, and a page whose

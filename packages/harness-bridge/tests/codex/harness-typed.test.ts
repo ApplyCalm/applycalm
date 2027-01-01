@@ -14,6 +14,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const runs = join(here, "..", "runs");
 const program = join(here, "..", "fixtures", "codex", "mock-server.ts");
 const answerOf = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+const readCatalog = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      models: Schema.Array(Schema.Struct({ slug: Schema.String })),
+    }),
+  ),
+);
 const spawned = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
 /** Runs a turn in which Codex asks to run a command, and answers what it started and was told. */
@@ -55,6 +62,10 @@ async function turnWith(
       }),
     );
     const catalog = join(folder, "applycalm-catalog.json");
+    if (model !== undefined && customModels.includes(model)) {
+      const { models } = readCatalog(readFileSync(catalog, "utf8"));
+      assert.ok(models.some(({ slug }) => slug === model));
+    }
     return {
       ended,
       asked: asked.map(({ kind }) => kind),

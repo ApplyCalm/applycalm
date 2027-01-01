@@ -1,10 +1,10 @@
 // ac_job_record over MCP, as Codex calls it, on a real workspace folder (ARCHITECTURE §3.6). The
 // server is one application's, so the record goes to that application and no other.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication, listApplications } from "@applycalm/core/applications";
+import { addApplication, applicationFolder, listApplications } from "@applycalm/core/applications";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Layer, ManagedRuntime, Schema, Stream } from "effect";
@@ -72,8 +72,13 @@ void test("ac_job_record keeps the job for the run's application, and no other",
       ["Orchard Lane", "Support Engineer"],
       [null, null],
     ]);
-    const [dir] = readdirSync(join(folder, "applications"));
-    assert.match(readFileSync(join(folder, "applications", dir ?? "", "job.md"), "utf8"), /Answer/);
+    const dir = await store(folder, applicationFolder(id));
+    assert.ok(dir);
+    const saved = readFileSync(join(folder, dir, "job.md"), "utf8");
+    assert.ok(saved.includes(JOB.description));
+    const other = (await store(folder, listApplications)).find((row) => row.id !== id);
+    assert.ok(other);
+    assert.equal(await store(folder, applicationFolder(other.id)), null);
     // The run's feed shows that the agent read the job.
     const [run] = await store(folder, runsOf(id));
     assert.deepEqual(

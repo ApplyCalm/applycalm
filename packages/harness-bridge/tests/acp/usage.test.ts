@@ -54,7 +54,11 @@ void test("OpenCode counts reasoning apart from output, and tells the session's 
   const unpriced = acpUsage(free.hears, "openai/sample", { ownKey: true });
   const none = { amount: 0, currency: "USD" };
   unpriced.hear({ sessionUpdate: "usage_update", used: 1, size: 2, cost: none });
-  assert.deepEqual(free.told, []);
+  assert.equal(free.told.length, 0);
+  unpriced.answered(answer({ ...spent, totalTokens: 130 }));
+  const [report] = free.told[0] ?? [];
+  assert.ok(report?.tokens);
+  assert.ok(!("costUsd" in report));
 });
 
 void test("Kiro tells credits as each reply ends, and no tokens", () => {

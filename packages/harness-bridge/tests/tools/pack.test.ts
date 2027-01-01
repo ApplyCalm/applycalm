@@ -268,6 +268,8 @@ for (const { tool, kind, other, file, ...words } of TOOLS)
     assert.deepEqual(await answersTo({ ...once, before: ended }), [DIED]);
   });
 
+const last = (task: string) => task.slice(task.lastIndexOf("\n") + 1);
+
 void test("packTurn and emailTurn pass structured JSON data and name their tool", async () => {
   const pack = await packTurn({
     job: JOB,
@@ -277,6 +279,16 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
     ...WROTE_NOTHING,
   });
   assert.match(pack.prompt, /ac_pack_prepare/);
+  const data = Schema.decodeUnknownSync(
+    Schema.fromJsonString(
+      Schema.Struct({
+        job: Schema.Unknown,
+        cv: Schema.String,
+      }),
+    ),
+  );
+  assert.deepEqual(data(last(pack.task)), { job: JOB, cv: "resume.pdf" });
+  assert.deepEqual(savedOf(last(pack.task)).savedAnswers, [savedIn("Notice period", "4 weeks")]);
   assert.match(pack.task, /Cedar Loom/);
 
   const email = emailTurn({
@@ -286,6 +298,7 @@ void test("packTurn and emailTurn pass structured JSON data and name their tool"
     ...WROTE_NOTHING,
   });
   assert.match(email.prompt, /ac_email_draft/);
+  assert.deepEqual(data(last(email.task)), { job: JOB, cv: "resume.pdf" });
   assert.match(email.task, /careers@cedarloom\.example/);
 });
 

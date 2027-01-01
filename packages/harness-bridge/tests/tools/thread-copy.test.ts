@@ -33,7 +33,7 @@ void test("a no reaches the agent in its words, and the switch and the turn's en
     assert.equal(copying.asked.length, 1);
   }));
 
-void test("only the two known actions reach the app, and none for another application", () =>
+void test("unknown or missing copy actions never reach the app", () =>
   scene(async ({ server, copying }) => {
     for (const action of ["delete", "", 7, undefined])
       assert.notEqual((await call(server, TOOL, { action }))?.isError, false);

@@ -173,7 +173,18 @@ void test("a page with no list is an answer, not a failure", async () => {
   assert.deepEqual(kept, [{ jobs: [], questions: [], total: null, unlinked: 3, full: false }]);
 });
 
-void test("forty jobs, three questions and one word for each wish are the most it takes", async () => {
+void test("a list takes three questions and refuses a fourth", async () => {
+  const questions = ["German", "Location", "Pay"];
+  const three = listed([job(1)], { questions });
+  const four = { ...three, questions: [...questions, "Hours"] };
+  const { answers } = await list(three, four);
+  assert.deepEqual(
+    answers.map(({ refused }) => refused),
+    [false, true],
+  );
+});
+
+void test("a list refuses more than forty jobs or a different number of answers than wishes", async () => {
   const over = [
     listed(Array.from({ length: 41 }, () => job(1))),
     listed([job(1)], { questions: ["a", "b", "c", "d"] }),

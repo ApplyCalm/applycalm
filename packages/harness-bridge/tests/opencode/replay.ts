@@ -184,6 +184,8 @@ export async function replay(root: string, log: (method: string) => void) {
       continue;
     }
     assert.ok(method);
+    if (method === "session/set_config_option")
+      appendFileSync(join(root, "settings"), JSON.stringify(setting(params)) + "\n");
     log(method);
     if (method === "initialize" && existsSync(join(root, "stall"))) continue;
     if (method === "initialize") assert.ok(isLockedHello(params));

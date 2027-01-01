@@ -162,7 +162,7 @@ void test("a change nobody could judge is a no, and Grok hears how to ask", asyn
     [{ ...write, file_path: "new.txt" }, "helper"],
   ] as const;
   for (const [input, by] of asked) {
-    const heard = await answer("search_replace", input, by);
+    const heard = await answer(input.variant === "Write" ? "write" : "search_replace", input, by);
     assert.match(JSON.stringify(heard), /"reject-once".*"followup_message":"ApplyCalm can't show/u);
   }
   assert.deepEqual(cards, []);

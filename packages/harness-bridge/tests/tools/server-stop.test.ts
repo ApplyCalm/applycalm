@@ -59,17 +59,21 @@ void test("a stop ends and tells why when the store could not open", () =>
   }));
 
 void test("tools that get no port of the computer say so, and what they opened is closed", async (t) => {
+  const acquired = Promise.withResolvers<void>();
   t.mock.method(Server.prototype, "listen", function (this: Server) {
-    setImmediate(() => this.emit("error", new Error("No port is free")));
+    void acquired.promise.then(() => this.emit("error", new Error("No port is free")));
     return this;
   });
-  let open = false;
+  const events: string[] = [];
   const store = Effect.acquireRelease(
-    Effect.sync(() => void (open = true)),
-    () => Effect.sync(() => void (open = false)),
+    Effect.sync(() => {
+      events.push("open");
+      acquired.resolve();
+    }),
+    () => Effect.sync(() => void events.push("close")),
   );
   await assert.rejects(serveTools(Layer.effectDiscard(store)), /No port is free/);
-  assert.equal(open, false);
+  assert.deepEqual(events, ["open", "close"]);
 });
 
 void test("tools that get no port and whose store cannot open either say both", async (t) => {

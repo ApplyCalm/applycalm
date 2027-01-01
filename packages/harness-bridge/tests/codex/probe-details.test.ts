@@ -25,7 +25,9 @@ const NONE = { email: null, plan: null };
 
 void test("inspectCodex tells an account's email and plan only when asked", async () => {
   const work = { type: "chatgpt", email: EMAIL, planType: "plus" };
-  assert.ok(!JSON.stringify(await inspect(work)).includes(EMAIL));
+  const ordinary = await inspect(work);
+  assert.ok(!("details" in ordinary));
+  assert.ok(!JSON.stringify(ordinary).includes(EMAIL));
   assert.deepEqual((await inspect(work, true)).details, { email: EMAIL, plan: "plus" });
 });
 
