@@ -40,7 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2027-01-01 The council's two rounds on Pi's own setup found eleven faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
+- 2027-01-01 The council's two rounds on Pi's own setup found thirteen faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
 - 2027-01-01 Pi can run with the person's own setup too, the last of the seven. Pi has no permission requests, so ApplyCalm's extension asks before each command, change of a file and tool of theirs, and runs what the card showed. The real Pi 1.12.0 did so with a made-up setup and a scripted model. No real AI has asked yet.
 - 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
 - 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.

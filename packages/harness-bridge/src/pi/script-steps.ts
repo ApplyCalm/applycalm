@@ -80,10 +80,13 @@ export class ScriptSteps {
     gone: AbortSignal,
     ask: (until: AbortSignal) => Promise<string>,
   ): Promise<string> {
-    const { script, changes } = step;
+    const { call, script, changes } = step;
     // A tool that takes steps of its own asks for each, so nothing has to wait for the tool.
     this.#running.delete(script);
-    const until = AbortSignal.any([gone, this.#over(script).signal]);
+    // A step can have the id of one that is over.
+    this.#calls.delete(call);
+    const overs = [script, call].map((one) => this.#over(one).signal);
+    const until = AbortSignal.any([gone, ...overs]);
     if (!(await this.#turnOf(changes, until))) return NO;
     try {
       const said = await ask(until);
