@@ -318,7 +318,7 @@ void test("a phone too old or too new still hears the computer's version before 
 });
 
 void test("a fault of the app's own ends the connection and reaches the caller", async () => {
-  const { phone, own } = join();
+  const { own } = join();
   const mine = side<FromComputer>();
   const broken: LinkCrypto = {
     ...nodeCrypto,
@@ -328,7 +328,7 @@ void test("a fault of the app's own ends the connection and reaches the caller",
   const failing = new PhoneEnd(broken, keys, mine.wire, mine.events);
   await assert.rejects(failing.start(), /crypto is gone/);
   assert.deepEqual([mine.ended, mine.closed], [[], 1]);
-  assert.throws(() => phone.send(TAP), /not open/);
+  assert.throws(() => failing.send(TAP), /not open/);
 });
 
 void test("a message longer than the other side takes is never sent", async () => {

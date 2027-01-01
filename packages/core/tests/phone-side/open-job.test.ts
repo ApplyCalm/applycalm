@@ -20,7 +20,7 @@ import {
 } from "./open-here.ts";
 
 void test("the application is read again each time the computer says it changed", LIMIT, () =>
-  opened(async ({ guest, job, shown }) => {
+  opened(async ({ at, guest, job, shown }) => {
     assert.deepEqual(job.shown(), {
       job: JOB,
       old: false,
@@ -30,9 +30,22 @@ void test("the application is read again each time the computer says it changed"
       picked: {},
       review: NEW_REVIEW,
     });
+    const other = Promise.withResolvers<void>();
+    const leave = at.link.onMessage((message) => {
+      if (message.type === "jobChanged" && message.application === "8") other.resolve();
+    });
     await guest.end.send({ type: "jobChanged", application: "8" });
+    await other.promise;
+    leave();
+    assert.equal(
+      at.clock.waiting.some(({ ms }) => ms === CALL_MS),
+      false,
+    );
+    assert.equal(callsOf(guest, "getJob").length, 1);
     await guest.end.send({ type: "jobChanged", application: "7" });
-    await give(guest, await callTo(guest, "getJob", 2), ANSWERED);
+    const read = await callTo(guest, "getJob", 2);
+    assert.equal(read.input, "7");
+    await give(guest, read, ANSWERED);
     await shown((one) => one.job?.busy === true);
     assert.equal(callsOf(guest, "getJob").length, 2);
   }),
@@ -213,11 +226,20 @@ void test(
       wait?.run();
       await give(guest, await callTo(guest, "getJob", 2), JOB);
       assert.equal((await shown((one) => one.sending === undefined)).told, "notArrived");
-      // It answers after all, and that ends nothing else.
-      await give(guest, call);
-      await guest.end.send(needs());
       await guest.end.send({ type: "jobChanged", application: "7" });
-      await give(guest, await callTo(guest, "getJob", 3), ANSWERED);
+      const later = await callTo(guest, "getJob", 3);
+      const pending = at.clock.waiting.find(({ ms }) => ms === CALL_MS);
+      assert.ok(pending);
+      const late = Promise.withResolvers<void>();
+      const leave = at.link.onMessage((message) => {
+        if (message.type === "answer" && message.id === call.id) late.resolve();
+      });
+      await give(guest, call);
+      await late.promise;
+      leave();
+      assert.ok(at.clock.waiting.includes(pending));
+      assert.deepEqual(job.shown().job, JOB);
+      await give(guest, later, ANSWERED);
       await shown((one) => one.job?.busy === true);
     }),
 );

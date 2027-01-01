@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PhoneApplications } from "../../src/phone-link/applications.ts";
 import { FIRST_CALLS } from "../../src/phone-link/messages.ts";
+import { CALL_MS } from "../../src/phone-side/calls.ts";
 import { ApplicationList, REST_MS } from "../../src/phone-side/application-list.ts";
 import { connection, type Here, here, LIMIT, NAME, needs, ROW } from "./phone-here.ts";
 import { type Guest, until } from "./test-computer.ts";
@@ -79,13 +80,26 @@ void test(
 void test("news is read once, after a rest, and the same list said again is no news", LIMIT, () =>
   here(async (at) => {
     const { guest, list } = await withList(at);
-    await guest.end.send(needs(ROW));
+    const repeat = async () => {
+      const delivered = Promise.withResolvers<void>();
+      const leave = at.link.onMessage((message) => {
+        if (message.type === "needsYou") delivered.resolve();
+      });
+      await guest.end.send(needs(ROW));
+      await delivered.promise;
+      leave();
+    };
+    await repeat();
     list.watched(true);
     await answer(guest, 1, [row("3", 25), row("2", 24)]);
     await until(() => numbers(list) !== undefined && rests(at));
-    // The computer says its list again every ten seconds.
-    await guest.end.send(needs(ROW));
+    await repeat();
     at.clock.pass(REST_MS);
+    assert.equal(
+      at.clock.waiting.some(({ ms }) => ms === CALL_MS),
+      false,
+    );
+    assert.equal(callsOf(guest, CALL).length, 1);
     await guest.end.send({ type: "jobChanged", application: "2" });
     await answer(guest, 2, [row("2", 26), row("3", 25)]);
     await until(() => numbers(list)?.join() === "2,3" && rests(at));
@@ -105,10 +119,17 @@ void test("a list that changed between its parts is read again", LIMIT, () =>
   here(async (at) => {
     const { guest, list } = await withList(at);
     list.watched(true);
-    await answer(guest, 1, [row("3", 25)]);
+    const first = row("3", 25);
+    await answer(guest, 1, [first], true);
+    assert.deepEqual((await callTo(guest, CALL, 2)).input, {
+      after: { application: first.application, changedAt: first.changedAt },
+    });
+    await answer(guest, 2, []);
     await until(() => numbers(list)?.join() === "3" && rests(at));
     at.clock.pass(REST_MS);
-    await callTo(guest, CALL, 2);
+    assert.deepEqual((await callTo(guest, CALL, 3)).input, { after: null });
+    await answer(guest, 3, [row("2", 26), first]);
+    await until(() => numbers(list)?.join() === "2,3");
   }),
 );
 

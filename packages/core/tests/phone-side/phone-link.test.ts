@@ -202,7 +202,6 @@ void test("a phone learns the computer's new addresses over the open connection"
     await until(() => box.text !== before);
     assert.deepEqual((await new KeptComputer(box).read())?.hosts, hosts);
     await connection(link, "open");
-    // The next call goes first to where the computer answered last.
     computer.close();
     await computer.open();
     await nextCall(clock);
@@ -236,7 +235,6 @@ void test(
       // A full list still leaves the last place for the known Tailscale address.
       const full = [HERE, "10.0.0.15", ...home];
       await learns(full, [...full.slice(0, -1), "100.64.0.10"]);
-      // At home the call still goes first to where the computer answered last.
       const { calls } = computer;
       computer.close();
       await computer.open();
@@ -331,8 +329,12 @@ void test("every change is told to who listens, until they leave", LIMIT, () =>
     });
     link.pair(computer.invite(), NAME);
     assert.equal(told, 1);
-    leave();
     link.stopPairing();
-    assert.equal(told, 1);
+    assert.equal(link.view().state, "alone");
+    assert.equal(told, 2);
+    leave();
+    link.pair(computer.invite(), NAME);
+    assert.equal(link.view().state, "pairing");
+    assert.equal(told, 2);
   }),
 );

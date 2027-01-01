@@ -76,8 +76,24 @@ void test("an app that closes then waits until its safe has let the computer go"
   here(async (at) => {
     const { saved } = await saving(at);
     at.link.stopPairing();
-    const settled = at.link.settled();
+    let removing = false;
+    const release = Promise.withResolvers<void>();
+    at.box.removing = () => {
+      removing = true;
+      return release.promise;
+    };
+    let done = false;
+    const settled = at.link.settled().finally(() => {
+      done = true;
+    });
     saved();
+    await until(() => removing);
+    try {
+      assert.notEqual(at.box.text, null);
+      assert.equal(done, false);
+    } finally {
+      release.resolve();
+    }
     await settled;
     assert.equal(at.box.text, null);
   }),

@@ -174,17 +174,22 @@ void test("pages of two versions of a CV never stand in one view", LIMIT, async 
   const answers = [
     { ...picture(2), mark: first, jpeg: "ONE" },
     { ...picture(3), mark: second, jpeg: "NEW2" },
-    { ...picture(3), mark: second, jpeg: "NEW1" },
   ];
+  const third = Promise.withResolvers<CallEnd>();
   const asked: number[] = [];
   const pages = new CvPages(
     (_name, input) => {
       asked.push(Number(Object(input).page));
+      if (asked.length === 3) return third.promise;
       return Promise.resolve({ state: "done", value: answers.shift() ?? "gone" });
     },
     { id: "4", own: true },
   );
   pages.want([1, 2]);
+  await until(() => asked.length === 3);
+  assert.deepEqual([...pages.shown().pictures.keys()], [2]);
+  assert.equal(pages.shown().pictures.get(2)?.jpeg, "NEW2");
+  third.resolve({ state: "done", value: { ...picture(3), mark: second, jpeg: "NEW1" } });
   await until(() => pages.shown().pictures.size === 2 && asked.length === 3);
   assert.deepEqual(asked, [1, 2, 1]);
   const { pictures, count } = pages.shown();
