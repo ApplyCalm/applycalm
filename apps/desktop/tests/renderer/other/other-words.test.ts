@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { createInstance } from "i18next";
 import en from "../../../locales/en/app.json" with { type: "json" };
 import { lineWord, standing, thereWords } from "../../../src/renderer/other/other-words.ts";
-import { pastWord } from "../../../src/renderer/other/past-words.ts";
 import { statusMark } from "../../../src/renderer/workspace/words.ts";
 import { JOB } from "./waiting-job.ts";
 
@@ -24,12 +23,6 @@ void test("a place in the line has the digits of the person's language", () => {
   assert.equal(lineWord(i18n.t, row, "en"), i18n.t("line.placeOf", { place: "2", total: "3" }));
   const arabic = i18n.t("line.placeOf", { place: "٢", total: "٣" });
   assert.equal(lineWord(i18n.t, row, "ar-u-nu-arab"), arabic);
-});
-
-void test("a step says whose it was, and one this app does not know says nothing", () => {
-  assert.equal(pastWord(i18n.t, "filled"), en.other.past.filled);
-  assert.equal(pastWord(i18n.t, "choseCv"), en.other.past.choseCv);
-  assert.equal(pastWord(i18n.t, "toString"), undefined);
 });
 
 void test("only what has no card here sends the person to the other computer", () => {

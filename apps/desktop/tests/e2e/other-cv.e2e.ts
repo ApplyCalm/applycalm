@@ -257,5 +257,6 @@ for (const language of ["en", "ar"] as const)
     } finally {
       await Promise.all([here.close(), home.close()]);
     }
-    neverInFront();
   });
+
+void test("the app never came to the front while the tests ran", neverInFront);

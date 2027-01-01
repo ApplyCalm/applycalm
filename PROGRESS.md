@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The two tests of another computer's applications look which app is in front until both languages are done. CodeRabbit found that they stopped after the first.
 - 2027-01-01 The council's second round on the CV of another computer's application found one sentence that promised too much. The card now says that a new comment on a change replaces the earlier one on it.
 - 2027-01-01 The council's first round on the CV of another computer's application is fixed. An open file gives way to a line once the CV changes there, a comment that was not sent keeps "Try again" off, and a CV that was removed there is never replaced by another without a word.
 - 2027-01-01 On a second computer the person picks the CV for an application of the first one, or skips the job. They turn the changes to the CV on and off, comment on them, see the file's pages and approve it, and read the latest steps. Only the live page is still missing there.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The owner has one thread for everything, and Now lists the work in its order and what waits for the owner. The code audit stops after its two reports on the app itself.
 - 2027-01-01 The lock file holds Bun's types at 1.5.0, as package.json names them.
 - 2027-01-01 The type check reads Bun's types at 1.5.0.
-- 2027-01-01 The app reads a CV in Word format with mammoth 1.13.1.
