@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -60,7 +68,15 @@ void test("only a command file is read, never a program", () => {
 });
 
 void test("a command file the system refuses to open gives no program", () => {
-  const shim = plantShim("refused", "madeup %*");
+  const shim = plantShim("refused", '"%dp0%\\node_modules\\madeup.exe"   %*');
+  assert.equal(shimProgram(shim), join(root, "refused", "node_modules", "madeup.exe"));
   chmodSync(shim, 0o000);
-  assert.equal(shimProgram(shim), undefined);
+  let opens = true;
+  try {
+    readFileSync(shim);
+  } catch {
+    opens = false;
+  }
+  // Windows and an administrator open it all the same.
+  if (!opens) assert.equal(shimProgram(shim), undefined);
 });

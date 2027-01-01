@@ -80,8 +80,10 @@ void test("a failed start on a workspace just restored says the one of before co
 void test("the two languages say why in their own words", async () => {
   const en = await startMainI18n("en");
   const ar = await startMainI18n("ar");
-  assert.notEqual(ar.t("errors.startNotPrivate"), en.t("errors.startNotPrivate"));
-  assert.notEqual(ar.t("errors.startNoFolder"), en.t("errors.startNoFolder"));
+  for (const key of ["errors.startNotPrivate", "errors.startNoFolder"] as const) {
+    assert.notEqual(ar.t(key), en.t(key));
+    assert.notEqual(ar.t(key), key);
+  }
 });
 
 void test("the box says whether the saved work is damaged or from a newer version", async () => {

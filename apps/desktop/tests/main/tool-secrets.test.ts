@@ -1,4 +1,4 @@
-import { deepEqual, equal, throws } from "node:assert/strict";
+import { deepEqual, equal, rejects, throws } from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -98,5 +98,5 @@ void test("the values of a removed setup go, at the next save where the file can
 void test("nothing is written while nothing changes", async (context) => {
   const file = await fileIn(context);
   await toolSecrets(file, mirrored).set("pi", {});
-  equal(await stat(file).catch(() => "missing"), "missing");
+  await rejects(stat(file), { code: "ENOENT" });
 });

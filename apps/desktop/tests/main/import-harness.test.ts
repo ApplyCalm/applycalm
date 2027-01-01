@@ -127,7 +127,7 @@ void test("a person's build writes no reply down, whatever the variable says", (
   assert.equal(fakeReplyLog({ APPLYCALM_FAKE_REPLIES: "" }, true), undefined);
 });
 
-void test("a turn may end on the test's cue, a file the test makes once it is ready", async () => {
+void test("a script keeps the cue a turn ends on, and the wait for it lasts until the test makes the file", async () => {
   const cue = join(tempFolder("cue"), "fit-ends");
   const turns = [{ calls: CALLS, endsWhen: cue }];
   assert.deepEqual(await scriptedTurns(turns), turns);
@@ -146,7 +146,12 @@ void test("a turn may end on the test's cue, a file the test makes once it is re
 void test("a cue already made ends the wait at once", async () => {
   const cue = join(tempFolder("cue"), "made");
   writeFileSync(cue, "");
-  await fileAppears(cue, new AbortController().signal);
+  let over = false;
+  const waiting = fileAppears(cue, new AbortController().signal).then(() => (over = true));
+  // No timer runs before this one, so a wait that looked again later is not over yet.
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(over, true);
+  await waiting;
 });
 
 void test("a stopped turn's wait for its cue fails, so nothing waits on after it", async () => {

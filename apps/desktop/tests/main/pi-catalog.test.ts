@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -63,6 +63,9 @@ void test(
       const models = await first;
       assert.equal(models[0]?.id, "openai/sample");
       assert.ok(catalog.levels()?.get("openai/sample")?.includes("high"));
+      const counted = `echo ran >> ${JSON.stringify(join(home, "runs"))}`;
+      const script = readFileSync(program, "utf8");
+      writeFileSync(program, script.replace("#!/bin/sh\n", `#!/bin/sh\n${counted}\n`));
       // Two pages ask at once. The newer read answers both, and neither starts the other again.
       const [older, newer] = await Promise.all([
         catalog.read(services, stop.signal, "refresh"),
@@ -70,6 +73,7 @@ void test(
       ]);
       assert.deepEqual(older, models);
       assert.deepEqual(newer, models);
+      assert.equal(readFileSync(join(home, "runs"), "utf8"), "ran\n");
     } finally {
       stop.abort();
       rmSync(home, { recursive: true, force: true });

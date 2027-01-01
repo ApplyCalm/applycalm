@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
+import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { cliCatalog, type CliServices } from "../../src/main/cli-catalog.ts";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
@@ -97,16 +98,34 @@ void test("a tool that is missing or signed out says which, and is asked again n
 });
 
 void test("a new check starts after one already under way, whose answer may be older", async () => {
-  const { bin, services, calls } = computer("under-way");
-  plantCli(bin, "grok");
+  const { bin, services } = computer("under-way");
+  const tool = join(bin, "tool");
+  mkdirSync(tool);
+  const file = (name: string) => JSON.stringify(join(bin, name));
+  // Each list waits for the test, and notes when it starts and when it is over.
+  writeFileSync(
+    join(bin, "grok"),
+    `#!/bin/sh
+[ "$1" = models ] || exec ${JSON.stringify(plantCli(tool, "grok"))} "$@"
+echo starts >> ${file("lists")}
+while [ ! -e ${file("go")} ]; do sleep 0.1; done
+${JSON.stringify(join(tool, "grok"))} "$@"
+echo over >> ${file("lists")}
+`,
+    { mode: 0o755 },
+  );
   const catalogs = cliCatalog();
   const { signal } = new AbortController();
   const first = catalogs.read(services, signal, { provider: "grok" });
+  await waitForCue(bin, "lists", 10_000);
   const again = [1, 2].map(() =>
     catalogs.read(services, signal, { provider: "grok", fresh: true }),
   );
+  writeFileSync(join(bin, "go"), "");
   const [old, ...anew] = await Promise.all([first, ...again]);
-  assert.equal(calls(), 2, "both new checks share one read, after the first");
+  const lists = readFileSync(join(bin, "lists"), "utf8").split("\n").slice(0, -1);
+  const both = "both new checks share one read, after the first";
+  assert.deepEqual(lists, ["starts", "over", "starts", "over"], both);
   assert.equal(anew[0], anew[1]);
   assert.notEqual(old, anew[0]);
 });

@@ -117,12 +117,11 @@ void test("the Windows installer needs no administrator and is signed only with 
   const config = configOf("--win");
   assert.equal(config.nsis.perMachine, false);
   assert.equal("azureSignOptions" in config.win, false);
-  const signed = packed(["--win"], { signed: true, azure: AZURE });
-  assert.deepEqual(signed.win, {
-    ...signed.win,
-    azureSignOptions: AZURE,
-    forceCodeSigning: true,
-  });
+  assert.ok("signExecutable" in config.win);
+  assert.equal(config.win.signExecutable, false);
+  const { win } = packed(["--win"], { signed: true, azure: AZURE });
+  assert.ok("azureSignOptions" in win);
+  assert.deepEqual([win.azureSignOptions, win.forceCodeSigning], [AZURE, true]);
 });
 
 void test("the Linux packages name the libraries the app needs", () => {

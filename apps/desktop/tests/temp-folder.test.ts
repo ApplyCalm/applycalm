@@ -14,6 +14,8 @@ after(() => {
   assert.ok(existsSync(whole));
 });
 const whole = tempFolder("whole-file");
+// Hooks run in the order they were made, so this one comes after the folder's own.
+after(() => assert.equal(existsSync(whole), false));
 
 /** A folder of the test that asks, with a file in it. */
 function filled(name: string): string {

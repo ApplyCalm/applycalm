@@ -127,11 +127,15 @@ void test("an update that waits brings what the person pressed for, whatever pat
 });
 
 void test("a press while another setup's update has the tool away finds it done", async () => {
-  const { update, file } = claude("shared", "echo > version; sleep 0.5; echo 2.2.0 > version");
+  const { update, file, runs } = claude(
+    "shared",
+    "echo > version; sleep 0.5; echo 2.2.0 > version",
+  );
   const first = update({ tool: "codex", version: "2.2.0" });
   while (readFileSync(file("version"), "utf8").trim() !== "") await setImmediate();
   const updated = { kind: "updated", version: "2.2.0" };
   assert.deepEqual(await Promise.all([first, update(PRESSED)]), [updated, updated]);
+  assert.equal(runs(), "ran\n");
 });
 
 void test("trying again never runs the installer of a path saved before", async () => {

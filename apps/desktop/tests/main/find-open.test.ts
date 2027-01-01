@@ -183,7 +183,9 @@ void test("a page that asks for a password is read once, and one with no list to
   const signIn = answers([{ refused: "signIn" }]);
   assert.deepEqual(await readDrawn(signIn.read, HELD, PACE), { refused: "signIn" });
   assert.equal(signIn.times(), 1);
-  assert.equal(await readDrawn(answers([EMPTY]).read, HELD, { ...PACE, most: 20 }), EMPTY);
+  const empty = answers([EMPTY, EMPTY, EMPTY]);
+  assert.equal(await readDrawn(empty.read, HELD, { ...PACE, most: 50 }), EMPTY);
+  assert.ok(empty.times() > 2, "it was read until its time was over");
 });
 
 void test("a page the person leaves while it is read gives nothing, whatever was read", async () => {

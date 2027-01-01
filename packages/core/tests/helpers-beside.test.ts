@@ -26,7 +26,7 @@ const APP = {
 };
 const TASK = "Check the gaps.";
 
-void test("an agent reads no helper the person asked under its run, and the person's stop reads no other", () =>
+void test("an agent reads no helper the person asked under its run, and the person reads none of the agent's", () =>
   inFolder(async (folder) => {
     const application = await inStore(folder, addApplication(APP));
     const parent = await inStore(folder, startRun(application, "codex"));

@@ -27,7 +27,9 @@ void test("the default Codex home is the one Codex takes, which on Windows is th
   const [work, side] = [join(home, "work"), join(home, "side")];
   mkdirSync(work);
   mkdirSync(side);
-  assert.equal(homeOn("win32", { HOME: work }), homeOn("win32", { HOME: side }));
+  const profile = homeOn("win32", { HOME: work });
+  assert.equal(profile, homeOn("win32", { HOME: side }));
+  assert.ok(profile && ![work, side].some((named) => profile.startsWith(named)));
   assert.equal(homeOn("darwin", { HOME: work }), join(work, ".codex"));
   assert.equal(homeOn("win32", { CODEX_HOME: "not\\whole" }), "not\\whole");
 });

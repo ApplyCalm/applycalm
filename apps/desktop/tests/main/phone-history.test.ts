@@ -56,8 +56,14 @@ void test("fields filled in a row are one step, and the last eight steps are sen
   const attached = { kind: "attached", field: "CV", file: "resume.pdf", at } as const;
   const names = pastOf(FILLED, FILLED, attached, FILLED).map(({ what }) => what);
   assert.deepEqual(names, ["filled", "attachedCv", "filled"]);
-  const many = Array.from({ length: 6 }, () => [FILLED, attached]).flat();
-  assert.equal(pastOf(...many).length, 8);
+  const times = Array.from({ length: 12 }, (_, minute) =>
+    new Date(Date.parse(at) + minute * 60_000).toISOString(),
+  );
+  const many = times.map((time, nth) => ({ ...(nth % 2 === 0 ? FILLED : attached), at: time }));
+  assert.deepEqual(
+    pastOf(...many).map((step) => step.at),
+    times.slice(-8),
+  );
 });
 
 void test("a step the agent took again at once is one step", () => {

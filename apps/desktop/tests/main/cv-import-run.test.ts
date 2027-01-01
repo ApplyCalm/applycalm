@@ -89,11 +89,15 @@ void test("a file the agent left out is asked for once more, and what it gave st
   assert.ok(cv);
   const files = [first, { name: "rana-writer.pdf", text: "Rana Example\nWriter, Orchard Lane" }];
   const whole = { ...PROPOSAL, cvs: [cv, { ...cv, file: "rana-writer.pdf", name: "Writer" }] };
-  const both = fakeHarness([proposes(PROPOSAL), proposes(whole)]);
+  const replies: string[] = [];
+  const heard = async (reply: unknown) => void replies.push(JSON.stringify(reply));
+  const both = fakeHarness([proposes(PROPOSAL), proposes(whole)], {}, undefined, heard);
   assert.deepEqual(await findEntries(files, both, runs(), going()), {
     kind: "found",
     proposal: whole,
   });
+  assert.match(replies[0] ?? "", /rana-writer\.pdf/);
+  assert.doesNotMatch(replies[1] ?? "rana-writer.pdf", /rana-writer\.pdf/);
   assert.deepEqual(await findEntries(files, fakeHarness([proposes(PROPOSAL)]), runs(), going()), {
     kind: "found",
     proposal: PROPOSAL,

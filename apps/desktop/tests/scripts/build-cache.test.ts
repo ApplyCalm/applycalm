@@ -47,14 +47,14 @@ void test("workspace export maps invalidate a warm renderer build", () => {
   assert.notEqual(inputsHash(inputs), before);
 });
 
-void test("stampOf changes when packaging config such as fuses or Info.plist changes", () => {
+void test("stampOf changes when a value of the packaging config does, such as a fuse", () => {
   const base = { electronVersion: "45.4.1", fuses: { runAsNode: false }, lsui: true };
   const changed = { electronVersion: "45.4.1", fuses: { runAsNode: true }, lsui: true };
   assert.notEqual(stampOf(base, []), stampOf(changed, []));
   assert.equal(stampOf(base, []), stampOf({ ...base }, []));
 });
 
-void test("a new text in a notice or in the command's script packs the test app anew", () => {
+void test("stampOf changes when a file in a folder it is given does, such as a notice", () => {
   const dir = tempFolder("build-cache");
   const legal = join(dir, "legal");
   mkdirSync(legal);
@@ -237,7 +237,7 @@ void test("every package the page takes a file from is compared, and only its ow
   }
 });
 
-void test("a save as the stamp is made never gives an older page the stamp of the newer code", () => {
+void test("a save as the stamp is made leaves the page without one, so the next build makes it anew", () => {
   const dir = tempFolder("build-cache");
   const [appFile, dep] = [join(dir, "App.tsx"), join(dir, "dep.ts")];
   writeFileSync(appFile, "export const v = 1;");
@@ -250,5 +250,5 @@ void test("a save as the stamp is made never gives an older page the stamp of th
       return dep;
     },
   });
-  assert.notEqual(rendererStamp(build, [appFile], deps), inputsHash([appFile, dep]));
+  assert.equal(rendererStamp(build, [appFile], deps), undefined);
 });

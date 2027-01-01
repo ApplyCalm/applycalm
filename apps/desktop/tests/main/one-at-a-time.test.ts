@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 
 void test("a step starts only once every step queued before it has ended, in the order queued", async () => {
@@ -33,14 +34,17 @@ void test("a step that fails fails its own caller only, and the next step still 
 
 void test("idle waits for every step queued so far", async () => {
   const queue = oneAtATime();
-  let ended = false;
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const happened: string[] = [];
+  const last = Promise.withResolvers<void>();
+  void queue.inTurn(async () => void happened.push("first ends"));
   void queue.inTurn(async () => {
-    await held;
-    ended = true;
+    await last.promise;
+    happened.push("last ends");
   });
-  const idle = queue.idle();
-  release();
+  const idle = queue.idle().then(() => happened.push("idle"));
+  await setImmediate();
+  assert.deepEqual(happened, ["first ends"]);
+  last.resolve();
   await idle;
-  assert.equal(ended, true);
+  assert.deepEqual(happened, ["first ends", "last ends", "idle"]);
 });

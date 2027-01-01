@@ -78,4 +78,6 @@ void test("two fallback agents are the same only when every part is", () => {
   assert.equal(sameFallback(CLAUDE, { ...CLAUDE }), true);
   assert.equal(sameFallback(CLAUDE, { ...CLAUDE, model: "claude/sonnet" }), false);
   assert.equal(sameFallback(OWN, { ...OWN, account: "codex-1" }), false);
+  assert.equal(sameFallback(OWN, { ...OWN, effort: "low" }), false);
+  assert.equal(sameFallback(OWN, { ...OWN, serviceTier: "fast" }), false);
 });

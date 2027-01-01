@@ -38,7 +38,7 @@ void test("the script starts the app beside it with the person's words as they a
   }
 });
 
-void test("the Windows script starts the app beside it and has Windows line ends", () => {
+void test("the Windows script names the app beside it and has Windows line ends", () => {
   const home = join(folder, "windows");
   writeCommand(home, { installer: "windows" });
   const script = readFileSync(join(home, "applycalm-cli.cmd"), "utf8");

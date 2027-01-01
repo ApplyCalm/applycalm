@@ -378,6 +378,18 @@ void test("a removed account leaves the file", () => {
   assert.doesNotMatch(readFileSync(file, "utf8"), new RegExp(`${WORK}|${SIDE}`));
 });
 
+void test("an account that stays keeps its answer as another is removed", () => {
+  const { start, file, homes, change } = computer("removed-one");
+  const store = start();
+  store.asking("codex", WORK)(codexEntry(WORK, codex));
+  store.asking("codex", SIDE)(codexEntry(SIDE, codex));
+  change({ codexAccounts: [{ id: SIDE, name: "Side", home: homes.side }] });
+  store.accountGone(WORK);
+  assert.deepEqual(names(store), [`codex ${SIDE}`]);
+  assert.doesNotMatch(readFileSync(file, "utf8"), new RegExp(WORK));
+  assert.deepEqual(names(start()), [`codex ${SIDE}`]);
+});
+
 void test("a damaged file is no answer, and one that cannot be written is reported", () => {
   const { start, file, failures, place } = computer("damaged");
   for (const text of ["", "{", '{"version":2,"kept":[]}', '{"version":1,"kept":[{"entry":1}]}']) {

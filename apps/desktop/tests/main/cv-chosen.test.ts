@@ -75,8 +75,8 @@ void test("a chosen file of the limit's size exactly is read", async () => {
   const dir = folder();
   const full = new Uint8Array(CV_FILE_BYTES_MAX);
   full.set(fixture("cv.pdf"));
-  const [row] = await addChosen(openCvImport(), [place(dir, "full.pdf", full)]);
-  assert.notEqual(row?.state, "tooBig");
+  const chosen = await readChosen(place(dir, "full.pdf", full));
+  assert.ok("bytes" in chosen && Buffer.from(chosen.bytes).equals(full));
 });
 
 void test("a chosen file of a name the import holds is turned away before it is read", async () => {
