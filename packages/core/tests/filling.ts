@@ -2,40 +2,18 @@
 // stands still, so each saved time is known (Questions 14).
 import assert from "node:assert/strict";
 import { Effect } from "effect";
-import { addApplication, recordJob, type NewApplication } from "../src/applications.ts";
+import { addApplication, recordJob } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
-import { addEntry, type Entry, type Profile, saveProfile } from "../src/profile.ts";
+import { addEntry, type Profile, saveProfile } from "../src/profile.ts";
 import { askSite, proposeRoute, type RouteProposal, runsOf, startRun } from "../src/runs.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { answerCard } from "./site-card.ts";
 import { atTime, failure, inStore, iso, MINUTE, status } from "./test-store.ts";
 
-// Made-up data only (AGENTS.md, rule 8).
-export const KESTREL: NewApplication = {
-  company: null,
-  roleTitle: null,
-  location: null,
-  sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
-  status: "in_progress",
-};
-const JOB = {
-  company: "Kestrel Maps",
-  role: "Frontend Engineer, Maps",
-  description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
-  language: "en",
-};
-const ROLE: Entry = {
-  type: "role",
-  org: "Lumen Atlas",
-  title: "Frontend Engineer",
-  startDate: "2021-03",
-  endDate: null,
-  bullets: ["Built the map renderer couriers use in 12 cities"],
-  skills: ["TypeScript", "WebGL"],
-  useInCvs: true,
-  roleId: null,
-};
+import { KESTREL, JOB, ROLE, cvOf, ON_SITE } from "./fit-job.ts";
+export { BOARD, KESTREL, ON_SITE, HOST } from "./fit-job.ts";
+
 const PROFILE: Profile = {
   fullName: "Rana Example",
   headline: null,
@@ -48,11 +26,6 @@ const PROFILE: Profile = {
   workAuthorization: ["United Kingdom: settled status"],
   preferences: {},
 };
-const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
-export const HOST = "apply.workable.example";
-export const ON_SITE = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
-export const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
-
 // 2026-12-03 at 14:00 UTC, then a minute at a time, so each saved time is known.
 export const NOW = Date.UTC(2026, 11, 3, 14, 0);
 export { atTime, failure, inStore, iso, MINUTE, status };
@@ -74,14 +47,7 @@ export const approved = async (folder: string, route: RouteProposal = ON_SITE, l
     }
     yield* saveProfile(PROFILE);
     const role = yield* addEntry(ROLE);
-    const cv = yield* addCv({
-      name: "Maps",
-      language: "en",
-      title: "Frontend engineer",
-      summary: "Frontend engineer who draws maps.",
-      entryIds: [role],
-      template: "clean-classic",
-    });
+    const cv = yield* addCv(cvOf("Maps", [role]));
     yield* proposeCv(first, {
       cv,
       reasons: ["It shows the map work"],

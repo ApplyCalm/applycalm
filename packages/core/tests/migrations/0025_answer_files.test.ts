@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
-import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
-import { Effect, Exit, Layer } from "effect";
+import { Effect, Exit } from "effect";
 import { SqlClient } from "effect/sql";
 import profile from "../../src/migrations/0001_profile.ts";
 import profileScreen from "../../src/migrations/0002_profile_screen.ts";
@@ -25,7 +23,7 @@ import cliModel from "../../src/migrations/0018_cli_model.ts";
 import boardForm from "../../src/migrations/0019_board_form.ts";
 import applicationLanguage from "../../src/migrations/0020_application_language.ts";
 import answerFiles from "../../src/migrations/0025_answer_files.ts";
-import { DATABASE_FILE } from "../../src/storage.ts";
+import { layerOf } from "./layer.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
 const EARLIER = {
@@ -50,10 +48,7 @@ const EARLIER = {
   "0019_board_form": boardForm,
   "0020_application_language": applicationLanguage,
 };
-const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fromRecord>[0]) =>
-  SqliteMigrator.layer({ loader: SqliteMigrator.fromRecord(migrations) }).pipe(
-    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
-  );
+
 /** The file as the version before an answer could hold files left it. */
 const before = (folder: string) => layerOf(folder, EARLIER);
 /** The same file after this migration alone, as a later one may add columns of its own. */

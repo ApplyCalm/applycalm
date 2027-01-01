@@ -249,15 +249,10 @@ void test("a host the person revoked in Settings gives the form of a host still 
         );
         const birch = "https://careers.birch-mill.example/apply/7";
         const confirmed = [yield* askAndAnswer(appId, birch, true)];
-        const revoke = (domain: string) =>
-          Effect.gen(function* () {
-            const rows = yield* listConfirmedSites;
-            const row = rows.find((each) => each.applicationId === appId && each.domain === domain);
-            if (row !== undefined) yield* revokeConfirmedSite(row.id);
-            return yield* formOf(appId);
-          });
-        confirmed.push(yield* revoke("careers.birch-mill.example"));
-        confirmed.push(yield* revoke("apply.orchard-lane.example"));
+        yield* revokeHost(appId, "careers.birch-mill.example");
+        confirmed.push(yield* formOf(appId));
+        yield* revokeHost(appId, "apply.orchard-lane.example");
+        confirmed.push(yield* formOf(appId));
         return confirmed;
       }),
     );

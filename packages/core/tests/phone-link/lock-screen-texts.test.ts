@@ -40,8 +40,7 @@ void test("the name of an application is said as it is, whatever it holds", () =
 });
 
 void test("what waits is named in the phone's words, and left out where it has none for it", () => {
-  const { form: _form, ...known } = { ...ARABIC.says, form: "" };
-  const words = wordsFrom("ar", { ...ARABIC, says: known });
+  const words = wordsFrom("ar", ARABIC);
   const waiting = [waits("1"), { ...waits("2", "Merlin"), kind: "form" as const }];
   deepEqual(
     contentOf({ waiting }, words)?.rows.map(({ name, says }) => [name, says]),

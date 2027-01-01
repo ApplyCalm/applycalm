@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
-import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import profile from "../../src/migrations/0001_profile.ts";
 import cvs from "../../src/migrations/0005_cvs.ts";
 import applications from "../../src/migrations/0006_applications.ts";
 import qaMemory from "../../src/migrations/0008_qa_memory.ts";
 import applicationLanguage from "../../src/migrations/0020_application_language.ts";
-import { DATABASE_FILE } from "../../src/storage.ts";
+import { layerOf } from "./layer.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
 const EARLIER = {
@@ -18,10 +16,7 @@ const EARLIER = {
   "0006_applications": applications,
   "0008_qa_memory": qaMemory,
 };
-const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fromRecord>[0]) =>
-  SqliteMigrator.layer({ loader: SqliteMigrator.fromRecord(migrations) }).pipe(
-    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
-  );
+
 const before = (folder: string) => layerOf(folder, EARLIER);
 const after = (folder: string) =>
   layerOf(folder, { ...EARLIER, "0020_application_language": applicationLanguage });

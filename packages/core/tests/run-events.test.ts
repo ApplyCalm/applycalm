@@ -13,9 +13,9 @@ import {
 } from "../src/questions.ts";
 import { isKnownEvent } from "../src/run-events.ts";
 import { addRunEvent, changeStatus, runsOf, startRun } from "../src/runs.ts";
-import { storageLayer } from "../src/storage.ts";
 import { status } from "./filling.ts";
-import { inFolder, run } from "./folder.ts";
+import { inFolder } from "./folder.ts";
+import { inStore } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const KESTREL = {
@@ -61,9 +61,6 @@ const LATER_HANDOFF = {
 // A question a newer build saved with a value this build can't read, which the person answered.
 const LATER_QUESTION = { ...ASKED, yesNo: "laterSort" };
 const ANSWERED = { kind: "answer", number: 1, text: "Its trails.", saved: false, at: AT };
-
-const inStore = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  run(storageLayer(folder), effect);
 
 /** An application with one run whose saved events are `events`, as another build left them. */
 const savedBy = async (folder: string, events: readonly object[]) => {

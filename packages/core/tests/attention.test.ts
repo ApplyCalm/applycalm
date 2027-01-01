@@ -227,20 +227,19 @@ for (const [name, note, kind] of ENDS)
 
 const stops: RunEndNote = { kind: "ended", reason: "stopped" };
 
-/** An application whose agent stopped at `NOW`, and the key of what that asks. */
+/** An application whose agent stopped at `NOW`. */
 async function stopped(folder: string) {
   const application = await approved(folder);
   const run = await atTime(folder, NOW, startRun(application, "codex"));
   await atTime(folder, NOW, endRun(run, "failed", stops));
-  const failed = { kind: "failed", key: `ended:${run}` };
-  assert.deepEqual(await waits(folder, application), failed);
-  return { application, failed };
+  assert.deepEqual(await waits(folder, application), { kind: "failed", key: `ended:${run}` });
+  return application;
 }
 
 for (const status of ["ready", "in_progress", "needs_you"] as const)
   void test(`a move to ${status} ends what the run before it asked, until the next one stops`, () =>
     inFolder(async (folder) => {
-      const { application } = await stopped(folder);
+      const application = await stopped(folder);
       // Saved as In progress, it shows Needs you, so the person can choose In progress too.
       await atTime(folder, NOW + MINUTE, moveApplication(application, status));
       assert.equal(await waits(folder, application), undefined);
@@ -252,7 +251,7 @@ for (const status of ["ready", "in_progress", "needs_you"] as const)
 
 void test("an old failure is no news once the application comes back from Applied", () =>
   inFolder(async (folder) => {
-    const { application } = await stopped(folder);
+    const application = await stopped(folder);
     await atTime(folder, NOW + MINUTE, moveApplication(application, "applied"));
     await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "in_progress"));
     assert.equal(await waits(folder, application), undefined);

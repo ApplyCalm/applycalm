@@ -50,7 +50,6 @@ const FRAME = "https://forms.kestrel-hiring.example/embed/frontend-maps";
 const FRAMED = "forms.kestrel-hiring.example";
 const LATER = NOW + MINUTE;
 
-/** What `application` waits on the person for. */
 const waitsOf = (folder: string, application: number): Promise<Attention | undefined> =>
   inStore(folder, attentionOf(application));
 const routeOf = async (folder: string) =>

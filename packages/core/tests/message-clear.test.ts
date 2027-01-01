@@ -156,8 +156,7 @@ void test("a turn that began before the clear hears the message it takes after i
     const application = await approved(folder);
     await atTime(folder, NOW, keepMessage(application, LEAD));
     await turn(folder, application, NOW);
-    const files = [{ name: "garden.png", bytes: PNG }];
-    await atTime(folder, NOW, keepPictures(folder, application, SHORT, files));
+    await atTime(folder, NOW, keepPictures(folder, application, SHORT, file("garden.png")));
     const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
     await atTime(folder, NOW + 2 * MINUTE, clearWords(application));
     const told = await atTime(folder, NOW + 3 * MINUTE, toldAfterSite(folder, application));

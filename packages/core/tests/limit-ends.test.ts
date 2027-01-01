@@ -128,7 +128,6 @@ void test("a run that ended before another met the limit doesn't hide it, though
         yield* TestClock.setTime(Date.parse("2026-12-03T11:00:00.000Z"));
         const met = yield* startRun(id, "codex");
         yield* addRunEvent(met, codex);
-        // A helper of that run, which answers while the run goes on.
         yield* ran(id, codex);
         yield* TestClock.setTime(Date.parse("2026-12-03T12:00:00.000Z"));
         yield* endRun(met, "failed", limit(RESET));

@@ -65,13 +65,11 @@ void test("a job on two sites is one row with both places, and counts once", () 
     await inStore(folder, removeSearch(search));
   }));
 
-const titled = (job: ReadJob, title: string) => ({ ...job, title });
-
 void test("two jobs that ask for other driving licences stay two on two sites", () =>
   inFolder(async (folder) => {
     const search = await added(folder);
-    await reads(folder, search, [titled(JOB, "Driver (B/C)")]);
-    assert.equal(await reads(folder, search, [titled(ON_BOARD, "Driver (C/D)")], "board"), 1);
+    await reads(folder, search, [{ ...JOB, title: "Driver (B/C)" }]);
+    assert.equal(await reads(folder, search, [{ ...ON_BOARD, title: "Driver (C/D)" }], "board"), 1);
     assert.equal((await jobsNow(folder, search)).length, 2);
   }));
 
@@ -215,7 +213,7 @@ void test("a listing that changed to another job takes no job with the words it 
     for (const changedFirst of [true, false]) {
       const search = await added(folder);
       await reads(folder, search, [JOB]);
-      const changed = { ...titled(JOB, "Accountant"), words: "Accountant Kestrel Maps Berlin" };
+      const changed = { ...JOB, title: "Accountant", words: "Accountant Kestrel Maps Berlin" };
       const jobs = changedFirst ? [changed, ON_BOARD] : [ON_BOARD, changed];
       assert.equal(await reads(folder, search, jobs, "board"), 1);
       assert.deepEqual(

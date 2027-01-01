@@ -1,20 +1,14 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
-import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import usage from "../../src/migrations/0041_usage.ts";
 import accounts from "../../src/migrations/0042_usage_price_accounts.ts";
-import { DATABASE_FILE } from "../../src/storage.ts";
+import { layerOf } from "./layer.ts";
 import { usagePrices } from "../../src/usage.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
 const EARLIER = { "0041_usage": usage };
-const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fromRecord>[0]) =>
-  SqliteMigrator.layer({ loader: SqliteMigrator.fromRecord(migrations) }).pipe(
-    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
-  );
 
 // Made-up data only (AGENTS.md, rule 8).
 const RATES = { input: 1.25, output: 10 };
