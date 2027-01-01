@@ -10,7 +10,9 @@ Read `docs/DEVELOPERS.md` when your task touches how the harnesses connect, the 
 
 Do all work on ApplyCalm in the owner's one thread. Never start a second top-level thread, also when this one is long or was summarized. Before a summary, write what the next step needs to `PROGRESS.md`. The owner chose this on 2026-12-31, after leads that kept moving to fresh threads had left them lost. It replaces their choice of 2026-12-20 and 2026-12-23.
 
-Give reviews and separate pieces of work to subagents of this thread, from any provider the owner uses. Settle a subagent's thread once its result is in. Start each report to the owner with what is done, what is in work and what waits for them.
+On 2027-01-01 the owner had that thread settled and the work continued in one new thread, which is the one thread since then.
+
+Give reviews and separate pieces of work to subagents of this thread, from any provider the owner uses. Claude writes and fixes the code, and Codex only audits and reviews it, as the owner said on 2027-01-01. Settle a subagent's thread once its result is in. Start each report to the owner with what is done, what is in work and what waits for them.
 
 Keep the root checkout on `main` and up to date. Work in worktrees.
 

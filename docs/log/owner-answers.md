@@ -1122,3 +1122,5 @@ On 2026-12-26 the owner had the texts for agents checked for stale and contradic
 - The order of the open work, the same day through the question tool: own setup for Grok Build, then faster and steady checks on GitHub, then own setup for Pi, then applications from another computer.
 - The iPhone trial, the same day through the question tool: later. The owner writes "connected" when the phone is ready.
 - A new CV from a file on the phone (Next 1160), the same day through the question tool: yes, built after the trial on the iPhone. The computer reads the file and the person reviews the result on the phone before anything is saved.
+- Who writes the code, on 2027-01-01 in the owner's words: "why are you using codex to fix the code, use claude! codex was the reviewer". Claude writes and fixes, and Codex audits and reviews. The fixes that Codex had already made stayed, and Claude checked them.
+- The code audit and the thread, the same day: the council reads the findings, they are fixed, the thread "ApplyCalm: everything in one place" is settled, and the rest of the development goes on in a new thread.
