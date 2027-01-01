@@ -20,17 +20,21 @@ async function makeKey(file: string): Promise<KeyPair> {
   return made;
 }
 
-/** The key in the app's `data` folder, made when there is none. */
-export async function computerKey(data: string): Promise<KeyPair> {
+/** The key in the app's `data` folder, or undefined before Phone access was ever on. */
+export async function keptKey(data: string): Promise<KeyPair | undefined> {
   const file = join(data, PHONE_KEY_FILE);
   let kept: Buffer;
   try {
     kept = await readFile(file);
   } catch (error) {
-    if (isMissing(error)) return makeKey(file);
+    if (isMissing(error)) return undefined;
     throw error;
   }
   // A new key would lock out every phone without a word, so the person hears of the old one.
   if (kept.length !== KEY_BYTES) throw new Error(`${file} does not hold a key.`);
   return nodeCrypto.keyPairOf(Redacted.make(new Uint8Array(kept)));
 }
+
+/** The key in the app's `data` folder, made when there is none. */
+export const computerKey = async (data: string): Promise<KeyPair> =>
+  (await keptKey(data)) ?? makeKey(join(data, PHONE_KEY_FILE));

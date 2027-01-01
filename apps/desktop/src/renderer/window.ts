@@ -9,6 +9,7 @@ import type { SetupBridge } from "../shared/setup-calls.ts";
 import type { ToolSetupBridge } from "../shared/tool-calls.ts";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
+import type { OtherComputerBridge } from "../shared/other-computer.ts";
 import type { OutsideAgentsBridge } from "../shared/outside-agents.ts";
 import type { ProblemBridge } from "../shared/problem-report.ts";
 import type { ProfilesBridge } from "../shared/profile-calls.ts";
@@ -42,6 +43,7 @@ declare global {
       UseCountsBridge &
       FloatingBridge &
       RecordingBridge &
+      OtherComputerBridge &
       OutsideAgentsBridge &
       AppUpdateBridge &
       StashCalls &

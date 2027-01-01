@@ -148,7 +148,7 @@ const Line = Schema.Struct({
 });
 
 /** Every application at work and what it waits for, sent whole each time it changes. */
-const NeedsYou = Schema.Struct({
+export const NeedsYou = Schema.Struct({
   type: Schema.Literal("needsYou"),
   /** Those that wait on the person. */
   waiting: Schema.Array(
@@ -187,7 +187,10 @@ const NeedsYou = Schema.Struct({
 export type NeedsYou = typeof NeedsYou.Type;
 
 /** The desktop's `job:changed`: something about this application is new, so ask for it again. */
-const JobChanged = Schema.Struct({ type: Schema.Literal("jobChanged"), application: Application });
+export const JobChanged = Schema.Struct({
+  type: Schema.Literal("jobChanged"),
+  application: Application,
+});
 
 /**
  * The tabs of applications, from the desktop's `browser:state`. A tab the person opened for no

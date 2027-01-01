@@ -51,6 +51,7 @@ import { serveProblems } from "./problem-ipc.ts";
 import { providerAnswers } from "./provider-answers.ts";
 import { type Leaving, serveLeaving } from "./leaving.ts";
 import { type ServedLimits, serveLimits } from "./limits-ipc.ts";
+import { serveLinks } from "./links.ts";
 import { signedInSince } from "./signed-in-since.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
@@ -64,7 +65,6 @@ import { sendsAsIs } from "./cv-as-is.ts";
 import { type ServedFinds, serveFinds } from "./find-ipc.ts";
 import { printCv } from "./print-cv.ts";
 import { settleStart } from "./last-quit.ts";
-import { serveOutside } from "./outside-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { environmentRoots } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
@@ -425,8 +425,8 @@ async function start(): Promise<void> {
   // A phone can call as soon as this listens, so what its calls run is served before it.
   phones = phonesIn(window, { ...last, settings, text, browser, runs, tell, quitAsks: quit.open });
   leavingIn(window, text, { ...last, ...imports, browser, quit, settings, jobs: () => runs });
-  const outside = serveOutside(window, { ...last, settings, tell });
-  stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit, outside.quit);
+  const links = serveLinks(window, { ...last, settings, tell });
+  stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit, ...links);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   // A page that crashes before this is a start that failed, which says so itself.
