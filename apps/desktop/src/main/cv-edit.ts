@@ -3,6 +3,7 @@
 import { cvSeen } from "@applycalm/core/cv-seen";
 import { cvSkills } from "@applycalm/core/cv-skills";
 import { CvNotFound, listCvs, updateCv } from "@applycalm/core/cvs";
+import { languageAsCode } from "@applycalm/core/languages";
 import { listEntries, loadProfile, type StoredEntry } from "@applycalm/core/profile";
 import { templateOf } from "@applycalm/resume-engine/templates";
 import { Effect } from "effect";
@@ -27,7 +28,7 @@ const readToEdit = (id: string, messages: i18n) =>
     const form: CvToEdit = {
       id,
       name: cv.name,
-      language: cv.language,
+      language: languageAsCode(cv.language),
       title: cv.title,
       summary: cv.summary,
       entries: shown.map((entry) => String(entry.id)),
@@ -80,7 +81,8 @@ export const saveCvEdit = (input: CvEditInput) =>
       const ordered = new Set(input.skillOrder);
       yield* updateCv(cv.id, {
         name: input.name.trim(),
-        language: input.language,
+        // The mark that sends the person's own file is made of the word, so only their pick changes it.
+        language: input.language === languageAsCode(cv.language) ? cv.language : input.language,
         title: input.title.trim(),
         summary: input.summary.trim(),
         entryIds,

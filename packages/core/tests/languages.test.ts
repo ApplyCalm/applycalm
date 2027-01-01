@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Schema } from "effect";
 import {
   canonicalCode,
+  codeOfLanguage,
   codeOfTag,
   LanguageCode,
   languageIn,
@@ -82,6 +83,43 @@ void test("a tag that joins its parts with an underscore is read as its code", (
     "de-CH",
   ]);
   assert.deepEqual(["Arabic", "", "de_"].map(codeOfTag), [undefined, undefined, undefined]);
+});
+
+void test("a language named in words is read as its code, by its name in English, Arabic or itself", () => {
+  const named = [
+    [
+      "ar",
+      ["Arabic", " arabic ", "Arabic (modern)", "العربية", " اللّغة العربية", "عربي", "العربيّه"],
+    ],
+    ["en", ["English", "الانجليزية", "الإنكليزية", "إنجليزية"]],
+    ["fa", ["Persian", "Farsi", "الفارسية", "فارسی"]],
+    ["de", ["German", "Deutsch", "الألمانية", "ألمانية", "المانية"]],
+    ["fr", ["French language ", "Français", "Franc\u0327ais"]],
+    ["he", ["Hebrew", "עברית"]],
+    ["ckb", ["Central Kurdish", "Kurdish (Sorani)"]],
+    ["fil", ["Filipino", "Tagalog"]],
+    ["ak", ["Akan"]],
+    ["zh", ["Chinese", "中文", "Chinese (Mandarin)"]],
+    ["zh-Hant", ["Chinese (Traditional)", "Traditional Chinese", "الصينية (التقليدية)"]],
+    ["zh-Hans", ["Chinese (Simplified)", "Chinese (Simplified, China)"]],
+    ["zh-TW", ["Chinese (Taiwan)"]],
+    ["ar-EG", ["Arabic (Egypt)", "العربية (مصر)"]],
+    ["sr-Latn", ["Serbian (Latin)"]],
+    ["pt-PT", ["Portuguese (Portugal)"]],
+  ] as const;
+  for (const [code, names] of named)
+    for (const name of names) assert.equal(codeOfLanguage(name), code, name);
+  assert.deepEqual(["ar_EG", " ar ", "AR", "ara", "pt_br"].map(codeOfLanguage), [
+    "ar-EG",
+    "ar",
+    "ar",
+    "ar",
+    "pt-BR",
+  ]);
+  assert.deepEqual(
+    ["Klingon, spoken", "", "(Arabic)"].map(codeOfLanguage),
+    Array(3).fill(undefined),
+  );
 });
 
 void test("the digits of a text say nothing of its language", () => {

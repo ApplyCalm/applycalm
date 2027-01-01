@@ -1,7 +1,7 @@
 // The names of an approved CV's files in its application's folder (ARCHITECTURE §6.1, §7). The
 // person's own file stands in a folder of its own, as it may be named resume.pdf too.
 
-import { codeOfTag } from "./languages.ts";
+import { codeOfLanguage } from "./languages.ts";
 
 export const OWN_CV_FOLDER = "original";
 export const MADE_PDF = "resume.pdf";
@@ -40,7 +40,7 @@ const READ_BACK = "Latn Cyrl Grek Armn Geor Ethi Thai Hant Kore".split(" ");
 
 /** Whether a CV in `language` needs a Word file, as an application system misreads its PDF. */
 export function needsWordCopy(language: string): boolean {
-  const code = codeOfTag(language);
+  const code = codeOfLanguage(language);
   if (code === undefined) return false;
   const { script } = new Intl.Locale(code).maximize();
   return script === undefined || !READ_BACK.includes(script);

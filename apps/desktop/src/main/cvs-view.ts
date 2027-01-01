@@ -42,7 +42,7 @@ function rowOf(cv: StoredCv, { profile, entries, originals }: Sources, messages:
   return {
     id: String(cv.id),
     name: cv.name,
-    language: cv.language,
+    language: printable.language,
     title: cv.title,
     lastUsedAt: cv.lastUsedAt,
     entries: shown.map(({ id, title, org }) => ({ id: String(id), name: title, org })),

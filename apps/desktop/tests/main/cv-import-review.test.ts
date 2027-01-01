@@ -39,7 +39,7 @@ const PROPOSAL: ImportProposal = {
     },
     {
       file: AR,
-      language: "ar",
+      language: "Arabic",
       name: "تصميم",
       title: "مصممة ويب",
       summary: "",
@@ -119,7 +119,7 @@ const PROFILE: StoredProfile = {
   updatedAt: "2026-12-01T09:00:00.000Z",
 };
 
-void test("each file becomes a CV to keep, with the name and title the agent read", () => {
+void test("each file becomes a CV to keep, with its language, name and title as the agent read them", () => {
   assert.deepEqual(reviewOf(PROPOSAL, PROFILE, STORED).cvs, [
     { file: EN, language: "en", name: "Design", title: "Web designer" },
     { file: AR, language: "ar", name: "تصميم", title: "مصممة ويب" },

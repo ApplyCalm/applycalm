@@ -19,6 +19,131 @@ export function codeOfTag(tag: string): string | undefined {
   return isLanguageCode(code) ? code : undefined;
 }
 
+const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
+
+const PAIRS = LETTERS.flatMap((first) => LETTERS.map((second) => first + second));
+
+/** The codes that may name a language: each of two letters, and those of three a job may ask for.
+ * The platform names hundreds more, old ones among them. */
+export const LANGUAGE_CODES: readonly string[] = [
+  ...PAIRS,
+  ..."ast bho ceb ckb fil gsw haw kab kea kok mai mni nso pcm sat tet yue zgh".split(" "),
+].filter((code) => canonicalCode(code) === code);
+
+// Names the platform gives in other words, or none at all.
+const OTHER_NAMES: readonly (readonly [string, string])[] = [
+  ["farsi", "fa"],
+  ["bengali", "bn"],
+  ["tagalog", "fil"],
+  ["mandarin", "zh"],
+  ["sorani", "ckb"],
+  ["kurdish (sorani)", "ckb"],
+  ["عربي", "ar"],
+  ["إنكليزية", "en"],
+  ["simplified chinese", "zh-Hans"],
+  ["traditional chinese", "zh-Hant"],
+];
+
+// The scripts people name beside a language, as the platform calls two of them "Simplified Han".
+const SCRIPT_NAMES: readonly (readonly [string, string])[] = [
+  ["simplified", "Hans"],
+  ["المبسطة", "Hans"],
+  ["traditional", "Hant"],
+  ["التقليدية", "Hant"],
+  ["latin", "Latn"],
+  ["اللاتينية", "Latn"],
+  ["cyrillic", "Cyrl"],
+  ["السيريلية", "Cyrl"],
+];
+
+/** A name without "language" beside it, and in Arabic without vowel marks and the spellings of a
+ * letter that people mix. */
+const spelled = (name: string) =>
+  name
+    .normalize("NFC")
+    .replace(/[\u064B-\u0652]/gu, "")
+    .trim()
+    .replace(/^اللغة | language$/iu, "")
+    .trim()
+    .replace(/[أإآ]/gu, "ا")
+    .replace(/ة/gu, "ه")
+    .toLowerCase();
+
+/** A name as the tables below have it: without the Arabic article too. */
+const plainName = (name: string) => spelled(name).replace(/^ال/u, "");
+
+/** What `names` has for `name`. Some begin with the article's letters and have none, as German's. */
+const inNames = (names: ReadonlyMap<string, string>, name: string) =>
+  names.get(plainName(name)) ?? names.get(spelled(name));
+
+/** What `language` calls each language or region, or undefined where the platform would answer in its
+ * own. */
+const namesIn = (language: string, type: "language" | "region") =>
+  Intl.DisplayNames.supportedLocalesOf(language).length === 0
+    ? undefined
+    : new Intl.DisplayNames(language, { type, fallback: "none" });
+
+/** `codes` by what each of `names` calls them. The first of two codes with one name stands, as in
+ * the list a person picks from. */
+const byTheirNames = (
+  codes: readonly string[],
+  namesOf: (code: string) => readonly (Intl.DisplayNames | undefined)[],
+  others: readonly (readonly [string, string])[],
+): ReadonlyMap<string, string> =>
+  new Map(
+    [
+      ...others,
+      ...codes.flatMap((code) =>
+        namesOf(code).flatMap((names) => {
+          const name = names?.of(code);
+          return name === undefined ? [] : [[name, code] as const];
+        }),
+      ),
+    ]
+      .toReversed()
+      .map(([name, code]) => [plainName(name), code]),
+  );
+
+/** The codes of languages by their names in English, in Arabic and in the language itself, and those
+ * of scripts and regions by their names in the first two. */
+function readNames() {
+  const languages = [namesIn("en", "language"), namesIn("ar", "language")];
+  const regions = [namesIn("en", "region"), namesIn("ar", "region")];
+  const known = LANGUAGE_CODES.filter((code) => languages[0]?.of(code) !== undefined);
+  const places = PAIRS.map((pair) => pair.toUpperCase());
+  return {
+    languages: byTheirNames(
+      known,
+      (code) => [...languages, namesIn(code, "language")],
+      OTHER_NAMES,
+    ),
+    variants: byTheirNames(places, () => regions, SCRIPT_NAMES),
+  };
+}
+
+let named: ReturnType<typeof readNames> | undefined;
+
+/**
+ * The code of `language`, which is a code or, as an AI may write it, a name such as "Arabic". A
+ * script or a country in brackets goes with it, as in "Chinese (Traditional)". Anything else there is
+ * left out.
+ */
+export function codeOfLanguage(language: string): string | undefined {
+  const tag = codeOfTag(language.trim());
+  if (tag !== undefined) return canonicalCode(tag);
+  const { languages, variants } = (named ??= readNames());
+  const whole = inNames(languages, language);
+  const [, name = "", inside = ""] = /^(.*?) ?\(([^()]*)\)$/u.exec(language.trim()) ?? [];
+  const code = inNames(languages, name);
+  if (whole !== undefined || code === undefined) return whole;
+  const which = inside.split(/[,،]/u).map((part) => inNames(variants, part));
+  const variant = which.find((part) => part !== undefined);
+  return variant === undefined ? code : `${code}-${variant}`;
+}
+
+/** `language` by its code, or as it is where nobody knows it. */
+export const languageAsCode = (language: string): string => codeOfLanguage(language) ?? language;
+
 const ARABIC = /\p{Script=Arabic}/u;
 const ARABIC_LETTER = /(?=\p{L})\p{Script=Arabic}/u;
 

@@ -65,6 +65,11 @@ void test("a date stays as far as the text writes it, in names, numbers and othe
     ["2021-03", "2021، آذار"],
   ];
   for (const [date, words] of written) assert.equal(dated(date, words), date, words);
+  for (const language of ["de", "German", "Deutsch"])
+    assert.equal(dated("2021-03", "März 2021", language), "2021-03", language);
+  // The first month of the Persian year is no April.
+  assert.equal(dated("1400-04", "فروردین ۱۴۰۰", "Persian"), "1400");
+  assert.equal(dated("2021-04", "آوریل ۲۰۲۱", "Persian"), "2021-04");
   assert.equal(dated("2021-03", "2021"), "2021");
   assert.equal(dated("2018-11", "Mar 2021"), null);
 });

@@ -3,6 +3,7 @@
 // keeps the way there: what was read, the questions, and where the person stands.
 import { statusOf, AT_WORK } from "@applycalm/core/applications";
 import { listCvs } from "@applycalm/core/cvs";
+import { languageAsCode } from "@applycalm/core/languages";
 import { Effect } from "effect";
 import { isDeepStrictEqual } from "node:util";
 import type {
@@ -278,7 +279,10 @@ async function stateOf(
       return {
         step: shown,
         from: yield* stillFor(of.from),
-        cv: cv === undefined ? null : { id: cv.id, name: cv.name, language: cv.language },
+        cv:
+          cv === undefined
+            ? null
+            : { id: cv.id, name: cv.name, language: languageAsCode(cv.language) },
       };
     }),
   );

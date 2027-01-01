@@ -1,5 +1,6 @@
 // The dates the text of a CV writes (ARCHITECTURE §7, step 1). A month counts only beside its own
 // year.
+import { languageAsCode } from "@applycalm/core/languages";
 import { placesOf, plain } from "./cv-plain.ts";
 import { inFull, namesIn, yearsIn } from "./cv-years.ts";
 
@@ -13,7 +14,12 @@ function monthNames(month: number, languages: readonly string[]): string[] {
   const day = new Date(Date.UTC(2021, month - 1, 15));
   const names = Intl.DateTimeFormat.supportedLocalesOf([...languages]).flatMap((language) =>
     (["long", "short"] as const).map((style) =>
-      new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(day),
+      // Persian and Thai count in calendars of their own, and the number is of this one's month.
+      new Intl.DateTimeFormat(language, {
+        month: style,
+        timeZone: "UTC",
+        calendar: "gregory",
+      }).format(day),
     ),
   );
   return [...names, ...(MORE_NAMES[month] ?? [])].map((name) => plain(name).replace(/\.$/, ""));
@@ -21,9 +27,9 @@ function monthNames(month: number, languages: readonly string[]): string[] {
 
 const languagesOf = (language: string): string[] => {
   try {
-    return [...new Set([...Intl.getCanonicalLocales(language), "en", ...ARABIC])];
+    return [...new Set([...Intl.getCanonicalLocales(languageAsCode(language)), "en", ...ARABIC])];
   } catch {
-    // The agent names the language in any words, and these are read in any case.
+    // The agent can name the language in words nobody knows, and these are read in any case.
     return ["en", ...ARABIC];
   }
 };

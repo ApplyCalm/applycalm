@@ -1,6 +1,7 @@
 // Sets the agent's proposal beside My profile: which entries it holds already, which job each new
 // entry joins, which contact facts the files give differently and which skills are new. The main
 // process does this, not the agent (ARCHITECTURE §7, step 1).
+import { languageAsCode } from "@applycalm/core/languages";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
 import {
@@ -125,7 +126,7 @@ const cvsOf = ({ cvs }: ImportProposal, given: Given | undefined): ImportReview[
     ? []
     : cvs.map(({ file, language, name, title, summary }) => ({
         file,
-        language,
+        language: languageAsCode(language),
         name,
         title,
         ...(given === undefined || summary === "" ? {} : { summary }),
