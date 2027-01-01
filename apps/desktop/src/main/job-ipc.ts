@@ -327,11 +327,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(named, job));
   const { workspace } = services;
   handlePhone(START_LINK, LinkSent, phoneStarts({ workspace, start: runs.start }));
-  const saving = { ...services, start: runs.start };
+  const saving = { ...services, start: runs.start, saving: savingTab };
   handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, (job) =>
-    savingTab.inTurn(async () =>
-      saveTabJob(saving, searchNumber(job.search), await chosenFallback(named, job)),
-    ),
+    saveTabJob(saving, searchNumber(job.search), () => chosenFallback(named, job)),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveHelpers(window, services);

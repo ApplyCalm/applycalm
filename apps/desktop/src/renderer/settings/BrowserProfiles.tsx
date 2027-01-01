@@ -64,10 +64,10 @@ function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () 
   const [kept, setKept] = useState<Keeps>();
   const read = () => window.applycalm.getProfileUse(profile.id);
   const says = ({ atWork }: ProfileUse) => setKept(atWork.length === 0 ? undefined : atWork);
-  const tried = (step: () => Promise<void>) => {
+  const tried = (step: () => Promise<void>, latest?: () => boolean) => {
     step().catch((error: unknown) => {
       console.error(error);
-      setKept("failed");
+      if (latest === undefined || latest()) setKept("failed");
     });
   };
   return {
@@ -82,7 +82,7 @@ function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () 
         says(now);
         setUse(now);
         setOpen(now.atWork.length === 0);
-      }),
+      }, latest),
     close: () => setOpen(false),
     forget: () => setKept(undefined),
     remove: () => {

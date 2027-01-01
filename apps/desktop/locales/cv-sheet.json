@@ -89,6 +89,16 @@
     "years": "{{from}} til {{to}}",
     "toNow": "{{from}} til nå"
   },
+  "nn": {
+    "summary": "Samandrag",
+    "experience": "Arbeidserfaring",
+    "education": "Utdanning",
+    "certifications": "Sertifiseringar",
+    "otherEntries": "Anna erfaring",
+    "skills": "Ferdigheiter",
+    "years": "{{from}} til {{to}}",
+    "toNow": "{{from}} til no"
+  },
   "da": {
     "summary": "Profil",
     "experience": "Erhvervserfaring",

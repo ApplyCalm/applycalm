@@ -9,9 +9,23 @@ const drafts = keptStore(NONE, (answers) => answers.every((text) => text === "")
 
 /** The options that `answer` is made of, or none when the person wrote words of their own. */
 export function pickedIn(answer: string, options: readonly string[]): readonly string[] {
-  // An option can have a comma of its own, so its whole name has to stand between two.
-  const named = options.filter((option) => `, ${answer}, `.includes(`, ${option}, `));
-  return named.join(", ") === answer ? named : [];
+  // The card joins picks in option order. Match whole endings so a comma in one label
+  // cannot hide a longer choice or make a free answer look like a set of picks.
+  const text = `${answer}, `;
+  const endings = new Map<number, readonly string[]>([[text.length, NONE]]);
+  for (const option of options.toReversed()) {
+    const label = `${option}, `;
+    // A single option can only be selected once.
+    const later = [...endings];
+    for (const [end, rest] of later) {
+      const start = end - label.length;
+      if (start < 0 || !text.startsWith(label, start)) continue;
+      const found = endings.get(start)?.[0];
+      if (found === undefined || found.length < option.length)
+        endings.set(start, [option, ...rest]);
+    }
+  }
+  return endings.get(0) ?? NONE;
 }
 
 /**

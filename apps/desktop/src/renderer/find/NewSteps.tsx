@@ -36,14 +36,15 @@ const opens = ({ host, search }: KnownSite): Promise<boolean> =>
 function Sites() {
   const { t } = useTranslation();
   const sites = useKnownSites();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"page" | "look">();
   if (sites.length === 0) return null;
   const open = (site: KnownSite) => {
+    const problem = site.search === null ? "page" : "look";
     opens(site).then(
-      (opened) => setFailed(!opened),
+      (opened) => setFailed(opened ? undefined : problem),
       (error: unknown) => {
         window.reportError(error);
-        setFailed(true);
+        setFailed(problem);
       },
     );
   };
@@ -60,7 +61,7 @@ function Sites() {
       </ul>
       {failed ? (
         <p role="alert" className="text-small text-danger">
-          {t("findJobs.look.openFailed")}
+          {failed === "page" ? t("findJobs.state.openFailed") : t("findJobs.look.openFailed")}
         </p>
       ) : null}
     </div>

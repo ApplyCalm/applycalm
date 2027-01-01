@@ -5,6 +5,7 @@ import { lstatSync, readdirSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
 import { cvFileShown, isOwnCv, MADE_PDF, OWN_CV_FOLDER } from "@applycalm/core/approved-files";
 import { removeFilesSync } from "@applycalm/core/private-file";
+import { waitingTailoring } from "@applycalm/core/tailor";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationPaths, approvalsOf, namesIn } from "./cv-approval.ts";
@@ -54,7 +55,7 @@ function tryEach(steps: readonly (() => void)[]): unknown[] {
   });
 }
 
-function settle(left: readonly Left[], approvals: readonly { file: string }[]) {
+function settle(left: readonly Left[], approvals: readonly { file: string }[], waiting: boolean) {
   const approved = approvals.at(-1)?.file;
   const named =
     approved !== undefined && isOwnCv(approved)
@@ -66,7 +67,8 @@ function settle(left: readonly Left[], approvals: readonly { file: string }[]) {
       const wanted = !own || basename(file).normalize("NFC") === named;
       if (path === file && wanted) return;
       // Backups from older builds have no number.
-      const committed = number === undefined ? approved !== undefined : number <= approvals.length;
+      const committed =
+        number === undefined ? approved !== undefined && !waiting : number <= approvals.length;
       if (previous && wanted && !committed) renameSync(path, file);
       else removeFilesSync([path]);
     }),
@@ -98,7 +100,9 @@ export const recoverApprovals = (folder: string) =>
           catch: (error) => error,
         });
         if (left.length === 0) return;
-        failed.push(...settle(left, yield* approvalsOf(id)));
+        const older = left.some((file) => file.previous && file.number === undefined);
+        const waiting = older && (yield* waitingTailoring(id)) !== undefined;
+        failed.push(...settle(left, yield* approvalsOf(id), waiting));
       });
       yield* settling.pipe(Effect.catch((error) => Effect.sync(() => void failed.push(error))));
     }

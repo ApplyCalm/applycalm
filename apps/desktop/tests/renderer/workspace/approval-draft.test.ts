@@ -5,6 +5,13 @@ import { pickedIn } from "../../../src/renderer/workspace/approval-draft.ts";
 
 const CITIES = ["Dubai", "Abu Dhabi", "Cairo, Egypt"];
 
+void test("a longer label that includes a comma restores only the choices the person made", () => {
+  const options = ["New York", "New York, NY", "Remote"];
+  assert.deepEqual(pickedIn("New York, NY", options), ["New York, NY"]);
+  assert.deepEqual(pickedIn("New York, NY, Remote", options), ["New York, NY", "Remote"]);
+  assert.deepEqual(pickedIn("New York, New York, NY", options), options.slice(0, 2));
+});
+
 void test("an answer of picks alone names them, also one with a comma of its own", () => {
   assert.deepEqual(pickedIn("", CITIES), []);
   assert.deepEqual(pickedIn("Abu Dhabi", CITIES), ["Abu Dhabi"]);

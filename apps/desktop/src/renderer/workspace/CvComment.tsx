@@ -56,13 +56,14 @@ function CommentBox({ live, index, opener, draft }: CommentProps & { readonly dr
     live.comment((now) => by(now, index));
     opener.current?.focus();
   };
+  const canAdd = !live.saving && draft.trim() !== "";
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
     const finishes = event.key === "Enter" && (event.metaKey || event.ctrlKey);
     if (!finishes && event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
-    if (!live.saving) leave(finishes ? finished : closed);
+    if (finishes ? canAdd : !live.saving) leave(finishes ? finished : closed);
   };
   return (
     <div ref={box} onKeyDown={onKeyDown} className="mt-2 flex flex-col gap-2">
@@ -80,11 +81,7 @@ function CommentBox({ live, index, opener, draft }: CommentProps & { readonly dr
         <Button kind="plain" size="small" disabled={live.saving} onClick={() => leave(closed)}>
           {t("cv.commentCancel")}
         </Button>
-        <Button
-          size="small"
-          disabled={live.saving || draft.trim() === ""}
-          onClick={() => leave(finished)}
-        >
+        <Button size="small" disabled={!canAdd} onClick={() => leave(finished)}>
           {t("cv.commentAdd")}
         </Button>
       </div>

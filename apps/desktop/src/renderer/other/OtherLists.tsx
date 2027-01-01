@@ -153,7 +153,7 @@ export function OtherLists({ view }: { readonly view: PairedComputer }) {
   const atWork = working({ waiting: [], ...view });
   const inLine = line === undefined ? [] : lineRows(line);
   const above = new Set([...waiting, ...atWork, ...inLine].map(({ application }) => application));
-  if (above.size === 0 && list.rows?.length === 0)
+  if (above.size === 0 && list.rows?.length === 0 && list.trouble === undefined)
     return (
       <>
         <ConnectionSaid view={view} over />

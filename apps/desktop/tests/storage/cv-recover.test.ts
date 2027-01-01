@@ -62,6 +62,24 @@ for (const own of [undefined, { name: "Maps.pdf", bytes: Buffer.from("original P
 const texts = async (at: string) =>
   Promise.all(FILES.map(async (name) => readFile(join(at, name), "utf8")));
 
+void test("a replacement interrupted on an older build still waits for approval", async () => {
+  const { folder, workspace, application, messages } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const review = await workspace(toApprove(application, [], messages));
+  const own = { name: "Maps.pdf", bytes: Buffer.from("original PDF") };
+  await workspace(saveApproval(folder, messages, { ...review, own }, Buffer.from("first PDF")));
+  await workspace(bringBack(await workspace(forkApplication(folder, application))));
+  const suffix = ".0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11.tmp.previous";
+  const original = join(at, "original", own.name);
+  const pdf = join(at, "resume.pdf");
+  await rename(original, original + suffix);
+  await rename(pdf, pdf + suffix);
+  await writeFile(pdf, "second PDF");
+  assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+  assert.equal(await readFile(pdf, "utf8"), "first PDF");
+  assert.deepEqual(await readFile(original), own.bytes);
+});
+
 for (const step of ["between files", "before the approval"]) {
   void test(`power lost ${step} brings back the files the person had`, async () => {
     const { folder, workspace, application, messages, at } = await cutOff(step);
