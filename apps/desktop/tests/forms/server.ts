@@ -15,6 +15,8 @@ import { type WorldPage, worldAnswers } from "./world.ts";
 export interface FormRequest {
   readonly method: string;
   readonly path: string;
+  /** What stands behind the path from "?" on, or "". */
+  readonly query: string;
   readonly submit: boolean;
   /** The user agent that asked, the tab's or the posting watch's. */
   readonly agent: string;
@@ -70,11 +72,12 @@ const actions: ReadonlySet<string> = new Set(
 );
 
 /** What the server notes of `request` for `path`. */
-function noted(request: IncomingMessage, path: string): FormRequest {
+function noted(request: IncomingMessage, path: string, query: string): FormRequest {
   const method = request.method ?? "";
   return {
     method,
     path,
+    query,
     submit: method === "POST" && actions.has(path),
     agent: request.headers["user-agent"] ?? "",
     cookie: request.headers.cookie !== undefined,
@@ -337,7 +340,7 @@ export async function startFormServer(): Promise<FormServer> {
   const places = { ...sitesAt(0), nowhere: "", advert: "", gone: gone.address };
   const server = createServer((request, response) => {
     const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
-    const asked = noted(request, path);
+    const asked = noted(request, path, search);
     requests.push(asked);
     // The body is read to its end so the sender sees a finished request.
     if (answerTyped(path, request, response)) return;

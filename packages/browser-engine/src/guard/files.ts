@@ -7,7 +7,7 @@ import { givesAFile } from "./gives-file.ts";
 import { waysOf } from "./readings.ts";
 import { leadsIn } from "./sends.ts";
 import { sendsAsWell } from "./step-words.ts";
-import { onlyAsksForFile } from "./takes-file.ts";
+import { asksForFile, onlyAsksForFile } from "./takes-file.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
 // Words that ask for a file by themselves.
@@ -27,7 +27,7 @@ const KINDS = [
   setOf("letter letters motivation خطاب رساله"),
   setOf("certificate certificates diploma degree transcript شهاده شهادات شهادتك"),
 ];
-const FILES = new Set([
+export const FILES = new Set([
   ...setOf("file files document documents attachment attachments pdf"),
   ...setOf("ملف ملفا ملفات ملفك ملفاتك مستند مستندا مستندات مرفق مرفقا مرفقات"),
   ...KINDS.flatMap((kind) => [...kind]),
@@ -50,14 +50,18 @@ const AROUND = setOf(
 // A size, as in "5MB".
 const SIZE = /^\d+(?:mb|kb)?$/;
 
+// Words of a control that drops what the page holds.
+export const DROPS = new Set([
+  ...setOf("remove delete clear cancel reset discard withdraw restart"),
+  ...setOf("حذف احذف احذفي ازاله ازل ازيلي مسح امسح امسحي الغاء الغي تجاهل"),
+]);
 // Words of a control that brings no file of this computer, or drops one.
-const NOT = setOf(
-  [
-    "paste type write remove delete clear cancel download view preview submit",
-    "dropbox drive onedrive icloud linkedin indeed url",
-    "لصق الصق اكتب حذف احذف ازاله ازل مسح الغاء تنزيل عرض معاينه درايف دروبوكس لينكد",
-  ].join(" "),
-);
+const NOT = new Set([
+  ...DROPS,
+  ...setOf("paste type write download view preview submit"),
+  ...setOf("dropbox drive onedrive icloud linkedin indeed url"),
+  ...setOf("لصق الصق اكتب تنزيل عرض معاينه درايف دروبوكس لينكد"),
+]);
 // Arabic has one word for "upload" and "download". It is the first beside a word for a file, unless
 // that file is the page's own: an empty form to fill in, or what it says of the job.
 const LOADS = setOf("تحميل حمل حملي");
@@ -104,13 +108,22 @@ export const alsoSends = (words: string): boolean =>
       ),
     );
 
+const holds = (each: readonly string[], of: ReadonlySet<string>): boolean =>
+  each.some((word) => isOne(word, of));
+/** Whether the words `each` ask for a file, in English or Arabic. */
+const asks = (each: readonly string[]): boolean =>
+  holds(each, TAKES) || ((holds(each, PICKS) || holds(each, LOADS)) && holds(each, FILES));
+
+/** Whether a control that says `words` asks for a file, whatever else it says. */
+export const mayTakeFile = (words: string): boolean => asks(saidIn(words)) || asksForFile(words);
+
 /** Whether a control that says `words` takes a file of this computer, and does not send as well. */
 export function takesFile(words: string): boolean {
   const each = saidIn(words);
-  const has = (of: ReadonlySet<string>) => each.some((word) => isOne(word, of));
+  const has = (of: ReadonlySet<string>) => holds(each, of);
   if (each.length > MOST_WORDS || has(NOT) || alsoSends(words)) return false;
   if (has(LOADS) && has(PAGES_OWN)) return false;
-  return has(TAKES) || ((has(PICKS) || has(LOADS)) && has(FILES)) || onlyAsksForFile(words);
+  return asks(each) || onlyAsksForFile(words);
 }
 
 /**

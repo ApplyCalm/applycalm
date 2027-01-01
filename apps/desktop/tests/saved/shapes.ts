@@ -1,7 +1,8 @@
-// Made-up forms in the shape of four application systems that need an account, for the score of
-// ENGINEERING §2.4. No copy of a real one may be made, as each stands behind a sign-in. The guides
-// that docs/research/application-systems.md lists give the steps, the questions and the buttons.
-// How a real page marks its lists for a screen reader is a guess.
+// Made-up forms in the shape of four application systems that need an account, and of a form whose
+// parts open one at a time, for the score of ENGINEERING §2.4. No copy of a real one of the four may
+// be made, as each stands behind a sign-in. The guides that docs/research/application-systems.md
+// lists give the steps, the questions and the buttons. How a real page marks its lists for a screen
+// reader is a guess.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OwnForm } from "./own-forms.ts";
@@ -32,10 +33,10 @@ export const SHAPES: readonly OwnForm[] = [
     opens: ["New User"],
     presses: Array.from({ length: 5 }, () => "Save and Continue"),
   }),
-  shape("successfactors", 19, {
-    opens: ["Apply now", "Create Account", "Expand all sections"],
-    adds: true,
-  }),
+  // Its form opens with each part closed.
+  shape("successfactors", 19, { opens: ["Apply now", "Create Account"], adds: true }),
+  // No system's: an accordion that closes each part as the next one opens.
+  shape("accordion", 8, {}),
 ];
 
 /** The page of the made-up form at `address`, whatever step it asks for, or nothing. */

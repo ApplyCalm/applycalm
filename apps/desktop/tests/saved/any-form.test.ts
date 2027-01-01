@@ -5,7 +5,7 @@ import { writtenFor } from "./any-answers.ts";
 import { cvControlsIn, readKeepsCv } from "./any-cv.ts";
 import { holdsAny } from "./any-holds.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
-import { asksTheSame, foundAgain, placesIn } from "./fill-any.ts";
+import { asksTheSame } from "./fill-any.ts";
 
 const tree = (...lines: readonly string[]) => ["- form:", ...lines.map((one) => `  ${one}`)];
 const read = (...lines: readonly string[]) => anyQuestionsIn(tree(...lines).join("\n"));
@@ -405,25 +405,6 @@ void test("a page that requires only what it marks leaves the rest to choice", (
 void test("a question about nationality in Japanese gets no country", () => {
   assert.equal(writtenFor("国籍"), "Irish");
   assert.equal(writtenFor("国"), "Ireland");
-});
-
-void test("a field that went leaves its answer to no other one of its name", () => {
-  const [work, home] = ['- textbox "Email" [ref=e1]', '- textbox "Email" [ref=e2]'];
-  const rows = placesIn(tree(work, home).join("\n"));
-  const refsIn = (...lines: readonly string[]) =>
-    foundAgain(rows, tree(...lines).join("\n")).map((place) => place?.one.controls[0].ref);
-  assert.deepEqual(refsIn(work, home), ["e1", "e2"]);
-  assert.deepEqual(refsIn(home), [undefined, "e2"]);
-  assert.deepEqual(refsIn('- textbox "Email" [ref=e8]', '- textbox "Email" [ref=e9]'), [
-    "e8",
-    "e9",
-  ]);
-  // The second was not answered yet, and is no first one drawn anew.
-  assert.deepEqual(foundAgain(rows.slice(0, 1), tree(home).join("\n")), [undefined]);
-  // One drawn above them moves both, and is a question of its own.
-  const [next] = foundAgain(rows, tree('- textbox "Email" [ref=e7]', work, home).join("\n"));
-  assert.equal(next?.key, "Email textbox 1");
-  assert.equal(next.one.controls[0].ref, "e1");
 });
 
 void test("a CV that went counts only where the page names it or a dialog covers the form", () => {

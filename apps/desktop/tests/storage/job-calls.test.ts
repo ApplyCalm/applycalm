@@ -86,6 +86,8 @@ const ACTS = [
     { handoff: "button_needs_human", pagePosted: true },
     ["choose", "pageSends"],
   ],
+  // ApplyCalm pressed the heading of a closed part, so the feed does not say that it can't.
+  [{ kind: "click", ref: "e5" }, { refused: "part_not_opened" }, ["pressButton", "failed"]],
   // The page tried to send its form and does not say that it took the answer, so it was not chosen.
   [
     { kind: "select", ref: "e7", option: TYPED },

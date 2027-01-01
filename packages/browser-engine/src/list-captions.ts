@@ -17,8 +17,8 @@ import {
   asName,
   labelIn,
   type Marks,
+  marksIn,
   marksOf,
-  marksOnPage,
   readEachMarks,
 } from "./opens-list.ts";
 import { DIGIT, isAsked, isUnpicked, WORDS } from "./unpicked.ts";
@@ -34,8 +34,7 @@ async function buttonsOf(frame: Frame): Promise<readonly Marks[] | undefined> {
   const ask = async () => {
     const kit = await frame.evaluateHandle(kitOnPage);
     held.push(kit);
-    const marks = await kit.evaluateHandle(marksOnPage);
-    held.push(marks);
+    const marks = await marksIn(kit, held);
     const each = await frame
       .locator(BUTTONS)
       .evaluateAll((nodes, tell) => nodes.map((node) => tell(node)), marks);

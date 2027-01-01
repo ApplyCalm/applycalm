@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Baker - Orchard Lane</title>
+    <style>
+      [hidden] {
+        display: none !important;
+      }
+      .far {
+        margin-top: 2400px;
+        position: relative;
+      }
+      .cover {
+        background: white;
+        inset: 0;
+        position: absolute;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Baker</h1>
+      <iframe src="/closed-parts-inside#here" title="Skills"></iframe>
+      <iframe id="elsewhere" title="More skills"></iframe>
+      <form id="form" method="post" action="/applications" aria-label="Apply for Baker">
+        <button type="button">Expand all sections</button>
+        <h2>
+          <button type="button" aria-expanded="false" aria-controls="profile">
+            Profile Information
+          </button>
+        </h2>
+        <div id="profile" hidden>
+          <label>Full name <input name="name" /></label>
+        </div>
+        <div role="heading" aria-level="2" class="opens">
+          <div role="button" tabindex="0" aria-expanded="false" id="jobs">Employment History</div>
+        </div>
+        <h2>
+          <button type="button" aria-expanded="false">المستندات</button>
+          <svg aria-hidden="true" width="8" height="8"></svg>
+        </h2>
+        <div hidden>
+          <label>Portfolio <input name="portfolio" /></label>
+        </div>
+        <h2><button type="button" aria-expanded="false" id="redrawn">Referred by</button></h2>
+
+        <h2>
+          <button type="button" aria-expanded="false" id="posts">Additional Information</button>
+        </h2>
+        <h2>
+          <button type="button" aria-expanded="false" id="submits">Job-Specific Information</button>
+        </h2>
+        <h2>
+          <button type="button" aria-expanded="false" id="leaves">Voluntary Disclosures</button>
+        </h2>
+
+        <!-- Each is no proof of a closed part, though its button says that it is one. -->
+        <section id="unproved">
+          <button type="button" aria-expanded="false">Certificates</button>
+          <h3>
+            <button type="button" aria-expanded="false">Awards</button>
+            <button type="button">Delete</button>
+          </h3>
+          <h3><button type="button" aria-expanded="false">Hobbies</button> and more</h3>
+          <h3>
+            <button type="button" aria-expanded="false">Travel</button><input type="checkbox" />
+          </h3>
+          <h3>
+            <button type="button" aria-expanded="false">Tools</button>
+            <span aria-label="Delete"></span>
+          </h3>
+          <h3 aria-label="Submit application">
+            <button type="button" aria-expanded="false">Licences</button>
+          </h3>
+          <h3>
+            <button type="button" aria-expanded="false">Memberships</button>
+            <span id="shadowed"></span>
+          </h3>
+          <h3 role="presentation">
+            <button type="button" aria-expanded="false">Volunteering</button>
+          </h3>
+          <h3>
+            <button type="button" aria-expanded="false">Patents</button>
+            <span role="figure button"></span>
+          </h3>
+          <div id="slotted"></div>
+        </section>
+
+        <!-- Each is the heading of its part, and does or says more. -->
+        <section id="more">
+          <h3><button type="button" aria-expanded="false">Submit application</button></h3>
+          <h3>
+            <button type="button" aria-expanded="false" aria-label="Your answers">
+              Submit application
+            </button>
+          </h3>
+          <h3>
+            <button type="button" aria-expanded="false" aria-label="Your details">
+              <span aria-label="Details">Submit application</span>
+            </button>
+          </h3>
+          <h3>
+            <button type="button" aria-expanded="false" aria-label="Your plans">
+              Sub<span aria-label="a">mit</span> application
+            </button>
+          </h3>
+          <h3><button type="submit" aria-expanded="false">Languages</button></h3>
+          <h3><button aria-expanded="false">Courses</button></h3>
+          <h3><a role="button" href="/links" aria-expanded="false">More links</a></h3>
+          <h3>
+            <details>
+              <summary role="button" aria-expanded="false">More about you</summary>
+            </details>
+          </h3>
+          <h3 class="far">
+            <button type="button" aria-expanded="false">References</button>
+            <span class="cover"></span>
+          </h3>
+          <h3 class="far">
+            <button type="button" aria-expanded="false" id="renames">Formal Education</button>
+            <span class="cover"></span>
+          </h3>
+        </section>
+
+        <!-- Each is all that its heading holds, and is no closed part that the agent may open. -->
+        <section id="stays">
+          <h3><button type="button">Edit</button></h3>
+          <h3>
+            <button type="button" aria-expanded="false" aria-pressed="false">Alerts</button>
+          </h3>
+          <h3>
+            <button type="button" aria-expanded="false" aria-haspopup="menu">Actions</button>
+          </h3>
+          <h3>
+            <button type="button" aria-expanded="false" aria-controls="days">Choose a day</button>
+          </h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="tips">Tips</button></h3>
+          <h3><button type="button" aria-expanded="false">Bank details</button></h3>
+          <h3>
+            <button type="button" aria-expanded="false" aria-label="Your papers">
+              Bank details
+            </button>
+          </h3>
+          <h3>
+            <div role="button" tabindex="0" aria-expanded="false">
+              Work <a href="/links">samples</a>
+            </div>
+          </h3>
+          <h3>
+            <div role="button" tabindex="0" aria-expanded="false" aria-label="Notes">
+              <input name="note" />
+            </div>
+          </h3>
+          <h3>
+            <div role="button" tabindex="0" aria-expanded="false" aria-label="Ideas">
+              <textarea name="ideas"></textarea>
+            </div>
+          </h3>
+          <h3>
+            <div role="button" tabindex="0" aria-expanded="false" aria-label="Seasons">
+              <select name="season">
+                <option>Spring</option>
+              </select>
+            </div>
+          </h3>
+        </section>
+        <div id="days" role="dialog" aria-label="Days" hidden></div>
+        <div id="tips" popover></div>
+        <h3><button type="button" aria-expanded="false">Interests</button></h3>
+        <h3><button type="button" aria-expanded="false">Add another</button></h3>
+        <h3><button type="button" aria-expanded="false" id="pauses">Travels</button></h3>
+        <h3><button type="button" aria-expanded="false" id="hangs">Publications</button></h3>
+        <h3><button type="button" aria-expanded="false" id="goes">Research</button></h3>
+      </form>
+    </main>
+    <script>
+      // What each press did, so a test sees a press that should not have come.
+      window.pressed = [];
+      const byId = (id) => document.getElementById(id);
+      const host = location.origin.replace("127.0.0.1", "localhost");
+      byId("elsewhere").src = `${host}/closed-parts-inside#elsewhere`;
+      for (const head of document.querySelectorAll("h2, .opens"))
+        head.firstElementChild.addEventListener("click", ({ currentTarget: button }) => {
+          button.setAttribute("aria-expanded", String(button.ariaExpanded === "false"));
+          window.pressed.push(button.textContent.trim());
+          const part = head.nextElementSibling;
+          if (part?.localName === "div") part.hidden = button.ariaExpanded === "false";
+        });
+      // A page that draws the button anew as its part opens.
+      byId("redrawn").addEventListener("click", ({ currentTarget: button }) => {
+        const drawn = button.cloneNode(true);
+        button.setAttribute("aria-expanded", "false");
+        button.replaceWith(drawn);
+      });
+      byId("shadowed").attachShadow({ mode: "open" }).innerHTML = "<button>Delete</button>";
+      byId("slotted").attachShadow({ mode: "open" }).innerHTML =
+        '<h3><button type="button" aria-expanded="false">Projects</button><slot></slot></h3>';
+      // Pages that stand still a moment after the press, and one that leaves for it.
+      const busy = (time) => () =>
+        setTimeout(() => {
+          for (const end = Date.now() + time; Date.now() < end;);
+        }, 300);
+      byId("pauses").addEventListener("click", busy(6500));
+      byId("hangs").addEventListener("click", busy(9500));
+      byId("goes").addEventListener("click", () => {
+        location.href = "/links";
+      });
+      // A part its site gives once it is opened.
+      byId("jobs").addEventListener("click", async () => {
+        await fetch("/links");
+        const part = document.createElement("div");
+        part.innerHTML = '<label>Employer <input name="employer" /></label>';
+        byId("jobs").parentElement.after(part);
+      });
+      // Three that say they are closed parts, and send the application when they are pressed.
+      byId("posts").addEventListener("click", () =>
+        fetch("/applications", { method: "POST", body: "{}" }).catch(() => undefined),
+      );
+      byId("submits").addEventListener("click", () => byId("form").requestSubmit());
+      byId("leaves").addEventListener("click", () => {
+        location.href = "/links?name=";
+      });
+      for (const button of document.querySelectorAll("section :is(button, [role=button])"))
+        button.addEventListener("click", () => window.pressed.push(button.textContent.trim()));
+      // It says something else once the agent comes to it, before a press can reach it.
+      const renames = byId("renames");
+      new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        renames.textContent = "Submit application";
+        renames.nextElementSibling.remove();
+      }).observe(renames);
+    </script>
+  </body>
+</html>

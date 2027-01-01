@@ -40,6 +40,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The agent opens a closed part of a form by the button that is its heading, one part at a time, in place of giving the tab to the person before it filled anything. What a page sends as a part opens waits for the person, as after Next. A toggle, a part that shows "Bank details" and "Give consent" stay the person's (Next 460).
+- 2027-01-02 A click on a button that opens a list, as Workday's "Country", tells the agent to use select, and the tab stays with it. Before, the tab went to the person. The read still shows such a button as any other (Next 461).
 - 2027-01-02 On a busy Mac a quit could take 25 seconds and more, as Chromium waits for small files of its own. The app saves the cookies and the page storage of every browser profile before it quits now, and ends twelve seconds after its quit at the latest when that save is done (Next 117 and 567).
 - 2027-01-02 A note of the person's press that the database refuses at a start, as on a full disk, stays in its file and is tried again, as CodeRabbit asked. No CV goes back to an application whose form may have been sent, also when the note of the press was lost.
 - 2027-01-02 After a crash or a power cut, a form that waited for Send it says "Not sent" in place of asking for a form that is gone, and a CV can go back. The application's row offers "Open form". A form that may have been sent is left as it is (Next 1431).
@@ -68,5 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The type of `shownWhen` refuses a test that gives a promise, so no wait of the end-to-end tests can pass at once again.
 - 2027-01-01 Ten waits of the end-to-end tests now wait for what they name. Each passed at once before, as Playwright takes the promise of an async function for a yes. `phone-app` waited for an end that never comes, and now waits for the site's thanks.
 - 2027-01-01 A wait of the end-to-end tests for a file or a request holds one promise at a time, and five of these tests read their result whole, as the council asked.
-- 2027-01-01 A fault planted for the design checks says so when the page has no product name to cover, where it used to cover the page's own middle.
-- 2027-01-01 The test of an event that Codex sends as it stops also reads once the client knows of the stop.

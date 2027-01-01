@@ -84,6 +84,12 @@ async function fileRun(name: string, at: { page: string; result: string }): Prom
   throw new Error(`tab-host has no run ${name}`);
 }
 
+/** The runs that press the buttons of a form's steps, and those of its closed parts. */
+async function pressRun(name: "steps" | "closed-parts", at: { page: string; result: string }) {
+  if (name === "steps") return (await import("./tab-steps.ts")).stepsOfTab(at);
+  return (await import("./tab-closed-parts.ts")).closedPartsOfTab(at);
+}
+
 /** The runs of a form the person submits themselves. */
 async function submitsRun(name: "hold-gaps" | "acts-apart", at: { page: string; result: string }) {
   if (name === "hold-gaps") return (await import("./tab-hold-gaps.ts")).gapsOfTab(at);
@@ -152,7 +158,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "hold-gaps" || run === "acts-apart") return submitsRun(run, { page, result });
       if (run === "send-keys")
         return (await import("./tab-send-keys.ts")).sendKeysOfTab({ page, result });
-      if (run === "steps") return (await import("./tab-steps.ts")).stepsOfTab({ page, result });
+      if (run === "steps" || run === "closed-parts") return pressRun(run, { page, result });
       if (run === "more" || run === "more-turns")
         return (await import("./tab-more.ts")).moreOfTab(run, { page, result });
       if (run === "slow-lists")

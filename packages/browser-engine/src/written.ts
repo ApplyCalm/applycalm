@@ -70,6 +70,8 @@ type Tags = typeof TAGS;
 interface Asked {
   readonly ownText: boolean;
   readonly list: boolean;
+  /** Whether it reads the element alone, with none around it, and the text that a label hides. */
+  readonly alone: boolean;
   readonly tags: Tags;
 }
 
@@ -257,6 +259,7 @@ function namingOnPage(
     const first = captioned.get(tag) ?? (drawn ? "title" : undefined);
     if (first !== undefined)
       roots.push([call("Element", "querySelector", element, `:scope > ${first}`), false]);
+    if (asked.alone) break;
     const root = call("Node", "getRootNode", element);
     const whole = call("Node", "getRootNode", element, { composed: true });
     const host = root === whole ? null : call("ShadowRoot", "host", root);
@@ -318,11 +321,9 @@ export function cssOnPage(_: unknown, kit: Kit): Css {
  * show, a shadow root's and the elements it owns by aria-owns. Inside a list the walk reads every
  * element, since the guard checks every option and group of a list (Question 91).
  */
-function innerOnPage(
-  _: unknown,
-  { kit, list, tags }: { kit: Kit; list: boolean; tags: Tags },
-): Inner {
+function innerOnPage(_: unknown, { kit, asked }: { kit: Kit; asked: Asked }): Inner {
   const { call, listOf, idRefs } = kit;
+  const { alone, list, tags } = asked;
   const said = (node: unknown, name: string): string | undefined => {
     const words = call("Element", "getAttribute", node, name);
     return typeof words === "string" && words.trim() !== "" ? words : undefined;
@@ -365,6 +366,7 @@ function innerOnPage(
     // A field, a list, its group or option, a meter, or an element of a role the page gives, may
     // stand in a name by its value or what it holds before its aria-label, so the walk reads all.
     const holds =
+      alone ||
       (list && place.root === place.field) ||
       whole ||
       tags.holding.some((each) => each === kind) ||
@@ -471,15 +473,18 @@ function contentOnPage(
 
 /**
  * The words the page wrote for `element` and the groups around it, which the read shows as
- * `role`, or `unread` when the page kept them from the guard.
+ * `role`, or `unread` when the page kept them from the guard. With `alone`, those of `element` and
+ * none around it, and of a label inside it both the label and the text it stands for.
  */
 export async function writtenOf(
   element: ElementHandle,
   role: string,
+  alone = false,
 ): Promise<readonly string[] | "unread"> {
   const asked: Asked = {
     ownText: FROM_CONTENT.has(role),
     list: ["listbox", "combobox"].includes(role),
+    alone,
     tags: TAGS,
   };
   const kit = await element.evaluateHandle(kitOnPage);
@@ -491,7 +496,7 @@ export async function writtenOf(
     held.push(roots);
     const css = await element.evaluateHandle(cssOnPage, kit);
     held.push(css);
-    const inner = await element.evaluateHandle(innerOnPage, { kit, list: asked.list, tags: TAGS });
+    const inner = await element.evaluateHandle(innerOnPage, { kit, asked });
     held.push(inner);
     const step = await element.evaluateHandle(stepOnPage, { kit, css, inner, tags: TAGS });
     held.push(step);

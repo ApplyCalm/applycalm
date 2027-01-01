@@ -75,3 +75,50 @@ void test("a button that says it opens a list box is chosen in, and no other", L
     [],
   );
 });
+
+const click = (name: string) => ({ kind: "click" as const, role: "button", name });
+
+void test(
+  "a click on such a button names the choice to make, and any other goes to the person",
+  LIMIT,
+  async () => {
+    const { answers, kept } = await actsInHost(
+      freshFolder("button-list-clicks"),
+      forms.pageUrl("button-lists"),
+      [
+        click("Region Choose one"),
+        select("Region Choose one", "North"),
+        click("Oven"),
+        // The words "Date of birth" stand beside this one, and a click reads none beside it.
+        click("Month"),
+        select("Month", "May"),
+        click("Month of birth"),
+        click("Actions"),
+        click("Save draft"),
+        click("Send to"),
+      ],
+    );
+    const PERSONS = { handoff: "button_needs_human" };
+    assert.deepEqual(answers, [
+      { refused: "list_button" },
+      { acted: true },
+      { refused: "list_button" },
+      { refused: "list_button" },
+      { refused: "sensitive_field" },
+      // No choice works in the person's own list, a menu of commands, a plain button or one that sends.
+      PERSONS,
+      PERSONS,
+      PERSONS,
+      PERSONS,
+    ]);
+    assert.deepEqual(kept, {
+      region: "North",
+      oven: "",
+      birth: "",
+      season: "",
+      private: [],
+      touched: [],
+      open: [],
+    });
+  },
+);

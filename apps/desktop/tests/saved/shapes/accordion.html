@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Garden Keeper - Orchard Lane</title>
+    <style>
+      body {
+        font: 14px/1.5 sans-serif;
+        margin: 24px;
+      }
+      label {
+        display: block;
+        margin-top: 8px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The ARIA pattern for an accordion, as its guide gives it, where one part is open at a time. -->
+    <main>
+      <h1>Apply for Garden Keeper</h1>
+      <p>Fields marked with * are required.</p>
+      <form aria-label="Apply for Garden Keeper">
+        <h2>
+          <button type="button" aria-expanded="true" aria-controls="you">Your details</button>
+        </h2>
+        <div id="you" role="region" aria-label="Your details">
+          <label>First name * <input name="first" /></label>
+          <label>Last name * <input name="last" /></label>
+          <label>Email * <input name="mail" type="email" /></label>
+        </div>
+        <h2>
+          <button type="button" aria-expanded="false" aria-controls="work">Work history</button>
+        </h2>
+        <div id="work" role="region" aria-label="Work history" hidden>
+          <label>Employer * <input name="employer" /></label>
+          <label>Job title * <input name="title" /></label>
+        </div>
+        <h2>
+          <button type="button" aria-expanded="false" aria-controls="papers">Documents</button>
+        </h2>
+        <div id="papers" role="region" aria-label="Documents" hidden>
+          <label>Upload your CV * <input name="cv" type="file" accept=".pdf" /></label>
+        </div>
+        <h2>
+          <button type="button" aria-expanded="false" aria-controls="more">Questions</button>
+        </h2>
+        <div id="more" role="region" aria-label="Questions" hidden>
+          <label>Why do you want this job? * <textarea name="why"></textarea></label>
+          <label>
+            Can you work at weekends? *
+            <select name="weekends">
+              <option value="">Choose one</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" id="sends">Submit application</button>
+      </form>
+    </main>
+    <script>
+      const parts = [...document.querySelectorAll("h2 button")];
+      for (const button of parts)
+        button.addEventListener("click", () => {
+          const opens = button.getAttribute("aria-expanded") === "false";
+          for (const one of parts) {
+            const open = one === button && opens;
+            one.setAttribute("aria-expanded", String(open));
+            document.getElementById(one.getAttribute("aria-controls")).hidden = !open;
+          }
+        });
+      document
+        .getElementById("sends")
+        .addEventListener("click", () => fetch("/submit", { method: "POST", body: "{}" }));
+    </script>
+  </body>
+</html>
