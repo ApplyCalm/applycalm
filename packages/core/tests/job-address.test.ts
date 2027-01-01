@@ -27,11 +27,8 @@ void test("two links of a page that lead apart stay apart", () => {
     "/v?refId=2",
     "/v?jk=3",
   ]);
-  const links = new Map([
-    ["one", at("/v/7?refId=1")],
-    ["two", at("/v/7?refId=2")],
-  ]);
-  assert.deepEqual(jobAddresses(links), links);
+  const apart = ["/v/7?refId=1", "/v/7?refId=2"];
+  assert.deepEqual(cleaned(...apart), apart);
   assert.deepEqual(cleaned("/v/7?refId=1", "/v/7?refId=1&utm_source=x"), ["/v/7", "/v/7"]);
 });
 

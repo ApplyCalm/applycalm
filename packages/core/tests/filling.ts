@@ -8,12 +8,11 @@ import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { addEntry, type Profile, saveProfile } from "../src/profile.ts";
 import { askSite, proposeRoute, type RouteProposal, runsOf, startRun } from "../src/runs.ts";
 import { approveTailoring, keepTailoring } from "../src/tailor.ts";
+import { BOARD, cvOf, HOST, JOB, KESTREL, ON_SITE, ROLE } from "./fit-job.ts";
 import { answerCard } from "./site-card.ts";
 import { atTime, failure, inStore, iso, MINUTE, status } from "./test-store.ts";
 
-import { KESTREL, JOB, ROLE, cvOf, ON_SITE } from "./fit-job.ts";
-export { BOARD, KESTREL, ON_SITE, HOST } from "./fit-job.ts";
-
+// Made-up data only (AGENTS.md, rule 8).
 const PROFILE: Profile = {
   fullName: "Rana Example",
   headline: null,
@@ -26,9 +25,10 @@ const PROFILE: Profile = {
   workAuthorization: ["United Kingdom: settled status"],
   preferences: {},
 };
+
 // 2026-12-03 at 14:00 UTC, then a minute at a time, so each saved time is known.
 export const NOW = Date.UTC(2026, 11, 3, 14, 0);
-export { atTime, failure, inStore, iso, MINUTE, status };
+export { atTime, BOARD, failure, HOST, inStore, iso, KESTREL, MINUTE, ON_SITE, status };
 
 /**
  * An application on `route`, its site confirmed if it has one, whose tailored CV is approved, and

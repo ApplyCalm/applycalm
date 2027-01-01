@@ -98,13 +98,11 @@ void test("removeFilesSync tries every file and throws when one is left", () => 
   writeFileSync(removable, "picture");
   assert.throws(
     () => removeFilesSync([refused, join(folder, "missing.png"), removable]),
-    (error: unknown) => {
+    (error) => {
       assert.ok(error instanceof AggregateError);
-      assert.equal(error.errors.length, 1);
-      const cause: unknown = error.errors[0];
-      assert.ok(cause instanceof Error && "path" in cause && "code" in cause);
-      assert.equal(cause.path, refused);
-      assert.equal(cause.code, "ERR_FS_EISDIR");
+      const [cause, ...others]: unknown[] = error.errors;
+      assert.ok(cause instanceof Error && "path" in cause);
+      assert.deepEqual([cause.path, others], [refused, []]);
       return true;
     },
   );

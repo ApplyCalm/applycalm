@@ -133,19 +133,34 @@ void test("a removed CV goes with the last application that names it", () =>
     assert.ok((await later(folder, addCv(cv))) > Math.max(maps, cv.id));
   }));
 
-void test("a removed CV still in use loses an entry the person removes or keeps out, unnamed", () =>
+/** A CV an application goes out with, which the person removed, beside one they have. */
+const removedInUse = async (folder: string) => {
+  const { application, runId, maps, support } = await recorded(folder);
+  await later(folder, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+  await later(folder, chooseCv(application, maps, "en"));
+  await later(folder, removeCv(maps));
+  const shown = async () => {
+    const entries = new Map((await later(folder, everyCv)).map((cv) => [cv.id, cv.entryIds]));
+    return [entries.get(maps), entries.get(support)];
+  };
+  const entry = (await shown())[0]?.[0] ?? assert.fail();
+  assert.deepEqual(await shown(), [[entry], [entry]]);
+  return { entry, shown, support };
+};
+
+void test("a removed CV still in use loses an entry the person keeps out, unnamed", () =>
   inFolder(async (folder) => {
-    const { application, runId, maps, support } = await recorded(folder);
-    await later(folder, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
-    await later(folder, chooseCv(application, maps, "en"));
-    await later(folder, removeCv(maps));
-    const entry = (await later(folder, everyCv))[0]?.entryIds[0] ?? assert.fail();
+    const { entry, shown, support } = await removedInUse(folder);
     await later(
       folder,
       changeEntry(entry, { ...ROLE, useInCvs: false }, [{ id: support, name: "Support" }]),
     );
-    const shown = async () => (await later(folder, everyCv)).map((cv) => cv.entryIds);
     assert.deepEqual(await shown(), [[], []]);
+  }));
+
+void test("a removed CV still in use loses an entry the person removes", () =>
+  inFolder(async (folder) => {
+    const { entry, shown } = await removedInUse(folder);
     await later(folder, removeEntry(entry));
     assert.deepEqual(await shown(), [[], []]);
   }));

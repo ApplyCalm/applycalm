@@ -59,6 +59,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The harness tests share a recorded Codex turn, a CV and a job. The OpenCode harness uses the same summary instructions as the other command line tools.
 - 2027-01-01 Browser tests now catch a missing field, a repeated tab announcement and a listing cut before its last complete line.
 - 2027-01-01 The browser now uses the same rules for reading indentation in forms and labels. Its tests share examples of fields, buttons and pages after submission.
+- 2027-01-01 More core tests fail when what they name breaks: the order of the other applications, the check of a posting by itself, a workspace of another build, an entry of a removed CV and the prices kept from before.
 - 2027-01-01 Core tests check what is left after a refused fork, CV or answer, in which order words and pictures are told, and that a site, its address and its form are read at one moment.
 - 2027-01-01 The core reads each message together with how it was read, so one that is taken back meanwhile cannot give its state to another. A phone removed twice at the same moment keeps the time of its first removal.
 - 2027-01-01 Phone tests now check the page cursor after a list changes, the CV pages on screen between replies and what happens when a late answer arrives during another request.
@@ -92,4 +93,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The council's first round on the live page of another computer (#751) is fixed. Shift and Enter, Enter that is held down, and Enter after a click that missed send no form. The second press of a double one does not reach the page under a window that closed, and a form on its way is no longer said to wait, on the phone too.
 - 2027-01-01 The words the phone app says in its rows, statuses, site cards and live page have unit tests. They had none, which showed once the tested code of the live page moved out of the app.
 - 2027-01-01 On a second computer the person opens the page of an application of the first one, takes control, fills the form with their own mouse and keys and sends it. A reviewer who had not built it found ten flaws: a sent form is no longer offered again, here and on the phone, and the page ends on "Applied".
-- 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.

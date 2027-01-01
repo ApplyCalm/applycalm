@@ -12,6 +12,7 @@ import {
   editMessage,
   giveBackMessages,
   keepMessage,
+  queuedMessages,
   takeMessages,
   toldMessages,
 } from "../src/messages.ts";
@@ -106,10 +107,8 @@ void test("a clear keeps the fields from later turns, and a removal takes them",
     await inStore(folder, takeMessages(application));
     await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
     await atTime(folder, NOW + 2 * MINUTE, clearWords(application));
-    assert.deepEqual(await inStore(folder, toldMessages(application)), {
-      messages: [],
-      newMessages: [],
-    });
+    const none = { messages: [], newMessages: [] };
+    assert.deepEqual(await inStore(folder, toldMessages(application)), none);
     const at = NOW + 3 * MINUTE;
     const message = await atTime(
       folder,
@@ -118,11 +117,13 @@ void test("a clear keeps the fields from later turns, and a removal takes them",
     );
     const of = { message, sentAt: iso(at) };
     assert.equal(await inStore(folder, removeMessage(folder, application, of)), true);
-    const kept = await inStore(folder, shownMessages(application));
-    assert.equal(kept.length, 1);
-    assert.deepEqual(kept[0]?.fields, [CITY]);
-    assert.equal(kept[0]?.sentAt, iso(NOW + 1));
-    assert.equal(kept[0]?.text, WRONG);
+    const feed = await inStore(folder, shownMessages(application));
+    assert.deepEqual(
+      feed.map(({ sentAt, fields }) => [sentAt, fields]),
+      [[iso(NOW + 1), [CITY]]],
+    );
+    assert.deepEqual(await inStore(folder, queuedMessages(application)), []);
+    assert.deepEqual(await inStore(folder, toldMessages(application)), none);
   }));
 
 void test("a field has a question, a kind and a place, and nothing it holds", () => {

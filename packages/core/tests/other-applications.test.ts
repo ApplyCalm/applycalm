@@ -28,7 +28,7 @@ import { goesOn, leftOver } from "../src/resume.ts";
 import { addRunEvent, endRun, startRun } from "../src/runs.ts";
 import { renameApplication } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
-import { atTime, inStore, iso, NOW } from "./filling.ts";
+import { atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -65,9 +65,14 @@ const seeded = (folder: string) =>
 
 void test("an application's agent finds the person's others, never its own, with the answers they gave", () =>
   inFolder(async (folder) => {
-    const { own, kestrel, arabic } = await inStore(folder, seeded(folder));
+    const { own, kestrel, arabic } = await atTime(folder, NOW, seeded(folder));
+    await atTime(folder, NOW + MINUTE, moveApplication(kestrel, "ready"));
     const all = await inStore(folder, otherApplications(own));
-    assert.deepEqual(new Set(all.map(({ id }) => id)), new Set([kestrel, arabic]));
+    // The older one changed last.
+    assert.deepEqual(
+      all.map(({ id }) => id),
+      [kestrel, arabic],
+    );
     const answered = await inStore(folder, othersWithAnswers(own));
     assert.deepEqual(
       answered.map(({ application, answers }) => [application, answers.length]),

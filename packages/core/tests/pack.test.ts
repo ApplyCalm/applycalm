@@ -129,7 +129,6 @@ void test("board_only route asks for a pack turn after Approve CV, then saves pa
         }),
       ),
     )(await readFile(packFile, "utf8"));
-    assert.equal(parsed.file, "resume.pdf");
     assert.deepEqual(parsed, { ...input, file: "resume.pdf" });
     if (process.platform !== "win32")
       assert.equal((await stat(packFile)).mode & 0o777, 0o600, "pack.json must be 0600");
@@ -138,7 +137,6 @@ void test("board_only route asks for a pack turn after Approve CV, then saves pa
       (r) => r.events,
     );
     const packEvent = events.findLast((event) => event.kind === "pack");
-    assert.equal(packEvent?.kind, "pack");
     assert.deepEqual(packEvent, {
       kind: "pack",
       ...input,
@@ -255,8 +253,7 @@ void test("a message stays unread while the pack turn that reads it is stopped",
     await atTime(folder, NOW + 9500, endRun(runId, "ended"));
     await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
     const next = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
-    const read = await atTime(folder, NOW + 13_000, takeMessages(application));
-    assert.deepEqual(read.newMessages, ["Shorten the first answer."]);
+    await atTime(folder, NOW + 13_000, takeMessages(application));
     const stopped = { kind: "ended" as const, reason: "byPerson" as const };
     await atTime(folder, NOW + 14_000, endRun(next, "ended", stopped));
     assert.equal(await atTime(folder, NOW + 15_000, dueTurn(application)), "pack");
@@ -273,6 +270,9 @@ void test("a message sent while the pack turn worked is read by the next one", (
     await keepPack(folder, runId);
     await atTime(folder, NOW + 9500, endRun(runId, "ended"));
     assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "pack");
+    await atTime(folder, NOW + 11_000, startRun(application, "codex"));
+    const read = await atTime(folder, NOW + 11_000, takeMessages(application));
+    assert.deepEqual(read.newMessages, ["Mention the Lisbon office."]);
   }));
 
 void test("the mail link counts both bytes of each line break before it drops a long body", () => {

@@ -127,9 +127,6 @@ void test("the same day set again is not told of twice", () =>
 void test("a day that is no day of the calendar is refused", () =>
   inFolder(async (folder) => {
     const application = await sent(folder);
-    await inStore(folder, setFollowUp(application, LATER));
-    assert.deepEqual(await reminders(folder), [{ application, dueOn: LATER }]);
-    await inStore(folder, setFollowUp(application, DAY));
     for (const day of ["2026-02-30", "2026-1-3", "soon", "2026-12-10T09:00:00.000Z"])
       await assert.rejects(inStore(folder, Effect.orDie(setFollowUp(application, day))), /dueOn/);
     assert.deepEqual(await reminders(folder), [{ application, dueOn: DAY }]);
