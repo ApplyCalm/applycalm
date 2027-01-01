@@ -196,9 +196,8 @@ export interface DraftFor extends FormWords {
 
 /** The choice that `text` is, if it is one. The same words go first, as "1 mW" is not "1 MW". */
 export const choiceIn = (options: readonly string[], text: string): string | undefined =>
-  options.includes(text)
-    ? text
-    : options.find((option) => plainChoice(option) === plainChoice(text));
+  options.find((option) => option.trim() === text.trim()) ??
+  options.find((option) => plainChoice(option) === plainChoice(text));
 
 /** What compares two answers. A form writes its choices in its own case. */
 export const comparedIn = (asks: readonly AskedQuestion[]): ((text: string) => string) =>

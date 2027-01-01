@@ -69,6 +69,8 @@ void test("the choice that is marked is the one in the same words, before one in
   const options = ["1 mW", "1 MW"];
   for (const option of options) assert.equal(choiceIn(options, option), option);
   assert.equal(choiceIn(["Yes", "No"], "yes"), "Yes");
+  // The card sends the words without the spaces around them.
+  assert.equal(choiceIn(options, " 1 MW "), "1 MW");
   assert.equal(choiceIn(options, "2 MW"), undefined);
 });
 

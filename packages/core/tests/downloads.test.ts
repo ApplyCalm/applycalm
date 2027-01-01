@@ -82,6 +82,14 @@ void test("a name that is too long, or is nearly all ending, is kept each time i
     }
   }));
 
+void test("a name that is cut to that of a copy cut off is not taken for one", () =>
+  inFolder(async (folder) => {
+    // One letter with so many marks that the cut takes it whole.
+    const name = `.downloading.parta${"\u0301".repeat(130)}`;
+    const kept = await keepDownload(staged(folder, "one", "first"), folder, name);
+    assert.equal(kept, downloadName(kept));
+  }));
+
 void test("a collision at the file name limit leaves room for the number and extension", () =>
   inFolder(async (folder) => {
     const name = `${"a".repeat(251)}.pdf`;

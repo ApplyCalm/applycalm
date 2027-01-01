@@ -45,7 +45,11 @@ void test("many saved Tailscale addresses leave space for the computer's new pla
   const away = Array.from({ length: MOST_HOSTS }, (_, i) => `100.101.102.${i + 1}`);
   const after = keptAfter({ ...kept, hosts: away }, { hosts: [HOME], port: 47_200 });
   assert.equal(after.hosts[0], HOME);
-  assert.equal(after.hosts.length, 1 + MOST_HOSTS / 2);
+  assert.equal(after.hosts.length, MOST_HOSTS);
+  const near = Array.from({ length: MOST_HOSTS }, (_, i) => `10.0.0.${i + 1}`);
+  const full = keptAfter({ ...kept, hosts: away }, { hosts: near, port: 47_200 });
+  const half = MOST_HOSTS / 2;
+  assert.deepEqual(full.hosts, [...near.slice(0, half), ...away.slice(0, half)]);
 });
 
 void test("a computer with no network of its own is looked for where it was", () => {
