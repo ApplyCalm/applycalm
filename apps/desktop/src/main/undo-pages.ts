@@ -36,6 +36,8 @@ export interface LeftBrowser<T extends Tab> {
   readonly states: States<T>;
   /** The application open in the window. */
   readonly open: () => number | undefined;
+  /** The one the person is at, also while another page of the app is open (open-now.ts). */
+  readonly at: () => number | undefined;
   /** The set on show. */
   readonly now: () => T | undefined;
 }
@@ -56,7 +58,30 @@ function runs(id: number): boolean {
 /** Whether the minute of the application that left `tab` still runs, whatever it left there. */
 export const leftNow = (tab: Tab): boolean => leftBy(tab) !== undefined && runs(tab.page.id);
 
+/** Whether the tab `id` is one the person opened in `application` and typed something in. */
+const typedFor = (id: number, application: number | undefined): boolean =>
+  application !== undefined &&
+  tabOwners.isOwn(id) &&
+  startedIn(id) &&
+  tabOwners.lastOwnerOf(id) === application;
+
 const pagesIn = <T extends Tab>(states: States<T>, tab: T) => states.get(tab)?.tabs ?? [];
+
+interface Asked {
+  /** The application the person is at. */
+  readonly at: number | undefined;
+  /** The one whose turn asks for the tabs, if one does. */
+  readonly by?: number | undefined;
+}
+
+/**
+ * Whether `tab` waits for the application that left it: its minute runs, or the person is at it and
+ * typed something in a tab of their own there, in front or not. A turn of that one may have it.
+ */
+export function heldFor<T extends Tab>(states: States<T>, { at, by }: Asked, tab: T): boolean {
+  if (by !== undefined && leftBy(tab) === by) return false;
+  return leftNow(tab) || pagesIn(states, tab).some(({ id }) => typedFor(id, at));
+}
 
 /** Whether Undo would bring back `one`, a page of the application `left`, with what is there. */
 const bringsBack = (one: TabState["tabs"][number], left: number): boolean =>
@@ -102,14 +127,16 @@ const isTheirs =
 /**
  * Closes what is over of the applications that left work, as one just did, a minute ended, a phone
  * let a page go or nothing sent there is on its way any more. An application at work keeps the pages
- * to look at in its own tabs until the person goes elsewhere.
+ * to look at in its own tabs until the person goes elsewhere. A tab of their own with something typed
+ * in it stays until they go to another application.
  */
 export function closeLeft<T extends Tab>(browser: LeftBrowser<T>): void {
   if (browser.window.isDestroyed()) return;
   // What a close leads to can close others of them.
+  const stays = (id: number) => runs(id) || typedFor(id, browser.at());
   for (const tab of browser.tabs.all().slice()) {
     looks(browser, tab, isTheirs(tab));
-    tab.closeOver(browser.open(), runs);
+    tab.closeOver(browser.open(), stays);
   }
   browser.tabs.tidy(browser.now());
 }
@@ -132,13 +159,13 @@ export function frees<T extends Tab>(browser: FreeingBrowser<T>): void {
   if (!browser.window.isDestroyed()) browser.pageClosed();
 }
 
-/** Starts the minute of the leave `leave`. */
-function starts<T extends Tab>(browser: Leaving<T>, leave: number): void {
+/** Starts the minute of the leave `leave`, which `lasts` so many milliseconds. */
+function starts<T extends Tab>(browser: Leaving<T>, leave: number, lasts: number): void {
   running.add(leave);
   setTimeout(() => {
     running.delete(leave);
     frees(browser);
-  }, UNDO_MS);
+  }, lasts);
 }
 
 /**
@@ -146,10 +173,10 @@ function starts<T extends Tab>(browser: Leaving<T>, leave: number): void {
  * What it gives back closes what is over as the person goes to another page of the app, with the
  * pages to look at of every application but the open one.
  */
-export function undoPages<T extends Tab>(browser: Leaving<T>): () => void {
+export function undoPages<T extends Tab>(browser: Leaving<T>, lasts = UNDO_MS): () => void {
   const stops = [
     tabOwners.onLeave((leave, opened) => {
-      starts(browser, leave);
+      starts(browser, leave, lasts);
       // A tab just opened shows no page yet, and nothing else is over because of it.
       if (!opened) closeLeft(browser);
     }),

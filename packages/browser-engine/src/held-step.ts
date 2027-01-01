@@ -37,6 +37,8 @@ export interface HeldOn {
   readonly file?: PressKind["file"];
   /** Whether `file` is what the form the agent types in holds, and no file was given. */
   readonly typed?: boolean;
+  /** What the form typed in holds while it is not whole, and `file` is another's (agent-press.ts). */
+  readonly saves?: PressKind["saves"];
   /** What the page holds beside the answer the step gives (agent-press.ts). */
   readonly answered?: PressKind["answered"];
   /** What the field answers that the step leaves (agent-press.ts). */
@@ -72,10 +74,10 @@ export async function holdOnFile(page: WebContents, field: ElementHandle): Promi
  * again, as it ends on a page that was quiet for long, such as one that keeps an option covered.
  */
 export async function heldStep<A>(
-  { page, form, file, typed = false, answered, leaves }: HeldOn,
+  { page, form, file, typed = false, saves, answered, leaves }: HeldOn,
   step: () => Promise<A>,
 ): Promise<A> {
-  const kind = file === undefined ? { picks: true, form } : { form, file, typed, leaves };
+  const kind = file === undefined ? { picks: true, form } : { form, file, typed, saves, leaves };
   agentPressed(page, Date.now(), { answers: true, ...kind, answered }, reachedFrom(page));
   // Playwright waits for the load a step led to, whose form takes the draft its page sent with it.
   return pressEnded(page, step(), (from) => loadHeld(page, from));
@@ -288,6 +290,7 @@ const both = (one: FormAnswers | null, other: FormAnswers | null): FormAnswers |
   other && {
     names: [...new Set([...one.names, ...other.names])],
     values: [...one.values, ...other.values],
+    typed: [...(one.typed ?? []), ...(other.typed ?? [])],
   };
 
 /** What tells of either of two forms, where one or none may have all it requires. */
@@ -343,7 +346,10 @@ export async function typedChange<A>(
   const file = either(last, own);
   try {
     if (file !== undefined)
-      return await heldChange(field, working, types, async () => wholeOn(page, file));
+      return await heldChange(field, working, types, async () => ({
+        ...wholeOn(page, file),
+        saves: own === undefined && read ? holdsOf(read) : undefined,
+      }));
     working.stillAtWork();
     return await asAgent(page, types);
   } finally {

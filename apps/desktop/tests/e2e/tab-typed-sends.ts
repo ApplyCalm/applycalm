@@ -29,6 +29,12 @@ async function acts(
 const types = (tab: Tab, name: string, text: string) =>
   acts(tab, name, (ref) => ({ kind: "type", ref, text }));
 
+/** Types in both fields of a form that sends nothing for the first, and gives what the last did. */
+async function typesBoth(tab: Tab, [first, last]: readonly [string, string]) {
+  await types(tab, first, "Mira Haddad");
+  return types(tab, last, "Orchard Lane");
+}
+
 const tabOut = (ref: string): Act => ({ kind: "press", ref, key: "Tab" });
 
 /** Types the last answer of a form that sends itself once that field is left, and leaves it. */
@@ -294,6 +300,24 @@ async function typedIn(tab: Tab) {
   };
 }
 
+/** Types in forms that mark no field as required. */
+const unmarkedIn = async (tab: Tab) => ({
+  settles: await types(tab, "Farm name", "Mira Haddad"),
+  settlesLast: await types(tab, "Farm town", "Orchard Lane"),
+  // The form above is whole as this one saves for the first time.
+  saves: await types(tab, "Favourite loaf", "Sourdough"),
+  savesLast: await types(tab, "Favourite oven", "Wood fired"),
+  filled: await types(tab, "Harvest name", "Mira Haddad"),
+  draws: await typesBoth(tab, ["Mill name", "Mill town"]),
+  finds: await typesBoth(tab, ["Search town", "Near town"]),
+  looksUp: await types(tab, "Hall street", "12 Mill Street"),
+  seeks: await types(tab, "Garden street", "12 Mill Street"),
+  seeksAgain: await types(tab, "Garden street", "14 Mill Street"),
+  seeksList: await types(tab, "Bridge street", "12 Mill Street"),
+  seeksTick: await types(tab, "River street", "12 Mill Street"),
+  seeksDay: await types(tab, "Gate street", "12 Mill Street"),
+});
+
 const leftForOthers = async (tab: Tab) => ({
   answers: await leftByAnswer(tab),
   whole: await leftForWhole(tab),
@@ -314,6 +338,7 @@ const leftBeside = async (tab: Tab) => ({
 });
 
 export const typedSendsOfTab = (run: Run): Promise<void> => pressesOf(run, typedIn);
+export const typedUnmarkedOfTab = (run: Run): Promise<void> => pressesOf(run, unmarkedIn);
 export const typedLeavesOfTab = (run: Run): Promise<void> => pressesOf(run, leftForOthers);
 export const typedBesidesOfTab = (run: Run): Promise<void> => pressesOf(run, leftBeside);
 

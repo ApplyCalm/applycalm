@@ -40,6 +40,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 One press sends one application. A script's copy of a held form goes no more beside it, whether it is JSON, has another order or lacks the pressed button, and the person's own Submit ends such a copy too (Next 419).
+- 2027-01-02 A form that marks nothing as required waits for Send it once every field the person sees has an answer. A look-up of the one answer just typed still goes (Next 414).
+- 2027-01-02 A tab of the person's with something typed in it stays while they are at its application, in any page of the app (Next 1138).
 - 2027-01-02 The agent opens a closed part of a form by the button that is its heading, one part at a time, in place of giving the tab to the person before it filled anything. What a page sends as a part opens waits for the person, as after Next. A toggle, a part that shows "Bank details" and "Give consent" stay the person's (Next 460).
 - 2027-01-02 A click on a button that opens a list, as Workday's "Country", tells the agent to use select, and the tab stays with it. Before, the tab went to the person. The read still shows such a button as any other (Next 461).
 - 2027-01-02 On a busy Mac a quit could take 25 seconds and more, as Chromium waits for small files of its own. The app saves the cookies and the page storage of every browser profile before it quits now, and ends twelve seconds after its quit at the latest when that save is done (Next 117 and 567).
@@ -67,6 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The test of a Reload that fails breaks only the note of who has the tab, and a made-up box that stops taking presses does so after each read. Both tests gave another answer at times before (Next 1446 and 1449).
 - 2027-01-01 A quit while ApplyCalm asks Pi for its version leaves no empty folder in the temporary folder.
 - 2027-01-01 A wait of the end-to-end tests ends at its limit also when one look never ends, the changed waits review the page again, and `mentions` waits for the new turn itself, as the council asked.
-- 2027-01-01 The type of `shownWhen` refuses a test that gives a promise, so no wait of the end-to-end tests can pass at once again.
-- 2027-01-01 Ten waits of the end-to-end tests now wait for what they name. Each passed at once before, as Playwright takes the promise of an async function for a yes. `phone-app` waited for an end that never comes, and now waits for the site's thanks.
-- 2027-01-01 A wait of the end-to-end tests for a file or a request holds one promise at a time, and five of these tests read their result whole, as the council asked.

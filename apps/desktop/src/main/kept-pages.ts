@@ -7,7 +7,7 @@ import { mostKept } from "./kept-limit.ts";
 import type { KeptPages, KeptTabs, TabSets } from "./kept-tabs.ts";
 import { holdsMore, looksAt, looksIn, ownPages, type States } from "./tabs-told.ts";
 import { memoryOf } from "./test-run.ts";
-import { leftNow, undoing } from "./undo-pages.ts";
+import { heldFor, undoing } from "./undo-pages.ts";
 
 interface OnShow {
   readonly tabs: KeptTabs<BrowserTab>;
@@ -61,15 +61,22 @@ export const keptPages = ({ tabs, now, open, onFirst, states }: OnShow): KeptPag
 
 type Facts = Omit<TabSets<BrowserTab>, "open" | "close" | "profileOf">;
 
+interface Asked {
+  /** Whether Undo can take back the archive of `application`. */
+  readonly undoes: (application: number) => boolean;
+  /** The application the person is at (open-now.ts). */
+  readonly at: () => number | undefined;
+}
+
 /** What the tabs kept for later are told by. */
-export const factsOf = (states: States, undoes: (application: number) => boolean): Facts => ({
+export const factsOf = (states: States, { undoes, at }: Asked): Facts => ({
   most: mostKept(memoryOf(process.env, APPLYCALM_TEST_BUILD)),
   alone: (tab) => !holdsMore(states, tab),
   // A list of jobs stays as a page looked at does, while the applications made from it work, and so
   // does a page in a tab the person opened.
   looked: (tab) => showsList(states, tab) || looksIn(states)(tab) || ownPages(states, tab),
   undoing: (tab) => undoing(states, undoes, tab),
-  held: (tab) => tab.held() || leftNow(tab),
+  held: (tab, by) => tab.held() || heldFor(states, { at: at(), by }, tab),
   given: (tab, to) => {
     tab.closeOtherSources(to);
     tab.closeOtherOwn(to);

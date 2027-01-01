@@ -11,6 +11,21 @@
       <form method="post" action="/applications" target="inner">
         <label>Full name <input id="name" name="name" value="Mira Haddad" /></label>
       </form>
+      <!-- Each button sends the form to an address of its own, whose words the server keeps. -->
+      <form method="post" target="inner" id="named">
+        <label>Nickname <input name="nickname" value="Miri Haddad" /></label>
+        <input type="hidden" name="7" value="Dusk" />
+        <button name="go" value="next" formaction="/typed/copies">Next subject</button>
+        <button name="go" value="next" formaction="/typed/differs">Next garden</button>
+        <button name="go" value="next" formaction="/typed/scripts">Next river</button>
+        <button name="go" value="next&#13;&#10;step" formaction="/typed/breaks">Next hall</button>
+        <button name="go" value="next" formaction="/typed/talks" formmethod="dialog">
+          Next gate
+        </button>
+        <button name="go" value="next" formaction="/typed/person">Next bridge</button>
+        <button name="go" value="next" formaction="/typed/turned">Next oven</button>
+        <button name="go" value="next" formaction="/typed/kept">Next harvest</button>
+      </form>
       <iframe name="inner" title="Inner"></iframe>
       <button type="button" id="retries">Next section</button>
       <button type="button" id="files">Next part</button>
@@ -106,6 +121,44 @@
         document.querySelector("form").requestSubmit();
         window.tried = new Promise((done) => setTimeout(() => done(void window.posts()), 1000));
       });
+      // What a script sends of the form as its button is pressed, before the browser sends it too.
+      const copy = (to, body) =>
+        fetch(to, { method: "POST", body }).then(
+          () => null,
+          () => null,
+        );
+      const bare = () => new URLSearchParams(new FormData(byId("named")));
+      const whole = (button) => new URLSearchParams(new FormData(byId("named"), button));
+      const jsonOf = (fields) => JSON.stringify(Object.fromEntries(fields));
+      const COPIES = {
+        copies: () => [jsonOf(bare()), bare()],
+        differs: () => ['{"nickname":"Samira Haddad","7":"Dusk"}'],
+        // No form of the browser's goes here, only two tries of a script, the later one without the button.
+        scripts: (button) => [whole(button), bare()],
+        breaks: () => [bare()],
+        // The browser sends nothing for this button, so its name is the script's own word.
+        talks: (button) => [whole(button), bare()],
+        person: () => [bare()],
+        turned: () => [],
+        kept: (button) => [whole(button)],
+      };
+      byId("named").addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (button === null) return;
+        const to = button.getAttribute("formaction");
+        const way = to.split("/").at(-1);
+        for (const body of COPIES[way](button)) void copy(to, body);
+        if (["scripts", "person", "kept"].includes(way)) event.preventDefault();
+      });
+      const buttonTo = (way) => document.querySelector(`[formaction="/typed/${way}"]`);
+      // What the person's own Submit sends: the form with its button, or a script's copy without it.
+      window.sendsNamed = () => {
+        byId("named").requestSubmit(buttonTo("person"));
+        return fetch("/links").then(() => null);
+      };
+      // What a script saves of the form as the person presses anything.
+      window.savesTurned = () => copy("/typed/turned", bare());
+      window.savesKept = () => copy("/typed/kept", bare());
       // An answer whose page asks for a file at once.
       on("yes", ({ currentTarget }) => {
         currentTarget.setAttribute("aria-checked", "true");

@@ -14,6 +14,7 @@ import {
   closeLeft,
   frees,
   leftNow,
+  heldFor,
   undoing,
   UNDO_MS,
   undoPages,
@@ -32,7 +33,7 @@ const document = (id: number) => ({
 });
 const ends: (() => void)[] = [];
 afterEach(() => {
-  forgetStarted(document(WINDOW));
+  for (const id of [PLUS, WINDOW]) forgetStarted(document(id));
   for (const id of [FIRST, OPENED, PLUS, WINDOW]) tabOwners.forget(id);
   for (const end of ends.splice(0)) end();
 });
@@ -87,7 +88,7 @@ function browserOf(ids: readonly number[]) {
     void closeOtherSources(pages, application, held());
     void closeOwn(pages, application, held());
   };
-  let open: number | undefined = 1;
+  let [open, at]: (number | undefined)[] = [1, 1];
   const tidied = { times: 0 };
   const freed = { times: 0 };
   const names = pages.map(({ id }) => ({ id, address: PAGE, title: "", visit: 1 }));
@@ -96,13 +97,15 @@ function browserOf(ids: readonly number[]) {
     tabs: { all: () => [tab], tidy: () => void (tidied.times += 1) },
     states: new Map([[tab, { tabs: names }]]),
     open: () => open,
+    at: () => at,
     now: () => tab,
     pageClosed: () => void (freed.times += 1),
   };
   const went = undoPages(browserNow);
-  /** The person goes to the page of `application`, or to one of none. */
-  const goes = (application?: number) => {
+  /** The person goes to the page of `application`, or to one of none, which can be `beside` theirs. */
+  const goes = (application?: number, beside = false) => {
     open = application;
+    if (!beside) at = application;
     went();
   };
   return { ...browserNow, tab, phone, closed, tidied, freed, goes, passes };
@@ -277,6 +280,20 @@ void test("the tabs the person opened and the windows of an archived application
   );
   t.mock.timers.tick(1);
   assert.deepEqual(closed, [PLUS, WINDOW]);
+});
+
+void test("a tab the person typed in stays until they go to another application, whatever page of the app is open", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { closed, goes, states, tab } = besides();
+  for (const id of [PLUS, WINDOW]) markStarted(document(id));
+  tabOwners.leaveOwner(1);
+  goes(undefined, true);
+  t.mock.timers.tick(UNDO_MS);
+  const holds = (at: number, by: number) => heldFor(states, { at, by }, tab);
+  // Its own next turn may have them.
+  assert.deepEqual([closed, holds(1, 2), holds(2, 2), holds(1, 1)], [[WINDOW], true, false, false]);
+  goes(2);
+  assert.deepEqual(closed, [WINDOW, PLUS]);
 });
 
 void test("those of an application that Undo brought back stay, and so do those the person looks at", (t) => {

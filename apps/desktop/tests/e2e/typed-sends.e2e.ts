@@ -85,8 +85,33 @@ const TYPED = {
   short: GOES,
   looks: GOES,
   unmarked: GOES,
-  unmarkedLast: GOES,
+  // Its address was stopped as the form before it was left, and is never taken for a save again.
+  unmarkedLast: HELD,
   works: { first: GOES, last: GOES },
+};
+
+// Forms that mark no field as required.
+const UNMARKED = {
+  // This one sends itself only once its last field has an answer.
+  settles: GOES,
+  settlesLast: HELD,
+  // It saves each answer from the first on, also beside another form that is whole.
+  saves: GOES,
+  savesLast: GOES,
+  // The site filled it, so nothing tells its saves from the form sent, and each waits.
+  filled: HELD,
+  // A search asks nothing of the person, and one field alone may be all that a page looks up.
+  finds: GOES,
+  looksUp: GOES,
+  // A box drawn by its label alone is asked, so without its tick the form is not whole.
+  draws: GOES,
+  // A street that goes alone is looked up, however the fields beside it are answered. With a second
+  // field it is the form.
+  seeks: GOES,
+  seeksAgain: GOES,
+  seeksList: HELD,
+  seeksTick: HELD,
+  seeksDay: HELD,
 };
 
 // What reached the site of the answers left by an act of another kind. No whole form is among them.
@@ -170,10 +195,22 @@ void test(
         "short",
         "looks",
         "unmarked",
-        "unmarked",
         "works",
         "works",
       ]),
+    );
+  },
+);
+
+void test(
+  "a form that marks nothing waits once every field it asks has an answer, and a look at one answer goes",
+  LIMIT,
+  async (t) => {
+    const { saw, sent } = await typedOn(t, "typed-unmarked");
+    assert.deepEqual(saw, UNMARKED);
+    assert.deepEqual(
+      sent,
+      pathsOf(["unmarked", "unmarked", "draws", "finds", "looksUp", "seeksGarden", "seeksGarden"]),
     );
   },
 );

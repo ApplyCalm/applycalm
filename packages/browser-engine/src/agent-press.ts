@@ -2,7 +2,7 @@
 // name or look of a button proves that a press sends nothing (ARCHITECTURE §4.4, layer 3). A
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 
-import type { Body } from "./fields.ts";
+import type { Body, Field } from "./fields.ts";
 import { carries, givesAlone, longOf, mentions, shapeOf } from "./given.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
 import { opensIt, showsPersons } from "./opening.ts";
@@ -34,6 +34,8 @@ export interface PressedForm {
   readonly names: readonly string[];
   /** Where the browser itself takes the form with its fields in the address, if it does. */
   readonly to?: string | undefined;
+  /** The field the browser adds to the form for the button itself, if it has a name. */
+  readonly button?: Field | undefined;
 }
 
 /** What the agent pressed. */
@@ -54,6 +56,11 @@ export interface PressKind {
    * page its scripts reach sends then waits only when it carries that form.
    */
   readonly typed?: boolean;
+  /**
+   * What the form the agent types in holds while it misses an answer and `file` is another one's.
+   * What carries it is then a save, as it is where no other form is whole.
+   */
+  readonly saves?: FormAnswers | undefined;
   /**
    * What the page holds beside the answer the agent gives now. An address that took an answer typed
    * may take this one too, but nothing with any of these. While they are unread it takes nothing.
@@ -221,6 +228,10 @@ function endIn(page: object): void {
 
 /** The page whose button the agent pressed for what `page` sends now, if it pressed one. */
 export const pressedFor = (page: object): object | undefined => countOf.get(page)?.press.page;
+
+/** The field the browser adds to a form for the button the agent pressed in `page`, if any. */
+export const buttonFor = (page: object): PressedForm["button"] =>
+  countOf.get(page)?.press.form?.button;
 
 /** Whether `page` was stopped from sending and the person has not acted there since. */
 export function stands(page: object): boolean {
@@ -492,7 +503,13 @@ export function noteSaved(page: object, sent: Sent, at: number): void {
   const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
   const own = !theirs && !listing.has(page) && stopped.get(page)?.has(sent.url) !== true;
   if (!sends(sent) || !own) return;
-  if (press === undefined) return void saves.set(page, noted(sent.url, saves.get(page)));
+  // The form typed in beside a whole one saves as it does alone, with nothing of the whole one.
+  const isOther =
+    press?.saves !== undefined &&
+    press.page === page &&
+    carries(sent, press.saves) &&
+    !mentions(sent, press.file?.values ?? []);
+  if (press === undefined || isOther) return void saves.set(page, noted(sent.url, saves.get(page)));
   const shape = shapeOf(sent);
   if (shape === undefined) return;
   const all = heard.get(page) ?? new Map<string, Taken>();

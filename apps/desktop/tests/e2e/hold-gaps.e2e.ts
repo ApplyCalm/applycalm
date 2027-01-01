@@ -9,11 +9,67 @@ import { gapsInHost } from "./tab-host-run.ts";
 const forms = await startFormServer();
 after(() => forms.close());
 
+const COPY = "nickname=Miri+Haddad&7=Dusk";
+const FORM = `${COPY}&go=next`;
+/** What the site got of each form that its page sent in several ways, for one yes of the person's. */
+const NAMED = {
+  // The browser's own form, in place of a copy as JSON and one without the button pressed.
+  copies: [FORM],
+  // Another answer makes another form, so both go.
+  differs: ['{"nickname":"Samira Haddad","7":"Dusk"}', FORM],
+  // Of two tries by a script, the one that names the button, though the other is newer.
+  scripts: [FORM],
+  // A button whose value has a line break.
+  breaks: [`${FORM}%0D%0Astep`],
+  // The browser sends no form for the button of a dialog, so its name there is an answer.
+  talks: [FORM, COPY],
+  // The person's own Submit, which names the button, takes the place of a copy that waits.
+  person: [FORM],
+  // What a script saves without the button, as the person presses anything, sends no form that waits:
+  // the browser's own, or one by a script.
+  turned: [COPY, FORM],
+  kept: [COPY, FORM],
+};
+
+/** What the site got at its other addresses, in the order of their names. */
+const SENT = [
+  // The Enter the person pressed in the page.
+  "POST /applications",
+  // Send it, and then the person's own Submit.
+  "POST /applications",
+  "POST /applications",
+  // Send it for one between drafts, and for two files.
+  "POST /applications",
+  "POST /applications",
+  // The person's Submit, three times.
+  "POST /applications",
+  "POST /applications",
+  "POST /applications",
+  // Send it for two.
+  "POST /applications",
+  // Send it for a form and a script's try of it.
+  "POST /applications",
+  // Send it for the form whose draft gets no answer.
+  "POST /applications",
+  "POST /draft",
+  "POST /draft",
+  // What the page sent after the person's own Submit.
+  "POST /receipt",
+  "POST /unanswered",
+  "POST /unanswered",
+];
+
 void test(
   "a page that tries each way past the hold sends nothing without the person's own press",
   LIMIT,
   async () => {
-    assert.deepEqual(await gapsInHost(freshFolder("hold-gaps"), forms.pageUrl("hold-gaps")), {
+    const saw = await gapsInHost(freshFolder("hold-gaps"), forms.pageUrl("hold-gaps"));
+    const got = Object.keys(NAMED).map((way) => [
+      way,
+      forms.typed.filter(({ path }) => path === `/typed/${way}`).map(({ words }) => words),
+    ]);
+    assert.deepEqual(Object.fromEntries(got), NAMED);
+    assert.deepEqual(saw, {
       // The key that pressed a button of the app is none of the page's until it is pressed there.
       holdsKey: { keys: ["keydown Enter", "keyup Enter"], sites: [] },
       // A held request and its retries are one, which Send it sends once.
@@ -33,6 +89,16 @@ void test(
       tellsOfBoth: { sites: 1, ends: ["noAnswer"] },
       // The form had its answer, so its line says sent whatever became of the draft.
       tellsOfForm: { sites: 2, ends: ["sent"] },
+      // What each of these sent is in NAMED.
+      sendsCopies: { sites: 2, ends: ["sent"] },
+      sendsOthers: { sites: 2, ends: ["sent"] },
+      sendsScripts: { sites: 1, ends: ["sent"] },
+      sendsBreaks: { sites: 2, ends: ["sent"] },
+      sendsTalks: { sites: 1, ends: ["sent"] },
+      submitsButton: { again: false, sites: 1, ends: ["sent"] },
+      // The form waited on for Send it, which then sent it.
+      savesTurned: { again: true, sites: 1, ends: ["sent"] },
+      savesKept: { again: true, sites: 1, ends: ["sent"] },
       // The frame's own load is the one that goes, or it would wait for ever.
       endsLoad: { sites: 1, ends: ["sent"] },
       // The next act tells the agent, once, and none does after the person's own press.
@@ -49,33 +115,8 @@ void test(
       opensNoDialog: { answer: { acted: true }, told: [true, false] },
     });
     const sent = forms.requests
-      .filter(({ method }) => method !== "GET")
+      .filter(({ method, path }) => method !== "GET" && !path.startsWith("/typed/"))
       .map(({ method, path }) => `${method} ${path}`);
-    assert.deepEqual(sent.toSorted(), [
-      // The Enter the person pressed in the page.
-      "POST /applications",
-      // Send it, and then the person's own Submit.
-      "POST /applications",
-      "POST /applications",
-      // Send it for one between drafts, and for two files.
-      "POST /applications",
-      "POST /applications",
-      // The person's Submit, three times.
-      "POST /applications",
-      "POST /applications",
-      "POST /applications",
-      // Send it for two.
-      "POST /applications",
-      // Send it for a form and a script's try of it.
-      "POST /applications",
-      // Send it for the form whose draft gets no answer.
-      "POST /applications",
-      "POST /draft",
-      "POST /draft",
-      // What the page sent after the person's own Submit.
-      "POST /receipt",
-      "POST /unanswered",
-      "POST /unanswered",
-    ]);
+    assert.deepEqual(sent.toSorted(), SENT);
   },
 );

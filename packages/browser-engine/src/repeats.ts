@@ -1,7 +1,7 @@
 // Whether a request a page sends is one it sent before: a page that hears no answer sends its form
 // again, and the site must get it once (ARCHITECTURE §4.4). A change here is the owner's to read
 // line by line (rule 28).
-import { type Body, formIn } from "./fields.ts";
+import { type Body, type Field, flatIn, formIn } from "./fields.ts";
 
 /** A request as the session tells of it, which leaves its body out when it has none. */
 interface Asked {
@@ -13,39 +13,84 @@ interface Asked {
 /** Whether `url` is a socket's. */
 export const isSocket = (url: string): boolean => /^wss?:/i.test(url);
 
+/** What a request asks of its site. Two of one `key` may be one that its page sent again. */
+export interface Ask {
+  readonly key: string;
+  /** The keys of the same request without each field that can be that of `button`, if any can. */
+  readonly without: (button: Field | undefined) => readonly string[];
+  /** The field the browser adds to the form for the button the agent pressed for it, if known. */
+  readonly button: Field | undefined;
+}
+
+const byName = (one: Field, other: Field): number =>
+  one.name < other.name ? -1 : Number(one.name > other.name);
+
 /**
- * What the request of `details` asks of its site: the same as another when it may only send that one
- * again. A form asks the same whichever way it is written. Electron tells nothing of what a file
- * holds, so two files of one name in one field are taken for one. A page that hears nothing over a
- * socket connects again, often with a new id in the query, so a socket goes by its path alone.
+ * What the request of `details` asks, sent while the agent's press of `button` counted. A form asks
+ * the same whichever way it is written and in whatever order its names come. Electron tells nothing
+ * of what a file holds, so two files of one name in one field are taken for one. A page that hears
+ * nothing over a socket connects again, often with a new id in the query, so a socket goes by its
+ * path alone.
  */
-export function askOf({ method, url, uploadData = [] }: Asked): string {
+export function askOf({ method, url, uploadData = [] }: Asked, button?: Field): Ask {
   const words = uploadData.map(({ bytes }) => bytes?.toString("latin1") ?? null);
   const asked = isSocket(url) ? url.split("?", 1)[0] : url;
-  return JSON.stringify([method, asked, formIn(uploadData) ?? words]);
+  // A sort keeps the order of the values under one name.
+  const form = (formIn(uploadData) ?? flatIn(uploadData))?.toSorted(byName);
+  const keyOf = (fields?: readonly Field[]) => JSON.stringify([method, asked, fields ?? words]);
+  return {
+    key: keyOf(form),
+    without: (pressed) =>
+      (form ?? []).flatMap(({ name, value, file }, at) =>
+        !file && name === pressed?.name && value === pressed.value
+          ? [keyOf(form?.toSpliced(at, 1))]
+          : [],
+      ),
+    button,
+  };
+}
+
+/**
+ * How `one` and `other` are the same request: `same` when they ask exactly the same, `more` when
+ * only `one` has the field of the button pressed for either, and `less` when only `other` has it.
+ * Undefined when they are two.
+ */
+export function likeness(one: Ask, other: Ask): "same" | "more" | "less" | undefined {
+  if (one.key === other.key) return "same";
+  const buttons = [one.button, other.button];
+  if (buttons.some((button) => one.without(button).includes(other.key))) return "more";
+  return buttons.some((button) => other.without(button).includes(one.key)) ? "less" : undefined;
 }
 
 /** A request held for the person, with what it asks. */
 interface Held {
   readonly request: number;
-  readonly ask: string;
+  readonly ask: Ask;
   /** Whether a script of the page sent it. A load the browser waits on would else never end. */
   readonly script: boolean;
 }
 
+/** Whether `one` goes in place of `next`, a later try of it that is as `like` says. */
+const staysFor = (one: Held, next: Held, like: ReturnType<typeof likeness>): boolean =>
+  one.script === next.script ? like === "more" : !one.script;
+
 /**
  * `all` in the order their page sent them, each once, however often it was sent: one press sends one
- * application. The newest try goes, whose answer the page still waits for, or the browser's own form
- * in place of a script's. The others get no answer, since a page told that one failed would send it
- * again.
+ * application. The newest try goes, whose answer the page still waits for. The browser's own form
+ * goes in place of any script's, and a script's that names the button pressed in place of one that
+ * does not, as its site takes the step by that name. The others get no answer, since a page told
+ * that one failed would send it again.
  */
 export function onceEach<A extends Held>(all: readonly A[]): A[] {
-  const going = new Map<string, A>();
-  for (const one of all.toSorted((a, b) => a.request - b.request)) {
-    if (one.script && going.get(one.ask)?.script === false) continue;
-    // Taken out first, so it stands where its newest try does.
-    going.delete(one.ask);
-    going.set(one.ask, one);
+  let going: A[] = [];
+  for (const next of all.toSorted((a, b) => a.request - b.request)) {
+    const alike = going.flatMap((one) => {
+      const like = likeness(one.ask, next.ask);
+      return like === undefined ? [] : [{ one, like }];
+    });
+    if (alike.some(({ one, like }) => staysFor(one, next, like))) continue;
+    // The ones it takes the place of go, so it stands where the newest try does.
+    going = [...going.filter((one) => !alike.some((other) => other.one === one)), next];
   }
-  return [...going.values()];
+  return going;
 }

@@ -217,3 +217,38 @@ void test("an application whose profile changed gets no tabs its turn had in the
     end();
   }
 });
+
+void test("an application that left work finds its tabs again, though the person closed its first page there", () => {
+  const { tabs, turn, end } = browser(10_500);
+  try {
+    turn(1);
+    tabOwners.leaveOwner(1);
+    // They were in another page of the app meanwhile, so the pane shows no tabs.
+    assert.equal(tabs.onShow(1)?.page.id, 10_500);
+    assert.deepEqual([tabs.onShow(2), tabs.onShow(undefined)], [undefined, undefined]);
+  } finally {
+    end();
+  }
+});
+
+void test("the next turn of an application that left work takes its own tabs back, which no other one gets", () => {
+  const { tabs, theirs, held, turn, end } = browser(10_600);
+  try {
+    /** The turn of application 1 ends, and it leaves work. */
+    const leaves = () => {
+      tabs.turnOver(1);
+      tabOwners.leaveOwner(1);
+    };
+    turn(1);
+    leaves();
+    theirs.add(10_600);
+    assert.equal(turn(2), 10_601);
+    held.add(10_600);
+    assert.notEqual(turn(1), 10_600, "a page there is on its way, which a turn would stop");
+    leaves();
+    held.delete(10_600);
+    assert.equal(tabs.take(1).page.id, 10_600);
+  } finally {
+    end();
+  }
+});
