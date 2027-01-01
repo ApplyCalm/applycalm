@@ -11,13 +11,14 @@ export interface TabLooks {
   readonly picture: () => Promise<string | undefined>;
 }
 
-type Shown = Pick<TabViews, "views" | "shown">;
-
-// A closing tab on show has no page to tell or to draw, and no other tab stands for it.
-export const shownPage = ({ views, shown }: Shown) => views[shown]?.webContents;
+/** The page of the tab on show, or none while that tab closes, as no other tab stands for it. */
+export function shownPage({ views, shown }: Pick<TabViews, "views" | "shown">) {
+  const view = views[shown];
+  return view && pageOf(view);
+}
 
 /** Each look calls `report` at once, as its telling may wait for a renderer or fail. */
-export function lookCalls(tabs: Shown, report: () => void): TabLooks {
+export function lookCalls(tabs: Pick<TabViews, "views" | "shown">, report: () => void): TabLooks {
   return {
     look: async (look) => {
       const shown = shownPage(tabs);

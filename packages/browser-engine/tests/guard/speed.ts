@@ -7,6 +7,7 @@ import { test } from "node:test";
 // it, so the CPU bounds below are what fail a slow test.
 const SPEED = { timeout: 120_000 };
 
+// A read that took more CPU than this fails the test before its other reads run.
 const READ_MS = 5_000;
 
 // The kind of work the guard does: each letter in its one form, lower case, cut into words.
@@ -25,7 +26,7 @@ export function shown(input: unknown): string {
     .replaceAll(/[^\x20-\x7E]/gu, (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`);
 }
 
-/** The fewest CPU milliseconds of three that `read` takes, failing at once on one past `READ_MS`. */
+/** The fewest CPU milliseconds of three reads. One past `READ_MS` is the last that runs. */
 export function fewestMs(read: () => unknown, label: string): number {
   const times: number[] = [];
   for (const _ of [1, 2, 3]) {

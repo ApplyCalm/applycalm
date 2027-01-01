@@ -305,12 +305,12 @@ async function tellOf(sending: Sending, ending: Ending, shownAt: readonly string
 
 /** The addresses of the page of `sending` once it says that the form arrived, or nothing. */
 async function saysNow(sending: Sending, seen: Said): Promise<readonly string[] | undefined> {
-  const before = together(seen, countsIn(sending, seen));
+  const ids = countsIn(sending, seen);
+  const before = together(seen, ids);
   if (before === undefined || !sentWherePressed(sending, seen)) return undefined;
   const [main, ...others] = framesOf(sending.page);
   if (main === undefined) return undefined;
-  const ids = new Set(countsIn(sending, seen));
-  const frames = [main, ...others.filter(({ frameTreeNodeId }) => ids.has(frameTreeNodeId))];
+  const frames = [main, ...others.filter(({ frameTreeNodeId }) => ids.includes(frameTreeNodeId))];
   const at = frames.map(({ url }) => url);
   const after = together(
     await saidBy(frames, "held"),

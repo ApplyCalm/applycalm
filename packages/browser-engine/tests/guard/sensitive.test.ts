@@ -9,7 +9,6 @@ import {
   namesADocument,
   wholeOnly,
 } from "../../src/guard/sensitive.ts";
-
 import { agents, named, persons } from "./sensitive-fields.ts";
 
 void test("a password field is the person's, by its type, its autocomplete or its name", () => {

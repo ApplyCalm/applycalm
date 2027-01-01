@@ -2,7 +2,6 @@
 // stay the agent's (README, ARCHITECTURE §4.4). Made-up labels only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import { agents, named, persons } from "./sensitive-fields.ts";
 
 void test("a short name read with its group's name, either way round, names the field's number", () => {

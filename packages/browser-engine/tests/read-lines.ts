@@ -2,12 +2,6 @@
 import { elementsOf } from "../src/elements.ts";
 import { isPersonsField } from "../src/guard/odd.ts";
 
-export const besideOf = (
-  lines: readonly string[],
-  ref: string,
-  lists?: ReadonlyMap<string, boolean>,
-) => elementsOf(lines.join("\n"), lists).get(ref)?.beside;
-
 export const block = (role: string, ...lines: readonly string[]) => [
   `- ${role}:`,
   ...lines.map((line) => `  ${line}`),
