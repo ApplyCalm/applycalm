@@ -2,7 +2,7 @@
 // whether what a press answered still waits (ARCHITECTURE §8). Each names what it answers.
 import type { PhoneJob } from "../phone-link/job.ts";
 
-/** The longest answer the computer takes (the desktop's shared/job.ts). */
+/** The longest answer the computer takes. */
 export const ANSWER_MAX = 4000;
 
 // Types and not interfaces, as only a type passes for the JSON of a call.

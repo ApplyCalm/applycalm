@@ -97,7 +97,7 @@ void test("a tool that is missing or signed out says which, and is asked again n
   assert.equal(calls(), 2);
 });
 
-void test("a new check starts after one already under way, whose answer may be older", async () => {
+void test("a new check starts after one already under way, whose answer may be older", async (t) => {
   const { bin, services } = computer("under-way");
   const tool = join(bin, "tool");
   mkdirSync(tool);
@@ -115,11 +115,10 @@ echo over >> ${file("lists")}
     { mode: 0o755 },
   );
   const catalogs = cliCatalog();
-  const { signal } = new AbortController();
-  const first = catalogs.read(services, signal, { provider: "grok" });
+  const first = catalogs.read(services, t.signal, { provider: "grok" });
   await waitForCue(bin, "lists", 10_000);
   const again = [1, 2].map(() =>
-    catalogs.read(services, signal, { provider: "grok", fresh: true }),
+    catalogs.read(services, t.signal, { provider: "grok", fresh: true }),
   );
   writeFileSync(join(bin, "go"), "");
   const [old, ...anew] = await Promise.all([first, ...again]);

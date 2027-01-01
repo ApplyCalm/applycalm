@@ -125,9 +125,9 @@ void test("a job whose adding fails half way is in no list, so it can come again
       const sql = yield* SqlClient.SqlClient;
       const id = yield* addProposed({ company: "Quarry", role: "Mason" }, "outside");
       yield* sql`UPDATE applications SET language = x'00' WHERE id = ${id}`;
-      return sql`UPDATE applications SET language = NULL WHERE id = ${id}`;
+      return id;
     });
-    const mended = await workspace(newer);
+    const id = await workspace(newer);
     const { propose, answer, failed } = bookOn(workspace, newKept());
     waits(await propose(GRID));
     assert.deepEqual(await answer(true), { ended: "failed" });
@@ -137,7 +137,12 @@ void test("a job whose adding fails half way is in no list, so it can come again
       return yield* sql`SELECT id FROM applications`;
     });
     assert.equal((await workspace(count)).length, 1);
-    await workspace(mended);
+    await workspace(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE applications SET language = NULL WHERE id = ${id}`,
+      ),
+    );
     waits(await propose(GRID));
     assert.ok("added" in (await answer(true)));
   }),

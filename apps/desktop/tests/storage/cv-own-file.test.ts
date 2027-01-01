@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -30,7 +31,7 @@ import { heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
 import { withRecordingsStill } from "../../src/main/recording-files.ts";
 import { exportMarked } from "../../src/main/workspace-export.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
 import { CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
 import { tempFolder } from "../temp-folder.ts";
 import { exportedAround, longEnough } from "./export-setup.ts";
@@ -155,17 +156,20 @@ void test("removing a CV removes its file", async () => {
   assert.equal((await workspace(listOriginals(folder))).size, 0);
 });
 
-void test("files that could not be cleaned up after a CV was removed are told of", async () => {
-  const { workspace, folder, cv } = await withCv();
-  let asks = 0;
-  // The first question removes the CV, and the second looks for the files no CV has.
-  const failing: Workspace = (effect) =>
-    (asks += 1) === 2 ? Promise.reject(new Error("The file is held")) : workspace(effect);
+void test("a file that could not go with its CV is told of, and the CV goes", async () => {
+  const { workspace, folder, cv, given } = await withCv();
+  const file = given("rana.pdf", readFileSync(fixture("cv.pdf")));
+  await attachOwnFile({ workspace, folder }, cv, file);
+  const own = join(folder, "cvs", String(cv));
   const failures: string[] = [];
-  await removeCvAndFile({ workspace: failing, folder }, cv, (error) =>
-    failures.push(String(error)),
-  );
-  assert.deepEqual(failures, ["Error: The file is held"]);
+  chmodSync(own, 0o500);
+  try {
+    await removeCvAndFile({ workspace, folder }, cv, (error) => failures.push(String(error)));
+  } finally {
+    chmodSync(own, 0o700);
+  }
+  assert.equal(failures.length, 1);
+  assert.match(failures[0] ?? "", /EACCES/);
   assert.equal(
     (await workspace(listCvs)).some(({ id }) => id === cv),
     false,
