@@ -91,9 +91,10 @@ export class PhoneGuests {
     return this.#here.has(phone);
   }
 
-  /** Whether a phone has its app open now. Its connection ends as the app goes to the back. */
+  /** Whether the person has the app open before them on a phone now. Its connection ends as the app
+   * goes to the back, and a computer that stays connected says when nobody looks. */
   get anyHere(): boolean {
-    return this.#here.size > 0;
+    return [...this.#here.values()].some(({ seat }) => seat?.looking !== false);
   }
 
   /** What waits on the person, as a phone hears it, also while none is here (phone-lock-screens.ts). */

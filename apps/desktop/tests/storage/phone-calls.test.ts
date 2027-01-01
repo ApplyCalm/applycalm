@@ -79,6 +79,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
   openAskedSite: CHANNELS.openAskedSite,
   renamePhone: RENAME_PHONE,
   setNotices: SET_NOTICES,
+  // It changes only whether the phone counts as open, so it runs nothing of the page.
+  setLooking: "",
   savedCvPdf: CHANNELS.savedCvPdf,
   skipJob: CHANNELS.skipJob,
   startJob: START_LINK,

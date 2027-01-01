@@ -38,6 +38,7 @@ const HOLDS: Caller["seat"] = {
   moves: () => Promise.resolve(true),
   givesBack: () => undefined,
   ownSetup: false,
+  looks: () => undefined,
 };
 
 /** The person presses Go on in the notice `application` shows. */

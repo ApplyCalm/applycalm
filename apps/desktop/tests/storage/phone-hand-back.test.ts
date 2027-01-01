@@ -31,6 +31,7 @@ void test("Hand back of a page opened to look at, or of a tab of their own, lets
         did.push("let go");
       },
       ownSetup: false,
+      looks: () => undefined,
     };
     const back = async (tab: number) => {
       const input = { tab, application: "7" };
