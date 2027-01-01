@@ -132,9 +132,9 @@ function rowsOf(
   ];
 }
 
-function headingOf(needs: boolean, only: Named, count: number, words: LockScreenWords): string {
+function headingOf(needs: boolean, first: Named, count: number, words: LockScreenWords): string {
   if (count > 1) return needs ? words.needs(count) : words.works(count);
-  const name = isolated(nameOf(only, words));
+  const name = isolated(nameOf(first, words));
   return needs ? words.needsName(name) : words.worksName(name);
 }
 

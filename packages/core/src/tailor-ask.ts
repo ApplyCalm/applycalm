@@ -47,10 +47,7 @@ export const askForChanges = (application: number, { comments, dropped }: Change
     yield* sql.withTransaction(asking);
   });
 
-/**
- * The asks since the changes were proposed, each with its run, the last one first, while no turn
- * answered them.
- */
+/** The asks since the changes were proposed, the last one first, while no turn answered them. */
 const unanswered = (application: number) =>
   Effect.map(tailorings(application), (past) => {
     const asks: Asked[] = [];

@@ -12,6 +12,7 @@ import { applicationFolder } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
 import { sinceCard } from "./page-waits.ts";
 import { isMissing, PRIVATE_FILE_MODE } from "./private-file.ts";
+import type { NewRunEvent } from "./run-events.ts";
 import { append, atWork, changeStatus, routeOf, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -198,62 +199,68 @@ const resolveSafeTarget = (workspace: string, dir: string, fileName: "pack.json"
     catch: (error) => (error instanceof UnsafePath ? error : new UnsafePath({ path: dir })),
   });
 
-const prepare = (
-  workspace: string,
-  runId: number,
-  draft: { kind: "pack"; input: PackInput } | { kind: "emailDraft"; input: EmailDraftInput },
-) =>
+type Made = Extract<NewRunEvent, { kind: "pack" | "emailDraft" }>;
+
+/**
+ * Stages `made` beside `target`, then keeps it, its row and the status in one step. The run and the
+ * CV are checked again there, as either can change while the file is written.
+ */
+const keepMade = (runId: number, application: number, target: string, made: Made) =>
   Effect.gen(function* () {
-    const happened = yield* now;
-    yield* atWork(runId);
-    const { application, route } = yield* routeOf(runId);
-    const expected = draft.kind === "pack" ? "board_only" : "email";
-    if (route !== expected)
-      return yield* new WrongRoute({ id: application, expected, actual: route });
-    const dir = yield* applicationFolder(application);
-    if (dir === null) return yield* new JobNotRecorded({ id: application });
-    const file = yield* approvedCvFile(application, draft.kind);
-    const target = yield* resolveSafeTarget(
-      workspace,
-      dir,
-      draft.kind === "pack" ? "pack.json" : "email.json",
-    );
-    const event =
-      draft.kind === "pack"
-        ? {
-            kind: draft.kind,
-            file,
-            answers: draft.input.answers,
-            note: draft.input.note,
-            at: happened,
-          }
-        : { kind: draft.kind, ...draft.input, file, at: happened };
-    const { kind, ...payload } = event;
+    const { kind, ...payload } = made;
     const staged = yield* Effect.promise(() =>
       stagePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`),
     );
     const rows = Effect.gen(function* () {
       yield* atWork(runId);
       yield* approvedCvFile(application, kind);
-      yield* append(runId, [event]);
+      yield* append(runId, [made]);
       yield* changeStatus(application, "ready");
     });
     yield* keepWithFile(staged, target, rows);
-    return file;
   });
 
+/**
+ * Validates and prepares a job-board pack for run `runId`: verifies `board_only` route, an
+ * approved CV, no prior pack, and a safe non-symlink target path; stages the 0600 file,
+ * then keeps the rows and `pack.json` in one step.
+ */
 export const preparePack = (workspace: string, runId: number, input: PackInput) =>
-  Effect.map(prepare(workspace, runId, { kind: "pack", input }), (file) => ({
-    file,
-    answers: input.answers,
-    note: input.note,
-  }));
+  Effect.gen(function* () {
+    const at = yield* now;
+    yield* atWork(runId);
+    const { application, route } = yield* routeOf(runId);
+    if (route !== "board_only")
+      return yield* new WrongRoute({ id: application, expected: "board_only", actual: route });
+    const dir = yield* applicationFolder(application);
+    if (dir === null) return yield* new JobNotRecorded({ id: application });
+    const file = yield* approvedCvFile(application, "pack");
+    const target = yield* resolveSafeTarget(workspace, dir, "pack.json");
+    const pack = { file, answers: input.answers, note: input.note };
+    yield* keepMade(runId, application, target, { kind: "pack", ...pack, at });
+    return pack;
+  });
 
+/**
+ * Validates and saves an application email draft for run `runId`: verifies `email` route, an
+ * approved CV, no prior draft, and a safe non-symlink target path; stages the 0600 file,
+ * then keeps the rows and `email.json` in one step.
+ */
 export const keepEmailDraft = (workspace: string, runId: number, input: EmailDraftInput) =>
-  Effect.map(prepare(workspace, runId, { kind: "emailDraft", input }), (file) => ({
-    ...input,
-    file,
-  }));
+  Effect.gen(function* () {
+    const at = yield* now;
+    yield* atWork(runId);
+    const { application, route } = yield* routeOf(runId);
+    if (route !== "email")
+      return yield* new WrongRoute({ id: application, expected: "email", actual: route });
+    const dir = yield* applicationFolder(application);
+    if (dir === null) return yield* new JobNotRecorded({ id: application });
+    const file = yield* approvedCvFile(application, "emailDraft");
+    const target = yield* resolveSafeTarget(workspace, dir, "email.json");
+    const draft = { ...input, file };
+    yield* keepMade(runId, application, target, { kind: "emailDraft", ...draft, at });
+    return draft;
+  });
 
 /** The email drafted for the CV `application` has now, or undefined when none was saved. */
 export const latestEmailDraft = (application: number) =>

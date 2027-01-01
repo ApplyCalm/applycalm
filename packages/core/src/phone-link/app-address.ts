@@ -5,6 +5,7 @@
 export const SCHEME = "applycalm";
 
 const LIST = `${SCHEME}://needs`;
+const APPLICATION = `${SCHEME}://application/`;
 
 /** What a tap shows: one application, or the list of all where it names none. */
 export interface Tap {
@@ -12,11 +13,12 @@ export interface Tap {
 }
 
 export const addressOf = (application?: string): string =>
-  application === undefined ? LIST : `${SCHEME}://application/${application}`;
+  application === undefined ? LIST : `${APPLICATION}${application}`;
 
 /** What `address` shows, where it is one of the app's own. */
 export function tapAt(address: string | null | undefined): Tap | undefined {
   if (address === LIST) return { application: undefined };
-  const application = /^applycalm:\/\/application\/(\d{1,9})$/.exec(address ?? "")?.[1];
-  return application === undefined ? undefined : { application };
+  if (!address?.startsWith(APPLICATION)) return undefined;
+  const application = address.slice(APPLICATION.length);
+  return /^\d{1,9}$/.test(application) ? { application } : undefined;
 }
