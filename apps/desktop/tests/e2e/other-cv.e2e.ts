@@ -20,8 +20,8 @@ import {
   type Both,
   computerWith,
   dialog,
-  inside,
-  nameOf,
+  INSIDE,
+  STUDIO,
   otherOne,
   part,
   starts,
@@ -65,10 +65,7 @@ const turnsOf = (language: "en" | "ar") => [
 /** The fit card of the application with the link `form`, whose site the person confirms here. */
 async function toFit(both: Both, form: string) {
   const { page, say } = both;
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: nameOf(say) })
-    .click();
+  await page.getByRole("navigation").getByRole("link", { name: STUDIO }).click();
   const row = await starts(both, form);
   await row.getByRole("link").click();
   await press(page, say("site.confirm"));
@@ -84,10 +81,7 @@ async function picksCv(page: Page, say: Say, fit: Locator): Promise<void> {
   const maps = fit.getByRole("radio", { name: "Maps" });
   assert.equal(await maps.isChecked(), false);
   await maps.click();
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: nameOf(say) })
-    .click();
+  await page.getByRole("navigation").getByRole("link", { name: STUDIO }).click();
   await shown(fit, { state: "detached" });
   const row = part(page)
     .locator("li[data-application]")
@@ -104,7 +98,7 @@ async function picksGone({ page, home, say }: Both, fit: Locator, folder: string
   await home.page.evaluate(() => window.applycalm.removeCv("1"));
   const tailor = fit.getByRole("button", { name: say("fit.tailor"), exact: true });
   await tailor.click();
-  await shown(part(page).getByText(say("other.told.notTaken", { computer: inside(say) })));
+  await shown(part(page).getByText(say("other.told.notTaken", { computer: INSIDE })));
   await shown(fit.getByText(say("fit.pickedGone"), { exact: true }));
   assert.deepEqual([await fit.getByRole("radio").count(), await tailor.isDisabled()], [1, true]);
   // The refusal is the one error there, which the end of the test would else fail on.
@@ -120,7 +114,7 @@ async function skips(both: Both, fit: Locator): Promise<void> {
   const skip = fit.getByRole("button", { name: say("fit.skip"), exact: true });
   const asks = page.getByRole("alertdialog");
   await skip.click();
-  await shown(asks.getByText(say("other.skip.help", { computer: inside(say) })));
+  await shown(asks.getByText(say("other.skip.help", { computer: INSIDE })));
   await asks.getByRole("button", { name: say("commands.cancel"), exact: true }).click();
   await shown(asks, { state: "detached" });
   await skip.click();
@@ -175,7 +169,7 @@ async function fileIsOver({ page, home, say }: Both, language: "en" | "ar"): Pro
   assert.equal(await word.count(), language === "ar" ? 1 : 0);
   // The card is itself in a line of that page's list, so its own line is the last.
   await home.page.locator("li").filter({ hasText: LINE }).last().getByRole("switch").click();
-  const over = say("other.pages.over", { computer: inside(say) });
+  const over = say("other.pages.over", { computer: INSIDE });
   await shown(file.getByText(over, { exact: true }), { timeout: STEP_MS });
   assert.equal(await file.getByRole("img").count(), 0);
   await file.getByRole("button", { name: say("pdf.close"), exact: true }).click();

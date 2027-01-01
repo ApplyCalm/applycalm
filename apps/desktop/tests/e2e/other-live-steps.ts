@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { FrameLocator, Locator, Page } from "playwright-core";
 import { type RunningApp, shown, STEP_MS } from "./app.ts";
-import { type Both, inside, part } from "./other-computer-steps.ts";
+import { type Both, INSIDE, part } from "./other-computer-steps.ts";
 import { press } from "./phone-steps.ts";
 import { until } from "./until.ts";
 
@@ -236,12 +236,10 @@ export async function fillsForm(
 
 /** The card of the page that needs the person, with the way to it. */
 export async function opensPage({ page, say }: Both): Promise<void> {
-  const needs = say("other.there.formHere", { computer: inside(say) });
+  const needs = say("other.there.formHere", { computer: INSIDE });
   await shown(part(page).getByText(needs), { timeout: STEP_MS });
   await part(page)
     .getByRole("link", { name: say("other.page.open"), exact: true })
     .click();
-  await shown(
-    page.getByRole("heading", { name: say("other.page.title", { computer: inside(say) }) }),
-  );
+  await shown(page.getByRole("heading", { name: say("other.page.title", { computer: INSIDE }) }));
 }

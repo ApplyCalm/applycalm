@@ -14,7 +14,7 @@ import {
   adds,
   type Both,
   computerWith,
-  inside,
+  INSIDE,
   otherOne,
   part,
   starts,
@@ -132,7 +132,7 @@ void test(
       await clicksUntil(both, tab.locator("#submit"), async () => submitted() > before);
       await untilApplied(home.page);
       assert.equal(submitted(), before + 1);
-      await shown(page.getByText(say("other.applied.now", { computer: inside(say) })), {
+      await shown(page.getByText(say("other.applied.now", { computer: INSIDE })), {
         timeout: STEP_MS,
       });
       await keep(page, "en-gone");
@@ -207,7 +207,7 @@ void test(
         .getByRole("button", { name: say("feed.sendIt"), exact: true })
         .click();
       const asks = page.getByRole("dialog");
-      await shown(asks.getByText(say("other.page.heldWhole", { computer: inside(say) })));
+      await shown(asks.getByText(say("other.page.heldWhole", { computer: INSIDE })));
       await keep(page, "held-asks");
       assert.equal(submitted(), before);
       await asks.getByRole("button", { name: say("feed.sendIt"), exact: true }).click();

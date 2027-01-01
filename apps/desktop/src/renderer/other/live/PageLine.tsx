@@ -3,12 +3,13 @@
 import type { Line } from "@applycalm/core/phone-side/live/line";
 import { Button, Icon } from "@applycalm/ui";
 import { Send, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { PairedComputer } from "../../../shared/other-computer.ts";
 import { ROW } from "../../workspace/PointBar.tsx";
 import { nameIn, needMark } from "../other-words.ts";
-import { lostWords, SeeUpdates, TryNow } from "../Reached.tsx";
+import { lineHelp } from "../away-words.ts";
+import { Help, lostWords, SeeUpdates, TryNow } from "../Reached.tsx";
 import { lineLook } from "./line-looks.ts";
 
 /** The site card's question, asked where the person looks at the site. */
@@ -31,7 +32,7 @@ interface PageLineProps {
 
 interface RowProps extends Pick<ReturnType<typeof lineLook>, "icon" | "tone" | "words"> {
   /** What to check or to know besides, where the words alone leave the person without a next step. */
-  readonly help?: string | undefined;
+  readonly help?: ComponentProps<typeof Help>["of"];
   readonly children?: ReactNode;
 }
 
@@ -44,7 +45,7 @@ function Row({ icon, tone, words, help, children }: RowProps) {
           <Icon icon={icon} className={`mt-0.5 ${tone}`} />
           <div className="min-w-0 text-pretty wrap-anywhere">
             <p>{words}</p>
-            {help === undefined ? null : <p className="text-ink-muted">{help}</p>}
+            <Help of={help} look="mt-1" />
           </div>
         </div>
       </div>
@@ -82,8 +83,8 @@ export function PageLine({ view, closed, line, ask, onSend, ready }: PageLinePro
   if (closed && connection !== "open") {
     const lost = lostWords(t, { ...view, connection }, computer);
     // What became of the last press comes first, as the form itself may be out.
-    const check = "help" in lost ? lost.help : undefined;
-    const help = line === undefined ? check : lineLook(t, line, computer).words;
+    const last = line === undefined ? undefined : lineLook(t, line, computer).words;
+    const help = lineHelp(view, "help" in lost ? lost.help : [], last);
     return (
       <Row {...lost} help={help}>
         {connection === "calling" ? undefined : <TryNow />}
