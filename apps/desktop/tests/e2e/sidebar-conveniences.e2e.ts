@@ -16,6 +16,7 @@ import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { drawn } from "./find-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/sidebar-conveniences");
@@ -319,6 +320,19 @@ async function copiesMessages(page: Page, say: Say, folder: string) {
     await shown(button.and(page.getByRole("button", { name: say("feed.messageCopied") })));
     assert.equal(copied(folder), text);
   }
+  // With the pointer away from every message, the keyboard brings a button into sight.
+  await page.mouse.move(2, 2);
+  const button = buttons.nth(1);
+  const seen = () => button.evaluate((one) => one.checkVisibility({ opacityProperty: true }));
+  await until("the button away", async () => !(await seen()) || undefined);
+  await buttons.first().focus();
+  await until("the keyboard on the next button", async () => {
+    await page.keyboard.press("Tab");
+    return (await button.evaluate((one) => one === document.activeElement)) || undefined;
+  });
+  await until("the button in sight", async () => (await seen()) || undefined);
+  await page.keyboard.press("Enter");
+  await until("the copy", () => copied(folder) === SAID.person || undefined);
 }
 
 /** The menu copies the ID, and the foot of the sidebar says so for a moment. */

@@ -157,7 +157,8 @@ async function seesFile(page: Page, say: Say): Promise<void> {
   await shown(first, { timeout: STEP_MS });
   const text = (await first.getAttribute("alt")) ?? "";
   assert.ok(text.includes(SUMMARY.slice(0, 20)) && !text.includes("WebGL map renderer"), text);
-  assert.ok(await first.evaluate((img) => img instanceof HTMLImageElement && img.complete));
+  // A picture that failed to load keeps its box and its words, and has no size of its own.
+  assert.ok(await first.evaluate((img) => img instanceof HTMLImageElement && img.naturalWidth > 0));
   await file.getByRole("button", { name: say("pdf.close"), exact: true }).click();
   await shown(file, { state: "detached" });
 }

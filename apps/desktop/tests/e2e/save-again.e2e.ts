@@ -186,7 +186,7 @@ async function onRecords(looking: Looking, id: string, sent: string) {
 }
 
 /** The changes of the sidebar's row menu, of which the last to fail shows first. */
-async function inRowMenu(looking: Looking, id: string, search: string) {
+async function inRowMenu(looking: Looking, id: string, search: { id: string; name: string }) {
   const { page, say, userData, picture } = looking;
   const row = page
     .locator("[data-part=sidebar]")
@@ -205,9 +205,9 @@ async function inRowMenu(looking: Looking, id: string, search: string) {
     { words: "notSaved.moved", role: SECOND, focus: row },
     async () => {
       await pick("searches.move");
-      await page.getByRole("option", { name: search }).click();
+      await page.getByRole("option", { name: search.name }).click();
     },
-    async () => typeof (await stateOf(page, id))?.searchId === "string",
+    async () => (await stateOf(page, id))?.searchId === search.id,
   );
   await staysAway(page, id, row);
   // Two failures: the newer shows, says that there is one more, and gives way to the older.
@@ -317,9 +317,9 @@ for (const [language, appearance] of [
           page.screenshot({ path: join(shots, `${language}-${appearance}-${name}.png`) });
         const looking = { page, say: messagesOf(language), userData, picture };
         await onRecords(looking, planner, sent);
-        const search = "Garden jobs";
-        await page.evaluate((name) => window.applycalm.addSearch(name), search);
-        await inRowMenu(looking, analyst, search);
+        const name = "Garden jobs";
+        const search = await page.evaluate((words) => window.applycalm.addSearch(words), name);
+        await inRowMenu(looking, analyst, { id: search, name });
       } finally {
         await app.close();
       }

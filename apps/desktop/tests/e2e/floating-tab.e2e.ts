@@ -245,8 +245,14 @@ async function comesInVain({ app: { page } }: Run, id: string, why: string): Pro
 async function overEveryPage({ app: { page } }: Run, view: Locator): Promise<void> {
   for (const hash of ["applications/employers", "profile", "cv", "answers", "applications"]) {
     await goTo(page, `#${hash}`);
-    await shown(page.locator("main .page-scroll").first(), { timeout: STEP_MS });
+    const area = page.locator("main .page-scroll").first();
+    await shown(area, { timeout: STEP_MS });
     await shown(view);
+    const foot = await area.evaluate((room) => {
+      room.scrollTop = room.scrollHeight;
+      return room.lastElementChild?.getBoundingClientRect().bottom;
+    });
+    assert.ok(foot !== undefined && foot <= (await boxOf(view)).y, `${hash} ends at ${foot}`);
   }
 }
 

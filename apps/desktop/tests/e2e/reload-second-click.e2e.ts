@@ -143,13 +143,16 @@ async function follows(page: Page, link: Locator, follow: () => Promise<void>) {
   await isAt(page, goes);
 }
 
+const ofTheRead = ({ message }: Error) => message.includes("'job:get'");
+
 /** A failed try leaves the button at work, and the click after a good one follows no link. */
 async function keepsFromLink(journey: Journey, link: Locator, picture: string) {
   const { page, blocked } = journey;
   const { retry, area, press } = await unread(journey);
   await attachmentShot(page, join(shots, `${picture}-failed.png`));
   await titleFits(journey, area);
-  const failed = page.waitForEvent("pageerror", { timeout: STEP_MS });
+  // The error of this read alone, as the button looks the same before the press and after it.
+  const failed = page.waitForEvent("pageerror", { predicate: ofTheRead, timeout: STEP_MS });
   await press();
   await failed;
   await shown(retry.and(page.locator('[aria-busy="false"]')));

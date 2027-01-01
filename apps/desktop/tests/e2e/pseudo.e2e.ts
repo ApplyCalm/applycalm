@@ -20,8 +20,8 @@ const SIZES = [
   { width: 960, height: 640 },
 ] as const;
 
-/** The places of KNOWN the pages broke in, at both sizes. */
-const broken = new Set<string>();
+/** The breaks of KNOWN the pages had, at both sizes. */
+const broken = new Set<RegExp>();
 
 /** What the long words break on the page that shows. */
 async function faultsOf(page: Page): Promise<string[]> {
@@ -38,11 +38,11 @@ async function faultsOf(page: Page): Promise<string[]> {
   ];
 }
 
-/** The faults KNOWN does not list. A listed one marks its place as still broken. */
+/** The faults KNOWN does not list. A listed one marks each break it fits as still there. */
 const notListed = (screen: string, faults: readonly string[]): string[] =>
   faults.filter((fault) => {
     const known = knownBreak(screen, fault);
-    if (known !== undefined) broken.add(known.place);
+    for (const pattern of known?.breaks ?? []) if (pattern.test(fault)) broken.add(pattern);
     return known === undefined;
   });
 
@@ -65,10 +65,10 @@ for (const size of SIZES)
   });
 
 void test("each known break still breaks, so one that is mended leaves the list", () => {
-  assert.deepEqual(
-    KNOWN.map(({ place }) => place).filter((place) => !broken.has(place)),
-    [],
+  const mended = KNOWN.flatMap(({ place, breaks }) =>
+    breaks.filter((pattern) => !broken.has(pattern)).map(({ source }) => `${place}: ${source}`),
   );
+  assert.deepEqual(mended, []);
 });
 
 void test(

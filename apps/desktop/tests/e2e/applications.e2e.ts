@@ -1,7 +1,7 @@
 // How the Applications list preview behaves, beyond what the measured pass looks at.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { APPLICATIONS } from "../../src/renderer/preview/data/index.ts";
 import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 
@@ -81,16 +81,27 @@ void test(
   },
 );
 
+/** The words of each row of the list, by the id of its application. */
+const wordsByRow = async (rows: Locator) =>
+  new Map(
+    await rows.evaluateAll((all) =>
+      all.map((row) => {
+        const address = row.querySelector("a")?.getAttribute("href") ?? "";
+        return [address.slice(address.lastIndexOf("/") + 1), row.textContent] as const;
+      }),
+    ),
+  );
+
 void test(
   "an application chosen in the list is its one selected row, and rows leave out their location beside its record",
   LIMIT,
   async () => {
     const app = await openList("applications-narrow", "applications");
     try {
-      const list = app.page.locator("[data-part=list]");
-      const full = (await list.textContent()) ?? "";
+      const rows = app.page.locator("[data-part=list] li");
+      const full = await wordsByRow(rows);
       const missing = APPLICATIONS.filter(
-        ({ location }) => location !== undefined && !full.includes(location),
+        ({ id, location }) => location !== undefined && full.get(id)?.includes(location) !== true,
       );
       assert.deepEqual(
         missing.map((application) => application.id),
@@ -106,9 +117,10 @@ void test(
       );
       const box = await selected.boundingBox();
       assert.ok(box !== null && box.y >= 0 && box.y + box.height <= 800, "the row is out of view");
-      const narrow = (await list.textContent()) ?? "";
+      const narrow = await wordsByRow(rows);
       const shown = APPLICATIONS.filter(
-        ({ location }) => location !== undefined && narrow.includes(location),
+        ({ id, location }) =>
+          location !== undefined && narrow.get(id)?.includes(location) !== false,
       );
       assert.deepEqual(
         shown.map((application) => application.id),
@@ -175,17 +187,15 @@ void test(
 );
 
 /** How far each role, in the list and the sidebar, stops short of the page's start edge. */
-function rolesShortOfStart(): Record<string, number> {
+function rolesShortOfStart(): (readonly [string, number])[] {
   const rtl = getComputedStyle(document.body).direction === "rtl";
-  const short: Record<string, number> = {};
-  for (const role of document.querySelectorAll("[data-role]")) {
+  return [...document.querySelectorAll("[data-role]")].map((role) => {
     const range = document.createRange();
     range.selectNodeContents(role);
     const text = range.getBoundingClientRect();
     const box = role.getBoundingClientRect();
-    short[role.textContent ?? ""] = rtl ? box.right - text.right : text.left - box.left;
-  }
-  return short;
+    return [role.textContent, rtl ? box.right - text.right : text.left - box.left] as const;
+  });
 }
 
 void test("a role in the other language starts at the page's start edge", LIMIT, async () => {
@@ -197,8 +207,12 @@ void test("a role in the other language starts at the page's start edge", LIMIT,
     try {
       await setPageSize(app.page, { width: 1280, height: 800 });
       await openScreen(app.page, "applications");
-      const short = Object.entries(await app.page.evaluate(rolesShortOfStart));
-      assert.ok(short.length > 0, "no role on the page");
+      const short = await app.page.evaluate(rolesShortOfStart);
+      const other = language === "en" ? /\p{Script=Arabic}/u : /\p{Script=Latin}/u;
+      assert.ok(
+        short.some(([role]) => other.test(role)),
+        "no role in the other language on the page",
+      );
       assert.deepEqual(
         short.filter(([, distance]) => distance > 1),
         [],

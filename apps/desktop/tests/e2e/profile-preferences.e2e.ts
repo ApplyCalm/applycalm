@@ -76,7 +76,8 @@ async function give(page: Page, say: Say, shot: string): Promise<void> {
   await (await searchOf(page, say)).fill("EGP");
   await attachmentShot(page, join(shots, `${shot}-currency.png`));
   await page.getByRole("option").first().click();
-  assert.equal(await page.getByText(say("preferences.noCurrency")).count(), 0);
+  for (const gone of ["preferences.noCurrency", "preferences.currencyMissing"])
+    assert.equal(await page.getByText(say(gone)).count(), 0, gone);
   await page.getByRole("radio", { name: say("preferences.month") }).click();
   await attachmentShot(page, join(shots, `${shot}-form.png`));
   await save.click();

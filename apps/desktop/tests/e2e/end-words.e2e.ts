@@ -86,6 +86,9 @@ async function endReads(page: Page, say: Say, { id, end, name }: Opened) {
   assert.deepEqual(leads, named, name);
   const retries = feed.getByRole("button", { name: say("run.tryAgain") });
   assert.equal(await retries.count(), end.retry ? 1 : 0, name);
+  // No fill is due in any of the cases, so the browser's pane offers none either.
+  const handBack = page.getByRole("button", { name: say("browser.handBack") });
+  assert.equal(await handBack.count(), 0, name);
   await feed.evaluate((box) => {
     box.scrollTop = box.scrollHeight;
   });

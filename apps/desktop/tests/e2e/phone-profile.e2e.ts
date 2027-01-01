@@ -89,7 +89,8 @@ async function leftOpen(page: Page, opens: ReturnType<typeof profileOn>["opens"]
   const focused = () =>
     page.evaluate(() => document.activeElement?.getAttribute("data-part") === "profile-clash");
   await until("the second refusal", async () => (await focused()) || undefined);
-  assert.equal((await there(page)).contact?.place, "Hill End");
+  const { contact: kept } = await there(page);
+  assert.deepEqual([kept?.place, kept?.notice], ["Hill End", undefined]);
   await attachmentShot(page, join(shots, "en-left-open.png"));
   const takes = async (to: string) => {
     await clash.getByRole("button", { name: say("profile.clash.take") }).click();
@@ -250,8 +251,9 @@ void test(
       assert.deepEqual([added?.name, added?.text, added?.skills], ["Bus map", "Drew it.", ["Ink"]]);
 
       await clashes(page, opens, job);
-      await until("the shorter profile", () =>
-        profile.shown().profile?.jobs.every(({ id }) => id !== job.id),
+      await until(
+        "the shorter profile",
+        () => profile.shown().profile?.jobs.every(({ id }) => id !== job.id) || undefined,
       );
     } finally {
       link.back();
