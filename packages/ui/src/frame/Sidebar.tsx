@@ -11,6 +11,7 @@ import {
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
 import { type Folder, FolderGroup, shownRows } from "./FolderGroup.tsx";
+import { measureEdges, useFade } from "./fade.ts";
 import { ForkMark } from "./ForkMark.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
 import { JobRow, type RowMenu } from "./JobRow.tsx";
@@ -152,15 +153,6 @@ function rowDrop(drop: RowDrop | undefined, id: string, onPick: (() => void) | u
 
 type WorkingOnProps = Pick<SidebarProps, "workingOn" | "newApplication" | "onPick">;
 
-/** Marks how far a list's rows run past each edge, which the style's fades follow. */
-export function measureEdges(list: HTMLElement) {
-  const room = list.scrollHeight - list.clientHeight;
-  const above = Math.max(0, Math.min(list.scrollTop, room));
-  list.toggleAttribute("data-scrollable", room > 0);
-  list.style.setProperty("--above", `${above}px`);
-  list.style.setProperty("--below", `${room - above}px`);
-}
-
 /** Measures the list again when it shows another number of `rows` or of `lines` between them. */
 function useMeasuredList(rows: number, lines: number) {
   const list = useRef<HTMLUListElement>(null);
@@ -279,7 +271,7 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   useShiftGuard(list);
   const draw = rowOf(workingOn, onPick);
   return (
-    <nav aria-labelledby={labelId} className="mt-5 flex min-h-32 flex-1 flex-col px-2">
+    <nav aria-labelledby={labelId} className="mt-5 flex min-h-26 grow basis-32 flex-col px-2">
       {/* The button stands beside the heading, so the list's name is the heading's words alone. */}
       <div className="flex h-8 items-center gap-2 ps-2">
         <p id={labelId} className="flex min-w-0 flex-1 gap-2 text-small font-medium text-ink-muted">
@@ -328,6 +320,24 @@ function FootNotice({ said, undo }: Pick<SidebarProps, "said" | "undo">) {
 }
 
 /**
+ * What stands between the search and the foot. Its lists scroll by themselves, and it scrolls as one
+ * where a low window has no room for the least of each, as T3 Code's sidebar does.
+ */
+function Middle({ children }: { readonly children: ReactNode }) {
+  const part = useFade();
+  return (
+    <div
+      ref={part}
+      data-part="sidebar-middle"
+      onScroll={(event) => measureEdges(event.currentTarget)}
+      className="working-list flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]"
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * The frame's sidebar: the product's name, the search, the destinations, Working on or what the
  * search found, and the person's menu.
  */
@@ -345,32 +355,34 @@ export function Sidebar(props: SidebarProps) {
         <HideSidebarButton />
       </div>
       {search === undefined ? null : <SidebarSearchField search={search} />}
-      <NavigationList navigation={navigation} onPick={onPick} />
-      {searching(search) ? (
-        <>
-          <div className="shrink-0 has-[section]:mt-5">{props.asks}</div>
-          <SearchResults
-            menu={workingOn.menu}
-            search={search}
-            openId={workingOn.openId}
-            onPick={onPick}
-          />
-        </>
-      ) : (
-        <>
-          <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
-          {props.asks}
-          {props.waiting}
-          {props.settled === undefined ? null : (
-            <SettledGroup
-              settled={props.settled}
+      <Middle>
+        <NavigationList navigation={navigation} onPick={onPick} />
+        {searching(search) ? (
+          <>
+            <div className="shrink-0 has-[section]:mt-5">{props.asks}</div>
+            <SearchResults
               menu={workingOn.menu}
+              search={search}
               openId={workingOn.openId}
               onPick={onPick}
             />
-          )}
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+            {props.asks}
+            {props.waiting}
+            {props.settled === undefined ? null : (
+              <SettledGroup
+                settled={props.settled}
+                menu={workingOn.menu}
+                openId={workingOn.openId}
+                onPick={onPick}
+              />
+            )}
+          </>
+        )}
+      </Middle>
       {props.update}
       <div
         data-notice={notice ? "" : undefined}

@@ -1,6 +1,6 @@
 // The applications whose open pages leave no room for one more, each a link to it, under the words
 // that ask the person to finish one of them (T3_FEATURES §2).
-import { Button, FOCUS, measureEdges } from "@applycalm/ui";
+import { Button, FOCUS, measureEdges, useFade } from "@applycalm/ui";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count, isolated } from "../format.ts";
@@ -8,7 +8,6 @@ import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
 import { holdersOf } from "./line-rows.ts";
 import { useLineJobs } from "./line-words.ts";
-import { useFade } from "./use-fade.ts";
 
 /** The names shown at first, as a computer with much memory keeps up to a hundred pages open. */
 const FEW = 6;

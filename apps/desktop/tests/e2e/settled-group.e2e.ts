@@ -8,9 +8,19 @@ import { addApplication } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import type { Page } from "playwright-core";
-import { freshFolder, LIMIT, setPageSize, shown, startApp, watchFront } from "./app.ts";
+import type { Locator, Page } from "playwright-core";
+import { outsideAgent } from "../outside-agent.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openSettings,
+  setPageSize,
+  shown,
+  startApp,
+  watchFront,
+} from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { button, choice, connected, goTo } from "./outside-steps.ts";
 
 const neverInFront = watchFront();
 const DAY = 24 * 60 * 60 * 1000;
@@ -26,17 +36,17 @@ const add = (roleTitle: string, company: string) =>
     status: "in_progress",
   });
 
-/** Three applications at work, of which the last had no activity for ten days. */
-async function seed(folder: string) {
+/** Two applications at work after `quiet` ones that had no activity for ten days. */
+async function seed(folder: string, quiet: readonly string[] = ["Seed Librarian"]) {
   const workspace = join(folder, "workspace");
   mkdirSync(workspace);
   await Effect.runPromise(
     Effect.provide(
       Effect.gen(function* () {
-        const quiet = yield* add("Seed Librarian", "Orchard Lane");
+        for (const role of quiet) yield* add(role, "Orchard Lane");
         const sql = yield* SqlClient.SqlClient;
         const then = new Date(Date.now() - 10 * DAY).toISOString();
-        yield* sql`UPDATE applications SET updated_at = ${then} WHERE id = ${quiet}`;
+        yield* sql`UPDATE applications SET updated_at = ${then}`;
         yield* add("Map Editor", "Kestrel Maps");
         yield* add("Garden Planner", "Orchard Lane");
       }),
@@ -107,5 +117,76 @@ void test(`applications settle and come back in ar`, LIMIT, async () => {
     await app.close();
   }
 });
+
+/** How far `part` ends past the window's end. */
+const pastEnd = (part: Locator) =>
+  part.evaluate((node) => node.getBoundingClientRect().bottom - innerHeight);
+
+/** In `side` the person's menu is in the window, and each list shows a row and can be scrolled. */
+async function keepsFoot(side: Locator) {
+  const you = side.locator("[data-part=person]");
+  await shown(you);
+  assert.ok((await pastEnd(you)) < 0, `the menu ends ${await pastEnd(you)} px past the window`);
+  const last = side.locator("[data-part=settled] li").last();
+  await last.scrollIntoViewIfNeeded();
+  const rows = await side.locator("[data-part=settled] ul").boundingBox();
+  assert.ok(rows && rows.height >= 48, "Settled shows a whole row");
+  const [row, foot] = [await last.boundingBox(), await you.boundingBox()];
+  assert.ok(row && foot && row.y + row.height <= foot.y, "the last row ends over the menu");
+  const atWork = await side.locator("nav[aria-labelledby]").boundingBox();
+  assert.ok(atWork && atWork.height >= 104, "Working on keeps its heading and more than a row");
+}
+
+/** A job an agent outside the app suggests, which takes room in the sidebar too. */
+async function suggests(page: Page, say: Say, folder: string) {
+  await openSettings(page, "outside");
+  await choice(page, say, "on").click();
+  const agent = await outsideAgent(await connected(page, say, folder));
+  await goTo(page, "#applications");
+  const link = "https://harbor-grid.example/jobs/7";
+  void Promise.allSettled([agent.propose({ company: "Harbor Grid", role: "Designer", link })]);
+  await shown(sidebar(page).locator("[data-part=outside-job]"));
+}
+
+void test(
+  "a long Settled list that is open leaves the person's menu in the window",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("settled-long");
+    await seed(
+      folder,
+      Array.from({ length: 16 }, (_, nth) => `Archivist ${nth + 1}`),
+    );
+    const say = messagesOf("en");
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    const { page } = app;
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await settled(page)
+        .getByRole("button", { name: new RegExp(say("frame.settled")) })
+        .click();
+      await shown(settled(page).getByRole("link").first());
+      await page.screenshot({ path: join(shots, "long.png") });
+      await keepsFoot(sidebar(page));
+      await setPageSize(page, { width: 960, height: 640 });
+      await page.getByRole("button", { name: say("frame.showSidebar") }).click();
+      const over = page.locator("[data-overlay] [data-part=sidebar]");
+      await shown(over);
+      await page.screenshot({ path: join(shots, "long-small.png") });
+      await keepsFoot(over);
+      // With a suggested job too there is no room for all, so what is over the menu scrolls as one.
+      await page.keyboard.press("Escape");
+      await setPageSize(page, { width: 1280, height: 800 });
+      await suggests(page, say, folder);
+      await setPageSize(page, { width: 960, height: 640 });
+      await button(page, say("frame.signs.show", { waits: say("notice.outsideJob") })).click();
+      await shown(over.locator("[data-part=sidebar-middle][data-scrollable]"));
+      await page.screenshot({ path: join(shots, "long-suggested.png") });
+      await keepsFoot(over);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

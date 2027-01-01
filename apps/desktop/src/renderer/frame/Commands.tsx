@@ -5,6 +5,7 @@ import {
   type Hue,
   Icon,
   measureEdges,
+  useFade,
   type NavigationItem,
   PAGE_ICON,
   useFrame,
@@ -44,7 +45,6 @@ import { CommandDismissed } from "./covered.ts";
 import { FindRequest } from "./find-request.ts";
 import { useFrameData } from "./frame-data.ts";
 import { MENU_SIZE, menuPlace } from "./menu-place.ts";
-import { useFade } from "./use-fade.ts";
 import { commandOrder } from "./working-on.ts";
 import { type JobActions, useJobGroup } from "./JobActions.tsx";
 import { type SearchActions, useSearchGroup } from "./SearchActions.tsx";
