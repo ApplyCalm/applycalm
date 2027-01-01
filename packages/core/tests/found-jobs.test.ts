@@ -80,10 +80,10 @@ void test("an application from a followed link has the place its job's list said
     const link = `${JOB.address}?utm_source=mail`;
     const { company, title: roleTitle } = JOB;
     const from = { ...KESTREL, company, roleTitle, sourceUrl: link };
-    await inStore(folder, addApplication(from));
+    const application = await inStore(folder, addApplication(from));
     const other = await added(folder);
     await reads(folder, other, [ON_BOARD], "board");
-    assert.equal((await jobsNow(folder, other))[0]?.application, 1);
+    assert.equal((await jobsNow(folder, other))[0]?.application, application);
   }));
 
 void test("two jobs of one site stay two, and so does one that is like both of them", () =>

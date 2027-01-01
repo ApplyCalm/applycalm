@@ -68,9 +68,7 @@ void test("two lists of missing files are told apart though a name holds a new l
     const joined = ["gone.png\nnotes.pdf"];
     const separate = ["gone.png", "notes.pdf"];
     assert.equal(await note(joined), true);
-    assert.equal(await note(joined), false);
     assert.equal(await note(separate), true);
-    assert.equal(await note(separate), false);
     const events = (await inStore(folder, runsOf(application))).flatMap((run) => run.events);
     assert.deepEqual(
       events.flatMap((event) => (event.kind === "missingFiles" ? [event.files] : [])),

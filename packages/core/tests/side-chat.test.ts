@@ -114,6 +114,7 @@ void test("a deleted side chat is gone, and a late end or a new question brings 
     assert.equal((await atTime(folder, NOW, sideChatOf(other))).length, 1);
     await atTime(folder, NOW, endSideQuestion(id, { state: "answered", answer: "Late" }));
     assert.deepEqual(await atTime(folder, NOW, sideChatOf(application)), []);
+    // A late end names its question by its id, which no later question may take.
     const later = await atTime(folder, NOW, askInSideChat(application, PAY));
     assert.ok(later > id);
     const before = await atTime(folder, NOW, sideChatOf(application));

@@ -7,9 +7,10 @@ export class TestBox implements SafeBox {
   fault: Error | undefined;
   /** How many removals fail from now on. */
   refuses = 0;
-  removing?: () => Promise<void>;
   /** What each write waits for, as a slow safe makes it. */
   slow: Promise<void> = Promise.resolve();
+  /** Told that a removal begins, which then waits for its answer. */
+  removing?: () => Promise<void>;
 
   #use(): void {
     const { fault } = this;

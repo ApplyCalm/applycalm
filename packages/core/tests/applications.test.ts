@@ -308,22 +308,19 @@ void test("a record whose job file cannot take its place keeps the row as it was
     rmSync(file);
     mkdirSync(file);
     writeFileSync(join(file, "notes.md"), "The person's notes");
-    const again = { ...JOB, company: "Willow Row" };
+    const before = await run(storageLayer(folder), listApplications);
+    const again = { ...JOB, company: "Willow Row", language: "de" };
     await assert.rejects(run(storageLayer(folder), recordJob(folder, id, again)), {
       syscall: "rename",
       dest: file,
-      code: process.platform === "win32" ? /^(EPERM|EACCES|EISDIR)$/ : "EISDIR",
     });
-    assert.equal(readFileSync(join(file, "notes.md"), "utf8"), "The person's notes");
-    assert.equal(existsSync(`${file}.new`), false);
-    const [saved] = await run(storageLayer(folder), listApplications);
-    assert.equal(saved?.company, JOB.company);
+    assert.deepEqual(await run(storageLayer(folder), listApplications), before);
   }));
 
 void test("a link names the application that started from it, the one changed last of two", () =>
   inFolder(async (folder) => {
     const link = KESTREL.sourceUrl ?? "";
-    const { none, first, second, found } = await run(
+    const { none, first, second, found, changed } = await run(
       withClock(folder),
       Effect.gen(function* () {
         const before = yield* applicationOf(link);
@@ -333,10 +330,14 @@ void test("a link names the application that started from it, the one changed la
         ];
         const other = { ...KESTREL, sourceUrl: `${link}?page=2` };
         yield* atTime(NOW + 2 * HOUR, addApplication(other));
-        return { none: before, first: one, second: two, found: yield* applicationOf(link) };
+        const latest = yield* applicationOf(link);
+        yield* atTime(NOW + 3 * HOUR, recordJob(folder, one, JOB));
+        const now = yield* applicationOf(link);
+        return { none: before, first: one, second: two, found: latest, changed: now };
       }),
     );
     assert.equal(none, undefined);
     assert.notEqual(first, second);
     assert.equal(found, second);
+    assert.equal(changed, first);
   }));

@@ -202,6 +202,7 @@ void test("a phone learns the computer's new addresses over the open connection"
     await until(() => box.text !== before);
     assert.deepEqual((await new KeptComputer(box).read())?.hosts, hosts);
     await connection(link, "open");
+    // The phone comes back by an address it kept.
     computer.close();
     await computer.open();
     await nextCall(clock);
@@ -235,6 +236,7 @@ void test(
       // A full list still leaves the last place for the known Tailscale address.
       const full = [HERE, "10.0.0.15", ...home];
       await learns(full, [...full.slice(0, -1), "100.64.0.10"]);
+      // The phone comes back by an address of that list.
       const { calls } = computer;
       computer.close();
       await computer.open();

@@ -64,8 +64,13 @@ void test("one application's posting is due on its own just when the list holds 
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(job("in_progress")));
     const archived = await atTime(folder, NOW, addApplication(job("archived")));
+    const address = "https://jobs.example.com/orchard-lane/design";
+    const other = await atTime(folder, NOW, addApplication(job("in_progress", address)));
     const posting = { application, address: LINK };
-    assert.deepEqual(await atTime(folder, NOW, postingDue(application, 1)), posting);
+    const due = [posting, { application: other, address }];
+    assert.deepEqual(await atTime(folder, NOW, postingsDue(1)), due);
+    for (const each of due)
+      assert.deepEqual(await atTime(folder, NOW, postingDue(each.application, 1)), each);
     assert.equal(await atTime(folder, NOW, postingDue(archived, 1)), undefined);
     assert.equal(await atTime(folder, NOW, postingDue(99, 1)), undefined);
     await atTime(folder, NOW, keepPostingAnswer(application, "other"));

@@ -81,7 +81,7 @@ void test("a no to a frame keeps the route and the form's site, and the frame is
     assert.ok((await failure(folder, own)) instanceof FrameNotAsked);
   }));
 
-void test("answering a frame card leaves an open question for the person", () =>
+void test("an application still waits on its question after the answer to a frame's card", () =>
   inFolder(async (folder) => {
     const { application, run } = await met(folder);
     await atTime(folder, LATER, askQuestion(run, { question: "Notice?", draft: "One month" }));

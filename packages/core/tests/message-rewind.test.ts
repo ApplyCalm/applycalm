@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "../src/applications.ts";
-import { PictureRefused, keepPictures, shownMessages, toldAfterSite } from "../src/attachments.ts";
+import { keepPictures, PictureRefused, shownMessages, toldAfterSite } from "../src/attachments.ts";
 import { dueTurn } from "../src/fit.ts";
 import { buildHandoverBrief } from "../src/helpers.ts";
 import { agentWords, canClear, clearsOf, clearWords } from "../src/message-clear.ts";
@@ -32,9 +32,9 @@ import {
 } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved as approvedCv, atTime, HOST, inStore, iso, MINUTE, NOW } from "./filling.ts";
-import { failure } from "./test-store.ts";
 import { HOST as FORM_HOST, ON_SITE } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
+import { failure } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LEAD = "Lead with the checkout work at Lumen Atlas.";
@@ -278,7 +278,7 @@ void test("a clock set back before a message was sent in takes no reply said bef
     assert.deepEqual(await said(folder, application), ["Word 1.", "Word 2."]);
   }));
 
-void test("editing an earlier message clears the queued message and leaves it in the feed", () =>
+void test("a queued message goes with what it stands under, and stays in the feed", () =>
   inFolder(async (folder) => {
     const { application, lisbon } = await threeTurns(folder);
     await sent(folder, application, JUNE, NOW + 60 * MINUTE);

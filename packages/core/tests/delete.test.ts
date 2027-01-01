@@ -1,7 +1,6 @@
 // Deleting an application with everything kept of it (T3_FEATURES §2). Made-up data only
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { inspect } from "node:util";
 import {
   existsSync,
   mkdirSync,
@@ -12,6 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { inspect } from "node:util";
 import { Effect, ManagedRuntime } from "effect";
 import { SqlClient } from "effect/sql";
 import {

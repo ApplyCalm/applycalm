@@ -1,9 +1,9 @@
 // The line of applications that wait for the one the agent works on (T3_FEATURES §2). Made-up data.
 import assert from "node:assert/strict";
-import { inspect } from "node:util";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { inspect } from "node:util";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication, type ApplicationStatus, statusOf } from "../src/applications.ts";

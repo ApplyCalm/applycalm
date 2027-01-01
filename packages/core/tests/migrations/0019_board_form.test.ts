@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Exit } from "effect";
+import { inspect } from "node:util";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import profile from "../../src/migrations/0001_profile.ts";
 import profileScreen from "../../src/migrations/0002_profile_screen.ts";
@@ -137,6 +138,11 @@ const setFlag = (flag: number) =>
     yield* sql`UPDATE applications SET board_form = ${flag} WHERE id = 2`;
   });
 
+const flag = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return plain(yield* sql`SELECT board_form FROM applications WHERE id = 2`);
+});
+
 void test("an application saved before keeps every row that refers to it, and goes by no board's form", () =>
   inFolder(async (folder) => {
     await run(before(folder), addTheOldWay);
@@ -159,5 +165,8 @@ void test("the mark of a board's form is on or off", () =>
     await run(before(folder), addTheOldWay);
     const layer = after(folder);
     await run(layer, setFlag(1));
-    assert.ok(Exit.isFailure(await run(layer, Effect.exit(setFlag(2)))));
+    assert.deepEqual(await run(layer, flag), [{ board_form: 1 }]);
+    const refused = await run(layer, Effect.flip(setFlag(2)));
+    assert.match(inspect(refused, { depth: 9 }), /CHECK constraint failed/);
+    assert.deepEqual(await run(layer, flag), [{ board_form: 1 }]);
   }));

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { addApplication, type NewApplication, statusOf } from "../src/applications.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "../src/held-forms.ts";
-import { askQuestion, answerQuestion } from "../src/questions.ts";
+import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { changeStatus, endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";

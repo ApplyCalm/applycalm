@@ -153,6 +153,7 @@ void test("a message starts no first turn while the tab is the person's after it
 void test("a message is kept with whether it starts the turn due, in one write", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, startFromWords(WORDS));
+    // The search never began, so the message starts it.
     assert.equal(await atTime(folder, NOW + MINUTE, keepMessageStarts(application, LEAD)), true);
     const searched = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
     await atTime(

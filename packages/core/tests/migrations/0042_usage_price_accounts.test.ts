@@ -55,10 +55,7 @@ void test("a provider's counts from before it had accounts keep their price as i
       return plain(yield* sql`SELECT provider, account, model FROM usage_counts ORDER BY turn_id`);
     });
     const [prices, counts] = await run(after, Effect.all([usagePrices, read]));
-    assert.deepEqual(
-      prices.map(({ provider, account, input }) => [provider, account, input]),
-      [["claude", null, RATES.input]],
-    );
+    assert.deepEqual(prices, [{ ...priced(null, "sample"), provider: "claude" }]);
     assert.deepEqual(counts, [
       { provider: "claude", account: null, model: "sample" },
       { provider: "codex", account: "work", model: "sample" },

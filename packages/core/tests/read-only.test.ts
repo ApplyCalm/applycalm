@@ -34,6 +34,16 @@ const change = (folder: string, statement: string) => {
   }
 };
 
+/** The migrations the workspace in `folder` says it had. */
+const migrated = (folder: string) => {
+  const database = new DatabaseSync(join(folder, DATABASE_FILE), { readOnly: true });
+  try {
+    return database.prepare("SELECT migration_id, name FROM effect_sql_migrations").all();
+  } finally {
+    database.close();
+  }
+};
+
 /** Why the workspace in `folder` was not read. */
 const refused = (folder: string) =>
   Effect.runPromise(
@@ -95,16 +105,16 @@ void test("a folder with no workspace is left without one", () =>
 void test("a workspace of an older or a newer build is refused, and stays at its version", () =>
   inFolder(async (folder) => {
     await run(storageLayer(folder), addApplication(JOB));
-    change(folder, "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9999, 'later')");
-    assert.equal(await refused(folder), "newer");
-    change(folder, "DELETE FROM effect_sql_migrations WHERE migration_id > 20");
-    assert.equal(await refused(folder), "older");
-    const seen = new DatabaseSync(join(folder, DATABASE_FILE), { readOnly: true });
-    try {
-      assert.equal(seen.prepare("SELECT 1 FROM effect_sql_migrations").all().length, 20);
-    } finally {
-      seen.close();
+    for (const [build, statement] of [
+      ["newer", "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9999, 'later')"],
+      ["older", "DELETE FROM effect_sql_migrations WHERE migration_id > 20"],
+    ] as const) {
+      change(folder, statement);
+      const before = migrated(folder);
+      assert.equal(await refused(folder), build);
+      assert.deepEqual(migrated(folder), before);
     }
+    assert.equal(migrated(folder).length, 20);
   }));
 
 void test("an application whose wait for a reset is over is read, and the app clears the wait", () =>

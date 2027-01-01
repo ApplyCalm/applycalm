@@ -300,7 +300,7 @@ void test("a fill that takes a tab without the form notes it as gone once, and o
     assert.deepEqual(await kinds(), ["formGone"]);
   }));
 
-void test("editing a message clears the queued follow-up and leaves the form ready", () =>
+void test("going back to a message takes the one queued after it, and a form ready to submit is due no turn again", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
     for (const { id } of await inStore(folder, runsOf(application)))
