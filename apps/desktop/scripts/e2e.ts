@@ -127,9 +127,22 @@ function processAlive(pid: number): boolean {
   }
 }
 
+/** Removes `folder`, and whether it went. Windows keeps one while any program has a file of it open. */
+function removed(folder: string): boolean {
+  try {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+    return true;
+  } catch (error) {
+    const held = ["EBUSY", "EPERM", "ENOTEMPTY"].includes(errorCode(error) ?? "");
+    if (process.platform === "win32" && held) return false;
+    throw error;
+  }
+}
+
 /**
  * Removes the folders of earlier runs whose process has ended. A failed run keeps its folder
- * (`tests/e2e/app.ts`) until the next run, so they do not pile up. Answers the names removed.
+ * (`tests/e2e/app.ts`) until the next run, so they do not pile up. One that a program on Windows
+ * still holds stays for the run after. Answers the names removed.
  */
 export function clearOldRuns(root: string): readonly string[] {
   if (!existsSync(root)) return [];
@@ -139,9 +152,7 @@ export function clearOldRuns(root: string): readonly string[] {
     return Number.isInteger(pid) && pid >= 1 && pid <= 2 ** 31 - 1 && !processAlive(pid);
   });
   // A run that ends as this one starts may hold a file a moment longer, as tests/e2e/app.ts allows.
-  for (const name of ended)
-    rmSync(join(root, name), { recursive: true, force: true, maxRetries: 3 });
-  return ended;
+  return ended.filter((name) => removed(join(root, name)));
 }
 
 function signalGroup(pid: number | undefined, child: ChildProcess, signal: NodeJS.Signals): void {

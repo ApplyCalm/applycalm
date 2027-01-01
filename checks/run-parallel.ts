@@ -229,7 +229,9 @@ export async function runInOwnTemp(tasks: readonly Task[], limit?: number): Prom
   // Git answers this, or fails, before there is a folder to remove.
   const env = withoutRepository();
   const temp = mkdtempSync(join(tmpdir(), "applycalm-tests-"));
-  const results = await runAll(tasks, { ...env, TMPDIR: temp }, limit).catch((error: unknown) => {
+  // Windows takes the folder from TEMP, and the others from TMPDIR.
+  const own = { ...env, TMPDIR: temp, TEMP: temp, TMP: temp };
+  const results = await runAll(tasks, own, limit).catch((error: unknown) => {
     const [left] = removed(temp);
     throw left === undefined ? error : new Error(left.output, { cause: error });
   });
