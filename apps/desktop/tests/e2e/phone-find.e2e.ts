@@ -109,7 +109,8 @@ function followed(userData: string, { id, title, company }: Found): Promise<numb
   const seeding = Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = { system: "lever", board: "kestrel-maps", name: company, words: "" } as const;
-    const employer = yield* followEmployer(at);
+    // Due tomorrow, as the app at work would ask the real site for the jobs of one that is due.
+    const employer = yield* followEmployer(at, Date.now() + 24 * 60 * 60 * 1000);
     yield* keepJobs(employer.id, []);
     yield* keepJobs(employer.id, [{ job: "k-1", title, place: "" }]);
     const address = "https://jobs.lever.co/kestrel-maps/k-1";

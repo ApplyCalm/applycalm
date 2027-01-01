@@ -1,7 +1,7 @@
 // A run's route and the sites the person holds, read together while the person answers a card.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, References } from "effect";
+import { Effect } from "effect";
 import { addApplication } from "../src/applications.ts";
 import {
   askSite,
@@ -12,6 +12,7 @@ import {
   startRun,
 } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
+import { readBeside } from "./alongside.ts";
 import { inFolder, run } from "./folder.ts";
 import { answerCard } from "./site-card.ts";
 
@@ -50,10 +51,6 @@ const askedAgain = (job: string, portal: boolean) =>
     return appId;
   });
 
-/** Waits `count` turns of the scheduler, or none below zero. */
-const turns = (count: number) =>
-  Effect.forEach(Array.from({ length: Math.max(0, count) }), () => Effect.yieldNow);
-
 /**
  * Reads the route before, beside and after a yes that starts `steps` turns of the scheduler after
  * the read, or before it where `steps` is below zero.
@@ -62,12 +59,8 @@ const readsAround = (steps: number, portal: boolean) =>
   Effect.gen(function* () {
     const appId = yield* askedAgain(`https://jobs.example.com/race/${steps}`, portal);
     const before = yield* employerRoute(appId);
-    const read = Effect.andThen(turns(-steps), employerRoute(appId));
     const yes = answerCard(appId, { domain: ALDER, confirmed: true });
-    const both = Effect.all([read, Effect.andThen(turns(steps), yes)], {
-      concurrency: "unbounded",
-    });
-    const [during] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
+    const during = yield* readBeside(steps, employerRoute(appId), yes);
     return { before, during, after: yield* employerRoute(appId) };
   });
 
@@ -79,7 +72,7 @@ for (const [card, portal] of [
   void test(`a route read beside a yes to ${card} is all from before the yes or all from after it`, () =>
     inFolder(async (folder) => {
       // The yes starts later in each round, so in one of them it lands between two of the reads.
-      const steps = Array.from({ length: 32 }, (_, each) => each - 16);
+      const steps = Array.from({ length: 48 }, (_, each) => each - 32);
       const rounds = await run(
         storageLayer(folder),
         Effect.forEach(steps, (step) => readsAround(step, portal)),
@@ -93,4 +86,6 @@ for (const [card, portal] of [
           seen,
         );
       }
+      const counts = new Set(rounds.map(({ during }) => during.sites.length));
+      assert.equal(counts.size, 2, "No read met the yes");
     }));

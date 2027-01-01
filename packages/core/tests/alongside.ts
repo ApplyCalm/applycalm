@@ -96,3 +96,23 @@ export const picturesAlongside = (
   text: string,
   pictures: readonly SentPicture[],
 ) => keptAlongside(folder, application, keepPictures(folder, application, text, pictures));
+
+/** Waits `count` turns of the scheduler, or none below zero. */
+const turns = (count: number) =>
+  Effect.forEach(Array.from({ length: Math.max(0, count) }), () => Effect.yieldNow);
+
+/**
+ * What `read` gives while `write` runs beside it, each letting the other in at every step it may.
+ * The write starts `steps` turns of the scheduler after the read, or before it below zero.
+ */
+export const readBeside = <A, E, R, B, F, Q>(
+  steps: number,
+  read: Effect.Effect<A, E, R>,
+  write: Effect.Effect<B, F, Q>,
+) =>
+  Effect.all([Effect.andThen(turns(-steps), read), Effect.andThen(turns(steps), write)], {
+    concurrency: "unbounded",
+  }).pipe(
+    Effect.provideService(Scheduler.MaxOpsBeforeYield, 1),
+    Effect.map(([given]) => given),
+  );

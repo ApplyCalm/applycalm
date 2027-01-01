@@ -138,15 +138,16 @@ export const waitingQuestions = (application: number) =>
 export const askedBy = (application: number) =>
   Effect.map(runsOf(application), (runs) => questionsIn(runs).map(({ asked }) => asked.question));
 
-/** The person's answers for `application`, each with its question, in the order they were asked. */
-export const givenAnswers = (application: number) =>
-  Effect.map(runsOf(application), (runs) =>
-    questionsIn(runs).flatMap(({ asked, answer }) =>
-      answer === undefined || "blank" in answer
-        ? []
-        : [{ question: asked.question, answer: answer.text }],
-    ),
+/** The person's answers in `runs`, each with its question, in the order they were asked. */
+export const answersIn = (runs: readonly StoredRun[]) =>
+  questionsIn(runs).flatMap(({ asked, answer }) =>
+    answer === undefined || "blank" in answer
+      ? []
+      : [{ question: asked.question, answer: answer.text }],
   );
+
+/** The person's answers for `application`, as `answersIn` gives them. */
+export const givenAnswers = (application: number) => Effect.map(runsOf(application), answersIn);
 
 /** Only the fill turn needs to know which fields the person chose to leave alone. */
 export type ToldAnswer =
@@ -236,8 +237,7 @@ export const askQuestion = (
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const asking = Effect.gen(function* () {
-      yield* atWork(id);
-      const application = yield* applicationOf(id);
+      const application = yield* atWork(id);
       const runs = yield* runsOf(application);
       const same = questionsIn(runs).find(
         (each) => plainOf(each.asked.question) === plainOf(question),

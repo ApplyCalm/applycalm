@@ -18,9 +18,9 @@ void test("active time adds up in the application's record, and moves the applic
       (await inStore(folder, listApplications)).map(({ updatedAt }) => updatedAt);
     const before = await changed();
     await atTime(folder, NOW + MINUTE, addActiveTime(application, 31_000.4));
-    await atTime(folder, NOW + 2 * MINUTE, addActiveTime(application, 1999.6));
+    await atTime(folder, NOW + 2 * MINUTE, addActiveTime(application, 1999.4));
     const { activeMs } = await inStore(folder, keptRecord(folder, application));
-    assert.equal(activeMs, 33_000);
+    assert.equal(activeMs, 32_999);
     assert.deepEqual(await changed(), before);
   }));
 
