@@ -11,7 +11,8 @@ import { isLoop, isMissing } from "./file-errors.ts";
 const readSaved = Schema.decodeUnknownOption(SavedSchema);
 
 // A link's own folder is not the approval's, so what it leads to may change.
-const OWN_FILE = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+export const OWN_FILE =
+  constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
 /** Whether the file at `path` holds `bytes` and nothing else. */
 async function holds(path: string, bytes: Uint8Array): Promise<boolean> {
