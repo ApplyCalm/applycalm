@@ -34,6 +34,4 @@ void test("a tab takes the phone's width and gives the computer's back", LIMIT, 
   });
 });
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

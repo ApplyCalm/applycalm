@@ -20,7 +20,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { boxReads, openNew, openRow } from "./draft-steps.ts";
+import { boxReads, counted, menu, openNew, openRow, PUT, rows } from "./draft-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { agentEdge, drag, middle, out } from "./frame-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard, toldData } from "./job-steps.ts";
@@ -49,16 +49,8 @@ const WORDS = {
 
 // The smallest window (main.ts), whose agent pane is 360 px wide.
 const NARROW = { width: 960, height: 640 } as const;
-const PUT = "ControlOrMeta+s";
 const gone = { state: "detached", timeout: STEP_MS } as const;
 const box = (page: Page) => page.locator("#composer");
-const menu = (page: Page) => page.locator("[data-part=stash-menu]");
-const rows = (page: Page) => menu(page).locator("[data-part=take-back] bdi");
-/** The number on the button, which none has while nothing is put aside. */
-const counted = (page: Page, total: string) =>
-  shown(page.locator("[data-part=stash-count]").getByText(total, { exact: true }), {
-    timeout: STEP_MS,
-  });
 const noneLeft = (page: Page) => shown(page.locator("[data-part=stash-count]"), gone);
 const digits = (value: number, language: "en" | "ar") =>
   new Intl.NumberFormat(language).format(value);

@@ -9,7 +9,6 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { appWith } from "./fit-steps.ts";
 import {
-  assertNoErrorsLogged,
   fakeHarnessFile,
   freshFolder,
   LIMIT,
@@ -67,7 +66,6 @@ const savedSettings = (userData: string): unknown =>
     } finally {
       await app.close();
     }
-    assertNoErrorsLogged(userData);
   });
 
   void test(`Settings turns the notifications and the hold off, in ar`, LIMIT, async () => {
@@ -98,7 +96,6 @@ const savedSettings = (userData: string): unknown =>
     } finally {
       await app.close();
     }
-    assertNoErrorsLogged(userData);
   });
 }
 
@@ -136,7 +133,6 @@ void test(
     } finally {
       await app.close();
     }
-    assertNoErrorsLogged(userData);
   },
 );
 

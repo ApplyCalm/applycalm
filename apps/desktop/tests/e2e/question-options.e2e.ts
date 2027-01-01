@@ -11,6 +11,7 @@ import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { wayToQuestion } from "./question-steps.ts";
 import { side, sideButton, sideNamed } from "./side-chat-steps.ts";
 
 const neverInFront = watchFront();
@@ -57,10 +58,7 @@ async function toQuestion(page: Page, say: Say): Promise<void> {
   await sideButton(page).click();
   await shown(side(page).getByText(say("side.waits"), { exact: true }));
   assert.equal(await sideNamed(page, say, "side.show").count(), 0);
-  await page
-    .locator("header")
-    .getByRole("button", { name: say("workspace.goToQuestion") })
-    .click();
+  await wayToQuestion(page, say).click();
   await shownWhen(page, () => document.activeElement?.hasAttribute("data-choice") === true);
 }
 

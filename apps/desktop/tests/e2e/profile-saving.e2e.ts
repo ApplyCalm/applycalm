@@ -181,4 +181,4 @@ void test(
   },
 );
 
-void test("the app never came to the front while the tests ran", () => neverInFront());
+void test("the app never came to the front while the tests ran", neverInFront);

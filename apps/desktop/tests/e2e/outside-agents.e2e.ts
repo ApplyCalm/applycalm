@@ -3,11 +3,10 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { outsideAgent, refusalOf, standingOf } from "../outside-agent.ts";
 import {
-  assertNoErrorsLogged,
   freshFolder,
   LIMIT,
   openSettings,
@@ -18,7 +17,7 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
-import { cardOf, closeForms, on, press } from "./approval-steps.ts";
+import { cardOf, on, press } from "./approval-steps.ts";
 import { runsShown } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { told, untilTold } from "./notice-steps.ts";
@@ -36,7 +35,6 @@ import {
 } from "./outside-steps.ts";
 
 const neverInFront = watchFront();
-after(closeForms);
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOBS = {
@@ -177,7 +175,6 @@ for (const look of BOTH)
       } finally {
         await app.close();
       }
-      assertNoErrorsLogged(userData);
     },
   );
 

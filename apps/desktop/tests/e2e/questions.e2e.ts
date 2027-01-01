@@ -184,10 +184,7 @@ void test(
       await shown(answer);
       await page.keyboard.press("Escape");
       await toggle.click();
-      await page
-        .locator("header")
-        .getByRole("button", { name: say("workspace.goToQuestion") })
-        .click();
+      await wayToQuestion(page, say).click();
       await shownWhen(page, () => document.activeElement instanceof HTMLTextAreaElement);
       assert.equal(await answer.inputValue(), ANSWER);
       assert.equal(await save.isChecked(), true);

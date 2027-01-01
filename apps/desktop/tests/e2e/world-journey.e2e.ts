@@ -143,8 +143,7 @@ for (const journey of JOURNEYS)
         `${JSON.stringify({ turns: turnsOf(journey, form) })}\n`,
       );
       const look = { language, appearance: name === "ja" ? "dark" : "light" } as const;
-      const running = await startApp(userData, look, { siteHere: hostname });
-      const app = { ...running, userData };
+      const app = await startApp(userData, look, { siteHere: hostname });
       const say = messagesOf(language);
       const before = sent();
       try {

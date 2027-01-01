@@ -282,14 +282,17 @@ const toolbarOf = (page: Page) =>
     const icon = named?.querySelector("svg");
     const field = bar?.querySelector("input");
     if (!named || !bar || !icon || !field) throw new Error("The toolbar misses a part");
-    const [whole, name, drawn, ...parts] = [bar, named, icon, ...bar.children].map((part) => {
-      const { left, right } = part.getBoundingClientRect();
-      return { left, right };
-    });
-    if (!whole || !name || !drawn) throw new Error("The toolbar misses a part");
     // A field only a form reads is 1 px wide, and stands out of the bar.
-    const seen = parts.filter(({ left, right }) => right - left > 1);
-    return { whole, name, drawn, parts: seen, address: field.clientWidth };
+    const parts = [...bar.children]
+      .map((part) => part.getBoundingClientRect())
+      .filter(({ width }) => width > 1);
+    return {
+      whole: bar.getBoundingClientRect(),
+      name: named.getBoundingClientRect(),
+      drawn: icon.getBoundingClientRect(),
+      parts,
+      address: field.clientWidth,
+    };
   });
 
 interface Span {

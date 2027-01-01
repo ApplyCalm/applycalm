@@ -2,7 +2,7 @@
 // twice on purpose (StrictMode). The page comes from Vite's dev server, as `bun run desktop:dev`
 // serves it. The packaged build's React runs each once, so errors.e2e.ts cannot see this.
 import assert from "node:assert/strict";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
@@ -38,7 +38,6 @@ before(async () => {
   if (address === undefined) throw new Error("Vite's dev server gave no address");
   origin = new URL(address).origin;
   userData = freshFolder("errors-dev");
-  freshFolder(`${basename(userData)} Dev`);
   app = await startDevApp(userData, origin, { APPLYCALM_FAIL: "moves" });
 }, LIMIT);
 

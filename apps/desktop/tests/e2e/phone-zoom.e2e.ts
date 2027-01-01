@@ -33,6 +33,4 @@ void test("a tap and a scroll reach what the picture shows at any zoom", LIMIT, 
   });
 });
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

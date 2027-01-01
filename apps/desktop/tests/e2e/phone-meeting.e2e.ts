@@ -3,9 +3,7 @@
 // comes in from elsewhere, and Off cuts it off. Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-meeting
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { mkdirSync, rmdirSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
@@ -14,7 +12,7 @@ import { meetingPlace } from "../meeting-place.ts";
 import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { accessChoice, HERE, pairOne, phoneRow } from "./phone-steps.ts";
+import { accessChoice, HERE, pairOne, phoneRow, portTaken } from "./phone-steps.ts";
 
 const neverInFront = watchFront();
 const NAMES = { en: "هاتف رنا", ar: "Rana's phone (2)" } as const;
@@ -128,13 +126,9 @@ void test(
   async () => {
     const say = messagesOf("ar");
     const folder = freshFolder("phone-meeting-port");
-    const other = createServer().unref();
-    other.listen(0, "::1");
-    await once(other, "listening");
-    const at = other.address();
-    assert.ok(typeof at === "object" && at !== null);
+    const { port, frees } = await portTaken();
     const place = await meetingPlace();
-    const phones = { on: true, port: at.port };
+    const phones = { on: true, port };
     const app = await startApp(
       folder,
       { language: "ar", appearance: "light", phones },
@@ -158,7 +152,7 @@ void test(
     } finally {
       await app.close();
       await place.close();
-      other.close();
+      frees();
     }
   },
 );

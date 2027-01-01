@@ -188,7 +188,7 @@ export const holds = (page: Page, say: Say, count: number): Promise<void> =>
     { timeout: STEP_MS },
   );
 
-/** Waits for the line that says why a picture was not attached, and gives its words. */
+/** Waits for the line that says why a picture was not attached. */
 export async function refusal(page: Page, words: string): Promise<void> {
   await shown(page.locator("[data-part=attach-refused]").getByText(words, { exact: true }), {
     timeout: STEP_MS,

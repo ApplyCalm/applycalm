@@ -20,7 +20,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { boxReads, openNew, openRow } from "./draft-steps.ts";
+import { boxReads, counted, menu, openNew, openRow, PUT, rows } from "./draft-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -37,17 +37,10 @@ mkdirSync(shots, { recursive: true });
 const FORM = forms.pageUrl("greenhouse");
 const FIRST = "Lead with the map work.";
 const SECOND = "I can start in March.";
-const PUT = "ControlOrMeta+s";
 const gone = { state: "detached", timeout: STEP_MS } as const;
 const box = (page: Page) => page.locator("#composer");
-const menu = (page: Page) => page.locator("[data-part=stash-menu]");
-const rows = (page: Page) => menu(page).locator("[data-part=take-back] bdi");
 const undo = (page: Page) => menu(page).locator("[data-part=undo-drop]");
 const openMenu = (page: Page) => page.locator("[data-part=stash]").click();
-const counted = (page: Page, total: number) =>
-  shown(page.locator("[data-part=stash-count]").getByText(String(total), { exact: true }), {
-    timeout: STEP_MS,
-  });
 const alert = (page: Page, text: string) =>
   shown(menu(page).getByRole("alert").getByText(text, { exact: true }), { timeout: STEP_MS });
 const draft = (text: string, at: number, fields: readonly PointedField[] = []): Stash[number] => ({
@@ -121,7 +114,7 @@ void test(
     inApplication("undo", async ({ page, say, file, comeBack, failing }) => {
       await box(page).fill(FIRST);
       await box(page).press(PUT);
-      await counted(page, 1);
+      await counted(page, "1");
       await openMenu(page);
       await menu(page).locator("[data-part=drop-stashed]").click();
       await shown(page.locator("[data-part=stash-count]"), gone);
@@ -144,7 +137,7 @@ void test(
       await shown(menu(page).getByText(say("composer.stash.dropped"), { exact: true }));
       await page.screenshot({ path: join(shots, "still-offered.png") });
       await undo(page).click();
-      await counted(page, 2);
+      await counted(page, "2");
       assert.deepEqual(await rows(page).allInnerTexts(), [FIRST, SECOND]);
       await shown(undo(page), gone);
     }),
@@ -158,23 +151,23 @@ void test(
       const many = Array.from({ length: STASH_MOST }, (_, at) => draft(`Draft ${at}`, at));
       writeFileSync(file, JSON.stringify(many));
       await comeBack();
-      await counted(page, STASH_MOST);
+      await counted(page, String(STASH_MOST));
       await openMenu(page);
       await menu(page).locator("[data-part=drop-stashed]").first().click();
-      await counted(page, STASH_MOST - 1);
+      await counted(page, String(STASH_MOST - 1));
       await page.keyboard.press("Escape");
       await box(page).fill(FIRST);
       await box(page).press(PUT);
-      await counted(page, STASH_MOST);
+      await counted(page, String(STASH_MOST));
       await openMenu(page);
       await failing(() => undo(page).click());
       await alert(page, say("composer.stash.full", { total: String(STASH_MOST) }));
       await page.screenshot({ path: join(shots, "full.png") });
       await menu(page).locator("[data-part=drop-stashed]").last().click();
-      await counted(page, STASH_MOST - 1);
+      await counted(page, String(STASH_MOST - 1));
       // The first one deleted takes the place, and the one deleted for it waits on.
       await failing(() => undo(page).click());
-      await counted(page, STASH_MOST);
+      await counted(page, String(STASH_MOST));
       assert.deepEqual((await rows(page).allInnerTexts()).slice(0, 2), ["Draft 0", FIRST]);
       await shown(menu(page).getByText(say("composer.stash.dropped"), { exact: true }));
     }),
@@ -184,7 +177,7 @@ void test("a list the app could not read is read again each time the menu opens"
   inApplication("read", async ({ page, say, file, comeBack, failing }) => {
     await box(page).fill(FIRST);
     await box(page).press(PUT);
-    await counted(page, 1);
+    await counted(page, "1");
     writeFileSync(file, "[");
     await failing(comeBack);
     await failing(() => openMenu(page));

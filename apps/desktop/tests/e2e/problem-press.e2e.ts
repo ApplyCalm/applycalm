@@ -2,13 +2,13 @@
 // the app can't read their profile. The hidden run writes each link to a file and opens no GitHub.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts problem-press
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, openSettings, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { linksOf } from "./notice-steps.ts";
 
 const neverInFront = watchFront();
 
@@ -26,12 +26,8 @@ async function openReport(page: Page, say: Say): Promise<void> {
   await shown(field(page, say, "report.details").and(page.locator(":enabled")));
 }
 
-const titlesOf = (userData: string): readonly (string | null)[] => {
-  const file = join(userData, "opened-links");
-  if (!existsSync(file)) return [];
-  const lines = readFileSync(file, "utf8").split("\n");
-  return lines.filter((line) => line !== "").map((line) => new URL(line).searchParams.get("title"));
-};
+const titlesOf = (userData: string) =>
+  linksOf(userData).map((link) => link.searchParams.get("title"));
 
 /** Types a title, presses Open and at once does `then`, all before the app's check can answer. */
 const pressAndTakeBack = (page: Page, say: Say, title: string, then: string) =>

@@ -12,7 +12,7 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { COMMAND, QUESTIONS } from "./approval-asks.ts";
-import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
+import { asking, cardOf, keptAnswers } from "./approval-steps.ts";
 import { choose, read as readPage, tabPage, turnsIn, untilEnded } from "./fill-steps.ts";
 import { FIT_TURN, importTurn } from "./fit-steps.ts";
 import { firstTurnCalls, heard as told, send, stopNote } from "./job-steps.ts";
@@ -23,7 +23,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 const FORM = forms.pageUrl("greenhouse");
 /** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */

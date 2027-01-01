@@ -8,7 +8,7 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { click, handoff, read, tabPage, toFill, turnsIn } from "./fill-steps.ts";
+import { click, handoff, read, tabPage, toFill, treeOf, turnsIn } from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { actsInHost } from "./tab-host-run.ts";
@@ -152,9 +152,6 @@ function outcomeOf(reply: unknown): string {
   if (/Take the same act again with means/.test(text)) return "needs its meaning";
   return /does not click this button/.test(text) ? "their button" : text;
 }
-
-const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
-const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structuredContent.tree;
 
 void test(
   "on a form in German and then Swahili the app's agent fills what it can say in English, an ID number and the last button stay the person's, and a read then hides the number",

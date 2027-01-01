@@ -32,6 +32,7 @@ import {
   toldTasks,
   untilKind,
 } from "./job-steps.ts";
+import { lineOf, openJob, startNew, workingOn } from "./line-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { until } from "./until.ts";
 
@@ -60,9 +61,6 @@ const looks = [
   ["ar", "dark"],
 ] as const;
 
-const workingOn = (page: Page, say: Say) =>
-  page.getByRole("navigation", { name: say("frame.workingOn") });
-const lineOf = (page: Page) => page.locator("[data-part=waiting-line]");
 const running = (page: Page) =>
   page.evaluate(async () => (await window.applycalm.getLine()).running.toSorted());
 
@@ -71,17 +69,6 @@ const untilRunning = (page: Page, ids: readonly string[]) =>
   until(`${ids.join(" and ")} at work`, async () =>
     (await running(page)).join() === ids.toSorted().join() ? true : undefined,
   );
-
-/** Opens the page of a new application. */
-async function startNew(page: Page, say: Say) {
-  await workingOn(page, say)
-    .getByRole("button", { name: say("start.newApplication"), exact: true })
-    .click();
-  await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
-}
-
-const openJob = (page: Page, say: Say, id: string) =>
-  workingOn(page, say).locator(`a[href$="workspace/${id}"]`).click();
 
 /** Goes from the link on `name` to its fill, and gives the application's id. */
 async function fills(page: Page, say: Say, name: string): Promise<string> {

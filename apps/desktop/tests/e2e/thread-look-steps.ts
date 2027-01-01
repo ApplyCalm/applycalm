@@ -45,7 +45,6 @@ export function feedTop(): number {
   return feed.scrollTop;
 }
 
-/** Puts the feed on its very start. */
 export async function toStart(): Promise<void> {
   const feed = document.querySelector("[data-part=feed]");
   if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");

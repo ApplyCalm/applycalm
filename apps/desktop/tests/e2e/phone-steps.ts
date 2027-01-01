@@ -1,7 +1,9 @@
 // Steps on Settings' Phones for the end-to-end tests, with a scripted phone. Made-up data only
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
@@ -12,6 +14,16 @@ import type { Say } from "./messages.ts";
 
 /** The app's own address, which phones reach it at. */
 export const HERE = { APPLYCALM_PHONE_ADDRESSES: "127.0.0.1" } as const;
+
+/** Another program's hold on a port of this computer's IPv6 address, until `frees`. */
+export async function portTaken() {
+  const other = createServer().unref();
+  other.listen(0, "::1");
+  await once(other, "listening");
+  const at = other.address();
+  assert.ok(typeof at === "object" && at !== null);
+  return { port: at.port, frees: () => other.close() };
+}
 
 export const press = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();

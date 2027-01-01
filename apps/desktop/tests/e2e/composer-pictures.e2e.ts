@@ -230,17 +230,6 @@ void test(
       await field(page, say).fill(Array.from({ length: 20 }, () => WORDS.ar).join("\n"));
       // The card holds the step's one action (DESIGN.md), so the box never takes the whole feed.
       await tailorInReach(page, say);
-      const feed = page.locator("[data-part=feed]");
-      const tailor = feed.getByRole("button", { name: say("fit.tailor") });
-      await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
-      const inReach = await tailor.evaluate((button) => {
-        const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
-        const own = button.getBoundingClientRect();
-        return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;
-      });
-      assert.equal(inReach, true, "the box leaves no room in the feed for Tailor and fill");
-      // The design review reads the page at this size, which a screenshot would undo.
-      await shown(tailor);
       const remaining = count(17, "ar");
       const more = page.getByRole("button", {
         name: say("composer.morePictures", { remaining }),
@@ -255,7 +244,9 @@ void test(
         name: say("composer.previewPicture", { name: "form-4.png" }),
       });
       assert.ok(await fourth.evaluate((button) => document.activeElement === button));
-      await shown(tailor);
+      await shown(
+        page.locator("[data-part=feed]").getByRole("button", { name: say("fit.tailor") }),
+      );
     } finally {
       await app.close();
     }

@@ -54,11 +54,12 @@ export const kept = async (page: Page) => {
 export async function tailorInReach(page: Page, say: Say) {
   const tailor = page.locator("[data-part=feed]").getByRole("button", { name: say("fit.tailor") });
   await tailor.evaluate((button) => button.scrollIntoView({ block: "nearest" }));
+  // The design review reads the page at this size, and the button is measured once it is at rest.
+  await shown(tailor);
   const inReach = await tailor.evaluate((button) => {
     const room = button.closest("[data-part=feed]")?.getBoundingClientRect();
     const own = button.getBoundingClientRect();
     return room !== undefined && own.top >= room.top && own.bottom <= room.bottom;
   });
   assert.equal(inReach, true, "the box leaves no room in the feed for Tailor and fill");
-  await shown(tailor);
 }

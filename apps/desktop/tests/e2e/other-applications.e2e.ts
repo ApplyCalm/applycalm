@@ -25,7 +25,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { asking, cardOf, closeForms, keptAnswers, type Look, on, press } from "./approval-steps.ts";
+import { asking, cardOf, keptAnswers, type Look, on, press } from "./approval-steps.ts";
 import { browserBar, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { attachmentShot, FIT_TURN, importCvs, fitCard, importTurn } from "./fit-steps.ts";
 import { hears, listen } from "./helper-steps.ts";
@@ -45,7 +45,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 
 const FORM = forms.pageUrl("greenhouse");

@@ -12,8 +12,8 @@ import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, JOB, send } from "./job-steps.ts";
+import { lineOf, untilLine } from "./line-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -71,12 +71,8 @@ for (const [language, appearance, three] of looks)
       assert.equal(await box.inputValue(), over.join("\n"));
       await send(page, say, PASTED);
       await shown(page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
-      const line = page.locator("[data-part=waiting-line]");
-      await until("the other two in the line", async () => {
-        const rows = await line.locator("li a [data-role]").allInnerTexts();
-        return rows.join() === [shortOf("birch"), shortOf("cedar")].join() || undefined;
-      });
-      await shown(line);
+      await untilLine(page, [shortOf("birch"), shortOf("cedar")]);
+      await shown(lineOf(page));
       await attachmentShot(page, join(shots, `line-${language}-${appearance}.png`));
     } finally {
       await app.close();

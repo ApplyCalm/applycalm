@@ -7,12 +7,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CvDesk } from "../../../mobile/src/jobs/cv-desk.ts";
 import { CvPages } from "@applycalm/core/phone-side/cv-pages";
-import type { CvShown } from "../../../mobile/src/jobs/open-cv.ts";
 import { LIMIT, shown, watchFront } from "./app.ts";
 import { importTurn } from "./fit-steps.ts";
-import { startPhone } from "./phone-app.ts";
+import { opensCv, startPhone } from "./phone-app.ts";
 import { withPhone } from "./phone-person.ts";
 import { until } from "./until.ts";
 
@@ -36,13 +34,7 @@ void test(
     const { link } = await startPhone(phone.own, invite);
     try {
       await until("the connection", () => link.isOpen() || undefined);
-      const cv = new CvDesk(link).cv("2");
-      cv.listen(() => undefined);
-      const settled = (what: string, fits: (now: CvShown) => boolean = () => true) =>
-        until(what, () => {
-          const now = cv.shown();
-          return !now.old && now.sending === undefined && fits(now) ? now : undefined;
-        });
+      const { cv, settled } = opensCv(link, "2");
       const markNow = async () => {
         const mark = (await settled("the CV")).cv?.mark;
         return mark ?? assert.fail("The CV is there");

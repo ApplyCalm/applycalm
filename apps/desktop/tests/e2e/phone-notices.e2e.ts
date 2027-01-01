@@ -20,7 +20,6 @@ import {
   startApp,
   watchFront,
 } from "./app.ts";
-import { closeForms } from "./approval-steps.ts";
 import { turnsIn } from "./fill-steps.ts";
 import { fitCard, importCvs } from "./fit-steps.ts";
 import { JOB, send, shownId, siteCard } from "./job-steps.ts";
@@ -34,7 +33,6 @@ const neverInFront = watchFront();
 const [forms, { server, address, close }] = await Promise.all([startFormServer(), startServer()]);
 after(async () => {
   await Promise.all([forms.close(), close()]);
-  await closeForms();
 });
 const FORM = forms.pageUrl("greenhouse");
 const NAME = "Rana’s phone";

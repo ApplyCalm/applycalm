@@ -4,7 +4,6 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts browser-more
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -29,6 +28,7 @@ import {
   told,
   watchMenu,
 } from "./more-steps.ts";
+import { tabPage } from "./tab-page.ts";
 import { awayAfter, STILL_GONE } from "./waits.ts";
 
 const neverInFront = watchFront();
@@ -37,18 +37,6 @@ after(async () => {
   await forms.close();
 });
 const TOLD = forms.pageUrl("told-scheme");
-
-/** The tab's own page, as the DevTools connection sees it. */
-function toldPage(app: RunningApp): Page {
-  const pages = app.page
-    .context()
-    .browser()
-    ?.contexts()
-    .flatMap((context) => context.pages());
-  const tab = pages?.find((page) => page.url() === TOLD);
-  if (tab === undefined) throw new Error("No page of the app shows the tab");
-  return tab;
-}
 
 void test(
   "More opens over a still picture of the page and closes back to the live page (en)",
@@ -71,7 +59,8 @@ void test(
       const looks = await openLooks(app, EN);
       assert.equal(await menu.evaluate((seen) => seen.over), true);
       assert.deepEqual(await looks.evaluateAll((items) => items.map((item) => item.textContent)), [
-        EN.system,
+        // The words the owner approved for the app's own look, which its message may not change.
+        "Same as the app",
         EN.light,
         EN.dark,
       ]);
@@ -166,7 +155,7 @@ void test("a picture asked for as another tab comes on show is not given", LIMIT
   const app = await startApp(freshFolder("more-moved"), { language: "en", appearance: "light" });
   try {
     await openTold(app, EN, TOLD);
-    await toldPage(app).evaluate(() => window.open("/account") !== null);
+    await tabPage(app, TOLD).evaluate(() => window.open("/account") !== null);
     await shown(app.page.locator("[aria-current=true]", { hasText: "Orchard Lane account" }));
     // The kinds only: a picture may show what a person typed, and stays in the app's page.
     const kinds = await app.page.evaluate(async () => {
@@ -192,7 +181,7 @@ void test(
       await openTold(app, EN, TOLD);
       const looks = await openLooks(app, EN);
       assert.equal(await still(app).count(), 1);
-      await toldPage(app).evaluate(() => {
+      await tabPage(app, TOLD).evaluate(() => {
         location.hash = "moved";
       });
       await shown(still(app), { state: "detached" });
@@ -246,7 +235,7 @@ void test(
       await address.fill(TOLD);
       await address.press("Enter");
       await shown(app.page.getByRole("button", { name: /^Told (light|dark)$/ }));
-      assert.equal(await toldPage(app).locator("#told").textContent(), "Schemes told: dark.");
+      assert.equal(await tabPage(app, TOLD).locator("#told").textContent(), "Schemes told: dark.");
     } finally {
       await app.close();
     }
@@ -267,7 +256,10 @@ void test(
       // The app is light, so a page told dark was told so by the look Settings gave its tab.
       await chooseInSettings(first, EN.dark);
       await openTold(first, EN, TOLD, "dark");
-      assert.equal(await toldPage(first).locator("#told").textContent(), "Schemes told: dark.");
+      assert.equal(
+        await tabPage(first, TOLD).locator("#told").textContent(),
+        "Schemes told: dark.",
+      );
       assert.deepEqual(await marked(await openLooks(first, EN)), [EN.dark]);
     } finally {
       await first.close();
@@ -276,7 +268,10 @@ void test(
     const second = await startApp(folder, undefined, { preserveTabScheme: true });
     try {
       await openTold(second, EN, TOLD, "dark");
-      assert.equal(await toldPage(second).locator("#told").textContent(), "Schemes told: dark.");
+      assert.equal(
+        await tabPage(second, TOLD).locator("#told").textContent(),
+        "Schemes told: dark.",
+      );
     } finally {
       await second.close();
     }

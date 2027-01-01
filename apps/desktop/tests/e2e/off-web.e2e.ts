@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import { SMALLEST, USUAL } from "../../src/main/window-place.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -23,6 +22,7 @@ import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import { endings, firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ANSWER, ASK_TURN, WHY } from "./question-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/off-web");
@@ -181,11 +181,7 @@ void test(
       await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       const feed = page.locator("[data-part=feed]");
       await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
-      const deadline = Date.now() + STEP_MS;
-      while (!existsSync(stopAsked)) {
-        if (Date.now() > deadline) throw new Error("The browser did not stop the asking turn");
-        await setImmediate();
-      }
+      await until("stop of the asking turn", () => existsSync(stopAsked) || undefined);
       await page.evaluate((answer) => window.applycalm.answerQuestion(answer), {
         application: shownId(page),
         number: 1,

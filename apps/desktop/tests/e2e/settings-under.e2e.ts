@@ -5,12 +5,13 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
-import type { Locator, Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
   freshFolder,
   LIMIT,
+  pressUnderSettings,
   type RunningApp,
   shown,
   shownAt,
@@ -31,14 +32,6 @@ after(async () => {
 });
 const EMPLOYER_LINK = forms.pageUrl("employer");
 const FORM_LINK = forms.pageUrl("greenhouse");
-
-/** Presses `control` and opens Settings in the same task, so the work's end comes under it. */
-const pressUnderSettings = (control: Locator) =>
-  control.evaluate((element) => {
-    if (!(element instanceof HTMLElement)) throw new Error("The control is not an element");
-    element.click();
-    location.hash = "settings/general";
-  });
 
 /** Closes the Settings window, which must still show over the page. */
 async function closeSettings(page: Page, say: Say): Promise<void> {

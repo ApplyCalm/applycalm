@@ -5,9 +5,8 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts browser-more-search
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { pressLetter } from "./job-steps.ts";
@@ -33,14 +32,7 @@ after(async () => {
   await forms.close();
 });
 const TOLD = forms.pageUrl("told-scheme");
-const shots = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "dist",
-  "e2e",
-  "more-search",
-);
+const shots = join(import.meta.dirname, "../../dist/e2e/more-search");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 

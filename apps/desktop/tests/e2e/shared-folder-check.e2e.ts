@@ -16,11 +16,11 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
@@ -137,15 +137,6 @@ void test(
   },
 );
 
-/** Waits for the test Codex to leave `file`, as it does when it starts to hold a read. */
-async function until(file: string) {
-  const deadline = Date.now() + STEP_MS;
-  while (!existsSync(file)) {
-    if (Date.now() > deadline) throw new Error(`The test Codex did not write ${file}`);
-    await setImmediate();
-  }
-}
-
 void test("a sign-out leaves another account's running check to finish", LIMIT, async () => {
   const own = signedInHome("shared-check-own");
   // Personal's first read waits, and each read leaves a mark.
@@ -155,7 +146,11 @@ void test("a sign-out leaves another account's running check to finish", LIMIT, 
   const { page } = app;
   try {
     await page.goto(`applycalm://app/index.html#settings/codex/${WORK}`);
-    await until(join(own, "reading"));
+    // The test Codex leaves the file when it starts to hold a read.
+    await until(
+      "reading file of the test Codex",
+      () => existsSync(join(own, "reading")) || undefined,
+    );
     await shown(status(page).getByText(say("settings.providers.state.codexReadyApiKey")));
     await signOut(page, say);
     unlinkSync(join(own, "before-read"));

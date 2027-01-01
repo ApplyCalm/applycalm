@@ -1,7 +1,7 @@
 // What the end-to-end tests of drafts share: the message box, and the person's ways to leave an
 // application and come back to it.
 import type { Page } from "playwright-core";
-import { shownWhen, STEP_MS } from "./app.ts";
+import { shown, shownWhen, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 
 export const boxOf = (page: Page, say: Say) =>
@@ -32,3 +32,14 @@ export const openRow = (page: Page, id: string) =>
 /** Opens New application from the sidebar, which holds no application. */
 export const openNew = (page: Page, say: Say) =>
   page.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
+
+/** The keys that put the draft in the message box aside, or open the list with an empty box. */
+export const PUT = "ControlOrMeta+s";
+/** The open list of the drafts put aside, and the words of each. */
+export const menu = (page: Page) => page.locator("[data-part=stash-menu]");
+export const rows = (page: Page) => menu(page).locator("[data-part=take-back] bdi");
+/** The number on the list's button, which none has while nothing is put aside. */
+export const counted = (page: Page, total: string) =>
+  shown(page.locator("[data-part=stash-count]").getByText(total, { exact: true }), {
+    timeout: STEP_MS,
+  });

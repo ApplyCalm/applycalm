@@ -18,26 +18,21 @@ export interface Words {
   readonly say: Say;
 }
 
-export const EN: Words = {
-  address: "Address",
-  more: "More",
-  appearance: "Appearance",
-  system: "Same as the app",
-  light: "Light",
-  dark: "Dark",
-  typed: "li",
-  say: messagesOf("en"),
+const wordsIn = (language: "en" | "ar", typed: string): Words => {
+  const say = messagesOf(language);
+  return {
+    address: say("browser.address"),
+    more: say("browser.more"),
+    appearance: say("browser.appearance"),
+    system: say("browser.lookSystem"),
+    light: say("browser.lookLight"),
+    dark: say("browser.lookDark"),
+    typed,
+    say,
+  };
 };
-export const AR: Words = {
-  address: "العنوان",
-  more: "المزيد",
-  appearance: "المظهر",
-  system: "مثل التطبيق",
-  light: "فاتح",
-  dark: "داكن",
-  typed: "فا",
-  say: messagesOf("ar"),
-};
+export const EN = wordsIn("en", "li");
+export const AR = wordsIn("ar", "فا");
 
 /** The tab whose page says in its title which colour scheme it is told. */
 export const told = (app: RunningApp, scheme: "light" | "dark"): Locator =>

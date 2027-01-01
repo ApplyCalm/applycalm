@@ -13,6 +13,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { messagesOf } from "./messages.ts";
+import { atEnd, readBack } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
 const SMALLEST = { width: 960, height: 640 } as const;
@@ -59,29 +60,6 @@ void test("an entry the person reads stays put when one above it grows", LIMIT, 
     await app.close();
   }
 });
-
-/** Scrolls the feed `back` px from its end, as a person does. */
-async function readBack(back: number): Promise<void> {
-  const feed = document.querySelector("[data-part=feed]");
-  if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");
-  const to = feed.scrollHeight - feed.clientHeight - back;
-  // A feed that cannot move sends no scroll event, and the wait below would never end.
-  if (to < 0 || to === feed.scrollTop) throw new Error(`The feed has no ${back} px to read back`);
-  await new Promise((resolve) => {
-    feed.addEventListener("scroll", resolve, { once: true });
-    feed.scrollTop = to;
-  });
-}
-
-/** Whether the feed stands on the whole px at or before its true end, where following puts it. */
-const atEnd = (): boolean => {
-  const feed = document.querySelector("[data-part=feed]");
-  const list = feed?.querySelector(":scope > ol");
-  if (!(feed instanceof HTMLElement) || !(list instanceof HTMLElement))
-    throw new Error("The page has no feed with a list");
-  const end = list.getBoundingClientRect().height - feed.getBoundingClientRect().height;
-  return feed.scrollTop === Math.max(0, Math.floor(end));
-};
 
 /** Grows the feed's newest entry by 200 px, as a new line from the agent does. */
 const growNewest = (): void => {

@@ -10,6 +10,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, shownWhen, startApp, watchFront } from "./app.ts";
+import { drawn } from "./find-steps.ts";
 import { dock, hidden } from "./frame-steps.ts";
 
 const neverInFront = watchFront();
@@ -59,13 +60,9 @@ const onLink = (page: Page, at: number) =>
 const inDock = (page: Page) =>
   shownWhen(page, () => document.activeElement?.closest("[data-part=sidebar-dock]") !== null);
 
-/** Waits until the page was drawn again, by when a focus that moves with the width has moved. */
-const twoFrames = (page: Page) =>
-  page.evaluate(async () => {
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-  });
 async function onNothing(page: Page): Promise<void> {
-  await twoFrames(page);
+  // By when a focus that moves with the width has moved.
+  await drawn(page);
   assert.ok(await page.evaluate(() => document.activeElement === document.body));
 }
 
@@ -123,7 +120,7 @@ void test("a resize there and back keeps the keyboard while no event tells of it
     const field = page.getByRole("textbox").first();
     await field.focus();
     await setPageSize(page, NARROW);
-    await twoFrames(page);
+    await drawn(page);
     assert.ok(await field.evaluate((node) => node === document.activeElement));
   }),
 );
@@ -135,7 +132,7 @@ void test("a window that narrows leaves the keyboard where the person moved it",
     await field.focus();
     await setPageSize(page, NARROW);
     await shown(button(page));
-    await twoFrames(page);
+    await drawn(page);
     assert.ok(await field.evaluate((node) => node === document.activeElement));
     await setPageSize(page, WIDE);
     await shown(dock(page));

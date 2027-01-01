@@ -7,10 +7,11 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront } from "./app.ts";
+import type { Page } from "playwright-core";
+import { LIMIT, shown, shownWhen, watchFront } from "./app.ts";
 import { closed, drawn, fieldOf, openFind } from "./find-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { arrived, inHand, railFacts, scrolledTo, stepShows } from "./rail-steps.ts";
+import { arrived, inHand, onSaffron, railFacts, scrolledTo, stepShows } from "./rail-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(
@@ -25,20 +26,6 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 const say = messagesOf("en");
 const goTo = (key: string) => say("rail.goTo", { text: say(key) });
-
-type Page = Awaited<ReturnType<typeof startApp>>["page"];
-
-/** Runs `steps` on Saffron's Workspace, which has five marks, in a light, English app. */
-async function onSaffron(name: string, steps: (page: Page) => Promise<void>): Promise<void> {
-  const app = await startApp(freshFolder(name), { language: "en", appearance: "light" });
-  try {
-    await openScreen(app.page, "workspace/saffron");
-    await shown(app.page.locator("[data-part=rail]"));
-    await steps(app.page);
-  } finally {
-    await app.close();
-  }
-}
 
 /** Presses the strip at `strip` with the pointer, and takes the pointer off the rail. */
 async function press(page: Page, strip: number): Promise<void> {
@@ -325,6 +312,4 @@ void test("a press that lands at the feed's end follows the feed again", LIMIT, 
   });
 });
 
-void test("the app was never in front", () => {
-  neverInFront();
-});
+void test("the app was never in front", neverInFront);

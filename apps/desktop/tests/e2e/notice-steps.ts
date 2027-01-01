@@ -1,8 +1,8 @@
-// What a hidden run's notifications say, which it writes to a file and shows no one (test-run.ts).
+// What a hidden run keeps in files in place of showing it (test-run.ts): its notifications, and the
+// addresses it would open in the browser.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { setImmediate } from "node:timers/promises";
-import { STEP_MS } from "./app.ts";
+import { until } from "./until.ts";
 
 /** What the hidden run's notifications said so far. */
 export function told(userData: string): unknown[] {
@@ -14,9 +14,13 @@ export function told(userData: string): unknown[] {
 
 /** Resolves once the hidden run told of `count` things, with no fixed wait. */
 export async function untilTold(userData: string, count: number): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  while (told(userData).length < count) {
-    if (Date.now() > deadline) throw new Error(`Never told of ${String(count)}`);
-    await setImmediate();
-  }
+  await until(`word of ${count} things`, () => told(userData).length >= count || undefined);
+}
+
+/** The addresses the hidden run would have opened in the browser so far. */
+export function linksOf(userData: string): readonly URL[] {
+  const file = join(userData, "opened-links");
+  if (!existsSync(file)) return [];
+  const lines = readFileSync(file, "utf8").split("\n");
+  return lines.filter((line) => line !== "").map((line) => new URL(line));
 }

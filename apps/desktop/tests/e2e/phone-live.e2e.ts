@@ -10,7 +10,7 @@ import type { FrameLocator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { scriptedPhone } from "../scripted-phone.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
-import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
+import { asking, cardOf, keptAnswers } from "./approval-steps.ts";
 import { heldIn, pressInBox } from "./box-file.ts";
 import { CLOSE } from "./close-words.ts";
 import {
@@ -32,7 +32,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 const FORM = forms.pageUrl("phone-apply");
 const FRAMED = forms.pageUrl("phone-framed");
