@@ -142,6 +142,20 @@ void test("one whose AI is at its usage limit says so, and the next to start is 
   assert.deepEqual(limitsIn(line(BOOKS, full, { ...BAKERY, ...turn })), []);
 });
 
+void test("one whose AI has nobody signed in says so, lets the next one pass and can still be started", () => {
+  const out = { ...MAPS, ...turn, signedOut: true, first: true } as const;
+  const rows = lineRows(line(BOOKS, out, { ...BAKERY, ...turn }));
+  assert.deepEqual(
+    rows.map((row) => [row.says.kind, row.starts]),
+    [
+      ["waitsForSignIn", "next"],
+      ["startsAfter", "now"],
+    ],
+  );
+  // No limit is at fault, so the phone says nothing of a reset.
+  assert.deepEqual(limitsIn(line(BOOKS, out)), []);
+});
+
 void test("the line waits for Continue while one of its entries is from before a restart", () => {
   const after = { ...MAPS, why: "restart", room: true } as const;
   assert.equal(waitsUntilContinue(line(null, after)), true);

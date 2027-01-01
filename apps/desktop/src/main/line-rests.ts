@@ -1,6 +1,7 @@
 // Which applications of the waiting line rest, as the AI account that is to work on them is at its
-// usage limit (T3_FEATURES §2). Each would only start a run that ends at the limit. They go on by
-// themselves after the reset, since the person asked for each of them, and on no other agent.
+// usage limit or has nobody signed in to it (T3_FEATURES §2). Each would only start a run that ends
+// there. They go on by themselves after the reset or the next sign-in, since the person asked for
+// each of them, and on no other agent.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { Effect } from "effect";
 import type { NamedAgent } from "../shared/job.ts";
@@ -9,6 +10,7 @@ import { LONGEST_WAIT_MS } from "./follow-up-watch.ts";
 import { AFTER_RESET_MS } from "./limit-watch.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 import { signInKey } from "./signed-in-since.ts";
+import { isSignedOut, type KnownAccounts } from "./signed-out.ts";
 import { reachedUntil, reachedUntimed, sharingWith, type StandIns } from "./stand-in.ts";
 
 // How long after a look that failed the line is looked at once more.
@@ -20,6 +22,7 @@ const TRY_AFTER_MS = 3_600_000;
 const LONGEST_LIMIT_MS = 40 * 24 * 60 * 60_000;
 
 export interface LineRestOptions extends StandIns {
+  readonly providers: StandIns["providers"] & KnownAccounts["providers"];
   readonly failed: (error: unknown) => void;
   /** Runs `then` once after `ms`, and answers the way to call it off. */
   readonly later: (then: () => void, ms: number) => () => void;
@@ -31,9 +34,9 @@ export const byTimer: LineRestOptions["later"] = (then, ms) => {
   return () => clearTimeout(timer);
 };
 
-/** What a look at the line finds of the usage limits. */
+/** What a look at the line finds of the accounts. */
 export interface Resting {
-  /** Those whose agent is at its limit now, each with the account it waits for. */
+  /** Those whose agent is at its limit or signed out now, each with the account it waits for. */
   readonly rests: ReadonlyMap<number, LineRest>;
   /**
    * For each account whose last limit told no reset, those that may try it, each with what it waits
@@ -85,8 +88,10 @@ function waker({ failed, later }: Pick<LineRestOptions, "failed" | "later">): Li
     callOff = undefined;
     const mine = Symbol("wait");
     newest = mine;
-    // The end of a try asks for the next by itself.
-    const ends = [...rests].flatMap(({ at, trying }) => (trying ? [] : [Date.parse(at)]));
+    // The end of a try asks for the next by itself, and so does a sign-in.
+    const ends = [...rests].flatMap((rest) =>
+      "signedOut" in rest || rest.trying ? [] : [Date.parse(rest.at)],
+    );
     if (ends.length === 0) return;
     let told = false;
     const run = async () => {
@@ -136,6 +141,12 @@ export function lineRests(options: LineRestOptions): LineRests {
   /** The account of `agent`, which one of those `working` may try already. */
   const accountOf = async (agent: RunAgent, working: readonly NamedAgent[]): Promise<Account> => {
     const has = await sharingWith(services, agent);
+    // A reset starts nothing while nobody is signed in, so this comes before a limit.
+    if (await isSignedOut(options, agent)) {
+      const trying = working.some(has) ? { trying: true as const } : {};
+      const rest = { agent: namedAgent(agent), signedOut: true as const, ...trying };
+      return { has, rest, tries: new Map() };
+    }
     const rest = await restOf(services, agent);
     const tried = rest === undefined ? await triedOf(services, agent) : undefined;
     const known = working.some(has) ? { rest: rest ?? tried } : { rest, tried };

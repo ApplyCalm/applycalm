@@ -28,10 +28,12 @@ void test("a list read before a sign-out counts for no setup on that home", asyn
   const roots = searchRoots({ path: "", home: "", providerRoot: folder, platform: "darwin" });
   const place = { data: folder, searchRoots: roots, tools, settings };
   const { signal } = new AbortController();
+  /** How many answers were known as each change of the sign-in was kept. */
+  const keptWith: number[] = [];
   const { known, cliCatalog, signInChanged } = providerAnswers(place, {
     failed: (error) => assert.fail(String(error)),
     quitting: signal,
-    signInChanged: () => Promise.resolve(),
+    signInChanged: async () => void keptWith.push(known.now().length),
   });
   const read = () =>
     cliCatalog.read({ searchRoots: roots, tools, runsDir }, signal, {
@@ -47,4 +49,13 @@ void test("a list read before a sign-out counts for no setup on that home", asyn
   const asked = readFileSync(join(bin, "calls"), "utf8").split("\n");
   assert.equal(asked.filter((line) => line.includes('"models"')).length, 2);
   assert.equal(cliCatalog.listed("grok/grok-one", SIDE), true);
+  // The answer that confirmed the sign-in stays, so nothing asks the tool again for it.
+  const kept = known.now();
+  assert.equal(kept.length, 1);
+  await signInChanged("grok", SIDE, "confirmed");
+  assert.deepEqual(known.now(), kept);
+  assert.equal(cliCatalog.listed("grok/grok-one", SIDE), true);
+  // That nobody is signed in is kept before the answers go, so at no time does nothing say it.
+  await signInChanged("grok", SIDE, "signedOut");
+  assert.deepEqual([known.now(), keptWith], [[], [0, 1, 1]]);
 });

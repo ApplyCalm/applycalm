@@ -246,10 +246,13 @@ void test("a sign-in counts only once the tool answers for the account", async (
   half.cue("half-in");
   half.cue("let-in");
   assert.equal(await half.signIns.run({ provider: "kiro" }), "failed");
+  // Nobody is signed in still, so the line goes on waiting.
+  assert.deepEqual(half.changed, ["kiro signedOut"]);
   const unlisted = computer("unlisted", "grok");
   writeFileSync(join(unlisted.bin, "models"), "");
   unlisted.cue("let-in");
   assert.equal(await unlisted.signIns.run({ provider: "grok" }), "unconfirmed");
+  assert.deepEqual(unlisted.changed, ["grok signedOut", "grok confirmed"]);
   const missing = computer("missing", "kiro");
   assert.equal(await missing.signIns.run({ provider: "grok" }), "missing");
 });
@@ -278,7 +281,9 @@ void test("signing out is refused while the tool works, and is checked with the 
   const { signIns, runs, cue, read, page, pages, changed } = computer("out", "claude");
   cue("let-in");
   assert.equal(await signIns.run({ provider: "claude" }), "signedIn");
-  assert.deepEqual(changed, ["claude"], "the limits of the account before are forgotten");
+  // The limits of the account before go once the tool answers for the new one.
+  const signedIn = ["claude signedOut", "claude confirmed"];
+  assert.deepEqual(changed, signedIn);
   const turn = Promise.withResolvers<string>();
   const harness = runs.counting("claude", {
     runTurn: () => Effect.promise(() => turn.promise),
@@ -305,14 +310,14 @@ void test("signing out is refused while the tool works, and is checked with the 
     }),
   );
   assert.equal(await signIns.signOut("claude"), "busy");
-  assert.deepEqual(changed, ["claude"]);
+  assert.deepEqual(changed, signedIn);
   turn.resolve("completed");
   await busy;
   cue("keep-account");
   assert.equal(await signIns.signOut("claude"), "failed");
   rmSync(join(root, "out", "bin", "keep-account"));
   assert.equal(await signIns.signOut("claude"), "signedOut");
-  assert.deepEqual(changed, ["claude", "claude signedOut", "claude signedOut"]);
+  assert.deepEqual(changed, [...signedIn, "claude signedOut", "claude signedOut"]);
   assert.match(read("calls"), /\["claude","auth","logout"\]/u);
   pages.length = 0;
   const again = signIns.run({ provider: "claude" });
@@ -320,7 +325,7 @@ void test("signing out is refused while the tool works, and is checked with the 
   assert.equal(await signIns.signOut("claude"), "busy");
   signIns.cancel("claude");
   assert.equal(await again, "cancelled");
-  assert.equal(changed.length, 3, "a sign-in nobody finished leaves the account as it is");
+  assert.equal(changed.length, 4, "a sign-in nobody finished leaves the account as it is");
 });
 
 const TURN = {

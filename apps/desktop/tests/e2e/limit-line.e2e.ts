@@ -133,7 +133,8 @@ void test(
       await threeAtLimit(page, say, endWords(say, "ar", undefined));
       const rests = lineOf(page).locator("[data-part=line-rests]");
       const [entry] = await page.evaluate(async () => (await window.applycalm.getLine()).entries);
-      const at = new Date(entry?.rests?.at ?? "");
+      const limit = entry?.rests;
+      const at = new Date(limit && "at" in limit ? limit.at : "");
       assert.ok(Math.abs(at.getTime() - inHours(1).getTime()) < 60_000);
       const { when } = whenOf(at, "ar");
       await shown(rests.getByText(say("line.restsUnknown", { name, when }), { exact: true }));

@@ -1,6 +1,7 @@
 // The words of the waiting line, for the sidebar and the open application.
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { count, isolated } from "../format.ts";
+import { count, isolated, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
 import type { LineJobs, LineRow } from "./line-rows.ts";
@@ -16,6 +17,15 @@ export function useLineJobs(): LineJobs {
 
 type Said = Pick<LineRow, "why" | "room" | "rests" | "after" | "place" | "next">;
 
+function restWords(t: TFunction, rest: LineRest, locale: Locale): string {
+  const name = agentName(t, rest.agent);
+  if ("signedOut" in rest)
+    return rest.trying ? t("line.signedOutTried", { name }) : t("line.signedOut", { name });
+  if (rest.trying === true) return t("line.restsTried", { name });
+  const { when } = whenWords(t, new Date(rest.at), new Date(), locale);
+  return rest.told ? t("line.rests", { name, when }) : t("line.restsUnknown", { name, when });
+}
+
 export function useLineWords() {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -30,7 +40,8 @@ export function useLineWords() {
     reason: ({ why, room, rests, after, place, next }: Said): string => {
       if (why === "restart") return t("line.notStarted");
       if (why === "forms" || !room) return t("line.waitsForRoom");
-      if (rests !== undefined) return t("line.waitsForLimit");
+      if (rests !== undefined)
+        return "signedOut" in rests ? t("line.waitsForSignIn") : t("line.waitsForLimit");
       if (why === "site")
         return after === undefined
           ? t("line.waitsForSiteOther")
@@ -54,13 +65,8 @@ export function useLineWords() {
       const at = line?.entries.findIndex(({ application }) => application === id) ?? -1;
       return at === -1 || line?.entries.length === 1 ? undefined : placeOf(at + 1);
     },
-    /** Whose usage limit those in the line wait for, and when the line goes on. */
-    limit: ({ agent, at, told, trying }: LineRest): string => {
-      const name = agentName(t, agent);
-      if (trying === true) return t("line.restsTried", { name });
-      const { when } = whenWords(t, new Date(at), new Date(), locale);
-      return told ? t("line.rests", { name, when }) : t("line.restsUnknown", { name, when });
-    },
+    /** Whose usage limit or sign-in those in the line wait for, and when the line goes on. */
+    rest: (one: LineRest): string => restWords(t, one, locale),
     /** Why there is no room, with what makes some. */
     noRoom: t("line.noRoom", { count: pages, pages: count(pages, locale) }),
     /** What a press that starts it does, or why it is off. */

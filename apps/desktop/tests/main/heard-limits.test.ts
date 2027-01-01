@@ -184,6 +184,10 @@ void test("a new sign-in forgets the limits of the account it took the place of 
   assert.deepEqual(saved.signedOut, ["work", "claude"]);
   await changed("codex", "work");
   assert.deepEqual(saved.signedOut, ["claude"]);
+  // A confirmed sign-in ends no yes a second time, as the person can have given one since.
+  const before = ended.length;
+  await changed("claude", null, "confirmed");
+  assert.deepEqual([saved.signedOut, ended.length, told.length], [[], before, before]);
 });
 
 void test("after a sign-out the line knows the limits still, and Settings shows them no more", async () => {

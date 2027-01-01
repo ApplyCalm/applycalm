@@ -143,6 +143,11 @@ const Line = Schema.Struct({
           trying: Schema.optionalKey(Schema.Literal(true)),
         }),
       ),
+      /**
+       * Nobody is signed in to the AI account that is to work on it, so it waits until someone is. A
+       * computer from before leaves it out.
+       */
+      signedOut: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
 });

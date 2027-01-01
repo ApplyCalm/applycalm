@@ -10,6 +10,7 @@ import {
   StandInAskSchema,
 } from "../shared/limits.ts";
 import type { HeardLimits } from "./heard-limits.ts";
+import type { KnownStore } from "./known-providers.ts";
 import { handle } from "./ipc.ts";
 import type { JobServices } from "./job-ipc.ts";
 import {
@@ -20,6 +21,7 @@ import {
 } from "./limit-sign-ins.ts";
 import { type LimitWatch, limitWatch } from "./limit-watch.ts";
 import { tabNow } from "./phone-retry.ts";
+import { watchSignedOut } from "./signed-out.ts";
 import { fallbackShares, goOnWith, standInOf } from "./stand-in.ts";
 
 type AsksOf = "workspace" | "agentOf" | "signedInSince" | "changed" | "runs" | "held";
@@ -27,6 +29,9 @@ type AsksOf = "workspace" | "agentOf" | "signedInSince" | "changed" | "runs" | "
 interface LimitServices
   extends HeardLimits, Omit<SignInAccounts, "runs">, Pick<JobServices, AsksOf> {
   readonly failed: (error: unknown) => void;
+  readonly providers: SignInAccounts["providers"] & {
+    readonly known: Pick<KnownStore, "now" | "hear">;
+  };
 }
 
 /** The watch that waits for the limits, and what a sign-in tells of. */
@@ -64,6 +69,8 @@ export function serveLimits(window: BrowserWindow, services: LimitServices): Ser
   handle(window, LIMIT_CHANNELS.fallbackShares, Schema.Undefined, () => fallbackShares(services));
   // What waits in the line rests at a limit too, and the page reads it again after each look.
   const lineLooks = () => void runs.line?.next().catch(services.failed);
+  // It rests while nobody is signed in as well, which a check in Settings or a run can tell.
+  window.once("closed", watchSignedOut(services.providers.known, lineLooks));
   // A timer stands still while the computer sleeps, and the reset may have come by then.
   powerMonitor.on("resume", () => {
     void watch.look();

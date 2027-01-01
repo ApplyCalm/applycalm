@@ -66,7 +66,8 @@ const keyOf = (entry: KnownEntry) => {
   return vendor === undefined ? key : `${key}\n${vendor}`;
 };
 
-const ofSetup = (entry: KnownEntry, provider: ProviderId, account: string | null) =>
+/** Whether `entry` is of that setup of `provider`, its own for null. */
+export const ofSetup = (entry: KnownEntry, provider: ProviderId, account: string | null) =>
   providerOf(entry) === provider && accountIn(entry) === account;
 
 /** Whether `entry`, which a newer check gave, says of itself whether `refusal` still holds. */

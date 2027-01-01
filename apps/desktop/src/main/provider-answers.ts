@@ -23,12 +23,21 @@ export function providerAnswers(place: Place, { failed, quitting, signInChanged 
     piCatalog: piCatalog(known),
     cliCatalog: catalog,
     signInChanged: async (...of: Parameters<ServedLimits["signInChanged"]>) => {
-      const [provider, account = null] = of;
-      known.signInChanged(provider, account);
-      // A list still on its way is of the account that was there.
-      if (isCliProvider(provider))
-        for (const id of onSameHome(place, provider, account)) catalog.forget(id ?? provider);
-      await signInChanged(...of);
+      const [provider, account = null, to] = of;
+      const forget = () => {
+        known.signInChanged(provider, account);
+        // A list still on its way is of the account that was there.
+        if (isCliProvider(provider))
+          for (const id of onSameHome(place, provider, account)) catalog.forget(id ?? provider);
+      };
+      if (to === undefined) forget();
+      try {
+        await signInChanged(...of);
+      } finally {
+        // Settings say by now that nobody is signed in, so the waiting line never takes an account
+        // with no answer for one that works. The answer that confirms a sign-in stays.
+        if (to === "signedOut") forget();
+      }
     },
   };
 }

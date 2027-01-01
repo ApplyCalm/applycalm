@@ -8,6 +8,8 @@ export function reasonOf(t: TFunction, { says }: Pick<LineRow, "says">): string 
   if (says.kind === "notStarted") return t("line.notStarted");
   if (says.kind === "waitsForRoom") return t("line.waitsForRoom");
   if (says.kind === "waitsForLimit") return t("line.waitsForLimit");
+  // The desktop leaves out on which computer, which the person at a phone has to hear.
+  if (says.kind === "waitsForSignIn") return t("needs.waitsForSignIn");
   if (says.kind === "waitsForSite")
     return says.name === undefined
       ? t("line.waitsForSiteOther")

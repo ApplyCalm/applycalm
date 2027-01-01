@@ -3,6 +3,7 @@
 import { ArrowUpToLine, Clock, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
+import { AccountLink } from "../frame/AccountLink.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { type LineRow, lineRows } from "../frame/line-rows.ts";
 import { useLineJobs, useLineWords } from "../frame/line-words.ts";
@@ -13,7 +14,7 @@ function Reason({ row }: { readonly row: LineRow }) {
   const { t } = useTranslation();
   const words = useLineWords();
   const reason = words.longer(row) ?? words.reason(row);
-  const starts = row.rests === undefined ? reason : words.limit(row.rests);
+  const starts = row.rests === undefined ? reason : words.rest(row.rests);
   const pressed = row.starts === "now" ? t("line.startsWhenPressed") : t("line.nextWhenPressed");
   const waits = row.why === "restart" ? pressed : starts;
   // A sentence takes the width, and the buttons then stand below it.
@@ -34,6 +35,11 @@ function Reason({ row }: { readonly row: LineRow }) {
         </p>
         {row.room ? null : <RoomHolders className="mt-2" scrolls />}
         {place === undefined ? null : <p>{place}</p>}
+        {row.room && row.rests !== undefined && "signedOut" in row.rests ? (
+          <div className="mt-2">
+            <AccountLink agent={row.rests.agent} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

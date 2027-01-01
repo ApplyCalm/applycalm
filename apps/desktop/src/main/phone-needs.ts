@@ -6,7 +6,7 @@ import { sinceOf } from "@applycalm/core/attention-since";
 import { listKin } from "@applycalm/core/forks";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { resting } from "@applycalm/core/settle";
-import type { WaitingLine } from "../shared/waiting-line.ts";
+import type { LineRest, WaitingLine } from "../shared/waiting-line.ts";
 import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -57,6 +57,13 @@ type Known = { readonly waits: Attention; readonly since: string | undefined } |
 type Named = Pick<NeedsYou["waiting"][number], "application" | "company" | "role">;
 const NOBODY: WaitingLine = { running: [], pages: 0, entries: [] };
 
+/** A limit without the agent that is at it. */
+const limitOf = ({ at, told, trying }: Extract<LineRest, { readonly at: string }>) => ({
+  at,
+  told,
+  ...(trying && { trying }),
+});
+
 /** The line with the names of its applications, or nothing while none waits in it. */
 function lineOf(
   { running, entries }: WaitingLine,
@@ -66,8 +73,8 @@ function lineOf(
     const name = names.get(application);
     if (name === undefined) return [];
     // A phone says "your AI", as in its other words of a limit, so no account's name goes there.
-    const { at = "", told = false, trying } = rests ?? {};
-    const limit = rests && { rests: { at, told, ...(trying && { trying }) } };
+    const out = rests !== undefined && "signedOut" in rests;
+    const limit = rests && (out ? { signedOut: true as const } : { rests: limitOf(rests) });
     const site = why === "site" && { site: names.get(beside ?? "") ?? null };
     return [{ ...name, ...entry, why: why === "site" ? "turn" : why, ...site, ...limit }];
   });

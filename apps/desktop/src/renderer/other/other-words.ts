@@ -77,6 +77,7 @@ export function lineWord(t: TFunction, { says }: Pick<LineRow, "says">, locale: 
     notStarted: t("line.notStarted"),
     waitsForRoom: t("line.waitsForRoom"),
     waitsForLimit: t("line.waitsForLimit"),
+    waitsForSignIn: t("other.waitsForSignIn"),
     next: t("line.next"),
     waits: t("line.waits"),
   };
