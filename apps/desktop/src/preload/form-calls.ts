@@ -6,7 +6,7 @@ import { type ApplyCalmBridge, CHANNELS } from "../shared/bridge.ts";
 import { parsePictureAddress } from "../shared/job-pictures.ts";
 import { FORM_CHANNELS, parseAskedAgain } from "../shared/form-asks.ts";
 import { parseFormPress, parseJobPagePress } from "../shared/sent-form.ts";
-import { answeredTrue } from "./send.ts";
+import { answeredTrue, done } from "./send.ts";
 
 type Calls = Pick<
   ApplyCalmBridge,
@@ -38,7 +38,5 @@ export const formCalls: Calls = {
         ...(way === undefined ? {} : { way }),
       }),
     ),
-  notArrived: async (application) => {
-    await ipcRenderer.invoke(FORM_CHANNELS.notArrived, application);
-  },
+  notArrived: (application) => done(FORM_CHANNELS.notArrived, application),
 };

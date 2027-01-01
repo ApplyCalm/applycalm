@@ -11,7 +11,7 @@ import {
   parseSites,
 } from "../shared/find-jobs.ts";
 import { parseSearchId } from "../shared/searches.ts";
-import { answeredTrue, done } from "./send.ts";
+import { answeredTrue, done, hears } from "./send.ts";
 
 export const findBridge: FindBridge = {
   listLooks: async () => parseLooks(await ipcRenderer.invoke(FIND_CHANNELS.list)),
@@ -39,11 +39,7 @@ export const findBridge: FindBridge = {
     parseChosenStarted(await ipcRenderer.invoke(FIND_CHANNELS.start, chosen)),
   listSites: async () => parseSites(await ipcRenderer.invoke(FIND_CHANNELS.sites)),
   forgetSite: (site) => done(FIND_CHANNELS.forgetSite, site),
-  onLooksChanged: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(FIND_CHANNELS.changed, receive);
-    return () => ipcRenderer.off(FIND_CHANNELS.changed, receive);
-  },
+  onLooksChanged: hears(FIND_CHANNELS.changed),
   onShowLook: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseSearchId(raw));
     ipcRenderer.on(FIND_CHANNELS.show, receive);

@@ -7,7 +7,7 @@ import {
   parseBuildState,
   parsePartRead,
 } from "../shared/cv-build.ts";
-import { answeredTrue, done } from "./send.ts";
+import { answeredTrue, done, hears } from "./send.ts";
 
 export const buildCalls: BuildBridge = {
   getCvBuild: async (from) => parseBuildState(await ipcRenderer.invoke(BUILD_CHANNELS.get, from)),
@@ -22,9 +22,5 @@ export const buildCalls: BuildBridge = {
   backInCvBuild: (at) => done(BUILD_CHANNELS.back, at),
   finishCvBuild: () => done(BUILD_CHANNELS.finish),
   endCvBuild: () => done(BUILD_CHANNELS.end),
-  onCvBuildChanged: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(BUILD_CHANNELS.changed, receive);
-    return () => ipcRenderer.off(BUILD_CHANNELS.changed, receive);
-  },
+  onCvBuildChanged: hears(BUILD_CHANNELS.changed),
 };

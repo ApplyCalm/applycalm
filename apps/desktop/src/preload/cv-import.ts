@@ -9,7 +9,7 @@ import {
   parseImportState,
   parseImportStatus,
 } from "../shared/import-state.ts";
-import { done } from "./send.ts";
+import { done, hears } from "./send.ts";
 
 type ImportCalls = ImportBridge &
   Pick<
@@ -27,16 +27,10 @@ type ImportCalls = ImportBridge &
 export const importCalls: ImportCalls = {
   openCvImport: async (from) =>
     parseImportState(await ipcRenderer.invoke(IMPORT_CHANNELS.open, from)),
-  keepCvImportField: async (field) => {
-    await ipcRenderer.invoke(IMPORT_CHANNELS.keep, field);
-  },
+  keepCvImportField: (field) => done(IMPORT_CHANNELS.keep, field),
   getCvImportStatus: async () =>
     parseImportStatus(await ipcRenderer.invoke(IMPORT_CHANNELS.status)),
-  onCvImportChanged: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(IMPORT_CHANNELS.changed, receive);
-    return () => ipcRenderer.off(IMPORT_CHANNELS.changed, receive);
-  },
+  onCvImportChanged: hears(IMPORT_CHANNELS.changed),
   startCvImport: (from) => done(CHANNELS.startCvImport, from),
   chooseCvFiles: async () => parseCvFileRows(await ipcRenderer.invoke(CHANNELS.chooseCvFiles)),
   addCvFiles: async (to, files) =>

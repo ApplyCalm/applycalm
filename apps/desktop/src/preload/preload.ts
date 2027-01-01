@@ -85,7 +85,7 @@ import { linkCalls } from "./link-calls.ts";
 import { profilesBridge } from "./browser-profiles.ts";
 import { providerCalls } from "./provider-calls.ts";
 import { tabPictureCalls } from "./tab-pictures.ts";
-import { answeredTrue, done } from "./send.ts";
+import { answeredTrue, done, hears } from "./send.ts";
 import { boxCalls } from "./box-calls.ts";
 
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
@@ -184,11 +184,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   moveSearch: (input) => done(CHANNELS.moveSearch, input),
   removeSearch: (search) => done(CHANNELS.removeSearch, search),
   putInSearch: (input) => done(CHANNELS.putInSearch, input),
-  onSearchesChanged: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(CHANNELS.searchesChanged, receive);
-    return () => ipcRenderer.off(CHANNELS.searchesChanged, receive);
-  },
+  onSearchesChanged: hears(CHANNELS.searchesChanged),
   listFollowed: async () => parseFollowed(await ipcRenderer.invoke(SCOUT_CHANNELS.list)),
   followEmployer: (follow) => answeredTrue(SCOUT_CHANNELS.follow, follow),
   followState: async (application) =>
@@ -201,11 +197,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   startFoundJob: async (job) =>
     parseStartFound(await ipcRenderer.invoke(SCOUT_CHANNELS.start, job)),
   dismissFoundJob: (job) => done(SCOUT_CHANNELS.dismiss, job),
-  onFollowedChanged: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(SCOUT_CHANNELS.changed, receive);
-    return () => ipcRenderer.off(SCOUT_CHANNELS.changed, receive);
-  },
+  onFollowedChanged: hears(SCOUT_CHANNELS.changed),
   getPhones: async () => parsePhones(await ipcRenderer.invoke(PHONE_CHANNELS.getPhones)),
   turnPhoneAccess: (on) => done(PHONE_CHANNELS.turnPhoneAccess, on),
   turnPhonesAway: (on) => done(PHONE_CHANNELS.turnPhonesAway, on),
@@ -214,11 +206,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   stopPairing: () => done(PHONE_CHANNELS.stopPairing),
   answerPhone: (answer) => done(PHONE_CHANNELS.answerPhone, answer),
   removePhone: (id) => done(PHONE_CHANNELS.removePhone, id),
-  onPhonesChanged: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(PHONE_CHANNELS.phonesChanged, receive);
-    return () => ipcRenderer.off(PHONE_CHANNELS.phonesChanged, receive);
-  },
+  onPhonesChanged: hears(PHONE_CHANNELS.phonesChanged),
   startJob: async (sent, to, search = null) =>
     parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to, search })),
   saveTabJob: async (search = null, to) =>
@@ -388,11 +376,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
   dismissErrors: () => done(CHANNELS.dismissErrors),
   showErrorLog: () => done(CHANNELS.showErrorLog),
-  onErrorsChanged: (listener) => {
-    const receive = () => listener();
-    ipcRenderer.on(CHANNELS.errorsChanged, receive);
-    return () => ipcRenderer.off(CHANNELS.errorsChanged, receive);
-  },
+  onErrorsChanged: hears(CHANNELS.errorsChanged),
 };
 
 // Retire old catalogs before the page asks for replacements, even with the menu shut.

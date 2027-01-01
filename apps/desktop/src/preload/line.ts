@@ -20,6 +20,7 @@ import { otherComputerBridge } from "./other-computer.ts";
 import { outsideBridge } from "./outside-agents.ts";
 import { problemBridge } from "./problem-report.ts";
 import { usageBridge } from "./usage.ts";
+import { done } from "./send.ts";
 
 export const lineBridge: LineBridge &
   LimitBridge &
@@ -35,15 +36,9 @@ export const lineBridge: LineBridge &
   ...usageBridge,
   ...problemBridge,
   getLine: async () => parseWaitingLine(await ipcRenderer.invoke(LINE_CHANNELS.get)),
-  moveInLine: async (move) => {
-    await ipcRenderer.invoke(LINE_CHANNELS.move, move);
-  },
-  leaveLine: async (application) => {
-    await ipcRenderer.invoke(LINE_CHANNELS.leave, application);
-  },
+  moveInLine: (move) => done(LINE_CHANNELS.move, move),
+  leaveLine: (application) => done(LINE_CHANNELS.leave, application),
   startWaiting: async (application) =>
     parseLineStart(await ipcRenderer.invoke(LINE_CHANNELS.start, application)),
-  goOnWithLine: async () => {
-    await ipcRenderer.invoke(LINE_CHANNELS.goOn);
-  },
+  goOnWithLine: () => done(LINE_CHANNELS.goOn),
 };
