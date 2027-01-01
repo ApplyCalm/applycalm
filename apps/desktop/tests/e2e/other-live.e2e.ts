@@ -34,7 +34,7 @@ import {
   types,
   waitsUnderSettings,
 } from "./other-live-steps.ts";
-import { press } from "./phone-steps.ts";
+import { press, untilApplied } from "./phone-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
@@ -95,12 +95,6 @@ function leftAlone(home: RunningApp, form: string): Page {
   return tab;
 }
 
-const untilApplied = ({ page }: RunningApp) =>
-  until("the application under Applied", async () => {
-    const [job] = await page.evaluate(() => window.applycalm.listApplications());
-    return job?.status === "applied" ? true : undefined;
-  });
-
 void test(
   "a person fills and sends a form that their other computer has open, in English",
   LIMIT,
@@ -136,7 +130,7 @@ void test(
       await keep(page, "en-filled");
       assert.equal(submitted(), before);
       await clicksUntil(both, tab.locator("#submit"), async () => submitted() > before);
-      await untilApplied(home);
+      await untilApplied(home.page);
       assert.equal(submitted(), before + 1);
       await shown(page.getByText(say("other.applied.now", { computer: inside(say) })), {
         timeout: STEP_MS,
@@ -182,7 +176,7 @@ void test(
       await waitsUnderSettings(both, tab);
       assert.equal(submitted(), before);
       await clicksUntil(both, frame.locator("#submit"), async () => submitted() > before);
-      await untilApplied(home);
+      await untilApplied(home.page);
       assert.equal(submitted(), before + 1);
     } finally {
       await both.close();

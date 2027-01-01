@@ -2,6 +2,7 @@
 // `untilStill` runs in the page alone, so it takes what it needs as its one argument and calls
 // nothing of this file.
 import type { Page } from "playwright-core";
+import { shown } from "./app.ts";
 import { until } from "./until.ts";
 
 /** Scrolls the feed `back` px from its end, as a person does. */
@@ -154,8 +155,13 @@ export async function standsStill(): Promise<boolean> {
 }
 
 /** Waits until the feed is on its way no more. */
-export const untilStill = (page: Page) =>
-  until("feed that stands still", async () => (await page.evaluate(standsStill)) || undefined);
+export async function untilStill(page: Page): Promise<void> {
+  await until(
+    "feed that stands still",
+    async () => (await page.evaluate(standsStill)) || undefined,
+  );
+  await shown(page.locator("[data-part=feed]"));
+}
 
 /** The detail of the step that says `words`: how many lines it takes, and whether it is cut. */
 export function detailFacts(words: string): { lines: number; cut: boolean } {
