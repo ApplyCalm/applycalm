@@ -21,15 +21,20 @@ export interface Guest {
   gone: boolean;
 }
 
-/** Waits until `look` finds something. A test that waits in vain ends at its own time limit. */
+/** Shorter than the limit of a test, which would end while its look went on and kept the run open. */
+const IN_VAIN_MS = 15_000;
+
+/** Waits until `look` finds something, and fails once it waited in vain. */
 export async function until<T>(
   look: () => T | undefined | false,
   signal?: AbortSignal,
 ): Promise<T> {
+  const end = performance.now() + IN_VAIN_MS;
   for (;;) {
     signal?.throwIfAborted();
     const found = look();
     if (found !== undefined && found !== false) return found;
+    if (performance.now() > end) throw new Error(`Nothing came of ${look.toString()}`);
     await new Promise((resolve) => setImmediate(resolve));
   }
 }
