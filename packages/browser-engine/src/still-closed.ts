@@ -12,8 +12,9 @@ const READ_MS = 5000;
 /** Whether `button` is on its page and says so. One its page left says nothing. */
 async function saysClosed(button: ElementHandle): Promise<boolean> {
   try {
-    // A page that draws its button anew as the part opens leaves the one pressed as it was.
-    return (await isConnected(button)) && (await marksOf(button)).closed;
+    // A page that draws its button anew as the part opens leaves the one pressed as it was. It may
+    // do so as the marks are read, so whether that one still stands is asked last.
+    return (await marksOf(button)).closed && (await isConnected(button));
   } catch (cause) {
     // One that still answers is on its page, so what it said could not be read.
     if (await button.evaluate(() => true).catch(() => false)) throw cause;

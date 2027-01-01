@@ -66,7 +66,7 @@ void test(
 void test("what a part sends as it opens waits for the person", LIMIT, async () => {
   const { sending } = await run;
   eachIs(sending, 3, { answer: { ...PERSONS, pagePosted: true }, sites: [SITE], stays: true });
-  const sent = forms.requests.filter(({ method, path }) => method !== "GET" || path.includes("?"));
+  const sent = forms.requests.filter(({ method, query }) => method !== "GET" || query !== "");
   assert.deepEqual(sent, []);
 });
 

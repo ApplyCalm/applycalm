@@ -8,7 +8,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { takenOf, writtenFor } from "./any-answers.ts";
 import { type Attached, attachAnyCv, dialogOver } from "./any-cv.ts";
 import { asksItself, holdsAny, isChoice } from "./any-holds.ts";
-import { nextPart, type Opened, partsIn } from "./any-parts.ts";
+import { nextPart, type Opened, openIn, partsIn } from "./any-parts.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
 import { NEXT_ABROAD } from "./any-words.ts";
 import { actOf, hasActed, type FieldScore, type FillScope, treeOf } from "./fill.ts";
@@ -62,32 +62,46 @@ function keyed(tree: string): ReadonlyMap<string, AnyQuestion> {
 
 const refOf = (one: AnyQuestion) => one.controls[0].ref;
 
-/** A question in one read of its step: its key there, and the refs of all that the read showed. */
+/** A question in one read of its step: its key, and the refs and open parts of all that read. */
 export interface Place {
   readonly key: string;
   readonly one: AnyQuestion;
   readonly refs: ReadonlySet<string>;
+  readonly open: readonly string[];
 }
 
 /** The questions of `tree`, each at its place. */
 export function placesIn(tree: string): readonly Place[] {
   const found = [...keyed(tree)];
   const refs = new Set(found.map(([, one]) => refOf(one)));
-  return found.map(([key, one]) => ({ key, one, refs }));
+  const open = openIn(tree);
+  return found.map(([key, one]) => ({ key, one, refs, open }));
 }
 
 /**
  * Each of `places` as a later read shows it: the same field, or else one drawn anew at its key. One
- * that the read before showed too is another field, which moved up as the first one went.
+ * that the read before showed too is another field, which moved up as the first one went, and so may
+ * any be once a part that was open has closed.
  */
 export function foundAgain(places: readonly Place[], tree: string): readonly (Place | undefined)[] {
   const now = placesIn(tree);
   const byRef = new Map(now.map((place) => [refOf(place.one), place]));
-  return places.map(({ key, one, refs }) => {
+  const openNow = new Set(openIn(tree));
+  return places.map(({ key, one, refs, open }) => {
     const same = byRef.get(refOf(one));
     if (same !== undefined && askedBy(same.one) === askedBy(one)) return same;
+    if (!open.every((part) => openNow.has(part))) return undefined;
     return now.find((place) => place.key === key && !refs.has(refOf(place.one)));
   });
+}
+
+/** `rows`, and those of `later` that are none of them drawn anew and filled once more. */
+export function withNew<R extends { readonly place: Place }>(
+  rows: readonly R[],
+  later: readonly R[],
+): readonly R[] {
+  const known = new Set(rows.map(({ place }) => refOf(place.one)));
+  return [...rows, ...later.filter(({ place }) => !known.has(refOf(place.one)))];
 }
 
 /** What a date's field takes: a date field of the browser takes the first alone. */
@@ -355,7 +369,7 @@ async function fillParts(
   const opened: Opened = { keys: new Set(), presses: 0 };
   for (let part = await openNext(scope, opened); part; part = await openNext(scope, opened)) {
     const now = await fillShown(scope, part.before, filled.attached);
-    const rows = [...(await seenAgain(scope, filled.rows)), ...now.rows];
+    const rows = withNew(await seenAgain(scope, filled.rows), now.rows);
     filled = { ...now, rows, others: [...filled.others, ...part.refused, ...now.others] };
   }
   const scores = [...filled.rows.map(({ score }) => score), ...filled.others];

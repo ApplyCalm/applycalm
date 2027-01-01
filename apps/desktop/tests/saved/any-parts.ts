@@ -32,6 +32,10 @@ export function partsIn(tree: string): readonly Part[] {
   });
 }
 
+/** The parts that `tree` shows open, by their keys. */
+export const openIn = (tree: string): readonly string[] =>
+  partsIn(tree).flatMap(({ key, isOpen }) => (isOpen ? [key] : []));
+
 /**
  * The next closed part to open, each once, which counts as opened from now. One that was open and
  * closed again as another opened is done. A page that names its parts anew ends it all the same.

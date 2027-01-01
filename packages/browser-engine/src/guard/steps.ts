@@ -37,7 +37,7 @@ const PERSONS = setOf(
 const THINGS = new Set([
   ...FILES,
   ...setOf("with as via by using without account google linkedin email card cards video videos"),
-  ...setOf("complete registration"),
+  ...setOf("registration"),
   ...setOf("باستخدام عبر بدون حساب مع جوجل غوغل لينكد بريد ايميل حسابك بريدك طريق مفضله"),
   ...setOf("ملفي ملفاتك صورك بطاقه بطاقات بطاقتك فيديو فيديوهات"),
 ]);
@@ -51,7 +51,15 @@ const KEEPS = new Set([
 // Two words that empty a form, each of which alone is a word of a heading.
 const AGAIN = new Set(["start over", "من جديد", "اعاده تعيين", "اعاده ضبط"]);
 // Words after which the next one is what a press does, as "please" in Arabic and "I" in English.
-const ASKING = setOf("i we رجاء يرجي فضلك زر اضغط اضغطي انقر انقري");
+const ASKING = new Set([
+  ...setOf("i we give grant provide"),
+  ...setOf("رجاء يرجي فضلك زر اضغط اضغطي انقر انقري منح امنح امنحي اعطاء اعط اعطي"),
+]);
+// Words that stand between such a word and the next one, as in "Give your consent".
+const OWNING = setOf("your my our the");
+// A command where it leads, and a thing in a heading behind another word: "Consent to emails" gives
+// it, and "Privacy and consent" names it.
+const LEADS = setOf("consent complete");
 
 /** Where the first word of `words` stands that is none of those before a step's. */
 const startOf = (words: readonly string[]) => words.findIndex((word) => !isOne(word, BEFORE));
@@ -76,11 +84,11 @@ export function namesStep(name: string): boolean {
 function commands(word: string, at: number, words: readonly string[]): boolean {
   // "إلغاء", which cancels, begins with the letters of "the" and has none before it.
   if (AGAIN.has(`${word} ${words[at + 1] ?? ""}`) || DROPS.has(word)) return true;
-  const isAsked = isOne(words[at - 1] ?? "", ASKING);
+  const before = words.slice(0, at).findLast((one) => !isOne(one, OWNING));
+  const isAsked = isOne(before ?? "", ASKING);
   // After another word Arabic names a thing by "the", as "طريقة الدفع" is the way to pay.
   if (at > 0 && !isAsked && word.startsWith("ال")) return false;
-  // "Consent to emails" gives it, and "Privacy and consent" names it.
-  if (word === "consent") return isAsked || at === startOf(words);
+  if (isOne(word, LEADS)) return isAsked || at === startOf(words);
   if (isOne(word, DROPS) || isOne(word, KEEPS)) return true;
   return isOne(word, PERSONS) && !isOne(word, THINGS);
 }

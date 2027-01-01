@@ -91,6 +91,7 @@ void test("a heading that holds such a word as a thing is opened", () => {
     "Work with children",
     "Professional registration",
     "Privacy and consent",
+    "Your consent",
     "سياسة الإلغاء",
   ])
     assert.equal(named(name), "allow", name);
@@ -192,6 +193,10 @@ void test("so do the forms a button uses, to a woman too, in its name and on it"
     "تابع مع جوجل",
     "Consent to marketing emails",
     "I consent to the terms",
+    "Give consent",
+    "Grant your consent",
+    "Complete registration",
+    "Complete your profile",
     "Resubmit",
     "Logout",
     "Log out",
@@ -205,6 +210,7 @@ void test("so do the forms a button uses, to a woman too, in its name and on it"
     "يرجى الدفع",
     "من فضلك الحذف",
     "زر الدخول",
+    "منح الموافقة",
   ]) {
     assert.equal(named(name), PERSONS, name);
     assert.equal(showing(name), PERSONS, name);
