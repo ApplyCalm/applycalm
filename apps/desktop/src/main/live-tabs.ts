@@ -6,12 +6,12 @@ import { type BrowserWindow, webContents } from "electron";
 import type { KeptTabs } from "./kept-tabs.ts";
 import type { LiveApp } from "./phone-live.ts";
 import { withPages } from "./tabs-told.ts";
-import { closeLeft, type LeftBrowser } from "./undo-pages.ts";
+import { closeLeft, type FreeingBrowser, frees } from "./undo-pages.ts";
 
 /** What a phone's live tab asks of the browser. */
 export type LiveTabs = Pick<LiveApp, "tabs" | "pageOf" | "show" | "move" | "sizeFor" | "points">;
 
-interface Browser extends LeftBrowser<BrowserTab> {
+interface Browser extends FreeingBrowser<BrowserTab> {
   readonly window: Pick<BrowserWindow, "isDestroyed" | "once">;
   readonly tabs: Pick<KeptTabs<BrowserTab>, "onShow" | "all" | "tidy">;
   /** What each set of tabs told last. */
@@ -68,7 +68,8 @@ export function tabsForPhone(browser: Browser): LiveTabs {
       if (window.isDestroyed()) return;
       holding(id)?.tab.sizeFor(id, phone);
       // A page stays while a phone holds it, also once its time is over.
-      closeLeft(browser);
+      if (phone === undefined) frees(browser);
+      else closeLeft(browser);
     },
   };
 }

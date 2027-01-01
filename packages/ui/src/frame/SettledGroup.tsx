@@ -51,7 +51,7 @@ export function SettledGroup({ settled, menu, openId, onPick }: SettledGroupProp
         ref={faded}
         hidden={!open}
         onScroll={(event) => measureEdges(event.currentTarget)}
-        className="working-list flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none] [&[hidden]]:hidden"
+        className="fades flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none] [&[hidden]]:hidden"
       >
         {rows.map((row) => (
           <JobRow

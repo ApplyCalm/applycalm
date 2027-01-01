@@ -114,17 +114,20 @@ export function closeLeft<T extends Tab>(browser: LeftBrowser<T>): void {
   browser.tabs.tidy(browser.now());
 }
 
-interface Leaving<T extends Tab> extends LeftBrowser<T> {
-  readonly window: {
-    readonly isDestroyed: () => boolean;
-    readonly once: (event: "closed", heard: () => void) => unknown;
-  };
+export interface FreeingBrowser<T extends Tab> extends LeftBrowser<T> {
   /** Hears that tabs may be free for another application, here also where no page closed. */
   readonly pageClosed: () => void;
 }
 
+interface Leaving<T extends Tab> extends FreeingBrowser<T> {
+  readonly window: {
+    readonly isDestroyed: () => boolean;
+    readonly once: (event: "closed", heard: () => void) => unknown;
+  };
+}
+
 /** Closes what is over, as no one waits any more for what stayed in some tabs. */
-function frees<T extends Tab>(browser: Leaving<T>): void {
+export function frees<T extends Tab>(browser: FreeingBrowser<T>): void {
   closeLeft(browser);
   if (!browser.window.isDestroyed()) browser.pageClosed();
 }

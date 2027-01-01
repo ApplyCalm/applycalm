@@ -330,7 +330,7 @@ function Middle({ children }: { readonly children: ReactNode }) {
       ref={part}
       data-part="sidebar-middle"
       onScroll={(event) => measureEdges(event.currentTarget)}
-      className="working-list -mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto pt-1 [scrollbar-width:none]"
+      className="fades -mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto pt-1 [scrollbar-width:none]"
     >
       {children}
     </div>

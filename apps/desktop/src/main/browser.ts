@@ -462,7 +462,7 @@ export function serveBrowser(
     return picture === undefined || moves !== before ? null : picture;
   });
   options.profiles.serve(profilePages({ ...options, ...onShow, states, byPerson }));
-  const liveTabs = tabsForPhone({ ...onShow, window, states, points, byPerson, turned });
+  const liveTabs = tabsForPhone({ ...options, ...onShow, window, states, points, byPerson });
   looksSmall = serveFloating(window, liveTabs);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return {
