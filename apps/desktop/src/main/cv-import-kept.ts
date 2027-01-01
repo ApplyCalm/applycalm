@@ -1,7 +1,5 @@
-// The CV import under way, which the main process keeps while the person is on another page
-// (ARCHITECTURE §7, step 1): its files, the AI's run, a question or a failure, and the review with
-// every change the person made to it. A new file or Start over ends the review. It is in memory
-// alone, so a quit loses it, and the app asks first (ask-before-quit.ts).
+// The main process keeps a CV import while the person visits another page. File imports and the
+// running agent end at quit. A restart restores the last saved page or answers and any review edits.
 import type { CvFileRow } from "../shared/import.ts";
 import { sameFallback } from "../shared/fallback.ts";
 import { fieldNames } from "../shared/import-fields.ts";

@@ -130,6 +130,23 @@ void test("a second delete of the same application ends as the first and erases 
     assert.equal(jobs.working(application), false);
   }));
 
+void test("a failed line refresh reports the error and leaves a committed delete complete", () =>
+  waitingRuns(async ({ options, application, erase, workspace }) => {
+    const errors: unknown[] = [];
+    const takeFailed = (error: unknown) => void errors.push(error);
+    const runs = sharedRuns({ ...options, takeFailed }, readerManager(options.changed));
+    const failure = new Error("The line could not be read");
+    const { remove } = endings(runs, oneAtATime(), {
+      forget: (id) => assert.equal(id, application),
+      next: () => Promise.reject(failure),
+    });
+    const first = remove(application, erase);
+    await first;
+    assert.deepEqual(await workspace(listApplications), []);
+    assert.equal(remove(application, erase), first);
+    assert.deepEqual(errors, [failure]);
+  }));
+
 void test("a delete that failed can be asked for again", () =>
   waitingRuns(async ({ workspace, application, jobs, erase }) => {
     const refused = new Error("The disk refused.");

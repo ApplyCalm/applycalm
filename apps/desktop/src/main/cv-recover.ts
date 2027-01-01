@@ -7,49 +7,40 @@ import { cvFileShown, isOwnCv, MADE_PDF, OWN_CV_FOLDER } from "@applycalm/core/a
 import { removeFilesSync } from "@applycalm/core/private-file";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { applicationPaths, namesIn } from "./cv-approval.ts";
+import { applicationPaths, approvalsOf, namesIn } from "./cv-approval.ts";
 
 // The names `approvalFiles` gives a file it is still writing, and the one it sets aside.
-const ID = String.raw`\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp(\.previous)?`;
+const ID = String.raw`(?:\.(\d+))?\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp(\.previous)?`;
 const LEFT = new RegExp(String.raw`^(resume\.(?:pdf|docx|json))${ID}$`, "u");
 // The person's own file has a folder of its own, where it may have any name.
-const OWN = new RegExp(String.raw`\.(?:pdf|docx)(?:${ID})?$`, "u");
+const OWN = new RegExp(String.raw`^(.*\.(?:pdf|docx))(?:${ID})?$`, "su");
 
 interface Left {
-  /** The file's path as the cut-off approval left it. */
   readonly path: string;
-  /** Where it was before the approval set it aside. Undefined for a file not written in full. */
-  readonly from: string | undefined;
+  readonly file: string;
+  readonly number: number | undefined;
+  readonly previous: boolean;
+  readonly own: boolean;
 }
 
-function leftIn(at: string): Left[] {
-  return readdirSync(at).flatMap((name) => {
-    const [, file, previous] = LEFT.exec(name) ?? [];
-    const path = join(at, name);
+function leftIn(at: string, own = false): Left[] {
+  const dir = own ? join(at, OWN_CV_FOLDER) : at;
+  const names = own ? namesIn(dir) : readdirSync(dir);
+  return names.flatMap((name) => {
+    const [, file, number, previous] = (own ? OWN : LEFT).exec(name) ?? [];
+    const path = join(dir, name);
     if (file === undefined || !lstatSync(path).isFile()) return [];
-    return [{ path, from: previous === undefined ? undefined : join(at, file) }];
+    return [
+      {
+        path,
+        file: join(dir, file),
+        number: number === undefined ? undefined : Number(number),
+        previous: previous !== undefined,
+        own,
+      },
+    ];
   });
 }
-
-/** Each copy of the person's own file that an approval put in the folder `at`. */
-const ownIn = (at: string): string[] =>
-  namesIn(join(at, OWN_CV_FOLDER))
-    .filter((name) => OWN.test(name))
-    .map((name) => join(at, OWN_CV_FOLDER, name))
-    .filter((path) => lstatSync(path).isFile());
-
-/** The file the approval kept for application `id` names, or undefined without an approval. */
-const approvedFile = (id: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql<{ file: string }>`
-      SELECT json_extract(e.value, '$.file') AS file
-      FROM agent_runs r JOIN json_each(r.events_json) e
-      WHERE r.application_id = ${id} AND json_extract(e.value, '$.kind') = 'tailorApproved'
-      ORDER BY r.id, e.key
-    `;
-    return rows.at(-1)?.file;
-  });
 
 /** Tries every step, so a file that cannot move leaves no other behind, and gives what failed. */
 function tryEach(steps: readonly (() => void)[]): unknown[] {
@@ -63,19 +54,23 @@ function tryEach(steps: readonly (() => void)[]): unknown[] {
   });
 }
 
-/** Settles the application folder `at`, whose approval names `approved`, and gives what failed. */
-function settle(left: readonly Left[], own: readonly string[], approved: string | undefined) {
-  const named = approved !== undefined && isOwnCv(approved) ? cvFileShown(approved) : undefined;
-  return tryEach([
-    ...left.map(({ path, from }) => () => {
-      if (approved !== undefined || from === undefined) removeFilesSync([path]);
-      else renameSync(path, from);
+function settle(left: readonly Left[], approvals: readonly { file: string }[]) {
+  const approved = approvals.at(-1)?.file;
+  const named =
+    approved !== undefined && isOwnCv(approved)
+      ? cvFileShown(approved).normalize("NFC")
+      : undefined;
+  return tryEach(
+    left.map(({ path, file, number, previous, own }) => () => {
+      // A copy on another disk may write the letters of the name in another way.
+      const wanted = !own || basename(file).normalize("NFC") === named;
+      if (path === file && wanted) return;
+      // Backups from older builds have no number.
+      const committed = number === undefined ? approved !== undefined : number <= approvals.length;
+      if (previous && wanted && !committed) renameSync(path, file);
+      else removeFilesSync([path]);
     }),
-    // A copy on another disk may write the letters of the name in another way.
-    ...own
-      .filter((path) => basename(path).normalize("NFC") !== named)
-      .map((path) => () => removeFilesSync([path])),
-  ]);
+  );
 }
 
 /**
@@ -95,15 +90,15 @@ export const recoverApprovals = (folder: string) =>
     for (const { id, dir } of rows) {
       const at = join(folder, dir);
       const settling = Effect.gen(function* () {
-        const { left, own } = yield* Effect.try({
+        const left = yield* Effect.try({
           try: () => {
             const whole = inside(join(at, MADE_PDF));
-            return { left: whole ? leftIn(at) : [], own: whole ? ownIn(at) : [] };
+            return whole ? [...leftIn(at), ...leftIn(at, true)] : [];
           },
           catch: (error) => error,
         });
-        if (left.length + own.length === 0) return;
-        failed.push(...settle(left, own, yield* approvedFile(id)));
+        if (left.length === 0) return;
+        failed.push(...settle(left, yield* approvalsOf(id)));
       });
       yield* settling.pipe(Effect.catch((error) => Effect.sync(() => void failed.push(error))));
     }

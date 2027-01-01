@@ -76,7 +76,7 @@ export function endings(
       // Its tabs are free for the next in the line.
       const removing = erased.then(() => {
         line?.forget(application);
-        return line?.next();
+        return line?.next().catch(runs.options.takeFailed);
       });
       removed.set(application, removing);
       return removing;

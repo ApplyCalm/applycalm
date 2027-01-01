@@ -1,13 +1,13 @@
 // Keeps the window's place as T3 Code's DesktopWindow keeps its main window's bounds: a move,
 // resize or maximize is saved half a second later, and the last place as the window closes.
+import { join } from "node:path";
 import { type BrowserWindow, screen } from "electron";
 import {
   type Bounds,
   normalOnWindowDisplay,
   type Opening,
-  opening,
+  openingFrom,
   type Place,
-  readPlace,
   SMALLEST,
   USUAL,
   writePlace,
@@ -99,8 +99,12 @@ function keepPlace(window: BrowserWindow, file: string, start: Opening): void {
   window.on("closed", save);
 }
 
-/** How the window opens from the place kept in `file`, and what keeps its place from then on. */
-export async function windowPlace(file: string): Promise<WindowPlace> {
-  const start = opening(await readPlace(file), displays());
+/** How the window opens from the place kept in `userData`, and what keeps its place from then on. */
+export async function windowPlace(
+  userData: string,
+  failed: (error: unknown) => void,
+): Promise<WindowPlace> {
+  const file = join(userData, "window.json");
+  const start = await openingFrom(file, displays(), failed);
   return { ...start, keep: (window) => keepPlace(window, file, start) };
 }
