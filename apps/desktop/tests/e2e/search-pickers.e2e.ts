@@ -268,10 +268,15 @@ void test("in en, the person menu searches both its groups", LIMIT, async () => 
     await page.locator("[data-part=person]").click();
     const search = await searchOf(page, say);
     assert.equal((await choicesOf(page)).length, 5);
+    await search.fill("العربية");
+    await shownWhen(page, () => document.querySelectorAll("[role=option]").length === 1);
+    await shown(page.getByText(say("settings.language.label"), { exact: true }));
+    const appearance = page.getByText(say("settings.appearance.label"), { exact: true });
+    assert.equal(await appearance.count(), 0);
     await search.fill(say("settings.appearance.dark"));
     await shownWhen(page, () => document.querySelectorAll("[role=option]").length === 1);
     // The group with no match hides its heading, and the other keeps its own.
-    await shown(page.getByText(say("settings.appearance.label"), { exact: true }));
+    await shown(appearance);
     assert.equal(await page.getByText(say("settings.language.label"), { exact: true }).count(), 0);
     await page.keyboard.press("Enter");
     await shownWhen(page, () => matchMedia("(prefers-color-scheme: dark)").matches);

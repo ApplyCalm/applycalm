@@ -77,6 +77,12 @@ async function pickBoth(page: Page, say: Say, shot: string) {
   await shown(options.filter({ hasText: other }));
   await shown(options.filter({ hasText: model }));
   await shown(menu.getByText(say("composer.checkingModels")), { state: "hidden" });
+  // All would offer both as well, so the list is that of the favourites, and both are starred.
+  await shown(
+    menu.getByRole("button", { name: say("composer.favorites"), exact: true, pressed: true }),
+  );
+  for (const starred of [other, model])
+    await shown(menu.getByRole("button", { name: say("composer.unfavorite", { model: starred }) }));
   await attachmentShot(page, join(shots, shot + "-jobs.png"));
   await options.filter({ hasText: other }).click();
   await shown(picker.filter({ hasText: other }));

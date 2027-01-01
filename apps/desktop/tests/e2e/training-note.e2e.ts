@@ -10,6 +10,8 @@ import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { dropFile, dropFiles } from "./cv-drop.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { linksOf } from "./notice-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 
@@ -18,11 +20,18 @@ const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", 
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-/** Waits for the training note and its link to ChatGPT's data controls in `within`. */
-async function noted(page: Page, say: Say, within: string): Promise<void> {
+const DATA_CONTROLS = "https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt";
+
+/** Waits for the training note in `within`, whose link opens ChatGPT's data controls. */
+async function noted(page: Page, say: Say, within: string, userData: string): Promise<void> {
   const screen = page.locator(`[data-screen="${within}"]`);
   await shown(screen.getByText(say("training.note"), { exact: true }), { timeout: STEP_MS });
-  await shown(screen.getByRole("button", { name: say("training.link") }), { timeout: STEP_MS });
+  const link = screen.getByRole("button", { name: say("training.link") });
+  await shown(link, { timeout: STEP_MS });
+  const before = linksOf(userData).length;
+  await link.click();
+  const opened = await until("the data controls", () => linksOf(userData)[before]?.href);
+  assert.equal(opened, DATA_CONTROLS);
 }
 
 const LOOKS = [
@@ -36,13 +45,14 @@ for (const [language, appearance] of LOOKS)
     LIMIT,
     async () => {
       const say = messagesOf(language);
-      const app = await startApp(freshFolder(`training-${language}-${appearance}`), {
+      const userData = freshFolder(`training-${language}-${appearance}`);
+      const app = await startApp(userData, {
         language,
         appearance,
       });
       try {
         await setPageSize(app.page, { width: 1280, height: 800 });
-        await noted(app.page, say, "workspace");
+        await noted(app.page, say, "workspace", userData);
         await app.page.screenshot({ path: join(shots, `${language}-${appearance}-new.png`) });
         await app.page
           .locator("[data-part=sidebar]")
@@ -53,7 +63,7 @@ for (const [language, appearance] of LOOKS)
         await shown(app.page.getByText(say("import.readyNote"), { exact: true }), {
           timeout: STEP_MS,
         });
-        await noted(app.page, say, "cv/import");
+        await noted(app.page, say, "cv/import", userData);
         await app.page.screenshot({ path: join(shots, `${language}-${appearance}-import.png`) });
       } finally {
         await app.close();

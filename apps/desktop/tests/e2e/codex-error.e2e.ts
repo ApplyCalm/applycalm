@@ -99,7 +99,11 @@ void test(
           feed = feed.parentElement;
         const words = one.getBoundingClientRect();
         const edges = feed?.getBoundingClientRect();
-        return edges !== undefined && words.left >= edges.left && words.right <= edges.right;
+        // A word that does not wrap runs out of the paragraph, whose own box stays inside the feed.
+        const wraps = one.scrollWidth <= one.clientWidth;
+        return (
+          wraps && edges !== undefined && words.left >= edges.left && words.right <= edges.right
+        );
       });
       assert.ok(inside, "Codex's words run past the edge of the feed");
       const lines = await said.evaluate((one) => (one instanceof HTMLElement ? one.innerText : ""));

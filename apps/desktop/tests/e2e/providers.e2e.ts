@@ -378,6 +378,10 @@ void test("each Install the person starts stays on until its own script ends", L
     await shown(detailOf(app.page).getByText(say("settings.providers.installFailed")));
     await select(app.page, say, "opencode");
     await stillInstalling(app.page, say);
+    writeFileSync(join(cues, "other"), "");
+    await shown(detailOf(app.page).getByText(say("settings.providers.installFailed")));
+    const cancel = { name: say("settings.providers.cancelInstall"), exact: true };
+    assert.equal(await detailOf(app.page).getByRole("button", cancel).count(), 0);
   } finally {
     writeFileSync(join(cues, "claude"), "");
     writeFileSync(join(cues, "other"), "");

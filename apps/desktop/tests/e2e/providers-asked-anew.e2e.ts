@@ -104,6 +104,7 @@ void test("a read of Pi's models that a check cuts short is asked again", LIMIT,
     await comeBack(page);
     await until("Pi asked", () => timesAsked(made, "pi", "models") > before);
     await again(page);
+    await until("Pi asked anew", () => timesAsked(made, "pi", "models") > before + 1);
     release(made, "pi", "models");
     await shown(page.getByText(now));
     await shown(model.filter({ hasText: "Scripted" }));

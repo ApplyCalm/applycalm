@@ -159,6 +159,7 @@ async function archive(page: Page, say: Say, id: string) {
           return Math.round(document.dir === "rtl" ? rect.right : rect.left);
         }),
       );
+      assert.equal(edges.length, 2, "the role and the company");
       assert.equal(edges[0], edges[1]);
       await page.keyboard.press("Escape");
       await shown(confirm, { state: "hidden" });

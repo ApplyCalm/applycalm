@@ -225,16 +225,17 @@ void test(
       const settings = windowOf(page, say);
       await page.getByRole("link", { name: say("frame.settings"), exact: true }).click();
       await shown(settings.getByRole("heading", { name: say("settings.providers.title") }));
-      // Find, the agent picker and its reasoning levels.
-      for (const chord of ["ControlOrMeta+f", "ControlOrMeta+Shift+m", "ControlOrMeta+Shift+e"])
-        await page.keyboard.press(chord);
       // What a key opens shows by the frame after it.
       const opened = () =>
         page.evaluate(async () => {
           await new Promise((drawn) => requestAnimationFrame(drawn));
-          return document.querySelectorAll("[data-part=find], [role=menu]").length;
+          return document.querySelectorAll("[data-part=find], [data-part=agent-popup]").length;
         });
-      assert.equal(await opened(), 0);
+      // Find, the agent picker and its reasoning levels. A later key could close what one opened.
+      for (const chord of ["ControlOrMeta+f", "ControlOrMeta+Shift+m", "ControlOrMeta+Shift+e"]) {
+        await page.keyboard.press(chord);
+        assert.equal(await opened(), 0, chord);
+      }
       await settings.getByRole("button", { name: say("settings.close") }).click();
       await shown(settings, { state: "hidden" });
       assert.equal(await opened(), 0);

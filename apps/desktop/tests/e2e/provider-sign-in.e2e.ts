@@ -48,11 +48,11 @@ const runs = (pid: number) => {
   }
 };
 
-/** Whether the sign-in's program and the helper it started still run. */
+/** Whether the sign-in's program runs, and whether the helper it started does. */
 function signInRuns(bin: string) {
   const pids: unknown = JSON.parse(readFileSync(join(bin, "sign-in-pids"), "utf8"));
   assert.ok(Array.isArray(pids) && pids.length === 2);
-  return pids.some((pid: unknown) => typeof pid === "number" && runs(pid));
+  return pids.map((pid: unknown) => typeof pid === "number" && runs(pid));
 }
 
 async function openProvider(page: Page, provider: CliProvider) {
@@ -97,10 +97,10 @@ void test("a person signs in to a tool and out of it in ar", LIMIT, async () => 
     // Grok Build opened the page itself, so ApplyCalm opens it only on the person's press.
     assert.deepEqual(openedLinks(folder), []);
     await account.getByRole("button", names.open).click();
-    assert.equal(signInRuns(bin), true);
+    assert.deepEqual(signInRuns(bin), [true, true]);
     await account.getByRole("button", names.cancel).click();
     await shown(account.getByText(say("settings.providers.signInCancelled")));
-    assert.equal(signInRuns(bin), false);
+    assert.deepEqual(signInRuns(bin), [false, false]);
     assert.deepEqual(openedLinks(folder), ["https://accounts.x.ai/oauth2/device"]);
     // The focus went to the words when Cancel left, so the next Tab stop is Sign in.
     await page.keyboard.press("Tab");

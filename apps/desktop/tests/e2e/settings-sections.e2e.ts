@@ -1,12 +1,13 @@
 // Each Settings section keeps its work while another one shows, as each did when Settings was one
-// page: a Remove that failed keeps its word, and an export keeps the folder it made. The test
-// leaves Browser and Your data for another section and finds each one's own part still there,
-// hidden while away.
+// page. The test leaves Browser and Your data for another section and finds each one's own part
+// still there, hidden while away, and the folder an export made still named.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts settings-sections
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, openSettings, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -52,7 +53,8 @@ void test(
   LIMIT,
   async () => {
     const say = messagesOf("ar");
-    const app = await startApp(freshFolder(`settings-sections-ar`), {
+    const userData = freshFolder(`settings-sections-ar`);
+    const app = await startApp(userData, {
       language: "ar",
       appearance: "light",
     });
@@ -67,7 +69,18 @@ void test(
       } as const;
       await keptAcross(app.page, say, sites);
       const data = { heading: "settings.data.title", home: "data", away: "advanced" } as const;
+      await openSettings(app.page, "data");
+      // The folder chooser of a hidden run answers with the path in this file.
+      const copies = freshFolder("settings-sections-copies");
+      writeFileSync(join(userData, "chosen-folder"), copies);
+      await app.page
+        .getByRole("button", { name: say("settings.data.export"), exact: true })
+        .click();
+      const made = app.page.getByText(copies);
+      await shown(made, { timeout: STEP_MS });
+      const words = await made.textContent();
       await keptAcross(app.page, say, data);
+      assert.equal(await made.textContent(), words);
     } finally {
       await app.close();
     }

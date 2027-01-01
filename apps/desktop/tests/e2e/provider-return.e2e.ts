@@ -65,7 +65,7 @@ const returned = (page: Page) => page.evaluate(() => window.dispatchEvent(new Ev
       for (const [, name] of tools) {
         if (name !== "opencode") copyFileSync(program, join(bin, name));
       }
-      plantPi(bin);
+      const pi = plantPi(bin);
       await returned(page);
       await shown(rowOf(page, words, "pi").getByText(words("settings.providers.status.notSetUp")));
       await shown(source);
@@ -77,11 +77,13 @@ const returned = (page: Page) => page.evaluate(() => window.dispatchEvent(new Ev
         assert.equal(await rowOf(page, words, id).getByText("2.6.1").count(), 1);
         renameSync(join(bin, name), join(bin, name + ".away"));
       }
+      renameSync(pi, pi + ".away");
       await returned(page);
       await shown(install);
       assert.equal(await source.count(), 0);
       for (const [id] of tools)
         assert.equal(await rowOf(page, words, id).getByText(missing).count(), 1);
+      await shown(rowOf(page, words, "pi").getByText(missing));
       await attachmentShot(page, join(shots, "ar-removed.png"));
     } finally {
       await app.close();
@@ -346,9 +348,11 @@ void test(
       writeFileSync(join(bin, "hold-version"), "");
       await page.getByRole("button", { name: words("settings.providers.refresh") }).click();
       await waitForCue(bin, "checking-version", STEP_MS);
-      const reappeared = await notice.count();
+      assert.equal(await notice.count(), 0);
       writeFileSync(join(bin, "version-released"), "");
-      assert.equal(reappeared, 0);
+      // The refresh is over once it shows the tool it was held on.
+      await shown(rowOf(page, words, "opencode").getByText("2.6.1"));
+      assert.equal(await notice.count(), 0);
     } finally {
       writeFileSync(join(bin, "version-released"), "");
       await app.close();

@@ -1,5 +1,6 @@
-// The sidebar's row menu in the smallest window: every choice in sight from any row, and a list of
-// snooze days that fades where it hides some. Made-up data only (AGENTS.md, rule 8).
+// The sidebar's row menu in the lowest window, docked and over the panes: every choice in sight from
+// any row, and a list of snooze days that fades where it hides some. Made-up data only (AGENTS.md,
+// rule 8).
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +33,9 @@ async function seed(folder: string) {
   await Effect.runPromise(Effect.provide(all, storageLayer(workspace)));
 }
 
-const rows = (page: Page) => page.locator("[data-part=sidebar] nav[aria-labelledby] li:has(> a)");
+/** The rows a person sees, as a narrow page keeps the docked sidebar too, out of sight. */
+const rows = (page: Page) =>
+  page.locator("[data-part=sidebar] nav[aria-labelledby] li:has(> a)").filter({ visible: true });
 const option = (page: Page, label: string) =>
   page.getByRole("dialog").getByRole("option", { name: label, exact: true });
 
@@ -97,15 +100,22 @@ async function snoozeDays(page: Page, say: Say) {
   await shown(snoozed.getByText(day, { exact: true }));
 }
 
-for (const language of ["en", "ar"] as const)
-  void test(`the row menu fits the smallest window in ${language}`, LIMIT, async () => {
-    const folder = freshFolder(`job-menu-fit-${language}`);
+for (const [language, width] of [
+  ["en", 1280],
+  ["ar", 1280],
+  // The smallest window shows the sidebar only over the panes.
+  ["en", 960],
+  ["ar", 960],
+] as const)
+  void test(`the row menu fits a window of ${width} by 640 px in ${language}`, LIMIT, async () => {
+    const folder = freshFolder(`job-menu-fit-${language}-${width}`);
     await seed(folder);
     const say = messagesOf(language);
     const appearance = language === "en" ? "light" : "dark";
     const app = await startApp(folder, { language, appearance });
     try {
-      await setPageSize(app.page, { width: 1280, height: 640 });
+      await setPageSize(app.page, { width, height: 640 });
+      if (width === 960) await app.page.locator("[data-part=sidebar-button]").click();
       await shown(rows(app.page).nth(JOBS - 1), { state: "attached" });
       await deleteInSight(app.page, say);
       await snoozeDays(app.page, say);

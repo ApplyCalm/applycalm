@@ -141,6 +141,19 @@ void test(`the shortcuts work on the app's own screens (ar)`, LIMIT, async () =>
   }
 });
 
+/** The keys in the row of Settings' list named `action`, without the marks of their direction. */
+const keysOf = async (page: Page, action: string) => {
+  const keys = page.getByRole("group", { name: action, exact: true }).locator("kbd");
+  return (await keys.allTextContents()).map((words) => words.replaceAll(/\p{Cf}/gu, ""));
+};
+/** The name of `key` with others held, as this computer's keyboard writes it. */
+function held(say: Say, key: string, ...others: readonly ("mod" | "shift")[]): string {
+  const [mod, shift] = [others.includes("mod"), others.includes("shift")];
+  if (process.platform === "darwin") return `${shift ? "⇧" : ""}${mod ? "⌘" : ""}${key}`;
+  const names = [mod && say("frame.keyCtrl"), shift && say("frame.keyShift"), key];
+  return names.filter((name) => name !== false).join("+");
+}
+
 for (const [language, appearance] of [
   ["en", "dark"],
   ["ar", "light"],
@@ -164,6 +177,18 @@ for (const [language, appearance] of [
         await attachmentShot(page, join(shots, file));
       }
       assert.equal(await page.locator("kbd").count(), 32);
+      // The keys that the choice of how to send moves, and the ones to paste a long text as it is.
+      const enter = say("settings.shortcuts.enter");
+      assert.deepEqual(await keysOf(page, say("settings.shortcuts.send")), [
+        enter,
+        held(say, enter, "mod"),
+      ]);
+      assert.deepEqual(await keysOf(page, say("settings.shortcuts.line")), [
+        held(say, enter, "shift"),
+      ]);
+      assert.deepEqual(await keysOf(page, say("settings.shortcuts.paste")), [
+        held(say, "V", "mod", "shift"),
+      ]);
       // The keys of the message box stand last, out of the first view.
       await page.locator("kbd").last().scrollIntoViewIfNeeded();
       await attachmentShot(page, join(shots, `${language}-${appearance}-960-end.png`));
