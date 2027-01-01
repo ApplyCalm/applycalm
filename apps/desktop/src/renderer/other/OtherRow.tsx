@@ -1,6 +1,7 @@
 // One application of the other computer in a list: its role, its company, what it needs or how it
 // stands, and the way to open it here.
-import { AppWindow } from "lucide-react";
+import { Icon } from "@applycalm/ui";
+import { AppWindow, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CompanyInitial } from "../applications/CompanyInitial.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
@@ -14,11 +15,14 @@ interface OtherRowProps {
   };
   /** What it needs, or how it stands, a line for each. */
   readonly says: readonly string[];
+  /** The mark before the first of them, as the lists of this computer's applications have it. */
+  readonly mark: { readonly icon: LucideIcon; readonly tone: string };
   /** The button for the one thing to do next on the page. */
   readonly main?: boolean;
 }
 
-export function OtherRow({ of: { application, company, role }, says, main }: OtherRowProps) {
+export function OtherRow({ of, says, mark, main }: OtherRowProps) {
+  const { application, company, role } = of;
   const { t } = useTranslation();
   const name = role ?? company ?? t("start.newApplication");
   return (
@@ -36,8 +40,9 @@ export function OtherRow({ of: { application, company, role }, says, main }: Oth
             <bdi>{company}</bdi>
           </p>
         )}
-        {says.map((line) => (
-          <p key={line} className="text-small text-ink-muted">
+        {says.map((line, at) => (
+          <p key={line} className="flex items-start gap-1 text-small text-ink-muted">
+            {at === 0 ? <Icon icon={mark.icon} className={`mt-0.5 ${mark.tone}`} /> : null}
             {line}
           </p>
         ))}

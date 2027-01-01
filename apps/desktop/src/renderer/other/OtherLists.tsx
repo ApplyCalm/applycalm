@@ -7,7 +7,7 @@ import type { Need } from "@applycalm/core/phone-side/needs";
 import { working } from "@applycalm/core/phone-link/lock-screen";
 import { needLines } from "@applycalm/core/phone-link/need-lines";
 import type { TFunction } from "i18next";
-import { CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleCheck, Clock, LoaderCircle } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PairedComputer } from "../../shared/other-computer.ts";
@@ -15,12 +15,15 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { ReadFailed } from "../ReadFailed.tsx";
 import { CARD } from "../workspace/Cards.tsx";
-import { statusWord } from "../workspace/words.ts";
+import { statusMark, statusWord } from "../workspace/words.ts";
 import { useHeld } from "./held.ts";
 import { useOtherList } from "./other-now.ts";
-import { lineWord, nameIn, needWord } from "./other-words.ts";
+import { lineWord, nameIn, needMark, needWord } from "./other-words.ts";
 import { OtherRow } from "./OtherRow.tsx";
 import { ConnectionSaid } from "./Reached.tsx";
+
+const WORKS = { icon: LoaderCircle, tone: "animate-spin text-link motion-reduce:animate-none" };
+const IN_LINE = { icon: Clock, tone: "" };
 
 /** How many of the others show before the person asks for all of them. */
 const FIRST = 50;
@@ -61,28 +64,38 @@ function NeedsYou({ waiting }: { readonly waiting: readonly Need[] }) {
   return (
     <Part title={t("status.needsYou")} many={waiting.length}>
       {waiting.map((need, at) => (
-        <OtherRow key={need.application} of={need} says={says(t, need)} main={at === 0} />
+        <OtherRow
+          key={need.application}
+          of={need}
+          says={says(t, need)}
+          mark={needMark(need)}
+          main={at === 0}
+        />
       ))}
     </Part>
   );
 }
 
-function Others({
-  rows,
-  computer,
-}: {
+interface OthersProps {
   readonly rows: readonly Listed[];
-  readonly computer: string;
-}) {
+  readonly title: string;
+}
+
+function Others({ rows, title }: OthersProps) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   if (rows.length === 0) return null;
   const shown = all ? rows : rows.slice(0, FIRST);
   return (
     <div className="flex flex-col items-start gap-2 *:first:self-stretch">
-      <Part title={t("other.rest", { computer })} many={rows.length}>
+      <Part title={title} many={rows.length}>
         {shown.map((row) => (
-          <OtherRow key={row.application} of={row} says={[statusWord(t, row.status)]} />
+          <OtherRow
+            key={row.application}
+            of={row}
+            says={[statusWord(t, row.status)]}
+            mark={statusMark(row.status)}
+          />
         ))}
       </Part>
       {shown.length === rows.length ? null : (
@@ -96,13 +109,14 @@ interface EveryProps {
   /** Those that stand in a part of their own above. */
   readonly above: ReadonlySet<string>;
   readonly view: PairedComputer;
+  readonly list: ReturnType<typeof useOtherList>;
 }
 
 /** Every application that no part above holds, as the other computer's own list has them. */
-function Everything({ above, view }: EveryProps) {
+function Everything({ above, view, list }: EveryProps) {
   const { t } = useTranslation();
   const computer = nameIn(t, view);
-  const { rows, trouble, again } = useOtherList();
+  const { rows, trouble, again } = list;
   const waits = useHeld(rows === undefined && trouble === undefined && view.connection === "open");
   const failed = trouble === "failed" || trouble === "updateComputer";
   return (
@@ -126,26 +140,32 @@ function Everything({ above, view }: EveryProps) {
           {t("other.listLoading")}
         </p>
       ) : null}
-      {rows?.length === 0 && above.size === 0 ? (
-        <p className="text-body text-ink-muted">{t("other.noApplications", { computer })}</p>
-      ) : (
-        <Others
-          computer={computer}
-          rows={(rows ?? []).filter(({ application }) => !above.has(application))}
-        />
-      )}
+      <Others
+        title={above.size === 0 ? t("other.all", { computer }) : t("other.rest", { computer })}
+        rows={(rows ?? []).filter(({ application }) => !above.has(application))}
+      />
     </>
   );
 }
 
 export function OtherLists({ view }: { readonly view: PairedComputer }) {
   const { t } = useTranslation();
+  const list = useOtherList();
   const { waiting, line } = view;
   const computer = nameIn(t, view);
   if (waiting === undefined) return <ConnectionSaid view={view} over={false} />;
   const atWork = working({ waiting: [], ...view });
   const inLine = line === undefined ? [] : lineRows(line);
   const above = new Set([...waiting, ...atWork, ...inLine].map(({ application }) => application));
+  if (above.size === 0 && list.rows?.length === 0)
+    return (
+      <>
+        <ConnectionSaid view={view} over />
+        <p className="text-body text-pretty text-ink-muted">
+          {t("other.noApplications", { computer })}
+        </p>
+      </>
+    );
   return (
     <>
       <p className="text-body text-pretty text-ink-muted">{t("other.about", { computer })}</p>
@@ -154,18 +174,18 @@ export function OtherLists({ view }: { readonly view: PairedComputer }) {
       {atWork.length === 0 ? null : (
         <Part title={t("other.working")} many={atWork.length}>
           {atWork.map((one) => (
-            <OtherRow key={one.application} of={one} says={[t("waiting.working")]} />
+            <OtherRow key={one.application} of={one} says={[t("waiting.working")]} mark={WORKS} />
           ))}
         </Part>
       )}
       {inLine.length === 0 ? null : (
         <Part title={t("line.title")} many={inLine.length}>
           {inLine.map((row) => (
-            <OtherRow key={row.application} of={row} says={[lineWord(t, row)]} />
+            <OtherRow key={row.application} of={row} says={[lineWord(t, row)]} mark={IN_LINE} />
           ))}
         </Part>
       )}
-      <Everything above={above} view={view} />
+      <Everything above={above} view={view} list={list} />
     </>
   );
 }

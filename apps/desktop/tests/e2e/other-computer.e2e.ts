@@ -73,6 +73,7 @@ async function confirmsSite({ page, home, say }: Both): Promise<void> {
   await shown(page.getByRole("navigation").getByTitle(sign, { exact: true }));
   await row.getByRole("link").click();
   await shown(part(page).getByText(new URL(FORM).pathname));
+  await shown(part(page).getByText(say("other.lookThere", { computer: inside(say) })));
   await press(page, say("site.confirm"));
 }
 
@@ -90,13 +91,13 @@ const question = (page: Page) => part(page).locator("article").filter({ hasText:
 const sends = (page: Page, say: Say) =>
   question(page).getByRole("button", { name: say("question.send") });
 
-/** The other computer closes before the person's answer is sent, and nothing goes until it is back. */
+/** The other computer closes. The person writes their answer, which can't go until it is back. */
 async function awayAndBack({ page, home, say }: Both, folder: string): Promise<RunningApp> {
   await shown(question(page), { timeout: STEP_MS });
-  await question(page).getByRole("textbox").fill(ANSWER);
   await home.close();
   const away = part(page).getByText(say("other.away", { computer: inside(say) }));
   await shown(away, { timeout: STEP_MS });
+  await question(page).getByRole("textbox").fill(ANSWER);
   assert.equal(await sends(page, say).isDisabled(), true);
   // Its page is gone with it, so the turn after the answer opens the form and fills it again.
   const fills = [TO_FORM, ...ASK_TURN.calls.slice(0, -1), ...ANSWERED_TURN.calls.slice(1)];

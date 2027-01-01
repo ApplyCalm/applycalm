@@ -659,7 +659,7 @@
     },
     "computer": {
       "about": "Open the applications of another computer of yours here, and answer its agent from this one. The applications stay on that computer.",
-      "needs": "It needs ApplyCalm with Phone access on. Both computers need the same network, or Tailscale on both.",
+      "needs": "Turn on Phone access on that computer. This one doesn't need it. Both need the same network, or Tailscale on both.",
       "enter": "Enter its code",
       "where": "On your other computer, open ApplyCalm's Settings, choose Phones and computers and turn on Phone access. Press Show code, then Copy code. Send yourself the text and paste it here.",
       "code": "Code from your other computer",
@@ -699,7 +699,8 @@
         "updatePhoneHelp": "Your other computer has a newer version, and this one is too old to connect to it. Update this one, then try again with a new code.",
         "updateComputer": "Update ApplyCalm on your other computer",
         "updateComputerHelp": "It has an older version that cannot connect to this one. Update it there, then try again with a new code."
-      }
+      },
+      "waiting": "Waiting for Allow on your other computer"
     },
     "outside": {
       "title": "Outside agents",
@@ -3348,10 +3349,10 @@
     "signIn": "On {{computer}}, open ApplyCalm's Settings, choose Providers, then the agent, and press Sign in. Then press Try again here.",
     "signInThere": "On {{computer}}, open ApplyCalm's Settings, choose Providers, then the agent, and press Sign in. Then go on there.",
     "told": {
-      "changed": "This changed before your answer arrived. Below is what waits now.",
+      "changed": "This changed before your press arrived. Below is what waits now.",
       "notTaken": "ApplyCalm on {{computer}} did not take this. Try again, or do it there.",
       "lost": "Your last press may not have arrived. ApplyCalm asks {{computer}} as soon as it is connected again.",
-      "notArrived": "This has not arrived on {{computer}}. Send it again.",
+      "notArrived": "This has not arrived on {{computer}}. Press again.",
       "answered": "This application no longer waits for what you sent. Below is where it stands on {{computer}} now."
     },
     "why": {
@@ -3377,7 +3378,13 @@
       "ready": "The form is filled in. Read it in ApplyCalm on {{computer}}, then send it there.",
       "email": "Your email is drafted, for you to check and send.",
       "pack": "Your CV and answers are ready. You fill in the form yourself."
-    }
+    },
+    "application": "Application",
+    "all": "Applications on {{computer}}",
+    "settles": "Checking what comes next",
+    "sentThere": "You sent a form on {{site}}, but ApplyCalm can't tell whether it arrived. Check its page on {{computer}}. If it arrived, mark it as applied here. If not, go on there.",
+    "saveThere": "Save on {{computer}} for later applications",
+    "lookThere": "To look at the page first, open this application on {{computer}}."
   },
   "posting": {
     "closed": "Posting closed"
