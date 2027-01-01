@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { CvPage } from "@applycalm/core/phone-link/job";
+import { CvPage, type PagePicture } from "@applycalm/core/phone-link/job";
 import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { languageChoices } from "../../../mobile/src/language-choices.ts";
@@ -95,24 +95,45 @@ void test(
 );
 
 /** One line of made-up work, which takes two lines of a page. */
-const drew = (_: unknown, at: number) =>
-  `Drew map ${at + 1}, which shows couriers the shortest way between the stores and the homes at each hour of the day, and read it with them on the road.`;
+const DREW = {
+  en: (at: number) =>
+    `Drew map ${at}, which shows couriers the shortest way between the stores and the homes at each hour of the day, and read it with them on the road.`,
+  ar: (at: number) =>
+    `رسمت الخريطة ${at} التي تبيّن للسعاة أقصر طريق بين المتاجر والبيوت في كل ساعة من ساعات اليوم، ثم قرأتها معهم على الطريق خلال جولات التوصيل الطويلة بين أحياء المدينة.`,
+};
 
-// A screen reader gets no words of an Arabic CV of several pages, so the longer one is English.
+/** A screen reader gets every line of `lines`, in order, from the pages of a longer CV. */
+function heard(language: "en" | "ar", pages: readonly PagePicture[], lines: readonly string[]) {
+  const [first, ...later] = pages;
+  if (language === "en") {
+    for (const { text, onFirst } of pages) assert.ok(text !== "" && onFirst === undefined);
+    return;
+  }
+  // PDF.js misreads Arabic, so the first page has the CV's own lines, and the others say so.
+  const said = first?.text.split("\n") ?? [];
+  assert.deepEqual(
+    said.filter((line) => lines.includes(line)),
+    lines,
+  );
+  for (const { text, onFirst } of later) assert.deepEqual([text, onFirst], ["", true]);
+}
+
 for (const [language, more] of [
   ["ar", 0],
+  ["ar", 29],
   ["en", 29],
 ] as const)
   void test(
-    `in ${language}, a phone sees each page of the CV it then approves, and that CV is saved`,
+    `in ${language}, a phone sees each page of a CV with ${more} more lines, approves it, and that CV is saved`,
     LIMIT,
     async () => {
       const done = "Read the form, then submit.";
       const [, ...rest] = turnsIn(language, FORM, [
         { calls: [read, handoff("ready_to_submit", done)] },
       ]);
-      const turns = [importTurn(language, Array.from({ length: more }, drew)), ...rest];
-      const name = `phone-pages-${language}`;
+      const drew = Array.from({ length: more }, (_, at) => DREW[language](at + 1));
+      const turns = [importTurn(language, drew), ...rest];
+      const name = `phone-pages-${language}-${more}`;
       const { app, say, person, folder } = await withPhone(name, language, turns, { start: AWAY });
       const { call, waitsFor, job } = person;
       try {
@@ -126,16 +147,17 @@ for (const [language, more] of [
         const tailored = await seen(person, { ...approval, page: 1 });
         assert.ok(tailored.text.includes(SUMMARY));
         assert.equal(tailored.pages > 1, more > 0);
-        const jpegs = [tailored.jpeg];
+        const saw = [tailored];
         for (let page = 2; page <= tailored.pages; page += 1)
-          jpegs.push((await seen(person, { ...approval, page })).jpeg);
+          saw.push(await seen(person, { ...approval, page }));
+        heard(language, saw, drew);
         await firstClose(app.page, say, folder, 0);
         await iconShown(folder);
         // Each choice of the card makes a file of its own, and the picture follows it.
         const without = await seen(person, { ...approval, kept: [], page: 1 });
         assert.ok(!without.text.includes(SUMMARY));
         const own = await seen(person, { ...approval, kept: [], own: true, page: 1 });
-        const [given] = (await drawnPages(`given-${language}`, GIVEN)).pages;
+        const [given] = (await drawnPages(`given-${name}`, GIVEN)).pages;
         assert.equal(own.jpeg, given?.jpeg);
         // A page the CV has not, and a card that changed since, show nothing.
         assert.equal((await call("cvPage", { ...approval, page: tailored.pages + 1 })).done, false);
@@ -147,10 +169,10 @@ for (const [language, more] of [
         const saved = await call("savedCvPdf", application);
         assert.ok(saved.done);
         const sent = Buffer.from(Schema.decodeUnknownSync(Schema.String)(saved.value), "base64");
-        const { pages } = await drawnPages(`sent-${language}`, sent);
+        const { pages } = await drawnPages(`sent-${name}`, sent);
         assert.deepEqual(
           pages.map(({ jpeg }) => jpeg),
-          jpegs,
+          saw.map(({ jpeg }) => jpeg),
         );
         // What was approved waits no more, so its pages are not to be had.
         const late = await call("cvPage", { ...approval, page: 1 });

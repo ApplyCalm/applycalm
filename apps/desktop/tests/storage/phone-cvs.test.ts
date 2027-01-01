@@ -217,6 +217,24 @@ void test("a phone sees a page of ApplyCalm's PDF, or of the person's own file a
     assert.equal(drawn.length, 3);
   }));
 
+void test("a screen reader gets a saved Arabic CV of two pages whole on the first one", () =>
+  withPhoneAndCv(async ({ opened, value, cv, drawing }) => {
+    const { form } = await opened(cv);
+    const arabic = { ...form, language: "ar", summary: "ترسم الخرائط." };
+    assert.equal(await value("saveCv", arabic), "done");
+    drawing.answer = () => ({ ...DRAWN, pages: 2 });
+    const { mark } = (await opened(cv)).form;
+    const sees = async (page: number) =>
+      readPicture(await value("cvPicture", { id: cv, own: false, page }));
+    const first = await sees(1);
+    assert(typeof first === "object");
+    const lines = first.text.split("\n");
+    assert.deepEqual([lines[0], lines.at(-1)], ["Rana Example", "SQL"]);
+    for (const line of [arabic.summary, ...ROLE.bullets]) assert(lines.includes(line), line);
+    assert.equal(first.onFirst, undefined);
+    assert.deepEqual(await sees(2), { ...DRAWN, pages: 2, text: "", onFirst: true, mark });
+  }));
+
 void test("a page names the CV it was drawn from, also when that changed as it was drawn", () =>
   withPhoneAndCv(async ({ opened, value, cv, drawing, workspace }) => {
     const before = (await opened(cv)).form.mark;

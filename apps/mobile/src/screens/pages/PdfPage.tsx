@@ -6,6 +6,7 @@ import { Spinner } from "../../parts/Spinner.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useColours } from "../../theme/look.tsx";
 import { HAIRLINE, SPACE } from "../../theme/tokens.ts";
+import { pageWords } from "./page-words.ts";
 import type { Placed } from "./zoom.ts";
 
 interface PageProps {
@@ -39,12 +40,11 @@ function Waiting({ place: { number }, failed, onAgain }: PageProps) {
   );
 }
 
-/** One page of the PDF, as the computer drew it. A screen reader hears its words. */
+/** One page of the PDF, as the computer drew it. A screen reader hears its words, or where they are. */
 export function PdfPage(props: PageProps) {
   const { t } = useTranslation();
   const colours = useColours();
   const { place, count, picture, near } = props;
-  const at = { at: place.number, of: count };
   return (
     <View
       style={{
@@ -65,11 +65,7 @@ export function PdfPage(props: PageProps) {
         <Image
           accessible
           accessibilityRole="image"
-          accessibilityLabel={
-            picture.text === ""
-              ? t("job.pages.silent", at)
-              : `${t("pdf.page", at)}. ${picture.text}`
-          }
+          accessibilityLabel={pageWords(t, picture, { at: place.number, of: count })}
           source={{ uri: `data:image/jpeg;base64,${picture.jpeg}` }}
           resizeMode="contain"
           fadeDuration={0}

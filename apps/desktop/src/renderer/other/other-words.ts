@@ -1,7 +1,7 @@
 // The words for an application of another computer: what it waits for, where it stands in the line
 // there and why its agent stopped. They name that computer where the person has to go on at it. A
 // connected computer is told no agent's name, so none is named here either.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { PagePicture, PhoneJob } from "@applycalm/core/phone-link/job";
 import type { NeedLine } from "@applycalm/core/phone-link/need-lines";
 import type { Listed } from "@applycalm/core/phone-side/application-list";
 import type { LineRow } from "@applycalm/core/phone-side/line-rows";
@@ -179,4 +179,14 @@ export function thereWords(
       : [made[job.made], t("other.there.goOn", { computer })].join(" ");
   }
   return onComputerOnly(job, hasPage) ? t("other.there.goOn", { computer }) : undefined;
+}
+
+/** What a screen reader says of a page of a CV's file: its words, or where they can be read. */
+export function pageWords(
+  t: TFunction,
+  { text, onFirst }: Pick<PagePicture, "text" | "onFirst">,
+  place: { readonly at: string; readonly of: string },
+): string {
+  if (onFirst === true) return t("other.pages.onFirst", place);
+  return text === "" ? t("other.pages.silent", place) : text;
 }

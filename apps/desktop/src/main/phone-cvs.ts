@@ -125,7 +125,7 @@ async function picture(
   checkStill(asker);
   if (drawn === "unreadable") return "noPicture";
   if (drawn === "noPage") return drawn;
-  return { ...drawn, text: wordsOn(drawn, cv.printable, own), mark: cv.mark };
+  return { ...drawn, ...wordsOn(drawn, cv.printable, { own, page }), mark: cv.mark };
 }
 
 /**

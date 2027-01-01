@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createInstance } from "i18next";
 import en from "../../../locales/en/app.json" with { type: "json" };
-import { lineWord, standing, thereWords } from "../../../src/renderer/other/other-words.ts";
+import {
+  lineWord,
+  pageWords,
+  standing,
+  thereWords,
+} from "../../../src/renderer/other/other-words.ts";
 import { statusMark } from "../../../src/renderer/workspace/words.ts";
 import { JOB } from "./waiting-job.ts";
 
@@ -23,6 +28,15 @@ void test("a place in the line has the digits of the person's language", () => {
   assert.equal(lineWord(i18n.t, row, "en"), i18n.t("line.placeOf", { place: "2", total: "3" }));
   const arabic = i18n.t("line.placeOf", { place: "٢", total: "٣" });
   assert.equal(lineWord(i18n.t, row, "ar-u-nu-arab"), arabic);
+});
+
+void test("a page is heard in its words, or says where they are", () => {
+  const place = { at: "2", of: "3" };
+  assert.equal(pageWords(i18n.t, { text: "Rana Example" }, place), "Rana Example");
+  const first = pageWords(i18n.t, { text: "", onFirst: true }, place);
+  assert.equal(first, "Page 2 of 3. The text of the whole CV is on the first page.");
+  const silent = pageWords(i18n.t, { text: "" }, place);
+  assert.equal(silent, "Page 2 of 3. Its text can be read on the other computer.");
 });
 
 void test("only what has no card here sends the person to the other computer", () => {
