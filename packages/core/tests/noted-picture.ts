@@ -23,12 +23,13 @@ export const number32 = (value: number, little: boolean) => {
 export function notes(orientation: number | undefined, little = true) {
   const n16 = (value: number) => number16(value, little);
   const n32 = (value: number) => number32(value, little);
-  const model = [n16(0x0110), n16(2), n32(DEVICE.length), n32(100)];
+  const value = ascii(`${DEVICE}\0`);
   const up =
     orientation === undefined ? [] : [n16(0x0112), n16(3), n32(1), n16(orientation), n16(0)];
   const count = orientation === undefined ? 1 : 2;
+  const model = [n16(0x0110), n16(2), n32(value.length), n32(8 + 2 + count * 12 + 4)];
   const head = [ascii(little ? "II" : "MM"), n16(42), n32(8), n16(count), ...model, ...up, n32(0)];
-  return Buffer.concat([...head, ascii(DEVICE), ascii(PLACE)]);
+  return Buffer.concat([...head, value, ascii(PLACE)]);
 }
 
 export const segment = (marker: number, body: Uint8Array) =>

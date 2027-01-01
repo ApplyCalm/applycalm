@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/downloads";
 import { applicationFolder, listApplications } from "@applycalm/core/applications";
 import {
+  alreadyKept,
   type Download,
   downloadName,
   keepDownload,
@@ -140,6 +141,8 @@ async function kept(options: Keeping, came: Came, owed: () => number): Promise<D
   if (dir === null) return notKept(name);
   const target = join(options.folder, dir);
   try {
+    const file = await alreadyKept(path, target, name);
+    if (file !== undefined) return { file, kept: true };
     const full = await noRoom(path, target, options.limits.room, owed());
     if (full !== undefined) return notKept(name, full);
     return { file: await keepDownload(path, target, name), kept: true };

@@ -179,6 +179,7 @@ void test("email route asks for an email turn after Approve CV, saves email.json
         }),
       ),
     )(await readFile(emailFile, "utf8"));
+    assert.equal(parsed.body, DRAFT.body);
     assert.equal(parsed.to, "careers@cedarloom.example");
     if (process.platform !== "win32")
       assert.equal(
@@ -190,7 +191,7 @@ void test("email route asks for an email turn after Approve CV, saves email.json
     const latest = await atTime(folder, NOW + 10_000, latestEmailDraft(application));
     assert.notEqual(latest, undefined);
     assert.deepEqual(mailtoUrl(latest ?? { to: "", subject: "", body: "" }), {
-      url: "mailto:careers@cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20Cedar%20Loom%20team%2C%0A%0APlease%20find%20my%20tailored%20CV%20attached.",
+      url: "mailto:careers@cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20Cedar%20Loom%20team%2C%0D%0A%0D%0APlease%20find%20my%20tailored%20CV%20attached.",
       bodyOmitted: false,
     });
 
@@ -284,6 +285,12 @@ void test("a message sent while the pack turn worked is read by the next one", (
     await atTime(folder, NOW + 9500, endRun(runId, "ended"));
     assert.equal(await atTime(folder, NOW + 10_000, dueTurn(application)), "pack");
   }));
+
+void test("the mail link counts both bytes of each line break before it drops a long body", () => {
+  assert.equal(mailtoUrl({ ...DRAFT, body: "a\n".repeat(300) }).bodyOmitted, true);
+  const mixed = mailtoUrl({ ...DRAFT, body: "a\rb\r\nc\nd" });
+  assert.ok(mixed.url.endsWith("&body=a%0D%0Ab%0D%0Ac%0D%0Ad"));
+});
 
 void test("mailtoUrl omits body when long Arabic draft exceeds URL length cap", () => {
   const arabicBody = "مرحبا بفريق العمل ".repeat(40);

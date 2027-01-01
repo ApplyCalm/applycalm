@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -252,6 +253,30 @@ void test("a delete stops a download on its way, and one that ends after it leav
     );
     assert.deepEqual([existsSync(coming.path), existsSync(whole.path)], [false, false]);
     assert.equal(readdirSync(join(run.folder, "applications")).length, 1);
+  } finally {
+    run.close();
+  }
+});
+
+void test("a restart recognizes the hundredth download after a crash left its staged name", async () => {
+  const run = await setUp(LIMITS);
+  try {
+    const own = join(run.folder, "downloading", "whole", String(run.application), "file");
+    mkdirSync(own, { recursive: true });
+    const staged = join(own, "offer.pdf");
+    writeFileSync(staged, "offer");
+    const dir = await run.opened(applicationFolder(run.application));
+    assert.ok(dir);
+    const into = join(run.folder, dir, "downloads");
+    mkdirSync(into, { recursive: true });
+    for (let i = 0; i < 99; i += 1) writeFileSync(join(into, String(i)), "other");
+    linkSync(staged, join(into, "offer (1).pdf"));
+    await keepWhole({ workspace: run.opened, folder: run.folder }, assert.ifError);
+    const [event] = (await run.settled()).flatMap((turn) => turn.events);
+    assert.ok(event?.kind === "download" && event.kept);
+    assert.equal(event.file, "offer (1).pdf");
+    assert.equal(readdirSync(into).length, 100);
+    assert.equal(existsSync(staged), false);
   } finally {
     run.close();
   }

@@ -24,6 +24,16 @@ void test("a name is one every system takes, with nothing hidden in it", () => {
   assert.equal(cvFileName("", "docx"), "CV.docx");
 });
 
+void test("Windows reserves device names with superscript digits", () => {
+  assert.equal(cvFileName("COM¹.pdf", "pdf"), "CV.pdf");
+  assert.equal(cvFileName("LPT².notes.pdf", "pdf"), "CV.pdf");
+  assert.equal(cvFileName("com³.docx", "docx"), "CV.docx");
+});
+
+void test("removing punctuation leaves one space between words", () => {
+  assert.equal(cvFileName("Rana : Maps.pdf", "pdf"), "Rana Maps.pdf");
+});
+
 void test("the end of a name says what the file is", () => {
   assert.equal(cvFileName("Rana.PDF", "pdf"), "Rana.pdf");
   assert.equal(cvFileName("Rana.doc", "docx"), "Rana.docx");
