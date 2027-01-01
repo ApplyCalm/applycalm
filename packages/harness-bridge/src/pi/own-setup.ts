@@ -34,11 +34,17 @@ const EXTENSION = new URL(
 
 /** The person's arguments, where a list of the tools that Pi has also holds ApplyCalm's. */
 function withOurs(args: readonly string[], ours: string) {
-  const none = names(args, "--no-tools", "-nt") ? "" : undefined;
-  const list = (toolsIn(args).at(-1) ?? none)?.split(",").map((name) => name.trim());
-  // One that only adds and takes away leaves every other tool.
-  if (list === undefined || list.some((name) => /^[+-]/u.test(name))) return args;
-  const tools = list.filter((name) => name !== "");
+  const list =
+    toolsIn(args)
+      .at(-1)
+      ?.split(",")
+      .map((name) => name.trim()) ?? [];
+  const isNone = names(args, "--no-tools", "-nt");
+  // A list that only adds and takes away leaves every other tool, unless there is none.
+  if (!isNone && (list.length === 0 || list.some((name) => /^[+-]/u.test(name)))) return args;
+  const tools = list
+    .filter((name) => !/^(?:-.*)?$/u.test(name))
+    .map((name) => name.replace("+", ""));
   // Pi keeps the tools of every server until a list is empty or names a tool of one.
   const isOnlyThose = tools.length === 0 || tools.some((name) => name.startsWith("mcp__"));
   const rest = withoutConnection(args, { alone: [], withValue: TOOLS });

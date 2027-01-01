@@ -77,6 +77,22 @@ void test("the card of a tool that a script uses goes with the script", async ()
   assert.equal(await inside, NO);
 });
 
+void test("the card of a step that Pi gave up goes, and a late yes holds nothing back", async () => {
+  const { steps, shown, takes, card } = scripts();
+  const [first, second] = [takes("one/1", { changes: true }), takes("one/2")];
+  await setImmediate();
+  steps.ended("one/1");
+  assert.ok(card("one/1").until.aborted);
+  assert.equal(await first, NO);
+  steps.ended("one/2");
+  assert.equal(await second, NO);
+  const again = takes("one/2", { changes: true });
+  await setImmediate();
+  card("one/2").says(YES);
+  assert.equal(await again, YES);
+  assert.deepEqual(shown, ["one/1", "one/2", "one/2"]);
+});
+
 void test("a turn that ends lets no step wait", async () => {
   const { gone, shown, takes, card } = scripts();
   const [change, next] = [takes("a", { changes: true }), takes("b")];

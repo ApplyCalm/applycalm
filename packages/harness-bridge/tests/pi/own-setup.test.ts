@@ -137,6 +137,9 @@ void test("ApplyCalm's tools join a list of tools the person typed", async (t) =
   assert.deepEqual(await tools("-t", "read", "--tools", "bash"), ["--tools", "bash,mcp__*"]);
   for (const none of [["--tools", ""], ["--no-tools"], ["-nt"]])
     assert.deepEqual((await tools(...none)).slice(0, 2), ["--tools", ours], none.join(" "));
+  // Nothing with a tool added is a list of that tool.
+  const added = await tools("--no-tools", "--tools", "+read,-bash");
+  assert.deepEqual(added.slice(0, 2), ["--tools", "read,mcp__*"]);
   // A list that only adds and takes away leaves every other tool.
   assert.deepEqual(await tools("--tools", "+grep, -bash"), ["--tools", "+grep, -bash"]);
 });
