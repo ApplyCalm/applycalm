@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { endedOf, lineOf } from "../../src/live/line.ts";
+import { endedOf, lineOf } from "../../../src/phone-side/live/line.ts";
 
 const NOW = {
   ready: true,

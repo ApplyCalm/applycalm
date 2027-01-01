@@ -1,7 +1,7 @@
 import { type ComponentRef, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, Platform, TextInput } from "react-native";
-import type { LivePage } from "../../live/live-page.ts";
+import type { LivePage } from "@applycalm/core/phone-side/live/live-page";
 
 interface PageFieldProps {
   readonly page: LivePage;

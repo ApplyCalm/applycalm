@@ -1,5 +1,5 @@
 // The rows of a list the page opened, with its headings, for what the person typed to find one.
-import { plain } from "../language-choices.ts";
+import { plain } from "../plain.ts";
 import type { List } from "./page-shown.ts";
 
 export type ListRow =

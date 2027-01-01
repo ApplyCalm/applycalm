@@ -1,7 +1,7 @@
 // The tabs of the person's applications, as the computer last named them.
-import type { BrowserState } from "@applycalm/core/phone-link/messages";
-import type { Clock } from "@applycalm/core/phone-side/clock";
-import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
+import type { BrowserState } from "../../phone-link/messages.ts";
+import type { Clock } from "../clock.ts";
+import type { PhoneLink } from "../phone-link.ts";
 
 /** A computer without a tab says nothing of tabs, so after this long there are none. */
 export const NO_TABS_MS = 2000;
@@ -16,8 +16,18 @@ export interface JobTabs {
   readonly onShow: TabBar | undefined;
 }
 
+/** What the page needs of the connection to the computer: the phone's own, or one that the desktop
+ * app's window reaches through its main process. */
+export interface LiveLink extends Pick<
+  PhoneLink,
+  "isOpen" | "listen" | "onMessage" | "ask" | "tell"
+> {
+  /** The computer's tabs are forgotten once it is not `paired` any more. */
+  readonly view: () => { readonly state: string };
+}
+
 export class LiveTabs {
-  readonly #link: PhoneLink;
+  readonly #link: LiveLink;
   readonly #clock: Clock;
   readonly #listeners = new Set<() => void>();
   #open = false;
@@ -25,7 +35,7 @@ export class LiveTabs {
   #fresh = false;
   #stopWaiting: () => void = () => undefined;
 
-  constructor(link: PhoneLink, clock: Clock) {
+  constructor(link: LiveLink, clock: Clock) {
     this.#link = link;
     this.#clock = clock;
     link.listen(() => this.#follow());

@@ -7,7 +7,7 @@ import Hand from "lucide-react-native/icons/hand";
 import Lock from "lucide-react-native/icons/lock";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import PenLine from "lucide-react-native/icons/pen-line";
-import type { Line } from "../../live/line.ts";
+import type { Line } from "@applycalm/core/phone-side/live/line";
 import type { Mark } from "../../parts/Marked.tsx";
 
 const looksAgain = { icon: CircleAlert, tone: "attention" } as const;

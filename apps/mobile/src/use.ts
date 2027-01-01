@@ -15,7 +15,7 @@ import type { CvShown, OpenCv } from "./jobs/open-cv.ts";
 import type { FormOf } from "./profile/forms.ts";
 import type { ProfileShown } from "./profile/my-profile.ts";
 import type { FormShown, OpenForm } from "./profile/open-form.ts";
-import type { JobTabs } from "./live/tabs.ts";
+import type { JobTabs } from "@applycalm/core/phone-side/live/tabs";
 import {
   applicationList,
   beforeLeaving,

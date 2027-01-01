@@ -5,24 +5,23 @@ import {
   type HandBackChoice,
   HandBackResult,
   type Picture,
-} from "@applycalm/core/phone-link/live-tab";
+} from "../../phone-link/live-tab.ts";
 import { Schema } from "effect";
-import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import type { Clock } from "@applycalm/core/phone-side/clock";
-import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
+import type { FromComputer } from "../../phone-link/messages.ts";
+import type { Clock } from "../clock.ts";
 import { Fingers, type Shows } from "./fingers.ts";
 import { type Answered, Inputs } from "./inputs.ts";
 import type { Point, Size } from "./lie.ts";
 import type { Line } from "./line.ts";
 import { type Asked, NEW_TAB, NOTHING, type PageShown, type Told } from "./page-shown.ts";
-import type { LiveTab, LiveTabs, TabBar } from "./tabs.ts";
+import type { LiveLink, LiveTab, LiveTabs, TabBar } from "./tabs.ts";
 import type { Emptied, RemoteKey, Strike } from "./typed.ts";
 import { Typing } from "./typing.ts";
 
 type Control = Extract<FromComputer, { readonly type: "control" }>;
 
 export interface PageTools {
-  readonly link: PhoneLink;
+  readonly link: LiveLink;
   readonly tabs: LiveTabs;
   readonly clock: Clock;
   readonly now: () => number;

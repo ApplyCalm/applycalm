@@ -1,8 +1,8 @@
 // The fingers on the picture of a page: one that lifts where it landed taps, one that moves scrolls
 // the page, and two zoom the picture alone. How far a finger may slip is T3 Code's
 // (features/browser/preview-stream.browser.ts), and how a page slows down is an iPhone's.
-import type { Picture } from "@applycalm/core/phone-link/live-tab";
-import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { Picture } from "../../phone-link/live-tab.ts";
+import type { Clock } from "../clock.ts";
 import {
   type Lie,
   moved,

@@ -1,7 +1,7 @@
 // Whether the live page asks the site card's question itself. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { siteHere } from "../../src/live/site-here.ts";
+import { siteHere } from "../../../src/phone-side/live/site-here.ts";
 
 const SITE = {
   domain: "jobs.orchard.example",

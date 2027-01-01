@@ -1,5 +1,6 @@
 // The languages to apply in, for the list the person searches (the desktop's
 // renderer/language-names.ts and LanguageSelect.tsx).
+import { plain } from "@applycalm/core/phone-side/plain";
 import { nameOfLanguage } from "./language-names.ts";
 import NAMES from "./language-names.json" with { type: "json" };
 import { type Language, LANGUAGES } from "./languages.ts";
@@ -35,11 +36,6 @@ export function languageChoices(first: readonly string[], language: Language): L
     return fresh;
   });
 }
-
-const MARKS = /[\u0300-\u036f\u064b-\u065f\u0670]/g;
-/** Letters without their case and marks, as people type them in a search. */
-export const plain = (text: string) =>
-  text.normalize("NFD").replace(MARKS, "").toLowerCase().trim();
 
 /** The languages whose name holds what the person typed. */
 export const languagesWith = (choices: readonly LanguageChoice[], typed: string) =>

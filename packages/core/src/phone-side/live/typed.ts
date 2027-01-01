@@ -1,7 +1,7 @@
 // How the text in the phone's own field becomes what the page's field gets. A keyboard changes the
 // end of a text as it corrects a word or as it writes Japanese, so the page takes back what changed
 // and gets the rest again.
-import type { FromWatcher } from "@applycalm/core/phone-link/live-tab";
+import type { FromWatcher } from "../../phone-link/live-tab.ts";
 
 export type RemoteKey = Extract<FromWatcher, { readonly type: "key" }>["key"];
 /** What goes into the field that has the focus. */

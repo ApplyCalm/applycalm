@@ -1,5 +1,5 @@
-import type { LivePage } from "../../live/live-page.ts";
-import type { PageShown } from "../../live/page-shown.ts";
+import type { LivePage } from "@applycalm/core/phone-side/live/live-page";
+import type { PageShown } from "@applycalm/core/phone-side/live/page-shown";
 import { Sheet } from "../../parts/Sheet.tsx";
 import type { HeldForm } from "@applycalm/core/phone-side/waits";
 import { ListChoices } from "./ListChoices.tsx";

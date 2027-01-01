@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rowsOf } from "../../src/live/list-rows.ts";
+import { rowsOf } from "../../../src/phone-side/live/list-rows.ts";
 
 const options = [
   { label: "Choose a city", disabled: true },

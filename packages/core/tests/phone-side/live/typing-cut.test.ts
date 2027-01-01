@@ -2,15 +2,11 @@
 // on the page and left. The connection is the real one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Line, lineOf } from "../../src/live/line.ts";
-import type { LivePage } from "../../src/live/live-page.ts";
-import { START } from "../../src/live/typed.ts";
-import {
-  connection,
-  LIMIT,
-  nextCall,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import type { Guest } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import { type Line, lineOf } from "../../../src/phone-side/live/line.ts";
+import type { LivePage } from "../../../src/phone-side/live/live-page.ts";
+import { START } from "../../../src/phone-side/live/typed.ts";
+import { connection, LIMIT, nextCall } from "../phone-here.ts";
+import type { Guest } from "../test-computer.ts";
 import {
   hears,
   holds,

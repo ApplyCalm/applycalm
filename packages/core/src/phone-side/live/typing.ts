@@ -1,7 +1,7 @@
 // What the person types with the phone's own keyboard, on its way into the field they tapped. It goes
 // in as they type, and each part only once the page has the one before, so letters keep their order
 // and the computer never has more of them waiting than it takes. It stays here until it is in.
-import type { Became } from "@applycalm/core/phone-link/live-tab";
+import type { Became } from "../../phone-link/live-tab.ts";
 import type { Answered } from "./inputs.ts";
 import {
   afterEmptied,

@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { addedEntry } from "../jobs/cv-draft.ts";
-import { plain } from "../language-choices.ts";
+import { plain } from "@applycalm/core/phone-side/plain";
 import type { Screens } from "../screens.ts";
 import { useDraft } from "./cv/use-draft.ts";
 import { SearchList } from "./SearchList.tsx";

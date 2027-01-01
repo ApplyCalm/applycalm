@@ -1,7 +1,14 @@
 // Where a finger lands on the page, at every zoom of the picture.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Lie, moved, pinched, placeAt, WHOLE, within } from "../../src/live/lie.ts";
+import {
+  type Lie,
+  moved,
+  pinched,
+  placeAt,
+  WHOLE,
+  within,
+} from "../../../src/phone-side/live/lie.ts";
 
 /** A phone's room for the picture, and a page of the computer's width, shown at 0.4 of its size. */
 const ROOM = { width: 400, height: 600 };

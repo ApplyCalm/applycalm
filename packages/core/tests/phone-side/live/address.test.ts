@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitAddress } from "../../src/live/address.ts";
+import { splitAddress } from "../../../src/phone-side/live/address.ts";
 
 void test("an address is read as its site and what comes after", () => {
   const cases = [

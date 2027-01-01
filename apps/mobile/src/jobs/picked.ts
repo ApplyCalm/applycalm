@@ -1,7 +1,7 @@
 // What the phone takes of a file the person picked: its bytes, up to the most a CV may have, and a
 // name the computer takes.
 import { CV_FILE_BYTES_MAX, FILE_NAME_MAX } from "@applycalm/core/phone-link/cvs";
-import { unitsOf } from "../live/typed.ts";
+import { unitsOf } from "@applycalm/core/phone-side/live/typed";
 import type { PickedFile } from "./cv-file.ts";
 
 /** A file as the phone's own code gives it (native/pick-file.ts). */
