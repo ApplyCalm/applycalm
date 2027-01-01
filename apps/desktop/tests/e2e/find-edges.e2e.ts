@@ -132,14 +132,16 @@ void test("a held feed near its end keeps its place when an entry above grows", 
   await withFind("find-held-end", "workspace/tallbird", async (page) => {
     const feed = page.locator("[data-part=feed]");
     // A scroll within the distance that counts as the end, with find open.
+    const fromEnd = () =>
+      feed.evaluate((part) => Math.round(part.scrollHeight - part.clientHeight - part.scrollTop));
+    const atEnd = await fromEnd();
     await feed.evaluate((part) => {
       part.scrollTop -= 10;
     });
     await drawn(page);
-    const lastTop = () =>
-      feed.evaluate((part) =>
-        Math.round(part.querySelector("ol > li:last-child")?.getBoundingClientRect().top ?? 0),
-      );
+    assert.deepEqual([atEnd, await fromEnd()], [0, 10]);
+    const last = feed.locator("ol > li:last-child");
+    const lastTop = () => last.evaluate((entry) => Math.round(entry.getBoundingClientRect().top));
     const before = await lastTop();
     await addToFeed(page, "<p>one</p><p>two</p><p>three</p>", "start");
     await drawn(page);
@@ -202,18 +204,31 @@ void test(
 );
 
 void test("the shortcut waits while a menu is open, wherever the focus is", LIMIT, async () => {
-  await withFind("find-menu-focus", "workspace/tallbird", async (page) => {
+  const folder = freshFolder("find-menu-focus");
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const { page } = app;
+  // The press comes from outside the menu, as from a part that kept the focus.
+  const press = () =>
+    page.evaluate(() => {
+      const mac = navigator.platform.startsWith("Mac");
+      const held = { metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true };
+      const key = new KeyboardEvent("keydown", { key: "f", code: "KeyF", ...held });
+      document.getElementById("composer")?.dispatchEvent(key);
+    });
+  try {
+    await openScreen(page, "workspace/tallbird");
     await page.locator("[data-part=agent] [data-part=status]").click();
     await shown(page.getByRole("option").first());
-    // The press comes from outside the menu, as from a part that kept the focus.
-    const taken = await page.evaluate(() => {
-      const mac = navigator.platform.startsWith("Mac");
-      const press = { key: "f", code: "KeyF", metaKey: mac, ctrlKey: !mac, bubbles: true };
-      document.getElementById("composer")?.dispatchEvent(new KeyboardEvent("keydown", press));
-      return document.activeElement?.getAttribute("role") === "searchbox";
-    });
-    assert.equal(taken, false);
-  });
+    await press();
+    await drawn(page);
+    assert.equal(await page.locator("[data-part=find]").count(), 0);
+    await page.keyboard.press("Escape");
+    await shown(page.getByRole("option").first(), { state: "detached" });
+    await press();
+    await shown(fieldOf(page, say).and(page.locator(":focus")));
+  } finally {
+    await app.close();
+  }
 });
 
 void test(

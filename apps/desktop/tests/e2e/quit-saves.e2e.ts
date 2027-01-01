@@ -2,7 +2,7 @@
 // exits, and starts no turn after it.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts quit-saves
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { runsOf } from "@applycalm/core/runs";
@@ -55,7 +55,9 @@ void test("a quit right after Approve CV saves the CV first", LIMIT, async () =>
   assert.equal(kinds.includes("tailorApproved"), true, kinds.join(" "));
   const folders = readdirSync(join(workspace, "applications"));
   assert.equal(folders.length, 1);
-  assert.equal(existsSync(join(workspace, "applications", String(folders[0]), "resume.pdf")), true);
+  const saved = join(workspace, "applications", String(folders[0]), "resume.pdf");
+  // A PDF that was cut short has its start and not its end mark.
+  assert.match(readFileSync(saved, "latin1"), /^%PDF-[^]*%%EOF\s*$/u);
   // The fill turn the approval leads to is the next start's.
   assert.equal(runs.length, 3);
 });

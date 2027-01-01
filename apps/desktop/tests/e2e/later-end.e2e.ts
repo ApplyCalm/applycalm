@@ -56,8 +56,20 @@ function savedRuns(db: DatabaseSync, application: string) {
     .all(Number(application));
 }
 
-/** Gives every end the application's runs saved a reason this build doesn't know. */
-function endLater(userData: string, application: string): void {
+/** How the application's first run ended, as the database holds it. */
+function firstEnd(db: DatabaseSync, application: string): unknown {
+  const events: unknown = JSON.parse(String(savedRuns(db, application)[0]?.["events"]));
+  assert.ok(Array.isArray(events));
+  const ends: unknown[] = events.filter(
+    (event: unknown) =>
+      typeof event === "object" && event !== null && "kind" in event && event.kind === "ended",
+  );
+  assert.equal(ends.length, 1);
+  return ends[0];
+}
+
+/** Gives every end the application's runs saved a reason this build doesn't know, and the first. */
+function endLater(userData: string, application: string): unknown {
   const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE));
   try {
     for (const row of savedRuns(db, application)) {
@@ -71,6 +83,7 @@ function endLater(userData: string, application: string): void {
       const kept = JSON.stringify(later);
       db.prepare("UPDATE agent_runs SET events_json = ? WHERE id = ?").run(kept, Number(row["id"]));
     }
+    return firstEnd(db, application);
   } finally {
     db.close();
   }
@@ -122,7 +135,7 @@ void test(
     } finally {
       await first.close();
     }
-    endLater(data, application);
+    const end = endLater(data, application);
     const again = await startApp(data, { language: "ar", appearance: "dark" });
     const { page } = again;
     try {
@@ -143,8 +156,7 @@ void test(
     // The newer build's end is still as it saved it, for when the person goes back to that build.
     const db = new DatabaseSync(join(data, "workspace", DATABASE_FILE));
     try {
-      const [ended] = savedRuns(db, application);
-      assert.match(String(ended?.["events"]), /"reason":"laterReason"/);
+      assert.deepEqual(firstEnd(db, application), end);
     } finally {
       db.close();
     }

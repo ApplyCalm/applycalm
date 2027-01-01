@@ -134,19 +134,27 @@ void test(
 
 void test("a press the page cannot hold, as a script's, starts no drag", LIMIT, () =>
   inApp("frame-edges-capture", async ({ page }) => {
-    const heard = await page.evaluate(() => {
+    const heard = await page.evaluate(async () => {
       const errors: string[] = [];
       const listen = (event: ErrorEvent) => errors.push(event.message);
       addEventListener("error", listen);
       const handle = document.querySelector("[data-part=agent-edge]");
+      const pane = document.querySelector("[data-part=agent]");
+      if (handle === null || pane === null) throw new Error("The agent's pane has no edge");
+      const before = pane.getBoundingClientRect().width;
+      const { x } = handle.getBoundingClientRect();
       // No pointer 99 is down, so the handle cannot take it.
-      handle?.dispatchEvent(
-        new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 99 }),
-      );
+      const sends = (type: string, clientX: number) =>
+        handle.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, buttons: 1, pointerId: 99, clientX }),
+        );
+      sends("pointerdown", x);
+      sends("pointermove", x + 40);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       removeEventListener("error", listen);
-      return errors;
+      return { errors, moved: pane.getBoundingClientRect().width - before };
     });
-    assert.deepEqual(heard, []);
+    assert.deepEqual(heard, { errors: [], moved: 0 });
   }),
 );
 

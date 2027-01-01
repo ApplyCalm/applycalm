@@ -151,6 +151,11 @@ void test(
         [WORDS.ar, ["question.png"]],
         [`${WORDS.ar} 2`, three],
       ]);
+      for (const [nth, words] of [WORDS.ar, `${WORDS.ar} 2`].entries()) {
+        const pictures = await page.locator("[data-part=pictures]").nth(nth).boundingBox();
+        const text = await bubbles.getByText(words, { exact: true }).boundingBox();
+        assert.ok(pictures && text && pictures.y + pictures.height <= text.y, `message ${nth + 1}`);
+      }
       assert.deepEqual(await held(page, say), []);
       assert.equal(await field(page, say).inputValue(), "");
       await page.screenshot({ path: join(shots, "ar-feed.png") });

@@ -10,17 +10,25 @@ import { keepPictures } from "./kept-pictures.ts";
 const neverInFront = watchFront();
 const PNG = Buffer.from("89504e470d0a1a0a", "hex");
 
-void test("the app's page is kept as a picture, and a closed app gives none", LIMIT, async () => {
+/** Runs `body` as a run that asks for pictures, as the release check does. */
+async function picturesAsked(body: () => Promise<void>): Promise<void> {
+  const asked = env["APPLYCALM_E2E_PICTURES"];
+  env["APPLYCALM_E2E_PICTURES"] = "1";
+  try {
+    await body();
+  } finally {
+    if (asked === undefined) delete env["APPLYCALM_E2E_PICTURES"];
+    else env["APPLYCALM_E2E_PICTURES"] = asked;
+  }
+}
+
+void test("the app's page is kept as a picture as it closes, and no later", LIMIT, async () => {
   const folder = freshFolder("kept-pictures");
   const app = await startApp(folder, { language: "ar", appearance: "dark" });
   const browser = app.page.context().browser() ?? undefined;
-  try {
-    await keepPictures(browser, join(folder, "open"));
-    const picture = readFileSync(join(folder, "open-closed-1.png"));
-    assert.deepEqual(picture.subarray(0, PNG.length), PNG);
-  } finally {
-    await app.close();
-  }
+  await picturesAsked(app.close);
+  const picture = readFileSync(`${folder}-closed-1.png`);
+  assert.deepEqual(picture.subarray(0, PNG.length), PNG);
   await keepPictures(browser, join(folder, "gone"));
   assert.equal(existsSync(join(folder, "gone-closed-1.png")), false);
 });
@@ -33,8 +41,6 @@ void test(
     // A folder stands where each file would go, so neither the picture nor the reason can be written.
     for (const kind of ["png", "txt"]) mkdirSync(`${folder}-closed-1.${kind}`);
     const app = await startApp(folder, { language: "en", appearance: "light" });
-    const asked = env["APPLYCALM_E2E_PICTURES"];
-    env["APPLYCALM_E2E_PICTURES"] = "1";
     const failing = async () => {
       try {
         throw new Error("The test's own failure");
@@ -42,12 +48,7 @@ void test(
         await app.close();
       }
     };
-    try {
-      await assert.rejects(failing, /The test's own failure/);
-    } finally {
-      if (asked === undefined) delete env["APPLYCALM_E2E_PICTURES"];
-      else env["APPLYCALM_E2E_PICTURES"] = asked;
-    }
+    await picturesAsked(() => assert.rejects(failing, /The test's own failure/));
     assert.equal(app.page.context().browser()?.isConnected(), false);
   },
 );

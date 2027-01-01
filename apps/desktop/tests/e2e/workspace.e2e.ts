@@ -207,7 +207,8 @@ void test("in Arabic, an English role starts at the start edge", LIMIT, async ()
   try {
     await setPageSize(app.page, SIZES[0]);
     await openScreen(app.page, "workspace/orchard");
-    assert.ok((await app.page.evaluate(headingShortOfStart)) <= 1, "the heading starts elsewhere");
+    const short = await app.page.evaluate(headingShortOfStart);
+    assert.ok(Math.abs(short) <= 1, `the heading starts ${short} px from the edge`);
   } finally {
     await app.close();
   }
@@ -247,7 +248,7 @@ void test("a CV's margin notes read in the app's direction, whatever the CV's", 
       const notes = await app.page.evaluate(notesShortOfStart);
       assert.ok(notes.length > 0, `${screen} shows no margin note`);
       assert.deepEqual(
-        notes.filter((short) => short > 1),
+        notes.filter((short) => Math.abs(short) > 1),
         [],
         `${screen} in ${language}`,
       );
@@ -288,7 +289,7 @@ void test("a message the person wrote sits at the feed's end edge", LIMIT, async
       await openScreen(app.page, "workspace/saffron");
       await app.page.locator("[data-from=person]").scrollIntoViewIfNeeded();
       const { short, startGap } = await app.page.evaluate(personMessage);
-      assert.ok(short <= 1, `${language}: ${short} px short of the end edge`);
+      assert.ok(Math.abs(short) <= 1, `${language}: ${short} px short of the end edge`);
       assert.ok(startGap >= 0.1, `${language}: only ${startGap} of the width from the start`);
     } finally {
       await app.close();

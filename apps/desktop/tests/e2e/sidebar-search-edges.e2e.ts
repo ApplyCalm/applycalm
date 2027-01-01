@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { DATABASE_FILE } from "@applycalm/core/storage";
+import { addApplication } from "@applycalm/core/applications";
+import { DATABASE_FILE, storageLayer } from "@applycalm/core/storage";
+import { Effect } from "effect";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { drag, edge, middle, out, wide, widthOf } from "./frame-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -92,6 +95,17 @@ void test("the sidebar field displays only the text the search accepts", LIMIT, 
 
 void test("editing a query after a list failure reads the list again", LIMIT, async () => {
   const folder = freshFolder("search-recovery");
+  const workspace = join(folder, "workspace");
+  mkdirSync(workspace);
+  // One in the archive has no row of its own, so its row can only come from the search.
+  const added = addApplication({
+    company: "Kestrel Press",
+    roleTitle: "Map Editor",
+    location: null,
+    sourceUrl: "https://example.com/map-editor",
+    status: "archived",
+  });
+  await Effect.runPromise(Effect.provide(added, storageLayer(workspace)));
   const app = await startApp(folder, { language: "en", appearance: "light" });
   try {
     const { page } = app;
@@ -100,16 +114,14 @@ void test("editing a query after a list failure reads the list again", LIMIT, as
     const say = messagesOf("en");
     await shown(field);
     // Only the list reads this column. The search can still return its matching ids.
-    const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE));
+    const db = new DatabaseSync(join(workspace, DATABASE_FILE));
     try {
       db.exec("ALTER TABLE applications RENAME COLUMN posting_state TO unavailable");
       await field.fill("orchard");
       await shown(sidebar.getByRole("alert").filter({ hasText: say("applications.searchFailed") }));
       db.exec("ALTER TABLE applications RENAME COLUMN unavailable TO posting_state");
       await field.fill("kestrel");
-      await shown(sidebar.getByText(say("applications.noMatch"), { exact: true }), {
-        timeout: 5000,
-      });
+      await shown(sidebar.locator("[data-role]").getByText("Map Editor"), { timeout: 5000 });
       assert.equal(await sidebar.getByRole("alert").count(), 0);
     } finally {
       db.close();

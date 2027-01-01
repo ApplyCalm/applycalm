@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
-import { agent, agentEdge, middle, out, widthOf } from "./frame-steps.ts";
+import { agent, agentEdge, middle, out, wide, widthOf } from "./frame-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -27,13 +27,17 @@ const FOOT = ["stash", "step-mode", "agent-picker"];
 const footFacts = (parts: readonly string[]) => {
   const boxes = parts.map((part) => {
     const box = document.querySelector(`[data-part=${part}]`)?.getBoundingClientRect();
-    return box === undefined ? null : { from: box.left, to: box.right };
+    return box === undefined
+      ? null
+      : { from: box.left, to: box.right, top: box.top, end: box.bottom };
   });
   const row = document.dir === "rtl" ? boxes.toReversed() : boxes;
+  const lowestTop = Math.max(...boxes.map((box) => box?.top ?? Infinity));
   const mark = document.querySelector("[data-part=agent-picker] [data-provider-mark]");
   return {
     whole: row.every((box) => box !== null && box.to > box.from),
     apart: row.every((box, at) => at === 0 || (box?.from ?? 0) >= (row[at - 1]?.to ?? 0)),
+    beside: boxes.every((box) => box !== null && box.end > lowestTop),
     marked: mark !== null && mark.getClientRects().length > 0,
   };
 };
@@ -48,10 +52,11 @@ async function throughWidths(page: Page, language: "en" | "ar"): Promise<boolean
   for (let width = NARROWEST; width <= WIDEST; width += 4) {
     await page.mouse.move(from.x + out(language, width - start), from.y);
     const { marked, ...row } = await page.evaluate(footFacts, FOOT);
-    assert.deepEqual(row, { whole: true, apart: true }, `the foot at ${width} px`);
+    assert.deepEqual(row, { whole: true, apart: true, beside: true }, `the foot at ${width} px`);
     marks.push(marked);
   }
   await page.mouse.up();
+  await wide(page, "agent", WIDEST);
   return marks;
 }
 

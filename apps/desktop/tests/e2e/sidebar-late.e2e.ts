@@ -71,7 +71,12 @@ const failsAt = (page: Page, channel: string) =>
   page.evaluate((said) => console.info(said), FAILS + channel);
 
 /** A search whose answer is late says that it runs, and then shows what it found alone. */
-async function searchesLate(page: Page, say: Say, folder: string, language: string) {
+async function searchesLate(
+  page: Page,
+  say: Say,
+  folder: string,
+  { language, found }: { readonly language: string; readonly found: readonly number[] },
+) {
   const field = sidebar(page).getByRole("searchbox", { name: say("frame.searchLabel") });
   await holdsAnswer(page, folder, CHANNELS.searchApplications);
   await field.fill("Planner 3");
@@ -81,6 +86,8 @@ async function searchesLate(page: Page, say: Say, folder: string, language: stri
   await givesAnswer(page, CHANNELS.searchApplications);
   await shown(sidebar(page).getByRole("link", { name: roleOf(3) }), { timeout: STEP_MS });
   assert.equal(await runs.count(), 0);
+  const roles = await sidebar(page).locator("[data-role]").allTextContents();
+  assert.deepEqual(roles, found.map(roleOf));
   await field.press("Escape");
   await shown(heading(page));
 }
@@ -130,7 +137,7 @@ async function triesAgain(page: Page, say: Say, folder: string) {
   await again.press("Enter");
   await shown(again, { state: "detached", timeout: STEP_MS });
   await shown(own.getByText("Rose Planner"));
-  await shownWhen(page, () => document.activeElement?.getAttribute("href") === "#workspace/1");
+  await shown(own.and(page.locator(":focus")));
   await sidebar(page)
     .locator("[data-planted]")
     .evaluateAll((links) => {
@@ -311,7 +318,7 @@ void test(
       const usual = { width: 1280, height: 640 };
       await setPageSize(page, usual);
       await shown(heading(page), { timeout: STEP_MS });
-      await searchesLate(page, say, folder, "en");
+      await searchesLate(page, say, folder, { language: "en", found: [13, 3] });
       await namedElsewhere(page);
       await triesAgain(page, say, folder);
       await dismissesFolded(page, say, folder);
@@ -341,7 +348,7 @@ void test(
     try {
       await setPageSize(page, { width: 1280, height: 768 });
       await shown(heading(page), { timeout: STEP_MS });
-      await searchesLate(page, say, folder, "ar");
+      await searchesLate(page, say, folder, { language: "ar", found: [3] });
       await failsAt(page, CHANNELS.dropSearchAgent);
       await heading(page).click({ button: "right" });
       await page.getByRole("option", { name: say("searches.agent"), exact: true }).click();

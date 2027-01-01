@@ -99,7 +99,10 @@ async function continues(mine: App, next: Locator) {
 async function movesOn(mine: App, at: Page, keyboard: ReturnType<typeof keyboardOf>) {
   const document = mine.page.shown().drawn?.picture.document;
   await at.evaluate((next) => location.assign(next), FOCUSED);
-  await mine.shown("the next page", ({ drawn }) => drawn?.picture.document !== document);
+  await mine.shown(
+    "the next page",
+    ({ drawn }) => drawn?.picture.document !== undefined && drawn.picture.document !== document,
+  );
   await shownWhen(at, () => window.document.activeElement?.id === "email", undefined, {
     timeout: STEP_MS,
   });

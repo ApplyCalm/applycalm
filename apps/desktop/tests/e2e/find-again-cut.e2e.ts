@@ -133,7 +133,9 @@ async function applies(way: Way): Promise<void> {
   await goTo(page, list);
   const title = page.getByText(titleOf(way, "editor"), EXACT);
   const row = main(page).locator("[data-part=found-job]").filter({ has: title });
-  await shown(row.getByText(say("findJobs.look.started"), EXACT), { timeout: STEP_MS });
+  const leads = row.getByText(say("findJobs.look.started"), EXACT);
+  await shown(leads, { timeout: STEP_MS });
+  assert.equal(await leads.getAttribute("href"), "#workspace/1");
   assert.equal(await row.getByRole("checkbox").count(), 0);
   await row.scrollIntoViewIfNeeded();
   await picture("application-waits");

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { after, test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { messagesOf as savedMessages } from "@applycalm/core/messages";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
@@ -107,6 +108,8 @@ void test("a link and a message from the tool go the way of the app's own box", 
     assert.equal(await noticeOf(page).count(), 0);
     const longest = await tool(userData, ["send", "1", "-"], "求".repeat(MESSAGE_MAX));
     assert.equal(longest.code, 0, longest.said);
+    const kept = await page.evaluate(() => window.applycalm.getJob("1"));
+    assert.equal(kept.messages.at(-1)?.text, "求".repeat(MESSAGE_MAX));
     // The site card still waits for the person, and the message started no turn.
     await siteCard(page, say, FORM);
     assert.equal((await runsShown(page)).length, 1);
@@ -214,6 +217,11 @@ void test(
     await withOpened(userData, async () => {
       const early = await tool(userData, ["send", String(messaged), "Lead with the map work."]);
       assert.equal(early.code, 0, early.said);
+      const kept = await store(savedMessages(messaged));
+      assert.deepEqual(
+        kept.map((message) => message.text),
+        ["Lead with the map work."],
+      );
       const begun = await until(
         "turn of the message",
         async () => (await store(runsOf(messaged)))[0],

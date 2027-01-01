@@ -44,7 +44,7 @@ void test("a CV's preview is set in the CV's own language and direction", LIMIT,
 });
 
 void test(
-  "the fit card proposes a CV and offers each of the others, and a chosen one and the facts name the same CV",
+  "the fit card proposes a CV and takes another choice, and an application with its CV chosen names it on the card and in the facts",
   LIMIT,
   async () => {
     const app = await openApp("cvs-fit", "en", "workspace/orchard");
@@ -63,7 +63,7 @@ void test(
       assert.equal(await other.getAttribute("aria-checked"), "true");
       assert.equal(await proposed.count(), 1, "more than one CV chosen");
 
-      // Once chosen, the card and the facts name the same CV, with nothing left to choose.
+      // Another application, whose CV is chosen already: nothing is left to choose.
       await openScreen(app.page, "workspace/fernbrook");
       assert.equal(await app.page.getByRole("radiogroup").count(), 0);
       assert.equal(await app.page.locator("[data-part=feed] [data-cv]").textContent(), "Frontend");

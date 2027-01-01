@@ -82,7 +82,9 @@ export async function adds(here: Page, there: Page, say: Say, folder: string): P
   await shown(waits);
   const question = dialog(there, say("settings.phones.ask"));
   await shown(question.getByText(nameOf(say), { exact: true }));
-  assert.equal(await digitsIn(waits), await digitsIn(question));
+  const digits = await digitsIn(question);
+  assert.match(digits ?? "", /^\P{Nd}*(\p{Nd}\P{Nd}*){6}$/u);
+  assert.equal(await digitsIn(waits), digits);
   await press(there, say("settings.phones.allow"));
   await shown(here.getByText(say("settings.computer.doneHelp")));
 }

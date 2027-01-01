@@ -137,28 +137,32 @@ void test("a page comes back after a job that could not be saved", LIMIT, async 
   }
 });
 
-void test("a job sent on the page of a search that was removed opens", LIMIT, async () => {
-  const say = messagesOf("en");
-  const data = freshFolder("workspace-late-removed");
-  const app = await startApp(data, { language: "en", appearance: "light" }, { main: LIMITS });
-  const { page } = app;
-  try {
-    const search = await page.evaluate(() => window.applycalm.addSearch("Maps, remote"));
-    await page.evaluate((to) => {
-      location.hash = to;
-    }, `#workspace/new/${search}`);
-    const crumb = page.locator("header").getByText("Maps, remote", { exact: true });
-    await shown(crumb, { timeout: STEP_MS });
-    await page.evaluate((id) => window.applycalm.removeSearch(id), search);
-    await shown(crumb, gone);
-    await holdsAnswer(page, data, CHANNELS.startJob, { kind: "started", application: "7" });
-    await send(page, say, forms.pageUrl("employer"));
-    await givesAnswer(page, CHANNELS.startJob);
-    await shownAt(page, /#workspace\/7$/u, { timeout: STEP_MS });
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "the page follows a late start though its search was removed meanwhile",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const data = freshFolder("workspace-late-removed");
+    const app = await startApp(data, { language: "en", appearance: "light" }, { main: LIMITS });
+    const { page } = app;
+    try {
+      const search = await page.evaluate(() => window.applycalm.addSearch("Maps, remote"));
+      await page.evaluate((to) => {
+        location.hash = to;
+      }, `#workspace/new/${search}`);
+      const crumb = page.locator("header").getByText("Maps, remote", { exact: true });
+      await shown(crumb, { timeout: STEP_MS });
+      await page.evaluate((id) => window.applycalm.removeSearch(id), search);
+      await shown(crumb, gone);
+      await holdsAnswer(page, data, CHANNELS.startJob, { kind: "started", application: "7" });
+      await send(page, say, forms.pageUrl("employer"));
+      await givesAnswer(page, CHANNELS.startJob);
+      await shownAt(page, /#workspace\/7$/u, { timeout: STEP_MS });
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 const LOW = { width: 1280, height: 420 };
 const STARRED = ACCOUNTS.flatMap(({ id }) =>

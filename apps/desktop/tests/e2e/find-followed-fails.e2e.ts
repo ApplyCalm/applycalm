@@ -160,7 +160,7 @@ for (const [language, appearance] of [
 
 for (const language of ["en", "ar"] as const)
   void test(
-    `in ${language}, a look again that read no page says which jobs are new`,
+    `in ${language}, a look again that read no page says how many new jobs are of followed employers`,
     LIMIT,
     async () => {
       const userData = freshFolder(`find-followed-unread-${language}`);

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { FrameLocator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { scriptedPhone } from "../scripted-phone.ts";
+import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { asking, cardOf, keptAnswers } from "./approval-steps.ts";
 import { heldIn, pressInBox } from "./box-file.ts";
@@ -84,6 +84,11 @@ function leftAlone(app: Parameters<typeof tabPage>[0], form: string): Page {
   return tab;
 }
 
+/** Hears what was still on its way to the phone, and then that the computer hung up. */
+async function untilClosed(phone: ScriptedPhone): Promise<void> {
+  if ((await phone.next()).type !== "closed") await untilClosed(phone);
+}
+
 void test(
   "with the window closed, the person fills the form from their phone and presses Submit there",
   LIMIT,
@@ -153,9 +158,12 @@ void test(
       await app.page.goto("applycalm://app/index.html#settings/phones");
       await shown(phoneRow(app.page, "Rana’s phone"));
       await removePhone(app.page, say, "Rana’s phone");
-      await assert.rejects(back.until(() => undefined));
+      await untilClosed(again);
       await untilWide(at, wide);
-      assert.throws(() => again.send({ type: "tap", id: 99, tab, picture: 1, x: 5, y: 5 }));
+      assert.throws(
+        () => again.send({ type: "tap", id: 99, tab, picture: 1, x: 5, y: 5 }),
+        /The connection is not open/,
+      );
       assert.equal(submitted(), before);
     } finally {
       await app.close();

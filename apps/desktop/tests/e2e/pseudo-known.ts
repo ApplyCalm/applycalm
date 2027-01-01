@@ -13,7 +13,6 @@ export const KNOWN: readonly Known[] = [
     screens: /./,
     breaks: [
       /^Cut at its start: span "(?:Fernbrook Analytics|Saffron Pay|Quillmark|Brightwater Energy|Kestrel Maps)"$/,
-      /^Cut off: ul "(?:Frontend Engineer, Maps|New application and a few more~)-?\d+m/,
     ],
   },
   {

@@ -110,6 +110,7 @@ void test(
       );
       const view = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
       assert.deepEqual([view.runs.length, view.working], [before, false]);
+      assert.equal(view.messages.at(-1)?.text, "Is it open again?");
       // The status stays as the fit card left it, as the posting watch moves no status.
       assert.equal(view.application.status, waiting.application.status);
     } finally {

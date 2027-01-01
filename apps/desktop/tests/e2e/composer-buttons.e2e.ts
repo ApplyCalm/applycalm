@@ -333,7 +333,7 @@ void test(
       const long = say("composer.off.long", { max: count(SENT_MAX, "en") });
       assert.deepEqual(await buttons(page, say), [{ name: sends, off: true, says: long }]);
       // The box sends its words without the spaces around them, so those count for nothing.
-      await field(page, say).fill(`${"a b ".repeat(SENT_MAX / 4)}   `);
+      await field(page, say).fill(`  ${"a".repeat(SENT_MAX)}   `);
       assert.deepEqual(await buttons(page, say), [on(sends)]);
       await field(page, say).fill(LINK);
       assert.deepEqual(await buttons(page, say), [on(sends)]);

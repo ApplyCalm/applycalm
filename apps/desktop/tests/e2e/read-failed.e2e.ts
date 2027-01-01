@@ -16,15 +16,15 @@ const neverInFront = watchFront();
 const shots = fileURLToPath(new URL("../../dist/e2e/read-failed", import.meta.url));
 mkdirSync(shots, { recursive: true });
 
-/** Each page, the table it can't do without, and what it says without it. */
-const PAGES: readonly (readonly [route: string, table: string, words: string])[] = [
-  ["applications", "thread_state", "applications.readFailed"],
-  ["applications/employers", "followed_employers", "employers.readFailed"],
-  ["profile", "candidate_profile", "profile.readFailed"],
-  ["cv", "cvs", "cvs.readFailed"],
-  ["answers", "qa_memory", "answers.readFailed"],
-  ["settings/browser", "confirmed_sites", "settings.sites.loadFailed"],
-  ["settings/usage", "usage_counts", "usage.readFailed"],
+/** Each page, the table it can't do without, what it says without it, and once it was read. */
+const PAGES: readonly (readonly [route: string, table: string, words: string, read: string])[] = [
+  ["applications", "thread_state", "applications.readFailed", "applications.none"],
+  ["applications/employers", "followed_employers", "employers.readFailed", "employers.none"],
+  ["profile", "candidate_profile", "profile.readFailed", "profile.noContact"],
+  ["cv", "cvs", "cvs.readFailed", "cvs.none"],
+  ["answers", "qa_memory", "answers.readFailed", "answers.none"],
+  ["settings/browser", "confirmed_sites", "settings.sites.loadFailed", "settings.sites.none"],
+  ["settings/usage", "usage_counts", "usage.readFailed", "usage.empty"],
 ];
 
 /** Takes `table` away from the app on `userData`, and gives what puts it back. */
@@ -69,7 +69,7 @@ for (const [language, appearance] of [
       const { page } = app;
       const say = messagesOf(language);
       try {
-        for (const [route, table, words] of PAGES) {
+        for (const [route, table, words, read] of PAGES) {
           const back = without(userData, table);
           await page.evaluate((to) => {
             location.hash = `#${to}`;
@@ -94,6 +94,7 @@ for (const [language, appearance] of [
           back();
           await again.click();
           await shown(failed, { state: "detached", timeout: STEP_MS });
+          await shown(page.getByText(say(read), { exact: true }));
         }
         // As the app opens on it, the sidebar has nothing to show either, and one press reads both.
         const back = without(userData, "thread_state");

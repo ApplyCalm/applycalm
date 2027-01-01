@@ -177,7 +177,10 @@ async function searches(page: Page, say: Say, words: string) {
   await shown(main(page).getByRole("heading", { name: say("findJobs.state.newTitle") }));
 }
 
-/** Each search says how it ended, starts with what the person wrote, and can be removed there. */
+const searchRow = (page: Page, name: string) =>
+  main(page).getByRole("listitem").filter({ hasText: name });
+
+/** Each search says how it ended, and starts with what the person wrote. */
 async function searchesSay(page: Page, say: Say) {
   await searches(page, say, "Map designer");
   await openList(page, say, listAt("jobs-drawn"));
@@ -187,14 +190,33 @@ async function searchesSay(page: Page, say: Say) {
   });
   await searches(page, say, "Illustrator");
   await goTo(page, "#find");
-  const row = (name: string) => main(page).getByRole("listitem").filter({ hasText: name });
-  await shown(row("Map designer").getByText(say("findJobs.cutShort")));
-  await shown(row("Illustrator").getByText(say("findJobs.notYet")));
-  await row("Illustrator").locator("button[aria-haspopup=dialog]").click();
+  await shown(searchRow(page, "Map designer").getByText(say("findJobs.cutShort")));
+  await shown(searchRow(page, "Illustrator").getByText(say("findJobs.notYet")));
+}
+
+/** A search is removed from its row once the person said yes, and no other one goes. */
+async function removesThere(page: Page, say: Say) {
+  const row = searchRow(page, "Illustrator");
   const asks = page.getByRole("alertdialog");
-  await shown(asks.getByText("Illustrator"));
-  await asks.getByRole("button", { name: say("commands.cancel"), exact: true }).click();
-  await shown(asks, { state: "detached" });
+  for (const answer of ["commands.cancel", "searches.removeYes"]) {
+    await row.locator("button[aria-haspopup=dialog]").click();
+    await shown(asks.getByText("Illustrator"));
+    await asks.getByRole("button", { name: say(answer), exact: true }).click();
+    await shown(asks, { state: "detached" });
+    if (answer === "commands.cancel") assert.equal(await row.count(), 1);
+  }
+  await shown(row, { state: "detached" });
+  await shown(searchRow(page, "Map designer"));
+}
+
+/** The limit's line names the time it resets at. */
+async function saysWhen(page: Page, say: Say) {
+  const [start = "", end = ""] = say("findJobs.state.limitAt", { when: "|" }).split("|");
+  const line = main(page).getByText(start);
+  await shown(line, { timeout: STEP_MS });
+  const words = (await line.textContent()) ?? "";
+  // The day and the words of the time follow this computer's zone, so only its hour is read.
+  assert.match(words.slice(start.length, words.indexOf(end)), /\d:\d\d/u);
 }
 
 void test("a look that ends early keeps what it found and offers a way on", LIMIT, async () => {
@@ -246,8 +268,7 @@ void test("a look that ends early keeps what it found and offers a way on", LIMI
     await shown(main(page).locator("[data-part=run-fixes] [data-part=agent-picker]"));
     await picture("limit");
     await button(page, say("findJobs.tryAgain")).click();
-    const until = say("findJobs.state.limitAt", { when: "" }).split(".")[0] ?? "";
-    await shown(main(page).getByText(until), { timeout: STEP_MS });
+    await saysWhen(page, say);
     await picture("limit-time");
     await button(page, say("findJobs.tryAgain")).click();
     await shown(jobRow(page, "Map Tiles Engineer").getByText("Asks for Rust"), {
@@ -255,11 +276,25 @@ void test("a look that ends early keeps what it found and offers a way on", LIMI
     });
     await searchesSay(page, say);
     await picture("searches");
+    await removesThere(page, say);
     assert.equal(toldTasks(userData).length, 7);
   } finally {
     await app.close();
   }
 });
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+const WINDOW: Box = { x: 0, y: 0, width: 1280, height: 760 };
+const holdsBox = (room: Box, box: Box): boolean =>
+  box.x >= room.x &&
+  box.y >= room.y &&
+  box.x + box.width <= room.x + room.width &&
+  box.y + box.height <= room.y + room.height;
 
 /** The one yes to ten jobs scrolls their lines, with its buttons in view. */
 async function asksForTen(page: Page, say: Say) {
@@ -268,9 +303,13 @@ async function asksForTen(page: Page, say: Say) {
   await shown(lines);
   assert.equal(await lines.getByRole("listitem").count(), 10);
   assert.ok(await lines.evaluate((list) => list.scrollHeight > list.clientHeight));
-  const yes = page.getByRole("dialog").getByRole("button", { name: say("findJobs.start.yes") });
-  const box = await yes.boundingBox();
-  assert.ok(box !== null && box.y + box.height < 760, JSON.stringify(box));
+  const dialog = page.getByRole("dialog");
+  const room = await dialog.boundingBox();
+  assert.ok(room !== null);
+  for (const key of ["findJobs.start.yes", "findJobs.start.cancel"]) {
+    const box = await dialog.getByRole("button", { name: say(key), exact: true }).boundingBox();
+    assert.ok(box !== null && holdsBox(room, box) && holdsBox(WINDOW, box), JSON.stringify(box));
+  }
 }
 
 void test("ten jobs can be ticked, and one nobody compared stands apart", LIMIT, async () => {

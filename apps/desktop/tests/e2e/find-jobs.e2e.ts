@@ -71,7 +71,9 @@ interface Way {
 async function leadsThere({ page, say, picture }: Way) {
   for (const at of ["applications", "workspace/new"]) {
     await goTo(page, `#${at}`);
-    await shown(main(page).getByRole("link", { name: say("findJobs.title"), exact: true }));
+    const link = main(page).getByRole("link", { name: say("findJobs.title"), exact: true });
+    await shown(link);
+    assert.equal(await link.getAttribute("href"), "#find");
     await picture(at.replace("/", "-"));
   }
 }

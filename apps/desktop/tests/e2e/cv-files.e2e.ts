@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
+import { Schema } from "effect";
+import { AddCvFilesSchema, CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
 import { freshFolder, LIMIT, startApp, watchFront } from "./app.ts";
 
 const neverInFront = watchFront();
@@ -80,6 +81,14 @@ void test(
         }
       }, CV_FILE_BYTES_MAX + 1);
       assert.equal(refused, true);
+      // The limit alone refuses it, as the page sends one that is a byte shorter whole.
+      const taken = [CV_FILE_BYTES_MAX, CV_FILE_BYTES_MAX + 1].map((size) =>
+        Schema.is(AddCvFilesSchema)({
+          to: 1,
+          files: [{ name: "big.pdf", bytes: new Uint8Array(size) }],
+        }),
+      );
+      assert.deepEqual(taken, [true, false]);
       const big = await app.page.evaluate(async (size) => {
         const head = new TextEncoder().encode("%PDF-1.7");
         const { id } = await window.applycalm.openCvImport(null);
