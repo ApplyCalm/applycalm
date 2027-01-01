@@ -3399,7 +3399,7 @@
     },
     "cv": {
       "onlyChanges": "Only the lines that change show here.",
-      "sendFirst": "The agent has not answered your comments. Press Send comments to send them again with what you wrote since.",
+      "sendFirst": "The agent has not answered your comments. Press Send comments to send them again. A new comment on the same change replaces the earlier one.",
       "madeUnchanged": "Your CV as it is in ApplyCalm",
       "onlyChangesSee": "Only the lines that change show here. To read the whole CV, press See this file.",
       "made": "Your CV, with the changes you keep",
