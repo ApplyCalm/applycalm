@@ -228,7 +228,9 @@ function plantFaults(): void {
   pane.prepend(block);
   const over = add("p", "Over the product's name");
   const name = document.createRange();
-  name.selectNodeContents(document.querySelector("[data-part=brand]") ?? document.body);
+  name.selectNodeContents(
+    document.querySelector("[data-part=brand] > .text-heading") ?? document.body,
+  );
   const { top, left } = name.getBoundingClientRect();
   Object.assign(over.style, { position: "fixed", top: `${top}px`, left: `${left}px` });
   for (const link of document.querySelectorAll("nav a")) link.setAttribute("aria-current", "page");
@@ -338,7 +340,7 @@ void test("words a sheet covers stay hidden when the page is inert", LIMIT, asyn
       ] as const) {
         const small = document.createElement("p");
         small.textContent = words;
-        small.style.cssText = `position: fixed; top: 50vh; ${side}: 16px; font-size: 10px;`;
+        small.style.cssText = `position: fixed; top: 50vh; ${side}: 16px; z-index: 10; font-size: 10px;`;
         document.body.firstElementChild?.prepend(small);
       }
       for (const part of document.body.children) if (part instanceof HTMLElement) part.inert = true;
