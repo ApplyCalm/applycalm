@@ -8,7 +8,7 @@ import type { Clock } from "@applycalm/core/phone-side/clock";
 import { readCode } from "@applycalm/core/phone-side/code";
 import type { SafeBox } from "@applycalm/core/phone-side/kept";
 import { type LinkView, PhoneLink } from "@applycalm/core/phone-side/phone-link";
-import type { Dials } from "@applycalm/core/phone-side/ways";
+import { type AtServer, type Dials, type Meets, socketAt } from "@applycalm/core/phone-side/ways";
 import { writePrivateFile } from "@applycalm/core/private-file";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 import type { ComputerTabs, OtherComputer, PairStart } from "../shared/other-computer.ts";
@@ -34,13 +34,22 @@ const clock: Clock = {
   steady: () => performance.now(),
 };
 
-/** Whatever answers at an address, no message it sends can fill this computer's memory. */
-const dials: Dials = (url) => {
-  const socket = new WebSocket(url, { maxPayload: FRAME_MAX, perMessageDeflate: false });
+/** Whatever answers at an address or the server, no message it sends can fill this computer's
+ * memory. */
+function opens(url: string, headers: Readonly<Record<string, string>> = {}): WebSocket {
+  const limits = { maxPayload: FRAME_MAX, perMessageDeflate: false };
+  const socket = new WebSocket(url, { ...limits, headers });
   // Its close comes next, and the call goes on from that.
   socket.on("error", () => undefined);
   return socket;
-};
+}
+const dials: Dials = (url) => opens(url);
+const meetsAt =
+  (server: AtServer): Meets =>
+  (key) => {
+    const { url, headers } = socketAt(server, key);
+    return opens(url, headers);
+  };
 
 /** What this computer keeps of the other one, in the app's `data` folder. */
 export function fileBox(data: string): SafeBox {
@@ -66,8 +75,18 @@ export function fileBox(data: string): SafeBox {
   };
 }
 
-/** What the page sees of `view`, on the connection `opened`. */
-function shownView(view: LinkView, opened: number): OtherComputer {
+type Paired = Extract<LinkView, { readonly state: "paired" }>;
+
+/** What the page sees of the way through ApplyCalm's own server. */
+const atServer = ({ canMeet, tooOldForServer, throughServer }: Paired) =>
+  ({
+    server: tooOldForServer ? "tooOld" : canMeet ? "ready" : "notYet",
+    ...(throughServer ? { throughServer } : {}),
+  }) as const;
+
+/** What the page sees of `view`, on the connection `opened`, in a build that knows the server or
+ * not. */
+function shownView(view: LinkView, opened: number, knowsServer: boolean): OtherComputer {
   if (view.state === "pairing")
     return { state: "pairing", ...(view.digits === undefined ? {} : { digits: view.digits }) };
   if (view.state !== "paired") return view;
@@ -78,6 +97,7 @@ function shownView(view: LinkView, opened: number): OtherComputer {
     opened,
     host,
     old,
+    ...(knowsServer ? atServer(view) : {}),
     ...(name === undefined ? {} : { name }),
     ...(waiting === undefined ? {} : { waiting }),
     ...(line === undefined ? {} : { line }),
@@ -90,6 +110,8 @@ interface OtherComputerOptions {
   readonly data: string;
   /** What this computer calls itself to the other one. */
   readonly name: string;
+  /** ApplyCalm's own server, in a build that knows it. */
+  readonly server: AtServer | undefined;
   readonly changed: () => void;
   readonly heard: (message: FromComputer) => void;
 }
@@ -109,9 +131,16 @@ export class OtherComputerLink {
 
   constructor(options: OtherComputerOptions) {
     this.#options = options;
+    const { data, server } = options;
     this.#link = new PhoneLink(
-      { crypto: nodeCrypto, digest: async (bytes) => nodeCrypto.sha256(bytes), clock, dials },
-      fileBox(options.data),
+      {
+        crypto: nodeCrypto,
+        digest: async (bytes) => nodeCrypto.sha256(bytes),
+        clock,
+        dials,
+        meets: server === undefined ? undefined : meetsAt(server),
+      },
+      fileBox(data),
     );
     this.#link.listen(() => {
       this.#counts();
@@ -124,7 +153,8 @@ export class OtherComputerLink {
     });
   }
 
-  readonly view = (): OtherComputer => shownView(this.#link.view(), this.#opened);
+  readonly view = (): OtherComputer =>
+    shownView(this.#link.view(), this.#opened, this.#options.server !== undefined);
   /** How often it was connected to the other computer, which the page knows a connection by. */
   readonly opened = (): number => this.#opened;
   readonly tabs = (): ComputerTabs | undefined =>

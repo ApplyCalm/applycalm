@@ -41,7 +41,7 @@ export interface CallSocket {
 export type Dials = (url: string) => CallSocket;
 
 /** Opens a socket at the server, where the computer waits with its part of `key`. */
-export type Meets = (key: MeetKey) => WebSocket;
+export type Meets = (key: MeetKey) => CallSocket;
 
 export interface AtServer {
   readonly address: string;

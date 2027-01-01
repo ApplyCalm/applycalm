@@ -22,6 +22,11 @@ const PairedSchema = Schema.Struct({
   atWork,
   /** Whether that is from before the connection was lost. */
   old: Schema.Boolean,
+  /** Whether this one can meet it at ApplyCalm's own server: it has a key for that, has none yet, or
+   * is too old for the server. Left out in a build that knows no server. */
+  server: Schema.optionalKey(Schema.Literals(["ready", "notYet", "tooOld"])),
+  /** Whether it was last connected that way. */
+  throughServer: Schema.optionalKey(Schema.Literal(true)),
 });
 export type PairedComputer = typeof PairedSchema.Type;
 

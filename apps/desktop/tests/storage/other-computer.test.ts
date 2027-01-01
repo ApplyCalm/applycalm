@@ -1,23 +1,20 @@
 // The other computer whose applications this one opens, against Phone access of a real one on a real
 // socket. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { after, test } from "node:test";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
-import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import { LOOKS, OTHER_COMPUTER_FILE, OtherComputerLink } from "../../src/main/other-computer.ts";
+import { LOOKS } from "../../src/main/other-computer.ts";
 import { computerKey } from "../../src/main/phone-key.ts";
 import { SEES_MS } from "../../src/main/phone-notices.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
-import { isOfTabs, type OtherComputer } from "../../src/shared/other-computer.ts";
+import { isOfTabs } from "../../src/shared/other-computer.ts";
 import { inTime } from "../scripted-phone.ts";
-import { testFolder } from "./folder.ts";
 import { longMessage } from "./long-message.ts";
 import { asking, type Desk, newInvite, shows, withPhones } from "./phone-desk.ts";
+import { dataFolder, failed, open, pairs, second } from "./second-computer.ts";
 
-const root = testFolder("other-computer");
 const FORM = { id: 61, title: "Apply", address: "https://harbour.example/apply" };
 const MOVES = { canGoBack: false, canGoForward: false, loading: false };
 const SAID = {
@@ -31,57 +28,6 @@ function opensForm({ live }: Desk): void {
   const tabs = [{ ...FORM, visit: 1 }];
   const state = { title: "", address: "", look: "system", shown: 0, tabs, ...MOVES } as const;
   live.tabs = [{ application: 7, state }];
-}
-const links: OtherComputerLink[] = [];
-// A test that fails before its own quit must not keep the run open.
-after(() => Promise.all(links.map((link) => link.quit())));
-
-/** ApplyCalm on a second computer, with the folder `data` of its own. */
-function second(data = mkdtempSync(join(root, "data-"))) {
-  let news = Promise.withResolvers<void>();
-  const told = () => {
-    news.resolve();
-    news = Promise.withResolvers();
-  };
-  const heard: FromComputer[] = [];
-  const link = new OtherComputerLink({
-    data,
-    name: "Kitchen Mac",
-    changed: told,
-    heard: (message) => {
-      heard.push(message);
-      told();
-    },
-  });
-  links.push(link);
-  const until = async <T>(fits: (view: OtherComputer) => T | undefined): Promise<T> => {
-    for (;;) {
-      const { promise } = news;
-      const found = fits(link.view());
-      if (found !== undefined) return found;
-      await inTime(promise);
-    }
-  };
-  return { link, data, heard, until, file: join(data, OTHER_COMPUTER_FILE) };
-}
-type Second = ReturnType<typeof second>;
-
-const open = (view: OtherComputer) =>
-  view.state === "paired" && view.connection === "open" && view.waiting !== undefined
-    ? view
-    : undefined;
-
-const failed = (view: OtherComputer) => (view.state === "pairingFailed" ? view : undefined);
-
-/** Pairs `here` with the computer of `desk`, whose person presses Allow. */
-async function pairs(desk: Desk, here: Second) {
-  await here.link.start();
-  assert.equal(await here.link.pair(` ${writeInvite(await newInvite(desk))}\n`), "started");
-  const { ask, name, digits } = await asking(desk);
-  const shown = await here.until((view) => (view.state === "pairing" ? view.digits : undefined));
-  assert.deepEqual([name, shown], ["Kitchen Mac", digits]);
-  await desk.access.answer(ask, true);
-  return here.until(open);
 }
 
 void test("It pairs by the other computer's code as a phone does, and keeps the key for itself", () =>
@@ -200,7 +146,7 @@ void test("A second code changes nothing while the other computer asks about thi
 void test("Coming back to the window calls no computer again whose code failed", async () => {
   const here = second();
   await here.link.start();
-  const { publicKey } = await computerKey(mkdtempSync(join(root, "data-")));
+  const { publicKey } = await computerKey(dataFolder());
   await withPhones(async (desk) => {
     const { code } = await newInvite(desk);
     // Nothing listens at port 1.
@@ -248,7 +194,7 @@ void test("It takes no longer message than the connection has, whatever an addre
   const here = second();
   await here.link.start();
   const { closed, port } = await longMessage();
-  const { publicKey } = await computerKey(mkdtempSync(join(root, "data-")));
+  const { publicKey } = await computerKey(dataFolder());
   await withPhones(async (desk) => {
     const { code } = await newInvite(desk);
     await here.link.pair(writeInvite({ hosts: ["127.0.0.1"], port, key: publicKey, code }));
