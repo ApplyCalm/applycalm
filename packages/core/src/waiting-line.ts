@@ -103,7 +103,7 @@ export const waitingLine = Effect.gen(function* () {
  * yes for a reset ends as the person asks for the turn themselves.
  */
 function askedAgain(before: Waiting | undefined, { phone, limit, ...given }: Asked): Asked {
-  // What a phone agreed to send goes with it, once the person asks at the computer.
+  // A desktop press clears the phone's search agreement.
   const agreed = before?.phone === undefined || phone !== undefined;
   const said: Asked =
     Object.keys(given).length > 0

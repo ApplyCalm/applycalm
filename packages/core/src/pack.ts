@@ -5,13 +5,14 @@ import { randomBytes } from "node:crypto";
 import { constants, lstatSync, renameSync } from "node:fs";
 import { lstat, open, realpath, unlink } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { Clock, Data, Effect, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { Clock, Data, Effect, Schema } from "effect";
+import { SqlClient } from "effect/sql";
 import { cvFileShown } from "./approved-files.ts";
-import { applicationFolder, storedRoute } from "./applications.ts";
+import { applicationFolder } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
 import { sinceCard } from "./page-waits.ts";
-import { append, atWork, changeStatus, RunNotFound, runsOf } from "./runs.ts";
+import { isMissing, PRIVATE_FILE_MODE } from "./private-file.ts";
+import { append, atWork, changeStatus, routeOf, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -20,7 +21,6 @@ export const MAILTO_MAX_LENGTH = 2000;
 
 const LOCAL_CHARS = /^[A-Za-z0-9.!$'*+\-_]+$/;
 const DOMAIN_LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
-const PRIVATE_MODE = 0o600;
 const NOFOLLOW_FLAGS =
   constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
 
@@ -102,9 +102,6 @@ export class InvalidEmailDraft extends Data.TaggedError("InvalidEmailDraft")<{
   readonly reason: string;
 }> {}
 
-const isMissing = (error: unknown): boolean =>
-  error instanceof Error && "code" in error && error.code === "ENOENT";
-
 function isInside(root: string, candidate: string): boolean {
   const rel = relative(root, candidate);
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
@@ -148,12 +145,11 @@ export const stagedAt = (target: string): string =>
 export const isStaged = (path: string): boolean =>
   /^applications[/\\][^/\\]+[/\\](?:pack|email)\.json\.[0-9a-f]{16}\.tmp$/.test(path);
 
-/** Writes `data` to a private 0600 temp file beside `target` using O_EXCL and O_NOFOLLOW. */
 async function stagePrivateFile(target: string, data: string): Promise<string> {
   const temp = stagedAt(target);
-  const handle = await open(temp, NOFOLLOW_FLAGS, PRIVATE_MODE);
+  const handle = await open(temp, NOFOLLOW_FLAGS, PRIVATE_FILE_MODE);
   try {
-    await handle.chmod(PRIVATE_MODE);
+    await handle.chmod(PRIVATE_FILE_MODE);
     await handle.writeFile(data, "utf8");
     await handle.sync();
   } catch (error) {
@@ -185,27 +181,6 @@ const keepWithFile = <A, E, R>(staged: string, target: string, rows: Effect.Effe
     yield* sql.withTransaction(Effect.andThen(rows, putting)).pipe(Effect.onError(() => clearing));
   });
 
-const RunRoute = Schema.Struct({
-  application: Schema.Int,
-  route: Schema.NullOr(Schema.String),
-});
-
-const runApplicationRoute = (runId: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const find = SqlSchema.findOneOption({
-      Request: Schema.Int,
-      Result: RunRoute,
-      execute: (key) => sql`
-        SELECT a.id AS application, ${storedRoute(sql)} AS route
-        FROM agent_runs r JOIN applications a ON a.id = r.application_id WHERE r.id = ${key}
-      `,
-    });
-    const found = yield* find(runId);
-    if (Option.isNone(found)) return yield* new RunNotFound({ id: runId });
-    return found.value;
-  });
-
 const approvedCvFile = (application: number, kind: "pack" | "emailDraft") =>
   Effect.gen(function* () {
     // What was made for a CV before the one on the last card is over.
@@ -223,65 +198,62 @@ const resolveSafeTarget = (workspace: string, dir: string, fileName: "pack.json"
     catch: (error) => (error instanceof UnsafePath ? error : new UnsafePath({ path: dir })),
   });
 
-/**
- * Validates and prepares a job-board pack for run `runId`: verifies `board_only` route, an
- * approved CV, no prior pack, and a safe non-symlink target path; stages the 0600 file,
- * then keeps the rows and `pack.json` in one step.
- */
-export const preparePack = (workspace: string, runId: number, input: PackInput) =>
+const prepare = (
+  workspace: string,
+  runId: number,
+  draft: { kind: "pack"; input: PackInput } | { kind: "emailDraft"; input: EmailDraftInput },
+) =>
   Effect.gen(function* () {
     const happened = yield* now;
     yield* atWork(runId);
-    const { application, route } = yield* runApplicationRoute(runId);
-    if (route !== "board_only")
-      return yield* new WrongRoute({ id: application, expected: "board_only", actual: route });
+    const { application, route } = yield* routeOf(runId);
+    const expected = draft.kind === "pack" ? "board_only" : "email";
+    if (route !== expected)
+      return yield* new WrongRoute({ id: application, expected, actual: route });
     const dir = yield* applicationFolder(application);
     if (dir === null) return yield* new JobNotRecorded({ id: application });
-    const file = yield* approvedCvFile(application, "pack");
-    const target = yield* resolveSafeTarget(workspace, dir, "pack.json");
-    const payload = { file, answers: input.answers, note: input.note, at: happened };
+    const file = yield* approvedCvFile(application, draft.kind);
+    const target = yield* resolveSafeTarget(
+      workspace,
+      dir,
+      draft.kind === "pack" ? "pack.json" : "email.json",
+    );
+    const event =
+      draft.kind === "pack"
+        ? {
+            kind: draft.kind,
+            file,
+            answers: draft.input.answers,
+            note: draft.input.note,
+            at: happened,
+          }
+        : { kind: draft.kind, ...draft.input, file, at: happened };
+    const { kind, ...payload } = event;
     const staged = yield* Effect.promise(() =>
       stagePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`),
     );
     const rows = Effect.gen(function* () {
       yield* atWork(runId);
-      yield* approvedCvFile(application, "pack");
-      yield* append(runId, [{ kind: "pack", ...payload }]);
+      yield* approvedCvFile(application, kind);
+      yield* append(runId, [event]);
       yield* changeStatus(application, "ready");
     });
     yield* keepWithFile(staged, target, rows);
-    return { file, answers: input.answers, note: input.note };
+    return file;
   });
 
-/**
- * Validates and saves an application email draft for run `runId`: verifies `email` route, an
- * approved CV, no prior draft, and a safe non-symlink target path; stages the 0600 file,
- * then keeps the rows and `email.json` in one step.
- */
+export const preparePack = (workspace: string, runId: number, input: PackInput) =>
+  Effect.map(prepare(workspace, runId, { kind: "pack", input }), (file) => ({
+    file,
+    answers: input.answers,
+    note: input.note,
+  }));
+
 export const keepEmailDraft = (workspace: string, runId: number, input: EmailDraftInput) =>
-  Effect.gen(function* () {
-    const happened = yield* now;
-    yield* atWork(runId);
-    const { application, route } = yield* runApplicationRoute(runId);
-    if (route !== "email")
-      return yield* new WrongRoute({ id: application, expected: "email", actual: route });
-    const dir = yield* applicationFolder(application);
-    if (dir === null) return yield* new JobNotRecorded({ id: application });
-    const file = yield* approvedCvFile(application, "emailDraft");
-    const target = yield* resolveSafeTarget(workspace, dir, "email.json");
-    const payload = { ...input, file, at: happened };
-    const staged = yield* Effect.promise(() =>
-      stagePrivateFile(target, `${JSON.stringify(payload, null, 2)}\n`),
-    );
-    const rows = Effect.gen(function* () {
-      yield* atWork(runId);
-      yield* approvedCvFile(application, "emailDraft");
-      yield* append(runId, [{ kind: "emailDraft", ...payload }]);
-      yield* changeStatus(application, "ready");
-    });
-    yield* keepWithFile(staged, target, rows);
-    return { ...input, file };
-  });
+  Effect.map(prepare(workspace, runId, { kind: "emailDraft", input }), (file) => ({
+    ...input,
+    file,
+  }));
 
 /** The email drafted for the CV `application` has now, or undefined when none was saved. */
 export const latestEmailDraft = (application: number) =>

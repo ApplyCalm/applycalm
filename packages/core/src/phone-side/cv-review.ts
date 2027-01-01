@@ -56,7 +56,6 @@ export const ownGoes = (changes: CvChanges, review: Review): boolean =>
   keptIn(changes, review).length === 0 &&
   (review.own ?? changes.original.goes);
 
-/** The person keeps the change at `index`, or turns it off. */
 export const keeping = (review: Review, index: number, kept: boolean): Review => ({
   ...review,
   moved: new Map([...review.moved, [index, kept]]),

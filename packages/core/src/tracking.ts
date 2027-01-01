@@ -25,7 +25,7 @@ import { SENT } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
 import { wasSent } from "./sent-times.ts";
 import { ownHost } from "./confirmed.ts";
-import { changeApplication, confirmedHosts, runsOf } from "./runs.ts";
+import { changeApplication, confirmedHosts, runsOf, type StoredRun } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -116,11 +116,8 @@ export const undoArchive = (application: number, place: Place) =>
 
 const Move = Schema.Struct({ status: ApplicationStatus, at: Schema.String });
 
-/**
- * The moves of `application`, the first first: each the person made, and the one to Applied it
- * made by itself, with the site that said the application arrived (sent-forms.ts).
- */
-const movesOf = (application: number) =>
+// A move to Applied includes the site only when that site confirmed receipt.
+const movesOf = (application: number, runs: readonly StoredRun[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const findAll = SqlSchema.findAll({
@@ -130,7 +127,7 @@ const movesOf = (application: number) =>
         SELECT status, moved_at AS at FROM status_moves WHERE application_id = ${key} ORDER BY id
       `,
     });
-    const arrived = (yield* runsOf(application)).flatMap((run) =>
+    const arrived = runs.flatMap((run) =>
       run.events.flatMap((event) => (event.kind === "applied" ? [event] : [])),
     );
     return (yield* findAll(application)).map((move) => {
@@ -153,13 +150,12 @@ const cvName = (id: number) =>
     return found.value.name;
   });
 
-/**
- * The CV approved for `application`: the id and name of the CV it came from, and the file of it the
- * form holds, or the one approved until a form holds any.
- */
-export const sentCv = (application: number) =>
+// Prefer the file on the form when it differs from the approved file.
+export const sentCv = (application: number) => Effect.flatMap(runsOf(application), approvedIn);
+
+const approvedIn = (runs: readonly StoredRun[]) =>
   Effect.gen(function* () {
-    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    const events = runs.flatMap((run) => run.events);
     const approved = events.findLastIndex((event) => event.kind === "tailorApproved");
     const approval = events[approved];
     const tailored = events.slice(0, approved).findLast((event) => event.kind === "tailor");
@@ -190,12 +186,13 @@ const jobText = (workspace: string, application: number) =>
 export const keptRecord = (workspace: string, application: number) =>
   Effect.gen(function* () {
     yield* statusOf(application);
+    const runs = yield* runsOf(application);
     return {
-      site: ownHost(yield* runsOf(application), yield* confirmedHosts(application)) ?? null,
-      cv: yield* sentCv(application),
+      site: ownHost(runs, yield* confirmedHosts(application)) ?? null,
+      cv: yield* approvedIn(runs),
       answers: yield* givenAnswers(application),
       job: yield* jobText(workspace, application),
-      moves: yield* movesOf(application),
+      moves: yield* movesOf(application, runs),
       activeMs: yield* activeTimeOf(application),
     };
   });

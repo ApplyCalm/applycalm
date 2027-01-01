@@ -4,7 +4,6 @@ import { Schema } from "effect";
 import { Preferences } from "../preferences.ts";
 
 const Texts = Schema.Array(Schema.String);
-/** A thing of the person's by its number and name. */
 const Named = Schema.Struct({ id: Schema.String, name: Schema.String });
 export type Named = typeof Named.Type;
 

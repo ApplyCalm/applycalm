@@ -15,22 +15,24 @@ export const ListAsked = Schema.Struct({
 });
 export type ListAsked = typeof ListAsked.Type;
 
+export const ListedStatus = Schema.Literals([
+  "inbox",
+  "inProgress",
+  "needsYou",
+  "ready",
+  "applied",
+  "interview",
+  "offer",
+  "archived",
+]);
+
 const Listed = Schema.Struct({
   ...Row,
   /** Null until the agent reads the job. */
   company: Schema.NullOr(Schema.String),
   role: Schema.NullOr(Schema.String),
   /** As the Applications page has it. */
-  status: Schema.Literals([
-    "inbox",
-    "inProgress",
-    "needsYou",
-    "ready",
-    "applied",
-    "interview",
-    "offer",
-    "archived",
-  ]),
+  status: ListedStatus,
   /** The posting closed, so the agent works on it no more. */
   closed: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -44,7 +46,6 @@ export const PhoneApplications = Schema.Struct({
 });
 export type PhoneApplications = typeof PhoneApplications.Type;
 
-/** What a link the phone sent did. */
 export const LinkStarted = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("started"), application: Application }),
   /** The link has an application already, so nothing started. */

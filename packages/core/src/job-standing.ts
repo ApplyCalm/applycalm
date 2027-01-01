@@ -44,7 +44,7 @@ const Applied = Schema.Struct({
 });
 
 /** An address up to what a site adds to its page, which one job's addresses share. */
-const pageOf = (address: string): string => address.split(/[?#]/u, 1)[0]?.toLowerCase() ?? address;
+const pageOf = (address: string): string => address.replace(/[?#].*/su, "").toLowerCase();
 
 /** Keeps the addresses on a page of `pages`, as no other is one of theirs and a list holds thousands. */
 const onPagesOf = (pages: readonly string[]) => {

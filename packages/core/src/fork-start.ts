@@ -46,12 +46,12 @@ export interface Tailored {
 /** The tailored CV of `runs`: with the changes the person kept once they approved, or with each. */
 export function tailoredOf(runs: readonly StoredRun[]): Tailored | undefined {
   const events = sinceCard(runs);
-  const tailor = events.findLast((event) => event.kind === "tailor");
+  const at = events.findLastIndex((event) => event.kind === "tailor");
+  const tailor = events[at];
   if (tailor?.kind !== "tailor") return undefined;
-  const last = events.at(-1) === tailor ? undefined : events.slice(events.lastIndexOf(tailor));
-  const approval = last?.find((event) => event.kind === "tailorApproved");
+  const approval = events.slice(at + 1).find((event) => event.kind === "tailorApproved");
   const { cv, patches } = tailor;
-  if (approval?.kind !== "tailorApproved") return { cv, patches };
+  if (approval === undefined) return { cv, patches };
   return { cv, patches: patches.filter((_, index) => approval.kept.includes(index)) };
 }
 

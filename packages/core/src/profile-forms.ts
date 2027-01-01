@@ -120,7 +120,7 @@ export function readJob(get: Fields, jobId: string | null): Read<JobInput, JobFi
   if (!unknown && !isYear(from)) problems.from = "year";
   const end = endProblem(from, to);
   if (end !== undefined) problems.to = end;
-  const rest = { company, role, to: to === "" ? null : to };
+  const rest = { company, role, to };
   return done(
     jobId === null ? { jobId, from, ...rest } : { jobId, from: unknown ? null : from, ...rest },
     problems,

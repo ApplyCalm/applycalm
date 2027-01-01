@@ -2,6 +2,7 @@
 // their jobs (ARCHITECTURE §8). It is apart from the desktop's own view, so that one can change
 // without breaking a phone. The words of a posting stay on the computer.
 import { Schema } from "effect";
+import { ListedStatus } from "./applications.ts";
 import { Application } from "./fields.ts";
 
 /** The most jobs one yes starts, at the computer and from a phone. */
@@ -84,18 +85,7 @@ const Job = Schema.Struct({
   cv: Schema.NullOr(RowId),
   /** The application that stands on it already, with its status. */
   application: Schema.NullOr(Application),
-  came: Schema.NullOr(
-    Schema.Literals([
-      "inbox",
-      "inProgress",
-      "needsYou",
-      "ready",
-      "applied",
-      "interview",
-      "offer",
-      "archived",
-    ]),
-  ),
+  came: Schema.NullOr(ListedStatus),
   /** The person said no to it. */
   no: Schema.Boolean,
   /** It is new since they saw the list before its last look. */

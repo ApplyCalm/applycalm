@@ -198,7 +198,6 @@ interface Stored {
   readonly characters: number;
 }
 
-/** Adds the row of a file that came with `owner`, and gives its number. */
 const addRow = (sql: SqlClient.SqlClient, owner: Owner, file: Stored) =>
   "question" in owner
     ? addAnswerFile(sql, owner, file)

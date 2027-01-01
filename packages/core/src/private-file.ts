@@ -1,6 +1,6 @@
 // Keeps personal-data files readable only by the person (0600 on Unix, Next 66 / Next 71).
 import { closeSync, fchmodSync, fsyncSync, openSync, rmSync, writeFileSync } from "node:fs";
-import { chmod, open } from "node:fs/promises";
+import { chmod, open, readdir } from "node:fs/promises";
 
 /** Owner read and write only, matching the error log's file mode. */
 export const PRIVATE_FILE_MODE = 0o600;
@@ -8,6 +8,16 @@ export const PRIVATE_FILE_MODE = 0o600;
 /** Whether `error` says the file is not there. */
 export const isMissing = (error: unknown): boolean =>
   error instanceof Error && "code" in error && error.code === "ENOENT";
+
+/** The names in `dir`, or none when it is not there. */
+export async function namesIn(dir: string): Promise<string[]> {
+  try {
+    return await readdir(dir);
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
+}
 
 const alreadyExists = (error: unknown): boolean =>
   error instanceof Error && "code" in error && error.code === "EEXIST";

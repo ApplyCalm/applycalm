@@ -354,7 +354,6 @@ export const appliedAtOf = (id: number) =>
     return found.value.appliedAt;
   });
 
-/** The status of application `id`. */
 export const statusOf = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

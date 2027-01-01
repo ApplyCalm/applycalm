@@ -52,9 +52,8 @@ const personHas = (run: StoredRun): boolean =>
 function goesOnAlone(due: DueTurn, runs: readonly StoredRun[]): boolean {
   const last = runs.at(-1);
   if (due === "none" || due === "noCv" || due === "search") return false;
-  if (cutOff(last) !== "agent" || keepsClosing(runs)) return false;
-  if (due !== "fill") return true;
-  return last === undefined || !personHas(last);
+  if (last === undefined || cutOff(last) !== "agent" || keepsClosing(runs)) return false;
+  return due !== "fill" || !personHas(last);
 }
 
 /** An application that goes on, and its job link, which one still searching has none of. */

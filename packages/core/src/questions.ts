@@ -108,34 +108,31 @@ interface Question {
   readonly answer: Answer | undefined;
 }
 
-/** The questions of `application`, in the order they were asked. */
-const questionsOf = (application: number) =>
-  Effect.gen(function* () {
-    const runs = yield* runsOf(application);
-    const events = runs.flatMap((run) => run.events.map((event) => ({ run: run.id, event })));
-    const answers = new Map<number, Answer>();
-    for (const { event } of events) if (event.kind === "answer") answers.set(event.number, event);
-    return events.flatMap(({ run, event }): Question[] =>
-      event.kind === "question" ? [{ run, asked: event, answer: answers.get(event.number) }] : [],
-    );
-  });
+function questionsIn(runs: Effect.Success<ReturnType<typeof runsOf>>) {
+  const events = runs.flatMap((run) => run.events.map((event) => ({ run: run.id, event })));
+  const answers = new Map<number, Answer>();
+  for (const { event } of events) if (event.kind === "answer") answers.set(event.number, event);
+  return events.flatMap(({ run, event }): Question[] =>
+    event.kind === "question" ? [{ run, asked: event, answer: answers.get(event.number) }] : [],
+  );
+}
 
 /** The questions of `application` that wait on the person, the first first. By hand, none does. */
 export const waitingQuestions = (application: number) =>
   Effect.gen(function* () {
-    if (byHand(yield* runsOf(application))) return [];
-    const questions = yield* questionsOf(application);
-    return questions.flatMap(({ asked, answer }) => (answer === undefined ? [asked] : []));
+    const runs = yield* runsOf(application);
+    if (byHand(runs)) return [];
+    return questionsIn(runs).flatMap(({ asked, answer }) => (answer === undefined ? [asked] : []));
   });
 
 /** Every question `application` asked, answered or not. */
 export const askedBy = (application: number) =>
-  Effect.map(questionsOf(application), (questions) => questions.map(({ asked }) => asked.question));
+  Effect.map(runsOf(application), (runs) => questionsIn(runs).map(({ asked }) => asked.question));
 
 /** The person's answers for `application`, each with its question, in the order they were asked. */
 export const givenAnswers = (application: number) =>
-  Effect.map(questionsOf(application), (questions) =>
-    questions.flatMap(({ asked, answer }) =>
+  Effect.map(runsOf(application), (runs) =>
+    questionsIn(runs).flatMap(({ asked, answer }) =>
       answer === undefined || "blank" in answer
         ? []
         : [{ question: asked.question, answer: answer.text }],
@@ -149,7 +146,7 @@ export type ToldAnswer =
 export const toldAnswers = (application: number) =>
   Effect.gen(function* () {
     const attached = (yield* answerFiles(application)).filter(({ kind }) => knownKind(kind));
-    return (yield* questionsOf(application)).flatMap(({ asked, answer }): ToldAnswer[] => {
+    return questionsIn(yield* runsOf(application)).flatMap(({ asked, answer }): ToldAnswer[] => {
       if (answer === undefined) return [];
       if ("blank" in answer) return [{ question: asked.question, blank: true }];
       const files = attached
@@ -232,14 +229,14 @@ export const askQuestion = (
     const asking = Effect.gen(function* () {
       yield* atWork(id);
       const application = yield* applicationOf(id);
-      const asked = yield* questionsOf(application);
-      const same = asked.find((each) => plainOf(each.asked.question) === plainOf(question));
+      const runs = yield* runsOf(application);
+      const same = questionsIn(runs).find((q) => plainOf(q.asked.question) === plainOf(question));
       if (same?.answer !== undefined) {
         if ("blank" in same.answer) return yield* new LeftBlank({ number: same.asked.number });
         return yield* new AlreadyAnswered({ answer: same.answer.text });
       }
       if (same !== undefined) return yield* new AlreadyAsked({ number: same.asked.number });
-      const number = nextQuestionNumber(yield* runsOf(application));
+      const number = nextQuestionNumber(runs);
       const original = fromSaved === undefined ? undefined : yield* originalOf(fromSaved, seen);
       const noDraft = yesNo || (optionalDemographic && original === undefined);
       const event: NewRunEvent = {
@@ -403,7 +400,7 @@ export const answerQuestion = (application: number, given: GivenAnswer) =>
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
     const answering = Effect.gen(function* () {
-      const questions = yield* questionsOf(application);
+      const questions = questionsIn(yield* runsOf(application));
       const { number } = given;
       const found = yield* waitingOne(questions, number);
       if ("blank" in given) {

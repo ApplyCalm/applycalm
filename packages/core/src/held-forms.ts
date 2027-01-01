@@ -38,14 +38,11 @@ const letGoOf = (form: string, pressed: string) => (event: RunEvent) =>
 const letGoAny = (forms: readonly string[] | undefined) => (event: RunEvent) =>
   event.kind === "heldLetGo" && (forms === undefined || forms.includes(event.form));
 
-/** The run of `runs` that noted the form `form` held. */
 const runThatHeld = (runs: readonly StoredRun[], form: string) =>
   runs.find((run) => run.events.some((event) => event.kind === "held" && event.form === form));
 
-/** Removes the notes of the held form `form`, held and ended, from the runs of `runs`. */
-const dropNote = (runs: readonly StoredRun[], form: string) =>
+const dropNotes = (runs: readonly StoredRun[], noted: (event: RunEvent) => boolean) =>
   Effect.gen(function* () {
-    const noted = notesForm(form);
     for (const run of runs.filter((each) => each.events.some(noted)))
       yield* rewriteEvents(run.id, (event) => (noted(event) ? undefined : event));
   });
@@ -95,7 +92,7 @@ const noteOn = (application: number, made: (at: string) => NewRunEvent, noting: 
         yield* statusOf(application);
         return yield* Effect.die(new Error("No run to note the held form on."));
       }
-      if (replaced !== undefined) yield* dropNote(runs, replaced);
+      if (replaced !== undefined) yield* dropNotes(runs, notesForm(replaced));
       // A page can post after the last answer but before the next fill starts.
       const asked = run.events.some((entry) => entry.kind === "question");
       if (event.kind === "held" && run === latest && waits && asked)
@@ -143,12 +140,9 @@ export const noteLetGo = (application: number, form: string, pressed?: string) =
 export const takeBackLetGo = (application: number, form: string, pressed: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const letGo = letGoOf(form, pressed);
-    const writing = Effect.gen(function* () {
-      for (const run of (yield* runsOf(application)).filter((each) => each.events.some(letGo)))
-        yield* rewriteEvents(run.id, (event) => (letGo(event) ? undefined : event));
-    });
-    yield* sql.withTransaction(writing);
+    yield* sql.withTransaction(
+      Effect.flatMap(runsOf(application), (runs) => dropNotes(runs, letGoOf(form, pressed))),
+    );
   });
 
 /**

@@ -382,7 +382,6 @@ export const stopLeftLooks = Effect.gen(function* () {
   `;
 });
 
-/** Turns a wish on or off. */
 export const setWish = (search: number, text: string, on: boolean) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

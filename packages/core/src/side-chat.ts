@@ -87,7 +87,6 @@ export const askInSideChat = (
     return yield* sql.withTransaction(asking);
   });
 
-/** How a question ends. */
 export type SideEnd =
   | { readonly state: "answered"; readonly answer: string }
   | { readonly state: "failed"; readonly why: SideFailure }

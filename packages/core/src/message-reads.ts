@@ -167,6 +167,5 @@ export const searchMessage = (application: number, run?: number) =>
     return (yield* findAll(application))[0];
   });
 
-/** The words of that message (`searchMessage`). */
 export const searchWords = (application: number, run?: number) =>
   Effect.map(searchMessage(application, run), (message) => message?.text);

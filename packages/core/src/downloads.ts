@@ -1,12 +1,12 @@
 // The files a page in the person's tab downloads, which go into the application's `downloads`
 // folder and which the feed names (ARCHITECTURE §4.5). Uploads never read from that folder.
 import { closeSync, constants, openSync, renameSync, rmSync } from "node:fs";
-import { copyFile, link, lstat, mkdir, open, readdir, rm, stat, statfs } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, open, rm, stat, statfs } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { within } from "./cv-file-name.ts";
-import { PRIVATE_FILE_MODE } from "./private-file.ts";
+import { namesIn, PRIVATE_FILE_MODE } from "./private-file.ts";
 import type { DownloadWhy } from "./run-events.ts";
 import { append, runsOf } from "./runs.ts";
 
@@ -167,10 +167,7 @@ export interface Room {
  * copy a crash cut off goes first. Files are kept one at a time, so none is still being made.
  */
 async function heldIn(into: string): Promise<{ readonly files: number; readonly bytes: number }> {
-  const names = await readdir(into).catch((cause: unknown) => {
-    if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") return [];
-    throw cause;
-  });
+  const names = await namesIn(into);
   const cutOff = names.filter((name) => HALF_COPIED.test(name));
   for (const name of cutOff) await rm(join(into, name), { force: true });
   const whole = names.filter((name) => !HALF_COPIED.test(name));
