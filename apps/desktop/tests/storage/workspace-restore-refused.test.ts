@@ -119,7 +119,7 @@ void test("a copy whose rows or migrations cannot be read is damaged, whatever r
     "UPDATE applications SET source_url = x'00ff'",
     "UPDATE agent_runs SET events_json = 'cut off'",
     // The tables are there already, so the first of the four newest migrations cannot run again.
-    "DELETE FROM effect_sql_migrations WHERE name IN ('usage', 'usage_price_accounts', 'job_looks', 'look_pages', 'list_ends', 'cv_drafts', 'look_again', 'followed_list', 'handed_messages', 'agent_messages')",
+    "DELETE FROM effect_sql_migrations WHERE name IN ('usage', 'usage_price_accounts', 'job_looks', 'look_pages', 'list_ends', 'cv_drafts', 'look_again', 'followed_list', 'handed_messages', 'agent_messages', 'answer_ids')",
   ]) {
     const odd = join(mkdtempSync(join(root, "odd-")), "copy");
     cpSync(copy, odd, { recursive: true });
@@ -286,11 +286,8 @@ void test("a copy made on Windows finds each application's folder on another sys
   assert.equal(await openWorkspace(folder)(applicationFolder(1)), dir.replaceAll("\\", "/"));
 });
 
-void test("a copy of an earlier build's workspace opens with this build's migrations run", async () => {
-  const { data, folder, copy } = await exported();
-  inDatabase(
-    copy,
-    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files', 'message_reads', 'message_clears', 'follow_ups', 'application_names', 'followed_employers', 'paired_devices', 'message_fields', 'original_cvs', 'waiting_line', 'step_mode', 'application_profiles', 'limit_waits', 'side_chat', 'message_rewinds', 'forks', 'usage', 'usage_price_accounts', 'job_looks', 'look_pages', 'list_ends', 'cv_drafts', 'look_again', 'followed_list', 'handed_messages', 'agent_messages');
+const EARLIER_WORKSPACE = `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files', 'message_reads', 'message_clears', 'follow_ups', 'application_names', 'followed_employers', 'paired_devices', 'message_fields', 'original_cvs', 'waiting_line', 'step_mode', 'application_profiles', 'limit_waits', 'side_chat', 'message_rewinds', 'forks', 'usage', 'usage_price_accounts', 'job_looks', 'look_pages', 'list_ends', 'cv_drafts', 'look_again', 'followed_list', 'handed_messages', 'agent_messages', 'answer_ids');
+     DROP TABLE saved_answer_ids;
      DROP TABLE job_places;
      DROP TABLE cv_drafts;
      DROP TABLE look_pages;
@@ -338,8 +335,11 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
      DROP TABLE message_clears;
      ALTER TABLE messages DROP COLUMN clear_id;
      ALTER TABLE messages DROP COLUMN fields;
-     ALTER TABLE messages DROP COLUMN handed;`,
-  );
+     ALTER TABLE messages DROP COLUMN handed;`;
+
+void test("a copy of an earlier build's workspace opens with this build's migrations run", async () => {
+  const { data, folder, copy } = await exported();
+  inDatabase(copy, EARLIER_WORKSPACE);
   await stageBackup(data, (await readBackup(data, copy)).folder, TIME);
   await workspaceFolder(data);
   const restored = openWorkspace(folder);

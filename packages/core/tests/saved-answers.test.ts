@@ -90,6 +90,31 @@ void test("an edit or a removal of an answer no longer saved fails, and changes 
     ]);
   }));
 
+for (const question of ["What hours can you work?", "WHEN COULD YOU START?"])
+  void test(`a late edit or removal cannot reach a new answer to "${question}"`, () =>
+    inFolder(async (folder) => {
+      const { why } = await twoSaved(folder);
+      const application = await approved(folder);
+      const fill = await atTime(folder, NOW, startRun(application, "codex"));
+      await atTime(folder, NOW, askQuestion(fill, { question }));
+      await inStore(folder, removeSavedAnswer(why.id));
+      await atTime(
+        folder,
+        NOW + 3 * MINUTE,
+        answerQuestion(application, {
+          number: 1,
+          text: "In the morning",
+          save: true,
+        }),
+      );
+      const saved = await inStore(folder, listSavedAnswers);
+      assert.ok(saved[0] && saved[0].id > why.id);
+      const gone = new SavedAnswerNotFound({ id: why.id });
+      assert.deepEqual(await failure(folder, editSavedAnswer(why.id, "Later.")), gone);
+      assert.deepEqual(await failure(folder, removeSavedAnswer(why.id)), gone);
+      assert.deepEqual(await inStore(folder, listSavedAnswers), saved);
+    }));
+
 void test("an edit begun under a saved question's words fails once a card saves an answer to them in another case, and changes nothing", () =>
   inFolder(async (folder) => {
     const { start } = await twoSaved(folder);

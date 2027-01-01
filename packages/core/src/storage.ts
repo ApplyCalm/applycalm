@@ -52,6 +52,7 @@ import lookAgain from "./migrations/0047_look_again.ts";
 import followedList from "./migrations/0048_followed_list.ts";
 import handedMessages from "./migrations/0049_handed_messages.ts";
 import agentMessages from "./migrations/0050_agent_messages.ts";
+import answerIds from "./migrations/0051_answer_ids.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -109,6 +110,7 @@ const MIGRATIONS = {
   "0048_followed_list": followedList,
   "0049_handed_messages": handedMessages,
   "0050_agent_messages": agentMessages,
+  "0051_answer_ids": answerIds,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

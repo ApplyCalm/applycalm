@@ -295,12 +295,21 @@ const saveAnswer = (question: string, answer: KeptAnswer, at: string) =>
       yield* sql`UPDATE qa_memory SET ${sql.update(kept)} WHERE id = ${same.id}`;
       return;
     }
+    // A late edit can still name a deleted answer, even when the new row replaces another spelling.
+    const next = SqlSchema.findOne({
+      Request: Schema.Void,
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: () => sql`
+        UPDATE saved_answer_ids SET last_id = 1 + MAX(last_id, (SELECT COALESCE(MAX(id), 0) FROM qa_memory))
+        RETURNING last_id AS id
+      `,
+    });
+    const { id } = yield* next(undefined);
     if (same !== undefined) {
-      // Added before the old row goes, as SQLite would give a new last row the id of a deleted one.
       yield* sql`
-        INSERT INTO qa_memory (question_canonical, question_variants_json, category, auto_fill,
+        INSERT INTO qa_memory (id, question_canonical, question_variants_json, category, auto_fill,
           answer_text, language, language_code, updated_at)
-        SELECT ${question}, question_variants_json, category, auto_fill, ${kept.answer_text},
+        SELECT ${id}, ${question}, question_variants_json, category, auto_fill, ${kept.answer_text},
           ${kept.language}, ${kept.language_code}, ${kept.updated_at}
         FROM qa_memory WHERE id = ${same.id}
       `;
@@ -308,6 +317,7 @@ const saveAnswer = (question: string, answer: KeptAnswer, at: string) =>
       return;
     }
     const row = {
+      id,
       question_canonical: question,
       question_variants_json: "[]",
       category: "custom",
