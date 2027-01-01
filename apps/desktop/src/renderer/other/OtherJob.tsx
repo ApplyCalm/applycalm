@@ -1,6 +1,6 @@
 // One application of the other computer, as it was last read there, and what the person can do with
 // it from here.
-import { Button, FieldSet } from "@applycalm/ui";
+import { Button } from "@applycalm/ui";
 import { needAfter } from "@applycalm/core/phone-side/next-need";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { CircleAlert, Info, LoaderCircle, X } from "lucide-react";
@@ -17,7 +17,7 @@ import { JobCards } from "./JobCards.tsx";
 import { useOtherActions } from "./other-actions.ts";
 import type { JobNow } from "./other-now.ts";
 import { otherJobRoute } from "./other-route.ts";
-import { nameIn, needWord, toldWord } from "./other-words.ts";
+import { nameIn, needMark, needWord, toldWord } from "./other-words.ts";
 import { OtherRow } from "./OtherRow.tsx";
 import { Banner, ConnectionSaid, Empty } from "./Reached.tsx";
 
@@ -100,7 +100,12 @@ function NextThere({ after, view }: { readonly after: PhoneJob; readonly view: P
     <section className="flex flex-col gap-2">
       <h3 className="text-heading font-medium">{t("other.next")}</h3>
       <ul className={CARD}>
-        <OtherRow of={next} says={needLines(next).map((line) => needWord(t, line))} main />
+        <OtherRow
+          of={next}
+          says={needLines(next).map((line) => needWord(t, line))}
+          mark={needMark(next)}
+          main
+        />
       </ul>
     </section>
   );
@@ -133,8 +138,8 @@ function NoJob({ now: { missing, open }, view }: Omit<OtherJobProps, "applicatio
 export function OtherJob({ application, view, now }: OtherJobProps) {
   const { t } = useTranslation();
   const { job, open, old, sending } = now;
-  const actions = useOtherActions(application, open);
   const computer = nameIn(t, view);
+  const actions = useOtherActions({ application, open, computer, off: old });
   if (job === undefined) return <NoJob now={now} view={view} />;
   return (
     <>
@@ -145,10 +150,11 @@ export function OtherJob({ application, view, now }: OtherJobProps) {
       <Head job={job} />
       <CardActionsContext value={actions}>
         <DraftOwnerContext value={otherJobRoute(application)}>
-          {/* Off at once for all cards: a press waits for the one before, and for the connection. */}
-          <FieldSet off={old || sending !== undefined}>
-            <JobCards {...{ job, open, computer }} line={view.line} />
-          </FieldSet>
+          <JobCards
+            {...{ job, open, computer, old }}
+            line={view.line}
+            sending={sending !== undefined}
+          />
         </DraftOwnerContext>
       </CardActionsContext>
       <NextThere after={job} view={view} />

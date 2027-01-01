@@ -84,9 +84,18 @@ function WaitStep({ digits, ...step }: StepProps & { readonly digits: string | u
       footer={<Button onClick={step.onClose}>{t("commands.cancel")}</Button>}
     >
       {asks ? (
-        <p className="rounded-control bg-sunken px-3 py-3 text-title font-medium">
-          <SixDigits digits={digits} />
-        </p>
+        <>
+          <p className="rounded-control bg-sunken px-3 py-3 text-title font-medium">
+            <SixDigits digits={digits} />
+          </p>
+          <p className="flex items-center gap-2 text-small text-ink-muted">
+            {t("settings.computer.waiting")}
+            <Icon
+              icon={LoaderCircle}
+              className="animate-spin text-link motion-reduce:animate-none"
+            />
+          </p>
+        </>
       ) : (
         <Icon icon={LoaderCircle} className="animate-spin text-link motion-reduce:animate-none" />
       )}

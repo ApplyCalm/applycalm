@@ -110,6 +110,23 @@ export function Original({ text, language: code }: NonNullable<QuestionProps["it
   );
 }
 
+interface SaveProps {
+  readonly save: boolean;
+  readonly tick: (save: boolean) => void;
+  readonly disabled?: boolean;
+}
+
+/** Whether to keep the answer, on the computer that the question is from. */
+function SaveBox({ save, tick, disabled = false }: SaveProps) {
+  const { t } = useTranslation();
+  const there = useCardActions()?.there;
+  const words =
+    there === undefined ? t("question.save") : t("other.saveThere", { computer: there.computer });
+  return (
+    <CheckboxField label={words} defaultChecked={save} disabled={disabled} onCheckedChange={tick} />
+  );
+}
+
 /** The files of the answer to question `number`, apart from those of the message box. */
 function useAnswerFiles(number: number | undefined) {
   const actions = useCardActions();
@@ -167,6 +184,7 @@ interface AnswerButtonsProps {
 function AnswerButtons({ files, text, off, sending, leaveBlank, pending }: AnswerButtonsProps) {
   const { t } = useTranslation();
   const why = useOffReason(whyOff(files.draft, text, sending), ANSWER_MAX);
+  const unsent = useCardActions()?.there?.off === true;
   return (
     <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
       {leaveBlank === undefined ? null : (
@@ -174,7 +192,7 @@ function AnswerButtons({ files, text, off, sending, leaveBlank, pending }: Answe
           type="button"
           aria-busy={pending === "blank"}
           title={files.draft.reading ? t("composer.off.reading") : undefined}
-          disabled={sending || files.draft.reading}
+          disabled={sending || unsent || files.draft.reading}
           onClick={leaveBlank}
         >
           {pending === "blank" ? t("question.leavingBlank") : t("question.leaveBlank")}
@@ -249,12 +267,7 @@ function AnswerForm({ item, prompt }: AnswerProps) {
           <AnswerFiles files={files} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             {item.saveable === false ? null : (
-              <CheckboxField
-                label={t("question.save")}
-                defaultChecked={save}
-                disabled={sending}
-                onCheckedChange={tick}
-              />
+              <SaveBox save={save} tick={tick} disabled={sending} />
             )}
             <AnswerButtons {...{ files, text, off, sending, pending, leaveBlank }} />
           </div>
@@ -275,6 +288,7 @@ function ChoiceForm({ item }: QuestionProps) {
   const { number } = item;
   const { save, tick, sent: answered } = useAnswerDraft(number, "");
   const [sent, setSent] = useState(false);
+  const off = sent || actions?.there?.off === true;
   const pressed = useRef(false);
   const send = (choice: "yes" | "no") => {
     if (actions === undefined || number === undefined) return;
@@ -286,14 +300,12 @@ function ChoiceForm({ item }: QuestionProps) {
   };
   return (
     <div data-part="answer" className="mt-3 flex flex-wrap items-center justify-between gap-3">
-      {item.saveable === false ? null : (
-        <CheckboxField label={t("question.save")} defaultChecked={save} onCheckedChange={tick} />
-      )}
+      {item.saveable === false ? null : <SaveBox save={save} tick={tick} />}
       <div className="flex gap-2">
-        <Button data-choice disabled={sent} onClick={() => send("yes")}>
+        <Button data-choice disabled={off} onClick={() => send("yes")}>
           {t("question.yes")}
         </Button>
-        <Button disabled={sent} onClick={() => send("no")}>
+        <Button disabled={off} onClick={() => send("no")}>
           {t("question.no")}
         </Button>
       </div>

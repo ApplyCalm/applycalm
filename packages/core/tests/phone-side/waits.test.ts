@@ -13,6 +13,7 @@ import {
   quiet,
   revising,
   sendsAgain,
+  settles,
   stopped,
   waitsNow,
   workOf,
@@ -242,4 +243,13 @@ void test("a form that is ready can be marked as applied, but not while one wait
   const held = { form: "a", site: "jobs.example", tab: 5, ready: true };
   assert.equal(marksApplied({ ...ready, forms: [held] }, true), false);
   assert.equal(marksApplied(FREE, true), false);
+});
+
+void test("one that says nothing yet, as its next step may still start, settles", () => {
+  const settling = { ...FREE, settling: true } as const;
+  assert.equal(settles(settling), true);
+  assert.equal(settles(FREE), false);
+  // Something else shows then, so nothing has to say that it settles.
+  for (const change of [{ waits: "form" }, { busy: true }, { ended }, { maybeSent }] as const)
+    assert.equal(settles({ ...settling, ...change }), false);
 });

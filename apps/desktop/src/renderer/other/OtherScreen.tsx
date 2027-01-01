@@ -40,7 +40,11 @@ function JobPage({ application, view }: JobPageProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   const now = useOtherJob(application);
-  const title = now.job?.role ?? now.job?.company ?? t("start.newApplication");
+  const { job } = now;
+  const title =
+    job === undefined
+      ? t("other.application")
+      : (job.role ?? job.company ?? t("start.newApplication"));
   const parent = { name: computerTitle(t, view), href: `${base}${OTHER_ROUTE}` };
   return (
     <Page title={title} parent={parent}>

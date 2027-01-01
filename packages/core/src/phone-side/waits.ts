@@ -117,11 +117,16 @@ export function workOf(
   return job.turn === null ? "starting" : "working";
 }
 
-/** Whether the application neither waits for the person nor has anything to tell them. */
-export const quiet = (job: PhoneJob): boolean =>
+/** Whether nothing of the application waits, runs or has stopped. */
+const calm = (job: PhoneJob): boolean =>
   job.waits === null &&
   !job.busy &&
-  job.settling !== true &&
   !stopped(job) &&
   job.questions.length === 0 &&
   job.maybeSent === undefined;
+
+/** Whether the application neither waits for the person nor has anything to tell them. */
+export const quiet = (job: PhoneJob): boolean => calm(job) && job.settling !== true;
+
+/** Whether all there is to say is that its next step may still start by itself. */
+export const settles = (job: PhoneJob): boolean => calm(job) && job.settling === true;

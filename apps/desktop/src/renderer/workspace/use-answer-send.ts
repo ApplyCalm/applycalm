@@ -61,6 +61,6 @@ export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered)
     leaveBlank: () => submit(undefined),
     pending,
     sending,
-    off: sending || waits,
+    off: sending || waits || actions?.there?.off === true,
   };
 }

@@ -73,6 +73,14 @@ export function lostWords(t: TFunction, lost: Lost, computer: string) {
   return words[lost];
 }
 
+/** The way to this computer's own updates, where its ApplyCalm is the one that is too old. */
+export function SeeUpdates({ connection }: Pick<PairedComputer, "connection">) {
+  const { t } = useTranslation();
+  return connection === "updatePhone" ? (
+    <PageLink icon={Info} to="settings/about" words={t("other.openAbout")} />
+  ) : null;
+}
+
 interface ConnectionProps {
   readonly view: PairedComputer;
   /** The page shows what it heard last, and a short break is not worth a word. */
@@ -88,9 +96,7 @@ export function ConnectionSaid({ view, over }: ConnectionProps) {
   return (
     <Banner {...lostWords(t, connection, nameIn(t, view))}>
       {connection === "calling" ? null : <TryNow />}
-      {connection === "updatePhone" ? (
-        <PageLink icon={Info} to="settings/about" words={t("other.openAbout")} />
-      ) : null}
+      <SeeUpdates connection={connection} />
     </Banner>
   );
 }

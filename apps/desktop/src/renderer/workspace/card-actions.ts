@@ -18,6 +18,13 @@ export interface CardActions extends Pick<
   readonly answerChoice: (
     ...given: Parameters<RunActions["answerChoice"]>
   ) => Promise<NotTaken | void>;
+  /** The other computer, where the card is from there. */
+  readonly there?: {
+    /** What it is called inside a sentence. */
+    readonly computer: string;
+    /** Nothing can be sent there now. The person can still write. */
+    readonly off: boolean;
+  };
 }
 
 export const CardActionsContext = createContext<CardActions | undefined>(undefined);

@@ -8,7 +8,7 @@ import type { PairedComputer } from "../../../shared/other-computer.ts";
 import { useOtherComputer } from "../../other/other-now.ts";
 import { OTHER_ROUTE } from "../../other/other-route.ts";
 import { computerTitle, nameIn } from "../../other/other-words.ts";
-import { lostWords, TRY_AGAIN, TryNow } from "../../other/Reached.tsx";
+import { lostWords, SeeUpdates, TRY_AGAIN, TryNow } from "../../other/Reached.tsx";
 import { PageLink } from "../../workspace/PageLink.tsx";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
@@ -110,7 +110,10 @@ function PairedRow({ view, onForget }: PairedRowProps) {
           {connection === "away" ? (
             <p className="text-small text-pretty text-ink-muted">{t("other.awayHelp")}</p>
           ) : null}
-          <TryNow />
+          <div className="flex flex-wrap gap-2">
+            <TryNow />
+            <SeeUpdates connection={connection} />
+          </div>
         </div>
       )}
     </SettingsRow>

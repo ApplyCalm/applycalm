@@ -1,6 +1,6 @@
 // The cards of one application of the other computer: what the person can answer from here, where
 // its agent stands, and what they do at that computer.
-import { Button, ConfirmDialog, Icon } from "@applycalm/ui";
+import { Button, ConfirmDialog, FieldSet, Icon } from "@applycalm/ui";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { needLines } from "@applycalm/core/phone-link/need-lines";
 import { lineRows } from "@applycalm/core/phone-side/line-rows";
@@ -10,6 +10,7 @@ import {
   maySent,
   quiet,
   sendsAgain,
+  settles,
   stopped,
   waitsNow,
   workOf,
@@ -24,7 +25,6 @@ import {
   Monitor,
   Play,
   RotateCcw,
-  Send,
   Square,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -51,12 +51,25 @@ interface InTheLine extends OfJob {
   readonly line: PairedComputer["line"];
 }
 
+interface JobCardsProps extends InTheLine {
+  /** What shows is from before the connection was lost. */
+  readonly old: boolean;
+  /** A press is on its way. */
+  readonly sending: boolean;
+}
+
 interface StandProps {
   readonly icon: LucideIcon;
   readonly tone: string;
   readonly title: string;
   readonly children?: ReactNode;
 }
+
+/** The mark of what goes on. */
+const TURNING = {
+  icon: LoaderCircle,
+  tone: "animate-spin text-link motion-reduce:animate-none",
+} as const;
 
 /** What a card says first, beside its mark. */
 function Title({ icon, tone, title }: Omit<StandProps, "children">) {
@@ -191,11 +204,7 @@ function Working({ job, open }: OfJob) {
   };
   return (
     <article className={`${CARD} flex flex-wrap items-center justify-between gap-3`}>
-      <Title
-        icon={LoaderCircle}
-        tone="animate-spin text-link motion-reduce:animate-none"
-        title={words[workOf(job)]}
-      />
+      <Title {...TURNING} title={words[workOf(job)]} />
       {turn === null ? null : (
         <Button
           icon={Square}
@@ -219,9 +228,7 @@ function MarkApplied({ job: { application }, open, computer, onApplied }: Marks)
   const [asks, setAsks] = useState(false);
   return (
     <>
-      <Button icon={Send} onClick={() => setAsks(true)}>
-        {t("workspace.markApplied")}
-      </Button>
+      <Button onClick={() => setAsks(true)}>{t("workspace.markApplied")}</Button>
       <ConfirmDialog
         open={asks}
         onOpenChange={setAsks}
@@ -256,7 +263,7 @@ function There(props: Marks) {
     <>
       {may === undefined || site === undefined ? null : (
         <Stand icon={CircleAlert} tone="text-attention" title={t("other.maybeSent")}>
-          <Words>{t("feed.maybeSent", { site })}</Words>
+          <Words>{t("other.sentThere", { site, computer })}</Words>
           <MarkApplied {...props} />
         </Stand>
       )}
@@ -288,22 +295,31 @@ function Quiet({ applied, computer }: Pick<OfJob, "computer"> & { readonly appli
   );
 }
 
-/** A card for each thing of the application, the ones that wait for the person first. */
-export function JobCards({ line, ...props }: InTheLine) {
+/**
+ * A card for each thing of the application, the ones that wait for the person first. A press waits
+ * for the one before and for the connection. What the person writes does not.
+ */
+export function JobCards({ line, old, sending, ...props }: JobCardsProps) {
   const { job, computer } = props;
+  const { t } = useTranslation();
   const [applied, setApplied] = useState(false);
   const atWork = job.busy && job.inLine !== true;
   return (
     <>
-      {job.questions.map((asked) => (
-        <QuestionCard key={asked.number} item={questionItem(asked)} />
-      ))}
-      {job.site === null ? null : <SiteCard key={job.site.asked} item={siteItem(job.site)} />}
-      {stopped(job) ? <Stopped {...props} /> : null}
-      {job.inLine === true ? <InLine {...props} line={line} /> : null}
-      {atWork ? <Working {...props} /> : null}
-      <There {...props} onApplied={() => setApplied(true)} />
-      {quiet(job) ? <Quiet applied={applied} computer={computer} /> : null}
+      <FieldSet off={sending}>
+        {job.questions.map((asked) => (
+          <QuestionCard key={asked.number} item={questionItem(asked)} />
+        ))}
+      </FieldSet>
+      <FieldSet off={old || sending}>
+        {job.site === null ? null : <SiteCard key={job.site.asked} item={siteItem(job.site)} />}
+        {stopped(job) ? <Stopped {...props} /> : null}
+        {job.inLine === true ? <InLine {...props} line={line} /> : null}
+        {atWork ? <Working {...props} /> : null}
+        <There {...props} onApplied={() => setApplied(true)} />
+        {settles(job) ? <Stand {...TURNING} title={t("other.settles")} /> : null}
+        {quiet(job) ? <Quiet applied={applied} computer={computer} /> : null}
+      </FieldSet>
     </>
   );
 }

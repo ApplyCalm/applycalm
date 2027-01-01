@@ -5,11 +5,13 @@ import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { NeedLine } from "@applycalm/core/phone-link/need-lines";
 import type { LineRow } from "@applycalm/core/phone-side/line-rows";
 import type { Told } from "@applycalm/core/phone-side/open-job";
+import type { Need } from "@applycalm/core/phone-side/needs";
 import { onComputerOnly, revising, waitsNow } from "@applycalm/core/phone-side/waits";
 import type { TFunction } from "i18next";
 import type { OtherComputer } from "../../shared/other-computer.ts";
 import { isolated, type Locale } from "../format.ts";
 import { whenWords } from "../when-words.ts";
+import { statusMark } from "../workspace/words.ts";
 
 const ownName = (view: OtherComputer | undefined): string | undefined =>
   view?.state === "paired" ? view.name : undefined;
@@ -46,6 +48,10 @@ export function needWord(t: TFunction, line: NeedLine): string {
   };
   return words[line];
 }
+
+/** The mark of what waits for the person, as the app's own lists have it. */
+export const needMark = ({ kind }: Pick<Need, "kind">) =>
+  statusMark(kind === "ready" ? "ready" : "needsYou");
 
 /** What an application in the line there waits for. */
 export function lineWord(t: TFunction, { says }: Pick<LineRow, "says">): string {
