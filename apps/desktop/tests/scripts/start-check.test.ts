@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -7,6 +7,16 @@ import { test } from "node:test";
 import { devTools, ended, windowOpened } from "../../scripts/start-check.ts";
 
 const fixture = join(import.meta.dirname, "start-check-child.ts");
+void test(
+  "a failed launch leaves no DevTools timer keeping the check alive",
+  { timeout: 20_000 },
+  () => {
+    const result = spawnSync(process.execPath, [fixture, "missing"], { timeout: 10_000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr.toString());
+  },
+);
+
 const exitsWith = (code: 0 | 3) =>
   spawn(process.execPath, [fixture, String(code)], { stdio: "ignore" });
 

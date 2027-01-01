@@ -338,7 +338,6 @@ async function partOf(t: TestContext, run: Parameters<typeof atsInHost>[2]) {
     forms.requests.filter((request) => request.submit),
     [],
   );
-  neverInFront();
   return saw;
 }
 
@@ -401,3 +400,5 @@ void test(
     assertPendingActions(outcome);
   },
 );
+
+void test("the app never came to the front while the tests ran", neverInFront);
