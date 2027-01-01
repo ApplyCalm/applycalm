@@ -1,10 +1,10 @@
 // The picture of the form a fill run handed over as ready to submit, which the ready card shows
 // (PRD, Journey B step 8). It may show what the person typed, so it lies beside their message
 // pictures, outside the application's folder, where no upload takes it (ARCHITECTURE §6.1).
-import { mkdir, readdir, rename } from "node:fs/promises";
+import { mkdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { fileBytes, folderOf } from "./attachments.ts";
-import { isMissing, writePrivateFile } from "./private-file.ts";
+import { namesIn, writePrivateFile } from "./private-file.ts";
 
 /**
  * Where a form's picture is: its fill run, and how many handoffs came before its own in the run.
@@ -49,13 +49,7 @@ export async function keptFormPictures(
   workspace: string,
   application: number,
 ): Promise<FormPictureAt[]> {
-  let names: string[];
-  try {
-    names = await readdir(folderOf(workspace, application));
-  } catch (error) {
-    if (isMissing(error)) return [];
-    throw error;
-  }
+  const names = await namesIn(folderOf(workspace, application));
   return names.flatMap((name) => {
     const [, run, handoff] = NAME.exec(name) ?? [];
     return run === undefined || handoff === undefined

@@ -6,11 +6,9 @@ import { OpenJob } from "./open-job.ts";
 export class JobDesk {
   readonly #link: ComputerLink;
   readonly #jobs = new Map<string, OpenJob>();
-  #open: boolean;
 
   constructor(link: ComputerLink) {
     this.#link = link;
-    this.#open = link.isOpen();
     link.listen(() => this.#follow());
     link.onMessage((message) => {
       if (message.type === "jobChanged") this.#jobs.get(message.application)?.look();
@@ -20,14 +18,14 @@ export class JobDesk {
   job(application: string): OpenJob {
     const known = this.#jobs.get(application);
     if (known !== undefined) return known;
-    const job = new OpenJob(application, this.#link, this.#open);
+    const job = new OpenJob(application, this.#link, this.#link.isOpen());
     this.#jobs.set(application, job);
     return job;
   }
 
   #follow(): void {
-    this.#open = this.#link.isOpen();
-    for (const job of this.#jobs.values()) job.connection(this.#open);
+    const open = this.#link.isOpen();
+    for (const job of this.#jobs.values()) job.connection(open);
     if (this.#link.view().state !== "paired") this.#jobs.clear();
   }
 }

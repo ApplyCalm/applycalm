@@ -4,6 +4,7 @@
 import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { AT_WORK, statusOf } from "./applications.ts";
+import { applicationOf } from "./questions.ts";
 import { append, atWork, rewriteEvents, runsOf } from "./runs.ts";
 
 /** This turn planned a follow-up already, or the person went back to their usual day. */
@@ -16,14 +17,7 @@ export class NotAtWork extends Data.TaggedError("NotAtWork")<{ readonly id: numb
 
 /** The runs of the application that run `run`, which is at work, belongs to. */
 const beside = (run: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* atWork(run);
-    const [row] = yield* sql<{ application: number }>`
-      SELECT application_id AS application FROM agent_runs WHERE id = ${run}
-    `;
-    return row === undefined ? [] : yield* runsOf(row.application);
-  });
+  Effect.andThen(atWork(run), Effect.flatMap(applicationOf(run), runsOf));
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 

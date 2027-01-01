@@ -91,7 +91,6 @@ const foldersOf = (workspace: string, id: number) =>
 export const deletedIn = (staging: string, id: number): string =>
   join(staging, `deleted-${String(id)}`);
 
-/** Moves each of `folders` that `aside` holds back to its place. */
 function putBack(folders: readonly string[], aside: string): void {
   for (const [at, folder] of folders.entries()) {
     const moved = join(aside, String(at));

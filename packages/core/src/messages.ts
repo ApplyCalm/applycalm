@@ -61,7 +61,7 @@ export const keepMessage = (application: number, said: string | Written) =>
       by,
     }: Written = typeof said === "string" ? { text: said } : said;
     // What it mentions may have been deleted while it stood in the box.
-    const names = { fields, mentions: mentions.map(yield* marker) };
+    const names = { fields, mentions: mentions.length === 0 ? [] : mentions.map(yield* marker) };
     const sent = {
       application_id: application,
       text,

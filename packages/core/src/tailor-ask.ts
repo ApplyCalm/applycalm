@@ -53,10 +53,10 @@ export const askForChanges = (application: number, { comments, dropped }: Change
  */
 const unanswered = (application: number) =>
   Effect.map(tailorings(application), (past) => {
-    const asks: { readonly run: number; readonly event: Asked }[] = [];
-    for (const { run, event } of past) {
+    const asks: Asked[] = [];
+    for (const { event } of past) {
       if (event.kind !== "tailorAsked") break;
-      asks.push({ run, event });
+      asks.push(event);
     }
     return asks;
   });
@@ -105,7 +105,7 @@ const standing = (asks: readonly Asked[], off: readonly number[]): Asked["commen
  */
 export const askedTailoring = (application: number) =>
   Effect.gen(function* () {
-    const asks = (yield* unanswered(application)).map(({ event }) => event);
+    const asks = yield* unanswered(application);
     const [last] = asks;
     if (last === undefined) return undefined;
     const { patches } = yield* shownTailoring(application);

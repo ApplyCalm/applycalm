@@ -451,7 +451,6 @@ const dueOf = (application: number, heed: boolean) =>
     return due((yield* listCvs).length === 0 ? "noCv" : "fit");
   });
 
-/** The turn `application` is due (`dueOf`). */
 export const dueTurn = (application: number) => dueOf(application, true);
 
 /**

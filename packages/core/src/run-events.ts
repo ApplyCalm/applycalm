@@ -34,7 +34,7 @@ const Step = Schema.Struct({
 });
 /** The agent's own words to the person, such as why it chose a route. */
 const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String });
-/** The run was started with the person's own Codex setup (ARCHITECTURE §3.3 override). */
+/** The run used the person's own setup for the selected harness (ARCHITECTURE §3.3 override). */
 const OwnSetup = Schema.Struct({ kind: Schema.Literal("ownSetup") });
 const agentFields = {
   pi: Schema.optionalKey(Schema.Literal(true)),
@@ -49,8 +49,8 @@ const agentFields = {
 };
 
 /**
- * The Codex a run started (T3_FEATURES row 68): its account, null for the person's own, with the
- * name it had, and the model, effort and speed asked for, null for Codex's own.
+ * The harness, account name and settings for this run. A null account means the person's own.
+ * Null model, effort and speed values leave those choices to the harness.
  */
 export const AgentUsed = Schema.Struct({
   kind: Schema.Literal("agentUsed"),

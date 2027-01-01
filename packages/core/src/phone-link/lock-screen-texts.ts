@@ -49,6 +49,6 @@ export function wordsFrom(language: string, texts: LockScreenTexts): LockScreenW
     needs: counting(texts.needs),
     works: counting(texts.works),
     more: counting(texts.more),
-    says: (need) => says[needLines(need)[0] ?? need.kind],
+    says: (need) => says[needLines(need)[0]],
   };
 }

@@ -132,10 +132,8 @@ function rowsOf(
   ];
 }
 
-function headingOf(needs: boolean, counted: readonly Named[], words: LockScreenWords): string {
-  const count = counted.length;
-  const [only] = counted;
-  if (only === undefined || count > 1) return needs ? words.needs(count) : words.works(count);
+function headingOf(needs: boolean, only: Named, count: number, words: LockScreenWords): string {
+  if (count > 1) return needs ? words.needs(count) : words.works(count);
   const name = isolated(nameOf(only, words));
   return needs ? words.needsName(name) : words.worksName(name);
 }
@@ -160,7 +158,7 @@ export function contentOf(applications: AtWork, words: LockScreenWords): Content
     return left > 0 ? { more: words.more(left) } : {};
   };
   return {
-    heading: headingOf(needs, counted, words),
+    heading: headingOf(needs, first, count, words),
     count: String(count),
     needs,
     opens: count === 1 ? addressOf(first.application) : addressOf(),

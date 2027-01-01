@@ -59,6 +59,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The harness tests share a recorded Codex turn, a CV and a job. The OpenCode harness uses the same summary instructions as the other command line tools.
 - 2027-01-01 Browser tests now catch a missing field, a repeated tab announcement and a listing cut before its last complete line.
 - 2027-01-01 The browser now uses the same rules for reading indentation in forms and labels. Its tests share examples of fields, buttons and pages after submission.
+- 2027-01-01 Job board packs and email drafts now share the file and database writes. Questions and application records reuse the runs they read.
 - 2027-01-01 The phone keeps every saved Tailscale address that its list has space for. On a question for several forms, the marked choice is the one that goes out, also with a space typed beside it.
 - 2027-01-01 Once the person moves an application back to Applied, its line no longer offers to undo that. A CV does not go back to an application while one of two forms waits for Send it. Downloads with very long names are kept, and the phone keeps the address at which the computer answers.
 - 2027-01-01 The end-to-end test of one answer for several forms sets one application at a time. It had failed since the app takes two.
@@ -72,3 +73,23 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The test of a quote from a job list checks a digit that takes two places in memory at the start of the quote too.
 - 2027-01-01 The design check reads the page again when a nested media rule starts to apply or the same scroll moves a different column.
 - 2027-01-01 The design check now counts text under an opaque red, yellow or black cover as hidden.
+- 2027-01-01 The coverage check now rejects a part that has a folder but no report or only empty reports.
+- 2027-01-01 When two CVs list contracts that began together and ended on different dates, ApplyCalm flags a missing contract if the agent combines them during a correction.
+- 2027-01-01 The calendar recognises September in full. Job lists keep the last line when it fits exactly and check whole letters and digits when matching a quote.
+- 2027-01-01 A late edit or removal on the computer can no longer change a different answer saved in the meantime. The workspace keeps the highest answer number it has used.
+- 2027-01-01 Shared answers keep the exact choice, and searches recognize accented titles and the latest location for a link. After a restart, applications keep their order and dates, and the phone keeps the latest comment on each CV change and the computer's Tailscale address.
+- 2027-01-01 ApplyCalm keeps both downloads when a long name repeats and recognizes the last file in a full folder after a crash. New CV names avoid Windows device names and extra spaces, and email links use the line breaks mail apps expect.
+- 2027-01-01 If the desktop app cannot start, the release check reports it at once. The form tests now watch for focus changes through all four cases, and the message and reminder tests use distinct IDs and a fixed date.
+- 2027-01-01 Save this job keeps the page you clicked, even if you switch tabs. Find jobs recognizes closing notices with HTML character references, and you can retry a failed read of a recording or another computer's applications.
+- 2027-01-01 After a crash during CV replacement, the app restores the last approved files. An older build leaves unreadable CV drafts intact, a failed queue refresh lets deletion finish, and an unreadable window position no longer prevents startup.
+- 2027-01-01 The council's second round on #751 found two serious flaws, now fixed. Enter held down on a page pressed OK in the question that page then asked, which could send the form. For some seconds after "Send it", the card said that the form was not sent yet, here and on the phone. Four smaller points are Next 1415 to 1418.
+- 2027-01-01 The council's first round on the live page of another computer (#751) is fixed. Shift and Enter, Enter that is held down, and Enter after a click that missed send no form. The second press of a double one does not reach the page under a window that closed, and a form on its way is no longer said to wait, on the phone too.
+- 2027-01-01 The words the phone app says in its rows, statuses, site cards and live page have unit tests. They had none, which showed once the tested code of the live page moved out of the app.
+- 2027-01-01 On a second computer the person opens the page of an application of the first one, takes control, fills the form with their own mouse and keys and sends it. A reviewer who had not built it found ten flaws: a sent form is no longer offered again, here and on the phone, and the page ends on "Applied".
+- 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.
+- 2027-01-01 The phone's code for the live page moved to `packages/core/src/phone-side/live/` with its tests, so that a second computer can show a page too. Nothing changes for a person.
+- 2027-01-01 The two tests of another computer's applications look which app is in front until both languages are done. CodeRabbit found that they stopped after the first.
+- 2027-01-01 The council's second round on the CV of another computer's application found one sentence that promised too much. The card now says that a new comment on a change replaces the earlier one on it.
+- 2027-01-01 The council's first round on the CV of another computer's application is fixed. An open file gives way to a line once the CV changes there, a comment that was not sent keeps "Try again" off, and a CV that was removed there is never replaced by another without a word.
+- 2027-01-01 On a second computer the person picks the CV for an application of the first one, or skips the job. They turn the changes to the CV on and off, comment on them, see the file's pages and approve it, and read the latest steps. Only the live page is still missing there.
+- 2027-01-01 The phone's code that gets the pages of a CV as pictures moved to `packages/core/src/phone-side/`, so that a second computer can show them too. Nothing changes for a person.

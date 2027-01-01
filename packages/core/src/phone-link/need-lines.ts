@@ -16,12 +16,10 @@ const GONE = { refill: "refill", site: "siteAgain" } as const;
 const MADE = { email: "emailMade", pack: "packMade" } as const;
 
 /** What the row of an application says under its name, a line for each. */
-export function needLines(need: Need): readonly NeedLine[] {
+export function needLines(need: Need): readonly [NeedLine, ...NeedLine[]] {
   const { kind, otherSite, made, gone, onComputer } = need;
   const own = otherSite === true ? "otherSite" : kind;
   const named = gone === undefined ? own : GONE[gone];
-  return [
-    made === undefined ? named : MADE[made],
-    ...(onComputer === true ? (["onComputer"] as const) : []),
-  ];
+  const first = made === undefined ? named : MADE[made];
+  return onComputer === true ? [first, "onComputer"] : [first];
 }

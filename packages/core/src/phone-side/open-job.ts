@@ -152,7 +152,7 @@ export class OpenJob {
 
   readonly listen = (changed: () => void): (() => void) => {
     this.#listeners.add(changed);
-    if (this.#listeners.size === 1) this.#look();
+    if (this.#listeners.size === 1) this.look();
     return () => {
       this.#listeners.delete(changed);
       // What was said about a press is read by now. What the person wrote stays.
@@ -168,11 +168,14 @@ export class OpenJob {
     // The computer tells of no CV the person adds there, so a job without one is read again too.
     const noCv = this.#shown.job?.fit?.cvs.length === 0;
     // A read that ended without an answer is made again here, and not at once.
-    if (open && (!before || this.#again || noCv)) this.#look();
+    if (open && (!before || this.#again || noCv)) this.look();
   }
 
   /** The computer said that the application changed, or the person asks to read it again. */
-  readonly look = (): void => this.#look();
+  readonly look = (): void => {
+    this.#again = true;
+    if (!this.#reading) void this.#read();
+  };
 
   /** The person has read what was said about their last press. */
   readonly heard = (): void => this.#show({ told: undefined });
@@ -213,7 +216,7 @@ export class OpenJob {
     const pressed = { press, end };
     this.#pressed = pressed;
     if (end.state === "unknown") this.#show({ told: "lost" });
-    this.#look();
+    this.look();
     return tookIt(pressed);
   };
 
@@ -225,11 +228,6 @@ export class OpenJob {
   #show(change: Partial<JobShown>): void {
     this.#shown = { ...this.#shown, ...change };
     for (const changed of this.#listeners) changed();
-  }
-
-  #look(): void {
-    this.#again = true;
-    if (!this.#reading) void this.#read();
   }
 
   async #read(): Promise<void> {

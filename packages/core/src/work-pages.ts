@@ -7,7 +7,6 @@ const Row = Schema.Struct({
   id: Schema.Int,
   job: Schema.NullOr(Schema.String),
   form: Schema.NullOr(Schema.String),
-  /** The hosts the person confirmed for it. */
   confirmed: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 

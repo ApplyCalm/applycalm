@@ -1,10 +1,10 @@
 // The recording of an application's tab (T3_FEATURES §7): pictures of it while its agent worked
 // there, kept only once the person turned recordings on. They lie beside their message pictures,
 // outside the application's folder, where no upload takes them (ARCHITECTURE §6.1).
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileBytes, folderOf } from "./attachments.ts";
-import { isMissing, writePrivateFile } from "./private-file.ts";
+import { isMissing, namesIn, writePrivateFile } from "./private-file.ts";
 
 /** Where a picture of a recording is: its run, and when it was made, in milliseconds since 1970. */
 export interface RecordedAt {
@@ -24,16 +24,6 @@ const NAME = /^recording-(\d+)-(\d+)\.jpg$/;
 const HALF = /^recording-\d+-(\d+)\.jpg\.part$/;
 
 const nameOf = ({ run, at }: RecordedAt) => `recording-${run}-${at}.jpg`;
-
-/** The names in `dir`, or none when it is not there. */
-async function namesIn(dir: string): Promise<string[]> {
-  try {
-    return await readdir(dir);
-  } catch (error) {
-    if (isMissing(error)) return [];
-    throw error;
-  }
-}
 
 /** The pictures recorded of `application`, the oldest first. */
 export async function recordedPictures(

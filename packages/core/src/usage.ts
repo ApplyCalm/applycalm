@@ -9,7 +9,6 @@ const Work = Schema.Literals(["application", "cv"]);
 const Amount = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
 const MaybeInt = Schema.NullOr(Schema.Int);
 
-/** The turn that used something: who ran it, and for what. */
 export interface UsedTurn {
   /** An id the turn has for this alone. */
   readonly turn: string;

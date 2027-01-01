@@ -23,7 +23,6 @@ export function normalize(text: string): string {
     .toLocaleLowerCase();
 }
 
-/** The words of `query` a search looks for, as `normalize` gives them. */
 export const searchedWords = (query: string): readonly string[] =>
   normalize(query)
     .split(/\s+/)
@@ -68,7 +67,6 @@ export const ensureApplication = (applicationId: number) =>
     return found.value.id;
   });
 
-/** Lists persisted thread state rows across applications. */
 export const listThreadStates = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const list = SqlSchema.findAll({
@@ -92,7 +90,6 @@ export const listThreadStates = Effect.gen(function* () {
   }));
 });
 
-/** Pins or unpins an application in the Applications list. */
 export const setPinned = (applicationId: number, pinned: boolean) =>
   Effect.gen(function* () {
     yield* ensureApplication(applicationId);

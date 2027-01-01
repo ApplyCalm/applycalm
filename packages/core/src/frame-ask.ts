@@ -3,6 +3,7 @@
 // field is in, so the agent can name no site here.
 import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { applicationOf } from "./questions.ts";
 import { append, atWork, changeStatus, confirmedHosts, noAskWaiting, runsOf } from "./runs.ts";
 
 /** The person was asked about the frame's site before, or holds it, so no card asks again. */
@@ -17,15 +18,6 @@ function pageOf(url: URL): string {
   page.hash = "";
   return page.href.length > MOST_CHARS ? `${page.origin}${page.pathname}` : page.href;
 }
-
-const applicationOf = (id: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql<{ application: number }>`
-      SELECT application_id AS application FROM agent_runs WHERE id = ${id}
-    `;
-    return rows[0]?.application ?? (yield* Effect.die(new Error(`Run ${id} has no application.`)));
-  });
 
 /**
  * Asks the person whether the agent may fill the frame at `address`, for run `id`'s application. A
