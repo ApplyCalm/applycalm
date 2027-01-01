@@ -86,7 +86,6 @@ function unready(error: unknown): boolean {
   }
 }
 
-/** The end of a session that `error` stopped. */
 function failedBy(error: unknown): SessionEnd {
   if (error instanceof RecipientChanged) return { why: "providerChanged" };
   if (error instanceof ProviderNotConfirmed) return { why: "notReady", unconfirmed: true };

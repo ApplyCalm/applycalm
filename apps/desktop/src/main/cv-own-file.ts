@@ -77,7 +77,6 @@ export const removeWithFiles = async <T>(
     return removed;
   });
 
-/** Removes CV `cv` with its own file. */
 export const removeCvAndFile = async (
   place: Place,
   cv: number,

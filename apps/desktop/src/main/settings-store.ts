@@ -15,7 +15,6 @@ import { withMenuModels } from "../shared/menu-models.ts";
 import { withoutSetup } from "../shared/model-levels.ts";
 import { isMissing } from "./file-errors.ts";
 
-/** The file's value, or undefined when it is not JSON at all. */
 function jsonOf(text: string): unknown {
   try {
     return JSON.parse(text);

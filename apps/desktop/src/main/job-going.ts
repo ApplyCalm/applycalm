@@ -36,7 +36,6 @@ function counts() {
   const of = (application: number) => kept.get(application) ?? 0;
   return {
     of,
-    /** Adds `by`, and answers with what the count comes to. */
     add: (application: number, by: 1 | -1) => {
       const now = of(application) + by;
       if (now === 0) kept.delete(application);

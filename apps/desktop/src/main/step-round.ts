@@ -73,7 +73,6 @@ export interface Round {
 
 export const sameStep = (one: Step, other: Step) => keyOfStep(one) === keyOfStep(other);
 
-/** The calls of `calls` that have no answer yet. */
 export const waiting = (calls: readonly StepCall[]) => calls.filter((call) => !call.over());
 
 /** The calls that still wait for a step of `round`. */

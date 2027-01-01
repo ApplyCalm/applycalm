@@ -219,7 +219,6 @@ const wordsOf = (entry: ProposedEntry | StoredEntry) => [
   entry.skills.join("\n"),
 ];
 
-/** Whether `one` and `other` give an entry in the same words, dates and skills. */
 const sameWords = (one: ProposedEntry, other: ProposedEntry | StoredEntry) => {
   const words = wordsOf(other);
   return wordsOf(one).every((word, at) => word === words[at]);

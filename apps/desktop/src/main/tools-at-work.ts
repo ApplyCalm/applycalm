@@ -70,5 +70,4 @@ export function toolsAtWork() {
 
 export type ToolsAtWork = ReturnType<typeof toolsAtWork>;
 
-/** The turns of the whole app. */
 export const appToolsAtWork = toolsAtWork();

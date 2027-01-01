@@ -379,7 +379,6 @@ export class PhoneSeat {
     return this.#watched === watched && this.holds(watched.tab);
   }
 
-  /** What the phone hears of `answer`. */
   #said(answer: RemoteAnswer | "gone"): Ended {
     return (answer === "no-control" ? this.#live.locked() : null) ?? BECAME[answer];
   }

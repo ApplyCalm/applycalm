@@ -31,7 +31,6 @@ export const restsIn = async (
 export const startsItself = ({ why, rests }: LineEntry): boolean =>
   why === "turn" && rests === undefined;
 
-/** The line as the page shows it. */
 export async function lineShown(
   { kept, rests, quitting }: Pick<LineOptions, "kept" | "rests" | "quitting">,
   known: Shown,

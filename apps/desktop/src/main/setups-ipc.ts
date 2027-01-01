@@ -4,7 +4,7 @@ import { SETUP_CHANNELS, setupAddOn, SetupLookSchema } from "../shared/setup-cal
 import { handle } from "./ipc.ts";
 import { addSetup, changeLook, removeSetup, type SetupServices } from "./setups.ts";
 
-/** Serves the setups of the providers. Each waits for a field that is still being saved. */
+/** Adding or removing a setup waits for a launch field still being saved (tool-setup-ipc.ts). */
 export function serveSetups(
   window: BrowserWindow,
   services: SetupServices,

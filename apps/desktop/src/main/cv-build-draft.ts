@@ -69,7 +69,6 @@ export function withPart(draft: BuildDraft, page: OwnPageRead): BuildDraft | und
 export const isFull = ({ parts }: BuildDraft, address: string): boolean =>
   parts.length >= PARTS_MAX && !parts.some((part) => part.address === address);
 
-/** `draft` with every part it holds known as sent. */
 export const withSent = (draft: BuildDraft): BuildDraft => ({
   ...draft,
   parts: draft.parts.map((part) => ({ ...part, sent: true })),

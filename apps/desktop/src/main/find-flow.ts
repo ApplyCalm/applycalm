@@ -363,7 +363,6 @@ function starters(
   return { here, judge: judgesAnew(options, work) };
 }
 
-/** The provider the look of `search` waits for a yes to, as the person reads it. */
 const askedBy =
   (work: ReturnType<typeof works>): FindFlow["asks"] =>
   (search) => {

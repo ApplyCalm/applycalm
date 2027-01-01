@@ -86,7 +86,6 @@ export function nameLine(found: StoredEntry, entries: readonly StoredEntry[]): r
   return job?.title === found.title ? [] : [found.title];
 }
 
-/** A project's or an achievement's lines under its job, or its name when it has none. */
 const linesOf = (found: StoredEntry, entries: readonly StoredEntry[]): readonly string[] => [
   ...nameLine(found, entries),
   ...found.bullets,
