@@ -40,14 +40,13 @@ import { checkStill } from "./asker.ts";
 import { type Chosen, type ChosenOptions, startsChosen } from "./find-chosen.ts";
 import { type FindFlow, type FindFlowOptions, findFlow } from "./find-flow.ts";
 import { followsList, listTabOf } from "./find-more.ts";
-import { asksToSignIn, type OpenPage, readList, unlessMoved } from "./find-page.ts";
+import type { OpenPage } from "./find-page.ts";
 import { opensListed } from "./find-listed.ts";
-import { tellsOf } from "./find-hold.ts";
 import type { ListTabs, OpenHow } from "./find-open.ts";
 import type { Shown } from "./find-tabs.ts";
 import { sinceProfile } from "./find-turns.ts";
 import { listedLook, shownLook } from "./find-view.ts";
-import { listTellsOf, watched, watchOf } from "./find-watch.ts";
+import { watched, watchOf } from "./find-watch.ts";
 import { type FollowedJobs, followedJobs } from "./followed-jobs.ts";
 import { handle, handlePhone } from "./ipc.ts";
 import { type PickServices, pickSearchAgent } from "./job-agent.ts";
@@ -279,20 +278,14 @@ const pageOf = ({ jobs, workspace, failed }: FindServices) => {
   const { readOnce } = jobs;
   const agreed = (site: string) => workspace(siteAgreed(site));
   return (shown: Shown<WebContents>): OpenPage => {
-    const tells = tellsOf(shown.page);
+    const { asksSignIn, read, tells } = listTabOf(shown.page, { readOnce, agreed, failed });
     return {
       ...shown,
       tab: shown.page,
       tabId: shown.page.id,
-      asksSignIn: () =>
-        readOnce(shown.page, (reader) =>
-          unlessMoved(tells, failed, (hears) => asksToSignIn(reader, hears)),
-        ),
-      read: (had) =>
-        readOnce(shown.page, (reader) =>
-          unlessMoved(tells, failed, (hears) => readList(reader, had, hears)),
-        ),
-      watches: () => watchOf(listTellsOf(shown.page), shown.address),
+      asksSignIn,
+      read,
+      watches: () => watchOf(tells, shown.address),
       stays: async (watch) => {
         const page = await watched(watch, shown.stays, (stays) => stays === shown.page);
         if (page === undefined) return undefined;

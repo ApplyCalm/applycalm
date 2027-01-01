@@ -321,9 +321,11 @@ export const beginJudge = (search: number) =>
     yield* sql`UPDATE job_looks SET ${sql.update(begun)} WHERE search_id = ${search}`;
   });
 
-/** The jobs of a look that nobody judged yet, but for those the person said no to. */
+/** Whether nobody judged a job of a look yet, and the person did not say no to it. */
+export const isToJudge = (job: { readonly verdict: unknown; readonly no: boolean }) =>
+  job.verdict === null && !job.no;
 export const toJudge = (search: number) =>
-  Effect.map(jobsOf(search), (jobs) => jobs.filter(({ verdict, no }) => verdict === null && !no));
+  Effect.map(jobsOf(search), (jobs) => jobs.filter(isToJudge));
 
 /** Keeps what the judging turn says, by the id of each job. */
 export const keepJudged = (search: number, judged: ReadonlyMap<number, JudgedJob>) =>

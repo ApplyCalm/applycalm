@@ -11,6 +11,7 @@ import { LONGEST_WAIT_MS } from "./follow-up-watch.ts";
 import type { GoesOnAtReset } from "./job-resume.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import { agentStands, atResetOf, lastAgent, phoneGone, type YesPhones } from "./limit-stands.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
 import type { TabNow } from "./phone-retry.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { storedJob } from "./stored-job.ts";
@@ -209,19 +210,17 @@ function yesActs(
 
 /** Runs the looks and the page's calls one at a time, so no wait is read as it was before a call. */
 function queue(failed: (error: unknown) => void) {
-  let last: Promise<unknown> = Promise.resolve();
+  const { inTurn } = oneAtATime();
   return {
-    /** Runs `step` after those before it. Whoever asked hears of its failure. */
-    asks: <T>(step: () => Promise<T>): Promise<T> => {
-      const done = last.then(step);
-      last = done.catch(() => undefined);
-      return done;
-    },
-    adds: (step: () => Promise<void>, stopped = failed): Promise<void> => {
-      const done = last.then(step).catch(stopped);
-      last = done;
-      return done;
-    },
+    asks: inTurn,
+    adds: (step: () => Promise<void>, stopped = failed) =>
+      inTurn(async () => {
+        try {
+          await step();
+        } catch (error) {
+          stopped(error);
+        }
+      }),
   };
 }
 

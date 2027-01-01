@@ -71,22 +71,18 @@ function foundJob(job: StoredJob, at: Grouped): PhoneFound {
   };
 }
 
+const freshFirst = (one: PhoneFound, other: PhoneFound) => Number(other.fresh) - Number(one.fresh);
 const ORDER: readonly Group[] = ["good", "look", "open", "out"];
 
 /** The jobs group by group, and in each the new ones first, as the desktop's list has them. Where
  * there are more than a phone gets, the old ones go first. */
 function sorted({ jobs, wishes, filters }: Stored) {
   const all = jobs.map((job) => foundJob(job, groupOf(job, wishes, filters)));
-  const inGroup = (group: Group) =>
-    all
-      .filter((job) => job.group === group)
-      .toSorted((one, other) => Number(other.fresh) - Number(one.fresh));
+  const inGroup = (group: Group) => all.filter((job) => job.group === group).toSorted(freshFirst);
   const groups = ORDER.map(inGroup);
   const [good = 0, look = 0, open = 0, out = 0] = groups.map(({ length }) => length);
   const shown = groups.flat();
-  const kept = new Set(
-    shown.toSorted((one, other) => Number(other.fresh) - Number(one.fresh)).slice(0, JOBS_ON_PHONE),
-  );
+  const kept = new Set(shown.toSorted(freshFirst).slice(0, JOBS_ON_PHONE));
   return { counts: { good, look, open, out }, jobs: shown.filter((job) => kept.has(job)) };
 }
 

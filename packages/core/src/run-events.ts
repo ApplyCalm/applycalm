@@ -264,6 +264,65 @@ export const AnswerEvent = Schema.Union([
   }),
 ]);
 
+/** What became of a form sent in the tab, as the feed has it too (the desktop's sent-form.ts). */
+export const FORM_EVENTS = [
+  /**
+   * A form a page in the tab sent with no press of the person's, which ApplyCalm held for Send it:
+   * its id, the id of its tab, and the site it goes to (ARCHITECTURE §4.4).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("held"),
+    form: Schema.String,
+    site: Schema.String,
+    ...at,
+  }),
+  /** The held form `form` reached its site after Send it, had no answer from it, or ended unsent. */
+  Schema.Struct({
+    kind: Schema.Literal("heldEnded"),
+    form: Schema.String,
+    sent: Schema.Boolean,
+    /** Send it let the form go, and its site gave no answer. */
+    noAnswer: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
+  /**
+   * Send it let the held form `form` go, noted before it went, so a form whose site had not answered
+   * when the app quit says it had no answer.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("heldLetGo"),
+    form: Schema.String,
+    /** The app or the person found since that this form was not the application (fork-hold.ts). */
+    notApplication: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
+  /**
+   * The page at `site` said the application the person sent arrived, so it moved to Applied by
+   * itself, from the status `from` (sent-forms.ts).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("applied"),
+    site: Schema.String,
+    from: WorkStatus,
+    ...at,
+  }),
+  /**
+   * The page of a form filled before was gone as the agent filled the form again, or as the person
+   * asked it to (fill.ts). An earlier build takes it for an event it can't show.
+   */
+  Schema.Struct({ kind: Schema.Literal("formGone"), ...at }),
+  /** The app closed on a form that waited as ready, and the page it was on with it (fill.ts). */
+  Schema.Struct({ kind: Schema.Literal("pageClosed"), ...at }),
+  /** The person sent a form on `site` that may have been the application. Only the last is kept. */
+  Schema.Struct({
+    kind: Schema.Literal("maybeSent"),
+    site: Schema.String,
+    /** The person said since that the employer did not get it, so it counts as sent no more. */
+    notArrived: Schema.optionalKey(Schema.Literal(true)),
+    ...at,
+  }),
+] as const;
+
 /** An event this build adds to a run's feed. */
 export const NewRunEvent = Schema.Union([
   Schema.Struct({ ...Step.fields, ...at }),
@@ -473,61 +532,7 @@ export const NewRunEvent = Schema.Union([
     why: Schema.optionalKey(DownloadWhy),
     ...at,
   }),
-  /**
-   * A form a page in the tab sent with no press of the person's, which ApplyCalm held for Send it:
-   * its id, the id of its tab, and the site it goes to (ARCHITECTURE §4.4).
-   */
-  Schema.Struct({
-    kind: Schema.Literal("held"),
-    form: Schema.String,
-    site: Schema.String,
-    ...at,
-  }),
-  /** The held form `form` reached its site after Send it, had no answer from it, or ended unsent. */
-  Schema.Struct({
-    kind: Schema.Literal("heldEnded"),
-    form: Schema.String,
-    sent: Schema.Boolean,
-    /** Send it let the form go, and its site gave no answer. */
-    noAnswer: Schema.optionalKey(Schema.Literal(true)),
-    ...at,
-  }),
-  /**
-   * Send it let the held form `form` go, noted before it went, so a form whose site had not answered
-   * when the app quit says it had no answer.
-   */
-  Schema.Struct({
-    kind: Schema.Literal("heldLetGo"),
-    form: Schema.String,
-    /** The app or the person found since that this form was not the application (fork-hold.ts). */
-    notApplication: Schema.optionalKey(Schema.Literal(true)),
-    ...at,
-  }),
-  /**
-   * The page at `site` said the application the person sent arrived, so it moved to Applied by
-   * itself, from the status `from` (sent-forms.ts).
-   */
-  Schema.Struct({
-    kind: Schema.Literal("applied"),
-    site: Schema.String,
-    from: WorkStatus,
-    ...at,
-  }),
-  /**
-   * The page of a form filled before was gone as the agent filled the form again, or as the person
-   * asked it to (fill.ts). An earlier build takes it for an event it can't show.
-   */
-  Schema.Struct({ kind: Schema.Literal("formGone"), ...at }),
-  /** The app closed on a form that waited as ready, and the page it was on with it (fill.ts). */
-  Schema.Struct({ kind: Schema.Literal("pageClosed"), ...at }),
-  /** The person sent a form on `site` that may have been the application. Only the last is kept. */
-  Schema.Struct({
-    kind: Schema.Literal("maybeSent"),
-    site: Schema.String,
-    /** The person said since that the employer did not get it, so it counts as sent no more. */
-    notArrived: Schema.optionalKey(Schema.Literal(true)),
-    ...at,
-  }),
+  ...FORM_EVENTS,
   /** The prepared pack for a job-board-only application (PRD, Journey C1). */
   Schema.Struct({
     kind: Schema.Literal("pack"),

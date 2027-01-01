@@ -1,7 +1,6 @@
 // What the page asks of an application's recording (tab-recorder.ts), and what it is told.
 import { Schema } from "effect";
 import { ApplicationIdSchema } from "./job.ts";
-import { PictureAddressSchema } from "./job-pictures.ts";
 
 const at = {
   run: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
@@ -13,8 +12,8 @@ export type RecordedPicture = (typeof RecordedPicturesSchema.Type)[number];
 export const parseRecordedPictures = Schema.decodeUnknownSync(RecordedPicturesSchema);
 
 export const RecordedAskSchema = Schema.Struct({ application: ApplicationIdSchema, ...at });
-export const parseRecordedOf = Schema.decodeUnknownSync(ApplicationIdSchema);
-export const parseRecordedAddress = Schema.decodeUnknownSync(PictureAddressSchema);
+export { parseApplicationId as parseRecordedOf } from "./job.ts";
+export { parsePictureAddress as parseRecordedAddress } from "./job-pictures.ts";
 
 /** The IPC channels of the recordings. No phone may call them, so phone-calls.ts lists none. */
 export const RECORDING_CHANNELS = {

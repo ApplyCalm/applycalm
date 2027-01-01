@@ -1,5 +1,6 @@
 // Names the kinds of private words a problem report seems to hold, since the issue is public. It
 // changes and blocks nothing, and runs on this computer alone (PRIVACY.md).
+import { latinDigits } from "@applycalm/core/profile-forms";
 import { PRIVATE_KINDS, type PrivateKind } from "../shared/problem-report.ts";
 import { SECRET } from "./mention-private.ts";
 
@@ -25,12 +26,7 @@ const KEYS = [
 
 /** Text with one form of each letter and digit, and one space between its words. */
 const plain = (text: string): string =>
-  text
-    .normalize("NFKD")
-    .replaceAll(/\p{M}/gu, "")
-    .replaceAll(/[٠-٩۰-۹]/g, (digit) => String((digit.codePointAt(0) ?? 0) % 16))
-    .replaceAll(/\s+/g, " ")
-    .trim();
+  latinDigits(text.normalize("NFKD").replaceAll(/\p{M}/gu, "")).replaceAll(/\s+/g, " ").trim();
 
 const LETTER = /[\p{L}\p{N}]/u;
 // Arabic writes "to", "by" and "and" as one word with the name after them.

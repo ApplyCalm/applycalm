@@ -11,7 +11,7 @@ import type { FontFile } from "@applycalm/resume-engine/print";
 import { Effect } from "effect";
 import type { i18n } from "i18next";
 import type { CvRow } from "../shared/cvs.ts";
-import { cvWords, printableCv } from "./cv-printable.ts";
+import { cvWords, listed, printableCv } from "./cv-printable.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** What the CVs page reads its CVs from, and draws each sheet with. */
@@ -37,12 +37,7 @@ interface Sources {
 
 function rowOf(cv: StoredCv, { profile, entries, originals }: Sources, messages: i18n): CvRow {
   const printable = printableCv(cv, profile, entries, cvWords(messages, cv.language));
-  const byId = new Map(entries.map((found) => [found.id, found]));
-  // printableCv has failed already for an entry the profile does not hold.
-  const shown = cv.entryIds.flatMap((id) => {
-    const found = byId.get(id);
-    return found === undefined ? [] : [{ id: String(id), name: found.title, org: found.org }];
-  });
+  const shown = listed(cv, entries);
   const own = originals.get(cv.id);
   return {
     id: String(cv.id),
@@ -50,7 +45,7 @@ function rowOf(cv: StoredCv, { profile, entries, originals }: Sources, messages:
     language: cv.language,
     title: cv.title,
     lastUsedAt: cv.lastUsedAt,
-    entries: shown,
+    entries: shown.map(({ id, title, org }) => ({ id: String(id), name: title, org })),
     printable,
     original: own === undefined ? null : { name: own.name, hasText: own.hasText, goes: own.goes },
   };

@@ -2,6 +2,7 @@
 // ARCHITECTURE §6.4).
 import { JobSystem, ListProblem } from "@applycalm/core/followed-employers";
 import { Schema } from "effect";
+import { SearchIdSchema } from "./searches.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
 export const WORDS_MAX = 120;
@@ -59,7 +60,7 @@ export type FollowState = typeof FollowStateSchema.Type;
 export const parseFollowState = Schema.decodeUnknownSync(FollowStateSchema);
 
 /** A job of a list whose employer the person follows with one press. */
-export const FollowJobSchema = Schema.Struct({ search: RowId, job: RowId });
+export const FollowJobSchema = Schema.Struct({ search: SearchIdSchema, job: RowId });
 export type FollowJob = typeof FollowJobSchema.Type;
 /** The employer followed just now, or null for one that was followed already. */
 export const parseJustFollowed = Schema.decodeUnknownSync(Schema.NullOr(EmployerIdSchema));

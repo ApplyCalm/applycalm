@@ -3,7 +3,7 @@
 import { AgentStep } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { IMPORT_ENTRIES_MAX } from "./cv-sheet.ts";
-import { RefusedReasonSchema } from "./import.ts";
+import { CV_FILES_MAX, RefusedReasonSchema } from "./import.ts";
 import { AgentSchema } from "./settings.ts";
 
 /** A file the import keeps as a CV, with the name and title the agent read from it. */
@@ -129,7 +129,7 @@ export const ImportSaveSchema = Schema.Struct({
       name: Text(IMPORT_MAX.cvName).check(Schema.isNonEmpty()),
       title: Text(IMPORT_MAX.title),
     }),
-  ).check(Schema.isMaxLength(10)),
+  ).check(Schema.isMaxLength(CV_FILES_MAX)),
   /** For each fact the files gave differently, the one the person chose. */
   contact: Schema.Struct({
     fullName: Schema.optionalKey(Text(IMPORT_MAX.fullName)),

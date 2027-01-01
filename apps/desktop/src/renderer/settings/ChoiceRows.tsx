@@ -199,7 +199,7 @@ export function AskRows({ state }: RowsProps) {
     <>
       <ChoiceRow<"ask" | "dont">
         label={t("settings.askBefore.archive")}
-        description={t("settings.askBefore.archiveNote")}
+        description={t("commands.archiveReason")}
         value={askBeforeArchive ? "ask" : "dont"}
         choices={choices}
         onChange={(next) => state.choose({ askBeforeArchive: next === "ask" })}

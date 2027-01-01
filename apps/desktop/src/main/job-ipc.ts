@@ -120,7 +120,7 @@ async function linkOf({ workspace }: JobServices, id: number) {
   const { application, runs } = await workspace(storedJob(id));
   if (application.sourceUrl === null) throw new ApplicationNotFound({ id });
   const asked = runs.flatMap((run) => run.events).findLast((event) => event.kind === "site");
-  return { link: application.sourceUrl, asked: asked?.kind === "site" ? asked : undefined };
+  return { link: application.sourceUrl, asked };
 }
 
 /**

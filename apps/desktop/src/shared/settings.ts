@@ -21,7 +21,7 @@ import {
   setupOfProvider,
 } from "./providers.ts";
 import { MAX_SETUPS, setupFields } from "./setups.ts";
-import { ToolSetupSchema, ToolSetupsSchema } from "./tool-setup.ts";
+import { SafeSingleLine, ToolSetupSchema, ToolSetupsSchema } from "./tool-setup.ts";
 import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./languages.ts";
 
 export const LanguageSchema = Schema.Literals(LANGUAGES);
@@ -30,8 +30,7 @@ export const DigitsSchema = Schema.Literals(["latn", "arab"]);
 /** How much each run of the agent shows: its steps, or each call it made too (T3_FEATURES). */
 export const ActivityViewSchema = Schema.Literals(["simple", "detailed"]);
 export const AppearanceSchema = Schema.Literals(["light", "dark", "system"]);
-export const SafeSingleLine = (max: number) =>
-  Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
+export { SafeSingleLine };
 
 /** A Codex account's id, which ApplyCalm makes: `codex-` and a UUID. */
 export const CodexAccountIdSchema = Schema.String.check(

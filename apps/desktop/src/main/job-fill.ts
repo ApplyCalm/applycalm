@@ -7,7 +7,6 @@ import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { pictureOf } from "@applycalm/browser-engine/look";
 import { markStarted } from "@applycalm/browser-engine/page-started";
 import { withoutOutline } from "@applycalm/browser-engine/outline";
-import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { FillOwner } from "./fill-control.ts";
 import { toAttach } from "@applycalm/core/approved-files";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
@@ -28,7 +27,7 @@ import { folderOf } from "./cv-saved.ts";
 import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
 import { browserCalls } from "./job-calls.ts";
-import type { TabRun } from "./job-browser.ts";
+import { PERSONS_TAB, personsTab, type TabRun } from "./job-browser.ts";
 import type { NextTurns } from "./job-next.ts";
 import { type FieldReads, pointedOn, whileAgents } from "./job-pointed.ts";
 import { readyAfterSite } from "./job-told.ts";
@@ -84,14 +83,6 @@ function keptOf(run: number, action: Act, place: Place) {
     return keepAttached(run, { field: place.field, file });
   }
   return undefined;
-}
-
-const PERSONS_TAB = { refused: "persons_tab" } as const;
-
-/** The person's tab refuses an act, which the agent hears; any other failure rises. */
-function personsTab(cause: unknown): typeof PERSONS_TAB {
-  if (cause instanceof PersonsTab) return PERSONS_TAB;
-  throw cause;
 }
 
 /** The person's tab's refusal once `owner` says the tab is theirs, else nothing. */
@@ -217,7 +208,7 @@ async function keepReadyPicture(next: NextTurns, key: FormPictureKey, page: WebC
   if (!onConfirmedSite(address, sites)) return;
   const events = (await next.workspace(runsOf(application))).find((one) => one.id === run)?.events;
   const handed = events?.filter((one) => one.kind === "handoff")[handoff];
-  if (handed?.kind !== "handoff" || handed.reason !== "ready_to_submit") return;
+  if (handed?.reason !== "ready_to_submit") return;
   await fileWriters.write(application, () =>
     keepFormPicture(next.folder, key, Buffer.from(picture, "base64")),
   );

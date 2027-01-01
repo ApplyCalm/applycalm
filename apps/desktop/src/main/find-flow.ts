@@ -10,11 +10,11 @@ import {
   beginRead,
   endLook,
   forgetAsked,
+  isToJudge,
   keepJudged,
   type LookEnd,
   lookOf,
   stopLeftLooks,
-  toJudge,
 } from "@applycalm/core/job-looks";
 import { beginSearch, keepPages } from "@applycalm/core/look-pages";
 import { listSearches, removeSearch, renameSearch, SearchNotFound } from "@applycalm/core/searches";
@@ -103,9 +103,9 @@ function stepsOf(options: FindFlowOptions, search: number) {
   const judges =
     (tried: ReadonlySet<number>): Rest =>
     async (how) => {
-      const [look, open] = await workspace(Effect.all([lookOf(search), toJudge(search)]));
-      const jobs = open
-        .filter(({ id, address }) => !tried.has(id) && mayReadOf(address))
+      const look = await workspace(lookOf(search));
+      const jobs = look.jobs
+        .filter((job) => isToJudge(job) && !tried.has(job.id) && mayReadOf(job.address))
         .slice(0, JOBS_MAX);
       if (jobs.length === 0) return { stage: "done" };
       const profile = await workspace(profileToJudge);

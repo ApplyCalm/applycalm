@@ -40,7 +40,7 @@ type Keys = Pick<
   "type" | "key" | "code" | "meta" | "control" | "alt" | "shift" | "isComposing"
 >;
 
-const pressOf = (input: Keys): KeyPress => ({
+export const pressOf = (input: Keys): KeyPress => ({
   key: input.key,
   code: input.code,
   metaKey: input.meta,

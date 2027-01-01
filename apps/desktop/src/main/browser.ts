@@ -317,10 +317,7 @@ function madeTab(
 
 /** Runs `follow` as each tab gets its application, until the window closes. */
 const atEachBind = (window: BrowserWindow, follow: () => void) =>
-  void window.once(
-    "closed",
-    tabOwners.onBind(() => follow()),
-  );
+  void window.once("closed", tabOwners.onBind(follow));
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(

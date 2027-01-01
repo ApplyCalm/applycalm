@@ -2,6 +2,7 @@
 import { Schema } from "effect";
 import { ProfileIdSchema, ProfileName, type ProfileSchema } from "./browser-profiles.ts";
 import { ApplicationIdSchema } from "./job.ts";
+import { PageKeptSchema, type PageKept } from "./page-close.ts";
 import { type Settings, SettingsSchema } from "./settings.ts";
 
 export const ProfileAddSchema = Schema.Struct({ name: ProfileName });
@@ -18,12 +19,7 @@ const AtWorkSchema = Schema.Struct({
   name: Schema.NullOr(Schema.String),
 });
 
-/**
- * What keeps an application in its profile: a turn at work, a form that waits for the person's
- * Send it, or one they sent that its site has not answered yet.
- */
-const ProfileKeptSchema = Schema.Literals(["working", "held", "sending"]);
-export type ProfileKept = typeof ProfileKeptSchema.Type;
+export type ProfileKept = PageKept;
 
 /** What keeps the pages of a profile open, so Clear data waits. */
 const ProfileKeepsSchema = Schema.Array(
@@ -31,7 +27,7 @@ const ProfileKeepsSchema = Schema.Array(
     /** None for a page that is no application's yet. */
     application: ProfileOfSchema,
     name: Schema.NullOr(Schema.String),
-    why: ProfileKeptSchema,
+    why: PageKeptSchema,
   }),
 );
 export type ProfileKeeps = typeof ProfileKeepsSchema.Type;
@@ -62,12 +58,12 @@ const ProfileClosesSchema = Schema.Struct({
   opens: Schema.Literals(["again", "before", "answer", "none"]),
 });
 export type ProfileCloses = typeof ProfileClosesSchema.Type;
-const ProfileChangeSchema = Schema.Union([ProfileKeptSchema, ProfileClosesSchema]);
+const ProfileChangeSchema = Schema.Union([PageKeptSchema, ProfileClosesSchema]);
 export type ProfileChange = typeof ProfileChangeSchema.Type;
 export const parseProfileChange = Schema.decodeUnknownSync(ProfileChangeSchema);
 
 /** How the change of an application's profile went, or what kept it as it is. */
-const ProfileGivenSchema = Schema.Union([Schema.Literal("given"), ProfileKeptSchema]);
+const ProfileGivenSchema = Schema.Union([Schema.Literal("given"), PageKeptSchema]);
 export type ProfileGiven = typeof ProfileGivenSchema.Type;
 export const parseProfileGiven = Schema.decodeUnknownSync(ProfileGivenSchema);
 export const parseProfileId = Schema.decodeUnknownSync(ProfileIdSchema);

@@ -68,7 +68,7 @@ export type UsagePrice = typeof UsagePriceSchema.Type;
 /** How long the counts can be kept, in days, or null for no end. */
 export const KeptDaysSchema = Schema.NullOr(Schema.Literals([30, 92, 365]));
 export type KeptDays = typeof KeptDaysSchema.Type;
-export const USAGE_KEPT_DAYS: readonly KeptDays[] = [30, 92, 365, null];
+export const USAGE_KEPT_DAYS: readonly KeptDays[] = [...KeptDaysSchema.members[0].literals, null];
 
 /** The time the page reads the counts from, in milliseconds. */
 export const UsageFromSchema = Schema.Int.check(

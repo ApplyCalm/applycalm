@@ -59,14 +59,13 @@ const entryOf = (row: StoredEntry): Entry => ({
 });
 
 function jobOf(role: StoredEntry, entries: readonly Entry[]): Job {
-  const years = { from: yearOf(role.startDate), to: yearOf(role.endDate) };
   // An import keeps on the job the lines a CV gives under it (ARCHITECTURE §7).
   const own = role.bullets.some((line) => line.trim() !== "") || role.skills.length > 0;
   return {
     id: String(role.id),
     company: role.org,
     role: role.title,
-    ...Object.fromEntries(Object.entries(years).filter(([, year]) => year !== undefined)),
+    ...knownYears({ from: yearOf(role.startDate), to: yearOf(role.endDate) }),
     ...(own ? { work: { text: role.bullets.join("\n"), skills: [...new Set(role.skills)] } } : {}),
     entries,
   };

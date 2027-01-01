@@ -8,7 +8,6 @@ import { listEntries, loadProfile } from "@applycalm/core/profile";
 import { judgeTurn, listTurn } from "@applycalm/harness-bridge/tools/find-jobs-task";
 import { startJudgeTools, startListTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
-import type { Settings } from "../shared/settings.ts";
 import { type AgentTurnOptions, agentTurn } from "./cv-import-flow.ts";
 import { type ToolTurn, toolTurn } from "./cv-import-run.ts";
 import type { ListRead } from "./find-page.ts";
@@ -35,8 +34,6 @@ const turnOf = <T>(options: AgentTurnOptions, turn: ToolTurn<T>, { stop, ...agre
     agreed,
   );
 
-const languageOf = (settings: () => Settings) => settings().language;
-
 /** Reads `page` for its jobs. */
 export function readingTurn(
   options: AgentTurnOptions,
@@ -50,7 +47,7 @@ export function readingTurn(
     page: { site: new URL(address).host, title, text, cut },
     wishes: sought,
     labels: factsOf(jobs).map(({ label }) => label),
-    language: languageOf(options.settings),
+    language: options.settings().language,
   });
   const turn: ToolTurn<ReadPage> = {
     folder: "find-",
@@ -126,7 +123,7 @@ export function judgingTurn(
       profile,
       cvs,
       wishes: wishes.filter(({ on }) => on).map(({ text }) => text),
-      language: languageOf(options.settings),
+      language: options.settings().language,
     }),
     tools: (keep) =>
       startJudgeTools({
