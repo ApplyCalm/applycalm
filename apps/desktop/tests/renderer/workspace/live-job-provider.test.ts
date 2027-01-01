@@ -35,7 +35,11 @@ void test("a pending search offers retry when the account or harness changes", (
     { ...job.agent, openCode: true as const },
   ]) {
     const { feed } = applicationOf({ ...job, agent }, WORDS, NOW);
-    assert.equal(feed.at(-1)?.kind, "ended");
+    assert.deepEqual(feed.at(-1), {
+      kind: "ended",
+      at: new Date(at(1)),
+      reason: "providerChanged",
+    });
     assert.ok(!feed.some((item) => item.kind === "provider"));
   }
 });

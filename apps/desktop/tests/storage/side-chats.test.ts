@@ -289,6 +289,17 @@ void test("a side chat takes no question until what is left of the deleted one i
     await at.settled();
   }));
 
+void test("a side chat whose delete failed takes the next question", () =>
+  besideIn({ says: "It names no pay." }, async (at) => {
+    await at.ask(PAY);
+    await at.settled();
+    await at.workspace(refuseDeletes);
+    await assert.rejects(at.jobs.sideChats.clear(at.application));
+    assert.equal(await at.ask(HOURS), "asked");
+    await at.settled();
+    assert.equal((await at.chat()).length, 2);
+  }));
+
 void test("a Stop ends the question it names, and leaves the one asked since", () =>
   besideIn({ waits: true }, async (at) => {
     await at.ask(PAY);
@@ -314,6 +325,11 @@ void test("a provider that needs a yes first gets no question, and the side chat
   });
 });
 
+const refuseDeletes = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TRIGGER refuse_delete BEFORE DELETE ON side_questions
+              BEGIN SELECT RAISE(ABORT, 'Cannot delete'); END`;
+});
 const refuseEnds = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`CREATE TRIGGER refuse_end BEFORE UPDATE OF state ON side_questions

@@ -15,7 +15,7 @@ void test("the days a snooze offers run in date order, each day once", async () 
   const times = snoozeTimes(t, now, "en");
   assert.deepEqual(
     times.map(({ until }) => until),
-    Array.from({ length: 60 }, (_, index) => morningAfter(now, index + 1).toISOString()),
+    Array.from({ length: 60 }, (_, index) => new Date(2026, 11, 24 + index, 9).toISOString()),
   );
   assert.equal(times[0]?.label, "Tomorrow");
   assert.equal(times[6]?.label, "In a week");

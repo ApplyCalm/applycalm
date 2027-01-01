@@ -107,12 +107,23 @@ void test("the page shows the last view it asked for, and hears what waits there
 });
 
 void test("a computer that is away is not open, and one that said nothing tells nothing", async () => {
-  const { link, reads } = bridge();
+  const { link, reads, told } = bridge();
+  reads[0]?.(PAIRED);
+  await settled();
+  assert.equal(link.isOpen(), true);
   const heard: FromComputer[] = [];
   link.onMessage((message) => heard.push(message));
-  reads[0]?.({ state: "paired", connection: "away", opened: 1, host: "192.168.4.20", old: true });
+  const away = {
+    state: "paired",
+    connection: "away",
+    opened: 1,
+    host: "192.168.4.20",
+    old: true,
+  } as const;
+  told.view();
+  reads[1]?.(away);
   await settled();
-  assert.deepEqual([link.isOpen(), heard], [false, []]);
+  assert.deepEqual([link.view(), link.isOpen(), heard], [away, false, []]);
 });
 
 void test("only what a page here has a button for is asked", async () => {

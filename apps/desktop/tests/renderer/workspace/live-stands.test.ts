@@ -12,13 +12,6 @@ const provider: FeedEvent = { kind: "provider", provider: "acme.example", at: at
 const asks = { kind: "question", question: "Which city?", draft: "", saveable: true } as const;
 const question: FeedEvent = { ...asks, number: 1, at: at(6) };
 
-const handed = (reason: "ready_to_submit"): FeedEvent => ({
-  kind: "handoff",
-  reason,
-  message: "Read it, then submit.",
-  at: at(8),
-});
-
 type Needs = NonNullable<JobView["needs"]>;
 const job = (needs: Needs | undefined, last: FeedEvent, more: Partial<JobView> = {}): JobView => ({
   ...view([run([last], "failed")], { fillDue: false }),
@@ -62,7 +55,8 @@ void test("an agent whose turn asked for nothing stopped too, unless the next on
 
 void test("a form whose page closed asks to be filled again, or for its site first, by core's word", () => {
   const gone: Partial<JobView> = { formGone: true };
-  const filled = handed("ready_to_submit");
+  const message = "Read it, then submit.";
+  const filled: FeedEvent = { kind: "handoff", reason: "ready_to_submit", message, at: at(8) };
   assert.deepEqual(shown(job("refill", filled, gone)), ["refill", "needsYou"]);
   assert.deepEqual(shown(job("siteAgain", filled, gone)), ["site", "needsYou"]);
   // One that may have been sent is looked into first.

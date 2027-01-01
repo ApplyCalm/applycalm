@@ -35,10 +35,10 @@ const page = (id: string, given: Partial<ListedPage> = {}): ListedPage => ({
 });
 
 void test("the page to read next is the first unread one that asks for no password", () => {
-  const pages = [page("1", { signIn: true }), page("2"), page("3", { jobs: 4 })];
+  const pages = [page("1", { signIn: true }), page("2"), page("3", { jobs: 4 }), page("4")];
   assert.equal(nextPage(pages)?.id, "2");
   assert.equal(nextPage([page("1", { signIn: true }), page("3", { jobs: 0 })]), undefined);
-  assert.equal(unreadIn(pages), 2);
+  assert.equal(unreadIn(pages), 3);
 });
 
 void test("the new jobs of a listed page are told by its title", () => {
@@ -181,7 +181,7 @@ void test("nothing is new only once the person has seen what an earlier look fou
 
 void test("the pane's head leaves the page of the list to its own row", () => {
   assert.ok(rowsHavePage(shows(page("2"), page("1", { last: true }))));
-  // The person opened it by themselves, so no row leads back to it.
+  // The page has a row, and the list was not read from it last.
   assert.ok(!rowsHavePage(shows(page("1"))));
   assert.ok(!rowsHavePage(shows()));
 });

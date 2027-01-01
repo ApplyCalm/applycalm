@@ -12,22 +12,8 @@ import {
 
 const CODEX = { provider: "codex", model: null } as const;
 
-function deferred<A>() {
-  let answer: ((value: A) => void) | undefined;
-  const promise = new Promise<A>((resolve) => {
-    answer = resolve;
-  });
-  return {
-    promise,
-    resolve: (value: A) => {
-      if (answer === undefined) throw new Error("deferred not initialized");
-      answer(value);
-    },
-  };
-}
-
 void test("an answer after the person left opens no workspace, and still tells that the job started", async () => {
-  const first = deferred<StartJobResult>();
+  const first = Promise.withResolvers<StartJobResult>();
   const opened: string[] = [];
   let started = 0;
   const starter = linkStarter({
@@ -44,7 +30,7 @@ void test("an answer after the person left opens no workspace, and still tells t
 });
 
 void test("an answer after the route already moved opens no workspace even before leave runs", async () => {
-  const first = deferred<StartJobResult>();
+  const first = Promise.withResolvers<StartJobResult>();
   const opened: string[] = [];
   let onPage = true;
   const starter = linkStarter({
@@ -60,7 +46,7 @@ void test("an answer after the route already moved opens no workspace even befor
 });
 
 void test("a second send while the first start is still in flight starts nothing and keeps the first answer", async () => {
-  const first = deferred<StartJobResult>();
+  const first = Promise.withResolvers<StartJobResult>();
   const sent: string[] = [];
   const opened: string[] = [];
   const starter = linkStarter({

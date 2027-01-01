@@ -28,7 +28,12 @@ void test("the feed opens with who suggested the job, and a message of the perso
 void test("a link the search found is the agent's step, and a job without one shows none", () => {
   const found = { kind: "step", step: "foundJob", detail: LINK, at: at(9) } as const;
   assert.deepEqual(feedOf([run([])])[0], { ...SUGGESTED, link: LINK });
-  assert.deepEqual(feedOf([run([found])])[0], SUGGESTED);
+  const searched = feedOf([run([found])]);
+  assert.deepEqual(searched[0], SUGGESTED);
+  assert.deepEqual(
+    searched.flatMap((item) => (item.kind === "run" ? item.steps : [])),
+    [{ at: new Date(at(9)), step: "foundJob", detail: LINK }],
+  );
   assert.deepEqual(feedOf([], { sourceUrl: null })[0], SUGGESTED);
 });
 

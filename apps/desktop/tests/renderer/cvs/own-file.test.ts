@@ -14,8 +14,16 @@ void test("a slow read of an older press does not show over the newer one", asyn
     const row = saved;
     return new Promise<string>((resolve) => reads.push(() => resolve(row)));
   };
-  const again = () => latest.read(readSaved);
-  const { during } = readsAround({ drop: () => undefined, read: again, again });
+  const ran: string[] = [];
+  const reading = (how: string) => () => {
+    ran.push(how);
+    return latest.read(readSaved);
+  };
+  const { during } = readsAround({
+    drop: () => undefined,
+    read: reading("read"),
+    again: reading("again"),
+  });
   const actions = readAfter(
     {
       choose: async (_cv, own) => {
@@ -41,4 +49,6 @@ void test("a slow read of an older press does not show over the newer one", asyn
   reads[2]?.();
   assert.equal(await added, "added");
   assert.deepEqual(shown, ["made", "made"], "each step alone is read after");
+  // A read the person's own step asks for says when it fails.
+  assert.deepEqual(ran, ["again", "again", "again"]);
 });

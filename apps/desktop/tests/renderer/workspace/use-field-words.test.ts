@@ -22,10 +22,17 @@ const asks = (question: string, more: Partial<PointedField> = {}): PointedField 
   page: "https://jobs.example.com/apply",
   ...more,
 });
+// Arabic with the digits the person can choose for it, which no English number has.
+const LOCALES = { en: "en", ar: "ar-u-nu-arab" } as const;
 /** What each of a message's fields reads, without the marks that keep its direction. */
 const read = (language: "en" | "ar", fields: readonly PointedField[]) => {
-  const words = fieldWordsIn(i18n.getFixedT(language), language);
+  const words = fieldWordsIn(i18n.getFixedT(language), LOCALES[language]);
   return fields.map((field) => words(field, fields).whole.replace(/[\u2066-\u2069]/gu, ""));
+};
+
+const PLACES = {
+  en: ["City (1 of 2)", "City (2 of 2)"],
+  ar: ["City (١ من ٢)", "City (٢ من ٢)"],
 };
 
 for (const language of ["en", "ar"] as const)
@@ -39,11 +46,11 @@ for (const language of ["en", "ar"] as const)
     ]);
     // One alone reads as the page shows it, and so does one whose place says which it is.
     assert.deepEqual(read(language, [now]), ["City"]);
-    const [first, second] = read(language, [
+    const numbered = read(language, [
       { ...now, of: 2 },
       { ...before, nth: 2, of: 2 },
     ]);
-    assert.ok(first !== second && ![first, second].some((words) => words?.includes("address")));
+    assert.deepEqual(numbered, PLACES[language]);
     // A field with a group keeps it.
     const inWork = read(language, [
       { ...now, group: "Work" },

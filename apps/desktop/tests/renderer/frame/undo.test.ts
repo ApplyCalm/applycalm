@@ -40,9 +40,10 @@ void test("the offer lasts five seconds, counted again from each new change", (t
 
 void test("a later change of an application takes the place of its earlier one", () => {
   const store = undoStore();
+  const later = change("1");
   store.offer(change("1", "settled"));
-  store.offer(change("1"));
-  assert.deepEqual(taken(store), ["1"]);
+  store.offer(later);
+  assert.deepEqual(store.take(), [later]);
   assert.equal(store.notice(), undefined);
   store.offer(change("2"));
   store.forget("2");

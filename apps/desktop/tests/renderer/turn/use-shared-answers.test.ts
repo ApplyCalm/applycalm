@@ -2,6 +2,7 @@
 // and it is saved for later once. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { begunWith, handOf, stepsOf } from "../../../src/renderer/turn/question-steps.ts";
 import { draftOf, sharedDrafts } from "../../../src/renderer/turn/shared-drafts.ts";
 import {
@@ -116,7 +117,18 @@ void test("the same words given elsewhere meanwhile are no answer of this press"
 void test("it tells how many forms are done after each", async () => {
   const done: number[] = [];
   const { calls } = forms({ 1: [asked()], 2: [asked()] }, { fail: ["1"] });
-  await answeredAll(calls, [ask("1"), ask("2")], GIVEN, (many) => done.push(many));
+  const second = Promise.withResolvers<undefined>();
+  const answerQuestion = async (given: QuestionAnswer) => {
+    if (given.application === "2") await second.promise;
+    return calls.answerQuestion(given);
+  };
+  const all = answeredAll({ ...calls, answerQuestion }, [ask("1"), ask("2")], GIVEN, (many) =>
+    done.push(many),
+  );
+  await setImmediate();
+  assert.deepEqual(done, [1]);
+  second.resolve(undefined);
+  await all;
   assert.deepEqual(done, [1, 2]);
 });
 

@@ -47,17 +47,20 @@ void test("an Applied application offers what its reminder can do now", () => {
 });
 
 void test("an application in any other status offers none", () => {
-  for (const status of ["inbox", "inProgress", "interview", "offer", "archived"] as const)
+  const before = ["inbox", "inProgress", "needsYou", "ready"] as const;
+  for (const status of [...before, "interview", "offer", "archived"] as const)
     assert.deepEqual(commandsOf({ status }), []);
 });
 
-/** How many of the days in the menu's list carry the tick, with the reminder on `followUpOn`. */
+/** The places in the menu's list of the days that carry the tick, with the reminder on `followUpOn`. */
 const ticked = (followUpOn?: string) =>
   itemsOf(followUpOn === undefined ? {} : { followUpOn })
     .flatMap((item) => ("choices" in item ? (item.choices?.items ?? []) : []))
-    .filter(({ icon }) => icon === Check).length;
+    .flatMap(({ icon }, place) => (icon === Check ? [place] : []));
 
-void test("the list of days ticks the day already set, and no other", () => {
-  assert.equal(ticked(), 0);
-  assert.equal(ticked(dayAfter(new Date(), 7)), 1);
+void test("the list of days ticks the day already set, and no other", ({ mock }) => {
+  mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 23, 16) });
+  assert.deepEqual(ticked(), []);
+  assert.deepEqual(ticked("2026-12-25"), [1]);
+  assert.deepEqual(ticked("2026-12-30"), [6]);
 });

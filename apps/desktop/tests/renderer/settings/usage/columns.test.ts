@@ -64,10 +64,7 @@ void test("the chart reads each timestamp once and puts a boundary in the next c
   const providers = groupsOf(rows, [], "provider", "tokens");
   reads = 0;
   const totals = columnsOf(buckets, providers, []).map(({ figures }) => figures.tokens);
-  assert.deepEqual(
-    totals.filter((total) => total !== null),
-    [9, 2, 5],
-  );
-  assert.equal(totals.at(-1), 5);
+  const between = Array.from({ length: buckets.length - 3 }, () => null);
+  assert.deepEqual(totals, [9, 2, ...between, 5]);
   assert.equal(reads, rows.length);
 });

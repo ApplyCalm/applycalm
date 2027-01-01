@@ -363,12 +363,29 @@ void test("a list to read again while a message is put aside is read once that i
   write("stash-22", "Mine.");
   const { calls } = callsOver(held("One."));
   await readNow("stash-22", calls);
-  const marked = { ...calls, stashedMessages: async () => held("Marked.") };
-  await Promise.all([
-    putNow("stash-22", calls),
-    readNow("stash-22", marked),
-    readNow("stash-22", marked),
+  const putting = Promise.withResolvers<undefined>();
+  let reads = 0;
+  const slow: StashCalls = {
+    ...calls,
+    putMessageAside: async (message) => {
+      await putting.promise;
+      return calls.putMessageAside(message);
+    },
+    stashedMessages: async () => {
+      reads += 1;
+      return held("Marked.");
+    },
+  };
+  const steps = Promise.all([
+    putNow("stash-22", slow),
+    readNow("stash-22", slow),
+    readNow("stash-22", slow),
   ]);
+  await turnOver();
+  assert.equal(reads, 0);
+  putting.resolve(undefined);
+  await steps;
+  assert.equal(reads, 1);
   assert.deepEqual(now("stash-22").list, ["Marked."]);
 });
 

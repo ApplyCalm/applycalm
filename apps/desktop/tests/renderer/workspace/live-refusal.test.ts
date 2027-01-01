@@ -48,6 +48,14 @@ void test("a later question never sends the person back to a retry or an answere
     shown.feed.flatMap((item) => (item.kind === "ended" ? [item.reason] : [])),
     ["notPublicSaved", "notPublicSaved"],
   );
+  const cards = shown.feed.filter((item) => item.kind === "question");
+  assert.deepEqual(
+    cards.map((card) => [card.number, card.draft, card.sentAt]),
+    [
+      [1, "In June", new Date(at(20))],
+      [2, "", undefined],
+    ],
+  );
 });
 
 void test("a closed posting never invites a retry of a refused page", () => {

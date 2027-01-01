@@ -54,8 +54,14 @@ void test("the fields of a message that was not kept come back before those pick
 });
 
 void test("a draft that holds only a field is kept while another application is open", () => {
+  const other = "field-draft-other";
   boxes.change("7", (box) => withField(box, asks("City")));
+  boxes.change(other, (box) => withField(box, asks("Phone")));
   assert.deepEqual(questions(boxes.get("7")), ["City"]);
+  assert.deepEqual(questions(boxes.get(other)), ["Phone"]);
   boxes.change("7", (box) => withoutField(box, asks("City")));
   assert.equal(boxes.get("7"), EMPTY);
+  assert.deepEqual(questions(boxes.get(other)), ["Phone"]);
+  boxes.change(other, (box) => withoutField(box, asks("Phone")));
+  assert.equal(boxes.get(other), EMPTY);
 });

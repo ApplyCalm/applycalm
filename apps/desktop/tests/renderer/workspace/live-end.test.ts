@@ -101,45 +101,37 @@ void test("a search OpenCode stopped for TinyFish offers Try again only once ano
   assert.deepEqual(retriesOffOf(openCode), [true]);
 });
 
+const KIRO_RAN: FeedEvent = {
+  kind: "agentUsed",
+  cli: "kiro",
+  account: null,
+  accountName: null,
+  model: "kiro/one",
+  effort: null,
+  serviceTier: null,
+  at: at(1),
+};
+
+const toolsOf = (reason: "cliSignedOut" | "byPerson" | "cliFailed") =>
+  applicationOf(
+    view([run([KIRO_RAN, { kind: "ended", reason, at: at(5) }], "failed")]),
+    WORDS,
+    NOW,
+  ).feed.flatMap((item) => (item.kind === "ended" ? [item.cli] : []));
+const stepsOf = (end: FeedEvent) =>
+  applicationOf(view([run([KIRO_RAN, end], "failed")]), WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "ended" ? [item.step] : [],
+  );
+
 void test("a provider's own tool that ended a run is named, whatever is picked since", () => {
-  const ran: FeedEvent = {
-    kind: "agentUsed",
-    cli: "kiro",
-    account: null,
-    accountName: null,
-    model: "kiro/one",
-    effort: null,
-    serviceTier: null,
-    at: at(1),
-  };
-  const ends = (reason: "cliSignedOut" | "byPerson" | "cliFailed") =>
-    applicationOf(
-      view([run([ran, { kind: "ended", reason, at: at(5) }], "failed")]),
-      WORDS,
-      NOW,
-    ).feed.flatMap((item) => (item.kind === "ended" ? [item.cli] : []));
-  assert.deepEqual(ends("cliSignedOut"), ["kiro"]);
-  assert.deepEqual(ends("cliFailed"), ["kiro"]);
+  assert.deepEqual(toolsOf("cliSignedOut"), ["kiro"]);
+  assert.deepEqual(toolsOf("cliFailed"), ["kiro"]);
   // A run that names no tool with such an end came from a later build.
   const unnamed: FeedEvent = { kind: "ended", reason: "cliFailed", at: at(5) };
   assert.deepEqual(endsOf(view([run([used(false), unnamed], "failed")])), ["laterBuild"]);
 });
 
 void test("a tool's failure says where it stopped, where the run kept it", () => {
-  const ran: FeedEvent = {
-    kind: "agentUsed",
-    cli: "kiro",
-    account: null,
-    accountName: null,
-    model: "kiro/one",
-    effort: null,
-    serviceTier: null,
-    at: at(1),
-  };
-  const stepsOf = (end: FeedEvent) =>
-    applicationOf(view([run([ran, end], "failed")]), WORDS, NOW).feed.flatMap((item) =>
-      item.kind === "ended" ? [item.step] : [],
-    );
   const failed = { kind: "ended", reason: "cliFailed", at: at(5) } as const;
   assert.deepEqual(stepsOf({ ...failed, step: "startup" }), ["startup"]);
   assert.deepEqual(stepsOf(failed), [undefined]);

@@ -21,18 +21,19 @@ void test("the days on offer start tomorrow, each once, and name tomorrow and a 
     },
   });
   const days = followUpDays(t, NOW, "en");
-  assert.equal(new Set(days.map(({ value }) => value)).size, 60);
+  const long = new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" });
+  const named = new Map([
+    [0, "Tomorrow"],
+    [6, "In a week"],
+  ]);
   assert.deepEqual(
-    [days[0], days[6], days[8]].map((day) => [day?.value, day?.label]),
-    [
-      ["2026-12-24", "Tomorrow"],
-      ["2026-12-30", "In a week"],
-      ["2027-01-01", days[8]?.label],
-    ],
+    days.map(({ value, label }) => [followUpDate(value), label]),
+    Array.from({ length: 60 }, (_, index) => {
+      const day = new Date(2026, 11, 24 + index, 9);
+      return [day, named.get(index) ?? long.format(day)];
+    }),
   );
-  // Every label stands for the day it sets.
-  for (const [index, { value }] of days.entries())
-    assert.equal(followUpDate(value).getDate(), new Date(2026, 11, 24 + index).getDate());
+  assert.deepEqual([days[8]?.value, days[8]?.label], ["2027-01-01", "Friday, January 1"]);
 });
 
 void test("a reminder put off comes three days later, across the end of a month", () => {

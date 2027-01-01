@@ -79,14 +79,14 @@ void test("a paste of a picture still on its way waits, and pastes nothing", () 
   assert.deepEqual(paste({ unready: 1 }), { does: "wait" });
 });
 
+const unread = () => assert.fail("The HTML of a paste that needs none was read");
+
 void test("a pasted picture attaches in place of the text, and so does a pasted folder", () => {
   const files = [png()];
-  assert.deepEqual(paste({ files }), { does: "attach", files });
+  assert.deepEqual(paste({ files, html: unread }), { does: "attach", files });
   const folder = { name: "Applications", type: "", size: 0 };
   assert.deepEqual(paste({ folders: [folder] }), { does: "attach", files: [] });
 });
-
-const unread = () => assert.fail("The HTML of a paste with no file was read");
 
 void test("a Copy Image attaches by what its HTML holds, which is read only for files with text", () => {
   const files = [png()];

@@ -115,7 +115,6 @@ void test("a new tailoring attempt retires the earlier instruction to correct th
   );
 });
 
-const card = { language: "en", name: "Rana Example", headline: "Engineer", sections: [] };
 const ASK = { comments: [{ line: "Draws maps.", text: "Shorter" }], dropped: [1] };
 const asked = run(
   [
@@ -130,7 +129,7 @@ const cards = (shown: ReturnType<typeof applicationOf>) =>
 
 void test("while the agent works on the person's comments the card waits on it, not on the person", () => {
   const job = view([asked, run([], "working", 3)], { fillDue: false, working: true });
-  const shown = applicationOf({ ...job, tailored: card }, WORDS, NOW);
+  const shown = applicationOf({ ...job, tailored: TAILORED }, WORDS, NOW);
   assert.equal(shown.waiting, undefined);
   assert.deepEqual(
     cards(shown).map((item) => item.kind === "cv" && item.revising),
@@ -140,7 +139,7 @@ void test("while the agent works on the person's comments the card waits on it, 
 
 void test("the card waits on the agent from the send on, before its turn is at work", () => {
   const job = view([asked], { fillDue: false, goingOn: true });
-  const shown = applicationOf({ ...job, tailored: card }, WORDS, NOW);
+  const shown = applicationOf({ ...job, tailored: TAILORED }, WORDS, NOW);
   assert.equal(shown.waiting, undefined);
   assert.deepEqual(
     cards(shown).map((item) => item.kind === "cv" && item.revising),
@@ -151,7 +150,7 @@ void test("the card waits on the agent from the send on, before its turn is at w
 void test("changes that wait on the person do so while the turn that proposed them still closes", () => {
   const revised = run([{ kind: "tailor", cv: 3, patches: [], at: at(38) }], "ended", 3);
   const job = view([asked, revised], { fillDue: false, status: "needsYou", goingOn: true });
-  const shown = applicationOf({ ...job, tailored: card }, WORDS, NOW);
+  const shown = applicationOf({ ...job, tailored: TAILORED }, WORDS, NOW);
   assert.equal(shown.waiting, "cvChanges");
   assert.deepEqual(
     cards(shown).map((item) => item.kind === "cv" && item.revising),
@@ -162,7 +161,7 @@ void test("changes that wait on the person do so while the turn that proposed th
 void test("once that turn stopped, the changes on the card can be approved again", () => {
   const stopped = run([{ kind: "ended", reason: "stopped", at: at(35) }], "failed", 3);
   const job = view([asked, stopped], { fillDue: false, status: "needsYou" });
-  const application = applicationOf({ ...job, tailored: card }, WORDS, NOW);
+  const application = applicationOf({ ...job, tailored: TAILORED }, WORDS, NOW);
   assert.equal(application.waiting, "cvChanges");
   const [shown] = cards(application);
   assert.ok(shown?.kind === "cv");
@@ -172,7 +171,7 @@ void test("once that turn stopped, the changes on the card can be approved again
 void test("the changes the agent proposed after the comments show on one card, in their own run", () => {
   const revised = run([{ kind: "tailor", cv: 3, patches: [], at: at(38) }], "ended", 3);
   const job = view([asked, revised], { fillDue: false, status: "needsYou" });
-  const shown = applicationOf({ ...job, tailored: card }, WORDS, NOW);
+  const shown = applicationOf({ ...job, tailored: TAILORED }, WORDS, NOW);
   assert.equal(shown.waiting, "cvChanges");
   assert.deepEqual(
     cards(shown).map((item) => item.at),
@@ -184,7 +183,7 @@ void test("the changes the agent proposed after the comments show on one card, i
 void test("the comments show at their time as the person's, each with the line it is about", () => {
   const stopped = run([{ kind: "ended", reason: "stopped", at: at(35) }], "failed", 3);
   const job = view([asked, stopped], { fillDue: false, status: "needsYou" });
-  const { feed } = applicationOf({ ...job, tailored: card }, WORDS, NOW);
+  const { feed } = applicationOf({ ...job, tailored: TAILORED }, WORDS, NOW);
   const place = feed.findIndex((item) => item.kind === "person" && item.comments !== undefined);
   assert.deepEqual(feed[place], {
     kind: "person",
@@ -200,7 +199,7 @@ void test("the comments show at their time as the person's, each with the line i
 
 const ended = (event: Parameters<typeof run>[0][number]) => run([event], "failed", 3);
 const unansweredIn = (job: Parameters<typeof applicationOf>[0]) =>
-  cards(applicationOf({ ...job, tailored: card }, WORDS, NOW)).map(
+  cards(applicationOf({ ...job, tailored: TAILORED }, WORDS, NOW)).map(
     (item) => item.kind === "cv" && item.unanswered,
   );
 
@@ -254,20 +253,22 @@ void test("the card takes comments only while a turn could answer them", () => {
   assert.equal(workOnIn({ ...closed, application }), false);
 });
 
+const proposed = (second: number) =>
+  ({ kind: "tailor", cv: 3, patches: [], at: at(second) }) as const;
+const broughtAt = (second: number) => ({ ...proposed(second), brought: { fork: 2 } });
+
 void test("a CV brought back starts its own review, whatever was brought back and given up before it", () => {
-  const brought = { fork: 2 };
-  const reviews = [30, 34].map((minute) =>
-    proposalOf([
-      { kind: "tailor", cv: 3, patches: [], at: at(28) },
-      { kind: "tailor", cv: 3, patches: [], brought, at: at(minute) },
-    ]),
-  );
-  const answered = proposalOf([
-    { kind: "tailor", cv: 3, patches: [], at: at(28) },
-    { kind: "tailor", cv: 3, patches: [], brought, at: at(30) },
-    { kind: "tailor", cv: 3, patches: [], at: at(32) },
-  ]);
-  assert.equal(new Set([1, 2, 3, answered, ...reviews]).size, 6);
+  const [first, second] = [
+    proposalOf([proposed(28), broughtAt(30)]),
+    proposalOf([proposed(28), broughtAt(34)]),
+  ] as const;
+  const answered = proposalOf([proposed(28), broughtAt(30), proposed(32)]);
+  assert.equal(new Set([1, 2, 3, answered, first, second]).size, 6);
+  assert.equal(answered, first + 1);
+  // What was brought back last counts anew, whatever came before it.
+  const both = [proposed(28), broughtAt(30), proposed(32), broughtAt(34)];
+  assert.equal(proposalOf(both), second);
+  assert.equal(proposalOf([...both, proposed(36)]), second + 1);
 });
 
 const draft = (minute: number) =>

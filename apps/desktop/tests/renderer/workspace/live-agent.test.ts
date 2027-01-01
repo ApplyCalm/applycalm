@@ -90,7 +90,9 @@ void test("Standard and Codex's own speed are one agent, as its name shows neith
 void test("a change of model, effort or speed alone is another agent, and a renamed account is not", () => {
   const faster = { ...WORK, serviceTier: null };
   const renamed = { ...WORK, accountName: "Job search" };
-  const feed = feedOf([[used(WORK, 1)], [used(renamed, 10)], [used(faster, 20)]]);
+  const other = { ...faster, model: "gpt-other-made-up" };
+  const runs = [used(WORK, 1), used(renamed, 10), used(faster, 20), used(other, 30)];
+  const feed = feedOf(runs.map((event) => [event]));
   assert.deepEqual(feed, [
     "person",
     "run",
@@ -101,6 +103,14 @@ void test("a change of model, effort or speed alone is another agent, and a rena
       from: words(renamed),
       to: words(faster),
       changed: ["speed"],
+    },
+    "run",
+    {
+      kind: "tookOver",
+      at: new Date(at(30)),
+      from: words(faster),
+      to: words(other),
+      changed: ["model"],
     },
     "run",
   ]);

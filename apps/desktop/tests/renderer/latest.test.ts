@@ -62,11 +62,13 @@ void test("a move begun before the page shows another row leads no more, even ba
 void test("a late answer of one key is dropped for its newer one, and never for another key's", async () => {
   const kept: string[] = [];
   const readerOf = readsByKey<string>((key, value) => kept.push(`${key}: ${value}`));
-  const old = held("old");
+  const [old, work] = [held("old"), held("work")];
   const reading = readerOf("claude").read(old.read);
-  await readerOf("claude-work").read(async () => "work");
+  const working = readerOf("claude-work").read(work.read);
   await readerOf("claude").read(async () => "new");
   old.end();
   await reading;
-  assert.deepEqual(kept, ["claude-work: work", "claude: new"]);
+  work.end();
+  await working;
+  assert.deepEqual(kept, ["claude: new", "claude-work: work"]);
 });

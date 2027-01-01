@@ -10,7 +10,7 @@ void test("the frame shows the first word of the person's name and its first let
 });
 
 void test("a first letter made of several code points stays whole", () => {
-  assert.deepEqual(personOf("Émile Example"), { first: "Émile", initial: "É" });
+  assert.deepEqual(personOf("E\u0301mile Example"), { first: "E\u0301mile", initial: "E\u0301" });
 });
 
 void test("with no name the frame has no person to show", () => {
