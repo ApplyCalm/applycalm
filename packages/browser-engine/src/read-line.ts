@@ -84,20 +84,6 @@ export function textOf(written: string): string {
 /** The spaces before `line`, or -1 for one that is empty or missing. */
 export const depthOf = (line: string | undefined) => (line ?? "").search(/\S/);
 
-export function endsAt(depths: readonly number[]): number[] {
-  const ends = depths.map(() => depths.length);
-  const open: { readonly index: number; readonly depth: number }[] = [];
-  for (const [index, depth] of depths.entries()) {
-    if (depth === -1) continue;
-    for (let last = open.at(-1); last !== undefined && last.depth >= depth; last = open.at(-1)) {
-      ends[last.index] = index;
-      open.pop();
-    }
-    open.push({ index, depth });
-  }
-  return ends;
-}
-
 const REF = /\[ref=([a-z0-9]+)\]/;
 const readName = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.String));
 

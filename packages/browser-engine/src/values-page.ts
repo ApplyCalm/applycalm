@@ -268,10 +268,12 @@ async function unchosenOf(
   const unchosen = new Map<string, ReadonlySet<string>>();
   for (let start = 0; start < refs.length; start += BATCH) {
     const batch = refs.slice(start, start + BATCH);
-    const lookups = await Promise.all(batch.map((ref) => withElement(tab, ref, placeholdersOf)));
-    for (const [index, lookup] of lookups.entries()) {
+    const lookups = await Promise.all(
+      batch.map(async (ref) => ({ ref, lookup: await withElement(tab, ref, placeholdersOf) })),
+    );
+    for (const { ref, lookup } of lookups) {
       if (lookup.gone) return undefined;
-      unchosen.set(batch[index] ?? "", named(readTexts(lookup.value)));
+      unchosen.set(ref, named(readTexts(lookup.value)));
     }
   }
   return unchosen;

@@ -9,9 +9,8 @@ import {
   isShortName,
   isSensitive,
 } from "../../src/guard/sensitive.ts";
-import { fewestMs, shown, speedTest, within } from "./speed.ts";
-
 import { agents, named, persons } from "./sensitive-fields.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 void test("a number's name after a run of dots, a list's number or before another name, under a document's group, is the person's", () => {
   assert.deepEqual(

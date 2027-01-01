@@ -4,9 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isSensitive } from "../../src/guard/sensitive.ts";
-import { fewestMs, shown, speedTest, within } from "./speed.ts";
-
 import { agents, named } from "./sensitive-fields.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 const list = { role: "combobox", tag: "select" };
 

@@ -1,8 +1,9 @@
 // How a control the page hides reads in the agent's read, and where it stands there: at the label,
 // the button or the link the page draws for it (labelled.ts).
 import { elementLinesOf, elementsOf, readFrom, type Seen } from "./elements.ts";
-import { depthOf, endsAt, partsOf } from "./read-line.ts";
+import { depthOf, partsOf } from "./read-line.ts";
 import { GROUP_ROLES } from "./read-roles.ts";
+import { endsOf } from "./values.ts";
 
 /** A control the page hides, as a read shows it. */
 export interface HiddenControl {
@@ -55,13 +56,12 @@ export interface TreeLine {
 export function linesOf(tree: string): TreeLine[] {
   const lines = tree.split("\n");
   const seenAt = new Map(elementLinesOf(tree).map((element) => [element.index, element]));
-  const depths = lines.map(depthOf);
-  const ends = endsAt(depths);
-  return depths.map((depth, index) => {
+  const ends = endsOf(lines);
+  return lines.map((line, index) => {
     const { ref, seen } = seenAt.get(index) ?? {};
     const { role = "", name = "" } = seen ?? {};
     const group = GROUP_ROLES.has(role) && name !== "" ? name : undefined;
-    return { index, end: ends[index] ?? lines.length, depth, ref, role, group };
+    return { index, end: ends[index] ?? lines.length, depth: depthOf(line), ref, role, group };
   });
 }
 

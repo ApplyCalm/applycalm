@@ -5,7 +5,9 @@ import { test } from "node:test";
 import { elementsOf } from "../src/elements.ts";
 import { isPersonsField } from "../src/guard/odd.ts";
 
-import { besideOf } from "./read-lines.ts";
+/** The words beside the field `ref`, when each button of `lists` opens a list. */
+const besideOf = (lines: readonly string[], ref: string, lists?: ReadonlyMap<string, boolean>) =>
+  elementsOf(lines.join("\n"), lists).get(ref)?.beside;
 
 void test("a field with no name carries the words before it in the nearest block that has any", () => {
   const tree = [
