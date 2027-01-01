@@ -19,7 +19,10 @@ export function devTools(child: ChildProcess): Promise<string> {
       () => reject(new Error(`The app opened no DevTools port in ${STEP_MS} ms: ${printed}`)),
       STEP_MS,
     );
-    child.once("error", reject);
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.once("exit", (code, signal) => {
       clearTimeout(timer);
       reject(new Error(`The app ended (${String(code ?? signal)}) as it started: ${printed}`));

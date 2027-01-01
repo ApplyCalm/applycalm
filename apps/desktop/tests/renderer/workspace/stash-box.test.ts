@@ -19,25 +19,27 @@ import {
 } from "../../../src/renderer/workspace/stash-box.ts";
 import { counted } from "../../held.ts";
 
-const ID = "0b0c6a52-5b1e-4d0e-9a51-2f0a3f1f7c11";
-const held = (...texts: readonly string[]): Stash =>
-  texts.map((text, at) => ({
-    id: ID.replace(/^0/, String(at)),
-    at: "2026-12-24",
-    text,
-    fields: [],
-  }));
+const messageAt = (text: string, at: number) => ({
+  id: `${at.toString(16).padStart(8, "0")}-5b1e-4d0e-9a51-2f0a3f1f7c11`,
+  at: "2026-12-24",
+  text,
+  fields: [],
+});
+const held = (...texts: readonly string[]): Stash => texts.map(messageAt);
 
 /** The calls of the preload script, over a list that `during` runs before each change of. */
 function callsOver(start: Stash, during: () => void = () => {}) {
   let list = start;
+  let next = start.length;
   const asked: string[] = [];
   const calls: StashCalls = {
     stashedMessages: async () => list,
     putMessageAside: async ({ text }) => {
       asked.push(`put ${text}`);
       during();
-      return (list = [...held(text), ...list]);
+      const message = messageAt(text, next);
+      next += 1;
+      return (list = [message, ...list]);
     },
     dropStashed: async ({ id }) => {
       asked.push("drop");
@@ -71,6 +73,18 @@ void test("the box empties once its message is kept, and a second press meanwhil
   assert.deepEqual(await Promise.all([first, putNow("stash-1", calls)]), [true, false]);
   assert.deepEqual(asked, ["put Lead with the maps."]);
   assert.deepEqual(now("stash-1"), { text: "", list: ["Lead with the maps."], problem: undefined });
+});
+
+void test("dropping a newly stashed message leaves the one before it", async () => {
+  const key = "stash-insert";
+  const { calls } = callsOver(held("One."));
+  await readNow(key, calls);
+  write(key, "Two.");
+  await putNow(key, calls);
+  const [two] = stashes.get(key).held;
+  assert.ok(two && two.text === "Two.");
+  await deleteNow(key, two, calls);
+  assert.deepEqual(now(key).list, ["One."]);
 });
 
 void test("what the person wrote while the message was being kept stays in the box", async () => {
@@ -289,8 +303,10 @@ void test("the menu reads the list as it opens when it was never read or its las
 
 void test("the list is read again when an application one of its messages mentions changed", async () => {
   const mention = { kind: "application" as const, id: 7, title: "Engineer", org: "Tern Labs" };
-  const naming = held("One.").map((message) => ({ ...message, mentions: [mention] }));
-  await readNow("stash-18", callsOver([...naming, ...held("Two.")]).calls);
+  const naming = held("One.", "Two.").map((message, at) =>
+    at === 0 ? { ...message, mentions: [mention] } : message,
+  );
+  await readNow("stash-18", callsOver(naming).calls);
   const marked = callsOver(held("One.")).calls;
   await readIfMentioned("stash-18", "8", marked);
   assert.deepEqual(now("stash-18").list, ["One.", "Two."]);

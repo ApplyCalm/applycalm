@@ -20,7 +20,6 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Status } from "../../src/shared/applications.ts";
-import { dayAfter } from "../../src/shared/follow-ups.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
@@ -148,7 +147,8 @@ void test("an application the person marks as applied gets a reminder, which the
   await jobs.quit();
 });
 
-void test("an application the person marks as applied keeps the day its agent planned", async () => {
+void test("an application the person marks as applied keeps the day its agent planned", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 26, 12).getTime() });
   const { workspace, application, jobs, choose } = await atWork(725);
   await workspace(
     Effect.gen(function* () {
@@ -157,7 +157,7 @@ void test("an application the person marks as applied keeps the day its agent pl
   );
   await choose("applied");
   const [reminder] = await workspace(listFollowUps);
-  assert.equal(reminder?.dueOn, dayAfter(new Date(), 30));
+  assert.equal(reminder?.dueOn, "2027-01-25");
   await jobs.quit();
 });
 
