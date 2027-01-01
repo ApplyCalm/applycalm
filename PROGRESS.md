@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A quit while ApplyCalm asks Pi for its version leaves no empty folder in the temporary folder.
 - 2027-01-01 A wait of the end-to-end tests ends at its limit also when one look never ends, the changed waits review the page again, and `mentions` waits for the new turn itself, as the council asked.
 - 2027-01-01 The type of `shownWhen` refuses a test that gives a promise, so no wait of the end-to-end tests can pass at once again.
 - 2027-01-01 Ten waits of the end-to-end tests now wait for what they name. Each passed at once before, as Playwright takes the promise of an async function for a yes. `phone-app` waited for an end that never comes, and now waits for the site's thanks.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The end-to-end tests of the phone, searches and the app's pages fail when what they name breaks. One compares every page of a longer CV on the phone.
 - 2027-01-01 The end-to-end tests of providers, pickers and settings fail when what they name breaks. They restart the app or wait for the last answer where they looked too early.
 - 2027-01-01 The end-to-end tests of a page in a tab fail when what they name breaks. Several passed on a wrong page or an empty answer before.
-- 2027-01-01 The end-to-end tests of approvals, turns, imports and usage limits share one copy of each step. They check what they checked before.

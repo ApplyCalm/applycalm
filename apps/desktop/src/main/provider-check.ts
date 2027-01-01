@@ -1,6 +1,7 @@
 // Checks each provider's tool, and installs a missing one through its vendor's own script.
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
@@ -34,12 +35,16 @@ export function installScriptFor(entry: ProviderEntry, platform: NodeJS.Platform
 // Pi 1.10.0 reads global settings before it handles --version.
 async function piVersion(pi: PiSetup, variables: Typed["variables"]) {
   const home = await mkdtemp(join(tmpdir(), "applycalm-pi-"));
+  const drop = () => rmSync(home, { recursive: true, force: true });
+  // A quit doesn't wait for the answer.
+  process.once("exit", drop);
   try {
     const ours = { PATH: pi.path, PI_OFFLINE: "1", HOME: home, USERPROFILE: home };
     const env = withVariables(ours, variables);
     return await readToolVersion(pi.program, env, pi.cli, home);
   } finally {
-    await rm(home, { recursive: true, force: true });
+    process.off("exit", drop);
+    drop();
   }
 }
 
