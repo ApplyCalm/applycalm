@@ -15,6 +15,9 @@ export function plant(path: string, body: string): void {
   chmodSync(path, 0o755);
 }
 
+/** An install script that never ends by itself, so only a Cancel ends it. */
+export const ENDLESS = "while :; do sleep 0.05; done";
+
 export const rowOf = (page: Page, say: Say, id: ProviderId) =>
   page
     .getByRole("list", { name: say("settings.providers.listLabel") })

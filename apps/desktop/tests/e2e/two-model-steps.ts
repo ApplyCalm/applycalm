@@ -186,12 +186,7 @@ interface Turns {
 export const turnsOf = (
   language: Language,
   { form, board = false, more = 0, after = [] }: Turns,
-) => [
-  importTurn(language, more),
-  { calls: readTurn(language, form, board).calls },
-  fitTurn(language),
-  ...after,
-];
+) => [importTurn(language, more), readTurn(language, form, board), fitTurn(language), ...after];
 
 const CODEX = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 export const SOL = { model: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", isDefault: true };

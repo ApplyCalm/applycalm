@@ -21,7 +21,6 @@ import {
   assertOffAtFirst,
   belowIn,
   cardOf,
-  closeForms,
   keptAnswers,
   type Look,
   on,
@@ -53,7 +52,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 
 const FORM = forms.pageUrl("greenhouse");

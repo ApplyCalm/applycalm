@@ -8,7 +8,6 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -20,7 +19,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { firstTurnCalls, send, siteCard, toldData } from "./job-steps.ts";
+import { firstTurnCalls, messagesTold, send, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -50,11 +49,6 @@ const WORDS = {
     draft: "هناك أمر آخر عن",
   },
 } as const;
-
-const Told = Schema.Struct({ messages: Schema.Array(Schema.String) });
-const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
-/** The person's messages each turn was told, the first turn first. */
-const told = (userData: string) => toldData(userData).map((data) => readData(data).messages);
 
 /** The box, whatever it holds: a new message or a change to a queued one. */
 const box = (page: Page) => page.locator("#composer");
@@ -131,7 +125,7 @@ void test(
       await shown(entry(page, words.changed));
       // The turn is over, and its message stays read.
       assert.equal(await page.locator("[data-part=queued]").count(), 0);
-      assert.deepEqual(told(userData), [[], [words.changed]]);
+      assert.deepEqual(messagesTold(userData), [[], [words.changed]]);
     } finally {
       await again.close();
     }
@@ -169,7 +163,7 @@ for (const [language, appearance] of [
         await page.screenshot({ path: join(shots, `${language}-${appearance}-late.png`) });
         await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
         await siteCard(page, say, FORM);
-        assert.deepEqual(told(userData), [[], [words.first]]);
+        assert.deepEqual(messagesTold(userData), [[], [words.first]]);
       } finally {
         await app.close();
       }

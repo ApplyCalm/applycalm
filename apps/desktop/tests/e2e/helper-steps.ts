@@ -8,17 +8,17 @@ import type { Settings } from "../../src/shared/settings.ts";
 import {
   fakeHarnessFile,
   freshFolder,
-  openSettings,
   providerRootOf,
   type RunningApp,
   shown,
-  shownWhen,
   startApp,
   STEP_MS,
 } from "./app.ts";
-import { attachmentShot, importCvs } from "./fit-steps.ts";
+import { importCvs } from "./fit-steps.ts";
 import { JOB, send, siteCard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
+
+export { hearEachStep, hears, listen, picture, timesSaid } from "./announcer-steps.ts";
 
 /** What stands before the app starts: the workspace's own data, and what the app's process is told. */
 interface Before {
@@ -51,51 +51,6 @@ const beforeTime = (say: Say, key: string) => say(key, { duration: "|" }).split(
 
 export const stands = (row: Locator, say: Say, key: string) =>
   shown(row.getByText(beforeTime(say, key)), { timeout: STEP_MS });
-
-/** Keeps every text the live region is given, on the page's root, one to a line. */
-export const listen = (page: Page) =>
-  page.evaluate(() => {
-    const root = document.documentElement;
-    let last = "";
-    new MutationObserver(() => {
-      const said = document.querySelector("[data-part=announcer]")?.textContent ?? "";
-      if (said !== last && said !== "")
-        root.setAttribute("data-said", `${root.getAttribute("data-said") ?? ""}${said.trim()}\n`);
-      last = said;
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  });
-
-export const hears = (page: Page, words: string) =>
-  shownWhen(
-    page,
-    ({ text }) =>
-      document.documentElement.getAttribute("data-said")?.includes(String(text)) === true,
-    { text: words },
-    { timeout: STEP_MS },
-  );
-
-export const timesSaid = async (page: Page, words: string) =>
-  ((await page.locator("html").getAttribute("data-said")) ?? "").split(words).length - 1;
-
-export async function hearEachStep(page: Page, say: Say) {
-  await openSettings(page, "general");
-  const group = page.getByRole("radiogroup", { name: say("settings.announcements.label") });
-  await group.getByRole("radio", { name: say("settings.announcements.everything") }).click();
-  await shown(
-    group.locator("[aria-checked=true]").getByText(say("settings.announcements.everything")),
-  );
-  await page.goto("applycalm://app/index.html#workspace/new");
-}
-
-/** Keeps `part` in both appearances, as `file` with `-light` or `-dark` after it. */
-export async function picture(page: Page, part: Locator, file: string) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await shown(part);
-    await attachmentShot(page, `${file}-${colorScheme}.png`);
-  }
-  await page.emulateMedia({ colorScheme: "light" });
-}
 
 /** Skips the application at its fit card, and opens who its record says worked on it. */
 export async function skipToRecord(page: Page, say: Say): Promise<Locator> {

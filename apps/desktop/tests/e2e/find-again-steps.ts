@@ -1,13 +1,10 @@
 // What the two end-to-end files of the look again share: two made-up lists that have new jobs on their
 // second day, and the scripted stand-in's turns for them (AGENTS.md, rule 8).
-import { existsSync } from "node:fs";
 import type { Page } from "playwright-core";
 import { startedSites, startFormServer } from "../forms/server.ts";
-import { fakeTasksFile, type RunningApp, shown, STEP_MS } from "./app.ts";
+import { type RunningApp, shown, STEP_MS } from "./app.ts";
 import { judgedTurn, type Language, listedTurn, SITE } from "./find-jobs-steps.ts";
-import { toldTasks } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
-import { until } from "./until.ts";
 
 export const EXACT = { exact: true } as const;
 export const forms = await startFormServer();
@@ -76,11 +73,6 @@ export const listTabs = (app: RunningApp): readonly Page[] =>
   (app.page.context().browser()?.contexts() ?? [])
     .flatMap((each) => each.pages())
     .filter((each) => each.url().includes("/jobs-daily"));
-export const turnsBegun = ({ userData }: Way, count: number) =>
-  until(`turn ${String(count)}`, () => {
-    const begun = existsSync(fakeTasksFile(userData)) ? toldTasks(userData).length : 0;
-    return begun >= count ? true : undefined;
-  });
 
 /** Has the list on show have its new jobs from its next load on, as on the next day. */
 export async function tomorrow({ app }: Way): Promise<void> {

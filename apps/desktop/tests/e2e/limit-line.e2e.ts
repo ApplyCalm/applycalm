@@ -12,6 +12,7 @@ import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { endWords, inHours, limitedCodex, moveReset, SAID, wayOf, whenOf } from "./limit-steps.ts";
+import { lineOf, notice } from "./line-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { until } from "./until.ts";
 import { WAKES } from "./wake-words.ts";
@@ -39,7 +40,6 @@ const turnsWith = (resetsAt?: Date): readonly [object, ...object[]] => [
   { calls, waits: true },
 ];
 
-const line = (page: Page) => page.locator("[data-part=waiting-line]");
 const inLine = (page: Page) =>
   page.evaluate(async () =>
     (await window.applycalm.getLine()).entries.map(({ application }) => application),
@@ -50,7 +50,7 @@ async function threeAtLimit(page: Page, say: Say, words: string): Promise<string
   await setPageSize(page, { width: 1280, height: 800 });
   await send(page, say, PASTED);
   await shown(page.getByText(words, { exact: true }), { timeout: STEP_MS });
-  await shown(line(page).locator("[data-part=line-rests]"), { timeout: STEP_MS });
+  await shown(lineOf(page).locator("[data-part=line-rests]"), { timeout: STEP_MS });
   // The links join one after another, and the last one may still be on its way.
   await until("both others in the line", async () =>
     (await inLine(page)).length === 2 ? true : undefined,
@@ -74,9 +74,9 @@ void test("the line rests until the reset and goes on by itself (en-light)", LIM
   const words = say("line.rests", { name, when: whenOf(reset, "en").when });
   try {
     const first = await threeAtLimit(page, say, endWords(say, "en", reset));
-    await shown(line(page).getByText(words, { exact: true }));
+    await shown(lineOf(page).getByText(words, { exact: true }));
     const [second = "", third = ""] = await inLine(page);
-    const reasons = line(page).locator("[data-reason]");
+    const reasons = lineOf(page).locator("[data-reason]");
     const rests = say("line.waitsForLimit");
     assert.deepEqual(await reasons.allInnerTexts(), [rests, rests]);
     await attachmentShot(page, join(shots, "rests-en-light.png"));
@@ -90,10 +90,9 @@ void test("the line rests until the reset and goes on by itself (en-light)", LIM
     await shown(empty.getByText(words, { exact: true }), { timeout: STEP_MS });
     await attachmentShot(page, join(shots, "turn-en-light.png"));
     // The page of one that waits says it over its message box, and the sidebar then leaves it out.
-    await line(page).locator(`a[href$='workspace/${second}']`).click();
-    const strip = page.locator("[data-part=waits-in-line]");
-    await shown(strip.getByText(words, { exact: true }), { timeout: STEP_MS });
-    assert.equal(await line(page).locator("[data-part=line-rests]").count(), 0);
+    await lineOf(page).locator(`a[href$='workspace/${second}']`).click();
+    await shown(notice(page).getByText(words, { exact: true }), { timeout: STEP_MS });
+    assert.equal(await lineOf(page).locator("[data-part=line-rests]").count(), 0);
     await attachmentShot(page, join(shots, "strip-en-light.png"));
     // The hours go by while the computer sleeps, so the wake tells of it.
     moveReset(userData, first, inHours(-0.01));
@@ -132,7 +131,7 @@ void test(
     const name = say("settings.providers.names.codex");
     try {
       await threeAtLimit(page, say, endWords(say, "ar", undefined));
-      const rests = line(page).locator("[data-part=line-rests]");
+      const rests = lineOf(page).locator("[data-part=line-rests]");
       const [entry] = await page.evaluate(async () => (await window.applycalm.getLine()).entries);
       const at = new Date(entry?.rests?.at ?? "");
       assert.ok(Math.abs(at.getTime() - inHours(1).getTime()) < 60_000);

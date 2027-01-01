@@ -7,10 +7,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
-import { closeForms, stopClock } from "./approval-steps.ts";
+import { stopClock } from "./approval-steps.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -26,6 +26,7 @@ import { appWith, attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
 import {
+  answersOf,
   asksNotice,
   HARBOUR,
   jobShown,
@@ -36,6 +37,7 @@ import {
   QUARRY,
   QUESTIONS,
   refusesToKeep,
+  rested,
   said,
   seedLicence,
   seedNotice,
@@ -44,7 +46,6 @@ import {
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
-after(closeForms);
 const shots = join(import.meta.dirname, "../../dist/e2e/your-turn-shared");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
@@ -87,23 +88,6 @@ const namedIn = (way: Speaks, key: string, jobs: readonly { readonly company: st
   return counted(way, key, jobs.length, { names });
 };
 const sendWords = (way: Speaks, many: number) => counted(way, "turn.together.send", many);
-
-const answersOf = (page: Page, id: number) =>
-  page.evaluate(async (of) => {
-    const { runs } = await window.applycalm.getJob(of);
-    return runs.flatMap(({ events }) =>
-      events.flatMap((event) => {
-        if (event.kind !== "answer") return [];
-        return ["text" in event ? event.text : null];
-      }),
-    );
-  }, String(id));
-
-/** Waits until the card takes a press again after what came up on it. */
-const rested = (page: Page) =>
-  until("the card at rest", async () =>
-    (await turnPage(page).locator("[data-moved]").count()) === 0 ? true : undefined,
-  );
 
 /** The same draft picked again is what the field shows, and the words it took the place of stay. */
 async function keepsTyped({ page, say }: Way) {

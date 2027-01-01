@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
+import { hearEachStep, hears, listen, picture } from "./announcer-steps.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -17,13 +18,12 @@ import {
   openSettings,
   setPageSize,
   shown,
-  shownWhen,
   startApp,
   STEP_MS,
   watchFront,
 } from "./app.ts";
 import { handoff, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
-import { appWith, attachmentShot } from "./fit-steps.ts";
+import { appWith } from "./fit-steps.ts";
 import { firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
@@ -37,31 +37,8 @@ const shots = join(import.meta.dirname, "../../dist/e2e/announce");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
-/** Keeps every text the live region is given, on the page's root, one to a line. */
-const listen = (page: Page) =>
-  page.evaluate(() => {
-    const root = document.documentElement;
-    let last = "";
-    new MutationObserver(() => {
-      const said = document.querySelector("[data-part=announcer]")?.textContent ?? "";
-      if (said !== last && said !== "")
-        root.setAttribute("data-said", `${root.getAttribute("data-said") ?? ""}${said.trim()}\n`);
-      last = said;
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  });
-
 const said = async (page: Page) =>
   (await page.locator("html").getAttribute("data-said"))?.trim().split("\n") ?? [];
-
-/** Waits until the region was given a text that holds `words`. */
-const hears = (page: Page, words: string) =>
-  shownWhen(
-    page,
-    ({ text }) =>
-      document.documentElement.getAttribute("data-said")?.includes(String(text)) === true,
-    { text: words },
-    { timeout: STEP_MS },
-  );
 
 // Longer than a screen reader is given at once. The last words are past the cut.
 const LAST = "Only then hand the tab back to me.";
@@ -81,16 +58,6 @@ const LONG_TURNS = [
   { calls: [read, type("First name *", "Rana"), handoff("sensitive_field", LONG)] },
 ];
 
-async function pickEverything(page: Page, say: Say) {
-  await openSettings(page, "general");
-  const group = page.getByRole("radiogroup", { name: say("settings.announcements.label") });
-  await group.getByRole("radio", { name: say("settings.announcements.everything") }).click();
-  await shown(
-    group.locator("[aria-checked=true]").getByText(say("settings.announcements.everything")),
-  );
-  await page.goto("applycalm://app/index.html#workspace/new");
-}
-
 async function pickAnnouncements(page: Page, say: Say, language: string) {
   await openSettings(page, "general");
   const group = page.getByRole("radiogroup", { name: say("settings.announcements.label") });
@@ -101,12 +68,7 @@ async function pickAnnouncements(page: Page, say: Say, language: string) {
   await shown(
     group.locator("[aria-checked=true]").getByText(say("settings.announcements.messages")),
   );
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await shown(group);
-    await attachmentShot(page, join(shots, `${language}-${colorScheme}.png`));
-  }
-  await page.emulateMedia({ colorScheme: "light" });
+  await picture(page, group, join(shots, language));
   await page.goto("applycalm://app/index.html#workspace/new");
 }
 
@@ -167,7 +129,7 @@ for (const language of ["en", "ar"] as const) {
       try {
         const { page } = app;
         // Arabic keeps what a new data folder says, which is less than the agent's messages.
-        if (language === "en") await pickEverything(page, say);
+        if (language === "en") await hearEachStep(page, say);
         await listen(page);
         await toFill(page, say, form, "question");
         const rest = say("announce.long", { text: "" });

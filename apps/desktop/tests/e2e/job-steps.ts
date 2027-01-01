@@ -8,6 +8,7 @@ import type { Page } from "playwright-core";
 import { fakeRepliesFile, fakeTasksFile, shown, STEP_MS } from "./app.ts";
 import type { Say } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
+import { until } from "./until.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 export const JOB = {
@@ -120,6 +121,21 @@ export const kindsShown = async (page: Page) =>
     .flatMap((run) => run.events.map((event) => event.kind))
     .filter((kind) => kind !== "call");
 
+/** Whether each form application `id` held, and that has ended, was sent. */
+export async function endsOf(page: Page, id: string): Promise<boolean[]> {
+  const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
+  return view.runs
+    .flatMap((run) => run.events)
+    .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
+}
+
+/** Reads application `id` until a form it held ended, and gives whether each that ended was sent. */
+export const heldEnds = (page: Page, id: string) =>
+  until("end of a form the application held", async () => {
+    const each = await endsOf(page, id);
+    return each.length > 0 ? each : undefined;
+  });
+
 type StepKind = Awaited<ReturnType<typeof kindsShown>>[number];
 
 /** Reads the application the page shows until its runs hold an event of `kind`. */
@@ -160,9 +176,24 @@ const writtenLines = (file: string): string[] =>
 export const toldTasks = (userData: string): string[] =>
   writtenLines(fakeTasksFile(userData)).map((line) => readTask(line));
 
+/** Waits until the AI has `count` turns, the last of them at work. The first one makes the file. */
+export const turnsBegun = ({ userData }: { readonly userData: string }, count: number) =>
+  until(`turn ${count}`, () => {
+    const begun = existsSync(fakeTasksFile(userData)) ? toldTasks(userData).length : 0;
+    return begun >= count || undefined;
+  });
+
 /** The data of each task the fake harness was given in the app on `userData`, as JSON, the first first. */
 export const toldData = (userData: string): string[] =>
   toldTasks(userData).map((task) => task.slice(task.lastIndexOf("\n") + 1));
+
+const readMessages = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ messages: Schema.Array(Schema.String) })),
+);
+
+/** The person's messages each turn was told in the app on `userData`, the first turn first. */
+export const messagesTold = (userData: string) =>
+  toldData(userData).map((data) => readMessages(data).messages);
 
 const readReply = Schema.decodeUnknownSync(
   Schema.fromJsonString(

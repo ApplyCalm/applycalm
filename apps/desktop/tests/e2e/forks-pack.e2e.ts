@@ -172,6 +172,4 @@ for (const language of ["en", "ar"] as const)
     },
   );
 
-void test("the app never came to the front while the tests ran", () => {
-  neverInFront();
-});
+void test("the app never came to the front while the tests ran", neverInFront);

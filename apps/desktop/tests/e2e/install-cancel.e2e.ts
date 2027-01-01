@@ -2,7 +2,7 @@
 // runs and says the install was cancelled. The main tests see the script end.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts install-cancel
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, providerRootOf, shown, STEP_MS, startApp, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { ENDLESS, plant } from "./provider-steps.ts";
 import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
@@ -21,15 +22,8 @@ rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
 /** A made-up curl, whose `body` stands in for the vendor's install script. */
-function plantCurl(folder: string, body: string): void {
-  const path = join(providerRootOf(folder), "bin", "curl");
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `#!/bin/sh\n${body}`);
-  chmodSync(path, 0o755);
-}
-
-// A script that never ends by itself, so only the Cancel ends it.
-const ENDLESS = "while :; do sleep 0.05; done\n";
+const plantCurl = (folder: string, body: string) =>
+  plant(join(providerRootOf(folder), "bin", "curl"), body);
 
 /** A script that puts the tool `name` in place whole, running `body`, then goes on for ever. */
 const plantsTool = (name: string, body: string) =>
@@ -94,7 +88,7 @@ void test("Cancel installation takes Install's place and says so, in ar", LIMIT,
 
 void test("the first Cancel on retry replaces the previous failure", LIMIT, async () => {
   const folder = freshFolder("install-retry");
-  plantCurl(folder, "exit 1\n");
+  plantCurl(folder, "exit 1");
   const say = messagesOf("en");
   const app = await startApp(folder, { language: "en", appearance: "light" });
   try {
@@ -146,7 +140,7 @@ void test(
     const say = messagesOf("ar");
     const folder = freshFolder("install-reopen-ar");
     const cue = join(folder, "cue");
-    plantCurl(folder, `while [ ! -e ${JSON.stringify(cue)} ]; do sleep 0.05; done\n`);
+    plantCurl(folder, `while [ ! -e ${JSON.stringify(cue)} ]; do sleep 0.05; done`);
     const app = await startApp(folder, {
       language: "ar",
       appearance: "dark",
@@ -239,7 +233,7 @@ void test(
     const folder = freshFolder("install-cancel-double");
     const cue = join(folder, "cue");
     // A script that ends once the test says so, having installed nothing.
-    plantCurl(folder, `while [ ! -e ${JSON.stringify(cue)} ]; do sleep 0.05; done\n`);
+    plantCurl(folder, `while [ ! -e ${JSON.stringify(cue)} ]; do sleep 0.05; done`);
     const app = await startApp(folder, { language: "en", appearance: "light" });
     try {
       const { page } = app;

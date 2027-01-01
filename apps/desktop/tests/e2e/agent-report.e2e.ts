@@ -3,7 +3,7 @@
 // the hidden run writes each link it would open to a file, so no test opens GitHub.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts agent-report
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { saveProfile } from "@applycalm/core/profile";
@@ -25,6 +25,7 @@ import { attachmentShot } from "./fit-steps.ts";
 import { hears, listen } from "./helper-steps.ts";
 import { firstTurnCalls, JOB, runsShown, send, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { linksOf } from "./notice-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -66,13 +67,6 @@ const calls = () => {
     report(OTHER),
     ...usual.slice(-1),
   ];
-};
-
-const linksOf = (userData: string): readonly URL[] => {
-  const file = join(userData, "opened-links");
-  if (!existsSync(file)) return [];
-  const lines = readFileSync(file, "utf8").split("\n");
-  return lines.filter((line) => line !== "").map((line) => new URL(line));
 };
 
 const linesOf = (page: Page) => page.locator("[data-part=tool-problem]");

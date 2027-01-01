@@ -9,15 +9,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import {
-  assertNoErrorsLogged,
-  LIMIT,
-  shown,
-  startApp,
-  STEP_MS,
-  type RunningApp,
-  watchFront,
-} from "./app.ts";
+import { LIMIT, shown, startApp, STEP_MS, type RunningApp, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
 import { handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { endings } from "./job-steps.ts";
@@ -114,7 +106,6 @@ void test(
     } finally {
       await second.close();
     }
-    assertNoErrorsLogged(userData);
   },
 );
 

@@ -8,7 +8,6 @@
 import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { setImmediate } from "node:timers/promises";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -25,8 +24,18 @@ import {
   toFill,
   turnsIn,
 } from "./fill-steps.ts";
-import { breakProvider, firstTurnCalls, openAgain, send, shownId, untilKind } from "./job-steps.ts";
+import {
+  breakProvider,
+  endsOf,
+  firstTurnCalls,
+  heldEnds,
+  openAgain,
+  send,
+  shownId,
+  untilKind,
+} from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -67,14 +76,8 @@ function startFiles(name: string) {
 }
 
 /** Waits until the scripted harness made `asked`, as its turn's tools are up and it starts. */
-async function harnessStarting(asked: string) {
-  const deadline = Date.now() + STEP_MS;
-  while (!existsSync(asked)) {
-    if (Date.now() > deadline) throw new Error("The next turn's harness did not start");
-    await setImmediate();
-  }
-}
-const ASKS_LATE_TURN = { calls: [read, choose("Start date", "March"), ASK_WHEN] };
+const harnessStarting = (asked: string) =>
+  until("start of the next turn's harness", () => existsSync(asked) || undefined);
 // A turn whose Codex refuses to start, as its setup names a provider the person hasn't confirmed.
 const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
 
@@ -84,26 +87,6 @@ const inFeed = (page: Page, words: string) =>
   shown(feedOf(page).getByText(words), { timeout: STEP_MS });
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
-
-/** Whether each form application `id` held, and that has ended, was sent. */
-async function endsOf(page: Page, id: string): Promise<boolean[]> {
-  const view = await page.evaluate((application) => window.applycalm.getJob(application), id);
-  return view.runs
-    .flatMap((run) => run.events)
-    .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
-}
-
-/** Reads application `id` until a form it held ended, and gives whether each that ended was sent. */
-async function heldEnds(page: Page, id: string): Promise<boolean[]> {
-  const deadline = Date.now() + STEP_MS;
-  const ends = async (): Promise<boolean[]> => {
-    const each = await endsOf(page, id);
-    if (each.length > 0) return each;
-    if (Date.now() > deadline) throw new Error("No form the application held ended in time");
-    return ends();
-  };
-  return ends();
-}
 
 void test(
   `in ar, a fill turn that stops before Codex starts keeps the held form, and Send it sends it once`,
@@ -173,7 +156,7 @@ void test(
     const files = startFiles(`held-starting-cue-ar`);
     const done = "Nothing more to fill.";
     const starting = { calls: [], ...files, says: done };
-    const turns = turnsIn("ar", LATE, [ASKS_LATE_TURN, starting]);
+    const turns = turnsIn("ar", LATE, [ASKS_TURN, starting]);
     const app = await appWith(`held-starting-ar`, "ar", turns);
     const say = messagesOf("ar");
     const before = sent();

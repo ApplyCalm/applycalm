@@ -182,8 +182,8 @@ void test(
   },
 );
 
-// In English the form takes no other type than the Word file. In Arabic that goes first, as an
-// application system misreads the PDF ApplyCalm makes.
+// In English the person picks their own file, and the agent still attaches the Word file ApplyCalm
+// made. In Arabic that goes first, as an application system misreads the PDF ApplyCalm makes.
 for (const [language, appearance] of [
   ["en", "light"],
   ["ar", "dark"],

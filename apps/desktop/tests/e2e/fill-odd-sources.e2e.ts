@@ -7,7 +7,7 @@ import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, watchFront } from "./app.ts";
 import { appWith } from "./fit-steps.ts";
-import { choose, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { choose, handoff, read, tabPage, toFill, treeOf, turnsIn, type } from "./fill-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -98,7 +98,6 @@ const outcomeOf = (reply: unknown) => {
   // An error the tool did not foresee answers in words of its own, not a refusal's JSON.
   return text.startsWith("{") ? Schema.decodeUnknownSync(Refusal)(text).message : text;
 };
-const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
 
 void test(
   "the agent puts nothing in a field named through a label's own ids, ids inside a label or split at a no-break space, a slot, a group or a label that owns by id, a label's generated text, a table's summary, a figure's caption, a list's group, an output's label, a list inside a label, a title or ids past what the guard reads, or an image's alt past 900 characters, or a list, a field or a text box inside a label that has an aria-label of its own, each holding a byte order mark, it fills a note, a phone whose digits stand on their own line, a town whose value held a soft hyphen, a field in a shadow root that shares the id a group owns and a list whose options' values hold a word joiner, and the read shows no tick on a radio the pointer cannot reach under a group whose name holds a byte order mark",
@@ -123,8 +122,7 @@ void test(
         "acted",
       ]);
       // The owner chose on 2026-12-15 that the read shows no choice of a field without a ref.
-      const tree = Schema.decodeUnknownSync(Read)(heard(app.userData, "ac_browser_snapshot")[0])
-        .structuredContent.tree;
+      const tree = treeOf(heard(app.userData, "ac_browser_snapshot")[0]);
       assert.match(tree, /group "Ba nk" \[ref=e\d+\]:\n.*\n\s*- radio "Chase"$/m);
       assert.doesNotMatch(tree, /radio "Chase".*\[checked\]/);
       const tab = tabPage(app, FORM);
@@ -158,8 +156,7 @@ void test(
         REFUSAL,
       ]);
       // A list the page draws holds the choices of its options and of their groups (Question 74).
-      const tree = Schema.decodeUnknownSync(Read)(heard(app.userData, "ac_browser_snapshot")[0])
-        .structuredContent.tree;
+      const tree = treeOf(heard(app.userData, "ac_browser_snapshot")[0]);
       for (const option of ["Monthly", "Pass port number", "Wee kly", "Daily", "Standard"])
         assert.doesNotMatch(tree, new RegExp(`option "${option}" \\[selected\\]`));
       assert.doesNotMatch(tree, /radio "Savings".*\[checked\]/);

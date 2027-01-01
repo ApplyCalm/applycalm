@@ -72,6 +72,14 @@ async function checkSmallWindow(page: Page, language: string) {
   );
 }
 
+/** The app logged the failed lookup of Take control once, in a log taken from it to `folder`. */
+async function assertOneFailure(app: Awaited<ReturnType<typeof appWith>>, folder: string) {
+  const log = join(folder, "expected.log");
+  renameSync(join(app.userData, "logs", "errors.log"), log);
+  assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
+  assert.equal((await app.page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+}
+
 void test(
   "a failed handoff lookup from Take control reaches the error notice in ar",
   LIMIT,
@@ -102,11 +110,7 @@ void test(
       await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
       const notice = page.locator('[data-part="error-notice"]');
       await shown(notice, { timeout: STEP_MS });
-      const log = join(app.userData, "logs", "errors.log");
-      const expected = join(folder, "expected.log");
-      renameSync(log, expected);
-      assert.match(readFileSync(expected, "utf8"), / takeControl\n.*no such table: agent_runs/s);
-      assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+      await assertOneFailure(app, folder);
       await attachmentShot(page, join(shots, "ar-notice.png"));
       // The notice stays as the person goes to another page, where it leaves the heading in view.
       const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
@@ -162,10 +166,7 @@ void test(`Reload keeps the page after a failed handoff lookup in ar`, LIMIT, as
     await attachmentShot(page, join(shots, "ar-reload.png"));
     assert.equal(await bar.getByText(say("browser.trouble")).count(), 0);
     await shown(page.locator('[data-part="error-notice"]'));
-    const log = join(folder, "expected.log");
-    renameSync(join(app.userData, "logs", "errors.log"), log);
-    assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
-    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    await assertOneFailure(app, folder);
     await shown(bar.getByText(say("browser.personDriving")));
     assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "");
   } finally {
@@ -234,10 +235,7 @@ void test("a failed click takeover reaches the same notice as Take control", LIM
     );
     writeFileSync(stopsWhen, "");
     await shown(page.locator('[data-part="error-notice"]'));
-    const log = join(folder, "expected.log");
-    renameSync(join(app.userData, "logs", "errors.log"), log);
-    assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
-    assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
+    await assertOneFailure(app, folder);
     await shown(bar.getByText(say("browser.personDriving")));
   } finally {
     writeFileSync(stopsWhen, "");

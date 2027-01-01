@@ -29,6 +29,7 @@ import {
   whenOf,
 } from "./limit-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { goTo } from "./sign-steps.ts";
 import { ANSWERS, FAILS } from "./wake-words.ts";
 
 const neverInFront = watchFront();
@@ -64,11 +65,6 @@ async function toldApart(page: Page, reset: Date) {
   await answers(page, LIMIT_CHANNELS.get, [{ provider: "codex", account: null, windows }]);
   return windows;
 }
-
-const open = (page: Page, address: string) =>
-  page.evaluate((to) => {
-    location.hash = to;
-  }, address);
 
 const arabic = messagesOf("ar");
 const ARABIC = { language: "ar", appearance: "dark", form: FORM } as const;
@@ -128,15 +124,15 @@ for (const [language, appearance] of LOOKS) {
     const told = (key: string, provider: "codex" | "grok") =>
       row.getByText(say(key, { name: say(`settings.providers.names.${provider}`) }));
     try {
-      await open(page, "#settings/codex");
+      await goTo(page, "#settings/codex");
       await shown(told("limits.noneYet", "codex"), { timeout: STEP_MS });
       await limitShots(page, shots, `${name}-settings-empty`, row);
-      await open(page, "#settings/grok");
+      await goTo(page, "#settings/grok");
       await shown(told("limits.untold", "grok"), { timeout: STEP_MS });
       await limitShots(page, shots, `${name}-settings-untold`, row);
-      await open(page, "#workspace");
+      await goTo(page, "#workspace");
       await reachLimit(page, say, LINK, endWords(say, language, reset));
-      await open(page, "#settings/codex");
+      await goTo(page, "#settings/codex");
       const lines = row.getByRole("listitem");
       await shown(lines.first(), { timeout: STEP_MS });
       assert.equal(await lines.count(), 2);
@@ -145,18 +141,18 @@ for (const [language, appearance] of LOOKS) {
       await shown(lines.first().getByText(say("limits.windowResets", { when })));
       await limitShots(page, shots, `${name}-settings`, row);
       const away = async () => {
-        await open(page, "#applications");
+        await goTo(page, "#applications");
         await shown(page.locator("[data-screen=applications]"));
       };
       // The limits were of the account that signed out, and none of the one that signs in next.
       await signOutDefault(page);
       await away();
       writeFileSync(join(codex.home, "test-login"), "chatgpt");
-      await open(page, "#settings/codex");
+      await goTo(page, "#settings/codex");
       await shown(told("limits.noneYet", "codex"), { timeout: STEP_MS });
       const windows = await toldApart(page, reset);
       await away();
-      await open(page, "#settings/codex");
+      await goTo(page, "#settings/codex");
       for (const [place, { heardAt }] of windows.entries()) {
         const { point } = whenOf(new Date(heardAt), language);
         await shown(lines.nth(place).getByText(say("limits.asOfEach", { point })));
@@ -165,7 +161,7 @@ for (const [language, appearance] of LOOKS) {
       await limitShots(page, shots, `${name}-settings-apart`, row);
       await fails(page, LIMIT_CHANNELS.get);
       await away();
-      await open(page, "#settings/codex");
+      await goTo(page, "#settings/codex");
       await shown(row.getByText(say("limits.readFailed")), { timeout: STEP_MS });
       await limitShots(page, shots, `${name}-settings-failed`, row);
     } finally {
@@ -232,7 +228,7 @@ void test("a CV import that met a limit says when to try again (ar-dark)", LIMIT
   const app = await limitedCodex("import-ar-dark", { ...ARABIC, resetsAt: reset }).start();
   const { page } = app;
   try {
-    await open(page, "#cv/import");
+    await goTo(page, "#cv/import");
     await shown(page.locator('[data-screen="cv/import"]'), { timeout: STEP_MS });
     await dropFile(page, "rana.pdf");
     await shown(page.getByText(arabic("import.read"), { exact: true }), { timeout: STEP_MS });

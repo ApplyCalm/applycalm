@@ -4,8 +4,8 @@
 // and leaves its keys alone. The preview's Advanced saves nothing of the person's.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts settings-window
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
@@ -20,6 +20,7 @@ import {
   LIMIT,
   openScreen,
   openSettings,
+  pressUnderSettings,
   providerRootOf,
   shown,
   shownAt,
@@ -29,6 +30,7 @@ import {
 } from "./app.ts";
 import { firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { ENDLESS, plant } from "./provider-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -39,14 +41,6 @@ const ENGLISH = { language: "en", appearance: "light" } as const;
 
 const windowOf = (page: Page, say: Say) =>
   page.getByRole("dialog", { name: say("frame.settings"), exact: true });
-
-/** Presses the Save of `save` and opens Settings in the same task, so the save ends under it. */
-const saveUnderSettings = (save: Locator) =>
-  save.evaluate((button) => {
-    if (!(button instanceof HTMLButtonElement)) throw new Error("Save is not a button");
-    button.click();
-    location.hash = "settings/general";
-  });
 
 /** Whether the element of `locator` has the keyboard's focus. */
 const focused = (locator: Locator) =>
@@ -276,7 +270,7 @@ void test(
       await page.getByLabel(say("contact.name")).fill("Rana Example");
       await page.getByLabel(say("profile.email")).fill("rana@example.com");
       await page.getByLabel(say("profile.languages")).fill("Arabic, native");
-      await saveUnderSettings(save);
+      await pressUnderSettings(save);
       // The save's end draws My profile behind the window, which stays open over it.
       const profile = page.locator('[data-screen="profile"]').getByText("Rana Example");
       await shown(profile, { timeout: STEP_MS });
@@ -324,7 +318,7 @@ void test(
       const answer = page.getByRole("textbox", { name: say("answers.answer") });
       await shown(answer);
       await answer.fill("From 1 February.");
-      await saveUnderSettings(page.getByRole("button", { name: say("answers.save") }));
+      await pressUnderSettings(page.getByRole("button", { name: say("answers.save") }));
       // The save's end draws the list behind the window, which stays open over it.
       const listed = page.locator("main ul > li").getByText("From 1 February.", { exact: true });
       await shown(listed, { timeout: STEP_MS });
@@ -359,18 +353,10 @@ void test("a choice in Providers that could not be saved says so there", LIMIT, 
   }
 });
 
-// A made-up curl whose install script never ends by itself, as in install-cancel.e2e.ts.
-const plantEndlessCurl = (folder: string): void => {
-  const path = join(providerRootOf(folder), "bin", "curl");
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, "#!/bin/sh\nwhile :; do sleep 0.05; done\n");
-  chmodSync(path, 0o755);
-};
-
 void test("an install that runs keeps its Cancel when Providers shows again", LIMIT, async () => {
   const say = messagesOf("en");
   const folder = freshFolder("settings-window-install");
-  plantEndlessCurl(folder);
+  plant(join(providerRootOf(folder), "bin", "curl"), ENDLESS);
   const app = await startApp(folder, ENGLISH);
   try {
     const { page } = app;

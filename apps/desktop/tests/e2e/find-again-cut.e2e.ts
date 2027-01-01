@@ -22,7 +22,6 @@ import {
   reads,
   titleOf,
   tomorrow,
-  turnsBegun,
   type Way,
 } from "./find-again-steps.ts";
 import {
@@ -31,15 +30,15 @@ import {
   jobRow,
   judgedTurn,
   type Language,
-  listCard,
   listedTurn,
   openList,
+  pressAndAgree,
   savePerson,
   scriptTurns,
   SITE,
 } from "./find-jobs-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
-import { send, siteCard } from "./job-steps.ts";
+import { send, siteCard, turnsBegun } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
 
@@ -79,13 +78,10 @@ async function readsFour(way: Way): Promise<void> {
   const { page, say, language } = way;
   for (const [at, address] of pagesOf(language).entries()) {
     await openList(page, say, address);
-    await findHere(page, say).click();
     // Each site asks once.
-    if (address === pagesOf(language)[0] || address.startsWith(CAREERS)) {
-      const yes = listCard(page).getByRole("button", { name: say("findJobs.site.yes") });
-      await shown(yes, { timeout: STEP_MS });
-      await yes.click();
-    }
+    if (address === pagesOf(language)[0] || address.startsWith(CAREERS))
+      await pressAndAgree(page, say);
+    else await findHere(page, say).click();
     // One turn reads it and one compares its jobs.
     await turnsBegun(way, 2 * at + 2);
     await ended(way);
@@ -94,7 +90,7 @@ async function readsFour(way: Way): Promise<void> {
 }
 
 /** Stop on the second page keeps what the first one gave, and says how many are left. */
-async function stops(way: Way, held: string): Promise<void> {
+async function stops(way: Way): Promise<void> {
   const { page, say, picture } = way;
   await button(page, say("findAgain.press")).click();
   await turnsBegun(way, 10);
@@ -109,7 +105,6 @@ async function stops(way: Way, held: string): Promise<void> {
   await shown(button(page, say("findJobs.state.compare")));
   await shown(jobRow(page, titleOf(way, "ui")));
   await picture("stopped");
-  writeFileSync(held, "");
 }
 
 /** After a restart the start page says where it stopped, and one press goes on to the end. */
@@ -192,7 +187,7 @@ for (const { language, appearance } of [
         await savePerson(first.page, language);
         await first.page.goto("applycalm://app/index.html#find/new");
         await readsFour(first);
-        await stops(first, held);
+        await stops(first);
       } finally {
         writeFileSync(held, "");
         await first.app.close();

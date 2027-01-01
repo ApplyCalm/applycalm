@@ -17,6 +17,7 @@ import {
   read,
   tabPage,
   toFill,
+  treeOf,
   turnsIn,
   type,
 } from "./fill-steps.ts";
@@ -142,8 +143,6 @@ void test(
 
 const FILL_YOURS = "I filled your first name. Please fill the rest, then Hand back.";
 const READY = "Every field is filled. Read the form, then press Send.";
-const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
-const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structuredContent.tree;
 
 void test(
   "what the person puts in a field only they fill stays out of the agent's next read, and the agent's own value shows",

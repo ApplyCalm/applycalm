@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { assertNoErrorsLogged, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { COMMAND } from "./approval-asks.ts";
-import { asking, cardOf, closeForms, keptAnswers, PICTURES, press } from "./approval-steps.ts";
+import { asking, cardOf, keptAnswers, PICTURES, press } from "./approval-steps.ts";
 import { handoff, read, toFill, turnsIn, type } from "./fill-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { connected } from "./helper-steps.ts";
@@ -19,7 +19,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 const FORM = forms.pageUrl("point-at");
 
