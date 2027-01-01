@@ -60,7 +60,8 @@ function* candidates(name: string) {
   const stem = basename(kept, extension);
   for (let tried = 0; tried < MOST_NAMES; tried += 1) {
     const suffix = tried === 0 ? extension : ` (${tried})${extension}`;
-    yield within(stem, 255 - Buffer.byteLength(suffix)) + suffix;
+    // A cut can leave the name of a copy that was cut off, which the next download removes.
+    yield downloadName(within(stem, 255 - Buffer.byteLength(suffix)) + suffix);
   }
 }
 

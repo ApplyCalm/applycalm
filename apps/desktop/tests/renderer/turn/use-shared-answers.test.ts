@@ -156,10 +156,7 @@ void test("a choice goes to each form in that form's own spelling", async () => 
 void test("an exact choice wins over an earlier spelling that folds to the same words", async () => {
   const { calls, sent } = forms({ 1: [asked()], 2: [asked()] });
   const text = "102 hectares";
-  const to = [
-    ask("1", { options: ["10² hectares", text] }),
-    ask("2", { options: ["102 HECTARES", text] }),
-  ];
+  const to = [ask("1", { options: [text] }), ask("2", { options: ["102 HECTARES", text] })];
   await answeredAll(calls, to, { text, save: false });
   assert.deepEqual(
     sent.map((given) => "text" in given && given.text),

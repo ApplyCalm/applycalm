@@ -1280,3 +1280,7 @@ Number 1365 is left for another branch.
 1428. Decide whether "72" is a quote of a page that says "€72,000". ARCHITECTURE §6.6 asks for whole numbers, and a test takes it (`listed-page.ts`, same round).
 1429. Run every end-to-end file once before the first release. GitHub runs none, and `your-turn-shared` was out of date for two days before somebody ran it.
 1430. Let the place read last win where two searches list one job. The list takes the one that was added last, also after the other was read again (`job-standing.ts`, council on the core fixes of the code audit).
+1431. End a form that waited for Send it when the app stopped without a word. Its note stays open, so the application asks for a form that no tab holds, and no CV goes back to it (`held-forms.ts`, `bring-back.ts`, council's second round on the core fixes).
+1432. Keep forms apart whose choices differ in their case alone, such as "1 mW" and "1 MW". One that lacks the chosen spelling gets the first that reads the same (`same-question.ts`, same round).
+1433. Take a page off a search in one transaction. Two quick presses on Remove can count it twice, and the page then says "0 of 0" (`look-pages.ts`, same round).
+1434. Give a finished download with a very long name a short one while it waits. Its file is not found again after a crash (`setWhole` in `downloads.ts`, same round).

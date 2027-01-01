@@ -23,7 +23,8 @@ function placeAfter(
 ): Pick<Kept, "hosts" | "port"> {
   if (hosts.length === 0) return { hosts: before.hosts, port: before.port };
   if (hosts.some(isTailscaleAddress)) return { hosts, port };
-  const away = before.hosts.filter(isTailscaleAddress).slice(0, MOST_HOSTS / 2);
+  const free = Math.max(MOST_HOSTS / 2, MOST_HOSTS - hosts.length);
+  const away = before.hosts.filter(isTailscaleAddress).slice(0, free);
   const room = MOST_HOSTS - away.length;
   const first = hosts.length > room ? hosts.filter((host) => host === at) : [];
   const near = [...first, ...hosts.filter((host) => !first.includes(host))].slice(0, room);

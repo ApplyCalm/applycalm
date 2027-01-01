@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { addApplication, appliedAtOf, listApplications } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { noteDownload } from "@applycalm/core/downloads";
@@ -67,8 +67,10 @@ function movedFolder(): string {
   return moved;
 }
 
-void test("the person's own move back to Applied is the last one, and the day it was sent stays", () =>
-  Effect.runPromise(
+void test("the person's own move back to Applied is the last one, and the day it was sent stays", (t) => {
+  mock.timers.enable({ apis: ["Date"], now: Date.parse(at) });
+  t.after(() => mock.timers.reset());
+  return Effect.runPromise(
     Effect.gen(function* () {
       const id = yield* addApplication({
         company: "Kestrel Maps",
@@ -85,13 +87,14 @@ void test("the person's own move back to Applied is the last one, and the day it
       const sent = (yield* storedJob(id)).runs.flatMap(({ events }) => events).at(-1);
       assert.ok(sent?.kind === "applied");
       assert.equal((yield* storedJob(id)).appliedAt, sent.at);
-      yield* Effect.sleep(2);
+      mock.timers.tick(60_000);
       yield* moveApplication(id, "interview");
       yield* moveApplication(id, "applied");
       assert.notEqual((yield* storedJob(id)).appliedAt, sent.at);
       assert.equal(yield* appliedAtOf(id), sent.at);
     }).pipe(Effect.provide(storageLayer(movedFolder()))),
-  ));
+  );
+});
 
 void test("a run with no CV to choose can be tried again once the person added one", async () => {
   const adds = addCv({
