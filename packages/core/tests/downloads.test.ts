@@ -70,6 +70,23 @@ void test("a download never takes the name of a file already there, whose bytes 
     assert.equal(readFileSync(join(downloads, "cv (1).pdf"), "utf8"), "%PDF-1.4 second");
   }));
 
+void test("a collision at the file name limit leaves room for the number and extension", () =>
+  inFolder(async (folder) => {
+    const name = `${"a".repeat(251)}.pdf`;
+    const second = `${"a".repeat(247)} (1).pdf`;
+    assert.equal(await keepDownload(staged(folder, "one", "first"), folder, name), name);
+    assert.equal(await keepDownload(staged(folder, "two", "next"), folder, name), second);
+    const into = join(folder, "downloads");
+    assert.equal(readFileSync(join(into, name), "utf8"), "first");
+    assert.equal(readFileSync(join(into, second), "utf8"), "next");
+    const wide = `${"文".repeat(83)}.pdf`;
+    writeFileSync(join(into, wide), "original");
+    assert.equal(
+      await keepCopy(staged(folder, "three", "copy"), into, wide),
+      `${"文".repeat(82)} (1).pdf`,
+    );
+  }));
+
 void test("a download is whole from the moment its name shows, and one kept twice has one name", () =>
   inFolder(async (folder) => {
     const application = join(folder, "applications", "orchard-lane");
@@ -97,7 +114,7 @@ void test("where a disk has no links, a copy gets a free name once it is whole",
     assert.equal(readFileSync(join(into, "benefits.pdf"), "utf8"), "the person's own");
     const kept = join(into, "benefits (1).pdf");
     assert.equal(readFileSync(kept, "utf8"), "%PDF-1.4 the job's benefits");
-    assert.equal(statSync(kept).mode & 0o777, 0o600);
+    assert.equal(statSync(kept).mode & 0o777, keptMode(0o600));
     await assert.rejects(keepCopy(join(folder, "missing"), into, "failed.pdf"));
     assert.deepEqual(readdirSync(into).toSorted(), ["benefits (1).pdf", "benefits.pdf"]);
   }));

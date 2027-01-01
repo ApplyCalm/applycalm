@@ -312,7 +312,7 @@ export function mailtoUrl(draft: EmailDraftInput): MailtoLink {
     throw new InvalidEmailDraft({ reason: "invalid_subject" });
   if (!hasNoNullByte(draft.body)) throw new InvalidEmailDraft({ reason: "invalid_body" });
   const base = `mailto:${to}?subject=${encodeURIComponent(draft.subject)}`;
-  const full = `${base}&body=${encodeURIComponent(draft.body)}`;
+  const full = `${base}&body=${encodeURIComponent(draft.body.replaceAll(/\r\n?|\n/gu, "\r\n"))}`;
   if (full.length <= MAILTO_MAX_LENGTH) return { url: full, bodyOmitted: false };
   if (base.length <= MAILTO_MAX_LENGTH) return { url: base, bodyOmitted: true };
   return { url: `mailto:${to}`, bodyOmitted: true, subjectOmitted: true };

@@ -5,6 +5,7 @@ import { copyFile, link, lstat, mkdir, open, readdir, rm, stat, statfs } from "n
 import { basename, dirname, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { within } from "./cv-file-name.ts";
 import { PRIVATE_FILE_MODE } from "./private-file.ts";
 import type { DownloadWhy } from "./run-events.ts";
 import { append, runsOf } from "./runs.ts";
@@ -49,19 +50,39 @@ async function isSameFile(one: string, other: string): Promise<boolean> {
   return a.ino === b.ino && a.dev === b.dev;
 }
 
-/** The first name `takes` got of those a page's `name` may have: it, then "name (1)" and on. */
+function* candidates(name: string) {
+  const kept = downloadName(name);
+  yield kept;
+  const extension = extname(kept);
+  const stem = basename(kept, extension);
+  for (let tried = 1; tried < MOST_NAMES; tried += 1) {
+    const suffix = ` (${tried})${extension}`;
+    yield within(stem, 255 - Buffer.byteLength(suffix)) + suffix;
+  }
+}
+
+/** A crash can leave both links even after an earlier candidate becomes free. */
+export async function alreadyKept(staged: string, folder: string, name: string) {
+  const source = await lstat(staged, { bigint: true });
+  if (!source.isFile() || source.nlink < 2n) return undefined;
+  for (const file of candidates(name)) {
+    const found = await lstat(join(folder, "downloads", file), { bigint: true }).catch(
+      (cause: unknown) => {
+        if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") return undefined;
+        throw cause;
+      },
+    );
+    if (found?.ino === source.ino && found.dev === source.dev) return file;
+  }
+  return undefined;
+}
+
 async function freeName(
   name: string,
   takes: (file: string) => boolean | Promise<boolean>,
 ): Promise<string> {
-  const kept = downloadName(name);
-  const extension = extname(kept);
-  const stem = basename(kept, extension);
-  for (let tried = 0; tried < MOST_NAMES; tried += 1) {
-    const file = tried === 0 ? kept : `${stem} (${tried})${extension}`;
-    if (await takes(file)) return file;
-  }
-  throw new Error(`Every name for ${kept} in the downloads folder is taken.`);
+  for (const file of candidates(name)) if (await takes(file)) return file;
+  throw new Error(`Every name for ${downloadName(name)} in the downloads folder is taken.`);
 }
 
 /** Links `staged` as `to`. False when another file has that name. */

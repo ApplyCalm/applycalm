@@ -7,12 +7,12 @@ export type CvFileKind = "pdf" | "docx";
 // make a name read as another.
 const REFUSED = /[<>:"/\\|?*]|\p{C}/gu;
 // Windows keeps these names for its devices, whatever follows the dot.
-const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d) *(?:\.|$)/iu;
+const DEVICE = /^(?:con|prn|aux|nul|(?:com|lpt)[\d¹²³]) *(?:\.|$)/iu;
 // A name may take 255 bytes, and a file being replaced adds 50 to its own (cv-approval.ts).
 const STEM_BYTES = 180;
 
 /** `text` up to `most` bytes of UTF-8, with no letter cut in two. */
-function within(text: string, most: number): string {
+export function within(text: string, most: number): string {
   let used = 0;
   let kept = "";
   for (const { segment } of new Intl.Segmenter().segment(text)) {
@@ -35,6 +35,7 @@ export function cvFileName(name: string, kind: CvFileKind): string {
     .slice(0, last.length - end.length)
     .replaceAll(/\s+/gu, " ")
     .replaceAll(REFUSED, "")
+    .replaceAll(/ +/gu, " ")
     // Last, since a letter and its accent may meet only once a hidden mark between them is gone.
     .normalize("NFC");
   const stem = within(plain, STEM_BYTES).replaceAll(/^[ .]+|[ .]+$/gu, "");

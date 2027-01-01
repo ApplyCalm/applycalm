@@ -93,6 +93,15 @@ const only = (orientation: number) =>
     0,
   ]);
 
+void test("the camera model points to a terminated ASCII value", () => {
+  for (const orientation of [undefined, 1]) {
+    const data = notes(orientation);
+    const offset = data.readUInt32LE(18);
+    const length = data.readUInt32LE(14);
+    assert.deepEqual(data.subarray(offset, offset + length), ascii(`${DEVICE}\0`));
+  }
+});
+
 void test("a JPEG loses the place, the device and what follows its end, and keeps its own data", () => {
   const second = Buffer.concat([SOI, exifSegment(notes(1)), EOI, ascii(`film ${PLACE}`)]);
   const noted = Buffer.concat([
