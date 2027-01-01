@@ -25,6 +25,8 @@ export interface CvKeep {
   readonly send: () => void;
   /** Approval, or the send, still waits for its answer or the refreshed card. */
   readonly saving: boolean;
+  /** The other computer the CV is on is away, so nothing can be sent. The person can still write. */
+  readonly away?: boolean;
   readonly reload: (() => void) | undefined;
   /** The last Approve CV saved no PDF, or the last Send comments sent none. */
   readonly failure: "changed" | "save" | "send" | null;
@@ -33,6 +35,10 @@ export interface CvKeep {
 export const CvKeepContext = createContext<CvKeep | undefined>(undefined);
 
 export const useCvKeep = () => useContext(CvKeepContext);
+
+/** Whether the card's switches, its file and its two actions take no press now. */
+export const cvWaits = (live: CvKeep | undefined): boolean =>
+  live?.saving === true || live?.away === true;
 
 interface Review {
   readonly offered: readonly number[];

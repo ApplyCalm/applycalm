@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 On a second computer the person picks the CV for an application of the first one, or skips the job. They turn the changes to the CV on and off, comment on them, see the file's pages and approve it, and read the latest steps. Only the live page is still missing there.
 - 2027-01-01 The phone's code that gets the pages of a CV as pictures moved to `packages/core/src/phone-side/`, so that a second computer can show them too. Nothing changes for a person.
 - 2027-01-01 The council's second round on another computer's applications (#749) is fixed: a second code changes nothing while the first computer asks, quitting waits until no key of an unfinished pairing is on the disk, and coming back to the window tries no failed code again.
 - 2027-01-01 The council's first round on another computer's applications (#749) is fixed: a press lost with the connection locks no field, a closed posting says so, Cancel and quitting end a pairing at once, the computer hangs up before it sleeps, and the phone is told in time of what nobody at the second computer sees.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The app reads a CV in Word format with mammoth 1.13.1.
 - 2027-01-01 The phone app draws its icons with react-native-svg 15.16.2. No phone build was made with it yet.
 - 2027-01-01 Both apps use react-i18next 18.0.4, on a lock file that keeps ws at 8.23.4. Dependabot's own request would have brought ws 8.23.2 back, with its two known flaws.
-- 2026-12-31 A locked turn of Grok Build sends xAI no counts, crash reports or copy of the session beside what the model needs, also for a person who had turned these off in Grok itself.

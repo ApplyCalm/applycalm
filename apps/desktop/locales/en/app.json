@@ -3339,7 +3339,7 @@
     "revising": "The agent is working on your comments on the CV",
     "noRoom": "ApplyCalm has as many pages open there as it can. It starts once one is free.",
     "quiet": "Nothing here needs you",
-    "quietHelp": "When the agent needs you, it shows here.",
+    "quietHelp": "If the agent needs you later, it shows here.",
     "maybeSent": "Did your application arrive?",
     "applied": {
       "ask": "Did you send this application?",
@@ -3353,7 +3353,9 @@
       "notTaken": "ApplyCalm on {{computer}} did not take this. Try again, or do it there.",
       "lost": "Your last press may not have arrived. ApplyCalm asks {{computer}} as soon as it is connected again.",
       "notArrived": "This has not arrived on {{computer}}. Press again.",
-      "answered": "This application no longer waits for what you sent. Below is where it stands on {{computer}} now."
+      "answered": "This application no longer waits for what you sent. Below is where it stands on {{computer}} now.",
+      "cvChanged": "This CV changed. Review the changes again before you approve it.",
+      "cvAtWork": "ApplyCalm on {{computer}} did not take this, as the agent is working on this CV. Its new changes will replace these."
     },
     "why": {
       "usageLimit": "The agent's AI account reached its usage limit. What it saved is kept.",
@@ -3384,7 +3386,56 @@
     "settles": "Checking what comes next",
     "sentThere": "You sent a form on {{site}}, but ApplyCalm can't tell whether it arrived. Check its page on {{computer}}. If it arrived, mark it as applied here. If not, go on there.",
     "saveThere": "Save on {{computer}} for later applications",
-    "lookThere": "To look at the page first, open this application on {{computer}}."
+    "lookThere": "To look at the page first, open this application on {{computer}}.",
+    "skip": {
+      "ask": "Skip this job?",
+      "help": "The application moves to Archived, and the agent does no more on it. You can bring it back on {{computer}}.",
+      "done": "You skipped this job",
+      "doneHelp": "The application moved to Archived. You can bring it back on {{computer}}."
+    },
+    "fit": {
+      "noneLeft": "The agent proposed {{cv}}, which you removed. Add a CV on {{computer}}, then choose it here."
+    },
+    "cv": {
+      "onlyChanges": "Only the lines that change show here.",
+      "madeUnchanged": "Your CV as it is in ApplyCalm",
+      "onlyChangesSee": "Only the lines that change show here. To read the whole CV, press See this file.",
+      "made": "Your CV, with the changes you keep",
+      "commentSent": "Sent"
+    },
+    "pages": {
+      "see": "See this file",
+      "loading": "Page {{number}} is loading",
+      "failed": "Page {{number}} did not load.",
+      "silent": "Page {{at}} of {{of}}. Its text can be read on the other computer.",
+      "more": "This file has more pages. Read them on {{computer}}.",
+      "over": "This changed on {{computer}}. Close this to see what waits now.",
+      "none": "ApplyCalm can't show this file here. Open it on {{computer}} to read it."
+    },
+    "past": {
+      "choseCv": "You chose a CV",
+      "askedCvChanges": "You asked for changes to the CV",
+      "savedCv": "You approved the CV",
+      "answered": "You answered",
+      "leftBlank": "You chose to leave this blank",
+      "siteConfirmed": "You confirmed the employer's site",
+      "siteRefused": "You said this is not the employer's site",
+      "boardConfirmed": "You let the agent fill the job board's form",
+      "boardRefused": "You chose to apply yourself",
+      "notPortal": "You said this is not a government portal",
+      "framedConfirmed": "You let the agent fill the form",
+      "framedRefused": "You chose to fill the form yourself",
+      "foundJob": "The agent found the job's page",
+      "openedJob": "The agent opened the job page",
+      "readJob": "The agent read the job description",
+      "foundApplyPage": "The agent found an application page",
+      "foundBoardForm": "The agent found the job board's own form",
+      "wroteCv": "The agent wrote a CV for this role",
+      "filled": "The agent filled the form's fields",
+      "attachedCv": "The agent attached the CV",
+      "ready": "The agent stopped before Submit"
+    },
+    "history": "Latest steps"
   },
   "posting": {
     "closed": "Posting closed"

@@ -6,8 +6,17 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright-core";
 import { computerName } from "../../src/main/computer-name.ts";
-import { fakeHarnessFile, freshFolder, openSettings, shown, startApp } from "./app.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  openSettings,
+  type RunningApp,
+  shown,
+  startApp,
+  STEP_MS,
+} from "./app.ts";
 import { importCvs } from "./fit-steps.ts";
+import { send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { accessChoice, codeShown, HERE, press } from "./phone-steps.ts";
 
@@ -76,4 +85,24 @@ export async function adds(here: Page, there: Page, say: Say, folder: string): P
   assert.equal(await digitsIn(waits), await digitsIn(question));
   await press(there, say("settings.phones.allow"));
   await shown(here.getByText(say("settings.computer.doneHelp")));
+}
+
+/** Two computers of the person's, with the texts both show. */
+export interface Both {
+  /** The page of the computer that opens the applications, and the app that holds them. */
+  readonly page: Page;
+  readonly home: RunningApp;
+  readonly say: Say;
+}
+
+/** The person starts an application with the link `form` there. Gives its row on this computer,
+ * which says that it asks about the site. */
+export async function starts({ page, home, say }: Both, form: string): Promise<Locator> {
+  await home.page.goto("applycalm://app/index.html#workspace/new");
+  await send(home.page, say, form);
+  const row = part(page)
+    .locator("li[data-application]")
+    .filter({ hasText: say("waiting.site") });
+  await shown(row, { timeout: STEP_MS });
+  return row;
 }

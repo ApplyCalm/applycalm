@@ -101,7 +101,7 @@ void test("only what a page here has a button for is asked", async () => {
   assert.deepEqual(await link.ask("getJob", "7"), { state: "done", value: true });
   answers({ state: "unknown" });
   assert.deepEqual(await link.ask("stopJob", "7"), { state: "unknown" });
-  for (const name of ["approveCv", "skipJob"] as const)
+  for (const name of ["startJob", "sendHeldForm"] as const)
     assert.deepEqual(await link.ask(name, { application: "7" }), { state: "refused" });
   assert.deepEqual(asked, [
     { name: "getJob", input: "7" },

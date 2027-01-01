@@ -3,7 +3,7 @@
 import type { Clock } from "@applycalm/core/phone-side/clock";
 import { ApplicationList, type ListShown } from "@applycalm/core/phone-side/application-list";
 import { JobDesk } from "@applycalm/core/phone-side/desk";
-import type { JobShown, OpenJob } from "@applycalm/core/phone-side/open-job";
+import type { Ask, JobShown, OpenJob } from "@applycalm/core/phone-side/open-job";
 import { useEffect, useSyncExternalStore } from "react";
 import type { OtherComputer } from "../../shared/other-computer.ts";
 import { usePageShown } from "../page-shown.ts";
@@ -28,6 +28,9 @@ const other = () => (kept ??= made());
 const listenLink = (changed: () => void) => other().link.listen(changed);
 const viewLink = () => other().link.view();
 export const useOtherComputer = (): OtherComputer => useSyncExternalStore(listenLink, viewLink);
+
+/** Asks that computer for one thing, for what no application here holds. */
+export const askOther: Ask = (name, input) => other().link.ask(name, input);
 
 /** An application there as it was last read, and what the person can do with it. */
 export type JobNow = JobShown & { readonly open: OpenJob };

@@ -23,6 +23,9 @@ export function useOtherActions({ application, open, computer, off }: ActionsOf)
       answerQuestion: (number, text, save) => answers({ application, number, text, save }),
       leaveBlank: (number) => answers({ application, number, blank: true }),
       answerChoice: (number, choice, save) => answers({ application, number, choice, save }),
+      chooseCv: (cv, language) =>
+        void open.press({ name: "chooseCv", input: { application, cv, language } }),
+      skip: () => void open.press({ name: "skipJob", input: application }),
     };
   }, [application, open, computer, off]);
 }

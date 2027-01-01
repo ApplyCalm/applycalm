@@ -16,6 +16,7 @@ import { underWay, useHeld } from "./held.ts";
 import { JobCards } from "./JobCards.tsx";
 import { useOtherActions } from "./other-actions.ts";
 import type { JobNow } from "./other-now.ts";
+import { OtherHistory } from "./OtherHistory.tsx";
 import { otherJobRoute } from "./other-route.ts";
 import { nameIn, needMark, needWord, toldWord } from "./other-words.ts";
 import { OtherRow } from "./OtherRow.tsx";
@@ -143,17 +144,19 @@ export function OtherJob({ application, view, now }: OtherJobProps) {
   if (job === undefined) return <NoJob now={now} view={view} />;
   return (
     <>
-      <div role="status" className="flex flex-col gap-3 empty:hidden">
+      {/* The buttons can be far down the page, so what became of a press stays in sight. */}
+      <div role="status" className="sticky top-0 z-10 flex flex-col gap-3 empty:hidden">
         <ConnectionSaid view={view} over />
         <PressSaid now={now} computer={computer} />
       </div>
       <Head job={job} />
       <CardActionsContext value={actions}>
         <DraftOwnerContext value={otherJobRoute(application)}>
-          <JobCards {...{ job, open, computer, old }} line={view.line} sending={underWay(now)} />
+          <JobCards {...{ job, now, computer }} line={view.line} />
         </DraftOwnerContext>
       </CardActionsContext>
       <NextThere after={job} view={view} />
+      {job.history === undefined ? null : <OtherHistory past={job.history} />}
     </>
   );
 }

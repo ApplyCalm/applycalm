@@ -8,10 +8,10 @@ import { FOCUS } from "@applycalm/ui";
 import { type Direction, directionOf } from "../../shared/settings.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
-import { CommentButton, LineComment } from "./CvComment.tsx";
-import { useCvKeep } from "./cv-keep.ts";
+import { CommentButton, LineComment, SentComment } from "./CvComment.tsx";
+import { cvWaits, useCvKeep } from "./cv-keep.ts";
 
-type CvItem = Extract<FeedItem, { kind: "cv" }>;
+type CvItem = Omit<Extract<FeedItem, { kind: "cv" }>, "at" | "kind">;
 type Change = NonNullable<CvLine["change"]>;
 const ADDED = "underline decoration-success decoration-2 underline-offset-4";
 const REMOVED = "text-danger line-through decoration-danger";
@@ -125,7 +125,7 @@ function Keep({
     <Switch.Root
       checked={kept}
       onCheckedChange={setKept}
-      disabled={live?.saving === true}
+      disabled={cvWaits(live)}
       aria-label={t("cv.keep")}
       aria-describedby={line}
       className={`relative h-5 w-9 shrink-0 rounded-full border border-line-strong bg-sunken data-checked:border-action data-checked:bg-action ${FOCUS}`}
@@ -173,6 +173,7 @@ function Line({ line, settled, sheet }: Shown & { readonly settled: Settled }) {
           <Keep change={change} settled={settled} line={id} />
         </span>
       </span>
+      {change.sent === undefined ? null : <SentComment text={change.sent} />}
       {comment === undefined ? null : <LineComment {...comment} />}
     </li>
   );
@@ -195,19 +196,23 @@ export function CvSheet({ item, settled, rows }: SheetProps) {
       style={rows === undefined ? undefined : { gridRow: "2 / -1" }}
       className={`rounded-sheet bg-paper py-5 text-small shadow-sheet ${rows === undefined ? "px-6" : "m-3 grid grid-rows-subgrid px-5"}`}
     >
-      <div>
-        <p dir={lineDirection(item.name, sheet)} className={`text-heading font-medium ${OWN}`}>
-          {item.name}
-        </p>
-        <p dir={lineDirection(item.headline, sheet)} className={`text-ink-muted ${OWN}`}>
-          {item.headline}
-        </p>
-      </div>
+      {item.name === undefined ? null : (
+        <div>
+          <p dir={lineDirection(item.name, sheet)} className={`text-heading font-medium ${OWN}`}>
+            {item.name}
+          </p>
+          {item.headline === undefined ? null : (
+            <p dir={lineDirection(item.headline, sheet)} className={`text-ink-muted ${OWN}`}>
+              {item.headline}
+            </p>
+          )}
+        </div>
+      )}
       {item.sections.map((section, at) => (
         <section
           key={`${at} ${section.heading}`}
           style={rows === undefined ? undefined : { gridRow: 1 + (rows[at] ?? 0) }}
-          className="mt-4 min-w-0"
+          className="mt-4 min-w-0 first:mt-0"
         >
           <h3 className="border-b border-line pb-1 font-medium">
             <Heading text={section.heading} sheet={sheet} />
