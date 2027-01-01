@@ -99,7 +99,7 @@ void test(
       for (const words of [lines, lines.toReversed()]) {
         for (const more of unpainted)
           assert.equal(await dates(words, more), 1, `${words[0]} ${more}`);
-        for (const more of [white, `${white}; pointer-events: none`])
+        for (const more of [white, `${white}; pointer-events: none`, "background: rgb(255, 0, 0)"])
           assert.equal(await dates(words, more), 0, `${words[0]} ${more}`);
       }
     }),
