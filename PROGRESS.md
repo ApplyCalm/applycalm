@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The test of a Reload that fails breaks only the note of who has the tab, and a made-up box that stops taking presses does so after each read. Both tests gave another answer at times before (Next 1446 and 1449).
 - 2027-01-01 A quit while ApplyCalm asks Pi for its version leaves no empty folder in the temporary folder.
 - 2027-01-01 A wait of the end-to-end tests ends at its limit also when one look never ends, the changed waits review the page again, and `mentions` waits for the new turn itself, as the council asked.
 - 2027-01-01 The type of `shownWhen` refuses a test that gives a promise, so no wait of the end-to-end tests can pass at once again.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The end-to-end tests of messages and turns fail when what they name breaks. The walk through Your turn passes again, as it sets one application at a time.
 - 2027-01-01 The end-to-end tests of the phone, searches and the app's pages fail when what they name breaks. One compares every page of a longer CV on the phone.
 - 2027-01-01 The end-to-end tests of providers, pickers and settings fail when what they name breaks. They restart the app or wait for the last answer where they looked too early.
-- 2027-01-01 The end-to-end tests of a page in a tab fail when what they name breaks. Several passed on a wrong page or an empty answer before.

@@ -39,17 +39,19 @@ async function waitForStop(asked: string) {
   }
 }
 
-// Restore the table before the turn saves its end. Only the handoff lookup should fail.
-async function failLookup(folder: string, asked: string, take: () => Promise<void>) {
+// Only the note that the tab is the person's fails. The waiting line reads the same table as a page
+// reloads, and a failure of that read counts as one more error.
+async function failHandoff(folder: string, asked: string, take: () => Promise<void>) {
   const db = new DatabaseSync(join(folder, "workspace", DATABASE_FILE));
   try {
     db.exec("PRAGMA busy_timeout = 5000");
-    db.exec("ALTER TABLE agent_runs RENAME TO unavailable_runs");
+    db.exec(`CREATE TRIGGER refuse_handoff BEFORE UPDATE OF pause_reason ON agent_runs
+        WHEN NEW.pause_reason = 'person' BEGIN SELECT RAISE(ABORT, 'Handoff refused'); END`);
     try {
       await take();
       await waitForStop(asked);
     } finally {
-      db.exec("ALTER TABLE unavailable_runs RENAME TO agent_runs");
+      db.exec("DROP TRIGGER refuse_handoff");
     }
   } finally {
     db.close();
@@ -72,16 +74,16 @@ async function checkSmallWindow(page: Page, language: string) {
   );
 }
 
-/** The app logged the failed lookup of Take control once, in a log taken from it to `folder`. */
+/** The app logged the failed handoff of Take control once, in a log taken from it to `folder`. */
 async function assertOneFailure(app: Awaited<ReturnType<typeof appWith>>, folder: string) {
   const log = join(folder, "expected.log");
   renameSync(join(app.userData, "logs", "errors.log"), log);
-  assert.match(readFileSync(log, "utf8"), / takeControl\n.*no such table: agent_runs/s);
+  assert.match(readFileSync(log, "utf8"), / takeControl\n.*Handoff refused/s);
   assert.equal((await app.page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
 }
 
 void test(
-  "a failed handoff lookup from Take control reaches the error notice in ar",
+  "a failed handoff note from Take control reaches the error notice in ar",
   LIMIT,
   async () => {
     const say = messagesOf("ar");
@@ -104,7 +106,7 @@ void test(
       const bar = browserBar(page);
       const take = bar.getByRole("button", { name: say("browser.takeControl") });
       await shown(take);
-      await failLookup(app.userData, stopAsked, () => take.click());
+      await failHandoff(app.userData, stopAsked, () => take.click());
       await shown(bar.getByText(say("browser.personDriving")));
       writeFileSync(stopsWhen, "");
       await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
@@ -123,11 +125,7 @@ void test(
       const end = view.runs.at(-1)?.events.at(-1);
       assert.ok(end?.kind === "ended" && end.reason === "tookControl");
       assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "Rana");
-      // The open application reads the table this test moved away too, and that read may fail.
-      assert.deepEqual(
-        errors.filter((message) => !message.includes("'job:get'")),
-        [],
-      );
+      assert.deepEqual(errors, []);
       assert.deepEqual(
         forms.requests.filter((request) => request.submit),
         [],
@@ -139,7 +137,7 @@ void test(
   },
 );
 
-void test(`Reload keeps the page after a failed handoff lookup in ar`, LIMIT, async () => {
+void test(`Reload keeps the page after a failed handoff in ar`, LIMIT, async () => {
   const say = messagesOf("ar");
   const folder = freshFolder("reload-cues-ar");
   const stopAsked = join(folder, "asked");
@@ -157,7 +155,7 @@ void test(`Reload keeps the page after a failed handoff lookup in ar`, LIMIT, as
     const bar = browserBar(page);
     await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
     const loaded = tabPage(app, form).waitForEvent("load");
-    await failLookup(app.userData, stopAsked, () =>
+    await failHandoff(app.userData, stopAsked, () =>
       bar.getByRole("button", { name: say("browser.reload") }).click(),
     );
     writeFileSync(stopsWhen, "");
@@ -230,7 +228,7 @@ void test("a failed click takeover reaches the same notice as Take control", LIM
     await toFill(page, say, form);
     const bar = browserBar(page);
     await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
-    await failLookup(app.userData, stopAsked, () =>
+    await failHandoff(app.userData, stopAsked, () =>
       tabPage(app, form).locator("#first_name").click(),
     );
     writeFileSync(stopsWhen, "");

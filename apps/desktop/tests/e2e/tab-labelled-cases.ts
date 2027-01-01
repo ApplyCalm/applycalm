@@ -48,7 +48,7 @@ async function ownControlOf(on: Case) {
 
 /**
  * The boxes a read shows of a page that takes no press but on its labels and its second box, which
- * stops taking them just after Playwright's own read.
+ * stops taking them just after each of Playwright's own reads. The app can read a page again.
  */
 async function shutOf(on: Case) {
   await open(on, "kept-back");
@@ -60,16 +60,18 @@ async function shutOf(on: Case) {
   );
   const debuggee = on.page.debugger;
   const send = debuggee.sendCommand.bind(debuggee);
+  const takes = (events: "auto" | "none") =>
+    inPage(on.page, `document.getElementById("two").style.pointerEvents = "${events}"; null`);
   let shut = false;
-  debuggee.sendCommand = async (method, params, session) => {
-    const answer: unknown = await send(method, params, session);
+  debuggee.sendCommand = async (method, params, session): Promise<unknown> => {
     // The script itself comes in a command of another kind.
     const reads =
       method === "Runtime.callFunctionOn" && /ariaSnapshot/i.test(JSON.stringify(params));
-    if (reads) {
-      shut = true;
-      await inPage(on.page, `document.getElementById("two").style.pointerEvents = "none"; null`);
-    }
+    if (!reads) return send(method, params, session);
+    await takes("auto");
+    const answer: unknown = await send(method, params, session);
+    await takes("none");
+    shut = true;
     return answer;
   };
   try {
