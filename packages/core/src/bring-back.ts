@@ -33,7 +33,15 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 /** The application holds no CV brought back that its person could still give up. */
 export class NothingBrought extends Data.TaggedError("NothingBrought")<{ readonly id: number }> {}
 
-const IN_FORM: readonly RunEvent["kind"][] = ["filled", "attached", "handoff", "question", "held"];
+// A form held counts while it waits. One that ended unsent says nothing of the CV, also as the app
+// runs: the person handed the page back or left it, or a newer form took its place.
+const IN_FORM: readonly RunEvent["kind"][] = [
+  "filled",
+  "attached",
+  "handoff",
+  "question",
+  "heldLetGo",
+];
 
 /** Whether the agent began the form since the CV was approved, or a page holds a form for Send it. */
 function formBegun(runs: readonly StoredRun[]): boolean {

@@ -1,5 +1,6 @@
 // What a crash keeps though the database refused it: how a form the person sent ended, which the
-// next start gives the feed (ARCHITECTURE §4.4; Next 354 and 355).
+// next start gives the feed (ARCHITECTURE §4.4; Next 354 and 355). And what the next start says of a
+// form that still waited for Send it (Next 1431).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts crash-keeps
 import assert from "node:assert/strict";
 import { cpSync, existsSync } from "node:fs";
@@ -15,8 +16,8 @@ import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.
 import { takeLog } from "./crash-steps.ts";
 import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
-import { shownId } from "./job-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { shownId, untilKind } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -64,6 +65,28 @@ const endsOf = (page: Page, id: string) =>
       .flatMap((event) => (event.kind === "heldEnded" ? [event.sent] : []));
   }, id);
 
+const heldCard = (page: Page, say: Say) =>
+  page.getByRole("article").filter({ hasText: say("feed.held", { site: SITE }) });
+
+/**
+ * Copies to `left` the files of the app on `userData` as they lie on the disk now, which the app gets
+ * no chance to tidy. A retry can rename the journal's next version away as this copies, so that file
+ * is left out.
+ */
+function asCrashLeaves(userData: string, left: string): void {
+  const passing = [join(userData, "logs"), join(userData, "workspace", `${HELD_JOURNAL}.new`)];
+  cpSync(userData, left, {
+    recursive: true,
+    filter: (file) => !file.includes("Singleton") && !passing.includes(file),
+  });
+}
+
+/** Opens the application `id` in the app as it starts again. */
+const opens = (page: Page, id: string) =>
+  page.evaluate((application) => {
+    location.hash = `#workspace/${application}`;
+  }, id);
+
 /** Sends the form while the database refuses its end, and gives what a crash then leaves. */
 async function crashed(language: "en" | "ar") {
   const app = await appWith(`crash-keeps-${language}`, language, turnsIn(language, FORM, [TURN]));
@@ -71,25 +94,15 @@ async function crashed(language: "en" | "ar") {
   const left = freshFolder(`crash-left-${language}`);
   try {
     await toFill(app.page, say, FORM, "handoff");
-    const card = app.page
-      .getByRole("article")
-      .filter({ hasText: say("feed.held", { site: SITE }) });
+    const card = heldCard(app.page, say);
     await shown(card, { timeout: STEP_MS });
     runSql(app.userData, REFUSES);
     await card.getByRole("button", { name: say("feed.sendIt") }).click();
     await untilThere(join(app.userData, "workspace", HELD_JOURNAL));
-    // The files as they lie on the disk now, which the app gets no chance to tidy. A retry can
-    // rename the journal's next version away as this copies, so that file is left out.
-    const logs = join(app.userData, "logs");
-    const next = join(app.userData, "workspace", `${HELD_JOURNAL}.new`);
-    const passing = [logs, next];
-    cpSync(app.userData, left, {
-      recursive: true,
-      filter: (file) => !file.includes("Singleton") && !passing.includes(file),
-    });
+    asCrashLeaves(app.userData, left);
     runSql(app.userData, "DROP TRIGGER refuses_ends");
     // The app logs the refusal this test made, which its close would take for a flaw.
-    await untilThere(join(logs, "errors.log"));
+    await untilThere(join(app.userData, "logs", "errors.log"));
     assert.match(takeLog(app.userData, `crash-${language}`), /made-up refusal/);
     return { left, id: shownId(app.page) };
   } finally {
@@ -107,15 +120,54 @@ void test(
     runSql(left, "DROP TRIGGER refuses_ends");
     const again = await startApp(left, { language: "ar", appearance: "light" });
     try {
-      await again.page.evaluate((application) => {
-        location.hash = `#workspace/${application}`;
-      }, id);
+      await opens(again.page, id);
       await shown(again.page.getByText(say("feed.heldSent", { site: SITE })), {
         timeout: STEP_MS,
       });
       assert.deepEqual(await endsOf(again.page, id), [true]);
       assert.equal(existsSync(join(left, "workspace", HELD_JOURNAL)), false);
       assert.equal(sent(), before + 1);
+    } finally {
+      await again.close();
+    }
+  },
+);
+
+void test(
+  "in en, a form that waited for Send it as the app stopped is not sent, and its page is to be opened again",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const before = sent();
+    // The turn ends with the form held, so the form alone waits on the person.
+    const turns = turnsIn("en", FORM, [{ calls: [read, choose("Start date", "March")] }]);
+    const app = await appWith("crash-held", "en", turns);
+    const left = freshFolder("crash-held-left");
+    /** What the application's row in the sidebar asks of the person. */
+    const asks = (page: Page) =>
+      page.locator("[data-part=sidebar] [data-next]").getByText(say("waiting.short.form"));
+    let id = "";
+    try {
+      await toFill(app.page, say, FORM, "held");
+      await shown(heldCard(app.page, say), { timeout: STEP_MS });
+      await shown(asks(app.page), { timeout: STEP_MS });
+      id = shownId(app.page);
+      asCrashLeaves(app.userData, left);
+    } finally {
+      await app.close();
+    }
+    const again = await startApp(left, { language: "en", appearance: "light" });
+    try {
+      const { page } = again;
+      await opens(page, id);
+      // The line alone said so before too. What is new is that the form has its end.
+      await untilKind(page, "heldEnded");
+      await shown(page.getByText(say("feed.heldNotSent", { site: SITE })), { timeout: STEP_MS });
+      await shown(asks(page), { timeout: STEP_MS });
+      await shown(page.getByRole("button", { name: say("ready.openPage") }));
+      assert.equal(await heldCard(page, say).count(), 0);
+      assert.deepEqual(await endsOf(page, id), [false]);
+      assert.equal(sent(), before, "the site got nothing");
     } finally {
       await again.close();
     }

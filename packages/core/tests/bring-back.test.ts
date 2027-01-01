@@ -2,6 +2,7 @@
 // changes its person reads and switches on or off, and can give up again. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
 import {
   bringBack,
   bringBackOf,
@@ -9,8 +10,10 @@ import {
   keepOwnCv,
   NothingBrought,
 } from "../src/bring-back.ts";
+import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
 import { buildHandoverBrief } from "../src/helpers.ts";
 import { attentionOf } from "../src/attention.ts";
+import { endHeldForms, waitingForms } from "../src/closed-pages.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { statusOf } from "../src/applications.ts";
 import { chooseCv, dueTurn } from "../src/fit.ts";
@@ -316,6 +319,21 @@ const REFUSALS: readonly [
       await atTime(folder, NOW, endRun(run, "ended"));
     },
   ],
+  [
+    "sent a step of its form with Send it",
+    "form",
+    async (folder, { id }) => {
+      const run = await atTime(folder, NOW, startRun(id, "codex"));
+      const at = new Date(NOW).toISOString();
+      const notes = [
+        { kind: "held", form: "4f0c", site: HOST, at },
+        { kind: "heldLetGo", form: "4f0c", notApplication: true, at },
+        { kind: "heldEnded", form: "4f0c", sent: true, at },
+      ] as const;
+      await inStore(folder, append(run, notes));
+      await atTime(folder, NOW, endRun(run, "ended"));
+    },
+  ],
 ];
 for (const [what, reason, make] of REFUSALS)
   void test(`no CV goes back to an application that ${what}`, () =>
@@ -328,6 +346,24 @@ for (const [what, reason, make] of REFUSALS)
       assert.ok(refused instanceof BringBackRefused);
       assert.equal(refused.reason, reason);
       assert.deepEqual(await kinds(folder, ids.id), before);
+    }));
+
+for (const [how, ended] of [
+  ["went with the app", Effect.flatMap(waitingForms, endHeldForms)],
+  ["ended as the person left its page", "left"],
+] as const)
+  void test(`a CV goes back once the form that waited for Send it ${how}`, () =>
+    inFolder(async (folder) => {
+      const { id, made } = await pair(folder);
+      const run = await atTime(folder, NOW, startRun(id, "codex"));
+      await atTime(folder, NOW, noteHeld(id, { form: "4f0c", site: HOST }));
+      await atTime(folder, NOW, endRun(run, "ended"));
+      assert.equal((await inStore(folder, bringBackOf(made)))?.refused, "form");
+      const end = ended === "left" ? noteHeldEnded(id, { form: "4f0c", sent: false }) : ended;
+      await atTime(folder, LATER, end);
+      assert.equal((await inStore(folder, bringBackOf(made)))?.refused, undefined);
+      assert.equal(await atTime(folder, LATER, bringBack(made)), id);
+      assert.equal((await inStore(folder, attentionOf(id)))?.kind, "cvChanges");
     }));
 
 void test("only a fork with changes has a CV to bring back, to one that is there", () =>
