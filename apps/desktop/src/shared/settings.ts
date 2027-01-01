@@ -263,9 +263,9 @@ const PhonesSettingSchema = Schema.Struct({
 });
 
 /** The tools beside Codex that can run with the person's own setup, each by a yes of its own. */
-const OwnSetupTool = Schema.Literals(["claude", "opencode", "antigravity", "grok", "kiro"]);
+const OwnSetupTool = Schema.Literals(["claude", "opencode", "antigravity", "grok", "kiro", "pi"]);
 export type OwnSetupTool = typeof OwnSetupTool.Type;
-const OwnSetupToolsSchema = Schema.Array(OwnSetupTool).check(Schema.isMaxLength(5));
+const OwnSetupToolsSchema = Schema.Array(OwnSetupTool).check(Schema.isMaxLength(6));
 
 export const SettingsSchema = Schema.Struct({
   ...pickerProviders,

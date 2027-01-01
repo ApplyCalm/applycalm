@@ -2,10 +2,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import type { Harness } from "../harness.ts";
-import { PiFailure, piModels, runPi } from "./client.ts";
+import { type PiCommand, PiFailure, piModels, runPi } from "./client.ts";
 import { names, NOTHING_TYPED, type Typed, withVariables } from "../typed.ts";
 import { decidedBy, piCommand, type PiSetup, typedFor, valueOf } from "./lockdown.ts";
 import { piThinkingLevels } from "./model-options.ts";
+import { piOwnSetup } from "./own-setup.ts";
 
 export { PiFailure, type PiSetup };
 type Env = Readonly<Record<string, string>>;
@@ -120,12 +121,17 @@ export function piHarness(
           return yield* Effect.fail(new PiFailure({ step: "selection" }));
         const typed = setup?.typed ?? NOTHING_TYPED;
         const keys = runKeys(typed, provider, keysOf(env, typed.variables));
-        if (!keys) return yield* Effect.fail(new PiFailure({ step: "sign-in" }));
+        // With the person's own setup Pi can be signed in by itself.
+        if (!keys && !setup?.ownSetup)
+          return yield* Effect.fail(new PiFailure({ step: "sign-in" }));
         if (!setup) return yield* Effect.fail(new PiFailure({ step: "missing" }));
         const selected = { provider, id };
         const decided = decidedBy(typedFor(setup));
         const command = yield* Effect.tryPromise({
-          try: () => piCommand(setup, turn.cwd, { turn, selected }),
+          try: (): Promise<PiCommand> =>
+            setup.ownSetup
+              ? piOwnSetup({ setup, turn, selected, effort })
+              : piCommand(setup, turn.cwd, { turn, selected }),
           catch: () => new PiFailure({ step: "config" }),
         });
         return yield* runPi(

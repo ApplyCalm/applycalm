@@ -24,15 +24,19 @@ export interface PiSetup {
   readonly path: string;
   /** What the person typed for Pi, which wins over the lockdown (ARCHITECTURE §3.3). */
   readonly typed?: Typed;
+  /** The person's own variables, for a turn with their own setup (own-setup.ts). */
+  readonly env?: Readonly<Record<string, string>>;
+  /** The turn runs with the person's own tools, servers and settings, and asks them before it acts. */
+  readonly ownSetup?: boolean;
 }
 
 // How ApplyCalm speaks to Pi, whatever the person typed. T3 Code keeps the same ones.
-const CONNECTION = {
+export const CONNECTION = {
   alone: ["--no-session", "--no-mcp", "--print", "-p", "--continue", "-c", "--resume", "-r", "-v"],
   withValue: ["--mode", "--session", "--session-id"],
 };
 // Pi gives its tools as one list, so the person's own join ApplyCalm's in it.
-const TOOLS = ["--tools", "-t"];
+export const TOOLS = ["--tools", "-t"];
 const OURS = "mcp__applycalm__ac_*";
 const PROMPTS = ["--system-prompt", "--append-system-prompt"];
 
@@ -59,7 +63,7 @@ const spaced = (args: readonly string[]) => {
 };
 
 /** The tools the person's arguments list. */
-const toolsIn = (args: readonly string[]) =>
+export const toolsIn = (args: readonly string[]) =>
   flagsOf(args).filter((_, index) => TOOLS.includes(args[index - 1] ?? ""));
 
 /** What follows the last `flag`, which is the one Pi takes. */

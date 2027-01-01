@@ -135,6 +135,11 @@ const otherTools = (t: TFunction): readonly OtherTool[] => [
     onNote: t("settings.advanced.kiroOnNote"),
     warning: t("settings.advanced.kiroWarning"),
   },
+  {
+    tool: "pi",
+    onNote: t("settings.advanced.piOnNote"),
+    warning: t("settings.advanced.piWarning"),
+  },
 ];
 
 /** How each tool runs that can run with the person's own setup. */
