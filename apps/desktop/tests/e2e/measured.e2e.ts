@@ -227,10 +227,10 @@ function plantFaults(): void {
   block.textContent = "بند عربي";
   pane.prepend(block);
   const over = add("p", "Over the product's name");
+  const brand = document.querySelector("[data-part=brand] > .text-heading");
+  if (brand === null) throw new Error("The page shows no product name to cover");
   const name = document.createRange();
-  name.selectNodeContents(
-    document.querySelector("[data-part=brand] > .text-heading") ?? document.body,
-  );
+  name.selectNodeContents(brand);
   const { top, left } = name.getBoundingClientRect();
   Object.assign(over.style, { position: "fixed", top: `${top}px`, left: `${left}px` });
   for (const link of document.querySelectorAll("nav a")) link.setAttribute("aria-current", "page");

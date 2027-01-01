@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A fault planted for the design checks says so when the page has no product name to cover, where it used to cover the page's own middle.
 - 2027-01-01 The test of an event that Codex sends as it stops also reads once the client knows of the stop.
 - 2027-01-01 Two faults planted for the design checks stand where nothing on the page can cover them, so their tests don't lean on the page's layout.
 - 2027-01-01 The app's page gets nothing of Electron's own back when it stops hearing of a change. It got the list of what the preload code hears.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The end-to-end tests that act on a page in a tab share one copy of each helper. They check what they checked before.
 - 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
 - 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.
-- 2027-01-01 After a crash, the app reads the record of a CV through one open file, so nothing can take its place between the check and the read.
