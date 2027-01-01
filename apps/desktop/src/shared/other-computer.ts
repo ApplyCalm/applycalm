@@ -19,6 +19,7 @@ const PairedSchema = Schema.Struct({
   /** Whether that is from before the connection was lost. */
   old: Schema.Boolean,
 });
+export type PairedComputer = typeof PairedSchema.Type;
 
 const OtherComputerSchema = Schema.Union([
   Schema.Struct({ state: Schema.Literals(["starting", "unreadable"]) }),
@@ -57,7 +58,6 @@ export const AskComputerSchema = Schema.Struct({
     "answerSite",
     "tryJobAgain",
     "stopJob",
-    "skipJob",
     "startWaiting",
     "moveApplication",
   ]),

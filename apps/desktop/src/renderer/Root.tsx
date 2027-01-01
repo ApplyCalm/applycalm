@@ -32,6 +32,9 @@ import { useSidebarSearch } from "./frame/use-sidebar-search.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
 import { type WaitingJob, waitingNow } from "./frame/waiting-now.ts";
 import { DigitsContext } from "./i18n.ts";
+import { useOtherComputer } from "./other/other-now.ts";
+import { isOther } from "./other/other-route.ts";
+import { OtherScreen } from "./other/OtherScreen.tsx";
 import { Preview } from "./preview/Preview.tsx";
 import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { ReportContext, useReporting } from "./report/report-context.ts";
@@ -48,6 +51,7 @@ import { ListScreen } from "./find/ListScreen.tsx";
 import { FallbackAgent } from "./settings/FallbackAgent.tsx";
 import { LiveOutsideAgents } from "./settings/outside/LiveOutsideAgents.tsx";
 import { LivePhones } from "./settings/phones/LivePhones.tsx";
+import { OtherComputerPart } from "./settings/phones/OtherComputerPart.tsx";
 import { UsagePage } from "./settings/usage/UsagePage.tsx";
 import { HeardLimits } from "./settings/providers/LimitRow.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
@@ -107,6 +111,16 @@ function LiveAbout() {
   return update === undefined ? null : <AboutSettings update={update} actions={window.applycalm} />;
 }
 
+/** The phones and computers that may connect, and the other computer that this one connects to. */
+function Devices({ visible }: { readonly visible: boolean }) {
+  return (
+    <>
+      <LivePhones visible={visible} />
+      <OtherComputerPart visible={visible} />
+    </>
+  );
+}
+
 /** Settings over the page that opened it. */
 function LiveSettings({ route, stateOf, setAside, back }: LiveSettingsProps) {
   const { id, rest } = providerInRoute(route);
@@ -150,7 +164,7 @@ function LiveSettings({ route, stateOf, setAside, back }: LiveSettingsProps) {
             <LiveSites />
           </>
         }
-        phones={<LivePhones visible={section === "phones"} />}
+        phones={<Devices visible={section === "phones"} />}
         outside={<LiveOutsideAgents />}
         data={<DataSettings actions={window.applycalm} state={stateOf("data")} />}
         advanced={
@@ -186,6 +200,7 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
     return <AnswersScreen key={route} route={route} state={state} />;
   if (route === "profile" || route.startsWith("profile/"))
     return <ProfileScreen key={route} route={route} state={state} />;
+  if (isOther(route)) return <OtherScreen route={route} state={state} />;
   if (isSetup(route)) return <SetupScreen route={route} state={state} />;
   const opened = openedIn(route);
   if (opened !== undefined)
@@ -254,13 +269,14 @@ function LiveFrame({ page, covered, children }: LiveFrameProps) {
   const outside = useOutsideJob();
   const cvImport = useImportStatus();
   const update = useAppUpdate();
+  const other = useOtherComputer();
   const [failures, setFailures] = useState<readonly JobFailure[]>([]);
   const [failedSearch, setFailedSearch] = useState<string>();
   const notSaved = {
     jobFailures: { failures, set: setFailures },
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
-  const waits = { errors, jobLink, outside, cvImport, update };
+  const waits = { errors, jobLink, outside, cvImport, update, other };
   return (
     <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, ...waits, ...notSaved }}>
       <OpenedAgain value={again}>{children}</OpenedAgain>

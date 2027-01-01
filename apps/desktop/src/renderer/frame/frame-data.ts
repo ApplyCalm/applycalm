@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo } from "react";
 import type { AppUpdate } from "../../shared/app-update.ts";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import type { ImportStatus } from "../../shared/import-state.ts";
+import type { OtherComputer } from "../../shared/other-computer.ts";
 import type { SavedSearch } from "../../shared/searches.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import type { WaitingLine } from "../../shared/waiting-line.ts";
@@ -62,6 +63,8 @@ export interface FrameData {
   readonly jobLink?: WaitingLink | undefined;
   /** The job an agent outside ApplyCalm suggests. Undefined on most preview pages. */
   readonly outside?: OutsideWaiting | undefined;
+  /** The other computer whose applications this one opens. A preview page has none. */
+  readonly other?: OtherComputer;
   /** The CV import: the AI reads the files, or something in it waits. A preview page has none. */
   readonly cvImport?: ImportStatus;
   /** The app's own update. Undefined on most preview pages and until it is read. */

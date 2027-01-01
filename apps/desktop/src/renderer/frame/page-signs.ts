@@ -26,6 +26,7 @@ import { providerName } from "../settings/providers/provider-words.ts";
 import { useFrameData } from "./frame-data.ts";
 import { waitingRoute } from "../turn/turn-route.ts";
 import { lookSign } from "./look-sign.ts";
+import { otherSign } from "../other/other-sign.ts";
 import { useSeen } from "./visits.ts";
 import { type WaitingJob, waitingNow } from "./waiting-now.ts";
 
@@ -122,6 +123,8 @@ type Signs = Readonly<Record<string, { readonly sign?: NavigationSign; readonly 
 
 interface Known {
   readonly cv: NavigationSign | undefined;
+  /** What the other computer says of its applications. */
+  readonly other?: NavigationSign | undefined;
   /** What the applications give, or undefined until they are read. */
   readonly jobs: { readonly signs: Signs; readonly words: string | undefined } | undefined;
 }
@@ -130,12 +133,17 @@ interface Known {
 export function withSigns<Page extends object & { readonly id: string }>(
   t: TFunction,
   pages: readonly Page[],
-  { cv, jobs }: Known,
+  { cv, other, jobs }: Known,
 ) {
-  const signs: Signs = { ...jobs?.signs, ...(cv && { cv: { sign: cv } }) };
+  const signs: Signs = {
+    ...jobs?.signs,
+    ...(cv && { cv: { sign: cv } }),
+    ...(other && { other: { sign: other } }),
+  };
+  const waits = [cv, other].map((sign) => (sign?.kind === "count" ? sign.words : undefined));
   return {
     pages: pages.map((page) => ({ ...page, ...signs[page.id] })),
-    waits: bothWords(t, jobs?.words, cv?.kind === "count" ? cv.words : undefined),
+    waits: waits.reduce((before, words) => bothWords(t, before, words), jobs?.words),
   };
 }
 
@@ -146,11 +154,11 @@ export function withSigns<Page extends object & { readonly id: string }>(
 export function useSignedPages(pages: readonly NavigationItem[], settings: Settings): Signed {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base, cvImport, line, now, threads, workingOn, searches = [] } = useFrameData();
+  const { base, cvImport, line, now, other, threads, workingOn, searches = [] } = useFrameData();
   const seen = useSeen();
   const known = useKnownProviders();
-  const cv = importSign(t, cvImport, locale);
-  if (threads === undefined) return withSigns(t, pages, { cv, jobs: undefined });
+  const told = { cv: importSign(t, cvImport, locale), other: otherSign(t, other, locale) };
+  if (threads === undefined) return withSigns(t, pages, { ...told, jobs: undefined });
   const waits = waitingNow({ workingOn, line, threads, now });
   const waiting = needYou(waits);
   const toWaits = waitingRoute(waits);
@@ -178,5 +186,5 @@ export function useSignedPages(pages: readonly NavigationItem[], settings: Setti
     ...(at === undefined ? {} : { workspace: { sign: works, href: `${base}workspace/${at}` } }),
     ...(trouble && { settings: { sign: { kind: "warning", words: troubleWords(t, trouble) } } }),
   };
-  return withSigns(t, pages, { cv, jobs: { signs, words } });
+  return withSigns(t, pages, { ...told, jobs: { signs, words } });
 }

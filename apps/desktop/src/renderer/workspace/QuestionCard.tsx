@@ -10,6 +10,7 @@ import type { FeedItem } from "../preview/model.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { ANSWER_MAX } from "../../shared/job.ts";
 import { useAnswerDraft } from "./answer-draft.ts";
+import { useCardActions } from "./card-actions.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { pressOnce } from "./choice-press.ts";
 import { offReasonOf } from "./composer-send.ts";
@@ -21,7 +22,6 @@ import { useDraftKey } from "./kept.ts";
 import { isLockedFile } from "./locked-pdf.ts";
 import { pastRoom } from "./picture-draft.ts";
 import { QuestionOptions } from "./QuestionOptions.tsx";
-import { useRunActions } from "./run-actions.ts";
 import { SentFiles } from "./SentFiles.tsx";
 import { useAnswerSend } from "./use-answer-send.ts";
 import { useDraftFiles } from "./use-draft-files.ts";
@@ -29,7 +29,7 @@ import { useOffReason } from "./use-off-reason.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
 
 interface QuestionProps {
-  readonly item: Extract<FeedItem, { kind: "question" }>;
+  readonly item: Omit<Extract<FeedItem, { kind: "question" }>, "kind" | "at">;
 }
 
 interface AnswerProps extends QuestionProps {
@@ -112,7 +112,7 @@ export function Original({ text, language: code }: NonNullable<QuestionProps["it
 
 /** The files of the answer to question `number`, apart from those of the message box. */
 function useAnswerFiles(number: number | undefined) {
-  const actions = useRunActions();
+  const actions = useCardActions();
   const key = `${useDraftKey()}/question/${String(number)}`;
   return useDraftFiles(
     { attach: actions?.attach, onPreview: actions?.openPreview, max: ANSWER_MAX },
@@ -271,16 +271,18 @@ function AnswerForm({ item, prompt }: AnswerProps) {
  */
 function ChoiceForm({ item }: QuestionProps) {
   const { t } = useTranslation();
-  const actions = useRunActions();
+  const actions = useCardActions();
   const { number } = item;
   const { save, tick, sent: answered } = useAnswerDraft(number, "");
   const [sent, setSent] = useState(false);
   const pressed = useRef(false);
   const send = (choice: "yes" | "no") => {
     if (actions === undefined || number === undefined) return;
-    void pressOnce(pressed, setSent, () =>
-      actions.answerChoice(number, choice, save).then(answered),
-    );
+    void pressOnce(pressed, setSent, async () => {
+      if ((await actions.answerChoice(number, choice, save)) === "notTaken") return "refused";
+      answered();
+      return "kept";
+    });
   };
   return (
     <div data-part="answer" className="mt-3 flex flex-wrap items-center justify-between gap-3">

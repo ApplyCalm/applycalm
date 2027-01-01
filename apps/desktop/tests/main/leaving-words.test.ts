@@ -39,7 +39,7 @@ void test("a close says why the app goes on, where its icon is and how to make a
   assert.match(own.detail, /can go to sleep.+Dock.+“Keep running with the window closed”/su);
   assert.doesNotMatch(own.detail, /[Pp]hone/u);
   const phones = says(true, false, "win32");
-  assert.equal(phones.message, "ApplyCalm keeps running for your phones");
+  assert.equal(phones.message, "ApplyCalm keeps running for your other devices");
   assert.match(phones.detail, /stays awake.+taskbar.+turn off Phone access in Settings/su);
   assert.match(
     says(true, true, "linux").detail,

@@ -175,7 +175,7 @@ Notifications while the app is closed need ApplyCalm's own server ([ARCHITECTURE
 | `EXPO_PUBLIC_APPLYCALM_PUSH`   | `expo prebuild` and `xcodebuild`            | `production` for a build that goes to the App Store or TestFlight. Without it the app gets its address from Apple's test service                                                 |
 | `APPLYCALM_GOOGLE_SERVICES`    | `expo prebuild` for Android                 | The path of the `google-services.json` that Firebase gives for `com.applycalm.mobile`. An Android build with the server's address needs it. Keep the file out of this repository |
 
-To try it, open the desktop app on the same computer, turn on **Phone access** in Settings, under Phones, and paste the text of **Copy code** in the phone app. `bun run test` runs the phone app's unit tests with the others.
+To try it, open the desktop app on the same computer, turn on **Phone access** in Settings, under Phones and computers, and paste the text of **Copy code** in the phone app. `bun run test` runs the phone app's unit tests with the others.
 
 ## Repository layout
 

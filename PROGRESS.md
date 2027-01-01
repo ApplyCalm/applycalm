@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Applications from another computer (T3_FEATURES row 135), on `feat/other-computer`. ApplyCalm on a second computer pairs like a phone, by the code of the first one, and shows its applications with the desktop's own cards. The phone's code for the connection is shared code now, in `packages/core/src/phone-side/`. Next: the pairing in Settings, the list, and the cards of a question, a site and a stopped run. Then the cards of fit and of CV changes, then the live tab, each in a pull request of its own.
+1. Applications from another computer (T3_FEATURES row 135), on `feat/other-computer`. ApplyCalm on a second computer pairs like a phone, by the code of the first one, and has a page with its applications. The list, the questions, the site to confirm, a stopped run, the waiting line and "Mark as applied" are built. Next: the council and a design review, then the merge. Then the cards of fit and of CV changes with what happened so far, then the live tab, each in a pull request of its own.
 2. The open boxes of the roadmap that need nothing from the owner.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 ApplyCalm on a second computer can open the applications of the first. The person adds it in Settings, under Phones and computers, and its page lists what waits there. From it they answer the agent, confirm a site, stop or start the agent and mark an application as applied. The CV cards and the live page are not there yet.
 - 2027-01-01 A press on another application's card tells whether the other computer took it, and an answer of that computer without a value reaches the page. Such a page would have said that it was still sending.
 - 2027-01-01 The desktop app can connect to ApplyCalm on another computer as a phone does, by that computer's code, and keeps its own key for it. No page shows it yet.
 - 2027-01-01 A phone, or another computer that stands for one, can say that nobody is looking at it (setLooking). It then no longer keeps notifications from a phone whose app is closed.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Antigravity and Kiro can run with the person's own setup too, each by a switch under Settings, Advanced. Antigravity asks before each command, change of a file and tool of the person's, in a settings folder of the run's own that leaves their hooks, plugins and permission rules out. Kiro runs with all of their settings but its memory, and asks where neither it nor their rules already allow the step. Both ask on the cards that Codex, Claude Code and OpenCode use. A list of edits in one call shows its lines too, and Kiro's own questions come on a card, where no answer is never a yes. Tried against stand-ins that ask in the shapes of Antigravity 1.6.7 and Kiro 2.37.1. No real AI has asked yet.
 - 2026-12-31 Three desktop form tests now share the hidden tab and reader setup. Each run counts its own stopped submissions and closes the reader before destroying the window (audit R040-26).
 - 2026-12-31 Coming back to Settings' Providers from another section asks Pi again too, and a second return to the window while Check again runs no longer brings its older answer back. CodeRabbit found both on the pull request.
-- 2026-12-31 Settings' Providers says “Ready” for every AI the person is signed in to, and no longer for Codex alone, as the owner asked. Claude Code, Antigravity, Grok Build and Kiro say “Signed out” when nobody is. Pi and OpenCode say “Not set up” while they have no key for a model ApplyCalm can run. The list, the head of the page and its Status row follow one rule. “Installed” stays where ApplyCalm could not find out, and the page says so.

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
 import { latestMoves } from "../latest.ts";
-import { useRunActions } from "./run-actions.ts";
+import { useCardActions } from "./card-actions.ts";
 
 type Site = Extract<FeedItem, { kind: "site" }>;
 
@@ -69,7 +69,9 @@ export function OpenPage({ open, describedBy }: OpenPageProps) {
 }
 
 export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
-  const open = useRunActions()?.openAskedSite;
-  if (domain === undefined) return null;
+  const actions = useCardActions();
+  const open = actions?.openAskedSite;
+  // A drawing gives no actions, and shows the button as the app has it.
+  if (domain === undefined || (actions !== undefined && open === undefined)) return null;
   return <OpenPage open={async () => open?.({ domain, asked: at.toISOString() })} />;
 }

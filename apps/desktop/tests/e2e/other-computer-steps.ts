@@ -1,0 +1,79 @@
+// Two computers of the person's for the end-to-end tests: the one that holds the applications, and
+// the one that opens them. Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
+import { join } from "node:path";
+import type { Locator, Page } from "playwright-core";
+import { computerName } from "../../src/main/computer-name.ts";
+import { fakeHarnessFile, freshFolder, openSettings, shown, startApp } from "./app.ts";
+import { importCvs } from "./fit-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import { accessChoice, codeShown, HERE, press } from "./phone-steps.ts";
+
+type Language = "en" | "ar";
+
+/** What the app calls this computer, which both are here. */
+export const nameOf = (say: Say) => computerName(hostname()).name ?? say("other.title");
+/** The same as it stands inside a sentence. */
+export const inside = (say: Say) => `\u2068${nameOf(say)}\u2069`;
+
+/** The computer with the applications: the person's CVs are in it, and Phone access is on. */
+export async function computerWith(name: string, language: Language, turns: readonly object[]) {
+  const folder = freshFolder(`${name}-there`);
+  writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
+  const settings = { language, appearance: "light", stepMode: "fill" } as const;
+  const app = await startApp(folder, settings, HERE);
+  const say = messagesOf(language);
+  await importCvs(app.page);
+  return { app, folder, say };
+}
+
+/** The computer that opens them, with nothing in it. */
+export function otherOne(name: string, language: Language) {
+  const folder = freshFolder(`${name}-here`);
+  return startApp(folder, { language, appearance: "light" });
+}
+
+export const part = (page: Page) => page.locator("[data-part=other-computer]");
+export const dialog = (page: Page, name: string): Locator =>
+  page.getByRole("dialog", { name, exact: true });
+
+/** The code that the computer at `there` shows, as the text of its Copy code. */
+async function codeOf(there: Page, say: Say, folder: string): Promise<string> {
+  await openSettings(there, "phones");
+  await accessChoice(there, say, "on").click();
+  await codeShown(there, say, folder);
+  return readFileSync(join(folder, "copied"), "utf8");
+}
+
+const digitsIn = (at: Locator) => at.locator("[data-part=phone-digits]").textContent();
+
+/** Opens the dialog that takes the other computer's code. */
+export async function entersCode(here: Page, say: Say): Promise<Locator> {
+  await openSettings(here, "phones");
+  await press(here, say("settings.computer.enter"));
+  const asks = dialog(here, say("other.add"));
+  await shown(asks);
+  return asks;
+}
+
+/** The person adds the computer at `there` to the one at `here`, and compares the digits. */
+export async function adds(here: Page, there: Page, say: Say, folder: string): Promise<void> {
+  const code = await codeOf(there, say, folder);
+  const asks = await entersCode(here, say);
+  const field = asks.getByRole("textbox", { name: say("settings.computer.code") });
+  // Half of the code is no code.
+  await field.fill(code.slice(0, code.length / 2));
+  await press(here, say("settings.computer.connect"));
+  await shown(asks.getByText(say("settings.computer.notCode")));
+  await field.fill(code);
+  await press(here, say("settings.computer.connect"));
+  const waits = dialog(here, say("settings.computer.allow"));
+  await shown(waits);
+  const question = dialog(there, say("settings.phones.ask"));
+  await shown(question.getByText(nameOf(say), { exact: true }));
+  assert.equal(await digitsIn(waits), await digitsIn(question));
+  await press(there, say("settings.phones.allow"));
+  await shown(here.getByText(say("settings.computer.doneHelp")));
+}
