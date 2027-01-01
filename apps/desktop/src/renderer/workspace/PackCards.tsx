@@ -64,7 +64,8 @@ function ShowPackCv() {
   const [failed, setFailed] = useState(false);
   const reveal = async () => {
     setFailed(false);
-    setFailed(!(await showsCv(actions)));
+    // One that worked says nothing of a later press that failed.
+    if (!(await showsCv(actions))) setFailed(true);
   };
   return (
     <>

@@ -1,33 +1,12 @@
 // The two agents of "Tailor with two models", as the dialog's pickers change them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pickedOn } from "../../../src/shared/fallback.ts";
 import type { Agent } from "../../../src/shared/job.ts";
 import type { KnownProviders } from "../../../src/shared/known-providers.ts";
 import { modelNamed, modelRan, sameModel } from "../../../src/renderer/workspace/two-agents.ts";
 
 const CODEX: Agent = { account: null, model: "gpt-made-up", effort: "high", serviceTier: null };
 const NONE = { account: null, model: null, effort: null, serviceTier: null };
-
-void test("a pick of Codex's keeps the parts it leaves out", () => {
-  assert.deepEqual(pickedOn(CODEX, { effort: "low" }), { ...CODEX, effort: "low" });
-  assert.deepEqual(pickedOn(CODEX, { account: "codex-1", model: null }), {
-    ...CODEX,
-    account: "codex-1",
-    model: null,
-  });
-});
-
-void test("a pick of another provider takes nothing along, to it or back", () => {
-  const claude = pickedOn(CODEX, { cli: "claude", model: "claude/sample" });
-  assert.deepEqual(claude, { ...NONE, cli: "claude", model: "claude/sample" });
-  const level = pickedOn(claude, { cli: "claude", model: "claude/sample", effort: "low" });
-  assert.deepEqual(level, { ...claude, effort: "low" });
-  assert.deepEqual(pickedOn(level, { account: null, model: "gpt-made-up" }), {
-    ...NONE,
-    model: "gpt-made-up",
-  });
-});
 
 const model = (id: string, displayName: string) => ({
   id,

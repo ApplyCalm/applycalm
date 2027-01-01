@@ -91,7 +91,14 @@ void test("a change of model, effort or speed alone is another agent, and a rena
   const faster = { ...WORK, serviceTier: null };
   const renamed = { ...WORK, accountName: "Job search" };
   const other = { ...faster, model: "gpt-other-made-up" };
-  const runs = [used(WORK, 1), used(renamed, 10), used(faster, 20), used(other, 30)];
+  const deeper = { ...other, effort: "low" };
+  const runs = [
+    used(WORK, 1),
+    used(renamed, 10),
+    used(faster, 20),
+    used(other, 30),
+    used(deeper, 40),
+  ];
   const feed = feedOf(runs.map((event) => [event]));
   assert.deepEqual(feed, [
     "person",
@@ -111,6 +118,14 @@ void test("a change of model, effort or speed alone is another agent, and a rena
       from: words(faster),
       to: words(other),
       changed: ["model"],
+    },
+    "run",
+    {
+      kind: "tookOver",
+      at: new Date(at(40)),
+      from: words(other),
+      to: words(deeper),
+      changed: ["effort"],
     },
     "run",
   ]);
