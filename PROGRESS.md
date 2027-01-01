@@ -4,8 +4,8 @@
 
 The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1450. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. The end-to-end tests. The ten waits that did not wait are #762 (Next 1413). Then come, each on a local branch: two small bugs, a test that fails at times and the person's menu that a long Settled list pushed out of the window (`fix/small-e2e-bugs`, Next 1446, 1447 and 1449), fourteen tests that are out of date (`test/e2e-up-to-date`, Next 1448), and the words of an Arabic CV on the phone (`feat/arabic-cv-words`, Next 1450).
-2. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line, "Mark as applied" (#749), the cards of fit and of CV changes (#750) and the live page (#751) are built. What is left is the way through ApplyCalm's own server.
+1. The end-to-end tests are done (#762 and #763). What they led to follows: the words of a longer Arabic CV for a screen reader on the phone (`feat/arabic-cv-words`, Next 1450), and then a CV whose language was saved by its name (`fix/cv-language-names`, Next 1451).
+2. Applications from another computer (T3_FEATURES row 135). Built: the list, the questions, the site, a stopped run, the waiting line, "Mark as applied" (#749), the cards of fit and of CV changes (#750) and the live page (#751). The way through ApplyCalm's own server is written on the local branch `feat/other-at-server`, and the council's first round on it is being fixed.
 3. The open boxes of the roadmap that need nothing from the owner.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
