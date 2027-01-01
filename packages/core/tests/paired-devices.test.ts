@@ -107,8 +107,11 @@ void test("a phone that was removed or never paired takes no name", () =>
 
 void test("a store that forgets its phones knows none of their keys", () =>
   inFolder(async (folder) => {
-    await inStore(folder, Effect.andThen(pairPhone(RANA), pairPhone(OLD)));
+    await inStore(folder, pairPhone(RANA));
+    const old = await inStore(folder, pairPhone(OLD));
+    await inStore(folder, removePhone(old));
     await inStore(folder, forgetPhones);
+    assert.equal(await inStore(folder, findPhone(OLD.publicKey)), undefined);
     assert.deepEqual(await inStore(folder, listPhones), []);
     assert.equal(await inStore(folder, findPhone(RANA.publicKey)), undefined);
   }));

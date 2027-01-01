@@ -123,14 +123,16 @@ void test("CVs list the last used first, then those never used, the last changed
     const old = await add("Old", NOW);
     const fresh = await add("Fresh", NOW + 1000);
     const used = await add("Used", NOW - 1000);
+    const earlier = await add("Earlier", NOW + 2000);
     const markUsed = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`UPDATE cvs SET last_used_at = ${"2026-12-01T08:00:00.000Z"} WHERE id = ${used}`;
+      yield* sql`UPDATE cvs SET last_used_at = ${"2026-11-30T08:00:00.000Z"} WHERE id = ${earlier}`;
     });
     await run(storageLayer(folder), markUsed);
     const listed = await run(storageLayer(folder), listCvs);
     assert.deepEqual(
       listed.map((cv) => cv.id),
-      [used, fresh, old],
+      [used, earlier, fresh, old],
     );
   }));

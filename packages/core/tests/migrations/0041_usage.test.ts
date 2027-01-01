@@ -25,8 +25,13 @@ void test("an application from before stays as it was, with nothing counted and 
       return [
         plain(yield* sql`SELECT id, status FROM applications`),
         plain(yield* sql`SELECT days FROM usage_keeping`),
+        plain(yield* sql`SELECT * FROM usage_counts`),
       ];
     });
     const after = layerOf(folder, { ...EARLIER, "0041_usage": usage });
-    assert.deepEqual(await run(after, read), [[{ id: 1, status: "in_progress" }], [{ days: 92 }]]);
+    assert.deepEqual(await run(after, read), [
+      [{ id: 1, status: "in_progress" }],
+      [{ days: 92 }],
+      [],
+    ]);
   }));

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
@@ -67,12 +67,17 @@ void test("a job not read yet keeps no company, role or place", () =>
 void test("the list shows the application changed last first", () =>
   inFolder(async (folder) => {
     const saffron = { ...KESTREL, company: "Saffron Pay", roleTitle: "Product Engineer" };
-    await run(withClock(folder), atTime(NOW, addApplication(KESTREL)));
-    await run(withClock(folder), atTime(NOW + HOUR, addApplication(saffron)));
+    const older = await run(withClock(folder), atTime(NOW, addApplication(KESTREL)));
+    const newer = await run(withClock(folder), atTime(NOW + HOUR, addApplication(saffron)));
     const rows = await run(storageLayer(folder), listApplications);
     assert.deepEqual(
       rows.map((row) => row.company),
       ["Saffron Pay", "Kestrel Maps"],
+    );
+    await run(withClock(folder), atTime(NOW + 2 * HOUR, recordJob(folder, older, JOB)));
+    assert.deepEqual(
+      (await run(storageLayer(folder), listApplications)).map(({ id }) => id),
+      [older, newer],
     );
   }));
 
@@ -234,6 +239,7 @@ void test("a record for an application that is not there fails, and writes nothi
     await assert.rejects(run(storageLayer(folder), recordJob(folder, 7, JOB)), (error) =>
       /ApplicationNotFound/.test(inspect(error, { depth: 4 })),
     );
+    assert.equal(existsSync(join(folder, "applications")), false);
     assert.deepEqual(await keptJob(folder), []);
   }));
 
@@ -303,7 +309,13 @@ void test("a record whose job file cannot take its place keeps the row as it was
     mkdirSync(file);
     writeFileSync(join(file, "notes.md"), "The person's notes");
     const again = { ...JOB, company: "Willow Row" };
-    await assert.rejects(run(storageLayer(folder), recordJob(folder, id, again)));
+    await assert.rejects(run(storageLayer(folder), recordJob(folder, id, again)), {
+      syscall: "rename",
+      dest: file,
+      code: process.platform === "win32" ? /^(EPERM|EACCES|EISDIR)$/ : "EISDIR",
+    });
+    assert.equal(readFileSync(join(file, "notes.md"), "utf8"), "The person's notes");
+    assert.equal(existsSync(`${file}.new`), false);
     const [saved] = await run(storageLayer(folder), listApplications);
     assert.equal(saved?.company, JOB.company);
   }));

@@ -199,12 +199,18 @@ void test("a run that ended keeps no fill and no handoff", () =>
     const application = await approved(folder);
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
     await atTime(folder, NOW, endRun(fill, "ended", { kind: "ended", reason: "byPerson" }));
+    const before = await inStore(folder, runsOf(application));
+    const state = await status(folder);
     const late = [
       keepFilled(fill, { field: "Email", value: "rana@example.com" }),
       keepAttached(fill, { field: "Resume", file: "resume.pdf" }),
       handOff(fill, { reason: "ready_to_submit", message: "The form is filled." }),
     ];
-    for (const effect of late) assert.ok((await failure(folder, effect)) instanceof RunEnded);
+    for (const effect of late) {
+      assert.ok((await failure(folder, effect)) instanceof RunEnded);
+      assert.deepEqual(await inStore(folder, runsOf(application)), before);
+      assert.deepEqual(await status(folder), state);
+    }
     assert.deepEqual(await lastEvents(folder, application, 1), [
       { kind: "ended", reason: "byPerson", at: iso(NOW) },
     ]);

@@ -21,7 +21,6 @@ import {
   PICTURES_BYTES_MAX,
   PICTURES_MAX,
 } from "../src/picture-kind.ts";
-import { PRIVATE_FILE_MODE } from "../src/private-file.ts";
 import { listConfirmedSites, revokeConfirmedSite } from "../src/runs.ts";
 import { picturesAlongside } from "./alongside.ts";
 import { approved, atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
@@ -97,7 +96,7 @@ void test("a picture's file is the person's alone, under no name of theirs", () 
     await atTime(folder, NOW, keepPictures(folder, application, ASKS, sent));
     const dir = stored(folder, application);
     assert.deepEqual(filesIn(dir), ["1.png"]);
-    assert.equal(statSync(join(dir, "1.png")).mode & 0o777, keptMode(PRIVATE_FILE_MODE));
+    assert.equal(statSync(join(dir, "1.png")).mode & 0o777, keptMode(0o600));
     assert.deepEqual(await inStore(folder, toldPictures(folder, application)), [
       { name: "../../outside.png", kind: "png", bytes: png() },
     ]);

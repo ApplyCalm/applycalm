@@ -1,6 +1,7 @@
 // Deleting an application with everything kept of it (T3_FEATURES §2). Made-up data only
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { inspect } from "node:util";
 import {
   existsSync,
   mkdirSync,
@@ -222,7 +223,8 @@ void test("a delete the database refuses leaves the rows and the files as they w
         BEGIN SELECT RAISE(ABORT, 'Refused'); END`;
     });
     await inStore(folder, refuse);
-    await failure(folder, deleteApplication(folder, id, aside(folder)));
+    const refusal = await failure(folder, deleteApplication(folder, id, aside(folder)));
+    assert.match(inspect(refusal, { depth: 9 }), /Refused/);
     assert.deepEqual(await inStore(folder, rowsKept), before);
     assert.deepEqual(filesOf(folder), files);
   }));

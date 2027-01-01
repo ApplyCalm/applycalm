@@ -174,12 +174,14 @@ void test("a file that is gone, changed or replaced by a link is no longer the p
     assert.equal(await kept(folder, maps), undefined);
     rmSync(path);
     assert.equal(await kept(folder, maps), undefined);
-    writeFileSync(join(folder, "elsewhere.pdf"), BYTES);
+    const sibling = new TextEncoder().encode("%PDF-1.7 separate file");
+    writeFileSync(join(folder, "elsewhere.pdf"), sibling);
     symlinkSync(join(folder, "elsewhere.pdf"), path);
     assert.equal(await kept(folder, maps), undefined);
     // Adding the file again keeps it anew, and leaves what the link led to as it was.
     await later(folder, withOriginals(folder, keepOriginal(folder, maps, GIVEN)));
     assert.deepEqual(await later(folder, originalBytes(folder, original)), BYTES);
+    assert.deepEqual(new Uint8Array(readFileSync(join(folder, "elsewhere.pdf"))), sibling);
     assert.equal(await goes(folder, maps), true);
   }));
 
@@ -280,7 +282,9 @@ void test("a start after a lost power keeps the file the database names, and no 
     await settled("between the two moves");
     renameSync(place, `${place}.before`);
     // Another file of the same name, which only its bytes tell apart.
-    put(place, { ...named, bytes: NEXT.bytes });
+    const changed = BYTES.slice();
+    changed[changed.length - 1] = 33;
+    put(place, { ...named, bytes: changed });
     await settled("before the database kept the new file");
     put(`${place}.before`, NEXT);
     await settled("after the database kept it");

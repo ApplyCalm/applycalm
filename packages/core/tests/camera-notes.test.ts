@@ -32,7 +32,7 @@ const TABLE = segment(0xc4, Buffer.from([0, 1, 2, 3]));
 const scan = (last: number) =>
   Buffer.concat([
     segment(0xda, Buffer.from([1, 1, 0, 0, 0, 0])),
-    Buffer.from([7, 0xff, 0, 0xff, 0xd0, 9, last]),
+    Buffer.from([7, 0xff, 0, 0xff, 0xff, 0xd0, 9, last]),
   ]);
 const jpegWith = (...extra: Uint8Array[]) =>
   Buffer.concat([SOI, JFIF, ...extra, COLOURS, ADOBE, FRAME, TABLE, scan(1), TABLE, scan(2), EOI]);

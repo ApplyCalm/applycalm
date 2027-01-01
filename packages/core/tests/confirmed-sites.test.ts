@@ -1,6 +1,6 @@
 // Listing and revoking confirmed employer sites across applications, and atomic SQLite backups.
 import assert from "node:assert/strict";
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -420,6 +420,5 @@ void test("backupDatabase writes a private 0600 single-file SQLite backup", () =
   inFolder(async (folder) => {
     const backupFile = join(folder, "backup.db");
     await run(storageLayer(folder), backupDatabase(backupFile));
-    assert.ok(existsSync(backupFile));
     assert.equal(statSync(backupFile).mode & 0o777, keptMode(0o600));
   }));

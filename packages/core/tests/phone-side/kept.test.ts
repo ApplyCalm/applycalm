@@ -38,6 +38,8 @@ void test("something the phone cannot read is a failure that does not quote it",
   for (const damaged of ["", "{}", '{"ownKey":"c2VjcmV0"}', "secret"]) {
     box.text = damaged;
     await assert.rejects(new KeptComputer(box).read(), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message, "What the phone kept of its computer is damaged.");
       return !/secret|c2VjcmV0/.test(inspect(error, { depth: 9 }));
     });
   }

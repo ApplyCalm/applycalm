@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { addApplication, recordJob } from "../src/applications.ts";
+import { ApplicationNotFound, addApplication, recordJob } from "../src/applications.ts";
 import { keepMessage } from "../src/messages.ts";
 import { storageLayer } from "../src/storage.ts";
 import {
@@ -82,7 +82,11 @@ void test("pin and snooze persist per application and reject unknown application
     assert.equal(states.length, 1);
     assert.equal(states[0]?.pinned, false);
     assert.equal(states[0]?.snoozedUntil, null);
-    await assert.rejects(() => run(storageLayer(folder), setPinned(9999, true)));
+    for (const change of [setPinned(9999, true), setSnoozed(9999, null)]) {
+      const missing = await run(storageLayer(folder), Effect.flip(change));
+      assert.ok(missing instanceof ApplicationNotFound);
+      assert.equal(missing.id, 9999);
+    }
   }));
 
 void test("application search ignores Latin accents but keeps kana distinct", () =>

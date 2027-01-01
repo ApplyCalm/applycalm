@@ -46,6 +46,12 @@ void test("searches keep the order they were made in, and a new name", () =>
 void test("a search moves before another, or to the end", () =>
   inFolder(async (folder) => {
     const [backend, design, maps] = await inStore(folder, three);
+    await inStore(folder, moveSearch(backend, backend));
+    assert.deepEqual(await inStore(folder, names), [
+      "Backend roles, remote",
+      "وظائف التصميم",
+      "Maps in Leeds",
+    ]);
     await inStore(folder, moveSearch(maps, backend));
     assert.deepEqual(await inStore(folder, names), [
       "Maps in Leeds",

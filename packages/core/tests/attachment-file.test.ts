@@ -66,8 +66,9 @@ for (const kind of ["symbolic link", "hard link", "oversized picture", "linked f
         renameSync(dir, other);
         symlinkSync(other, dir, "dir");
       }
-      await assert.rejects(inStore(folder, shownPicture(folder, id, 1)), /link|length/u);
-      await assert.rejects(inStore(folder, toldAfterSite(folder, id)), /link|length/u);
+      const reason = kind === "oversized picture" ? /length/u : /link/u;
+      await assert.rejects(inStore(folder, shownPicture(folder, id, 1)), reason);
+      await assert.rejects(inStore(folder, toldAfterSite(folder, id)), reason);
     }),
   );
 }

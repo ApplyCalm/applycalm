@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { Effect, Exit, ManagedRuntime } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication, listApplications } from "../src/applications.ts";
-import { recordJobOfRun } from "../src/record-job.ts";
+import { recordJobOfRun, RunOfAnotherApplication } from "../src/record-job.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { keptAlongside } from "./alongside.ts";
@@ -201,8 +201,10 @@ void test("a record for the run of another application changes nothing", () =>
   inFolder(async (folder) => {
     const { application, run } = await working(folder);
     const other = await atTime(folder, NOW, addApplication(PASTED));
-    const recorded = await inStore(folder, Effect.exit(recordJobOfRun(folder, other, run, JOB)));
-    assert.ok(Exit.isFailure(recorded));
+    const error = await inStore(folder, Effect.flip(recordJobOfRun(folder, other, run, JOB)));
+    assert.ok(error instanceof RunOfAnotherApplication);
+    assert.equal(error.application, other);
+    assert.equal(error.run, run);
     assert.deepEqual(await jobs(folder), [
       [null, null],
       [null, null],

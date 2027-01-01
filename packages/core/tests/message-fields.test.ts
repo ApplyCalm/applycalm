@@ -118,7 +118,11 @@ void test("a clear keeps the fields from later turns, and a removal takes them",
     );
     const of = { message, sentAt: iso(at) };
     assert.equal(await inStore(folder, removeMessage(folder, application, of)), true);
-    assert.equal((await inStore(folder, shownMessages(application))).length, 1);
+    const kept = await inStore(folder, shownMessages(application));
+    assert.equal(kept.length, 1);
+    assert.deepEqual(kept[0]?.fields, [CITY]);
+    assert.equal(kept[0]?.sentAt, iso(NOW + 1));
+    assert.equal(kept[0]?.text, WRONG);
   }));
 
 void test("a field has a question, a kind and a place, and nothing it holds", () => {

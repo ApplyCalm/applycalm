@@ -150,7 +150,7 @@ void test("facts join the jobs they are of, and no question is asked twice or pa
       { address, pay: "€60,000", wishes: { Berlin: "yes" as const }, facts: [fact] },
       { address: "https://jobs.lever.co/kestrel-maps/none", pay: "", wishes: {}, facts: [] },
     ];
-    const questions = ["German", "Remote", "Agency", "Nights"];
+    const questions = ["German", "Remote", "Remote", "Agency", "Nights"];
     assert.equal(await inStore(folder, keepFacts(search, { jobs, questions, most: 2 })), 2);
     const { jobs: now, filters } = await inStore(folder, lookOf(search));
     assert.deepEqual(
