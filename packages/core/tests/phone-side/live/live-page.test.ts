@@ -2,14 +2,10 @@
 // holds the tab, and what became of a tap. The connection is the real one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Became } from "@applycalm/core/phone-link/live-tab";
-import type { Told } from "../../src/live/page-shown.ts";
-import {
-  connection,
-  LIMIT,
-  nextCall,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import type { Became } from "../../../src/phone-link/live-tab.ts";
+import type { Told } from "../../../src/phone-side/live/page-shown.ts";
+import { connection, LIMIT, nextCall } from "../phone-here.ts";
+import { until } from "../test-computer.ts";
 import {
   drags,
   hears,

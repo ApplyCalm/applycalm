@@ -1,8 +1,8 @@
 import { type ReactElement, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, View } from "react-native";
-import { rowsOf } from "../../live/list-rows.ts";
-import type { List } from "../../live/page-shown.ts";
+import { rowsOf } from "@applycalm/core/phone-side/live/list-rows";
+import type { List } from "@applycalm/core/phone-side/live/page-shown";
 import { Search } from "../../parts/Search.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { Words } from "../../parts/Words.tsx";

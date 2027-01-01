@@ -4,7 +4,7 @@ import ArrowRight from "lucide-react-native/icons/arrow-right";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import type { LivePage } from "../../live/live-page.ts";
+import type { LivePage } from "@applycalm/core/phone-side/live/live-page";
 import { Button } from "../../parts/Button.tsx";
 import { IconButton } from "../../parts/IconButton.tsx";
 import { MOST, SPACE } from "../../theme/tokens.ts";

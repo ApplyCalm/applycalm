@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
-import type { Box } from "../../live/page-shown.ts";
+import type { Box } from "@applycalm/core/phone-side/live/page-shown";
 import { Button } from "../../parts/Button.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";

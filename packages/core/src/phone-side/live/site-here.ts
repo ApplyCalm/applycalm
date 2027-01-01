@@ -1,7 +1,7 @@
 // Whether the live page can ask the site card's question itself: the person sees the very page the
 // card asks about, and the card has nothing more to read before the answer. Any other page is
 // answered on the card, where the whole address stands.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { PhoneJob } from "../../phone-link/job.ts";
 import { endedOf } from "./line.ts";
 import type { PageShown } from "./page-shown.ts";
 

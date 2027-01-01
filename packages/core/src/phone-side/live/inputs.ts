@@ -1,6 +1,6 @@
 // What the person's fingers sent to the page and has no answer yet. A tap goes once. The page's
 // scrolling goes in one message at a time, each with everything the finger did since the one before.
-import type { Became, FromWatcher } from "@applycalm/core/phone-link/live-tab";
+import type { Became, FromWatcher } from "../../phone-link/live-tab.ts";
 import type { Shows } from "./fingers.ts";
 import type { Point } from "./lie.ts";
 

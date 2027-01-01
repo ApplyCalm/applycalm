@@ -1,14 +1,10 @@
 // What the person types with the phone's keyboard, on its way to the page, on the real connection.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SETTLES_MS } from "../../src/live/live-page.ts";
-import { START } from "../../src/live/typed.ts";
-import {
-  connection,
-  LIMIT,
-  nextCall,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import type { Guest } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import { SETTLES_MS } from "../../../src/phone-side/live/live-page.ts";
+import { START } from "../../../src/phone-side/live/typed.ts";
+import { connection, LIMIT, nextCall } from "../phone-here.ts";
+import type { Guest } from "../test-computer.ts";
 import {
   hears,
   holds,

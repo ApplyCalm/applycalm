@@ -1,6 +1,6 @@
 // What the live page shows of itself at one moment (live-page.ts).
-import type { Picture } from "@applycalm/core/phone-link/live-tab";
-import type { CallName, FromComputer } from "@applycalm/core/phone-link/messages";
+import type { Picture } from "../../phone-link/live-tab.ts";
+import type { CallName, FromComputer } from "../../phone-link/messages.ts";
 import type { LiveTab, TabBar } from "./tabs.ts";
 
 type Said<Type extends FromComputer["type"]> = Extract<FromComputer, { readonly type: Type }>;

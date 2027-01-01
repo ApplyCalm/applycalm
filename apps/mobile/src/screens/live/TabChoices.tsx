@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
-import { splitAddress } from "../../live/address.ts";
-import type { LiveTab } from "../../live/tabs.ts";
+import { splitAddress } from "@applycalm/core/phone-side/live/address";
+import type { LiveTab } from "@applycalm/core/phone-side/live/tabs";
 import { Rows } from "../../parts/Rows.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { useBeside } from "../../theme/look.tsx";

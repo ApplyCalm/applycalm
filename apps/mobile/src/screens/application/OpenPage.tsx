@@ -1,6 +1,6 @@
 import AppWindow from "lucide-react-native/icons/app-window";
 import { useTranslation } from "react-i18next";
-import { splitAddress } from "../../live/address.ts";
+import { splitAddress } from "@applycalm/core/phone-side/live/address";
 import { Card } from "../../parts/Card.tsx";
 import { LinkRow } from "../../parts/LinkRow.tsx";
 import { Tile } from "../../parts/Tile.tsx";

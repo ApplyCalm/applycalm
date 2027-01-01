@@ -1,15 +1,9 @@
 // The tabs of the person's applications on the phone, against the real connection.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LiveTabs, NO_TABS_MS } from "../../src/live/tabs.ts";
-import {
-  connection,
-  here,
-  LIMIT,
-  nextCall,
-  paired,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import { LiveTabs, NO_TABS_MS } from "../../../src/phone-side/live/tabs.ts";
+import { connection, here, LIMIT, nextCall, paired } from "../phone-here.ts";
+import { until } from "../test-computer.ts";
 import { names, OTHER, TAB } from "./page-here.ts";
 
 const ids = (tabs: LiveTabs) => tabs.of("7")?.tabs.map(({ id }) => id);

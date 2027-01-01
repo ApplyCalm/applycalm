@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeTo, type Strike, unitsOf } from "../../src/live/typed.ts";
+import { changeTo, type Strike, unitsOf } from "../../../src/phone-side/live/typed.ts";
 
 const back = { type: "key", key: "Backspace" } as const;
 const types = (text: string): Strike => ({ type: "text", text });

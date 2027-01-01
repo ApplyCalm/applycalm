@@ -1,7 +1,7 @@
 // The currencies a salary may be in, by name in the app's language. The desktop asks the platform for
 // the names (renderer/profile/currencies.ts), and the phone's JavaScript engine has none to give.
 import NAMES from "./currency-names.json" with { type: "json" };
-import { plain } from "./language-choices.ts";
+import { plain } from "@applycalm/core/phone-side/plain";
 import type { Language } from "./languages.ts";
 
 /** A currency's name with its code, so a search finds it by either. */

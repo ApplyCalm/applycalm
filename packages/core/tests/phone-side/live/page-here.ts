@@ -1,13 +1,13 @@
 // A phone with an application's page before it, against the real connection. The test plays the
 // computer, and draws each picture when it says so.
-import type { FromPhone } from "@applycalm/core/phone-link/messages";
-import type { Became, Picture } from "@applycalm/core/phone-link/live-tab";
-import type { Finger } from "../../src/live/fingers.ts";
-import { LivePage } from "../../src/live/live-page.ts";
-import type { PageShown } from "../../src/live/page-shown.ts";
-import { LiveTabs } from "../../src/live/tabs.ts";
-import { type Here, here, paired } from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import type { FromPhone } from "../../../src/phone-link/messages.ts";
+import type { Became, Picture } from "../../../src/phone-link/live-tab.ts";
+import type { Finger } from "../../../src/phone-side/live/fingers.ts";
+import { LivePage } from "../../../src/phone-side/live/live-page.ts";
+import type { PageShown } from "../../../src/phone-side/live/page-shown.ts";
+import { LiveTabs } from "../../../src/phone-side/live/tabs.ts";
+import { type Here, here, paired } from "../phone-here.ts";
+import { type Guest, until } from "../test-computer.ts";
 
 export const TAB = {
   id: 5,

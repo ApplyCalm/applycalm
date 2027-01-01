@@ -1,9 +1,9 @@
 // What kind of field the person types into, as the computer says it, on the real connection.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { START } from "../../src/live/typed.ts";
-import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import type { Guest } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import { START } from "../../../src/phone-side/live/typed.ts";
+import { LIMIT } from "../phone-here.ts";
+import type { Guest } from "../test-computer.ts";
 import { hears, onField, says } from "./page-here.ts";
 
 const takes = (guest: Guest, password: boolean) =>
