@@ -10,7 +10,8 @@ import { addApplication } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
-import { ACCOUNTS } from "../../src/renderer/preview/data/providers.ts";
+import { SMALLEST } from "../../src/main/window-place.ts";
+import { PICKER_ACCOUNTS } from "../../src/renderer/preview/data/picker.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { SIDE_CHANNELS } from "../../src/shared/side-chat.ts";
 import { startFormServer } from "../forms/server.ts";
@@ -164,9 +165,15 @@ void test(
   },
 );
 
-const LOW = { width: 1280, height: 420 };
-const STARRED = ACCOUNTS.flatMap(({ id }) =>
-  ["gpt-6.2-mini", "gpt-6.2-lumen", "gpt-6.2-flex"].map((model) => ({ source: id, model })),
+/** As low as the window goes, where the menu over a long message has less than its usual height. */
+const LOW = { width: 1280, height: SMALLEST.height };
+const LONG_MESSAGE = Array.from({ length: 12 }, (_, line) => `Made-up note ${line + 1}`).join("\n");
+/** More than the menu has room for there. */
+const STARRED = PICKER_ACCOUNTS.flatMap(({ id }) =>
+  ["gpt-6.2-astra", "gpt-6.2-mini", "gpt-6.2-lumen", "gpt-6.2-flex"].map((model) => ({
+    source: id,
+    model,
+  })),
 );
 
 /** Whether the picked model's row is in sight in a list too long for its place. */
@@ -190,6 +197,7 @@ void test("the picked favourite stays in sight once one above it went", LIMIT, a
       localStorage.setItem("applycalm.model.favorites", kept);
     }, JSON.stringify(STARRED));
     await openScreen(page, "workspace/kestrel/agent");
+    await page.locator("[data-part=agent]").getByRole("textbox").fill(LONG_MESSAGE);
     await page.locator("[data-part=agent-picker]").click();
     const picker = page.locator("[data-part=agent-popup]");
     const rows = picker.getByRole("option");

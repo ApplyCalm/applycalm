@@ -2,7 +2,8 @@
 // another or pushes the page sideways. It takes no picture, so the approved ones stay as they are.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { availableParallelism } from "node:os";
+import { describe, test } from "node:test";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, openScreen, setPageSize, startApp, watchFront } from "./app.ts";
 import { overlapFaults } from "./measure.ts";
@@ -19,6 +20,13 @@ const SIZES = [
   { width: 1280, height: 800 },
   { width: 960, height: 640 },
 ] as const;
+
+/** The pages in four parts, each a test of its own, as a pass over all of them outgrew one. */
+const QUARTER = Math.ceil(SCREENS.length / 4);
+const PARTS = [1, 2, 3, 4].map((part) => ({
+  part,
+  screens: SCREENS.slice((part - 1) * QUARTER, part * QUARTER),
+}));
 
 /** The breaks of KNOWN the pages had, at both sizes. */
 const broken = new Set<RegExp>();
@@ -46,23 +54,34 @@ const notListed = (screen: string, faults: readonly string[]): string[] =>
     return known === undefined;
   });
 
-for (const size of SIZES)
-  void test(`at ${size.width} px, every page holds words that are longer`, LIMIT, async () => {
-    const folder = freshFolder(`pseudo-${size.width}`);
-    const app = await startApp(folder, { language: "en", appearance: "light" });
-    try {
-      await setPageSize(app.page, size);
-      const faults: string[] = [];
-      for (const screen of SCREENS) {
-        await openScreen(app.page, screen);
-        const found = notListed(screen, await faultsOf(app.page));
-        faults.push(...found.map((fault) => `${screen}: ${fault}`));
-      }
-      assert.deepEqual(faults, []);
-    } finally {
-      await app.close();
+/** Opens each of `screens` at `size`, and gives what the long words break there. */
+async function faultsAt(size: (typeof SIZES)[number], { part, screens }: (typeof PARTS)[number]) {
+  const folder = freshFolder(`pseudo-${size.width}-${part}`);
+  const app = await startApp(folder, { language: "en", appearance: "light" });
+  try {
+    await setPageSize(app.page, size);
+    const faults: string[] = [];
+    for (const screen of screens) {
+      await openScreen(app.page, screen);
+      const found = notListed(screen, await faultsOf(app.page));
+      faults.push(...found.map((fault) => `${screen}: ${fault}`));
     }
-  });
+    return faults;
+  } finally {
+    await app.close();
+  }
+}
+
+// Two apps at once at most, as the measured pass has on a computer with fewer than six cores.
+void describe("longer words", { concurrency: availableParallelism() >= 6 ? 2 : 1 }, () => {
+  for (const size of SIZES)
+    for (const pages of PARTS) {
+      const name = `at ${size.width} px, every page holds words that are longer, part ${pages.part} of ${PARTS.length}`;
+      void test(name, LIMIT, async () => {
+        assert.deepEqual(await faultsAt(size, pages), []);
+      });
+    }
+});
 
 void test("each known break still breaks, so one that is mended leaves the list", () => {
   const mended = KNOWN.flatMap(({ place, breaks }) =>

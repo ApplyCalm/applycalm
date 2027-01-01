@@ -8,6 +8,7 @@ import type { FakeAsk } from "@applycalm/harness-bridge/fake-asks";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, freshFolder, setPageSize, shown, startApp, STEP_MS } from "./app.ts";
+import { read, toFill, turnsIn } from "./fill-steps.ts";
 import { assertFromStart, attachmentShot, FIT_TURN, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { firstTurnCalls, runsShown, send, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -31,19 +32,24 @@ interface Start {
   readonly args?: string;
   /** The main process the app starts with, in place of its own. */
   readonly main?: string;
+  /** The turn that fills asks, once it read the form. The one that compares the CVs has no tab. */
+  readonly atForm?: true;
 }
 
 const CLAUDE = { ownSetupTools: ["claude"], cliModel: "claude/opus" } as const;
 
-/** The app with `asks` made on the turn after the site, and the site confirmed. */
+/** The app with `asks` made on the turn after the site, or `atForm`, and the site confirmed. */
 export async function askedApp(name: string, asks: readonly FakeAsk[], start: Start = {}) {
   const { language = "en", appearance = "light", args, main, claude } = start;
-  const { ownSetup = claude === undefined } = start;
+  const { ownSetup = claude === undefined, atForm } = start;
   const userData = freshFolder(name);
   forms ??= startFormServer();
   const { pageUrl } = await forms;
   const form = pageUrl("greenhouse");
-  const turns = [IMPORT_TURN, { calls: firstTurnCalls(form) }, { ...FIT_TURN, asks }];
+  const later = asks.map((ask) => ({ ...ask, afterCalls: true }));
+  const turns = atForm
+    ? turnsIn(language, form, [{ calls: [read], asks: later }])
+    : [IMPORT_TURN, { calls: firstTurnCalls(form) }, { ...FIT_TURN, asks }];
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
   const typed = args === undefined ? {} : { tools: { codex: { args } } };
   const theirs = claude ? CLAUDE : {};
@@ -51,10 +57,13 @@ export async function askedApp(name: string, asks: readonly FakeAsk[], start: St
   const app = await startApp(userData, options, main === undefined ? {} : { main });
   const say = messagesOf(language);
   try {
-    await importCvs(app.page);
-    await send(app.page, say, pageUrl("employer"));
-    const site = await siteCard(app.page, say, form);
-    await site.getByRole("button", { name: say("site.confirm") }).click();
+    if (atForm) await toFill(app.page, say, form, "approval");
+    else {
+      await importCvs(app.page);
+      await send(app.page, say, pageUrl("employer"));
+      const site = await siteCard(app.page, say, form);
+      await site.getByRole("button", { name: say("site.confirm") }).click();
+    }
   } catch (error) {
     await app.close();
     throw error;

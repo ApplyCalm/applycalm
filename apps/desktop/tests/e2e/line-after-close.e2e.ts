@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
+import { UNDO_MS } from "../../src/main/undo-pages.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -19,6 +20,7 @@ import {
 } from "./app.ts";
 import { browserBar } from "./fill-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { FEW_PAGES } from "./line-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { until } from "./until.ts";
 
@@ -30,14 +32,14 @@ after(() => forms.close());
 const LINK = forms.pageUrl("employer");
 const FORM = `${forms.pageUrl("person-sends")}#script=/sent/json`;
 const NAME = "Rana Example";
-/** One for each set of tabs the app keeps. */
+/** One for each set of tabs the app keeps on a computer of FEW_PAGES, and one for a turn at work. */
 const SETS = [1, 2, 3, 4, 5, 6];
 const say = messagesOf("en");
 
 async function started(name: string) {
   const folder = freshFolder(`line-after-close-${name}`);
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
-  return startApp(folder, { language: "en", appearance: "light" });
+  return startApp(folder, { language: "en", appearance: "light" }, FEW_PAGES);
 }
 
 const goesTo = (page: Page, hash: string) =>
@@ -145,8 +147,8 @@ void test(
       await typesOnForm(app);
       const before = pagesAt(app, FORM).length;
       await next(9, () => archives(app, held[1] ?? ""));
-      // Every set was held, so the page of the archived one made way at once.
-      assert.equal(pagesAt(app, FORM).length, before - 1);
+      // Undo can bring back what was typed on its page, so the next one got a set more.
+      assert.equal(pagesAt(app, FORM).length, before);
       await typesOnForm(app);
       await next(10, () =>
         page.evaluate((id) => window.applycalm.deleteApplication(id), held[2] ?? ""),
@@ -156,6 +158,23 @@ void test(
     }
   },
 );
+
+void test("the page of an archived application closes once its Undo is over", LIMIT, async () => {
+  const app = await started("over");
+  const { page } = app;
+  try {
+    await begins(app, 1);
+    const id = await typesOnForm(app);
+    await goesTo(page, "#workspace");
+    await archives(app, id);
+    const [form] = pagesAt(app, FORM);
+    assert.ok(form, "Undo can still bring it back");
+    await form.waitForEvent("close", { timeout: UNDO_MS + STEP_MS });
+    assert.equal(pagesAt(app, FORM).length, 0);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "the page of an archived application is there again after Undo, wherever the person went",
