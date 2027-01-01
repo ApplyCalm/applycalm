@@ -325,22 +325,25 @@ function choice<T extends Tabs>(
 /** Whether a turn finds tabs beside those of the turns at work and of those that start with it. */
 const roomIn =
   <T extends Tabs>(
+    { most, held }: Pick<TabSets<T>, "most" | "held">,
     { taken, free, spent, idle }: ReturnType<typeof shelf<T>>,
     { fits, of }: ReturnType<typeof tabsOf<T>>,
-    most: number,
   ): KeptPages["room"] =>
   (application, starting = []) => {
     const others = starting.filter((one) => one !== application);
-    const left = idle(application).filter((one) => {
+    const there = idle(application);
+    // Tabs that stay though they wait for nobody take no form's place, and no other turn gets them.
+    const left = there.filter((one) => {
       const owner = ownerOf(one);
-      return owner === undefined || !others.includes(owner);
+      const counts = !free(one) || !held(one);
+      return counts && (owner === undefined || !others.includes(owner));
     });
     const usable = left.filter((one) => (free(one) && fits(one, application)) || spent(one));
     const need = others.filter((one) => of(one) === undefined && taken.now(one) === undefined);
     const waiting = left.length - Math.min(need.length, usable.length);
     const own = of(application);
     return (
-      waiting <= most || (own !== undefined && left.includes(own)) || usable.length > need.length
+      waiting <= most || (own !== undefined && there.includes(own)) || usable.length > need.length
     );
   };
 
@@ -391,7 +394,7 @@ export function keptTabs<T extends Tabs>(
     turnsTabs: taken.turnsTabs,
     turnIn: taken.turnIn,
     turnOver: taken.over,
-    room: roomIn(shelved, found, sets.most),
+    room: roomIn(sets, shelved, found),
     waiting: (running) => heldBeside(running).length,
     holders: (running) => [...new Set(heldBeside(running).flatMap((one) => ownerOf(one) ?? []))],
     // One more than the app keeps is better than a form lost, for the person's page as here.
