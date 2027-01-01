@@ -157,7 +157,7 @@ export const PagePicture = Schema.Struct({
   jpeg: Schema.String,
   /** The page's words for a screen reader. Empty when the computer cannot read them right. */
   text: Schema.String,
-  /** The first page's `text` is that of the whole CV, as no page's own can be read right. */
+  /** The first page's `text` is that of the whole CV, as no page's own can be read right. That page has it too. */
   onFirst: Schema.optionalKey(Schema.Literal(true)),
 });
 export type PagePicture = typeof PagePicture.Type;

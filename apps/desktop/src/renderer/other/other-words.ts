@@ -187,6 +187,6 @@ export function pageWords(
   { text, onFirst }: Pick<PagePicture, "text" | "onFirst">,
   place: { readonly at: string; readonly of: string },
 ): string {
-  if (onFirst === true) return t("other.pages.onFirst", place);
-  return text === "" ? t("other.pages.silent", place) : text;
+  if (onFirst !== true) return text === "" ? t("other.pages.silent", place) : text;
+  return text === "" ? t("other.pages.onFirst", place) : `${t("other.pages.whole", place)} ${text}`;
 }

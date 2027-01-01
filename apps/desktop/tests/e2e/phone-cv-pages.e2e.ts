@@ -106,7 +106,10 @@ const DREW = {
 function heard(language: "en" | "ar", pages: readonly PagePicture[], lines: readonly string[]) {
   const [first, ...later] = pages;
   if (language === "en") {
-    for (const { text, onFirst } of pages) assert.ok(text !== "" && onFirst === undefined);
+    for (const { text, onFirst } of pages) {
+      assert.notEqual(text, "");
+      assert.equal(onFirst, undefined);
+    }
     return;
   }
   // PDF.js misreads Arabic, so the first page has the CV's own lines, and the others say so.
@@ -115,6 +118,7 @@ function heard(language: "en" | "ar", pages: readonly PagePicture[], lines: read
     said.filter((line) => lines.includes(line)),
     lines,
   );
+  assert.equal(first?.onFirst, later.length > 0 ? true : undefined);
   for (const { text, onFirst } of later) assert.deepEqual([text, onFirst], ["", true]);
 }
 
