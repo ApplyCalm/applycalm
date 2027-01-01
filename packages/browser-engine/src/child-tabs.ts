@@ -39,13 +39,11 @@ export function closeOtherSources(
 ): number[] {
   const [first] = pages;
   const owner = first && tabOwners.ownerOf(first.id);
-  const leaves = pages.filter(({ id }) => {
+  return closeThose(pages, (id) => {
     const source = tabOwners.sourceOf(id);
     if (source === undefined || source === application || stays(id)) return false;
     return source !== owner || !tabOwners.keepsAsked(id, source);
   });
-  for (const page of leaves) page.close();
-  return leaves.map(({ id }) => id);
 }
 
 /**

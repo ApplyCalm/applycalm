@@ -52,7 +52,7 @@ import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { isolatedView, openedBy, type SiteTabOptions } from "./site-tab.ts";
 import { afterClosed, type ClosableTabs, closePage, isEmptied, openedFrom } from "./tab-close.ts";
-import { lookCalls, type TabLooks } from "./tab-looks.ts";
+import { lookCalls, shownPage, type TabLooks } from "./tab-looks.ts";
 import { tabOwners } from "./tab-owners.ts";
 import type { PhoneSize } from "./tab-size.ts";
 import { arrange, closeAll, isFull, pageOf, startsAsFirst, viewCalls } from "./tab-views.ts";
@@ -235,8 +235,6 @@ const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:
 interface Tabs extends ClosableTabs {
   readonly window: BrowserWindow;
   readonly options: TabOptions;
-  /** The browser profile's, which a page it opens shares. */
-  readonly session: Session;
   readonly views: WebContentsView[];
   /** Only a failure before navigation needs a retry address. Otherwise Chromium knows it. */
   readonly failed: WeakMap<WebContents, { reason: string; retry?: URL }>;
@@ -244,8 +242,6 @@ interface Tabs extends ClosableTabs {
   /** Reports the tabs' state once a turn, for the titles their pages set. */
   readonly titled: () => void;
 }
-
-const shownPage = (tabs: Tabs): WebContents | undefined => tabs.views[tabs.shown]?.webContents;
 
 function stateOf(tabs: Tabs, page: WebContents): TabState {
   const failed = tabs.failed.get(page)?.reason;
@@ -486,7 +482,6 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   const tabs: Tabs = {
     window,
     options,
-    session: own,
     views: [first],
     failed: new WeakMap(),
     shown: 0,

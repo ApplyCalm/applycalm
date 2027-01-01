@@ -3,28 +3,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ARRIVED_IN } from "../src/arrived-in.ts";
-import { outcomeOf, type PageSaid } from "../src/outcome.ts";
+import { outcomeOf } from "../src/outcome.ts";
 import { WESTERN } from "./arrived-cases.ts";
 import { WORLD } from "./arrived-cases-world.ts";
+import { formOf, page } from "./arrived-after.ts";
 import { GOALS } from "./arrived-goals.ts";
 
-const page = (text: string, buttons: readonly string[] = []): PageSaid => ({
-  text,
-  fields: [],
-  password: false,
-  file: false,
-  invalid: false,
-  buttons,
-});
 const THANKS = "Thank you for applying.";
 const CASES = { ...WESTERN, ...WORLD };
 const RECEIPTS: Readonly<Record<string, string>> = { en: THANKS, ar: "تم استلام طلبك بنجاح." };
-const formOf = (pressed: string): PageSaid => ({
-  ...page("Obstgasse", [pressed]),
-  fields: ["a", "b", "c"],
-  file: true,
-  pressed,
-});
 
 void test("every language has its goals", () => {
   const codes = ["en", "ar", ...Object.keys(ARRIVED_IN)];
@@ -35,7 +22,10 @@ for (const [code, { on, ends }] of Object.entries(GOALS)) {
   const said = CASES[code];
   const receipt = said?.arrived[0] ?? RECEIPTS[code] ?? "";
   const beside = (button: string) =>
-    outcomeOf(formOf(said?.sendApplication ?? "Submit application"), page(receipt, [button]));
+    outcomeOf(
+      formOf(said?.sendApplication ?? "Submit application"),
+      page(receipt, { buttons: [button] }),
+    );
 
   void test(`${code}: a button to a part of the application leaves the person asked`, () => {
     assert.deepEqual(
@@ -53,7 +43,7 @@ for (const [code, { on, ends }] of Object.entries(GOALS)) {
 }
 
 const besideThanks = (name: string) =>
-  outcomeOf(formOf("Submit application"), page(THANKS, [name]));
+  outcomeOf(formOf("Submit application"), page(THANKS, { buttons: [name] }));
 
 void test("a button that says next and then what comes is a step, and other buttons are none", () => {
   for (const name of [

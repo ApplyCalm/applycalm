@@ -168,7 +168,6 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     alone:
       "(?:razgovor|razgovor za posao|intervju|ponuda|zapošljavanje)|(?:moje|vaše|sve) prijave(?: \\p{N}+)?|prijave|povuci(?: prijavu)?",
   },
-  // Serbian is read in Latin letters: `folded` writes its Cyrillic ones so when a page has them.
   sr: {
     cyrillic: true,
     says: "(?:vaša |tvoja )prijava je (?:uspešno )?(?:poslata|primljena|zaprimljena|podneta)(?: uspešno)?|prijava (?:je )?uspešno (?:poslata|podneta)|(?:primili|dobili) smo (?:vašu|tvoju) prijavu|uspešno ste (?:se prijavili (?:na (?:posao|konkurs|oglas)|za posao)|konkurisali)",

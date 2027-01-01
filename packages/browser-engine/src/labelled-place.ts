@@ -14,7 +14,6 @@ import {
 } from "./labelled-tree.ts";
 import { withElement } from "./links.ts";
 
-// What the page's own code answers is parsed.
 const readSides = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));
 
 /** Asks where the element of a ref stands to each control of a frame, or nothing once it went. */

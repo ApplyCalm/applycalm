@@ -330,7 +330,6 @@ function shownBy(
   const beside = (now: Answer) =>
     times(now.texts) > times(was.texts) || times(now.named) > times(was.named);
   return {
-    others,
     beside,
     /** Shows the words, and did not before. */
     newly: (now: Answer) => beside(now) || (same(now.value) && !same(was.value)),

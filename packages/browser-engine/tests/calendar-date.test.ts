@@ -106,9 +106,8 @@ void test("a month is counted from 0 or from 1, as its list does, or known by it
   const thirteen = run(1, 13).map((value) => [value, value] as const);
   assert.equal(monthValue(list("1", thirteen), 13), "13");
   assert.deepEqual(yearAndMonth([list("1", thirteen), { value: "2019" }]), { year: 1, month: 0 });
-  const june = { ...list("6", [["6", "June"]]) };
   assert.equal(
-    monthValue({ ...june, options: [{ value: "5", words: "May", off: true }] }, 5),
+    monthValue({ value: "6", options: [{ value: "5", words: "May", off: true }] }, 5),
     undefined,
   );
 });

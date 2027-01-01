@@ -5,8 +5,7 @@ import { test } from "node:test";
 import { elementsOf } from "../src/elements.ts";
 import { isPersonsField } from "../src/guard/odd.ts";
 
-const besideOf = (lines: readonly string[], ref: string) =>
-  elementsOf(lines.join("\n")).get(ref)?.beside;
+import { besideOf } from "./read-lines.ts";
 
 void test("a field with no name carries the words before it in the nearest block that has any", () => {
   const tree = [
@@ -325,13 +324,6 @@ void test("a button's words are no question, also when it shows others than its 
   assert.equal(besideOf(tree, "e4"), "Passport number");
 });
 
-/** The words beside the button `ref`, when each button of `lists` opens a list. */
-const besideButton = (
-  lines: readonly string[],
-  ref: string,
-  lists: ReadonlyMap<string, boolean>,
-): string | undefined => elementsOf(lines.join("\n"), lists).get(ref)?.beside;
-
 void test("a button that opens a list carries the words beside it, up to the list before", () => {
   const tree = [
     "- generic [ref=e1]:",
@@ -353,15 +345,15 @@ void test("a button that opens a list carries the words beside it, up to the lis
     ["e10", false],
     ["e11", true],
   ]);
-  assert.equal(besideButton(tree, "e3", lists), "Date of birth");
+  assert.equal(besideOf(tree, "e3", lists), "Date of birth");
   // What such a button shows may be its answer, so it asks what the one before it does.
-  assert.equal(besideButton(tree, "e4", lists), "Date of birth");
-  assert.equal(besideButton(tree, "e7", lists), "Season");
-  assert.equal(besideButton(tree, "e10", lists), "تاريخ الميلاد");
+  assert.equal(besideOf(tree, "e4", lists), "Date of birth");
+  assert.equal(besideOf(tree, "e7", lists), "Season");
+  assert.equal(besideOf(tree, "e10", lists), "تاريخ الميلاد");
   // The page names this one by a label of its own.
-  assert.equal(besideButton(tree, "e11", lists), undefined);
+  assert.equal(besideOf(tree, "e11", lists), undefined);
   // A button that opens none asks nothing.
-  assert.equal(besideButton(tree, "e8", lists), undefined);
+  assert.equal(besideOf(tree, "e8", lists), undefined);
   assert.equal(besideOf(tree, "e3"), undefined);
 });
 

@@ -6,14 +6,11 @@ import { test } from "node:test";
 import { type FieldWords, isSensitive } from "../../src/guard/sensitive.ts";
 import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
-const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
+import { agents, named } from "./sensitive-fields.ts";
+
 const list = { role: "combobox", tag: "select" };
 const notes = (placeholder: string): FieldWords =>
   named("Details", { tag: "TEXTAREA", placeholder });
-
-/** The names of the fields of `fields` the guard leaves to the agent. */
-const agents = (fields: readonly FieldWords[]) =>
-  fields.filter((field) => !isSensitive(field)).map((field) => field.name);
 
 void test("OTP beside any words, a short name under a bracket in Arabic or before more words, and a bracket that asks after a held question are the person's", () => {
   assert.deepEqual(

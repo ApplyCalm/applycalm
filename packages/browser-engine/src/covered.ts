@@ -29,7 +29,6 @@ const Cover = Schema.Struct({
   /** The words of each of its labels, and of what is drawn over it. */
   drawn: Schema.Array(Schema.String),
 });
-// What the page's own code answers is parsed.
 const readCover = Schema.decodeUnknownSync(Cover);
 const readAt = Schema.decodeUnknownSync(
   Schema.NullOr(Schema.Struct({ x: Schema.Number, y: Schema.Number })),

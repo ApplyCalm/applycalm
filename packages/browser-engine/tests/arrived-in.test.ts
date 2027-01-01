@@ -6,22 +6,11 @@ import { test } from "node:test";
 import { ARRIVED_IN } from "../src/arrived-in.ts";
 import { type PageSaid, outcomeOf, pressSends, pressSubmits } from "../src/outcome.ts";
 import { type ArrivedCase, WESTERN } from "./arrived-cases.ts";
+import { formOf, page } from "./arrived-after.ts";
 import { WORLD } from "./arrived-cases-world.ts";
 import { DOUBTS } from "./arrived-doubts.ts";
 
 const CASES: readonly (readonly [string, ArrivedCase])[] = Object.entries({ ...WESTERN, ...WORLD });
-
-const page = (text: string, more: Partial<PageSaid> = {}): PageSaid => ({
-  text,
-  fields: [],
-  password: false,
-  file: false,
-  invalid: false,
-  buttons: [],
-  ...more,
-});
-const formOf = (pressed: string) =>
-  page("Obstgasse", { fields: ["a", "b", "c"], file: true, buttons: [pressed], pressed });
 
 void test("every language of the tables has its cases", () => {
   assert.deepEqual(CASES.map(([code]) => code).toSorted(), Object.keys(ARRIVED_IN).toSorted());

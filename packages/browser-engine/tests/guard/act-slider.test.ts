@@ -29,7 +29,6 @@ void test("a number is typed onto the browser's own slider, and onto no other", 
   // A slider the page draws of parts takes no text.
   assert.equal(verdictOf(TYPE, { ...HOURS, tag: "DIV" }), "refuse:not_a_field");
   assert.equal(verdictOf(TYPE, { ...HOURS, type: "color" }), "refuse:not_a_field");
-  // The page gives it the role of a button.
   assert.equal(verdictOf(TYPE, { ...HOURS, role: "button" }), "refuse:not_a_field");
 });
 
