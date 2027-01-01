@@ -95,6 +95,17 @@ void test("a job known by its end alone is not one of another year, in its file 
   assert.deepEqual(lostFrom(gives({ [A]: ["early"] }, [early]), started), []);
 });
 
+void test("contracts that began together but ended apart need separate entries across files", () => {
+  const one = job("one", { endDate: "2020" });
+  const two = job("two", { files: [B] });
+  const earlier = gives({ [A]: ["one"], [B]: ["two"] }, [one, two]);
+  const merged = (entry: ProposedEntry) =>
+    gives({ [A]: [entry.id], [B]: [entry.id], [C]: [] }, [{ ...entry, files: [A, B] }]);
+  assert.deepEqual(lostFrom(earlier, merged(one)), ["two"]);
+  assert.deepEqual(lostFrom(earlier, merged(two)), ["one"]);
+  assert.deepEqual(lostFrom(earlier, merged({ ...one, endDate: null })), ["two"]);
+});
+
 void test("two files that share a job can give it once, under any id", () => {
   const earlier = gives({ [A]: ["one"], [B]: ["two"] }, [job("one"), job("two", { files: [B] })]);
   const merged = job("both", { files: [A, B, C] });
@@ -125,6 +136,8 @@ void test("a job stays with each file it was found in, also one that had no CV y
 
 for (const [what, first, second] of [
   ["with a month in one", { startDate: "2020" }, { startDate: "2020-03" }],
+  ["with a month at the end in one", { endDate: "2021" }, { endDate: "2021-03" }],
+  ["with an end missing in one", { endDate: null }, { endDate: "2021" }],
   [
     "with its end alone in one",
     { startDate: null, endDate: "2020" },

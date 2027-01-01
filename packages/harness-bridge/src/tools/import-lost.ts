@@ -118,8 +118,14 @@ function placesOf(earlier: ImportProposal, later: ImportProposal): readonly Plac
  * Whether one entry cannot stand for both. Two jobs of one file stay two. Two files can share a
  * job, unless its names or times differ between them: then the person has to see both.
  */
-const clash = (one: Place, other: Place): boolean =>
-  (one.file !== undefined && one.file === other.file) || !matches(one.entry, other.entry);
+function clash(one: Place, other: Place): boolean {
+  if (one.file !== undefined && one.file === other.file) return true;
+  const [a, b] = [one.entry, other.entry];
+  if (!matches(a, b)) return true;
+  // A lone date can name either end of the other file's contract.
+  if (a.startDate === null || b.startDate === null) return false;
+  return a.endDate !== null && b.endDate !== null && !datesFit(a.endDate, b.endDate);
+}
 
 /** Gives each place an entry of the second proposal, and moves others for it where that helps. */
 function placer() {
