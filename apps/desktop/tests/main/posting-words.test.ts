@@ -34,6 +34,13 @@ void test("words that a page breaks over two lines or holds together are the sam
   assert.equal(showsWords("<template>No longer<br>open</template>", "no longer open"), false);
 });
 
+void test("a posting can spell its closing notice with HTML character references", () => {
+  for (const gap of ["&#160;", "&#xA0;", "&#XA0;", "&#32;"])
+    assert.ok(showsWords(`<p>No longer${gap}open</p>`, "no longer open"), gap);
+  assert.equal(shownIn("It&#8217;s &ndash; it&rsquo;s"), "It’s – it’s");
+  assert.equal(shownIn("&#x110000; &#xD800; &#0; &amp;#39;"), "� � � &#39;");
+});
+
 void test("a script or a style that never ends hides the rest, and one that ends hides itself", () => {
   assert.equal(shownIn("<p>Maps</p><script>say()</script><p>Trees</p>"), "Maps Trees");
   assert.equal(shownIn("<p>Maps</p><style>p { color: red }<p>Trees</p>"), "Maps");

@@ -3,7 +3,16 @@
 // keys, and deleted there. In English and Arabic, against the local form server.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts recordings
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
@@ -136,6 +145,26 @@ const recordOf = async (page: Page, id: string) => {
   return record;
 };
 
+async function retries(run: Run, id: string) {
+  const { app, say } = run;
+  await app.page.goto("applycalm://app/index.html#workspace/new");
+  await shown(app.page.locator("[data-part=record]"), { state: "detached" });
+  const dir = join(app.userData, "workspace", "attachments", id);
+  const kept = `${dir}.kept`;
+  renameSync(dir, kept);
+  writeFileSync(dir, "unreadable folder");
+  const record = await recordOf(app.page, id);
+  await shown(record.getByText(say("recording.readFailed")));
+  unlinkSync(dir);
+  renameSync(kept, dir);
+  const retry = record.getByRole("button", { name: say("run.tryAgain"), exact: true });
+  assert.equal(await retry.count(), 1);
+  await run.shot("retry");
+  await retry.click();
+  assert.ok((await counted(run, record, id)) > 0);
+  assert.equal(await retry.count(), 0);
+}
+
 /** Plays the recording of `id`, moves along it with the keys, and deletes it. */
 async function playsBack({ app, say, shot, ...run }: Run & { readonly rtl: boolean }, id: string) {
   const { page } = app;
@@ -223,6 +252,7 @@ for (const [language, appearance] of [
             assert.equal(statSync(file).mode & 0o777, 0o600);
           }
         await growsOpen(run, id);
+        await retries(run, id);
         await playsBack(run, id);
       } finally {
         await app.close();

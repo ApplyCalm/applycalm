@@ -77,7 +77,7 @@ export function useSought(): Sought {
       else turn([name], !on);
     },
     add: (more) => {
-      if (join(more) === undefined) return false;
+      if (join([text, more].join("\n")) === undefined) return false;
       const parts = partsOf(more);
       setOwn([...new Set([...own, ...parts])]);
       // One of the profile's own that the person writes once more is one they want.

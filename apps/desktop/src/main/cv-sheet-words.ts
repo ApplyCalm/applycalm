@@ -12,8 +12,7 @@ export function sheetIn(language: string): Sheet | undefined {
   const tag = codeOfTag(language);
   if (tag === undefined) return undefined;
   const { language: base, script = "", region = "" } = new Intl.Locale(tag).maximize();
-  // Norwegian's two written forms share these words.
-  const code = base === "nb" || base === "nn" ? "no" : base;
+  const code = base === "nb" ? "no" : base;
   return [`${code}-${script}`, `${code}-${region}`, code]
     .map((one) => SHEETS.get(one))
     .find((sheet) => sheet !== undefined);

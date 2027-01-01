@@ -126,6 +126,12 @@ async function writeComment(page: Page, say: Say, language: "en" | "ar") {
   const written = change.locator("[data-comment]");
   await shown(written.getByText(comment, { exact: true }));
   await shown(written.getByText(say("cv.commentUnsent"), { exact: true }));
+  await open.click();
+  await box.fill("  ");
+  await box.press("ControlOrMeta+Enter");
+  assert.equal(await box.count(), 1);
+  await box.press("Escape");
+  await shown(written.getByText(comment, { exact: true }));
 }
 
 /** What an approval pressed just as the comments went answers, while the agent works on them. */

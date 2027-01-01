@@ -74,13 +74,29 @@ function textShown(page: string): string {
   return shown.join("");
 }
 
-const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " } as const;
-const isNamed = (name: string): name is keyof typeof NAMED => name in NAMED;
+const NAMED = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  rsquo: "’",
+  ndash: "–",
+} as const;
+const isNamed = (name: string): name is keyof typeof NAMED => Object.hasOwn(NAMED, name);
+
+function decoded(mark: string, name: string): string {
+  if (!name.startsWith("#")) return isNamed(name) ? NAMED[name] : mark;
+  const code = Number.parseInt(name.slice(1).replace(/^x/i, "0x"));
+  if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "�";
+  return String.fromCodePoint(code);
+}
 
 /** The text of a part of a posting, each line of its lists apart from the next. */
 export const shownIn = (html: string): string =>
   textShown(html.replaceAll(/<\/?(?:li|p|div|br|h[1-6])(?=[\s/>])/gi, " $&"))
-    .replaceAll(/&(#?\w{2,4});/g, (mark, name: string) => (isNamed(name) ? NAMED[name] : mark))
+    .replaceAll(/&(#(?:\d+|x[\da-f]+)|[a-z]{2,5});/gi, decoded)
     .replaceAll(/\s+/g, " ")
     .trim();
 

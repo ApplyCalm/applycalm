@@ -7,6 +7,7 @@ import { Button, ConfirmDialog, IconButton, Slider } from "@applycalm/ui";
 import type { RecordedPicture } from "../../shared/recording-calls.ts";
 import { count, dayAndSecond, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { ReadFailed } from "../ReadFailed.tsx";
 import { placeOf, withKnown } from "./recording-place.ts";
 import { Section } from "./Section.tsx";
 
@@ -179,6 +180,7 @@ function useRecording({ application, calls }: RecordingProps) {
     const mine = latest.current;
     return () => mine === latest.current;
   }, []);
+  const again = useRef<() => Promise<void>>(undefined);
   useEffect(() => {
     const load = async () => {
       const leads = begins();
@@ -192,6 +194,7 @@ function useRecording({ application, calls }: RecordingProps) {
         if (leads()) setTrouble("read");
       }
     };
+    again.current = load;
     void load();
     const stop = calls.onChanged(application, () => void load());
     return () => {
@@ -215,7 +218,7 @@ function useRecording({ application, calls }: RecordingProps) {
       setTrouble("remove");
     }
   };
-  return { pictures, trouble, deletes, read, remove };
+  return { pictures, trouble, deletes, read, remove, load: async () => again.current?.() };
 }
 
 function DeleteRecording({ onDelete }: { readonly onDelete: () => void }) {
@@ -252,7 +255,7 @@ function DeleteRecording({ onDelete }: { readonly onDelete: () => void }) {
 
 export function Recording(props: RecordingProps) {
   const { t } = useTranslation();
-  const { pictures, trouble, deletes, read, remove } = useRecording(props);
+  const { pictures, trouble, deletes, read, remove, load } = useRecording(props);
   const title = useRef<HTMLHeadingElement>(null);
   // The keyboard goes on from the title, as the button it was on goes with the recording.
   useEffect(() => {
@@ -274,11 +277,14 @@ export function Recording(props: RecordingProps) {
           <DeleteRecording onDelete={() => void remove()} />
         </>
       )}
-      {trouble === undefined ? null : (
+      {trouble === "read" ? (
+        <ReadFailed small words={t("recording.readFailed")} again={load} />
+      ) : null}
+      {trouble === "remove" ? (
         <p role="alert" className="text-small text-danger">
-          {trouble === "read" ? t("recording.readFailed") : t("recording.deleteFailed")}
+          {t("recording.deleteFailed")}
         </p>
-      )}
+      ) : null}
     </Section>
   );
 }

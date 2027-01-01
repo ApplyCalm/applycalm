@@ -258,6 +258,35 @@ void test("a CV's words are in its own language, and English's for a language wi
   }
 });
 
+void test("Norwegian CVs use the chosen written form", async () => {
+  const messages = await startMainI18n("en");
+  const words = (tag: string) => {
+    const sheet = cvWords(messages, tag);
+    return [
+      sheet.summary,
+      sheet.certifications,
+      sheet.otherEntries,
+      sheet.skills,
+      sheet.toNow("2022"),
+    ];
+  };
+  assert.deepEqual(words("nb"), [
+    "Sammendrag",
+    "Sertifiseringer",
+    "Annen erfaring",
+    "Ferdigheter",
+    "2022 til nå",
+  ]);
+  assert.deepEqual(words("no"), words("nb"));
+  assert.deepEqual(words("nn-NO"), [
+    "Samandrag",
+    "Sertifiseringar",
+    "Anna erfaring",
+    "Ferdigheiter",
+    "2022 til no",
+  ]);
+});
+
 // A script Unicode names by the letters it writes with. Some engines give Urdu's as Aran.
 const LETTERS = new Map([
   ["Jpan", "Han"],
@@ -271,7 +300,7 @@ void test("a CV in each language of the table has all its words, in that languag
   const messages = await startMainI18n("en");
   const english = cvWords(messages, "en");
   const languages = Object.keys(sheets);
-  assert.equal(languages.length, 37);
+  assert.equal(languages.length, 38);
   for (const language of languages) {
     const { years, toNow, ...headings } = cvWords(messages, language);
     const said = Object.values(headings);

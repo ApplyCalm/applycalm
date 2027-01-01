@@ -70,6 +70,14 @@ async function searchesWhatIsWritten(page: Page, say: Say) {
   await chip.press("Enter");
   assert.ok(await add.evaluate(holdsKeys));
   await button(page, say("findJobs.remove", { name: "Leeds" })).click();
+  await box.fill(Array.from({ length: 12 }, (_, i) => `Role ${i}`).join("; "));
+  await add.click();
+  await chip.fill("York");
+  await chip.press("Enter");
+  await shown(main(page).getByText(say("findJobs.most"), { exact: true }));
+  assert.equal(await chip.inputValue(), "York");
+  await chip.press("Escape");
+  await box.fill("Map designer");
   // A chip that Enter cannot add stays in its field, and a click in the box keeps the keys there.
   await add.click();
   await chip.fill("a".repeat(WISH_MAX + 1));

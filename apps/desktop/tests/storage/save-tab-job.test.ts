@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TabState } from "@applycalm/browser-engine/tab";
 import type { StartsAs } from "../../src/main/job-start.ts";
+import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { saveTabJob } from "../../src/main/save-tab-job.ts";
 
 interface Started {
@@ -31,6 +32,7 @@ async function save(current: TabState | null, search: number | null = null, open
   const started: Started[] = [];
   const changed: number[] = [];
   const services = {
+    saving: oneAtATime(),
     currentTab: () => current,
     openJob: () => open,
     start: async (link: string, as: StartsAs) => {
@@ -101,6 +103,41 @@ void test("a job saved inside a job search starts in it", async () => {
   ]);
 });
 
+void test("a queued save keeps the page and application shown before the agent check", async () => {
+  const saving = oneAtATime();
+  const gate = Promise.withResolvers<void>();
+  const busy = saving.inTurn(() => gate.promise);
+  const checked = Promise.withResolvers<void>();
+  let current = tab("https://jobs.example.com/one", "First");
+  let open = 7;
+  const started: unknown[] = [];
+  const saved = saveTabJob(
+    {
+      saving,
+      currentTab: () => current,
+      openJob: () => open,
+      start: async (link, options) => {
+        started.push([link, options.roleTitle, options.from]);
+        return { kind: "started", application: 12 };
+      },
+      changed: () => undefined,
+    },
+    null,
+    async () => {
+      await checked.promise;
+      return undefined;
+    },
+  );
+  current = tab("https://jobs.example.com/two", "Second");
+  open = 8;
+  gate.resolve();
+  await busy;
+  assert.deepEqual(started, []);
+  checked.resolve();
+  await saved;
+  assert.deepEqual(started, [["https://jobs.example.com/one", "First", 7]]);
+});
+
 void test("a job saved from a page that names the fallback agent starts with it", async () => {
   const chosen = {
     account: null,
@@ -111,6 +148,7 @@ void test("a job saved from a page that names the fallback agent starts with it"
   };
   const asked: StartsAs[] = [];
   const services = {
+    saving: oneAtATime(),
     currentTab: () => tab("https://orchard-lane.example/jobs/1", "Support Engineer"),
     openJob: () => undefined,
     start: async (_link: string, as: StartsAs) => {
@@ -119,6 +157,6 @@ void test("a job saved from a page that names the fallback agent starts with it"
     },
     changed: () => undefined,
   };
-  await saveTabJob(services, null, chosen);
+  await saveTabJob(services, null, async () => chosen);
   assert.deepEqual(asked[0]?.chosen, chosen);
 });

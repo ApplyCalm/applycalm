@@ -960,7 +960,7 @@
       "on": "On",
       "off": "Off",
       "versions": "Check for new versions of ApplyCalm and AI tools",
-      "versionsAbout": "When it starts and then once a day, ApplyCalm asks GitHub whether a newer ApplyCalm is out. When you open Providers, it asks the public download sites of Codex, Claude Code, OpenCode and Pi for their newest version. The sites see your internet address and nothing else about you.",
+      "versionsAbout": "At startup and once a day, ApplyCalm checks GitHub for updates. When you open Providers, it checks for updates to tools whose installation source it recognizes. Depending on the source, it asks npm, Homebrew or the tool maker’s website. These sites see your IP address and nothing else about you.",
       "runs": "Keep running with the window closed",
       "runsAbout": "After you close the window, your agent finishes its work, ApplyCalm keeps checking the employers you follow for new jobs, and you still get the notifications that are on. To open the window again or quit, use the ApplyCalm icon. ApplyCalm does not start by itself with your computer.",
       "runsIcon": "If your computer can’t show that icon, closing the window still quits ApplyCalm.",
@@ -2386,6 +2386,7 @@
     "state": {
       "newTitle": "Open the list of jobs",
       "newSite": "Type a site’s address in the browser, such as linkedin.com, and sign in there if you need to.",
+      "openFailed": "The page did not open. Press the site’s name again.",
       "newList": "Search on that site until you see its list of jobs.",
       "newPress": "Have ApplyCalm read that list.",
       "noListTitle": "No jobs found on this page",
