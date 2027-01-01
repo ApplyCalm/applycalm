@@ -197,13 +197,17 @@ void test("Quit saves a site answer that arrives while the other stops are runni
 });
 
 void test("Quit waits for a Send it still saving its choice and cancels that release", async () => {
-  const { application, held, untilTold, notes } = await lines((id) => id);
+  const { application, held, untilTold, during, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
-  const sending = held.send(application, "4f0c");
-  await held.quit();
+  const over: string[] = [];
+  const quitting = Promise.withResolvers<void>();
+  // Quit comes as the choice is being written.
+  during.write = () => quitting.resolve(held.quit().then(() => void over.push("Quit")));
+  const sending = held.send(application, "4f0c").then(() => over.push("Send it"));
+  await Promise.all([quitting.promise, sending]);
+  assert.deepEqual(over, ["Send it", "Quit"]);
   assert.deepEqual(await notes(), [heldNote("4f0c")]);
-  await sending;
 });
 
 void test("a failed hold stays on the run that received it when a new run starts before the retry", async () => {
@@ -321,17 +325,19 @@ void test("a newer form on another application's line leaves the end of the one 
 });
 
 void test("a note not kept is tried again a while later until it is kept, though nothing else happens", async () => {
-  const lined = await lines((id) => id);
-  const { held, refusing, retries, untilTold, notes } = lined;
+  const { held, refusing, retries, nextRetry, untilTold, notes } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
   refusing.writes = 3;
   held.watch.ended(form("4f0c"), "sent");
   await untilTold(2);
-  retries.shift()?.();
-  // The read waits for the retry, which fails and sets the next, and tries once more itself.
-  await readOf(lined);
-  assert.equal(retries.length, 1);
+  // Two retries fail, and each sets the next. A read of the job would try the note itself.
+  for (const _ of [1, 2]) {
+    const next = nextRetry();
+    retries.shift()?.();
+    await next;
+  }
+  assert.deepEqual([refusing.writes, retries.length], [0, 1]);
   retries.shift()?.();
   await untilTold(3);
   const ended4f0c = { kind: "heldEnded", form: "4f0c", sent: true };

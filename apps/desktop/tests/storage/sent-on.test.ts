@@ -21,7 +21,7 @@ import type { JobRunOptions } from "../../src/main/job-run.ts";
 import { knownNames } from "../../src/main/looked-names.ts";
 import { passes } from "../../src/main/passes-on.ts";
 import { turnProposals } from "../../src/main/proposed-jobs.ts";
-import { MOST_SENT, turnMessages } from "../../src/main/sent-on.ts";
+import { turnMessages } from "../../src/main/sent-on.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
@@ -187,7 +187,7 @@ void test("a no holds in the next turn too, until the person writes there again"
 );
 
 void test(
-  "another message waits for the first one's answer, and a turn sends a limited number",
+  "another message waits for the first one's answer, and a turn sends five at most",
   LIMIT,
   () =>
     inWorkspace(async (workspace, folder) => {
@@ -199,10 +199,10 @@ void test(
       assert.equal(live.waitingApprovals(application).length, 1);
       await live.answerApproval(application, { run, number: 1, allowed: true });
       await first;
-      for (let more = 1; more < MOST_SENT; more += 1)
+      for (const more of [1, 2, 3, 4])
         await at.answered({ to, text: `Message ${String(more)}` }, true);
       saidNo(await at.send({ to, text: "One more." }), /which is the most/);
-      assert.equal((await workspace(messagesOf(to))).length, MOST_SENT);
+      assert.equal((await workspace(messagesOf(to))).length, 5);
     }),
 );
 

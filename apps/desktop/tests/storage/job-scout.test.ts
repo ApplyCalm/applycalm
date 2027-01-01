@@ -212,10 +212,13 @@ void test(
     await scout.follow(listOf("strict-2"), "");
     await scout.follow("https://jobs.lever.co/strict-3", "");
     await sweepAt(NOW);
-    assert.equal(
-      (await workspace(listEmployers)).every(({ readAt }) => readAt !== null),
-      true,
-    );
+    const followed = await workspace(listEmployers);
+    assert.deepEqual(followed.map(({ name }) => name).toSorted(), [
+      "Strict 1",
+      "Strict 2",
+      "Strict 3",
+    ]);
+    assert.ok(followed.every(({ readAt }) => readAt !== null));
     answers.set(feedOf("strict-1"), { status: 429 });
     await sweepAt(NOW + DAY);
     assert.deepEqual(["strict-1", "strict-2"].map(timesAsked), [2, 1]);

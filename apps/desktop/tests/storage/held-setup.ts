@@ -41,6 +41,8 @@ export async function atWork(
 function waitsOn(told: readonly number[], telling: EventEmitter) {
   return {
     nextChange: () => once(telling, "told"),
+    /** Waits until a note that was not kept sets its next try. */
+    nextRetry: () => once(telling, "retry"),
     /** Waits until the page was told of `count` changes in all. */
     untilTold: async (count: number) => {
       while (told.length < count) await once(telling, "told");
@@ -123,7 +125,9 @@ export async function lines(line: LineFor, timer: "scheduled" | "none" = "schedu
     },
     failed: (error) => failures.push(String(error)),
     journal: heldJournal(folder).write,
-    ...(timer === "scheduled" ? { later: (retry: () => void) => retries.push(retry) } : {}),
+    ...(timer === "scheduled"
+      ? { later: (retry: () => void) => telling.emit("retry", retries.push(retry)) }
+      : {}),
   });
   return {
     folder,

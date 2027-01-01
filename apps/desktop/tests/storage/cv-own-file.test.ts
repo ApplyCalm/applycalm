@@ -12,7 +12,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { addApplication } from "@applycalm/core/applications";
 import { listOriginals, originalOf, sendOriginal } from "@applycalm/core/cv-originals";
-import { addCv } from "@applycalm/core/cvs";
+import { addCv, listCvs } from "@applycalm/core/cvs";
 import { deleteApplication } from "@applycalm/core/delete";
 import { saveProfile } from "@applycalm/core/profile";
 import { removeCv } from "@applycalm/core/remove-cv";
@@ -30,7 +30,7 @@ import { heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
 import { withRecordingsStill } from "../../src/main/recording-files.ts";
 import { exportMarked } from "../../src/main/workspace-export.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
 import { tempFolder } from "../temp-folder.ts";
 import { exportedAround, longEnough } from "./export-setup.ts";
@@ -143,7 +143,7 @@ void test("showing the file names it as the disk does, when a copy wrote its let
   assert.deepEqual(shown, [join(dir, name.normalize("NFD"))]);
 });
 
-void test("removing a CV removes its file, and a file that would not go is reported", async () => {
+void test("removing a CV removes its file", async () => {
   const { workspace, folder, cv, given } = await withCv();
   await attachOwnFile(
     { workspace, folder },
@@ -153,6 +153,23 @@ void test("removing a CV removes its file, and a file that would not go is repor
   await removeCvAndFile({ workspace, folder }, cv, assert.ifError);
   assert.equal(existsSync(join(folder, "cvs", String(cv))), false);
   assert.equal((await workspace(listOriginals(folder))).size, 0);
+});
+
+void test("files that could not be cleaned up after a CV was removed are told of", async () => {
+  const { workspace, folder, cv } = await withCv();
+  let asks = 0;
+  // The first question removes the CV, and the second looks for the files no CV has.
+  const failing: Workspace = (effect) =>
+    (asks += 1) === 2 ? Promise.reject(new Error("The file is held")) : workspace(effect);
+  const failures: string[] = [];
+  await removeCvAndFile({ workspace: failing, folder }, cv, (error) =>
+    failures.push(String(error)),
+  );
+  assert.deepEqual(failures, ["Error: The file is held"]);
+  assert.equal(
+    (await workspace(listCvs)).some(({ id }) => id === cv),
+    false,
+  );
 });
 
 void test("a start removes the file of a CV whose removal the app closed on", async () => {

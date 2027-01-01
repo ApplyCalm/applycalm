@@ -15,13 +15,7 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { type AddEnded, approvals } from "../../src/main/job-approvals.ts";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
 import { within } from "../../src/main/one-card.ts";
-import {
-  linksIn,
-  MOST_PROPOSED,
-  type Proposing,
-  proposals,
-  turnProposals,
-} from "../../src/main/proposed-jobs.ts";
+import { linksIn, type Proposing, proposals, turnProposals } from "../../src/main/proposed-jobs.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
@@ -125,21 +119,25 @@ void test(
   LIMIT,
   async () => {
     const answered = Promise.withResolvers<AddEnded>();
-    const { propose, shown } = turn([], { ask: () => answered.promise, holdMs: 1 });
+    const asked: ProposedJob[] = [];
+    const ask: Proposing["ask"] = (job) => {
+      asked.push(job);
+      return answered.promise;
+    };
+    const { propose } = turn([], { ask, holdMs: 1 });
     assert.deepEqual(await propose(GRID), { status: "waitsForYes" });
     const second = await propose({ ...GRID, role: "Engineer" });
     assert.ok(second.status === "no");
     assert.match(second.message, /still waits/);
-    assert.equal(shown.length, 0);
+    assert.deepEqual(asked, [GRID]);
     answered.resolve(NO);
 
-    const many = turn(Array.from({ length: MOST_PROPOSED }, () => NO));
-    for (let at = 0; at < MOST_PROPOSED; at += 1)
-      await many.propose({ ...GRID, role: `Role ${at}` });
+    const many = turn([NO, NO, NO, NO, NO]);
+    for (const at of [1, 2, 3, 4, 5]) await many.propose({ ...GRID, role: `Role ${at}` });
     const over = await many.propose({ ...GRID, role: "One more" });
     assert.ok(over.status === "no");
     assert.match(over.message, /which is the most/);
-    assert.equal(many.shown.length, MOST_PROPOSED);
+    assert.equal(many.shown.length, 5);
   },
 );
 

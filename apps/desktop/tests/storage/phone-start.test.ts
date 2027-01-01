@@ -59,7 +59,7 @@ void test("a link from a phone starts one application, whose agent works at once
     assert.ok(answer.kind === "started");
     const application = Number(answer.application);
     await app.began(application, 0);
-    assert.deepEqual(new Set(await linksOf(desk)), new Set([LINK, NEW]));
+    assert.deepEqual((await linksOf(desk)).map(String).toSorted(), [LINK, NEW].toSorted());
     assert.equal(app.tasks(), 1);
     // It has no pick of its own, so each of its turns follows Settings.
     assert.equal(await desk.workspace(agentChoiceOf(application)), undefined);

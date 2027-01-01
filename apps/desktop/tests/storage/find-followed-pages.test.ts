@@ -227,6 +227,7 @@ void test("a look again compares no job that an earlier Stop left of an employer
       }),
     turn(lists([row(1, "Editor 5")])),
     turn(judged(1)),
+    turn(judged(2)),
   ]);
   page.reads = () => ({ refused: "unreadable" });
   // The two of Kestrel Maps join, and the Stop comes before anything compared them.
@@ -244,6 +245,7 @@ void test("a look again compares no job that an earlier Stop left of an employer
   assert.deepEqual(await unjudged(), ["Map Editor", "Map Tester"]);
   // The list's own press still compares them.
   started(await flow.judge(String(search)));
+  assert.deepEqual(await unjudged(), []);
 });
 
 void test("jobs of employers go into no other list", async () => {

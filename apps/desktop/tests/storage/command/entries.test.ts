@@ -170,6 +170,7 @@ void test("the application a link started is the first with that link since then
     "started",
     Effect.gen(function* () {
       yield* adding("Older");
+      yield* adding("Newer");
       const since = "2999-01-01T00:00:00.000Z";
       assert.equal(yield* startedFrom(LINK, since), undefined);
       assert.equal(yield* startedFrom(LINK, "2000-01-01T00:00:00.000Z"), 1);

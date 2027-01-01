@@ -202,8 +202,8 @@ void test("an entry under no job is edited in place and stays under no job", asy
   };
   const profile = await run(folder, saveEntry(input));
   assert.deepEqual(
-    profile.others.map((entry) => [entry.name, entry.text, entry.company]),
-    [["Refunds", "Cut the refund tickets by a third.", "Orchard Lane"]],
+    profile.others.map((entry) => [entry.id, entry.name, entry.text, entry.company]),
+    [[String(id), "Refunds", "Cut the refund tickets by a third.", "Orchard Lane"]],
   );
 });
 

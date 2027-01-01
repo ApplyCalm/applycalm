@@ -146,9 +146,13 @@ void test("Read my CVs hands back the review, and Save keeps what was ticked, on
 });
 
 void test("Save keeps the file the run read, byte for byte, and the agent gets its text alone", async () => {
-  const { flow, workspace, folder } = flowOn(() => fakeHarness(PROPOSE));
+  const tasks: string[] = [];
+  const told = async (task: string) => void tasks.push(task);
+  const { flow, workspace, folder } = flowOn(() => fakeHarness(PROPOSE, {}, told));
   const files = [...FILES];
   await flow.find(files);
+  const sent = tasks.map((task): unknown => JSON.parse(task.split("\n").at(-1) ?? ""));
+  assert.deepEqual(sent, [FILES.map(({ name, text }) => ({ name, text }))]);
   // What the person adds or removes after the run read the files changes nothing of this Save.
   files.pop();
   assert.deepEqual(await flow.save(SAVE), { kind: "saved", cvs: [1] });

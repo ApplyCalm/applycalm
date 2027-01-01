@@ -7,7 +7,7 @@ import { helpersOf, readHandoverBrief } from "@applycalm/core/helpers";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, SqlError } from "effect/sql";
 import {
   heardCleaning,
   NO_PROVIDERS,
@@ -108,6 +108,8 @@ const refuseStop = Effect.gen(function* () {
   yield* sql`CREATE TRIGGER refuse_stop BEFORE UPDATE ON agent_runs
               BEGIN SELECT RAISE(ABORT, 'Cannot save the stop'); END`;
 });
+const refusal = (error: unknown) =>
+  SqlError.isSqlError(error) && String(error.reason.cause).includes("Cannot save the stop");
 const allowStop = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`DROP TRIGGER refuse_stop`;
@@ -128,11 +130,11 @@ void test("a Stop the app could not save fails for the person, ends the helper, 
       const helper = await runner.delegate({ task: "Check the gaps." });
       assert.ok(helper.ok);
       await workspace(refuseStop);
-      await assert.rejects(runner.stopOne(helper.taskId));
+      await assert.rejects(runner.stopOne(helper.taskId), refusal);
       assert.equal(unsaved.length, 1, "the error log is told that its own end was not saved");
       assert.deepEqual(readdirSync(runsDir), [], "the helper ended and left no folder");
       assert.equal(changes, 1);
-      await assert.rejects(runner.stopOne(helper.taskId), "it is still not saved");
+      await assert.rejects(runner.stopOne(helper.taskId), refusal);
       assert.deepEqual(await statesIn(workspace, app), ["working"]);
 
       await workspace(allowStop);

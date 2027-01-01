@@ -267,8 +267,10 @@ for (const fails of [false, true])
         () => true,
         () => false,
       );
-      const ending = app.build.end();
+      let over = false;
+      const ending = app.build.end().finally(() => (over = true));
       await turnOver();
+      assert.equal(over, false, "it waits for the save");
       gate.fails = fails;
       release.resolve();
       assert.equal(await saving, !fails);

@@ -11,7 +11,7 @@ import {
 } from "@applycalm/core/applications";
 import { renameApplication } from "@applycalm/core/threads";
 import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, SqlError } from "effect/sql";
 import { browserProfiles } from "../../src/main/browser-profiles.ts";
 import { forkSteps } from "../../src/main/fork-steps.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
@@ -172,6 +172,9 @@ void test("the agent's tools write on a connection of their own while a copy is 
   await making;
 });
 
+const byTrigger = (error: unknown) =>
+  SqlError.isSqlError(error) && String(error.reason.cause).includes("made-up refusal");
+
 void test("a copy whose profile can't be kept leaves no file, and the next one is made", async () => {
   const { profiles, workspace, folder, first, copy } = await copied();
   await profiles.give(first, WORK);
@@ -181,7 +184,7 @@ void test("a copy whose profile can't be kept leaves no file, and the next one i
   await run(`CREATE TRIGGER refuse BEFORE INSERT ON application_profiles
     WHEN EXISTS (SELECT 1 FROM agent_runs WHERE application_id = NEW.application_id)
     BEGIN SELECT RAISE(ABORT, 'made-up refusal'); END`);
-  await assert.rejects(copy());
+  await assert.rejects(copy(), byTrigger);
   assert.equal(readdirSync(join(folder, "applications")).length, 1);
   assert.equal((await workspace(listApplications)).length, 1);
   await run("DROP TRIGGER refuse");

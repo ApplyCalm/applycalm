@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { personsFromStart } from "@applycalm/browser-engine/owner";
+import { endTurn } from "@applycalm/core/approvals";
 import { askSite, runsOf, startRun } from "@applycalm/core/runs";
 import type { StepMode } from "@applycalm/core/step-mode";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -217,13 +218,20 @@ void test(
   },
 );
 
-void test("the turn's end and the person's hand on the tab each end a card as a no", LIMIT, () =>
-  inWorkspace(async (workspace, folder) => {
-    const { application, asked, taken, ended, typed, live } = await turn(workspace, folder, "ask");
-    const first = await asked();
-    taken.abort();
-    assert.deepEqual(await first.heard, { refused: "no_yes_came" });
-    ended.abort();
-    assert.deepEqual([typed, live.waitingApprovals(application)], [[], []]);
-  }),
+void test(
+  "the turn's end and the person's hand on the tab each end a card as a no",
+  LIMIT,
+  async () => {
+    for (const by of ["taken", "ended"] as const)
+      await inWorkspace(async (workspace, folder) => {
+        const made = await turn(workspace, folder, "ask");
+        const { heard } = await made.asked();
+        made[by].abort();
+        assert.deepEqual(await heard, { refused: "no_yes_came" }, by);
+        assert.deepEqual([made.typed, made.live.waitingApprovals(made.application)], [[], []], by);
+        // The turn's own end keeps the answer of a card it closed.
+        if (by === "ended") await workspace(endTurn(made.run, "ended"));
+        assert.deepEqual(await made.kept(), ["unanswered"], by);
+      });
+  },
 );

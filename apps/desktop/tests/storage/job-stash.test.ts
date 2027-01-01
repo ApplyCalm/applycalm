@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, listApplications } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
 import type { Mention } from "@applycalm/core/mentions";
 import { addEntry } from "@applycalm/core/profile";
@@ -187,13 +187,15 @@ void test("a draft whose mentions cannot be checked is not kept, so a second try
 });
 
 void test("the drafts of every application are marked from one read of what is still there", async () => {
-  const { services, workspace } = await opened("job-stash-reads");
+  const { services, stash, workspace } = await opened("job-stash-reads");
   let reads = 0;
   const counted: Workspace = (effect) => {
     reads += 1;
     return workspace(effect);
   };
   const readsNow = async () => {
+    for (const { id } of await workspace(listApplications))
+      await stash.put({ application: String(id), ...words("One.") });
     reads = 0;
     await markDrafts({ ...services, workspace: counted });
     return reads;
@@ -210,10 +212,12 @@ void test("a stash that cannot be read is told of and keeps no other from its ma
   const [entry] = await mentioned(services);
   for (const one of [broken, id])
     await stash.put({ application: String(one), ...words("One."), mentions: [entry] });
-  writeFileSync(join(services.folder, "attachments", String(broken), "stash.json"), "{");
+  const fileOf = (one: number) => join(services.folder, "attachments", String(one), "stash.json");
+  writeFileSync(fileOf(broken), "{");
   await workspace(removeEntry(entry.id));
   await assert.rejects(markDrafts(services), AggregateError);
-  const [held] = await stash.read(String(id));
+  // A read marks what it finds, so only the file tells what the marks did.
+  const [held] = parseStash(JSON.parse(readFileSync(fileOf(id), "utf8")));
   assert.deepEqual(held?.mentions, [markOf(entry)]);
 });
 

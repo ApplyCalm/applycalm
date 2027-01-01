@@ -51,6 +51,10 @@ const bytesIn = (folder: string) =>
     .toSorted()
     .map((file) => [file, readFileSync(file).toString("base64")]);
 
+/** The links of the workspace in `folder`, in the order of their letters. */
+const sortedLinks = async (folder: string) =>
+  (await links(openWorkspace(folder))).map(String).toSorted();
+
 /** A start that works, up to where it keeps the workspace it opened. */
 async function starts(data: string) {
   const folder = await workspaceFolder(data);
@@ -265,19 +269,21 @@ void test("a start that fails on the restored workspace brings the one of before
 void test("a start says that another workspace takes the place of the one before, and only then", async () => {
   const { data, copy } = await exported();
   // Which workspace is in place at each swap, seen before it moves.
-  const swaps: number[] = [];
+  const swaps: (readonly string[])[] = [];
   const start = () =>
     workspaceFolder(data, undefined, () => {
-      swaps.push(readdirSync(data).filter((name) => name.startsWith("workspace")).length);
+      swaps.push(readdirSync(data).toSorted());
     });
   await start();
   assert.deepEqual(swaps, []);
   await stageBackup(data, copy, TIME);
   await start();
-  assert.equal(swaps.length, 1);
+  const atRestore = ["workspace", `workspace-restoring-${TIME}`];
+  assert.deepEqual(swaps, [atRestore]);
   // That start failed, so this one puts the workspace of before back.
   await start();
-  assert.equal(swaps.length, 2);
+  const wayBack = ["workspace", `workspace-before-restore-${TIME}`, "workspace-restore-tried"];
+  assert.deepEqual(swaps, [atRestore, wayBack]);
   await start();
   assert.equal(swaps.length, 2);
 });
@@ -410,4 +416,10 @@ void test("a second restore in the same second keeps the workspace set aside fir
     `workspace-before-restore-${TIME}`,
     `workspace-before-restore-${TIME}-2`,
   ]);
+  const first = "https://jobs.example.com/first";
+  assert.deepEqual(await sortedLinks(asideOf(data, TIME)), [
+    first,
+    "https://jobs.example.com/since",
+  ]);
+  assert.deepEqual(await sortedLinks(`${asideOf(data, TIME)}-2`), [first]);
 });

@@ -114,17 +114,19 @@ void test("a fallback agent whose account is removed while its search is read is
     let settings: Settings = { ...CODEX, cliModel: "claude/opus", fallback: work };
     const removing: Workspace = async (effect) => {
       const done = await workspace(effect);
-      settings = { language: "en", appearance: "light", cliModel: "claude/opus" };
+      settings = { ...settings, codexAccounts: [] };
       return done;
     };
     const search = String(await workspace(addSearch("Backend roles, remote")));
-    const services = servicesOf(removing, settings, {
-      settings: () => settings,
-      agentOf: (pick) => runAgent("", settings, pick),
-      heard: heardOf("claude"),
-    });
+    const services = (read: Workspace) =>
+      servicesOf(read, settings, {
+        settings: () => settings,
+        agentOf: (pick) => runAgent("", settings, pick),
+        heard: heardOf("claude"),
+      });
     const to = { fallback: work, instead: { ...CLAUDE, effort: null, accountName: null } };
-    await assert.rejects(chosenFallback(services, { search, to }));
+    assert.deepEqual(await chosenFallback(services(workspace), { search, to }), work);
+    await assert.rejects(chosenFallback(services(removing), { search, to }), /has changed/);
   }));
 
 void test("nothing stands in for a search whose account was removed as the person pressed Send", () =>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { runsOf } from "@applycalm/core/runs";
 import { atWork, form, heldNote, interruptedPress, lines, readOf } from "./held-setup.ts";
 
 async function cancelledForm(timer: "scheduled" | "none") {
@@ -367,17 +368,22 @@ void test("after a read saves an answer, its timer cannot take a correction's re
   assert.deepEqual(retries, []);
 });
 
-void test("Quit during Send it keeps the note of the person's own press that sent the form", async () => {
-  const { application, held, untilTold, during, notes } = await lines((id) => id);
+void test("Quit during Send it keeps the note of the person's own press that sent the form", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 3, 10) });
+  const { application, workspace, held, untilTold, during } = await lines((id) => id);
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
-  let ends: Promise<unknown> = Promise.resolve();
+  const ends = Promise.withResolvers<unknown>();
   during.write = () => {
     // Quit stops Send it as its note is written, and the page then sends the form by a press in it.
-    ends = Promise.all([held.quit(), held.watch.letGo(form("4f0c"))]);
+    t.mock.timers.tick(1000);
+    ends.resolve(Promise.all([held.quit(), held.watch.letGo(form("4f0c"))]));
   };
   await held.send(application, "4f0c");
-  await ends;
-  const kinds = new Set((await notes()).map(({ kind }) => kind));
-  assert.deepEqual([...kinds], ["held", "heldLetGo"]);
+  await ends.promise;
+  const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
+  assert.equal(events[0]?.kind, "held");
+  // The card's press may be noted before it, and the one in the page came a second later.
+  const inPage = { kind: "heldLetGo", form: "4f0c", at: "2026-12-03T10:00:01.000Z" };
+  assert.deepEqual(events.slice(1).at(-1), inPage);
 });

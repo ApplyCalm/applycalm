@@ -78,12 +78,15 @@ void test("it says the same again before the lock screen counts it as old", asyn
 });
 
 void test("a wait from before the last change says nothing", async () => {
-  const { desk, changed, pass } = await closed();
+  const { desk, changed, passOne, drawn } = await closed();
   await asksSite(desk, "Harbor Grid", "Designer");
   await changed();
   passedOn(desk);
-  assert.deepEqual(await pass(), [RENEW_MS, RENEW_MS]);
-  assert.equal(passedOn(desk).length, 1);
+  assert.equal(await passOne(), RENEW_MS);
+  assert.deepEqual(passedOn(desk), []);
+  assert.equal(await passOne(), RENEW_MS);
+  const again = { status: "status-1", shows: await drawn(), news: false };
+  assert.deepEqual(passedOn(desk), [again]);
 });
 
 void test("it goes once nothing waits and nothing works, and is not called again", async () => {

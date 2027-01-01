@@ -17,6 +17,8 @@ import { fileURLToPath } from "node:url";
 import { type GivenCvFile, keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
 import { append, runsOf, startRun } from "@applycalm/core/runs";
 import { waitingTailoring } from "@applycalm/core/tailor";
+import { Effect } from "effect";
+import { SqlClient, SqlError } from "effect/sql";
 import { CvChanged, saveApproval, toApprove, withOwnFile } from "../../src/main/cv-approval.ts";
 import { recoverApprovals } from "../../src/main/cv-recover.ts";
 import { folderOf, showCvFile } from "../../src/main/cv-saved.ts";
@@ -153,13 +155,30 @@ void test("an approval of the person's file leaves that one alone in its folder"
   assert.deepEqual(readFileSync(join(dir, "resume.pdf")), BYTES);
 });
 
-void test("an approval that fails brings back every file it set aside", async () => {
+void test("an approval refused before it moves anything leaves every file as it was", async () => {
   const made = await withFile();
   const dir = leave(made.at, "Rana CV.docx", "resume.pdf");
   mkdirSync(join(made.at, "resume.json"));
   await assert.rejects(made.approve(), /link or special file/);
   assert.deepEqual(readdirSync(dir).toSorted(), ["Rana CV.docx", "resume.pdf"]);
   assert.equal(readFileSync(join(dir, "resume.pdf"), "utf8"), "the file of before");
+  assert.ok(await made.workspace(waitingTailoring(made.application)));
+});
+
+void test("an approval the database refuses brings back every file it set aside", async () => {
+  const made = await withFile();
+  const dir = leave(made.at, "Rana CV.docx", "resume.pdf");
+  await made.workspace(
+    Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql`CREATE TRIGGER refuse BEFORE UPDATE ON agent_runs
+        BEGIN SELECT RAISE(ABORT, 'made-up refusal'); END`,
+    ),
+  );
+  await assert.rejects(made.approve(), SqlError.isSqlError);
+  assert.deepEqual(readdirSync(dir).toSorted(), ["Rana CV.docx", "resume.pdf"]);
+  for (const name of readdirSync(dir))
+    assert.equal(readFileSync(join(dir, name), "utf8"), "the file of before");
   assert.ok(await made.workspace(waitingTailoring(made.application)));
 });
 

@@ -102,7 +102,7 @@ void test("an exclusion while printing leaves approval pending and saves no outd
   }
 });
 
-void test("a failed record write removes the unapproved PDF and leaves the CV ready for retry", async () => {
+void test("an approval refused for a folder at its record writes nothing, and goes through once that is gone", async () => {
   const { folder, workspace, application, messages } = await waiting();
   const approval = await workspace(toApprove(application, [], messages));
   const at = await workspace(folderOf(folder, application));

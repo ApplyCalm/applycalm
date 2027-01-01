@@ -126,12 +126,20 @@ void test("a phone reads a fork, and sends the person to the computer for its fo
 });
 
 void test("a copy of the workspace keeps which applications belong together", async () => {
-  const { folder, workspace, first } = await pair("fork-copy");
+  const { folder, workspace, first, made } = await pair("fork-copy");
   const place = mkdtempSync(join(testFolder("fork-copies"), "place-"));
   const copy = await exportWorkspace(folder, place, {
     backupDb: (target) => workspace(backupDatabase(target)),
   });
-  assert.deepEqual(await openWorkspace(copy)(familyOf(first)), await workspace(familyOf(first)));
+  const family = await workspace(familyOf(first));
+  assert.deepEqual(
+    family.map(({ id, cameFrom }) => [id, cameFrom]),
+    [
+      [first, null],
+      [made, first],
+    ],
+  );
+  assert.deepEqual(await openWorkspace(copy)(familyOf(first)), family);
 });
 
 /** An application a form of which is on its way, and what its copy tells once that ended as `end`. */

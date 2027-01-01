@@ -7,6 +7,7 @@ import { LISTED_AT_ONCE, PhoneApplications } from "@applycalm/core/phone-link/ap
 import { forkApplication } from "@applycalm/core/forks";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { Effect, Schema } from "effect";
+import { TestClock } from "effect/testing";
 import { listListedApplications } from "../../src/main/applications-view.ts";
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
@@ -22,6 +23,12 @@ const ORCHARD: NewApplication = {
   sourceUrl: "https://orchard-lane.example/jobs/1",
   status: "applied",
 };
+
+/** How many of a long list changed before the others, and how many after them. */
+const EDGE = 10;
+
+const addMany = (many: number) =>
+  Effect.forEach(Array.from({ length: many }), () => addApplication(ORCHARD));
 
 /** Serves the list as applications-ipc.ts does for the page. */
 function servesList({ calls, workspace }: Desk): void {
@@ -107,23 +114,34 @@ void test("a long list comes in parts that hold each application once, in the pa
     servesList(desk);
     const { workspace } = desk;
     const count = 2 * LISTED_AT_ONCE + 1;
-    // Many change in the same millisecond, so their time alone does not say where a part ends.
-    await workspace(Effect.forEach(Array.from({ length: count }), () => addApplication(ORCHARD)));
+    // Both parts end among those that changed at one moment, so the time alone does not say where.
+    const later = Effect.andThen(TestClock.adjust("1 minute"), addMany(EDGE));
+    const seeds = Effect.all([
+      addMany(EDGE),
+      TestClock.adjust("1 minute"),
+      addMany(count - 2 * EDGE),
+      later,
+    ]);
+    await workspace(Effect.provide(seeds, TestClock.layer()));
     const { phone } = await paired(desk, "Rana’s phone");
     const ask = asksOn(phone);
     const got: string[] = [];
+    const times: string[] = [];
     const sizes: number[] = [];
     let after: Schema.Json = null;
     for (let more = true; more;) {
       const part = listOf(await ask({ after }));
       assert.equal(part.total, count);
       got.push(...part.applications.map(({ application }) => application));
+      times.push(...part.applications.map(({ changedAt }) => changedAt));
       sizes.push(part.applications.length);
       const last = part.applications.at(-1) ?? assert.fail("A part that comes holds one");
       after = { application: last.application, changedAt: last.changedAt };
       ({ more } = part);
     }
     assert.deepEqual(sizes, [LISTED_AT_ONCE, LISTED_AT_ONCE, 1]);
+    for (const end of [LISTED_AT_ONCE, 2 * LISTED_AT_ONCE])
+      assert.equal(times[end - 1], times[end]);
     assert.deepEqual(
       got,
       (await workspace(listListedApplications)).map(({ id }) => id),

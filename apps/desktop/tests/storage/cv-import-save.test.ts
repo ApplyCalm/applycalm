@@ -270,8 +270,10 @@ void test("each entry is saved under the job the review showed it under", async 
   const input = { cvs: [{ file: EN, name: "Design", title: "Web designer" }], contact: {} };
   await run(folder, saveImport(promoted, { ...input, keep: ["tiles", "sync"] }, none(folder)));
   const byTitle = await titled(folder);
-  assert.equal(byTitle.get("Map tiles")?.roleId, byTitle.get("Engineer")?.id);
-  assert.equal(byTitle.get("Offline sync")?.roleId, byTitle.get("Lead")?.id);
+  const [engineer, lead] = [byTitle.get("Engineer"), byTitle.get("Lead")];
+  assert.ok(engineer && lead);
+  assert.equal(byTitle.get("Map tiles")?.roleId, engineer.id);
+  assert.equal(byTitle.get("Offline sync")?.roleId, lead.id);
 });
 
 void test("a job taken again years later is saved as new, and the CV shows the new one", async () => {

@@ -172,8 +172,9 @@ void test("openEmailDraft builds a safe mailto URL from SQLite and refuses missi
     const openExternal = async (url: string) => {
       opened.push(url);
     };
-    await assert.rejects(() =>
+    await assert.rejects(
       openEmailDraft(workspace, application, openExternal, (t) => void copied.push(t)),
+      /has no saved email draft/,
     );
     assert.equal(opened.length, 0);
 

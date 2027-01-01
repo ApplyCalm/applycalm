@@ -162,11 +162,15 @@ void test(
   LIMIT,
   async () => {
     const ends = Promise.withResolvers<void>();
-    const slowly = () => fakeHarness([], { ended: "failed", starts: () => ends.promise });
+    const atWork = Promise.withResolvers<void>();
+    const slowly = () =>
+      fakeHarness([], { ended: "failed", released: () => ends.promise }, async () =>
+        atWork.resolve(),
+      );
     const { kept, add, use } = importOn(slowly, ACCOUNTS);
     await add();
     const finding = kept.find();
-    await new Promise((resolve) => setImmediate(resolve));
+    await atWork.promise;
     await use((now) => ({ ...now, codexAccount: idOf("codex", 1) }));
     ends.resolve();
     assert.equal((await finding).kind, "refused");

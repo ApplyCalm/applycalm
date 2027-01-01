@@ -133,7 +133,8 @@ void test("a yes to the notice that a later press overtook starts nothing, and i
   const { workspace, made, started, steps, family, approve } = await forked("forks-late");
   await approve();
   const { notice } = await family(made);
-  await steps.goOnPast({ application: String(made), key: notice?.key ?? "" }, overtaken);
+  assert.ok(notice);
+  await steps.goOnPast({ application: String(made), key: notice.key }, overtaken);
   assert.deepEqual(started, []);
   assert.equal(await workspace(dueTurn(made)), "fill");
 });
