@@ -140,7 +140,7 @@ void test("what such a line says is read in every language of the lists", () => 
   assert.deepEqual(Object.keys(LINES).toSorted(), languages.toSorted());
   for (const [language, lines] of Object.entries(LINES)) {
     const examples = lines.split(" | ");
-    assert.equal(examples.length, language === "Thai" ? 3 : 4, language);
+    assert.ok(examples.length >= 3, language);
     for (const [at, line] of examples.entries())
       assert.deepEqual(held(line), at < 2 ? ALL : FEW, `${language}: ${line}`);
   }

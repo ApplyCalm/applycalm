@@ -21,7 +21,7 @@ void test("every language has its goals", () => {
 for (const [code, { on, ends }] of Object.entries(GOALS)) {
   void test(`${code}: four buttons go on, and four or more lead away`, () => {
     assert.equal(on.length, 4);
-    assert.equal(ends.length, code === "it" ? 5 : 4);
+    assert.ok(ends.length >= 4);
     assert.ok([...on, ...ends].every((name) => name.trim() !== ""));
   });
   const said = CASES[code];

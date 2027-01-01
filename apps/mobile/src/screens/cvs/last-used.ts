@@ -15,5 +15,5 @@ export function lastUsed(t: TFunction, { at, now, language }: Used): string {
   const { days, date } = dayOf(at, now, language);
   if (days <= 0) return t("cvs.usedToday");
   if (days === 1) return t("cvs.usedYesterday");
-  return t("cvs.usedOn", { date });
+  return t("cvs.usedOn", { date: date() });
 }

@@ -42,11 +42,11 @@ const dateOf = ({ at, sameYear }: Day, language: Language, month: "short" | "lon
     ...(sameYear ? {} : { year: "numeric" }),
   }).format(at);
 
-/** How many days ago `moment` was by the calendar here, and its date. */
+/** How many days ago `moment` was by the calendar here, and its date, which few rows show. */
 export function dayOf(moment: string, now: number, language: Language) {
   const at = Date.parse(moment);
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  const date = dateOf({ kind: "date", at, sameYear }, language, "long");
+  const date = () => dateOf({ kind: "date", at, sameYear }, language, "long");
   return { days: dayNumber(now) - dayNumber(at), date };
 }
 

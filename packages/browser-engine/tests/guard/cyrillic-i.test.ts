@@ -80,6 +80,7 @@ void test("a private word is the person's in both spellings", () => {
     "Рік народження",
     "Кредитна картка: дійсна до",
   ];
+  // The two differ: a word too short to tell its letters, such as "Рiк", keeps its Latin one.
   assert.deepEqual(agents(names.map(withCyrillicI)), []);
   assert.deepEqual(agents(cyrillic), []);
 });

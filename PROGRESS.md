@@ -46,6 +46,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Another 38 tests of the desktop's pages fail when the behaviour they name breaks. Each was seen to fail on source that was broken for it.
 - 2027-01-01 Settings rows, form pages, confirmations and the end of a held form in the desktop's pages now come from one place each, where two or more copies stood. Nothing changes for a person.
 - 2027-01-01 Comments in the desktop's pages that repeated the code are gone, and seven that were out of date or unclear are right again. Nothing changes for a person.
+- 2027-01-01 The check of the files that the phone app loads also looks into the server's contract, and refuses a database, a late import and a log behind a comment.
 - 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
 - 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.
 - 2027-01-01 After a crash, the app reads the record of a CV through one open file, so nothing can take its place between the check and the read.
@@ -75,4 +76,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 When two CVs list contracts that began together and ended on different dates, ApplyCalm flags a missing contract if the agent combines them during a correction.
 - 2027-01-01 The calendar recognises September in full. Job lists keep the last line when it fits exactly and check whole letters and digits when matching a quote.
 - 2027-01-01 A late edit or removal on the computer can no longer change a different answer saved in the meantime. The workspace keeps the highest answer number it has used.
-- 2027-01-01 Shared answers keep the exact choice, and searches recognize accented titles and the latest location for a link. After a restart, applications keep their order and dates, and the phone keeps the latest comment on each CV change and the computer's Tailscale address.
