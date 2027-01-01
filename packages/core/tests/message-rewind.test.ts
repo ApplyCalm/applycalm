@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "../src/applications.ts";
-import { keepPictures, shownMessages, toldAfterSite } from "../src/attachments.ts";
+import { PictureRefused, keepPictures, shownMessages, toldAfterSite } from "../src/attachments.ts";
 import { dueTurn } from "../src/fit.ts";
 import { buildHandoverBrief } from "../src/helpers.ts";
 import { agentWords, canClear, clearsOf, clearWords } from "../src/message-clear.ts";
@@ -32,6 +32,7 @@ import {
 } from "../src/runs.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved as approvedCv, atTime, HOST, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { failure } from "./test-store.ts";
 import { HOST as FORM_HOST, ON_SITE } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
 
@@ -277,7 +278,7 @@ void test("a clock set back before a message was sent in takes no reply said bef
     assert.deepEqual(await said(folder, application), ["Word 1.", "Word 2."]);
   }));
 
-void test("a queued message goes with what it stands under, and makes no turn due", () =>
+void test("editing an earlier message clears the queued message and leaves it in the feed", () =>
   inFolder(async (folder) => {
     const { application, lisbon } = await threeTurns(folder);
     await sent(folder, application, JUNE, NOW + 60 * MINUTE);
@@ -394,9 +395,9 @@ void test("the files of a message set aside are told to no turn and take no room
       keepPictures(folder, application, "The errors.", pictures),
     );
     await turn(folder, application, at);
-    await assert.rejects(
-      atTime(folder, at + 2 * MINUTE, keepPictures(folder, application, SHORT, pictures)),
-    );
+    const error = await failure(folder, keepPictures(folder, application, SHORT, pictures));
+    assert.ok(error instanceof PictureRefused);
+    assert.equal(error.reason, "count");
     const of = { message, sentAt: iso(at) };
     assert.equal(await atTime(folder, at + 2 * MINUTE, rewindTo(application, of)), true);
     const after = await inStore(folder, toldAfterSite(folder, application));

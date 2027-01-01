@@ -252,6 +252,10 @@ void test("a search that failed or that the app's end cut short is known as a se
     await inStore(folder, stopLeftLooks);
     const cut = await inStore(folder, lookOf(search));
     assert.deepEqual([cut.stage, cut.searched], ["stopped", true]);
+    await inStore(folder, beginSearch(search));
+    await inStore(folder, endLook(search, { stage: "failed", problem: "usageLimit" }));
+    const failed = await inStore(folder, lookOf(search));
+    assert.deepEqual([failed.stage, failed.searched], ["failed", true]);
     // What comes of a comparison after it is told as a comparison.
     await inStore(folder, beginJudge(search));
     await inStore(folder, endLook(search, { stage: "failed", problem: "usageLimit" }));

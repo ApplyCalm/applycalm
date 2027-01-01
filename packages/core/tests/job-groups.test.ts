@@ -88,7 +88,7 @@ void test("a job judged as no fit is left out, unless a filter already says why"
 
 void test("the facts of a list are counted, the most common first", () => {
   const jobs = [
-    job({ facts: [german("must"), AGENCY] }),
+    job({ facts: [AGENCY, german("must"), german("must")] }),
     job({ facts: [german("plus")] }),
     job({ facts: [german("must")] }),
   ];

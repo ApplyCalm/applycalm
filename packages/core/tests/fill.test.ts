@@ -14,6 +14,7 @@ import {
 } from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
 import { loadProfile, saveProfile } from "../src/profile.ts";
+import { rewindTo } from "../src/message-rewind.ts";
 import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { endRun, RunEnded, runsOf, startRun } from "../src/runs.ts";
@@ -297,6 +298,27 @@ void test("a fill that takes a tab without the form notes it as gone once, and o
     await atTime(folder, NOW, startRun(application, "codex"));
     for (const _ of [1, 2]) await atTime(folder, NOW, noteFormGone(application));
     assert.deepEqual(await kinds(), ["formGone"]);
+  }));
+
+void test("editing a message clears the queued follow-up and leaves the form ready", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    for (const { id } of await inStore(folder, runsOf(application)))
+      await atTime(folder, NOW, endRun(id, "ended"));
+    const message = await atTime(folder, NOW, keepMessage(application, "Use the short answer."));
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, takeMessages(application));
+    await atTime(folder, NOW + MINUTE, handOff(fill, READY));
+    await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
+    const due = () => inStore(folder, dueTurn(application));
+    assert.equal(await due(), "none");
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Add my notice period."));
+    assert.equal(await due(), "fill");
+    assert.equal(
+      await atTime(folder, NOW + 3 * MINUTE, rewindTo(application, { message, sentAt: iso(NOW) })),
+      true,
+    );
+    assert.equal(await due(), "none");
   }));
 
 // Gap review of 2026-12-13, finding 1: a message after a form ready to submit was never read.

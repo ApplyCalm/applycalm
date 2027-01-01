@@ -59,6 +59,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The harness tests share a recorded Codex turn, a CV and a job. The OpenCode harness uses the same summary instructions as the other command line tools.
 - 2027-01-01 Browser tests now catch a missing field, a repeated tab announcement and a listing cut before its last complete line.
 - 2027-01-01 The browser now uses the same rules for reading indentation in forms and labels. Its tests share examples of fields, buttons and pages after submission.
+- 2027-01-01 Core tests now follow questions and submission notices across runs. They also check the application that waits, the files a turn reads and what happens to a queued message after an edit.
 - 2027-01-01 Core tests check what stays on disk after a refused write, which CV and job details survive a restart, and which application a change belongs to.
 - 2027-01-01 The core tests now share the temporary workspace, job and CV fixtures. The migration tests still name each version they load into SQLite.
 - 2027-01-01 Job board packs and email drafts now share the file and database writes. Questions and application records reuse the runs they read.
@@ -92,4 +93,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The phone's code for the live page moved to `packages/core/src/phone-side/live/` with its tests, so that a second computer can show a page too. Nothing changes for a person.
 - 2027-01-01 The two tests of another computer's applications look which app is in front until both languages are done. CodeRabbit found that they stopped after the first.
 - 2027-01-01 The council's second round on the CV of another computer's application found one sentence that promised too much. The card now says that a new comment on a change replaces the earlier one on it.
-- 2027-01-01 The council's first round on the CV of another computer's application is fixed. An open file gives way to a line once the CV changes there, a comment that was not sent keeps "Try again" off, and a CV that was removed there is never replaced by another without a word.

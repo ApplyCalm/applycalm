@@ -126,6 +126,8 @@ void test("a removal's mark covers the entries under a job and the CVs that show
     removalSeen(goesWith(JOB, rows, [other, CV])),
     removalSeen(goesWith(JOB, rows, [CV, other])),
   );
+  const used = { ...CV, lastUsedAt: "2026-12-05T00:00:00.000Z" };
+  assert.equal(removalSeen(goesWith(JOB, rows, [used])), removalSeen(goes));
   // What else a CV says is no part of what the question names.
   assert.equal(removalSeen(goesWith(JOB, rows, [{ ...CV, title: "Lead" }])), removalSeen(goes));
 });

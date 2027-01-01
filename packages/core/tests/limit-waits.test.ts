@@ -224,8 +224,10 @@ void test("a yes the person called off joins no line, and their own ask takes it
   inFolder(async (folder) => {
     const off = await waiting(folder);
     const [wait] = await atTime(folder, NOW, limitWaits);
+    assert.ok(wait);
+    assert.equal(wait.application, off);
     await atTime(folder, RESET, endYes(off));
-    await atTime(folder, RESET, joinLine(off, { limit: wait?.afterRun ?? 0 }));
+    await atTime(folder, RESET, joinLine(off, { limit: wait.afterRun }));
     assert.deepEqual(await atTime(folder, RESET, waitingLine), []);
     assert.equal(await atTime(folder, RESET, statusOf(off)), "needs_you");
     const id = await waiting(folder);

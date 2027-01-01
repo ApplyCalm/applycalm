@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { addApplication, type NewApplication, statusOf } from "../src/applications.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { noteHeld, noteHeldEnded, noteLetGo, takeBackLetGo } from "../src/held-forms.ts";
-import { askQuestion } from "../src/questions.ts";
+import { askQuestion, answerQuestion } from "../src/questions.ts";
 import { changeStatus, endRun, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
@@ -131,9 +131,15 @@ void test("a form held after the last answer waits on the person, and one noted 
     const application = await atTime(folder, NOW, addApplication(ORCHARD));
     const id = await atTime(folder, NOW, startRun(application, "codex"));
     const asked = { question: "Do you need a visa to work in Lisbon?" };
-    await atTime(folder, NOW, askQuestion(id, asked));
-    await atTime(folder, NOW + MINUTE, changeStatus(application, "in_progress"));
+    const number = await atTime(folder, NOW, askQuestion(id, asked));
     const status = () => run(storageLayer(folder), statusOf(application));
+    assert.equal(await status(), "needs_you");
+    await atTime(
+      folder,
+      NOW + MINUTE,
+      answerQuestion(application, { number, text: "No", save: false }),
+    );
+    assert.equal(await status(), "in_progress");
     await atTime(
       folder,
       NOW + 2 * MINUTE,
@@ -214,10 +220,18 @@ void test("a form that ends once its application was deleted is noted nowhere", 
     const application = await atTime(folder, NOW, addApplication(ORCHARD));
     await atTime(folder, NOW, startRun(application, "codex"));
     await atTime(folder, NOW, noteHeld(application, { form: "4f0c", site: SITE }));
+    const stays = await atTime(folder, NOW, addApplication(ORCHARD));
+    await atTime(folder, NOW, startRun(stays, "codex"));
+    const before = await atTime(folder, NOW, runsOf(stays));
     await atTime(folder, NOW, deleteApplication(folder, application, join(folder, "aside")));
     await atTime(folder, NOW, noteLetGo(application, "4f0c"));
     await atTime(folder, NOW, noteHeldEnded(application, { form: "4f0c", sent: true }));
+    assert.deepEqual(await atTime(folder, NOW, runsOf(stays)), before);
+    assert.deepEqual(await atTime(folder, NOW, runsOf(application)), []);
     // One that is there and has no run still says that something went wrong.
     const other = await atTime(folder, NOW, addApplication(ORCHARD));
-    await assert.rejects(atTime(folder, NOW, noteHeld(other, { form: "9a1b", site: SITE })));
+    await assert.rejects(
+      atTime(folder, NOW, noteHeld(other, { form: "9a1b", site: SITE })),
+      /No run to note the held form on/,
+    );
   }));

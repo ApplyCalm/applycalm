@@ -147,7 +147,11 @@ void test("a message sent into a turn after the clear is told to later turns", (
   inFolder(async (folder) => {
     const { application, of } = await reading(folder);
     await atTime(folder, NOW + 2 * MINUTE, clearWords(application));
-    await inStore(folder, keepSteered(application, { ...of, at: NOW + 3 * MINUTE }));
+    assert.equal(
+      await inStore(folder, keepSteered(application, { ...of, at: NOW + 3 * MINUTE })),
+      true,
+    );
+    assert.deepEqual(await inStore(folder, queuedMessages(application)), []);
     assert.deepEqual(await later(folder, application), [SHORT]);
   }));
 

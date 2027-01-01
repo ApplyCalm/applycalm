@@ -72,13 +72,23 @@ void test("a form whose page the person has waits for their Hand back, and says 
     assert.deepEqual(await atTime(folder, NOW, nextStep(chooses, "refused")), step);
   }));
 
-void test("a turn that failed leaves no next step", () =>
-  inFolder(async (folder) => {
-    const { application } = await chosen(folder);
-    const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
-    await atTime(folder, NOW + MINUTE, endRun(run, "failed", { kind: "ended", reason: "stopped" }));
-    assert.equal(await next(folder, application), undefined);
-  }));
+for (const [state, stopped] of [
+  ["failed", true],
+  ["failed", false],
+  ["ended", true],
+] as const)
+  void test(`a turn that ${state} ${stopped ? "with a stop" : "without a note"} leaves no next step`, () =>
+    inFolder(async (folder) => {
+      const { application, waits } = await chosen(folder);
+      assert.deepEqual(await next(folder, application), waits);
+      const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+      await atTime(
+        folder,
+        NOW + MINUTE,
+        endRun(run, state, stopped ? { kind: "ended", reason: "stopped" } : undefined),
+      );
+      assert.equal(await next(folder, application), undefined);
+    }));
 
 void test("a step in the line or of an application put aside waits on purpose", () =>
   inFolder(async (folder) => {

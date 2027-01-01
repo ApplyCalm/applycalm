@@ -82,9 +82,12 @@ void test("undoing an archive leaves the application as if it was never archived
     const application = await approved(folder);
     await atTime(folder, NOW + MINUTE, moveApplication(application, "applied", "2027-01-05"));
     await atTime(folder, NOW + MINUTE, setSettled(application, true));
-    await inStore(
-      folder,
-      takeDue(() => true),
+    assert.deepEqual(
+      await inStore(
+        folder,
+        takeDue(() => true),
+      ),
+      [application],
     );
     const before = await columns(folder);
     const place = await inStore(folder, placeOf(application));

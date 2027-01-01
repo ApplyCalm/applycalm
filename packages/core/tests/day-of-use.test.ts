@@ -86,9 +86,21 @@ void test("a turn counts by how it ended, on the day it ended", () =>
       "otherApplication",
     ];
     const failed: readonly RunEndReason[] = ["usageLimit", "cliSignedOut", "codexError", "stopped"];
-    const ends = [undefined, ...ended, ...failed];
-    for (const [index, reason] of ends.entries())
-      await turn(folder, index * 2, { application, ...(reason === undefined ? {} : { reason }) });
+    await turn(folder, 0, { application });
+    for (const [index, reason] of ended.entries()) {
+      await turn(folder, 2 + index * 2, { application, reason });
+      const { turns } = await at(folder);
+      assert.deepEqual([turns.done, turns.stopped], [2, index]);
+    }
+    for (const [index, reason] of failed.entries()) {
+      await turn(folder, 10 + index * 2, { application, reason });
+      const { turns } = await at(folder);
+      assert.deepEqual(turns.failed, {
+        limit: 1,
+        signedOut: index === 0 ? 0 : 1,
+        other: Math.max(0, index - 1),
+      });
+    }
     // One that began the day before and one that still works.
     await turn(folder, -1, { application });
     await atTime(folder, NOW + 60 * MINUTE, startRun(application, "codex"));

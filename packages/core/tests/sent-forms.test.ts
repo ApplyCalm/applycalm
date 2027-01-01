@@ -93,7 +93,18 @@ void test("only the last form that may have been the application asks, and none 
   inFolder(async (folder) => {
     const application = await approved(folder);
     await atTime(folder, NOW + MINUTE, noteMaybeSent(application, SITE));
+    const first = (await inStore(folder, runsOf(application))).at(-1);
+    assert.ok(first);
+    await atTime(folder, NOW + MINUTE, endRun(first.id, "ended"));
+    const next = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
     await atTime(folder, NOW + 2 * MINUTE, noteMaybeSent(application, SITE));
+    const notices = (await inStore(folder, runsOf(application))).filter(({ events }) =>
+      events.some((e) => e.kind === "maybeSent"),
+    );
+    assert.deepEqual(
+      notices.map(({ id }) => id),
+      [next],
+    );
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
     assert.deepEqual(await noted(folder, application), [
       { kind: "maybeSent", site: SITE, at: iso(NOW + 2 * MINUTE) },

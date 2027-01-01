@@ -8,7 +8,7 @@ import { chooseCv, dueTurn, recordedJob } from "../src/fit.ts";
 import { forkHold } from "../src/fork-hold.ts";
 import { chooseAnother, goOnPast, HoldChanged, listKin } from "../src/forks.ts";
 import { noteHeld, noteHeldEnded, noteLetGo, noteNotApplication } from "../src/held-forms.ts";
-import { askSite, endRun, proposeRoute, startRun, waitingAsk } from "../src/runs.ts";
+import { askSite, endRun, proposeRoute, runsOf, startRun, waitingAsk } from "../src/runs.ts";
 import { noteMaybeSent } from "../src/sent-forms.ts";
 import { keepTailoring } from "../src/tailor.ts";
 import { moveApplication } from "../src/tracking.ts";
@@ -96,6 +96,13 @@ void test("a form that left counts from its site's answer on, before a line says
     await atTime(folder, NOW, noteHeld(id, { form: "a", site: HOST }));
     await atTime(folder, NOW, noteLetGo(id, "a"));
     await atTime(folder, NOW, noteHeldEnded(id, { form: "a", sent: true }));
+    const end = (await inStore(folder, runsOf(id))).at(-1)?.events.at(-1);
+    assert.deepEqual(end, {
+      kind: "heldEnded",
+      form: "a",
+      sent: true,
+      at: new Date(NOW).toISOString(),
+    });
     assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
   }));
 
@@ -106,6 +113,14 @@ void test("a form whose site gave no answer counts, though no line ever asks abo
     await atTime(folder, NOW, noteHeld(id, { form: "a", site: HOST }));
     await atTime(folder, NOW, noteLetGo(id, "a"));
     await atTime(folder, NOW, noteHeldEnded(id, { form: "a", sent: false, noAnswer: true }));
+    const end = (await inStore(folder, runsOf(id))).at(-1)?.events.at(-1);
+    assert.deepEqual(end, {
+      kind: "heldEnded",
+      form: "a",
+      sent: false,
+      noAnswer: true,
+      at: new Date(NOW).toISOString(),
+    });
     assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
   }));
 

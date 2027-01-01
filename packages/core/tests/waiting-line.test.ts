@@ -1,5 +1,6 @@
 // The line of applications that wait for the one the agent works on (T3_FEATURES §2). Made-up data.
 import assert from "node:assert/strict";
+import { inspect } from "node:util";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -213,7 +214,8 @@ void test("an application that cannot join the line stays as it was", () =>
           CREATE TRIGGER no_room BEFORE INSERT ON waiting_line
           BEGIN SELECT RAISE(ABORT, 'no room'); END
         `;
-        yield* Effect.flip(joinLine(answered, { front: true, phone: { id: 7 } }));
+        const error = yield* Effect.flip(joinLine(answered, { front: true, phone: { id: 7 } }));
+        assert.match(inspect(error, { depth: 9 }), /no room/);
         assert.equal(yield* statusOf(answered), "needs_you");
         assert.deepEqual(yield* listThreadStates, before);
         assert.deepEqual(yield* order, []);
