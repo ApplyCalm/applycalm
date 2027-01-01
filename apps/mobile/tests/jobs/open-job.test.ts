@@ -4,8 +4,13 @@ import { test } from "node:test";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { NEW_REVIEW } from "../../src/jobs/cv-review.ts";
 import type { Press } from "../../src/jobs/press.ts";
-import { CALL_MS } from "../../src/link/calls.ts";
-import { connection, LIMIT, needs, nextCall } from "../link/phone-here.ts";
+import { CALL_MS } from "@applycalm/core/phone-side/calls";
+import {
+  connection,
+  LIMIT,
+  needs,
+  nextCall,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import {
   ANSWER,
   ANSWERED,

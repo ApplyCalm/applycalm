@@ -3,8 +3,8 @@
 import { NoticesSet, NoticesWay } from "@applycalm/core/phone-link/notices";
 import { Option, Schema } from "effect";
 import type { Language } from "../languages.ts";
-import type { Clock } from "../link/clock.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import type { LockScreen } from "../lock-screen/lock-screen.ts";
 import { type PlaceParts, ServerPlace } from "./server-place.ts";
 import type { Missed } from "./server.ts";

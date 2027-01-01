@@ -5,9 +5,9 @@ import { test } from "node:test";
 import type { CvPage } from "@applycalm/core/phone-link/job";
 import type { Schema } from "effect";
 import { CvPages } from "../../src/jobs/cv-pages.ts";
-import type { CallEnd } from "../../src/link/calls.ts";
-import { LIMIT } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import type { CallEnd } from "@applycalm/core/phone-side/calls";
+import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 
 const APPROVAL = { application: "7", revision: "a", kept: [0], own: false };
 const picture = (pages = 3) => ({ pages, width: 1654, height: 2339, jpeg: "AAAA", text: "Rana" });

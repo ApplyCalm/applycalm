@@ -4,7 +4,7 @@ import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListShown } from "../jobs/application-list.ts";
-import type { LinkView } from "../link/phone-link.ts";
+import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";

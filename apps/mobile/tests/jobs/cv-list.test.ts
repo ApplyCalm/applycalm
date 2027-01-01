@@ -7,9 +7,9 @@ import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import type { Schema } from "effect";
 import { CvCovers, coverOf } from "../../src/jobs/cv-covers.ts";
 import { CvList } from "../../src/jobs/cv-list.ts";
-import type { CallEnd } from "../../src/link/calls.ts";
-import { here, LIMIT, needs } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import type { CallEnd } from "@applycalm/core/phone-side/calls";
+import { here, LIMIT, needs } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { allowed, answers, comesBack } from "./cv-here.ts";
 import { callsOf, callTo, refuse } from "./open-here.ts";
 

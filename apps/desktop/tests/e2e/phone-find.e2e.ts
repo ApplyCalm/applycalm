@@ -14,7 +14,7 @@ import { LookDesk } from "../../../mobile/src/finds/look-desk.ts";
 import { LookList } from "../../../mobile/src/finds/look-list.ts";
 import type { LookShown } from "../../../mobile/src/finds/open-look.ts";
 import { CvList } from "../../../mobile/src/jobs/cv-list.ts";
-import type { PhoneLink } from "../../../mobile/src/link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { freshFolder, LIMIT, providerRootOf, shown, STEP_MS, watchFront } from "./app.ts";
 import {
   BOARD,

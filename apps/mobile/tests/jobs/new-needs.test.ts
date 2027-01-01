@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { NewNeeds, SHOWN_MS } from "../../src/jobs/new-needs.ts";
-import type { LinkView } from "../../src/link/phone-link.ts";
+import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 import { LANDED_MS } from "../../src/parts/landing.ts";
-import { ROW } from "../link/phone-here.ts";
-import { TestClock } from "../link/test-clock.ts";
+import { ROW } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { TestClock } from "../../../../packages/core/tests/phone-side/test-clock.ts";
 
 type Waiting = NeedsYou["waiting"];
 

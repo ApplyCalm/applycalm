@@ -1,9 +1,8 @@
 // What the phone asks of the computer, on the connection it goes over.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CALL_MS } from "../../src/link/calls.ts";
-import { callTo } from "../jobs/open-here.ts";
-import { connection, here, LIMIT, nextCall, paired, ROW } from "./phone-here.ts";
+import { CALL_MS } from "../../src/phone-side/calls.ts";
+import { callTo, connection, here, LIMIT, nextCall, paired, ROW } from "./phone-here.ts";
 import { until } from "./test-computer.ts";
 
 void test("a call without an open connection is not sent, now or later", LIMIT, () =>

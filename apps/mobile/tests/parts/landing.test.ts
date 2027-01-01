@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Landing, LANDED_MS } from "../../src/parts/landing.ts";
-import { TestClock } from "../link/test-clock.ts";
+import { TestClock } from "../../../../packages/core/tests/phone-side/test-clock.ts";
 
 void test("nothing takes a press for a while after a sheet came, changed or closed", () => {
   const clock = new TestClock();

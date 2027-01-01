@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Redacted } from "effect";
-import type { Kept } from "../../src/link/kept.ts";
-import { keptAfter, keptWaiting, sameKept } from "../../src/link/kept-after.ts";
-import { testCrypto } from "./test-crypto.ts";
+import type { Kept } from "../../src/phone-side/kept.ts";
+import { keptAfter, keptWaiting, sameKept } from "../../src/phone-side/kept-after.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
 const HOME = "192.168.1.20";
 const TAILSCALE = "100.101.102.103";
 const place = { hosts: [HOME], port: 47_100 };
 const kept: Kept = {
-  ownKey: testCrypto.newKeyPair().privateKey,
-  key: testCrypto.newKeyPair().publicKey,
+  ownKey: nodeCrypto.newKeyPair().privateKey,
+  key: nodeCrypto.newKeyPair().publicKey,
   ...place,
 };
 const key = (letter: string) => Redacted.make(letter.repeat(43));

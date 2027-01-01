@@ -12,8 +12,8 @@ import {
 import { type LockScreenTexts, wordsFrom } from "@applycalm/core/phone-link/lock-screen-texts";
 import type { HandedLockScreen } from "@applycalm/core/phone-link/notices";
 import type { Language } from "../languages.ts";
-import type { Clock } from "../link/clock.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 /** How soon it is told again what it did not take. */
 const AGAIN_MS = 10_000;

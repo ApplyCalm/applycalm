@@ -5,7 +5,7 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import Download from "lucide-react-native/icons/download";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Unplug from "lucide-react-native/icons/unplug";
-import type { Connection } from "../../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import type { Colours } from "../../theme/tokens.ts";
 
 interface Status {

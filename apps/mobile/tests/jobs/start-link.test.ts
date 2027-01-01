@@ -5,8 +5,14 @@ import { test } from "node:test";
 import type { LinkStarted } from "@applycalm/core/phone-link/applications";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { StartLink } from "../../src/jobs/start-link.ts";
-import { connection, type Here, here, LIMIT, NAME } from "../link/phone-here.ts";
-import { type Guest, until } from "../link/test-computer.ts";
+import {
+  connection,
+  type Here,
+  here,
+  LIMIT,
+  NAME,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { callsOf, callTo, refuse } from "./open-here.ts";
 
 const LINK = "https://jobs.example.com/12?id=1&src=2";

@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { START } from "../../src/live/typed.ts";
-import { LIMIT } from "../link/phone-here.ts";
-import type { Guest } from "../link/test-computer.ts";
+import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import type { Guest } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { hears, onField, says } from "./page-here.ts";
 
 const takes = (guest: Guest, password: boolean) =>

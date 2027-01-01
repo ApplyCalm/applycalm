@@ -8,10 +8,16 @@ import { LockScreen } from "../../src/lock-screen/lock-screen.ts";
 import { type Asking, Notices, type NoticesShown } from "../../src/notices/notices.ts";
 import type { PlaceParts } from "../../src/notices/server-place.ts";
 import { serverAt } from "../../src/notices/server.ts";
-import type { PhoneLink } from "../../src/link/phone-link.ts";
-import { connection, type Here, here, NAME, phoneWith } from "../link/phone-here.ts";
-import { TestBox } from "../link/test-box.ts";
-import { type Guest, until } from "../link/test-computer.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
+import {
+  connection,
+  type Here,
+  here,
+  NAME,
+  phoneWith,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { TestBox } from "../../../../packages/core/tests/phone-side/test-box.ts";
+import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { answers } from "../finds/look-here.ts";
 import { TestPhone } from "../lock-screen/test-phone.ts";
 import { textsIn } from "../lock-screen/texts-in.ts";

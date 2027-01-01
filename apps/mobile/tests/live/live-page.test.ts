@@ -4,8 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Became } from "@applycalm/core/phone-link/live-tab";
 import type { Told } from "../../src/live/page-shown.ts";
-import { connection, LIMIT, nextCall } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import {
+  connection,
+  LIMIT,
+  nextCall,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import {
   drags,
   hears,

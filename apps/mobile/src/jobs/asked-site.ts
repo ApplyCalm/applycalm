@@ -1,7 +1,7 @@
 // The page a site card asks about, which the computer opens beside the agent's own, so the person
 // looks at the site before they say whose it is.
-import type { CallEnd } from "../link/calls.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { CallEnd } from "@applycalm/core/phone-side/calls";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 export interface AskedSite {
   readonly application: string;

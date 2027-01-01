@@ -2,7 +2,7 @@
 // whether notifications come while the app is closed. They stay on the phone.
 import { Option, Schema } from "effect";
 import { LANGUAGES } from "../languages.ts";
-import type { SafeBox } from "../link/kept.ts";
+import type { SafeBox } from "@applycalm/core/phone-side/kept";
 
 const Choices = Schema.Struct({
   language: Schema.Literals(["system", ...LANGUAGES]),

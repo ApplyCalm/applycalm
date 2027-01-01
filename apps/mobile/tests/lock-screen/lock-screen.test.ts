@@ -2,12 +2,18 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import { OLD_MS } from "@applycalm/core/phone-link/lock-screen";
-import type { LinkView } from "../../src/link/phone-link.ts";
+import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 import { isolated } from "../../src/isolated.ts";
 import { LASTS_MS, LockScreen } from "../../src/lock-screen/lock-screen.ts";
-import { here as withComputer, LIMIT, needs, paired as pairs, ROW } from "../link/phone-here.ts";
-import { TestClock } from "../link/test-clock.ts";
-import { until } from "../link/test-computer.ts";
+import {
+  here as withComputer,
+  LIMIT,
+  needs,
+  paired as pairs,
+  ROW,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { TestClock } from "../../../../packages/core/tests/phone-side/test-clock.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { TestPhone } from "./test-phone.ts";
 import { textsIn } from "./texts-in.ts";
 

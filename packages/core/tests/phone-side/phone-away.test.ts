@@ -6,15 +6,15 @@ import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { MEET_CLOSED, type MeetKey, phonesKey } from "@applycalm/server-contract/meeting";
 import { Redacted } from "effect";
-import { type MeetingPlace, meetingPlace } from "../../../desktop/tests/meeting-place.ts";
-import { KeptComputer } from "../../src/link/kept.ts";
-import { ComputerCall } from "../../src/link/call.ts";
-import { type Meets, socketAt } from "../../src/link/ways.ts";
+import { type MeetingPlace, meetingPlace } from "../../../../apps/desktop/tests/meeting-place.ts";
+import { KeptComputer } from "../../src/phone-side/kept.ts";
+import { ComputerCall } from "../../src/phone-side/call.ts";
+import { type Meets, socketAt } from "../../src/phone-side/ways.ts";
 import { connection, type Here, here, LIMIT, NAME, nextCall, paired } from "./phone-here.ts";
 import { TestClock } from "./test-clock.ts";
-import type { PhoneLink } from "../../src/link/phone-link.ts";
+import type { PhoneLink } from "../../src/phone-side/phone-link.ts";
 import { type Guest, until } from "./test-computer.ts";
-import { testCrypto } from "./test-crypto.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest();
 /** A key as the computer makes it, and what its phone gets of it. */
@@ -290,9 +290,9 @@ async function closedWith(code: number): Promise<readonly string[]> {
   place.refuse(code);
   const { promise, resolve } = Promise.withResolvers<string>();
   const said: string[] = [];
-  const [own, { publicKey }] = [testCrypto.newKeyPair(), testCrypto.newKeyPair()];
+  const [own, { publicKey }] = [nodeCrypto.newKeyPair(), nodeCrypto.newKeyPair()];
   const call = new ComputerCall(
-    { crypto: testCrypto, clock: new TestClock(), meets: meetsAt(place.address) },
+    { crypto: nodeCrypto, clock: new TestClock(), meets: meetsAt(place.address) },
     { own, computer: { ...NOWHERE, key: publicKey, meet: [newKey().phone] } },
     {
       opened: () => undefined,

@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { writeInvite } from "@applycalm/core/phone-link/invite";
+import { writeInvite } from "../../src/phone-link/invite.ts";
 import { Redacted } from "effect";
-import { readCode } from "../../src/link/code.ts";
-import { testCrypto } from "./test-crypto.ts";
+import { readCode } from "../../src/phone-side/code.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
 const invite = {
   hosts: ["192.168.1.20"],
   port: 47_100,
-  key: testCrypto.newKeyPair().publicKey,
+  key: nodeCrypto.newKeyPair().publicKey,
   code: Redacted.make("AAAAAAAAAAAAAAAAAAAAAA"),
 };
 

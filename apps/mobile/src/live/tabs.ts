@@ -1,7 +1,7 @@
 // The tabs of the person's applications, as the computer last named them.
 import type { BrowserState } from "@applycalm/core/phone-link/messages";
-import type { Clock } from "../link/clock.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 /** A computer without a tab says nothing of tabs, so after this long there are none. */
 export const NO_TABS_MS = 2000;

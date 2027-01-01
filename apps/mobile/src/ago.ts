@@ -1,4 +1,4 @@
-// How long ago something was, both times by the computer's clock (link/phone-link.ts).
+// How long ago something was, both times by the computer's clock (phone-side/phone-link.ts in packages/core).
 import type { TFunction } from "i18next";
 import type { Language } from "./languages.ts";
 import { LOCALE } from "./when.ts";

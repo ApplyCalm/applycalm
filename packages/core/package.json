@@ -127,6 +127,13 @@
     "./workers": "./src/workers.ts",
     "./agent-choices": "./src/agent-choices.ts",
     "./search-agents": "./src/search-agents.ts",
+    "./phone-side/phone-link": "./src/phone-side/phone-link.ts",
+    "./phone-side/calls": "./src/phone-side/calls.ts",
+    "./phone-side/ways": "./src/phone-side/ways.ts",
+    "./phone-side/kept": "./src/phone-side/kept.ts",
+    "./phone-side/private-addresses": "./src/phone-side/private-addresses.ts",
+    "./phone-side/clock": "./src/phone-side/clock.ts",
+    "./phone-side/code": "./src/phone-side/code.ts",
     "./phone-link/link": "./src/phone-link/link.ts",
     "./phone-link/refused": "./src/phone-link/refused.ts",
     "./phone-link/messages": "./src/phone-link/messages.ts",
@@ -148,6 +155,7 @@
     "./phone-link/node-crypto": "./src/phone-link/node-crypto.ts"
   },
   "dependencies": {
+    "@applycalm/server-contract": "workspace:*",
     "@effect/sql-sqlite-node": "4.2.1",
     "effect": "4.2.1"
   },

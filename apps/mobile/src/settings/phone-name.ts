@@ -1,7 +1,7 @@
 // The name the computer shows for this phone, which the person can change from here.
 import { PhoneName } from "@applycalm/core/phone-link/phone-name";
 import { Schema } from "effect";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 /** The longest name the computer takes. */
 export const MOST_LETTERS = 60;

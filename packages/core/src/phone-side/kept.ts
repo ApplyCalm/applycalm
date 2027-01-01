@@ -1,7 +1,7 @@
 // What the phone keeps of its computer: the phone's own private key, the computer's key and where
 // it was last. It stays in the system's own safe and never leaves the phone.
-import { Place } from "@applycalm/core/phone-link/messages";
-import { PhoneName } from "@applycalm/core/phone-link/phone-name";
+import { Place } from "../phone-link/messages.ts";
+import { PhoneName } from "../phone-link/phone-name.ts";
 import { MeetKey } from "@applycalm/server-contract/meeting";
 import { Option, Schema } from "effect";
 

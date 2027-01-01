@@ -1,5 +1,5 @@
 // The stand-in for the phone's own safe, which only a phone has.
-import type { SafeBox } from "../../src/link/kept.ts";
+import type { SafeBox } from "../../src/phone-side/kept.ts";
 
 export class TestBox implements SafeBox {
   text: string | null = null;

@@ -1,5 +1,5 @@
 // Which screens the app has now.
-import type { LinkView } from "../link/phone-link.ts";
+import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 
 type Group = "alone" | "paired" | "unreadable";
 

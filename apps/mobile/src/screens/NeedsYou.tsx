@@ -2,7 +2,7 @@ import type { NeedsYou as Needs } from "@applycalm/core/phone-link/messages";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import type { LinkView } from "../link/phone-link.ts";
+import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 import { Banner } from "../parts/Banner.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";

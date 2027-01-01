@@ -2,7 +2,7 @@
 // is lost, only the list tells whether it started, and the computer starts no link twice.
 import { LinkStarted } from "@applycalm/core/phone-link/applications";
 import { Option, Schema } from "effect";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { linkIn } from "./pasted-link.ts";
 
 /** Why no application opened after a press. */

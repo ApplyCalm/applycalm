@@ -1,6 +1,6 @@
 // What the phone asks of the computer and has no answer to yet. Each call comes to an end: an
 // answer, a refusal, or not knowing whether the computer carried it out.
-import type { CallName, FromComputer, FromPhone } from "@applycalm/core/phone-link/messages";
+import type { CallName, FromComputer, FromPhone } from "../phone-link/messages.ts";
 import type { Schema } from "effect";
 import type { Clock } from "./clock.ts";
 

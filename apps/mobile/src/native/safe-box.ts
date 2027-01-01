@@ -6,7 +6,7 @@ import {
   setItemAsync,
   WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 } from "expo-secure-store";
-import type { SafeBox } from "../link/kept.ts";
+import type { SafeBox } from "@applycalm/core/phone-side/kept";
 
 const OPTIONS = { keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 

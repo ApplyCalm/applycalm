@@ -1,7 +1,7 @@
 // What began to wait for the person while they are on a screen of the app that does not say so.
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import type { Clock } from "../link/clock.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { LANDED_MS } from "../parts/landing.ts";
 
 type Need = NeedsYou["waiting"][number];

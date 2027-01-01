@@ -9,7 +9,7 @@ import { type Language, LANGUAGES } from "../../src/languages.ts";
 import { lockScreenTexts } from "../../src/lock-screen/words.ts";
 import { needTexts } from "../../src/screens/need-texts.ts";
 import { wordsIn } from "../../src/words.ts";
-import { ROW } from "../link/phone-here.ts";
+import { ROW } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { textsIn } from "./texts-in.ts";
 
 const wordsOf = (language: "en" | "ar") => wordsFrom(language, textsIn(language));

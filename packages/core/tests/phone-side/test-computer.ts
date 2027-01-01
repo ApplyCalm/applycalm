@@ -1,15 +1,15 @@
 // A computer for the phone's tests: the desktop's own listener on a real port, and the computer's
 // end of the connection behind it. The test plays the person at the computer.
 import { randomBytes, randomInt } from "node:crypto";
-import { ComputerEnd } from "@applycalm/core/phone-link/link";
-import type { FromPhone } from "@applycalm/core/phone-link/messages";
-import type { Invite } from "@applycalm/core/phone-link/invite";
+import { ComputerEnd } from "../../src/phone-link/link.ts";
+import type { FromPhone } from "../../src/phone-link/messages.ts";
+import type { Invite } from "../../src/phone-link/invite.ts";
 import { Redacted } from "effect";
 import type { MeetKey } from "@applycalm/server-contract/meeting";
-import { MeetingLine } from "../../../desktop/src/main/meeting-line.ts";
-import { PhoneListener } from "../../../desktop/src/main/phone-listener.ts";
-import type { Caller, Visit } from "../../../desktop/src/main/phone-socket.ts";
-import { testCrypto } from "./test-crypto.ts";
+import { MeetingLine } from "../../../../apps/desktop/src/main/meeting-line.ts";
+import { PhoneListener } from "../../../../apps/desktop/src/main/phone-listener.ts";
+import type { Caller, Visit } from "../../../../apps/desktop/src/main/phone-socket.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
 export const HERE = "127.0.0.1";
 
@@ -38,7 +38,7 @@ class LaterEnd extends ComputerEnd {
 }
 
 export class TestComputer {
-  readonly own = testCrypto.newKeyPair();
+  readonly own = nodeCrypto.newKeyPair();
   /** Every phone that got through the handshake, the latest last. */
   readonly guests: Guest[] = [];
   readonly faults: unknown[] = [];
@@ -55,7 +55,7 @@ export class TestComputer {
   #meet({ wire, known }: Caller): Visit {
     this.calls += 1;
     let guest: Guest | undefined;
-    const end: LaterEnd = new LaterEnd(testCrypto, this.own, wire, {
+    const end: LaterEnd = new LaterEnd(nodeCrypto, this.own, wire, {
       opened: (key) => {
         known();
         guest = { key, end, heard: [], gone: false };

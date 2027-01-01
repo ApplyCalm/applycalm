@@ -1,7 +1,7 @@
 // What the page asks the person beside its picture: a list to choose from, and a message of its own.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LIMIT } from "../link/phone-here.ts";
+import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { hears, holds, names, OTHER, pictures, says, TAB, taps, watching } from "./page-here.ts";
 
 const options = [

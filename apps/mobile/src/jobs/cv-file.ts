@@ -3,7 +3,7 @@
 import { type CvChange, CvFileAnswer, FILE_PART_BYTES } from "@applycalm/core/phone-link/cvs";
 import { Option, Schema } from "effect";
 import { base64Of } from "../base64.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 /** A file the person picked, which the phone reads as they come back from its box. */
 export interface PickedFile {

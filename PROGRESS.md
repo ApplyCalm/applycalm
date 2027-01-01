@@ -4,10 +4,10 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Pi with the person's own setup, on `feat/own-setup-pi`. Built and tried with Pi 1.12.0 and a scripted model. Pull request #748 holds it, and both rounds of the council are answered. Next: green checks, then the merge.
-2. Applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
+1. Applications from another computer (T3_FEATURES row 135), on `feat/other-computer`. ApplyCalm on a second computer pairs like a phone, by the code of the first one, and shows its applications with the desktop's own cards. The phone's code for the connection is shared code now, in `packages/core/src/phone-side/`. Next: the pairing in Settings, the list, and the cards of a question, a site and a stopped run. Then the cards of fit and of CV changes, then the live tab, each in a pull request of its own.
+2. The open boxes of the roadmap that need nothing from the owner.
 
-The four pull requests for faster checks on GitHub are on `main` since 2027-01-01, as the owner chose. Codex, Claude Code, OpenCode, Antigravity, Kiro and Grok Build have their switch there too.
+Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
 
 The code audit is closed. Its last reports are Next 1294 and 1402.
 
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The phone's code for its connection to the computer moved from the phone app to `packages/core/src/phone-side/`, so that a second computer can use it too. Nothing changes for a person.
 - 2027-01-01 The council's two rounds on Pi's own setup found thirteen faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
 - 2027-01-01 Pi can run with the person's own setup too, the last of the seven. Pi has no permission requests, so ApplyCalm's extension asks before each command, change of a file and tool of theirs, and runs what the card showed. The real Pi 1.12.0 did so with a made-up setup and a scripted model. No real AI has asked yet.
 - 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The release check stops for a tag when the secrets for macOS are missing, and a trial without a tag has a folder of its own, so no unsigned Mac app gets into a release. A signed Mac build takes 5 minutes in place of 22. Apple notarized the result, both apps opened, and one with a changed language file fails macOS's check (Next 1388 and 1389).
 - 2026-12-31 OpenCode can run with the person's own setup too, by a switch under Settings, Advanced. What its own permission rules ask about waits on the same cards as with Codex and Claude Code, and after a no the agent hears why and goes on. OpenCode without such a rule asks nothing, and the warning says so. Tried with OpenCode 2.7.0 and a scripted model. No real AI has asked yet.
 - 2026-12-31 The CV edit, removal and template tests share four scripted turns. Each still checks the Arabic DOCX text and verifies that later changes leave the application’s PDF intact (audit M004-13).
-- 2026-12-31 The first signed Mac app exists. Apple notarized it, and macOS's own check accepts the app in its four files with the mark of a download. In a trial with a local server in place of GitHub, a signed build that was not notarized updated itself, kept a test cookie and refused a version with no signer. The iPhone app is signed for a real phone and has not been on one. Nothing is released.

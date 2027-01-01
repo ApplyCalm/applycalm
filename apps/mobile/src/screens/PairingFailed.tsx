@@ -3,7 +3,7 @@ import CircleAlert from "lucide-react-native/icons/circle-alert";
 import Download from "lucide-react-native/icons/download";
 import { useTranslation } from "react-i18next";
 import { Linking } from "react-native";
-import type { PairingFailure } from "../link/phone-link.ts";
+import type { PairingFailure } from "@applycalm/core/phone-side/phone-link";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";

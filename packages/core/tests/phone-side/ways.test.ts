@@ -12,7 +12,7 @@ import {
   TAILSCALE_MS,
   urlOf,
   waysTo,
-} from "../../src/link/ways.ts";
+} from "../../src/phone-side/ways.ts";
 
 const [HOME, OFFICE, TAILSCALE] = ["192.168.1.20", "10.0.0.4", "100.64.0.9"];
 const KEYS = [Redacted.make("n".repeat(43)), Redacted.make("o".repeat(43))];

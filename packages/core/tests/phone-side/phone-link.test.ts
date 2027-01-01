@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Redacted } from "effect";
-import { KeptComputer } from "../../src/link/kept.ts";
+import { KeptComputer } from "../../src/phone-side/kept.ts";
 import { HERE, until } from "./test-computer.ts";
-import { testCrypto } from "./test-crypto.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 import {
   LIMIT,
   NAME,
@@ -110,7 +110,7 @@ void test("each way pairing can fail is told apart", LIMIT, () =>
     third.end.end();
     assert.equal(await failure(link), "lost");
 
-    link.pair({ ...computer.invite(), key: testCrypto.newKeyPair().publicKey }, NAME);
+    link.pair({ ...computer.invite(), key: nodeCrypto.newKeyPair().publicKey }, NAME);
     assert.equal(await failure(link), "wrongComputer");
 
     computer.close();

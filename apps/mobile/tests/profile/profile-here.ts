@@ -10,8 +10,8 @@ import type { FormOf } from "../../src/profile/forms.ts";
 import { type FormDone, type FormShown, OpenForm } from "../../src/profile/open-form.ts";
 import { allowed } from "../jobs/cv-here.ts";
 import { callTo } from "../jobs/open-here.ts";
-import { type Here, here } from "../link/phone-here.ts";
-import { type Guest, until } from "../link/test-computer.ts";
+import { type Here, here } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 
 const PROFILE_CALLS = [
   ...FIRST_CALLS,

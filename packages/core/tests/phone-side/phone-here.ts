@@ -1,19 +1,19 @@
 // A phone and its computer for the tests: the real connection between them, with stand-ins for the
 // phone's safe and its clock.
 import assert from "node:assert/strict";
-import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import { PhoneLink } from "../../src/link/phone-link.ts";
+import type { FromPhone, NeedsYou } from "../../src/phone-link/messages.ts";
+import { PhoneLink } from "../../src/phone-side/phone-link.ts";
 import {
   ANSWER_MS,
   type Meets,
   QUIET_MS,
   SERVER_MS,
   SERVER_QUIET_MS,
-} from "../../src/link/ways.ts";
+} from "../../src/phone-side/ways.ts";
 import { TestBox } from "./test-box.ts";
 import { TestClock } from "./test-clock.ts";
 import { type Guest, TestComputer, until } from "./test-computer.ts";
-import { testCrypto, testDigest } from "./test-crypto.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
 export const LIMIT = { timeout: 20_000 };
 const CALL_WAITS = [ANSWER_MS, QUIET_MS, SERVER_MS, SERVER_QUIET_MS];
@@ -35,7 +35,10 @@ export interface Here {
 }
 
 export const phoneWith = (box: TestBox, clock: TestClock, meets?: Meets) =>
-  new PhoneLink({ crypto: testCrypto, digest: testDigest, clock, meets }, box);
+  new PhoneLink(
+    { crypto: nodeCrypto, digest: async (bytes) => nodeCrypto.sha256(bytes), clock, meets },
+    box,
+  );
 
 /** Runs `body` with a phone and a computer. The phone's build knows the server where `meets` is given. */
 export async function here(body: (at: Here) => Promise<void>, meets?: Meets): Promise<void> {
@@ -84,3 +87,14 @@ export async function paired(at: Here): Promise<Guest> {
   await connection(at.link, "open");
   return guest;
 }
+
+export type Call = Extract<FromPhone, { readonly type: "call" }>;
+export const callsOf = ({ heard }: Guest, name: Call["name"]): Call[] =>
+  heard.flatMap((message) => (message.type === "call" && message.name === name ? [message] : []));
+
+/** The call `name` that a connection hears as its `count`th. */
+export const callTo = (guest: Guest, name: Call["name"], count = 1): Promise<Call> =>
+  until(() => callsOf(guest, name)[count - 1]);
+
+export const refuse = (guest: Guest, { id }: Call) =>
+  guest.end.send({ type: "answer", id, done: false });

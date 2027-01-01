@@ -2,7 +2,7 @@
 import { NoticesWay } from "@applycalm/core/phone-link/notices";
 import { Option, Schema } from "effect";
 import type { Standing } from "../lock-screen/lock-screen.ts";
-import type { SafeBox } from "../link/kept.ts";
+import type { SafeBox } from "@applycalm/core/phone-side/kept";
 import type { Missed, Server } from "./server.ts";
 import type { PhoneState } from "@applycalm/server-contract/sent";
 

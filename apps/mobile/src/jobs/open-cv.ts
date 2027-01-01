@@ -3,7 +3,7 @@
 import { CvChange, PhoneCv } from "@applycalm/core/phone-link/cvs";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Option, Schema } from "effect";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { CvFile, type FileCame, type FileSent, type FileWay, type PickedFile } from "./cv-file.ts";
 import { type CvDraft, draftOf, isChanged, isSaved, onto, saveOf } from "./cv-draft.ts";
 

@@ -1,5 +1,5 @@
 // The while in which nothing takes a press after a sheet came, changed or closed.
-import type { Clock } from "../link/clock.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
 
 /** The usual longest gap of a double press, whose second one would else land on what stands there
  * now, as the desktop has it (renderer/workspace/stop-phase.ts). */

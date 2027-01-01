@@ -3,8 +3,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LinePresses } from "../../src/jobs/line-presses.ts";
-import { here, LIMIT, needs, paired, ROW } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import {
+  here,
+  LIMIT,
+  needs,
+  paired,
+  ROW,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { callsOf, callTo, refuse } from "./open-here.ts";
 
 const move = { name: "moveInLine", input: { application: "8", before: "7" } } as const;

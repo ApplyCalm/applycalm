@@ -2,8 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LiveTabs, NO_TABS_MS } from "../../src/live/tabs.ts";
-import { connection, here, LIMIT, nextCall, paired } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import {
+  connection,
+  here,
+  LIMIT,
+  nextCall,
+  paired,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { names, OTHER, TAB } from "./page-here.ts";
 
 const ids = (tabs: LiveTabs) => tabs.of("7")?.tabs.map(({ id }) => id);

@@ -1,7 +1,7 @@
 // The searches for jobs the person opened on the phone since the app started, each kept in step with
 // the connection. They are gone with the app, and once the phone has no computer.
-import type { Clock } from "../link/clock.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { onSearchesChanged } from "./look-list.ts";
 import { OpenLook } from "./open-look.ts";
 

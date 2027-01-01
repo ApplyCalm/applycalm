@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AppSettings } from "../../src/settings/app-settings.ts";
-import { TestBox } from "../link/test-box.ts";
+import { TestBox } from "../../../../packages/core/tests/phone-side/test-box.ts";
 
 const FIRST = { language: "system", appearance: "system" };
 /** Whether the person turned the lock screen off is lost too, and it names employers. */

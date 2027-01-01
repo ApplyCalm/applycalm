@@ -9,8 +9,8 @@ import { Effect, Redacted, Schema } from "effect";
 import { TOKEN_MS } from "../../src/notices/notices.ts";
 import { callsOf } from "../jobs/open-here.ts";
 import { answers } from "../finds/look-here.ts";
-import { connection, LIMIT, state } from "../link/phone-here.ts";
-import { TestComputer, until } from "../link/test-computer.ts";
+import { connection, LIMIT, state } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { TestComputer, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import {
   allowsCalls,
   connects,

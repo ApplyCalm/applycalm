@@ -4,12 +4,12 @@ import { createServer as createWebServer } from "node:http";
 import { createServer } from "node:net";
 import type { Duplex } from "node:stream";
 import { test } from "node:test";
-import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import { type CallOver, ComputerCall } from "../../src/link/call.ts";
-import { QUIET_MS } from "../../src/link/ways.ts";
+import type { FromComputer } from "../../src/phone-link/messages.ts";
+import { type CallOver, ComputerCall } from "../../src/phone-side/call.ts";
+import { QUIET_MS } from "../../src/phone-side/ways.ts";
 import { TestClock } from "./test-clock.ts";
 import { HERE, TestComputer, until } from "./test-computer.ts";
-import { testCrypto } from "./test-crypto.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
 const LIMIT = { timeout: 20_000 };
 /** Private addresses of this machine where nobody listens. */
@@ -20,9 +20,9 @@ function calling(computer: { hosts: readonly string[]; port: number; key: Uint8A
   const heard: FromComputer[] = [];
   const opened: (string | undefined)[] = [];
   const over: CallOver[] = [];
-  const own = testCrypto.newKeyPair();
+  const own = nodeCrypto.newKeyPair();
   const call = new ComputerCall(
-    { crypto: testCrypto, clock },
+    { crypto: nodeCrypto, clock },
     { own, computer },
     {
       opened: (host) => opened.push(host),
@@ -49,7 +49,7 @@ void test("a call reaches the computer, and each side hears the other", LIMIT, (
   withComputer(async (computer) => {
     const phone = calling({ ...computer.place, key: computer.own.publicKey });
     const guest = await computer.guest();
-    assert.deepEqual(Uint8Array.from(guest.key), phone.own.publicKey);
+    assert.deepEqual(Buffer.from(guest.key), phone.own.publicKey);
     await guest.end.allow(computer.place);
     await until(() => phone.heard.length > 0);
     assert.deepEqual(phone.heard, [{ type: "pair", state: "allowed", ...computer.place }]);
@@ -145,7 +145,7 @@ void test(
 
 void test("a computer with another key is not the one the phone calls", LIMIT, () =>
   withComputer(async (computer) => {
-    const other = testCrypto.newKeyPair();
+    const other = nodeCrypto.newKeyPair();
     const phone = calling({ ...computer.place, key: other.publicKey });
     await until(() => phone.over.length > 0);
     assert.deepEqual(phone.over, ["wrongComputer"]);
@@ -161,7 +161,7 @@ void test(
     await new Promise<void>((resolve) => silent.listen(0, HERE, resolve));
     const address = silent.address();
     assert(address !== null && typeof address === "object");
-    const { publicKey: key } = testCrypto.newKeyPair();
+    const { publicKey: key } = nodeCrypto.newKeyPair();
     const phone = calling({ hosts: [HERE], port: address.port, key });
     await until(() => phone.clock.waiting.length === 1);
     phone.clock.pass();
@@ -227,7 +227,7 @@ void test(
   async (t) => {
     t.mock.property(globalThis, "WebSocket", LateSocket);
     const server = await slowServer();
-    const { publicKey: key } = testCrypto.newKeyPair();
+    const { publicKey: key } = nodeCrypto.newKeyPair();
     const phone = calling({ hosts: [HERE, HERE], port: server.port, key });
     await until(() => server.calls.length === 1);
     phone.clock.pass();

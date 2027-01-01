@@ -7,8 +7,8 @@ import { typing } from "../../src/profile/form-draft.ts";
 import { OpenForm } from "../../src/profile/open-form.ts";
 import { allowed } from "../jobs/cv-here.ts";
 import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
-import { here, LIMIT } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { answers, ENTRY, JOB, knows, openedForm, PROFILE, returns, STUDY } from "./profile-here.ts";
 
 const OF = { kind: "entry", id: "2" } as const;

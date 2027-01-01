@@ -4,8 +4,13 @@ import type { CvChange, CvFileAnswer, PhoneCv, PhoneCvs } from "@applycalm/core/
 import { type CallName, FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { CvDesk } from "../../src/jobs/cv-desk.ts";
 import type { CvShown, OpenCv } from "../../src/jobs/open-cv.ts";
-import { connection, type Here, here, NAME } from "../link/phone-here.ts";
-import { type Guest, until } from "../link/test-computer.ts";
+import {
+  connection,
+  type Here,
+  here,
+  NAME,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { callTo } from "./open-here.ts";
 
 export const CV_CALLS = [

@@ -1,6 +1,6 @@
 // The applications the person opened on the phone since the app started, each kept in step with the
 // connection. They are gone with the app, and once the phone has no computer.
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { OpenJob } from "./open-job.ts";
 
 export class JobDesk {

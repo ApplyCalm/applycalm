@@ -5,8 +5,16 @@ import { test } from "node:test";
 import type { PhoneApplications } from "@applycalm/core/phone-link/applications";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { ApplicationList, REST_MS } from "../../src/jobs/application-list.ts";
-import { connection, type Here, here, LIMIT, NAME, needs, ROW } from "../link/phone-here.ts";
-import { type Guest, until } from "../link/test-computer.ts";
+import {
+  connection,
+  type Here,
+  here,
+  LIMIT,
+  NAME,
+  needs,
+  ROW,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { callsOf, callTo, refuse } from "./open-here.ts";
 
 type Row = PhoneApplications["applications"][number];

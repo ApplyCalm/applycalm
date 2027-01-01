@@ -1,6 +1,6 @@
 // The form of My profile the person has open, which its own screen and the list of currencies share,
 // kept in step with the connection. A form starts anew each time it opens.
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import type { FormOf } from "./forms.ts";
 import { type FormDone, OpenForm } from "./open-form.ts";
 

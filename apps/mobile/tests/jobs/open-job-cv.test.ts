@@ -10,8 +10,8 @@ import {
   NEW_REVIEW,
   sending,
 } from "../../src/jobs/cv-review.ts";
-import { CALL_MS } from "../../src/link/calls.ts";
-import { LIMIT } from "../link/phone-here.ts";
+import { CALL_MS } from "@applycalm/core/phone-side/calls";
+import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { callsOf, callTo, CHANGES, COMMENTS, give, JOB, opened, refuse } from "./open-here.ts";
 
 const line = (index: number) => ({ text: "Ran the shop.", change: { index, sources: [] } });

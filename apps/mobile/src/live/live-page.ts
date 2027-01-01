@@ -8,8 +8,8 @@ import {
 } from "@applycalm/core/phone-link/live-tab";
 import { Schema } from "effect";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import type { Clock } from "../link/clock.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { Fingers, type Shows } from "./fingers.ts";
 import { type Answered, Inputs } from "./inputs.ts";
 import type { Point, Size } from "./lie.ts";

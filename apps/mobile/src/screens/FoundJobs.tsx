@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { canPress } from "../finds/open-look.ts";
 import { isFree } from "../finds/ticks.ts";
 import { isAtWork } from "../finds/told.ts";
-import type { Connection } from "../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";

@@ -2,7 +2,7 @@
 // what they read, and nothing goes over a change they have not seen. It is held in memory alone.
 import { type Named, ProfileChange } from "@applycalm/core/phone-link/profile";
 import { Option, Schema } from "effect";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { draftOf, type FormDraft, isChanged, onto } from "./form-draft.ts";
 import {
   baseOf,
