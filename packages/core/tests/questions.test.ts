@@ -245,11 +245,15 @@ void test("a question keeps the options its form offers, each once, and takes on
       { ...asked, number: 2, question: BANK, yesNo: true },
       { ...asked, number: 3, question: START },
     ]);
+    const city = "Where can you work?";
+    await atTime(folder, NOW, askQuestion(fill, { question: city, options: ["Leeds", "York"] }));
     await reply(folder, application, 1, "A friend");
     await reply(folder, application, 3, "In March");
+    await reply(folder, application, 4, "Bristol");
     assert.deepEqual(await inStore(folder, givenAnswers(application)), [
       { question: HEARD, answer: "A friend" },
       { question: START, answer: "In March" },
+      { question: city, answer: "Bristol" },
     ]);
   }));
 
@@ -374,6 +378,7 @@ void test("whether the application's latest run asked a question, answered or no
     const { application, fill } = await asking(folder);
     assert.equal(await inStore(folder, lastRunAsked(application)), false);
     await atTime(folder, NOW, askQuestion(fill, { question: WHY }));
+    assert.equal(await inStore(folder, lastRunAsked(application)), true);
     await reply(folder, application, 1, "Maps couriers read.");
     assert.equal(await inStore(folder, lastRunAsked(application)), true);
     await atTime(folder, NOW, endRun(fill, "ended"));

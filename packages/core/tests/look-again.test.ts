@@ -259,8 +259,10 @@ void test("a list is not seen while a look at it is at work", () =>
     const search = await inStore(folder, addLook("Maps", ["Maps"]));
     await reads(folder, search, [1]);
     const from = { address: LIST, title: "Map jobs", profile: "work" };
+    const { endedAt } = await lookNow(folder, search);
+    assert.ok(endedAt);
     await atTime(folder, NOW + MINUTE, beginRead(search, from));
-    assert.equal(await sees(folder, search, 2), false);
+    assert.equal(await atTime(folder, NOW + 2 * MINUTE, seeList(search, endedAt)), false);
     assert.equal(await waiting(folder), 1);
   }));
 

@@ -247,7 +247,10 @@ void test("a pasted link with marks of its own is the application of its job", (
       [latest, null],
     );
     const ids = jobs.map(({ id }) => id);
-    assert.equal((await inStore(folder, toStart(search, ids))).length, 1);
+    assert.deepEqual(
+      (await inStore(folder, toStart(search, ids))).map(({ address }) => address),
+      [ARABIC.address],
+    );
   }));
 
 void test("a wish goes off and on, and a filter is set, changed and taken off", () =>
@@ -376,13 +379,19 @@ void test("the start page lists each look with its page and jobs, the one read l
     const first = await looked(folder);
     const second = await inStore(folder, addLook("Not read", []));
     const third = await inStore(folder, addLook("Later", []));
-    await atTime(folder, NOW + 1000, beginRead(third, PAGE));
+    const later = { ...PAGE, address: "https://jobs.example.com/list?q=design" };
+    await atTime(folder, NOW + 1000, beginRead(third, later));
     assert.deepEqual(
-      (await inStore(folder, listLooks)).map(({ id, jobs, stage }) => [id, jobs, stage]),
+      (await inStore(folder, listLooks)).map(({ id, jobs, stage, pageUrl }) => [
+        id,
+        jobs,
+        stage,
+        pageUrl,
+      ]),
       [
-        [third, 0, "reading"],
-        [first, 2, "judging"],
-        [second, 0, "new"],
+        [third, 0, "reading", later.address],
+        [first, 2, "judging", PAGE.address],
+        [second, 0, "new", null],
       ],
     );
   }));

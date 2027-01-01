@@ -89,6 +89,13 @@ void test("a run's questions are one thing to answer, and the next run's are ano
     for (const number of [first, second])
       await inStore(folder, answerQuestion(application, { number, text: "Leeds", save: false }));
     assert.equal(await waits(folder, application), undefined);
+    await inStore(folder, endRun(fill, "ended"));
+    const next = await inStore(folder, startRun(application, "codex"));
+    await inStore(folder, askQuestion(next, { question: "What hours can you work?" }));
+    assert.deepEqual(await waits(folder, application), {
+      kind: "question",
+      key: `question:${next}`,
+    });
   }));
 
 void test("a helper that waits for a yes waits on the person until the answer, after a question", () =>
@@ -337,14 +344,16 @@ void test("a fork whose form is not asked for waits on the computer, and one bes
   inFolder(async (folder) => {
     const first = await tailored(folder);
     const made = await readyFork(folder, first);
-    const waitsOnComputer = async (application: number) => ({
-      kind: "agent",
-      key: `hold:${(await inStore(folder, forkHold(application)))?.key}`,
-    });
-    assert.deepEqual(await waits(folder, made), await waitsOnComputer(made));
+    const hold = await inStore(folder, forkHold(made));
+    assert.ok(hold);
+    assert.deepEqual([hold.form, hold.sent], [true, []]);
+    assert.deepEqual(await waits(folder, made), { kind: "agent", key: `hold:${hold.key}` });
     assert.equal(await waits(folder, first), undefined);
     await inStore(folder, moveApplication(made, "applied"));
-    assert.deepEqual(await waits(folder, first), await waitsOnComputer(first));
+    const sent = await inStore(folder, forkHold(first));
+    assert.ok(sent);
+    assert.deepEqual(sent.sent, [{ id: made, state: "sent" }]);
+    assert.deepEqual(await waits(folder, first), { kind: "agent", key: `hold:${sent.key}` });
     assert.equal(await waits(folder, made), undefined);
     await inStore(folder, goOnPast(first, await holdKey(folder, first)));
     assert.equal(await waits(folder, first), undefined);

@@ -8,7 +8,6 @@ import {
   helperRunStatus,
   HelpersBusy,
   helpersOf,
-  MAX_HELPERS_AT_WORK,
   startHelperRun,
   stopChildRuns,
 } from "@applycalm/core/helpers";
@@ -77,7 +76,7 @@ void test("five helpers of an application work at once, whoever asked them, and 
     const agents = { harness: "codex", task: TASK };
     const first = await inStore(folder, startHelperRun(parent, own));
     await inStore(folder, startHelperRun(parent, own));
-    for (let index = 2; index < MAX_HELPERS_AT_WORK; index += 1)
+    for (let index = 2; index < 5; index += 1)
       await inStore(folder, startHelperRun(parent, agents));
     for (const input of [own, agents]) {
       const over = await inStore(folder, Effect.flip(startHelperRun(parent, input)));

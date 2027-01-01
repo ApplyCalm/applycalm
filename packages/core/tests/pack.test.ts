@@ -102,19 +102,16 @@ void test("board_only route asks for a pack turn after Approve CV, then saves pa
     const { application, runId } = await setup(folder, "board_only");
     assert.equal(await atTime(folder, NOW + 8000, dueTurn(application)), "pack");
 
-    const saved = await atTime(
-      folder,
-      NOW + 9000,
-      preparePack(folder, runId, {
-        answers: [
-          {
-            question: "Why Cedar Loom?",
-            answer: "Your work on accessible web apps fits my background at Harbor Grid.",
-          },
-        ],
-        note: "Attach resume.pdf on the board form and paste the drafted answer.",
-      }),
-    );
+    const input = {
+      answers: [
+        {
+          question: "Why Cedar Loom?",
+          answer: "Your work on accessible web apps fits my background at Harbor Grid.",
+        },
+      ],
+      note: "Attach resume.pdf on the board form and paste the drafted answer.",
+    };
+    const saved = await atTime(folder, NOW + 9000, preparePack(folder, runId, input));
 
     assert.equal(saved.file, "resume.pdf");
     assert.equal(await atTime(folder, NOW + 10_000, statusOf(application)), "ready");
@@ -133,7 +130,7 @@ void test("board_only route asks for a pack turn after Approve CV, then saves pa
       ),
     )(await readFile(packFile, "utf8"));
     assert.equal(parsed.file, "resume.pdf");
-    assert.equal(parsed.answers.length, 1);
+    assert.deepEqual(parsed, { ...input, file: "resume.pdf" });
     if (process.platform !== "win32")
       assert.equal((await stat(packFile)).mode & 0o777, 0o600, "pack.json must be 0600");
 
@@ -142,7 +139,12 @@ void test("board_only route asks for a pack turn after Approve CV, then saves pa
     );
     const packEvent = events.findLast((event) => event.kind === "pack");
     assert.equal(packEvent?.kind, "pack");
-    assert.equal(packEvent?.answers.length, 1);
+    assert.deepEqual(packEvent, {
+      kind: "pack",
+      ...input,
+      file: "resume.pdf",
+      at: new Date(NOW + 9000).toISOString(),
+    });
   });
 });
 
@@ -151,15 +153,7 @@ void test("email route asks for an email turn after Approve CV, saves email.json
     const { application, runId } = await setup(folder, "email");
     assert.equal(await atTime(folder, NOW + 8000, dueTurn(application)), "email");
 
-    const saved = await atTime(
-      folder,
-      NOW + 9000,
-      keepEmailDraft(folder, runId, {
-        to: "careers@cedarloom.example",
-        subject: "Application: Frontend Engineer",
-        body: "Hello Cedar Loom team,\n\nPlease find my tailored CV attached.",
-      }),
-    );
+    const saved = await atTime(folder, NOW + 9000, keepEmailDraft(folder, runId, DRAFT));
 
     assert.equal(saved.file, "resume.pdf");
     assert.equal(await atTime(folder, NOW + 10_000, statusOf(application)), "ready");
@@ -177,13 +171,12 @@ void test("email route asks for an email turn after Approve CV, saves email.json
         }),
       ),
     )(await readFile(emailFile, "utf8"));
-    assert.equal(parsed.body, DRAFT.body);
-    assert.equal(parsed.to, "careers@cedarloom.example");
+    assert.deepEqual(parsed, { ...DRAFT, file: "resume.pdf" });
     if (process.platform !== "win32")
       assert.equal((await stat(emailFile)).mode & 0o777, 0o600, "email.json must be 0600");
 
     const latest = await atTime(folder, NOW + 10_000, latestEmailDraft(application));
-    assert.notEqual(latest, undefined);
+    assert.deepEqual(latest, { ...DRAFT, file: "resume.pdf" });
     assert.deepEqual(mailtoUrl(latest ?? { to: "", subject: "", body: "" }), {
       url: "mailto:careers@cedarloom.example?subject=Application%3A%20Frontend%20Engineer&body=Hello%20Cedar%20Loom%20team%2C%0D%0A%0D%0APlease%20find%20my%20tailored%20CV%20attached.",
       bodyOmitted: false,
@@ -247,7 +240,8 @@ void test("a message after the pack is kept starts the pack turn again, which re
     assert.equal(await atTime(folder, NOW + 12_000, startsOnMessage(application)), true);
     // The turn that starts after the message reads it, so none is due once it did.
     const reply = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
-    await atTime(folder, NOW + 13_000, takeMessages(application));
+    const read = await atTime(folder, NOW + 13_000, takeMessages(application));
+    assert.deepEqual(read.newMessages, ["Shorten the first answer."]);
     assert.equal(await atTime(folder, NOW + 14_000, dueTurn(application)), "none");
     // A second pack or draft that turn tries is refused, as already kept.
     const second = await failure(folder, preparePack(folder, reply, PACK));
@@ -261,7 +255,8 @@ void test("a message stays unread while the pack turn that reads it is stopped",
     await atTime(folder, NOW + 9500, endRun(runId, "ended"));
     await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
     const next = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
-    await atTime(folder, NOW + 13_000, takeMessages(application));
+    const read = await atTime(folder, NOW + 13_000, takeMessages(application));
+    assert.deepEqual(read.newMessages, ["Shorten the first answer."]);
     const stopped = { kind: "ended" as const, reason: "byPerson" as const };
     await atTime(folder, NOW + 14_000, endRun(next, "ended", stopped));
     assert.equal(await atTime(folder, NOW + 15_000, dueTurn(application)), "pack");

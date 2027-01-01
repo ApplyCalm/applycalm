@@ -227,14 +227,18 @@ void test("a message is not removed through a folder that is a link", () =>
 
 void test("the pictures of a message no run took are told to no turn", () =>
   inFolder(async (folder) => {
-    const { application, keep } = await withPicture(folder);
+    const { application } = await withPicture(folder);
     const told = () => inStore(folder, toldPictures(folder, application));
     assert.equal((await told()).length, 0);
     await reader(folder, application, NOW + MINUTE);
     assert.equal((await told()).length, 1);
     // Sent once the turn had its messages, so its row still offers Remove.
-    await atTime(folder, NOW + 2 * MINUTE, keep);
-    assert.equal((await told()).length, 1);
+    const later = keepPictures(folder, application, LEAD, [{ ...PICTURE, name: "later.png" }]);
+    await atTime(folder, NOW + 2 * MINUTE, later);
+    assert.deepEqual(
+      (await told()).map(({ name }) => name),
+      [PICTURE.name],
+    );
   }));
 
 void test("the words a search starts from are never queued, so they stand as sent", () =>

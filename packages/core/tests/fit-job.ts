@@ -74,6 +74,6 @@ export const columns = (folder: string) =>
     storageLayer(folder),
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      return plain(yield* sql`SELECT status, cv_id AS cv FROM applications`);
+      return plain(yield* sql`SELECT status, cv_id AS cv FROM applications ORDER BY id`);
     }),
   );
