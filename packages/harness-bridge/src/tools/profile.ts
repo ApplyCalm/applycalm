@@ -5,6 +5,7 @@ import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
 import { LONG_RESULT } from "./long-result.ts";
+import { byWords } from "./word-search.ts";
 
 /** Why a tool could not answer, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -33,26 +34,9 @@ const ExperienceSearch = Tool.make("ac_experience_search", {
 
 export const ProfileToolkit = Toolkit.make(ProfileGet, ExperienceSearch);
 
-const folded = (text: string): string => text.normalize("NFKC").toLocaleLowerCase();
-
-/** How many of the query's words the entry holds. */
-function score(entry: StoredEntry, words: readonly string[]): number {
-  const text = folded([entry.org, entry.title, ...entry.bullets, ...entry.skills].join(" "));
-  return words.filter((word) => text.includes(word)).length;
-}
-
-/** The entries that hold a word of the query, most words first, each kind of tie in saved order. */
-export function search(entries: readonly StoredEntry[], query: string): StoredEntry[] {
-  const words = folded(query)
-    .split(/\s+/)
-    .filter((word) => word !== "");
-  if (words.length === 0) return [...entries];
-  return entries
-    .map((entry) => ({ entry, score: score(entry, words) }))
-    .filter((found) => found.score > 0)
-    .toSorted((a, b) => b.score - a.score)
-    .map((found) => found.entry);
-}
+/** The words of an entry that a search reads. */
+const wordsOf = ({ org, title, bullets, skills }: StoredEntry) =>
+  [org, title, ...bullets, ...skills].join(" ");
 
 /** The handlers, on the workspace's SQLite file the server opened when it started. */
 export const profileHandlers = ProfileToolkit.toLayer(
@@ -70,7 +54,7 @@ export const profileHandlers = ProfileToolkit.toLayer(
           return profile;
         }),
       ac_experience_search: ({ query }) =>
-        Effect.map(read(listEntries), (entries) => ({ entries: search(entries, query) })),
+        Effect.map(read(listEntries), (entries) => ({ entries: byWords(entries, query, wordsOf) })),
     };
   }),
 );

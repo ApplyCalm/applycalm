@@ -5,14 +5,8 @@ import { execFile } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { Data, Effect, PubSub, Schema } from "effect";
-import {
-  CLIENT_INFO,
-  type CodexClient,
-  type CodexEvent,
-  initialize,
-  makeCodexClient,
-} from "./client.ts";
+import { Data, Effect, Schema } from "effect";
+import { CLIENT_INFO, type CodexClient, initialize, makeCodexClient, nextEvent } from "./client.ts";
 import {
   Catalog,
   checkProvider,
@@ -323,20 +317,6 @@ const tell = (params: unknown, turnId: string, said?: Said, found?: Found) =>
     if (said !== undefined && words !== "") yield* Effect.promise(() => said(words));
     const addresses = found === undefined ? [] : yield* addressesOf(params, turnId);
     if (found !== undefined && addresses.length > 0) yield* Effect.promise(() => found(addresses));
-  });
-
-/**
- * The next event Codex sent, or why Codex stopped once every event it sent is read. The client
- * hears each event before it hears Codex stop, so an event already sent is never lost to the stop.
- */
-const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>) =>
-  Effect.gen(function* () {
-    const [sent] = yield* PubSub.takeUpTo(events, 1);
-    if (sent !== undefined) return sent;
-    return yield* Effect.raceFirst(
-      PubSub.take(events),
-      Effect.flatMap(client.stopped, Effect.fail),
-    );
   });
 
 /** A picture as a turn's input takes one, as T3 Code's Codex adapter sends it: a data URL. */

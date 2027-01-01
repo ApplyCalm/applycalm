@@ -194,6 +194,20 @@ export const makeCodexClient = (
     return client;
   });
 
+/**
+ * The next event Codex sent, or why Codex stopped once every event it sent is read. The client
+ * hears each event before it hears Codex stop, so an event already sent is never lost to the stop.
+ */
+export const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>) =>
+  Effect.gen(function* () {
+    const [sent] = yield* PubSub.takeUpTo(events, 1);
+    if (sent !== undefined) return sent;
+    return yield* Effect.raceFirst(
+      PubSub.take(events),
+      Effect.flatMap(client.stopped, Effect.fail),
+    );
+  });
+
 /** Who ApplyCalm says it is to Codex. Codex puts the name and version in its user agent. */
 export const CLIENT_INFO = { name: "applycalm", title: null, version: "0.0.1" };
 
