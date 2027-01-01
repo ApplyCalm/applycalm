@@ -6,7 +6,7 @@ import { type Attention, canWait } from "@applycalm/core/attention";
 import { listKin } from "@applycalm/core/forks";
 import { routeOf, waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { keptOff, lastWord } from "@applycalm/core/page-waits";
+import { keptOff, lastWord, maybeSentIn } from "@applycalm/core/page-waits";
 import { waitingQuestions } from "@applycalm/core/questions";
 import { waitingAsk } from "@applycalm/core/runs";
 import { waitingTailoring } from "@applycalm/core/tailor";
@@ -174,16 +174,22 @@ function heldForms(
 const AT_WORK: ReadonlySet<Status> = new Set(["inProgress", "needsYou", "ready"]);
 
 /**
- * The form that may have arrived, until the person says whether it did or the agent hands one over.
- * A posting that closed settles all else that waits, and this question stays.
+ * The form that may have arrived, from its Send it on, until the person says whether it did or the
+ * agent hands one over. A posting that closed settles all else that waits, and this question stays.
  */
 function maybeSent(
   events: readonly FeedEvent[],
   { status }: JobView["application"],
 ): Pick<PhoneJob, "maybeSent"> {
-  const last = events.findLast(isOf("maybeSent", "handoff"));
-  if (!AT_WORK.has(status) || last?.kind !== "maybeSent" || last.notArrived === true) return {};
-  return { maybeSent: { site: last.site } };
+  const at = events.findLastIndex(isOf("maybeSent", "handoff", "applied"));
+  const since = events.slice(events[at]?.kind === "maybeSent" ? at : at + 1);
+  if (!AT_WORK.has(status) || !maybeSentIn(since)) return {};
+  const last = since.findLast(isOf("maybeSent", "heldLetGo"));
+  const from =
+    last?.kind === "heldLetGo"
+      ? events.filter(isOf("held")).find(({ form }) => form === last.form)
+      : last;
+  return from === undefined ? {} : { maybeSent: { site: from.site } };
 }
 
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {

@@ -32,7 +32,8 @@ export class Sends {
     const didNot = state === "refused" && !before;
     if (didNot || state === "done") this.#open = undefined;
     if (state !== "done") return { told: didNot ? "refused" : "maybeSent" };
-    this.#left = on;
+    // Only the numbers, as the picture shows what the person filled in.
+    this.#left = on && { tab: on.tab, document: on.document };
     return { told: "formSent", sent: form };
   }
 

@@ -231,7 +231,9 @@ export class LivePage {
     if (tab === undefined || other !== undefined || this.#watching !== tab.id) return;
     this.fingers.halt();
     this.#typing.closes();
-    this.#shows({ asking: name, told: undefined, question: undefined });
+    // A form that may be out is for the person to check on the page they take.
+    const stays = name === "takeControl" && this.#shown.told === "maybeSent";
+    this.#shows({ asking: name, told: stays ? "maybeSent" : undefined, question: undefined });
     const round = this.#round;
     const on = this.#shown.drawn?.picture;
     const moved = () => on?.document !== this.#shown.drawn?.picture.document;

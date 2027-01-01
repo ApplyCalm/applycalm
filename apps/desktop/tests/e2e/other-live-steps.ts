@@ -125,6 +125,7 @@ export async function chooses(both: Both, target: Locator, option: string): Prom
 }
 
 const DRAFT = "Your draft is saved.";
+const SEND = "Send your application?";
 const draftSaid = (page: Page) => page.getByRole("dialog").filter({ hasText: DRAFT });
 /** The page there says something by itself, which waits for the person. */
 async function saysDraft(tab: Page): Promise<void> {
@@ -158,6 +159,40 @@ export async function answersTwice(both: Both, tab: Page): Promise<void> {
   await types(both, tab.locator("#full_name"), "Rana");
   const pressed = await tab.evaluate(() => document.documentElement.dataset["pressed"]);
   assert.equal(pressed, "full_name");
+}
+
+/** Enter that is still down from the page answers no question of the page that opened with it. */
+export async function holdsEnter({ page, say }: Both, tab: Page): Promise<void> {
+  const asked = page.getByRole("dialog").filter({ hasText: SEND });
+  const noted = (name: string) => tab.evaluate((of) => document.documentElement.dataset[of], name);
+  // With no field chosen there, the press itself does nothing. It is over before the page asks, as
+  // one on its way would else come once the question closed.
+  await tab.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    document.addEventListener("keyup", ({ key }) => {
+      document.documentElement.dataset["key"] = key;
+    });
+  });
+  await stage(page).focus();
+  await page.keyboard.down("Enter");
+  await until("Enter in the page", () => noted("key"));
+  const opened = tab.waitForEvent("dialog");
+  await tab.evaluate((words) => {
+    setTimeout(() => {
+      document.documentElement.dataset["said"] = String(confirm(words));
+    });
+  }, SEND);
+  await opened;
+  const ok = asked.getByRole("button", { name: say("other.page.ok"), exact: true });
+  await until("OK to take a press", async () => (await ok.isEnabled()) || undefined);
+  // The keyboard says it again and again until the person lets go.
+  for (const _ of Array.from({ length: 5 })) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await shown(asked);
+  // A new press takes the safe answer, as the site may send the form on the other one.
+  await page.keyboard.press("Enter");
+  await shown(asked, { state: "detached" });
+  assert.equal(await until("the answer", () => noted("said")), "false");
 }
 
 /** A message of the page waits until the person closes Settings, which cover the page. */

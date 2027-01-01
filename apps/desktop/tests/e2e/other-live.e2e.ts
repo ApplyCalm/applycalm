@@ -25,6 +25,7 @@ import {
   drawn,
   fillsForm,
   holds,
+  holdsEnter,
   keep,
   line,
   opensPage,
@@ -129,6 +130,7 @@ void test(
       await takes(both, tab);
       await tab.locator("#full_name").fill("");
       await answersTwice(both, tab);
+      await holdsEnter(both, tab);
       await tab.locator("#full_name").fill("");
       await fillsForm(both, tab, { name: "山田 花子", city: "大阪市" });
       await keep(page, "en-filled");
