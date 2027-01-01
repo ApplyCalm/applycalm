@@ -25,9 +25,9 @@ export function PageHeader({ title, parent, children }: PageHeaderProps) {
         <>
           <a
             href={parent.href}
-            className={`shrink-0 rounded-control text-heading text-ink-muted hover:text-ink ${FOCUS}`}
+            className={`max-w-1/2 shrink-0 rounded-control text-heading text-ink-muted hover:text-ink ${FOCUS}`}
           >
-            {parent.name}
+            <CutText text={parent.name} className="block" />
           </a>
           <Icon icon={ChevronRight} pointing className="text-ink-muted" />
         </>

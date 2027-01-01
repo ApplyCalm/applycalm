@@ -33,7 +33,9 @@ export type Told =
   /** The list closed in the page before the choice came. */
   | "listGone"
   /** The form the computer held went out on the person's Send it. */
-  | "formSent";
+  | "formSent"
+  /** No answer came to that Send it, so nobody knows whether the form went out. */
+  | "maybeSent";
 
 /** A picture on the phone, by a number no other one has since the app started. */
 export interface Frame {

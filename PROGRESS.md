@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 On a second computer the person opens the page of an application of the first one, takes control, fills the form with their own mouse and keys and sends it. A reviewer who had not built it found ten flaws: a sent form is no longer offered again, here and on the phone, and the page ends on "Applied".
 - 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.
 - 2027-01-01 The phone's code for the live page moved to `packages/core/src/phone-side/live/` with its tests, so that a second computer can show a page too. Nothing changes for a person.
 - 2027-01-01 The two tests of another computer's applications look which app is in front until both languages are done. CodeRabbit found that they stopped after the first.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The next start of the app removes the folder of a turn that a crash or a force stop left. It can hold the turn's conversation.
 - 2027-01-01 Grok Build with the person's own setup refuses a change of a file whose path ends or starts with a space or a quote, as Grok would write another file than its card names. It starts where the person's settings turn on a sandbox, and no longer changes the skills Grok keeps in their folder. The person's hooks run from their own folder and find their scripts. A stop waits until its files are written. The switch's warning now says that the hooks run without asking.
 - 2027-01-01 Grok Build can run with the person's own setup, by a switch under Settings, Advanced. It asks on the cards the other tools use before each command, change of a file and tool of the person's, whatever their own settings allow, and it goes on after a no. It reads files and searches the web without asking, and the warning says so. Its conversation goes with the run, its memory is off, and what the person allowed for good in Grok stays out. Tried with the real Grok 1.0.104 on a made-up setup and a scripted model, with no account and no AI.
-- 2027-01-01 The owner has one thread for everything, and Now lists the work in its order and what waits for the owner. The code audit stops after its two reports on the app itself.

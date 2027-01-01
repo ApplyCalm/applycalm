@@ -14,6 +14,7 @@ import { type Answered, Inputs } from "./inputs.ts";
 import type { Point, Size } from "./lie.ts";
 import type { Line } from "./line.ts";
 import { type Asked, NEW_TAB, NOTHING, type PageShown, type Told } from "./page-shown.ts";
+import { Sends } from "./sends.ts";
 import type { LiveLink, LiveTab, LiveTabs, TabBar } from "./tabs.ts";
 import type { Emptied, RemoteKey, Strike } from "./typed.ts";
 import { Typing } from "./typing.ts";
@@ -71,6 +72,7 @@ export class LivePage {
   #read = false;
   /** What a button asks for ends with this, as the tab or the connection does. */
   #round = 0;
+  readonly #sends = new Sends();
 
   constructor(application: string, tools: PageTools) {
     this.#application = application;
@@ -163,9 +165,11 @@ export class LivePage {
     else {
       this.fingers.shows(next.picture);
       // The person tapped a field of the page before, and this one may be another site's.
-      if (this.#document() !== next.picture.document) {
+      const on = this.#document();
+      if (on !== next.picture.document) {
         this.#stops(this.#typing.ends());
-        if (this.#shown.question) this.#shows({ question: undefined, told: "formChanged" });
+        if (this.#shown.question)
+          this.#shows({ question: undefined, told: this.#sends.leftOf(on) });
       }
       this.#shows({ drawn: next, coming: undefined, old: false });
     }
@@ -238,20 +242,22 @@ export class LivePage {
     const { id, application } = tab;
     const own =
       name === "handBack" ? { tab: id, application, ...(choice && { choice }) } : { tab: id };
-    const input = name === "sendHeldForm" ? { application, form } : own;
-    const reply = await this.#tools.link.ask(name, input);
+    if (name === "sendHeldForm") {
+      const became = await this.#sends.asks(this.#tools.link, { application, form }, on);
+      return round === this.#round ? this.#shows({ asking: undefined, ...became }) : undefined;
+    }
+    const reply = await this.#tools.link.ask(name, own);
     if (round !== this.#round) return;
     const { state } = reply;
     if (name === "handBack" && state === "done" && reply.value !== undefined) {
       if (!isHandBack(reply.value)) return this.#shows({ asking: undefined, told: "unsure" });
       if (reply.value === "changed" || on !== this.#document())
-        return this.#shows({ asking: undefined, told: "formChanged" });
+        return this.#shows({ asking: undefined, told: this.#sends.leftOf(on) });
       const question = this.#shown.yours ? reply.value.question : undefined;
       return this.#shows({ asking: undefined, question });
     }
     const failed = state === "refused" ? "refused" : "unsure";
-    const done = name === "sendHeldForm" ? ({ told: "formSent", sent: form } as const) : {};
-    this.#shows({ asking: undefined, ...(state === "done" ? done : { told: failed }) });
+    this.#shows({ asking: undefined, ...(state === "done" ? {} : { told: failed }) });
   }
 
   #document(): number | undefined {
@@ -309,15 +315,16 @@ export class LivePage {
 
   #connection(): void {
     if (this.#tools.link.isOpen() || this.#watching === undefined) return;
-    const { tab, told } = this.#shown;
+    const { tab, told, asking } = this.#shown;
     if ((this.#typing.ends() || told === "cut") && tab !== undefined) this.#tools.cut.add(tab.id);
-    const pressed = this.#ends() ? "lost" : undefined;
+    const lost = this.#ends() ? "lost" : undefined;
+    const pressed = asking === "sendHeldForm" || told === "maybeSent" ? "maybeSent" : lost;
     this.#shows({
       ...NEW_TAB,
       drawn: this.#shown.drawn,
       old: this.#shown.drawn !== undefined,
       // Letters on their way count as pressed too, and the person has to look at what they typed.
-      told: this.#cutIn(tab) ?? pressed,
+      told: pressed === "maybeSent" ? pressed : (this.#cutIn(tab) ?? pressed),
     });
   }
 

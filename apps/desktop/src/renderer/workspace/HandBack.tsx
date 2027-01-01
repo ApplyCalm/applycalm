@@ -76,7 +76,8 @@ interface ChoicesProps {
   readonly changed: boolean;
 }
 
-function Choices({ cancel, answer, waiting, changed }: ChoicesProps) {
+/** The answers to whether a form arrived, before the agent goes on with its page. */
+export function Choices({ cancel, answer, waiting, changed }: ChoicesProps) {
   const { t } = useTranslation();
   return (
     <>

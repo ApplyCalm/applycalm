@@ -413,20 +413,20 @@ void test("a phone hears of a form the person sent whose site did not say it arr
     const application = await approvedFill(workspace, folder, [ORCHARD]);
     const seen = async () => {
       const job = await phoneViewOf(workspace, await viewOf(workspace, application));
-      return [job.waits, job.maybeSent];
+      return [job.waits, job.maybeSent, job.applied];
     };
     const fill = await workspace(startRun(application, "codex"));
     await workspace(handOff(fill, { reason: "captcha_or_verification", message: "A code." }));
     await workspace(endRun(fill, "ended"));
-    assert.deepEqual(await seen(), ["form", undefined]);
+    assert.deepEqual(await seen(), ["form", undefined, undefined]);
     await workspace(noteMaybeSent(application, "jobs.example"));
-    assert.deepEqual(await seen(), ["form", { site: "jobs.example" }]);
+    assert.deepEqual(await seen(), ["form", { site: "jobs.example" }, undefined]);
     // They handed the page back, and the agent filled the form again.
     const again = await workspace(startRun(application, "codex"));
     await workspace(handOff(again, READY));
     await workspace(endRun(again, "ended"));
-    assert.deepEqual(await seen(), ["ready", undefined]);
+    assert.deepEqual(await seen(), ["ready", undefined, undefined]);
     await workspace(noteMaybeSent(application, "jobs.example"));
     await workspace(moveApplication(application, "applied"));
-    assert.deepEqual(await seen(), [null, undefined]);
+    assert.deepEqual(await seen(), [null, undefined, true]);
   }));

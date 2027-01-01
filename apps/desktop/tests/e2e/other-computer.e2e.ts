@@ -65,7 +65,7 @@ async function confirmsSite({ page, home, say }: Both): Promise<void> {
   await shown(page.getByRole("navigation").getByTitle(sign, { exact: true }));
   await row.getByRole("link").click();
   await shown(part(page).getByText(new URL(FORM).pathname));
-  await shown(part(page).getByText(say("other.lookThere", { computer: inside(say) })));
+  await shown(part(page).getByRole("button", { name: say("site.open"), exact: true }));
   await press(page, say("site.confirm"));
 }
 
@@ -105,8 +105,7 @@ async function awayAndBack({ page, home, say }: Both, folder: string): Promise<R
 async function answers({ page, home, say }: Both): Promise<void> {
   assert.equal(await question(page).getByRole("textbox").inputValue(), ANSWER);
   await sends(page, say).click();
-  const ready = say("other.there.ready", { computer: inside(say) });
-  await shown(part(page).getByText(ready), { timeout: STEP_MS });
+  await shown(part(page).getByText(say("other.there.readyHere")), { timeout: STEP_MS });
   assert.equal(await tabPage(home, FORM).locator("#question_why").inputValue(), ANSWER);
 }
 
@@ -116,7 +115,7 @@ async function marksApplied(page: Page, say: Say): Promise<void> {
   const asks = page.getByRole("alertdialog");
   await shown(asks.getByText(say("other.applied.ask")));
   await asks.getByRole("button", { name: say("workspace.markApplied"), exact: true }).click();
-  await shown(part(page).getByText(say("other.applied.done", { computer: inside(say) })));
+  await shown(part(page).getByText(say("other.applied.now", { computer: inside(say) })));
   await page
     .getByRole("navigation")
     .getByRole("link", { name: nameOf(say) })

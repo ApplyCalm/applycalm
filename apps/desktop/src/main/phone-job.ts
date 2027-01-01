@@ -260,6 +260,7 @@ export async function phoneJob(
     cvChanges: cards.tailoring ? changesCard(view, events, cards.asked) : null,
     forms: heldForms(view, events, tab),
     ...maybeSent(events, application),
+    ...(application.status === "applied" ? { applied: true } : {}),
     ended: endedOf(lastWord(runs.at(-1)?.events ?? [])),
     ...approvedCv(events),
     history: phoneHistory(view),

@@ -22,16 +22,17 @@ interface Marked {
 export const appliedStill = (before: Marked, quiet: boolean): Marked =>
   before.quiet === quiet ? before : { applied: before.applied && quiet, quiet };
 
-/** Whether `now` has been true for a moment. */
-export function useHeld(now: boolean): boolean {
-  const [held, setHeld] = useState(false);
+/** Whether `now` has been true for a moment, or for `ms`. It starts anew for another thing it is
+ * `about`. */
+export function useHeld(now: boolean, ms = QUIET_MS, about?: number): boolean {
+  const [held, setHeld] = useState<{ readonly about: number | undefined }>();
   useEffect(() => {
     if (!now) return undefined;
-    const timer = setTimeout(setHeld, QUIET_MS, true);
+    const timer = setTimeout(setHeld, ms, { about });
     return () => {
       clearTimeout(timer);
-      setHeld(false);
+      setHeld(undefined);
     };
-  }, [now]);
-  return now && held;
+  }, [now, ms, about]);
+  return now && held !== undefined && held.about === about;
 }
