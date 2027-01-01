@@ -73,10 +73,16 @@ void test("the days are the calendar's where a night has 23 or 25 hours", () => 
     }
 });
 
-void test("on the day the clocks go back, a whole day of hours is still that day", () => {
+void test("the days are the calendar's on either side of a clock change", () => {
   const before = process.env["TZ"];
   process.env["TZ"] = "America/New_York";
   try {
+    const spring = Date.parse("2026-03-07T12:00:00-05:00");
+    assert.deepEqual(agoOf(spring, Date.parse("2026-03-09T12:00:00-04:00")), {
+      kind: "days",
+      count: 2,
+      at: spring,
+    });
     const at = Date.parse("2026-11-01T00:10:00-04:00");
     const now = Date.parse("2026-11-01T23:50:00-05:00");
     assert.deepEqual(agoOf(at, now), { kind: "hours", count: 24 });

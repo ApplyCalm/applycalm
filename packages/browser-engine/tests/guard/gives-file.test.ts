@@ -9,7 +9,7 @@ import { namesStep } from "../../src/guard/steps.ts";
 const FILES =
   "Enviar arquivo | Enviar currículo | Envie seu currículo | Envie seu currículo em PDF ou DOC | Enviar archivo | Enviar CV | Enviar CV y carta | Envoyer un fichier | Envoyez votre CV et votre lettre | Invia file | Wyślij plik | Отправить файл | Gửi CV | Kirim CV | Skicka fil | Send fil | Datei senden | Lebenslauf schicken | Dosya gönder | Stuur je CV | 履歴書を送信 | 发送简历 | 이력서 보내기 | ส่งไฟล์ | שליחת קובץ | फ़ाइल भेजें";
 
-void test("sending a file alone counts as sending, without a further step", () => {
+void test("a control that only sends a file sends nothing beside it, and a press on it stays the person's", () => {
   for (const name of FILES.split(" | ")) {
     assert.equal(givesAFile(name), true, name);
     assert.equal(alsoSends(name), false, name);
@@ -21,7 +21,7 @@ void test("sending a file alone counts as sending, without a further step", () =
 const HANDED_IN =
   "이력서 제출 | 이력서를 제출해 주세요 | 履歴書の提出 | 履歴書を提出 | 提交简历 | 提交履歷 | Soumettre un CV | CV einreichen | Lebenslauf einreichen | Presentar CV | Submeter CV | CV indienen | CV insturen | Presenta il CV | Złóż CV | Подать резюме | Indsend CV | Nộp CV | Önéletrajz beküldése | Изпратете CV | Υποβολή βιογραφικού | הגש קורות חיים | रिज्यूमे जमा करें | সিভি জমা দিন";
 
-void test("handing in a CV counts as sending, without a further step", () => {
+void test("a control that hands a file in sends nothing beside it, and a press on it stays the person's", () => {
   for (const name of HANDED_IN.split(" | ")) {
     assert.equal(alsoSends(name), false, name);
     assert.equal(namesSending(name, "button"), true, name);

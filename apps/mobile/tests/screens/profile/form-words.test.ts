@@ -29,7 +29,7 @@ void test("a job the person still has asks for no last year", () => {
   deepEqual(names("job", { current: "on" }), ["company", "role", "from", "current"]);
 });
 
-void test("a form shows every field that its save reads", () => {
+void test("each form shows the fields in its opening values", () => {
   const forms: readonly (readonly [FormOf, unknown])[] = [
     [{ kind: "contact" }, PROFILE],
     [{ kind: "preferences" }, PROFILE],

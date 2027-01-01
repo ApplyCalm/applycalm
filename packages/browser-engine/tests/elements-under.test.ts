@@ -14,13 +14,19 @@ const theirsIn = (...lines: readonly string[]): string[] =>
     .filter(isPersonsField)
     .map(({ name }) => name);
 
+/** Of each field of `lines` named "Number", in order, whether it is the person's. */
+const numbersIn = (...lines: readonly string[]): boolean[] =>
+  [...elementsOf(lines.join("\n")).values()]
+    .filter(({ name, role }) => role === "textbox" && name === "Number")
+    .map((field) => isPersonsField(field));
+
 let refs = 0;
 const ref = () => `[ref=e${(refs += 1)}]`;
 /** A row that holds a label and its field, as most forms draw one. */
-const row = (name: string, role = "textbox", id?: string): string[] => [
+const row = (name: string, role = "textbox"): string[] => [
   `  - generic ${ref()}:`,
   `    - generic ${ref()}: ${name}`,
-  `    - ${role} "${name}" ${id ?? ref()}`,
+  `    - ${role} "${name}" ${ref()}`,
 ];
 /** The same label and field with nothing around the two. */
 const flat = (name: string, role = "textbox"): string[] => [
@@ -136,7 +142,9 @@ void test("an ID after an ordinary group, and an ordinary group after an ID, lea
     const passport = [over("Passport"), ...row("Country of issue"), ...row("Number")];
     assert.deepEqual(theirsIn(FORM, ...phone, ...course), []);
     assert.deepEqual(theirsIn(FORM, ...phone, ...course, ...passport), ["Number"]);
+    assert.deepEqual(numbersIn(FORM, ...phone, ...course, ...passport), [false, true]);
     assert.deepEqual(theirsIn(FORM, ...passport, ...phone, ...course), ["Number"]);
+    assert.deepEqual(numbersIn(FORM, ...passport, ...phone, ...course), [true, false]);
   }
 });
 
@@ -147,6 +155,7 @@ void test("a group that holds its own line and its fields says nothing of the ne
     ...card("Do you have a work record book with you today?", "Series", "Number"),
   ];
   assert.deepEqual(theirsIn(...read), ["Number"]);
+  assert.deepEqual(numbersIn(...read), [true, false]);
 });
 
 void test("under one heading far above, only what names a part of an ID is the person's", () => {
@@ -196,20 +205,11 @@ void test("the words of a choice, a hint and a field's own label end no group", 
 
 void test("a heading of a lower level ends no group, and one of the same level does", () => {
   const passport = [heading("Passport", 2), ...row("Country of issue")];
-  const lower = [
-    ...passport,
-    heading("Main page", 3),
-    ...row("Number", "textbox", "[ref=passport]"),
-  ];
+  const lower = [...passport, heading("Main page", 3), ...row("Number")];
   assert.deepEqual(theirsIn(FORM, ...lower), ["Number"]);
-  const both = [FORM, ...lower, heading("Phone", 2), ...row("Number", "textbox", "[ref=phone]")];
+  const both = [FORM, ...lower, heading("Phone", 2), ...row("Number")];
   assert.deepEqual(theirsIn(...both), ["Number"]);
-  const fields = elementsOf(both.join("\n"));
-  assert.ok(fields.has("phone"));
-  assert.deepEqual(
-    [...fields].filter(([, seen]) => isPersonsField(seen)).map(([id]) => id),
-    ["passport"],
-  );
+  assert.deepEqual(numbersIn(...both), [true, false]);
 });
 
 void test("a button beside its words, as one that opens a calendar, makes no group of them", () => {

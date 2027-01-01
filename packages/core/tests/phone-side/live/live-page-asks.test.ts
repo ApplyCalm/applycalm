@@ -107,3 +107,14 @@ void test(
       assert.equal(message, undefined);
     }),
 );
+
+void test("a lost connection closes a list the person has not chosen from", LIMIT, () =>
+  watching(async ({ guest, page, shown }) => {
+    await holds(guest, true);
+    await guest.end.send({ type: "choices", tab: 5, list });
+    await shown((one) => one.list !== undefined);
+    guest.end.end();
+    await shown(({ yours }) => !yours);
+    assert.equal(page.shown().list, undefined);
+  }),
+);

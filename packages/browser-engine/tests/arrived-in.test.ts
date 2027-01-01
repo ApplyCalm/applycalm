@@ -25,9 +25,10 @@ for (const [code, said] of CASES) {
       said.arrived.filter((text) => after(text) !== "applied"),
       [],
     );
+    // A page that names the company, thanks the person too and gives an address to write to.
     const [receipt = ""] = said.arrived;
     const thanked = `Obstgasse\n${DOUBTS[code]?.thanks}\n${receipt}\ninfo@example.com`;
-    assert.equal(after(thanked, { buttons: ["Home"] }), "applied");
+    assert.equal(after(thanked), "applied");
   });
 
   void test(`${code}: a receipt beside a denial, an unfinished step or a list tells nothing`, () => {

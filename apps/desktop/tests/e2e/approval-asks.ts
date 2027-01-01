@@ -171,7 +171,7 @@ const claude = (name: string, input: object, more: object = {}): FakeAsk => ({
     ...more,
   },
 });
-const TONE = "Which tone should the letter have?";
+export const TONE = "Which tone should the letter have?";
 export const CLAUDES = [
   claude("Bash", {
     command: "python3 tidy.py --keep letters",

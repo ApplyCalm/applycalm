@@ -40,7 +40,8 @@ void test("a turn keeps three problems at most, and one that ended keeps none", 
     inStore(
       folder,
       Effect.gen(function* () {
-        const run = yield* startRun(yield* addApplication(JOB), "codex");
+        const application = yield* addApplication(JOB);
+        const run = yield* startRun(application, "codex");
         for (const problem of ["failed", "wrong_answer", "cannot"] as const)
           yield* noteProblem(run, { tool: "ac_handoff", problem });
         const more = { tool: "ac_handoff", problem: "unclear" } as const;
@@ -48,6 +49,12 @@ void test("a turn keeps three problems at most, and one that ended keeps none", 
         assert.ok((yield* Effect.flip(noteProblem(run, more))) instanceof ProblemsFull);
         yield* endRun(run, "ended");
         assert.ok((yield* Effect.flip(noteProblem(run, more))) instanceof RunEnded);
+        const [turn] = yield* runsOf(application);
+        const kept = turn?.events.filter((event) => event.kind === "toolProblem");
+        assert.deepEqual(
+          kept?.map(({ problem }) => problem),
+          ["failed", "wrong_answer", "cannot"],
+        );
       }),
     ),
   ));

@@ -191,7 +191,8 @@ void test(
       await shown((now) => now.cv?.mark === NEXT.mark);
       void cv.save();
       const { input } = await callTo(guest, "saveCv");
-      assert.ok(JSON.stringify(input).includes(MAPS.mark));
+      const { choices: _choices, usedBy: _used, ...form } = MAPS;
+      assert.deepEqual(input, { ...form, title: "Teacher" });
     }),
 );
 

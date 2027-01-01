@@ -1,33 +1,37 @@
-// The phone will load these files too, so what they import must run there: effect and one another,
-// and nothing of Node, Electron or the database. They also write to no log.
+// The phone loads these files too, so what they import must run there: effect, the contract of
+// ApplyCalm's server and one another, and nothing of Node, Electron or the database. They also write
+// to no log.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const folder = new URL("../../src/phone-link/", import.meta.url);
-/** What the phone starts from. */
-const ENTRIES = [
-  "link.ts",
-  "messages.ts",
-  "job.ts",
-  "invite.ts",
-  "crypto.ts",
-  "notices.ts",
-  "lock-screen.ts",
-];
+const core = fileURLToPath(new URL("../../src/", import.meta.url));
+const phone = fileURLToPath(new URL("../../../../apps/mobile/src/", import.meta.url));
+const ELSEWHERE = /^(?:effect|@applycalm\/server-contract)(?:\/|$)/;
+const importsOf = (file: string) => {
+  const text = readFileSync(file, "utf8");
+  return [...text.matchAll(/(?:^import| from) "([^"]+)";$/gm)].map(([, from = ""]) => from);
+};
+/** The files of packages/core that the phone app names itself. */
+const named = readdirSync(phone, { recursive: true, encoding: "utf8" })
+  .filter((name) => /\.tsx?$/.test(name))
+  .flatMap((name) => importsOf(join(phone, name)))
+  .flatMap((from) => /^@applycalm\/core\/(.+)$/.exec(from)?.slice(1) ?? [])
+  .map((name) => join(core, `${name}.ts`));
 
-void test("the files the phone shares import only effect and one another, and log nothing", () => {
-  const files = new Set(ENTRIES);
+void test("the files the phone shares import only what runs there, and log nothing", () => {
+  const files = new Set(named);
   for (const file of files) {
-    const text = readFileSync(fileURLToPath(new URL(file, folder)), "utf8");
-    const imports = [...text.matchAll(/^(?:import|\} from|export .* from) .*?"([^"]+)";$/gm)];
-    for (const [, from = ""] of [...imports, ...text.matchAll(/ from "([^"]+)";$/gm)]) {
-      if (from === "effect") continue;
-      assert.match(from, /^\.\/[\w-]+\.ts$/, `${file} imports ${from}`);
-      files.add(from.slice(2));
+    for (const from of importsOf(file).filter((each) => !ELSEWHERE.test(each))) {
+      assert.match(from, /^\.\.?\/.*\.ts$/, `${file} imports ${from}`);
+      files.add(join(file, "..", from));
     }
-    assert.doesNotMatch(text, /\b(?:Buffer|process|require|console|Effect\.log\w*)\b/, file);
+    const code = readFileSync(file, "utf8").replaceAll(/^\s*(?:\/\/|\/?\*).*$/gm, "");
+    assert.doesNotMatch(code, /\b(?:Buffer|process|require|console|Effect\.log\w*)\b/, file);
   }
-  assert(files.has("noise.ts") && !files.has("node-crypto.ts") && !files.has("codes.ts"));
+  const has = (name: string) => files.has(join(core, name));
+  assert(has("phone-link/noise.ts") && has("phone-side/phone-link.ts") && has("preferences.ts"));
+  assert(!has("phone-link/node-crypto.ts") && !has("phone-link/codes.ts"));
 });

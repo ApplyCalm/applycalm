@@ -83,7 +83,15 @@ void test(
       // A second save names the version the person sees now.
       void form.save();
       const { input } = await callTo(guest, "saveEntry", 2);
-      assert.ok(JSON.stringify(input).includes(NEXT.mark));
+      assert.deepEqual(input, {
+        jobId: "1",
+        entryId: "2",
+        name: "Day map",
+        text: "New.",
+        skills: ["Ink"],
+        useInCvs: true,
+        mark: NEXT.mark,
+      });
     }),
 );
 

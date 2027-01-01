@@ -39,9 +39,15 @@ void test("every length grows with the zoom, so a point stays under the finger",
   const whole = placed(4, NONE, WHOLE);
   for (const zoom of ZOOMS) {
     const close = placed(4, NONE, { ...WHOLE, zoom });
+    assert.equal(close.pages.length, whole.pages.length);
+    assert(Math.abs(close.height - whole.height * zoom) < 0.001);
+    assert(Math.abs(close.room - whole.room * zoom) < 0.001);
     close.pages.forEach((page, at) => {
-      const top = (whole.pages[at]?.top ?? 0) * zoom;
-      assert(Math.abs(page.top - top) < 0.001);
+      const original = whole.pages[at];
+      assert(original);
+      assert(Math.abs(page.top - original.top * zoom) < 0.001);
+      assert(Math.abs(page.width - original.width * zoom) < 0.001);
+      assert(Math.abs(page.height - original.height * zoom) < 0.001);
     });
   }
   // The top of a page that lies at the finger is there after the zoom too.

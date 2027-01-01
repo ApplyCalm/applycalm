@@ -404,6 +404,11 @@ void test("pack and email refuse wrong route, unapproved CV, and ended runs", as
       preparePack(folder, board.runId, { answers: [], note: "Late." }),
     );
     assert.equal(ended instanceof RunEnded, true);
+
+    const email = await setup(folder, "email");
+    await atTime(folder, NOW + 9000, endRun(email.runId, "ended"));
+    const late = await failure(folder, keepEmailDraft(folder, email.runId, DRAFT));
+    assert.equal(late instanceof RunEnded, true);
   });
 });
 

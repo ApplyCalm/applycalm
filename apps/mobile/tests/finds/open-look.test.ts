@@ -108,13 +108,21 @@ void test(
 void test("a yes that never came can be given again", LIMIT, () =>
   openedLook(TWO, async ({ at, guest, open, shown }) => {
     open.tick("1");
-    const starts = open.press(START);
+    const jobs = [{ job: "1", cv: "4" }];
+    const press: LookPress = { kind: "start", yes: { jobs, adjust: true, goOn: false, to: AGENT } };
+    const starts = open.press(press);
     await callTo(guest, "startChosen");
     const again = await comesBack(at);
     await starts;
     await answers(again, ["getLook", 1], TWO);
     const now = await shown(({ told }) => told?.kind === "notArrived");
     assert.deepEqual([now.ticks.length, canPress(now)], [1, true]);
+    assert.equal(now.ticks[0]?.id, "1");
+    const retry = open.press(press);
+    const sent = await answers(again, ["startChosen", 1], { kind: "started", count: 1 });
+    await retry;
+    assert.deepEqual(sent, { search: "2", jobs, adjust: true, goOn: false, to: AGENT });
+    assert.equal(callsOf(again, "startChosen").length, 1);
   }),
 );
 
@@ -260,6 +268,17 @@ void test("a list the computer did not hear was seen is told of once more", LIMI
     await shown(({ look: now }) => now?.found === 4);
     await carriedOut(at, again);
     assert.equal(callsOf(again, "seeLook").length, 1);
+  }),
+);
+
+void test("a new reading time alone confirms a lost Look again", LIMIT, () =>
+  openedLook(TWO, async ({ at, guest, open, shown }) => {
+    const pending = open.press({ kind: "again" });
+    await callTo(guest, "lookAgain");
+    const back = await comesBack(at);
+    await pending;
+    await answers(back, ["getLook", 1], { ...TWO, lookedAt: "2026-12-30T12:00:00.000Z" });
+    assert.equal((await shown(({ old }) => !old)).told, undefined);
   }),
 );
 

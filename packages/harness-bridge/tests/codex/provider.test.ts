@@ -328,7 +328,9 @@ void test("a cloud provider Codex carries is asked about again once the person g
   }
 });
 
-void test("a provider with an unreadable address fails with ConfigUnread", async () => {
+void test("a provider whose address ApplyCalm cannot read starts nothing, even once confirmed", async () => {
+  const confirmedProvider = await confirmedAt({ name: "house", address: HOUSE });
+  const request = { ...REQUEST, cwd: "/made-up/run", server: SERVER, confirmedProvider };
   const unread = [
     { model_provider: "house" },
     { model_provider: "house", model_providers: null },
@@ -343,11 +345,16 @@ void test("a provider with an unreadable address fails with ConfigUnread", async
     // A name JavaScript gives every object is no provider of the person's.
     { model_provider: "constructor", model_providers: {} },
   ];
-  for (const config of unread)
-    assert.ok(
-      (await failure(readUserSetup({ config }, NO_SKILLS))) instanceof ConfigUnread,
-      JSON.stringify(config),
-    );
+  for (const config of unread) {
+    const said = JSON.stringify(config);
+    assert.ok((await failure(readUserSetup({ config }, NO_SKILLS))) instanceof ConfigUnread, said);
+    for (const open of [lockThread, searchThread, startOwnSetupThread]) {
+      const calls: Asked[] = [];
+      const refused = await failure(open(stubClient(config, calls), request));
+      assert.ok(refused instanceof ConfigUnread, said);
+      assert.ok(!calls.some(({ method }) => method === "thread/start"), said);
+    }
+  }
 });
 
 void test("each kind of thread reads the sign-in before it asks about a ChatGPT address", async () => {

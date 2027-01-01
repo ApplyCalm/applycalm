@@ -208,12 +208,15 @@ void test("a notice about several applications names none to open", () => {
 
 void test("what the lock screen shows is counted in the bytes that Apple counts", () => {
   const takes = Schema.is(LockScreen);
-  const fits = (shows: string) => takes({ ...SHOWN, shows }) && fitsLockScreen(shows);
-  assert.ok(fits("a".repeat(3798)));
-  assert.ok(!fits("a".repeat(3799)));
+  const check = (shows: string, expected: boolean) => {
+    assert.equal(takes({ ...SHOWN, shows }), expected);
+    assert.equal(fitsLockScreen(shows), expected);
+  };
+  check("a".repeat(3798), true);
+  check("a".repeat(3799), false);
   // An Arabic letter takes two bytes, and so does a quotation mark inside a text.
-  assert.ok(!fits("ع".repeat(1900)));
-  assert.ok(!fits('"'.repeat(1900)));
+  check("ع".repeat(1900), false);
+  check('"'.repeat(1900), false);
 });
 
 void test("a day of use says nothing but whole numbers and words of fixed lists", async () => {
