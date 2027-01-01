@@ -83,7 +83,8 @@ const toldOf = (tab: BrowserTab, child: WebContents) =>
 async function systemLook(tab: BrowserTab) {
   const before = held([tab.page]);
   const reader = pageReaderFor(tab.page);
-  await reader.snapshot();
+  const read = await reader.snapshot();
+  if (!("read" in read)) throw new Error(`The tab gave no read: ${JSON.stringify(read)}`);
   await reader.close();
   return { look: lookOf(tab.page), held: [...before, ...held([tab.page])] };
 }

@@ -155,11 +155,14 @@ async function exerciseSafeCombos(
       playbook,
     );
   const draftMatched = playbookFor([DRAFT_GREENHOUSE], "https://boards.greenhouse.io/acme/jobs/1");
-  const draftPlaybook = draftMatched === undefined ? undefined : guardPlaybookOf(draftMatched);
+  if (draftMatched === undefined) throw new Error("The draft playbook does not match its site");
+  const chosen = () => tab.executeJavaScript('document.getElementById("location_value").value');
   const takeover = await testTakeoverDuringDebounce(reader, tab, act, page);
   const results = {
-    draftCombo: await pick("Location *", "London, UK", draftPlaybook),
+    draftCombo: await pick("Location *", "Berlin, DE", guardPlaybookOf(draftMatched)),
+    draftCity: await chosen(),
     location: await pick("Location *", "London, UK"),
+    city: await chosen(),
     missingSearchable: await pick("Location *", "Mars"),
     lineBreakCombo: await pick("Location *", "London\nUK"),
     workAuth: await pick("Work authorization *", "Yes, authorised"),

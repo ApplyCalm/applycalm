@@ -68,4 +68,7 @@ void test("the read hides an answer a list shows beside its field", LIMIT, async
   const leaks = PICKED.filter((picked) => tree.includes(picked));
   const lost = SHOWN.filter((shown) => !tree.includes(shown));
   assert.deepEqual({ leaks, lost }, { leaks: [], lost: [] }, tree);
+  // Seven fields have this label, and it names six of them, as the page forgot to tie one.
+  const banks = tree.split("\n").filter((line) => line.includes("Bank name"));
+  assert.equal(banks.length, 7 + 6, tree);
 });

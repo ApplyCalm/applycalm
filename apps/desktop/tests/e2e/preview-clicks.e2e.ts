@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, watchFront } from "./app.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
@@ -10,7 +9,7 @@ import { dropFolder, finishFolderChoice, samples } from "./folder-steps.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { drawnPng, held, holds, pick, png } from "./picture-steps.ts";
-import { awayAfter, PAGE_THERE, within } from "./waits.ts";
+import { awayAfter, DOUBLE_CLICK_MS, PAGE_THERE, within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -38,7 +37,7 @@ async function draft(page: Page, count: number) {
 
 for (const how of ["close", "backdrop"] as const) {
   void test(
-    `the browser stays away through a double click on the picture preview's ${how}`,
+    `the browser stays away for a double click's length after a press on the picture preview's ${how}`,
     LIMIT,
     async () => {
       const app = await appWith(`preview-${how}`, "en", turns);
@@ -57,7 +56,7 @@ for (const how of ["close", "backdrop"] as const) {
             : page.mouse.click(12, 12);
         const away = await awayAfter(page, press, PAGE_THERE);
         await shown(area);
-        assert.ok(away >= HOLD_MS - 1, `The page returned after ${away} ms`);
+        assert.ok(away >= DOUBLE_CLICK_MS - 1, `The page returned after ${away} ms`);
       } finally {
         await app.close();
       }

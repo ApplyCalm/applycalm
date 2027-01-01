@@ -212,7 +212,8 @@ void test(
     // on to, at a plain http address, carries none, as Chromium sends none there (§4.6).
     const moved = forms.requests.findIndex((request) => request.path === "/to-linkedin");
     const landed = forms.requests.slice(moved + 1).find((request) => request.path === "/account");
-    assert.notEqual(forms.requests[moved]?.hints[0], "");
+    assert.ok(moved >= 0, "the link was never asked for");
+    assert.match(forms.requests[moved]?.hints[0] ?? "", /\S/);
     assert.deepEqual(landed?.hints, ["", "", ""]);
     assert.match(JSON.stringify(navigated["toDownload"]), /^\{"failed":".+"\}$/);
     assert.deepEqual(navigated["namedHome"], { failed: "ERR_NAME_NOT_RESOLVED" });

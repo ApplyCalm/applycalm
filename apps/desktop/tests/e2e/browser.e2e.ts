@@ -128,6 +128,13 @@ void test(
   },
 );
 
+/** Marks the document the tab shows, and gives a reader of the mark, which a reload would lose. */
+async function marksDocument(app: RunningApp) {
+  const tab = tabPage(app, forms.pageUrl("greenhouse"));
+  await tab.evaluate(() => Reflect.set(window, "sameDocument", true));
+  return () => tab.evaluate((): unknown => Reflect.get(window, "sameDocument"));
+}
+
 // Saved answers takes the page's place, so the pane is drawn again on the way back. Settings
 // lies over the page and leaves the pane drawn behind it.
 const VISITS = [
@@ -143,6 +150,7 @@ for (const visit of VISITS)
     });
     try {
       await openForm(app);
+      const marked = await marksDocument(app);
       await app.page.evaluate((to) => {
         location.hash = to;
       }, visit.to);
@@ -155,6 +163,7 @@ for (const visit of VISITS)
       const address = app.page.getByRole("textbox", { name: "Address" });
       assert.equal(await address.inputValue(), forms.pageUrl("greenhouse"));
       assert.equal(await app.page.getByText("No page open").count(), 0);
+      assert.equal(await marked(), true);
     } finally {
       await app.close();
     }
@@ -182,12 +191,14 @@ void test("an address too long to open is refused, and the open page stays", LIM
   const app = await startApp(freshFolder("browser-long"), { language: "en", appearance: "light" });
   try {
     await openForm(app);
+    const marked = await marksDocument(app);
     const address = app.page.getByRole("textbox", { name: "Address" });
     await address.fill(`${forms.pageUrl("greenhouse")}?${"a".repeat(2100)}`);
     await address.press("Enter");
     await shown(app.page.locator("input[aria-invalid=true]"));
     assert.equal(await app.page.getByText("The browser did not answer").count(), 0);
     assert.equal(await app.page.locator("[data-part=browser] [data-part=page]").count(), 1);
+    assert.equal(await marked(), true);
   } finally {
     await app.close();
   }

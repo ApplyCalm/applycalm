@@ -17,6 +17,7 @@ for (const name of WORLD)
     const { steps, kept, rewrites = [] } = WORLD_FORMS[name];
     const address = forms.pageUrl(`world/${name}`);
     const done = await actsInHost(freshFolder(`world-${name}`), address, steps);
+    assert.equal(done.answers.length, steps.length);
     const failed = done.answers.flatMap((answer, at) => {
       const step = steps[at];
       const rewritten = rewrites.includes(step?.name ?? "") ? { rewritten: true } : {};

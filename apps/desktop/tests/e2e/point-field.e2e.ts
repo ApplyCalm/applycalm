@@ -25,6 +25,7 @@ import {
   read,
   tabPage,
   toFill,
+  treeOf,
   turnsIn,
   type,
   untilEnded,
@@ -117,11 +118,10 @@ async function pickEach(page: Page, tab: Page, say: Say): Promise<void> {
   }
 }
 
-/** The ref the agent's own last read gives the field `line` names, such as `textbox "Country"`. */
-function refRead(userData: string, line: string): string | undefined {
-  const said = JSON.stringify(heard(userData, "ac_browser_snapshot").at(-1));
-  const from = said.indexOf(JSON.stringify(line).slice(1, -1));
-  return from === -1 ? undefined : /\[ref=(\w+)\]/u.exec(said.slice(from))?.[1];
+/** The ref the agent's own last read gives the field it shows as `field`, on the field's own line. */
+function refRead(userData: string, field: string): string | undefined {
+  const lines = treeOf(heard(userData, "ac_browser_snapshot").at(-1)).split("\n");
+  return /\[ref=(\w+)\]/u.exec(lines.find((line) => line.includes(field)) ?? "")?.[1];
 }
 
 /** What the turn that read the person's note was told, where the list had left the page. */

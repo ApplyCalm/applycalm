@@ -49,6 +49,16 @@ for (const code of [0, 1]) {
   });
 }
 
+void test("the folder of pictures is empty for each run that takes it", () => {
+  const runs = tempFolder("old-shots");
+  const name = "shots";
+  const shots = join(runs, name);
+  mkdirSync(shots);
+  writeFileSync(join(shots, "old.png"), "old");
+  assert.equal(runFolders(runs, process.pid).freshFolder(name), shots);
+  assert.deepEqual(readdirSync(shots), []);
+});
+
 void test("a link in place of the process folder leaves its target alone", () => {
   const runs = tempFolder("linked-run");
   const target = tempFolder("earlier-run");

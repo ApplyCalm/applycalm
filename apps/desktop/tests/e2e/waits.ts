@@ -3,6 +3,12 @@
 import type { Page } from "playwright-core";
 import { STEP_MS } from "./app.ts";
 
+/**
+ * The usual longest gap of a double click, for which the live page stays away (DESIGN.md). It is a
+ * number of the tests' own, so a shorter hold in the app fails them.
+ */
+export const DOUBLE_CLICK_MS = 500;
+
 /** What shows that the live page is back in its place: a part that is there again, or one gone. */
 export interface Back {
   readonly part: string;

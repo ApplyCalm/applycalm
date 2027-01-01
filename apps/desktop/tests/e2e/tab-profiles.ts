@@ -103,9 +103,13 @@ async function keptIn(window: BrowserWindow, page: string): Promise<unknown> {
 
 /** Deletes the profile's data, and gives what stayed of it after a delete whose time was over. */
 async function erases(): Promise<unknown> {
-  const late = await eraseProfile(WORK, AbortSignal.abort()).then(
+  const over = new Error("The time of the delete was over");
+  const late = await eraseProfile(WORK, AbortSignal.abort(over)).then(
     () => "erased",
-    () => sitesIn(WORK),
+    (cause: unknown) => {
+      if (cause !== over) throw cause;
+      return sitesIn(WORK);
+    },
   );
   await eraseProfile(WORK);
   return late;

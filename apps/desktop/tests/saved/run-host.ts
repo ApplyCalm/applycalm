@@ -57,7 +57,7 @@ export async function runHost(
   // The test of this runs in an Electron that is told to be Node, which its child must not be.
   const { ELECTRON_RUN_AS_NODE: _asNode, ...env } = process.env;
   const child = spawn(electron, [join(import.meta.dirname, "score-host.ts")], {
-    stdio: "inherit",
+    stdio: ["inherit", "inherit", "pipe"],
     env: {
       ...env,
       APPLYCALM_FORM: form.address,
@@ -68,10 +68,15 @@ export async function runHost(
       APPLYCALM_SAVED_PORT: String(server.port),
     },
   });
+  let said = "";
+  child.stderr.on("data", (words: Buffer) => {
+    said += words.toString();
+    process.stderr.write(words);
+  });
   const code = await new Promise<number | null>((resolve, reject) => {
     child.once("error", reject);
-    child.once("exit", resolve);
+    child.once("close", resolve);
   });
-  if (code !== 0) throw new Error(`score-host.ts failed on ${form.name}`);
+  if (code !== 0) throw new Error(`score-host.ts failed on ${form.name}: ${said}`);
   return result;
 }

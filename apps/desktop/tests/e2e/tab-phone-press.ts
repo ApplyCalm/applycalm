@@ -238,6 +238,7 @@ const keysIn = (opening: Opening) =>
     return {
       answers: [...got],
       value: await inPage(page, `${field}.value.replace(/-+/, "-")`),
+      dashes: await inPage(page, `${field}.value.match(/-/g)?.length`),
       codes: await inPage(page, "codes"),
       next: await inPage(page, "document.activeElement.id"),
     };

@@ -312,7 +312,7 @@ void test("a page that shows no question fails, and gives no empty score", LIMIT
   const form = { name: "waiting", address: "https://jobs.lever.co/orchard/1/apply" };
   await assert.rejects(
     scored(form, "known", "<p>Loading application form</p>"),
-    /score-host\.ts failed on waiting/,
+    /score-host\.ts failed on waiting: [^]*The form shows no question to fill/,
   );
 });
 

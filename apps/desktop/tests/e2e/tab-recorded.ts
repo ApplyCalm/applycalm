@@ -167,7 +167,8 @@ async function relabelled(tab: Tab) {
   await turn.gets("green");
   const said = await turn.types("Full name");
   const { failures } = await turn.kept();
-  return { refused: "refused" in said ? said.refused : undefined, failures };
+  const holds = await inPage(tab.page, 'document.querySelector("label input").value');
+  return { refused: "refused" in said ? said.refused : undefined, holds, failures };
 }
 
 /** A frame answers nothing more once the agent has read the page, which types all the same. */
