@@ -8,6 +8,8 @@ import { NotPrivate } from "../../src/main/private-folder.ts";
 import { SignInsEncrypted } from "../../src/main/kept-sign-ins.ts";
 import { NoSandbox } from "../../src/main/sandbox.ts";
 import {
+  emptyStartWords,
+  notMovedWords,
   startFailureWords,
   stoppedBefore,
   workspaceTroubleWords,
@@ -95,16 +97,49 @@ void test("the box says whether the saved work is damaged or from a newer versio
   assert.deepEqual(damaged, {
     message: text.t("errors.startDamaged"),
     detail: `${text.t("errors.startDamagedDetail")}\n\n${where}`,
+    ways: ["restore", "empty", "quit"],
     quitFirst: false,
   });
   assert.deepEqual(newer, {
     message: text.t("errors.startNewer"),
     detail: `${text.t("errors.startNewerDetail")}\n\n${where}`,
+    // An empty start would only hide work that the newest version opens.
+    ways: ["restore", "quit"],
     quitFirst: true,
   });
   assert.match(newer.detail, /Releases/);
   // With no copy to restore, the person still reads where to turn.
   assert.match(damaged.detail, /GitHub/);
+});
+
+void test("the question before an empty start says what goes out of sight and where it is kept", async () => {
+  const aside = `${FOLDER}/workspace-damaged-20270102-090000`;
+  for (const language of ["en", "ar"] as const) {
+    const text = await startMainI18n(language);
+    const { message, detail } = emptyStartWords(text, aside);
+    assert.equal(message, text.t("errors.startEmptyAsk"));
+    assert.deepEqual(detail.split("\n"), [
+      text.t("errors.startEmptyHides"),
+      "",
+      text.t("errors.startEmptyKeeps"),
+      aside,
+      "",
+      text.t("errors.startEmptyLater"),
+    ]);
+    // It names the page of Settings as the app does.
+    assert.ok(detail.includes(text.t("settings.data.nav")));
+  }
+  const { detail } = emptyStartWords(await startMainI18n("en"), aside);
+  for (const lost of ["applications", "profile", "CVs", "answers"])
+    assert.ok(detail.includes(lost), lost);
+});
+
+void test("a workspace that could not be moved is said to be where it was", async () => {
+  const text = await startMainI18n("en");
+  assert.deepEqual(notMovedWords(text, { written: true, file: LOG }), {
+    message: text.t("errors.startNotMoved"),
+    detail: `${text.t("errors.startNotMovedDetail")}\n\n${text.t("errors.logged")}\n${LOG}`,
+  });
 });
 
 void test("a start that stopped for its folder or its package never looks at the workspace", () => {

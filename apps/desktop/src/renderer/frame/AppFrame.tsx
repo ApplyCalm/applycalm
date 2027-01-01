@@ -47,6 +47,7 @@ import { CoveredContext } from "./covered.ts";
 import { Commands, useCommands } from "./Commands.tsx";
 import { useJobActions } from "./JobActions.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
+import { KeptWorkspaceNotice } from "./KeptWorkspaceNotice.tsx";
 import { ReportContext } from "../report/report-context.ts";
 import { keepTogether } from "./families.ts";
 import { useForkMarks } from "./fork-marks.ts";
@@ -328,11 +329,12 @@ function useWorkingList(
 }
 
 function FrameNotices({ saves }: { readonly saves: ReactNode }) {
-  const { errors, jobLink } = useFrameData();
+  const { errors, keptWorkspace, jobLink } = useFrameData();
   return (
     <>
       {saves}
       {errors && <ErrorNotice {...errors} />}
+      {keptWorkspace && <KeptWorkspaceNotice {...keptWorkspace} />}
       {jobLink && <JobLinkNotice {...jobLink} />}
     </>
   );

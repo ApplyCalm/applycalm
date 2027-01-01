@@ -20,7 +20,7 @@ import { SAVED, SAVED_PDF } from "./cv-saved.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
 import { isSameOrInside } from "./workspace-export.ts";
 
-const WORKSPACE = "workspace";
+export const WORKSPACE = "workspace";
 const STAGED = /^workspace-restoring-(\d{8}-\d{6})$/;
 const HALF_COPIED = /^workspace-restoring-\d{8}-\d{6}\.part$/;
 // A name nobody gives a folder by hand, since a start deletes what the app left under it.
@@ -348,7 +348,7 @@ export async function stageBackup(data: string, folder: string, time: string): P
 }
 
 /** A name like `folder` that nothing has yet. */
-function free(folder: string, count = 2): string {
+export function free(folder: string, count = 2): string {
   if (!existsSync(folder)) return folder;
   const next = `${folder}-${String(count)}`;
   return existsSync(next) ? free(folder, count + 1) : next;

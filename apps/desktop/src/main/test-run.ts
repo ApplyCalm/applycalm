@@ -88,13 +88,14 @@ export function powerByFile(folder: string): PowerState {
 interface SystemParts {
   readonly clipboard: Pick<Clipboard, "writeText">;
   readonly dialog: Pick<Dialog, "showMessageBox" | "showOpenDialog">;
-  readonly shell: Pick<Shell, "openExternal">;
+  readonly shell: Pick<Shell, "openExternal" | "showItemInFolder">;
 }
 
 /**
  * Keeps a hidden run from the owner's screen: its boxes and choosers go to files, and a link for the
  * person's browser is written to "opened-links" in `folder`. A file named "no-browser" makes
- * opening fail. What the app copies is written to "copied", and "no-clipboard" makes that fail.
+ * opening fail. What the app copies is written to "copied", and "no-clipboard" makes that fail. A
+ * file or folder it shows in the system's file manager is written to "shown-files".
  */
 export function hideSystem({ clipboard, dialog, shell }: SystemParts, folder: string): void {
   clipboard.writeText = async (text) => {
@@ -107,6 +108,7 @@ export function hideSystem({ clipboard, dialog, shell }: SystemParts, folder: st
     if (existsSync(join(folder, "no-browser"))) throw new Error("No browser opened");
     appendFileSync(join(folder, "opened-links"), `${link}\n`);
   };
+  shell.showItemInFolder = (path) => appendFileSync(join(folder, "shown-files"), `${path}\n`);
 }
 
 /**

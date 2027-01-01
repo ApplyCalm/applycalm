@@ -1,9 +1,18 @@
 // A start on data the app cannot use (ARCHITECTURE §9): the app names whether it is damaged or from
-// a newer build, and restores a copy the person picks. The hidden run writes each box to a file and
-// picks the folder the test names in place of the system's chooser.
+// a newer build, and restores a copy the person picks, or starts with an empty workspace beside a
+// damaged one. The hidden run writes each box to a file and picks the folder the test names in place
+// of the system's chooser.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts start-data
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -11,15 +20,31 @@ import { addApplication, listApplications } from "@applycalm/core/applications";
 import { backupDatabase, DATABASE_FILE, storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
+import type { Page } from "playwright-core";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
-import { DEBUG_PORT, exitCodeOf, freshFolder, LIMIT, runSecondCopy, watchFront } from "./app.ts";
-import { boxSays, pressInBox } from "./box-file.ts";
+import { appearIn } from "./appear.ts";
+import {
+  DEBUG_PORT,
+  exitCodeOf,
+  freshFolder,
+  LIMIT,
+  runSecondCopy,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { boxSays, heldIn, pressInBox } from "./box-file.ts";
 import { pagesIn } from "./crash-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { endAgain } from "./restarted.ts";
+import { shownWhen } from "./shown.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
+const shots = join(import.meta.dirname, "..", "..", "dist", "e2e", "start-data");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
 
 const inWorkspace = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder)), Effect.scoped));
@@ -111,6 +136,115 @@ for (const language of ["en", "ar"] as const)
     },
   );
 
+const damagedIn = (userData: string) =>
+  readdirSync(userData).filter((name) => /^workspace-damaged-\d{8}-\d{6}$/.test(name));
+
+/** Everything in `folder`, by its path there. */
+const namesIn = (folder: string) =>
+  readdirSync(folder, { recursive: true, encoding: "utf8" }).toSorted();
+
+/**
+ * Shows a made-up place in the notice while its picture is taken, as this computer's own names the
+ * person at it (AGENTS.md, rule 8).
+ */
+async function pictured(page: Page, file: string): Promise<void> {
+  const folder = page.locator("[data-part=kept-workspace] [dir=ltr] bdi");
+  const real = await folder.allTextContents();
+  const sample = ["/Users/", "sample/", "Library/", "Application Support/", "ApplyCalm/"];
+  const name = (to: readonly string[]) =>
+    folder.evaluateAll((parts, words) => {
+      for (const [at, part] of parts.entries()) part.textContent = words[at] ?? "";
+    }, to);
+  await name(sample);
+  await page.screenshot({ path: join(shots, file) });
+  await name(real);
+}
+
+/** Ends the app that started itself again, and keeps what the failed starts logged out of the next. */
+async function endsQuietly(userData: string): Promise<void> {
+  await endAgain(userData);
+  renameSync(join(userData, "logs", "errors.log"), join(userData, "expected.log"));
+}
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a person with no copy starts empty, and the app says where the damaged work is`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const { userData, folder } = await madeUp(`empty-${language}`);
+      speaks(userData, language);
+      const damaged = Buffer.alloc(8192, "damaged ");
+      writeFileSync(join(folder, DATABASE_FILE), damaged);
+      writeFileSync(join(folder, "held-notes.json"), "[]");
+      const before = namesIn(folder);
+      const ended = exitCodeOf(userData);
+      try {
+        // Return goes back from the question, and nothing has moved.
+        await pressInBox(userData, say("errors.startDamaged"), 1);
+        await pressInBox(userData, say("errors.startEmptyAsk"), "return");
+        assert.deepEqual(damagedIn(userData), []);
+        // The folder is out of reach as the person says yes, so the box says that nothing moved.
+        await pressInBox(userData, say("errors.startDamaged"), 1);
+        renameSync(folder, `${folder}-away`);
+        await pressInBox(userData, say("errors.startEmptyAsk"), 0);
+        // The box comes once the app has tried, and only then may the folder come back.
+        await until("box of the failed move", () =>
+          boxSays(userData) === say("errors.startNotMoved") ? true : undefined,
+        );
+        renameSync(`${folder}-away`, folder);
+        await pressInBox(userData, say("errors.startNotMoved"), 0);
+        assert.deepEqual(readFileSync(join(folder, DATABASE_FILE)), damaged);
+        await pressInBox(userData, say("errors.startDamaged"), 1);
+        await pressInBox(userData, say("errors.startEmptyAsk"), 0);
+        await ended;
+        await until("start with an empty workspace", () => heldIn(folder, DATABASE_FILE));
+      } finally {
+        await ended.catch(() => null);
+        await endsQuietly(userData);
+      }
+      const [aside = ""] = damagedIn(userData);
+      assert.deepEqual(readFileSync(join(userData, aside, DATABASE_FILE)), damaged);
+      assert.deepEqual(namesIn(join(userData, aside)), before);
+      assert.deepEqual(await links(folder), []);
+      await readsWhereItIs(userData, language, join(userData, aside));
+      assert.deepEqual(damagedIn(userData), [aside]);
+    },
+  );
+
+/** The notice stays over a restart, shows the folder, and goes for good once the person hides it. */
+async function readsWhereItIs(userData: string, language: "en" | "ar", kept: string) {
+  const say = messagesOf(language);
+  const app = await startApp(userData, { language, appearance: "light" });
+  try {
+    const { page } = app;
+    const notice = page.locator("[data-part=kept-workspace]");
+    await shown(notice.getByText(say("keptWorkspace.title")), { timeout: STEP_MS });
+    assert.equal(await notice.locator("[dir=ltr] > span").textContent(), kept);
+    for (const appearance of ["light", "dark"] as const) {
+      await appearIn(page, appearance);
+      await shown(notice);
+      await pictured(page, `${language}-${appearance}.png`);
+    }
+    await notice.getByRole("button", { name: say("keptWorkspace.show") }).click();
+    assert.equal(await until("folder shown", () => heldIn(userData, "shown-files")), `${kept}\n`);
+    await notice.getByRole("link", { name: say("errors.openData") }).click();
+    await shown(page.getByRole("button", { name: say("settings.data.restore") }));
+    await page.getByRole("button", { name: say("settings.close") }).click();
+    await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+    await shownWhen(page, () => document.querySelector("[data-part=kept-workspace]") === null);
+    await until("notice put away", () => heldIn(userData, "workspace-damaged-seen"));
+  } finally {
+    await app.close();
+  }
+  const again = await startApp(userData, { language, appearance: "light" });
+  try {
+    assert.equal(await again.page.evaluate(() => window.applycalm.getKeptWorkspace()), undefined);
+  } finally {
+    await again.close();
+  }
+}
+
 void test("a second start while the box is open brings up no blank window", LIMIT, async () => {
   const { userData, folder } = await madeUp("again");
   speaks(userData, "en");
@@ -120,7 +254,7 @@ void test("a second start while the box is open brings up no blank window", LIMI
   assert.equal(await runSecondCopy(userData), 0);
   assert.deepEqual(await pagesIn(userData), []);
   // The box outlives the window, and its Quit still ends the app as a start that failed.
-  await pressInBox(userData, messagesOf("en")("errors.startDamaged"), 1);
+  await pressInBox(userData, messagesOf("en")("errors.startDamaged"), 2);
   assert.equal(await ended, 1);
 });
 

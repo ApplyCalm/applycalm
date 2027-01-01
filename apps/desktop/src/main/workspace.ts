@@ -10,6 +10,17 @@ import { keepPrivate } from "./private-folder.ts";
 /** Runs one piece of work on the workspace's file. */
 export type Workspace = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) => Promise<A>;
 
+const closers = new Map<string, () => Promise<void>>();
+
+/**
+ * Closes the file in `folder`, if this process opened it, with its latest writes in it. Work on it
+ * fails from here on.
+ */
+export async function closeWorkspace(folder: string): Promise<void> {
+  await closers.get(folder)?.();
+  closers.delete(folder);
+}
+
 /**
  * Opens the file in `folder`, making the folder when it is new, and only the person may open it. In a
  * test build, `standIn` is the server that answers in place of the systems with public job lists.
@@ -17,6 +28,7 @@ export type Workspace = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>)
 export function openWorkspace(folder: string, standIn?: string): Workspace {
   keepPrivate(folder);
   const runtime = ManagedRuntime.make(storageLayer(folder));
+  closers.set(folder, () => runtime.dispose());
   const placeOf = placeOn(standIn);
   return (effect) => runtime.runPromise(Effect.provideService(effect, PlaceOf, placeOf));
 }

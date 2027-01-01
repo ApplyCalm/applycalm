@@ -4263,12 +4263,25 @@
     "startNoSandbox": "Linux is set up here so that ApplyCalm’s AppImage cannot keep web pages apart from your files. ApplyCalm opens no page that way, so it stopped. On Debian or Ubuntu, install the .deb package from ApplyCalm’s Releases page on GitHub instead.",
     "startRestored": "ApplyCalm could not open the workspace you restored. Open ApplyCalm again to go back to the workspace you had before.",
     "startDamaged": "ApplyCalm cannot read your saved work",
-    "startDamagedDetail": "The file with your profile, CVs, answers and applications is damaged, so ApplyCalm could not start. Nothing was deleted.\n\nIf you exported your workspace before, you can restore that copy now. ApplyCalm keeps the damaged one too.\n\nIf you have no copy, ApplyCalm cannot open this work. Quit, leave its files where they are, and ask for help on ApplyCalm’s page on GitHub.",
+    "startDamagedDetail": "The file with your profile, CVs, answers and applications is damaged, so ApplyCalm could not start. Nothing was deleted.\n\nIf you exported your workspace before, you can restore that copy now.\n\nIf you have no copy, you can start with an empty workspace. Either way, ApplyCalm keeps the damaged one.\n\nIf you want help with the damaged one, quit and ask on ApplyCalm’s page on GitHub.",
+    "startEmpty": "Start empty",
+    "startEmptyAsk": "Start with an empty workspace?",
+    "startEmptyHides": "ApplyCalm will open without your applications, profile, CVs, saved answers and job searches. To use your phone or another computer with it, connect it again. Your settings and your sign-ins in the built-in browser stay.",
+    "startEmptyKeeps": "Nothing is deleted. The damaged workspace moves to this folder:",
+    "startEmptyLater": "If you find a copy you exported, you can still restore it in Settings, under Your data.",
+    "startNotMoved": "ApplyCalm could not move the damaged workspace",
+    "startNotMovedDetail": "Nothing changed, and it is where it was. Another program may have one of its files open. Close that program and try again.",
     "startNewer": "A newer version of ApplyCalm saved your work",
     "startNewerDetail": "This version cannot read it, so ApplyCalm stopped and changed nothing.\n\nGet the newest version from ApplyCalm’s Releases page on GitHub, and your work opens in it. If you exported your workspace from this version before, you can restore that copy here instead.",
     "startKept": "The workspace you have now is kept in this folder:",
     "startBack": "Go back",
     "startLost": "The details could not be written to the log file, so they are lost:"
+  },
+  "keptWorkspace": {
+    "title": "ApplyCalm keeps your damaged workspace",
+    "about": "You started with an empty one. Your applications, profile, CVs and answers from before are in this folder:",
+    "restore": "If you exported a copy before, you can restore it under Your data. Dismiss deletes nothing.",
+    "show": "Show folder"
   },
   "setup": {
     "title": "Set up ApplyCalm",

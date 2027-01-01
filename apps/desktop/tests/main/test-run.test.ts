@@ -188,7 +188,10 @@ void test("a hidden run writes down what it would open or copy, and fails to on 
       showMessageBox: boxesByFile(join(data, "elsewhere")),
       showOpenDialog: folderByFile(join(data, "elsewhere")),
     },
-    shell: { openExternal: (link: string): Promise<void> => Promise.reject(new Error(link)) },
+    shell: {
+      openExternal: (link: string): Promise<void> => Promise.reject(new Error(link)),
+      showItemInFolder: (path: string): void => assert.fail(path),
+    },
     clipboard: { writeText: (text: string): Promise<void> => Promise.reject(new Error(text)) },
   };
   try {
@@ -200,6 +203,8 @@ void test("a hidden run writes down what it would open or copy, and fails to on 
     writeFileSync(join(data, "no-browser"), "");
     await assert.rejects(parts.shell.openExternal("https://vendor.example/three"), /No browser/);
     assert.equal(readFileSync(join(data, "opened-links"), "utf8"), opened);
+    parts.shell.showItemInFolder("/kept/workspace");
+    assert.equal(readFileSync(join(data, "shown-files"), "utf8"), "/kept/workspace\n");
     await parts.clipboard.writeText("Lead with the map work.");
     assert.equal(readFileSync(join(data, "copied"), "utf8"), "Lead with the map work.");
     writeFileSync(join(data, "no-clipboard"), "");
