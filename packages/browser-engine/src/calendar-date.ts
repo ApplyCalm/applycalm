@@ -87,7 +87,11 @@ const MONTHS = Array.from({ length: 12 }, (_, at) =>
 
 /** The month an English name tells, whole or cut to three letters, from 1, or 0 for no month. */
 const monthNamed = (word: string): number => {
-  const said = word.trim().toLowerCase().replace(/\.$/, "").replace("sept", "sep");
+  const said = word
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, "")
+    .replace(/^sept$/, "sep");
   return 1 + MONTHS.findIndex((name) => said === name || said === name.slice(0, 3));
 };
 

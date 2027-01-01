@@ -58,20 +58,23 @@ export function says(words: string, part: string): boolean {
   const [{ run: sought }, { run, starts, inNumber }] = [runOf(part), runOf(words)];
   if (sought === "") return false;
   // A few letters stand inside other words of any text, so they prove something only as a word.
-  const few = sought.length < (UNSPACED.test(sought) ? 2 : 4);
+  const letters = Array.from(sought);
+  const few = letters.length < (UNSPACED.test(sought) ? 2 : 4);
   /** Whether a word ends or starts at `at`, the place next to the `edge` letter of what is sought. */
   const parts = (at: number, edge: string) => {
     if (at === run.length || starts.has(at)) return true;
-    const [before, next] = [kindOf(run.charAt(at - 1)), kindOf(run.charAt(at))];
     if (kindOf(edge) === "other") return !few;
+    // indexOf counts UTF-16 units. Either neighbour can take two.
+    const before = kindOf(run.slice(Math.max(0, at - 2), at).match(/.$/u)?.[0] ?? "");
+    const next = kindOf(run.slice(at, at + 2).match(/^./u)?.[0] ?? "");
     // "C1" is no "C", but "72,000EUR" is "72,000", and an Arabic "and" stands before any word.
     return before !== next && (!few || before === "other" || next === "other");
   };
   for (let at = run.indexOf(sought); at >= 0; at = run.indexOf(sought, at + 1))
     if (
       !inNumber.has(at) &&
-      parts(at, sought.charAt(0)) &&
-      parts(at + sought.length, sought.charAt(sought.length - 1))
+      parts(at, letters[0] ?? "") &&
+      parts(at + sought.length, letters.at(-1) ?? "")
     )
       return true;
   return false;
@@ -165,7 +168,7 @@ function textFrom(shown: readonly Shown[], rows: readonly TreeLine[]) {
     for (const each of inside) begun.add(each.index);
     const lead = first ? `${"  ".repeat(inside.length - 1)}- ` : "  ".repeat(inside.length);
     const line = `${lead}${mark}${words}`;
-    length += line.length + 1;
+    length += line.length + (written.length === 0 ? 0 : 1);
     if (length > TEXT_MAX) return { text: written.join("\n"), cut: true };
     written.push(line);
   }
