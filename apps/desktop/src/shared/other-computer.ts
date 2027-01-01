@@ -1,0 +1,108 @@
+// The applications of another computer of the person's, which this one opens over the connection a
+// phone uses (docs/ARCHITECTURE.md §8): what the page sees of it, and what it may ask.
+import { JobChanged, NeedsYou } from "@applycalm/core/phone-link/messages";
+import { Schema } from "effect";
+
+const { waiting, line, atWork } = NeedsYou.fields;
+
+const PairedSchema = Schema.Struct({
+  state: Schema.Literal("paired"),
+  /** `updatePhone` says that this computer's ApplyCalm is too old for the other one's. */
+  connection: Schema.Literals(["calling", "open", "away", "updatePhone", "updateComputer"]),
+  /** What the other computer calls itself, or its address where it gave no name. */
+  name: Schema.optionalKey(Schema.String),
+  host: Schema.String,
+  /** Left out until it said what waits, since the app started. */
+  waiting: Schema.optionalKey(waiting),
+  line,
+  atWork,
+  /** Whether that is from before the connection was lost. */
+  old: Schema.Boolean,
+});
+
+const OtherComputerSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literals(["starting", "unreadable"]) }),
+  Schema.Struct({ state: Schema.Literal("alone"), removed: Schema.Boolean }),
+  Schema.Struct({ state: Schema.Literal("pairing"), digits: Schema.optionalKey(Schema.String) }),
+  Schema.Struct({
+    state: Schema.Literal("pairingFailed"),
+    why: Schema.Literals([
+      "unreachable",
+      "wrongComputer",
+      "lost",
+      "updatePhone",
+      "updateComputer",
+      "codeRefused",
+      "refused",
+      "notSaved",
+    ]),
+  }),
+  PairedSchema,
+]);
+export type OtherComputer = typeof OtherComputerSchema.Type;
+export const parseOtherComputer = Schema.decodeUnknownSync(OtherComputerSchema);
+
+/** The text of the code the other computer shows. */
+export const PairTextSchema = Schema.String.check(Schema.isMaxLength(4000));
+const PairStartSchema = Schema.Literals(["started", "notCode", "own"]);
+export type PairStart = typeof PairStartSchema.Type;
+export const parsePairStart = Schema.decodeUnknownSync(PairStartSchema);
+
+/** What the page asks of the other computer: what it has a card or a list for, and no more. */
+export const AskComputerSchema = Schema.Struct({
+  name: Schema.Literals([
+    "getJob",
+    "listApplications",
+    "answerQuestion",
+    "answerSite",
+    "tryJobAgain",
+    "stopJob",
+    "skipJob",
+    "startWaiting",
+    "moveApplication",
+  ]),
+  input: Schema.Json,
+});
+type AskComputer = typeof AskComputerSchema.Type;
+
+const AskedSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("done"), value: Schema.optionalKey(Schema.Json) }),
+  /** `unknown` is where the connection ended first, so the other computer may have done it. */
+  Schema.Struct({ state: Schema.Literals(["refused", "updateComputer", "unknown"]) }),
+]);
+export type ComputerAnswer = typeof AskedSchema.Type;
+export const parseComputerAnswer = Schema.decodeUnknownSync(AskedSchema);
+export const parseComputerChange = Schema.decodeUnknownSync(JobChanged);
+export type ComputerChange = typeof JobChanged.Type;
+
+/** The IPC channels behind `OtherComputerBridge`. */
+export const COMPUTER_CHANNELS = {
+  get: "computer:get",
+  pair: "computer:pair",
+  stopPairing: "computer:stop-pairing",
+  callAgain: "computer:call-again",
+  forget: "computer:forget",
+  ask: "computer:ask",
+  outdated: "computer:outdated",
+  /** To the page: the view is new, and one application there changed. */
+  changed: "computer:changed",
+  jobChanged: "computer:job-changed",
+} satisfies Record<string, string>;
+
+/** What the page asks of the main process for the other computer. */
+export interface OtherComputerBridge {
+  readonly getOtherComputer: () => Promise<OtherComputer>;
+  /** Asks the computer whose code `text` is to let this one in. */
+  readonly pairComputer: (text: string) => Promise<PairStart>;
+  readonly stopPairingComputer: () => Promise<void>;
+  /** Calls it again at once, in place of at the next time of its own. */
+  readonly callComputerAgain: () => Promise<void>;
+  /** Forgets it and the key for it. It fails where that was not taken off the disk. */
+  readonly forgetComputer: () => Promise<void>;
+  /** Asks it for one thing, once. */
+  readonly askComputer: (ask: AskComputer) => Promise<ComputerAnswer>;
+  /** It answered what this ApplyCalm cannot read, so this one is too old. */
+  readonly computerOutdated: () => Promise<void>;
+  readonly onOtherComputer: (listener: () => void) => () => void;
+  readonly onComputerJob: (listener: (change: ComputerChange) => void) => () => void;
+}
