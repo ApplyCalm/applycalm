@@ -2,6 +2,8 @@
 
 ## Now
 
+The fixes of the code audit are in work, in the owner's audit thread. A council of three read the 1,318 findings of the read-only audit at `a1b9837be`. Its verdicts, work lists and the findings left alone are in `/private/tmp/applycalm-slop-audit.624hjw/council/` on the owner's Mac. The bugs come first, in four pull requests: the phone (#752, merged), the browser and the checks (#753), the desktop (#754) and the core (#755). Then come the repeated code, the small cuts and the weak tests, 923 findings in ten lists. After them the owner wants the thread "ApplyCalm: everything in one place" settled and the work below done in a new one.
+
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
 1. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line and "Mark as applied" (#749), the cards of fit and of CV changes with the pages of the file (#750), and the live page (#751) are built. The owner asked on 2027-01-01 to stop after #751. What comes next, once they say so: the test waits of Next 1413, which are written on the local branch `test/waits-that-wait` and need their pull request, then the way through ApplyCalm's own server.
@@ -70,7 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The desktop app can connect to ApplyCalm on another computer as a phone does, by that computer's code, and keeps its own key for it. No page shows it yet.
 - 2027-01-01 A phone, or another computer that stands for one, can say that nobody is looking at it (setLooking). It then no longer keeps notifications from a phone whose app is closed.
 - 2027-01-01 The phone's rules for an open application, its presses, the line and what waits are shared code in `packages/core/src/phone-side`, so the desktop can use them for another computer.
-- 2027-01-01 The phone's code for its connection to the computer moved from the phone app to `packages/core/src/phone-side/`, so that a second computer can use it too. Nothing changes for a person.
-- 2027-01-01 The council's two rounds on Pi's own setup found thirteen faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
-- 2027-01-01 Pi can run with the person's own setup too, the last of the seven. Pi has no permission requests, so ApplyCalm's extension asks before each command, change of a file and tool of theirs, and runs what the card showed. The real Pi 1.12.0 did so with a made-up setup and a scripted model. No real AI has asked yet.
-- 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
