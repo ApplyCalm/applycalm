@@ -99,6 +99,7 @@ function useLine(shown: PageShown, { job, ...around }: Around) {
     drawn: shown.drawn !== undefined,
     late,
     review: job !== undefined && formReady(job),
+    wentOut: job?.maybeSent !== undefined,
   });
 }
 

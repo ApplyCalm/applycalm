@@ -17,7 +17,7 @@ const holds = { icon: CirclePause, tone: "attention" } as const;
 export const lineLooks = (
   t: TFunction,
 ): Readonly<Record<Line, Mark & { readonly text: string }>> => ({
-  asks: { icon: Clock, tone: "inkMuted", text: t("job.sending") },
+  asks: { icon: Clock, tone: "inkMuted", text: t("live.waits") },
   message: { icon: MessageSquare, tone: "attention", text: t("live.takeToAnswer") },
   messageThere: { icon: MessageSquare, tone: "attention", text: t("live.answerThere") },
   held: { ...holds, text: t("live.held") },
@@ -47,5 +47,6 @@ export const lineLooks = (
   cut: { ...looksAgain, text: t("live.told.cut") },
   tapFirst: { ...looksAgain, text: t("live.told.tapFirst") },
   formSent: { icon: CircleCheck, tone: "success", text: t("live.told.formSent") },
+  maybeSent: { ...looksAgain, text: t("live.told.maybeSent") },
   listGone: { ...looksAgain, text: t("live.told.listGone") },
 });

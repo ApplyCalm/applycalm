@@ -256,6 +256,8 @@ export const PhoneJob = Schema.Struct({
   forms: Schema.optionalKey(Schema.Array(HeldForm)),
   /** The site of the form the person sent last, when its page did not say that it arrived. */
   maybeSent: Schema.optionalKey(Schema.Struct({ site: Schema.String })),
+  /** Whether it is under Applied there, as once its form arrived. */
+  applied: Schema.optionalKey(Schema.Literal(true)),
   /** Why the agent's last turn ended, once it did, and what the agent or its provider said. */
   ended: Schema.NullOr(
     Schema.Struct({

@@ -15,6 +15,7 @@ const NOW = {
   drawn: true,
   late: false,
   review: false,
+  wentOut: false,
 } as const;
 
 void test("the line under the page says why nobody can tap, then what a tap did, then who drives", () => {
@@ -73,6 +74,11 @@ void test("a form that is ready is the person's to send, once they have control"
   assert.equal(lineOf(review), undefined);
   assert.equal(lineOf({ ...review, yours: true }), "review");
   assert.equal(lineOf({ ...review, yours: true, held: true }), "held");
+  // Until someone says whether it arrived, nothing asks them to send it once more.
+  assert.equal(lineOf({ ...review, yours: true, wentOut: true }), "formSent");
+  assert.equal(lineOf({ ...NOW, yours: true, wentOut: true }), "formSent");
+  assert.equal(lineOf({ ...NOW, yours: true, wentOut: true, held: true }), "held");
+  assert.equal(lineOf({ ...NOW, wentOut: true }), undefined);
 });
 
 void test("a button the computer has not answered yet is said over who drives", () => {
@@ -85,6 +91,7 @@ void test("without a connection it says nothing of who drives, only what may be 
   assert.equal(lineOf({ ...NOW, ready: false, working: true }), undefined);
   assert.equal(lineOf({ ...NOW, ready: false, told: "lost" }), "lost");
   assert.equal(lineOf({ ...NOW, ready: false, told: "cut" }), "cut");
+  assert.equal(lineOf({ ...NOW, ready: false, told: "maybeSent" }), "maybeSent");
 });
 
 void test("a page whose picture does not come says where to look instead", () => {

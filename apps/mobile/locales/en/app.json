@@ -456,7 +456,8 @@
       "cut": "The page may not have all you typed. Check it, then tap the field to go on.",
       "tapFirst": "Tap the field first, then type.",
       "listGone": "The list closed before your choice went in. Tap it again.",
-      "formSent": "The form was sent. Check the page to see whether it arrived."
+      "formSent": "The form was sent. Check the page, then tap Hand back to say whether it arrived.",
+      "maybeSent": "Your form may have been sent. Check the page before you send it again."
     },
     "typing": "Typing in the page",
     "message": "Message from {{site}}",
@@ -476,7 +477,8 @@
       "arrowRight": "Right arrow",
       "done": "Done",
       "doneHint": "Closes the keyboard"
-    }
+    },
+    "waits": "Waiting for your computer"
   },
   "settings": {
     "title": "Settings",

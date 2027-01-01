@@ -68,17 +68,8 @@ export function OpenPage({ open, describedBy }: OpenPageProps) {
   );
 }
 
-/** The button that opens the page, or where the person can look at it. */
 export function OpenAskedSite({ domain, at }: OpenAskedSiteProps) {
-  const { t } = useTranslation();
-  const actions = useCardActions();
-  const open = actions?.openAskedSite;
+  const open = useCardActions()?.openAskedSite;
   if (domain === undefined) return null;
-  if (actions?.there !== undefined)
-    return (
-      <p className="basis-full text-small text-pretty text-ink-muted">
-        {t("other.lookThere", { computer: actions.there.computer })}
-      </p>
-    );
   return <OpenPage open={async () => open?.({ domain, asked: at.toISOString() })} />;
 }

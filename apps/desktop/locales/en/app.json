@@ -3345,7 +3345,7 @@
     "applied": {
       "ask": "Did you send this application?",
       "help": "It moves to Applied, and its page closes on {{computer}}. You can move it back there.",
-      "done": "It moved to Applied on {{computer}}."
+      "now": "This application is under Applied on {{computer}}."
     },
     "signIn": "On {{computer}}, open ApplyCalm's Settings, choose Providers, then the agent, and press Sign in. Then press Try again here.",
     "signInThere": "On {{computer}}, open ApplyCalm's Settings, choose Providers, then the agent, and press Sign in. Then go on there.",
@@ -3380,14 +3380,16 @@
       "goOn": "Go on in ApplyCalm on {{computer}}.",
       "ready": "The form is filled in. Read it in ApplyCalm on {{computer}}, then send it there.",
       "email": "Your email is drafted, for you to check and send.",
-      "pack": "Your CV and answers are ready. You fill in the form yourself."
+      "pack": "Your CV and answers are ready. You fill in the form yourself.",
+      "readyHere": "The form is filled in. The application isn't sent until you press Submit.",
+      "formHere": "The agent can't go on with this page alone. Open it here or on {{computer}}.",
+      "heldHere": "A form waits for you to send it. Open the page to read it, then press Send it."
     },
     "application": "Application",
     "all": "Applications on {{computer}}",
     "settles": "Checking what comes next",
     "sentThere": "You sent a form on {{site}}, but ApplyCalm can't tell whether it arrived. Check its page on {{computer}}. If it arrived, mark it as applied here. If not, go on there.",
     "saveThere": "Save on {{computer}} for later applications",
-    "lookThere": "To look at the page first, open this application on {{computer}}.",
     "skip": {
       "ask": "Skip this job?",
       "help": "The application moves to Archived, and the agent does no more on it. You can bring it back on {{computer}}.",
@@ -3438,7 +3440,61 @@
       "attachedCv": "The agent attached the CV",
       "ready": "The agent stopped before Submit"
     },
-    "history": "Latest steps"
+    "history": "Latest steps",
+    "page": {
+      "title": "Page on {{computer}}",
+      "isOpen": "Its page is open on {{computer}}",
+      "open": "Open the page",
+      "review": "Review and submit",
+      "loading": "The page is loading",
+      "picture": "A picture of the page on {{computer}}, which a screen reader cannot read",
+      "typing": "Typing in the page",
+      "noneHelp": "When the agent opens a page for this application, it shows here.",
+      "gone": "This page is no longer open",
+      "goneHelp": "If you sent the form, look on {{computer}} to see whether it arrived.",
+      "back": "Back to the application",
+      "ok": "OK",
+      "heldTitle": "The site {{site}} tried to send a form",
+      "heldBody": "ApplyCalm sends a form only when you press, so it held this one. It goes out as it was when ApplyCalm held it.",
+      "heldWhole": "If you cannot see the whole form here, read it on {{computer}} first.",
+      "message": "Message from {{site}}",
+      "messageHere": "Message on this page",
+      "list": "Choose from the list",
+      "listCut": "This list is longer. The rest is on {{computer}}.",
+      "line": {
+        "take": "Take control to use this page from here.",
+        "message": "The page shows a message and waits for an answer. Take control to read it.",
+        "messageThere": "The page shows a message and waits for an answer. Answer it on {{computer}}.",
+        "held": "ApplyCalm held this form and has not sent it. Read it, then press Send it.",
+        "takeToSend": "ApplyCalm held this form and has not sent it. Take control to send it.",
+        "stands": "This page takes no clicks while its form waits. Press Send it here or on {{computer}}.",
+        "notOpened": "This page did not open. Reload it or go back.",
+        "takeNotOpened": "This page did not open. Take control to reload it or go back.",
+        "notOpenedThere": "This page did not open. Reload it on {{computer}}.",
+        "crashed": "This page stopped working. Reload it.",
+        "takeCrashed": "This page stopped working. Take control to reload it.",
+        "crashedThere": "This page stopped working. Reload it on {{computer}}.",
+        "review": "You have control. Read the form, then press its own button to send it.",
+        "late": "No new picture of this page has come. If it stays so, look at the page on {{computer}}.",
+        "ownSetup": "The agent there runs with your own setup, so this page can be used only on {{computer}}.",
+        "pointing": "Someone is pointing at a field on {{computer}}. You can take control once they finish.",
+        "took": "You have control now. Your click pressed nothing, so click again.",
+        "takeFirst": "Take control first.",
+        "missed": "The page changed, so your click did not go in. Check the page, then click again.",
+        "unheard": "The page did not react to your click. Click again.",
+        "taken": "You no longer have control of this page. Take control to go on.",
+        "refused": "This did not happen on {{computer}}. Try again, or do it there.",
+        "unsure": "No answer came from {{computer}}. Check the page before you try again.",
+        "lost": "Your last click may not have gone in. Check the page before you click again.",
+        "cut": "The page may not have all you typed. Check it, then click the field to go on.",
+        "tapFirst": "Click the field first, then type.",
+        "formSent": "The form was sent. Check the page, then press Hand back to say whether it arrived.",
+        "listGone": "The list closed before your choice went in. Click it again.",
+        "asks": "Waiting for {{computer}}",
+        "yours": "You have control. When you are done, press Hand back so the agent goes on.",
+        "maybeSent": "Your form may have been sent. Check the page before you send it again."
+      }
+    }
   },
   "posting": {
     "closed": "Posting closed"

@@ -30,3 +30,17 @@ void test("only what has no card here sends the person to the other computer", (
   assert.equal(thereWords(i18n.t, { ...JOB, cvChanges: null }, "Mac"), there);
   assert.equal(thereWords(i18n.t, JOB, "Mac"), undefined);
 });
+
+void test("a form whose page is open there is gone on with here, and else at the other computer", () => {
+  const ready = { ...JOB, waits: "ready", cvChanges: null } as const;
+  assert.equal(thereWords(i18n.t, ready, "Mac", true), en.other.there.readyHere);
+  const there = i18n.t("other.there.ready", { computer: "Mac" });
+  assert.equal(thereWords(i18n.t, ready, "Mac"), there);
+  const form = { ...JOB, waits: "form", cvChanges: null } as const;
+  assert.equal(
+    thereWords(i18n.t, form, "Mac", true),
+    "The agent can't go on with this page alone. Open it here or on Mac.",
+  );
+  const held = { ...form, forms: [{ form: "1", site: "harbour.example", tab: 2, ready: true }] };
+  assert.equal(thereWords(i18n.t, held, "Mac", true), en.other.there.heldHere);
+});

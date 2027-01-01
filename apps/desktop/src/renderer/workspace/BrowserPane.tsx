@@ -35,6 +35,8 @@ interface TabsProps {
   /** Why no tab can open now, which a pointer on the plus and a screen reader get. */
   readonly whyNoNew?: string | undefined;
   readonly onNew?: () => void;
+  /** No tab can be opened from here at all, so there is no plus. */
+  readonly fixed?: boolean;
 }
 
 // Watch the strip. A new address replaces the tab element and must not move Close under the pointer.
@@ -78,7 +80,7 @@ function CloseTab({ tab, why, onClose }: CloseTabProps) {
 }
 
 export function Tabs(props: TabsProps) {
-  const { tabs, shown = 0, canClose, whyOpen, onShow, onClose, whyNoNew, onNew } = props;
+  const { tabs, shown = 0, canClose, whyOpen, onShow, onClose, whyNoNew, onNew, fixed } = props;
   const { t } = useTranslation();
   // Three tabs fit at the minimum pane width. Keep their outlines outside the buttons.
   const scroll = tabs.length > 3;
@@ -118,16 +120,18 @@ export function Tabs(props: TabsProps) {
           </li>
         ))}
       </ul>
-      <IconButton
-        icon={Plus}
-        name={t("browser.newTab")}
-        title={whyNoNew ?? withShortcut(t, t("browser.newTab"), NEW_TAB)}
-        aria-description={whyNoNew}
-        data-part="new-tab"
-        className={DIMMED}
-        aria-disabled={whyNoNew === undefined ? undefined : true}
-        onClick={onNew}
-      />
+      {fixed === true ? null : (
+        <IconButton
+          icon={Plus}
+          name={t("browser.newTab")}
+          title={whyNoNew ?? withShortcut(t, t("browser.newTab"), NEW_TAB)}
+          aria-description={whyNoNew}
+          data-part="new-tab"
+          className={DIMMED}
+          aria-disabled={whyNoNew === undefined ? undefined : true}
+          onClick={onNew}
+        />
+      )}
     </div>
   );
 }
@@ -196,7 +200,8 @@ export function DrivingMark({ agent, reads = false, waits = false, away }: Drivi
   );
 }
 
-function Address({ tab }: { readonly tab: Tab }) {
+/** Where a tab is, for a person who can't type another address there. */
+export function Address({ tab }: { readonly tab: Pick<Tab, "host" | "path"> }) {
   const { t } = useTranslation();
   return (
     <p

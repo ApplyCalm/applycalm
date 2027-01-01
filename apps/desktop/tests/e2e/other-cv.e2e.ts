@@ -242,8 +242,7 @@ for (const language of ["en", "ar"] as const)
           ?.includes(`"comment":${JSON.stringify(comment)}`),
       );
       await press(page, say("workspace.approveCv"));
-      const ready = say("other.there.ready", { computer: inside(say) });
-      await shown(part(page).getByText(ready), { timeout: STEP_MS });
+      await shown(part(page).getByText(say("other.there.readyHere")), { timeout: STEP_MS });
       const chose = part(page)
         .locator("li")
         .filter({ hasText: say("other.past.choseCv") });

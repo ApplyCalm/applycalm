@@ -7,9 +7,10 @@ import type { PairedComputer } from "../../shared/other-computer.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { OtherPage } from "./live/OtherPage.tsx";
 import { useOtherComputer, useOtherJob } from "./other-now.ts";
-import { OTHER_ROUTE, otherJobIn } from "./other-route.ts";
-import { computerTitle } from "./other-words.ts";
+import { isOtherPage, OTHER_ROUTE, otherJobIn, otherJobRoute } from "./other-route.ts";
+import { computerTitle, nameIn } from "./other-words.ts";
 import { OtherJob } from "./OtherJob.tsx";
 import { OtherLists } from "./OtherLists.tsx";
 import { NotPaired } from "./Reached.tsx";
@@ -34,6 +35,23 @@ function Page({ children, ...header }: PageProps) {
 interface JobPageProps {
   readonly application: string;
   readonly view: PairedComputer;
+}
+
+/** The page that application has open there, over the whole of this one. */
+function LivePage({ application, view }: JobPageProps) {
+  const { t } = useTranslation();
+  const { base } = useFrameData();
+  const now = useOtherJob(application);
+  const name = now.job?.role ?? now.job?.company ?? t("other.application");
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <PageHeader
+        title={t("other.page.title", { computer: nameIn(t, view) })}
+        parent={{ name, href: `${base}${otherJobRoute(application)}` }}
+      />
+      <OtherPage {...{ application, view, now }} />
+    </div>
+  );
 }
 
 function JobPage({ application, view }: JobPageProps) {
@@ -62,10 +80,11 @@ export function OtherScreen({ route, state }: OtherScreenProps) {
   const { t } = useTranslation();
   const view = useOtherComputer();
   const application = otherJobIn(route);
+  const Shown = isOtherPage(route) ? LivePage : JobPage;
   return (
     <AppFrame screen={route} current="other" state={state}>
       {view.state === "paired" && application !== undefined ? (
-        <JobPage key={application} application={application} view={view} />
+        <Shown key={application} application={application} view={view} />
       ) : (
         <Page title={computerTitle(t, view)}>
           {view.state === "paired" ? <OtherLists view={view} /> : <NotPaired view={view} />}

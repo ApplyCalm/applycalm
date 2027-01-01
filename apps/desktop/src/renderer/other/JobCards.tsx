@@ -7,6 +7,11 @@ import { lineRows } from "@applycalm/core/phone-side/line-rows";
 import type { OpenJob } from "@applycalm/core/phone-side/open-job";
 import {
   asApplied,
+  formReady,
+  type HasPage,
+  inPage,
+  mainInPage,
+  marksApplied,
   maySent,
   quiet,
   sendsAgain,
@@ -16,6 +21,7 @@ import {
   workOf,
 } from "@applycalm/core/phone-side/waits";
 import {
+  AppWindow,
   Archive,
   CircleAlert,
   CircleCheck,
@@ -35,6 +41,7 @@ import { useLocale } from "../i18n.ts";
 import { useNowToday } from "../use-now-until.ts";
 import { CARD, HEADING } from "../workspace/Cards.tsx";
 import { Said } from "../workspace/EndLine.tsx";
+import { PageLink } from "../workspace/PageLink.tsx";
 import { QuestionCard } from "../workspace/QuestionCard.tsx";
 import { SiteCard } from "../workspace/SiteCard.tsx";
 import { questionItem, siteItem } from "./card-items.ts";
@@ -44,6 +51,7 @@ import { useUnsent } from "./other-cv-keep.ts";
 import type { JobNow } from "./other-now.ts";
 import { OtherCv } from "./OtherCv.tsx";
 import { OtherFit } from "./OtherFit.tsx";
+import { otherPageRoute } from "./other-route.ts";
 
 interface OfJob {
   readonly job: PhoneJob;
@@ -57,7 +65,7 @@ interface InTheLine extends OfJob {
   readonly line: PairedComputer["line"];
 }
 
-interface JobCardsProps extends Omit<InTheLine, "open"> {
+interface JobCardsProps extends Omit<InTheLine, "open">, WithPage {
   readonly now: JobNow;
 }
 
@@ -212,7 +220,7 @@ function InLine({ job: { application }, open, line }: InTheLine) {
 }
 
 /** The agent at work there, and Stop once there is a turn to stop. */
-function Working({ job, open }: OfJob) {
+function Working({ job, open, hasPage }: OfJob & WithPage) {
   const { application, turn } = job;
   const { t } = useTranslation();
   const words = {
@@ -223,7 +231,7 @@ function Working({ job, open }: OfJob) {
   };
   return (
     <article className={`${CARD} flex flex-wrap items-center justify-between gap-3`}>
-      <Title {...TURNING} title={words[workOf(job)]} />
+      <Title {...TURNING} title={words[workOf(job, hasPage)]} />
       {turn === null ? null : (
         <Button
           icon={Square}
@@ -234,6 +242,11 @@ function Working({ job, open }: OfJob) {
       )}
     </article>
   );
+}
+
+interface WithPage {
+  /** Whether the application has a page open there, which the person can go on with here. */
+  readonly hasPage: HasPage;
 }
 
 interface Marks extends OfJob {
@@ -270,13 +283,34 @@ function MarkApplied({ job: { application }, open, computer, old, onApplied }: M
   );
 }
 
-/** What the person goes on with at the other computer, and whether they sent its form there. */
-function There(props: Marks) {
+/** The way to the application's page, which opens over this one. */
+function ToPage({ job, main }: Pick<OfJob, "job"> & { readonly main: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <PageLink
+      icon={AppWindow}
+      kind={main ? "main" : "quiet"}
+      size="usual"
+      to={otherPageRoute(job.application)}
+      words={
+        // One that may have arrived must not look as if it waits to be sent.
+        formReady(job) && job.maybeSent === undefined
+          ? t("other.page.review")
+          : t("other.page.open")
+      }
+    />
+  );
+}
+
+/** What the person goes on with on its page or at the other computer, and whether they sent its
+ * form there. */
+function There({ hasPage, ...props }: Marks & WithPage) {
   const { job, computer } = props;
   const { t } = useTranslation();
-  const may = maySent(job, false);
+  const may = maySent(job, hasPage);
   const site = job.maybeSent?.site;
-  const there = may === "alone" ? undefined : thereWords(t, job, computer);
+  const here = inPage(job, hasPage) !== undefined;
+  const there = may === "alone" ? undefined : thereWords(t, job, computer, hasPage);
   const waits = waitsNow(job);
   const [line] =
     waits === null
@@ -287,17 +321,25 @@ function There(props: Marks) {
       {may === undefined || site === undefined ? null : (
         <Stand icon={CircleAlert} tone="text-attention" title={t("other.maybeSent")}>
           <Words>{t("other.sentThere", { site, computer })}</Words>
-          <MarkApplied {...props} />
+          <div className="flex flex-wrap gap-2">
+            {here && may === "alone" ? <ToPage job={job} main={false} /> : null}
+            <MarkApplied {...props} />
+          </div>
         </Stand>
       )}
       {there === undefined ? null : (
         <Stand
-          icon={Monitor}
+          icon={here ? AppWindow : Monitor}
           tone="text-ink-muted"
           title={line === undefined ? t("other.needs.there") : needWord(t, line)}
         >
           <Words>{there}</Words>
-          {waits === "ready" && may === undefined ? <MarkApplied {...props} /> : null}
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            {here ? <ToPage job={job} main={mainInPage(job)} /> : null}
+            {waits === "ready" && may === undefined && marksApplied(job, hasPage) ? (
+              <MarkApplied {...props} />
+            ) : null}
+          </div>
         </Stand>
       )}
     </>
@@ -305,15 +347,15 @@ function There(props: Marks) {
 }
 
 interface QuietProps extends Pick<OfJob, "computer"> {
-  /** What the person's last press here did to the whole application. */
+  /** What the person's last press here did to the whole application, or that it is applied. */
   readonly did: "applied" | "skipped" | undefined;
 }
 
-/** Nothing waits and nothing is under way, or the person just marked it as applied or skipped it. */
+/** Nothing waits and nothing is under way, or it is applied, or the person just skipped it. */
 function Quiet({ did, computer }: QuietProps) {
   const { t } = useTranslation();
   const words = {
-    applied: [t("status.applied"), t("other.applied.done", { computer })],
+    applied: [t("status.applied"), t("other.applied.now", { computer })],
     skipped: [t("other.skip.done"), t("other.skip.doneHelp", { computer })],
     nothing: [t("other.quiet"), t("other.quietHelp")],
   } as const;
@@ -333,7 +375,7 @@ function Quiet({ did, computer }: QuietProps) {
  * A card for each thing of the application, the ones that wait for the person first. A press waits
  * for the one before and for the connection. What the person writes does not.
  */
-export function JobCards({ line, now, ...given }: JobCardsProps) {
+export function JobCards({ line, now, hasPage, ...given }: JobCardsProps) {
   const { job, computer } = given;
   const { open, old, told } = now;
   const props = { ...given, open };
@@ -343,7 +385,8 @@ export function JobCards({ line, now, ...given }: JobCardsProps) {
   const [marked, setMarked] = useState({ applied: false, quiet: isQuiet });
   const stands = appliedStill(marked, isQuiet);
   if (stands !== marked) setMarked(stands);
-  const did = stands.applied ? "applied" : told === "skipped" ? told : undefined;
+  const isApplied = stands.applied || job.applied === true;
+  const did = isApplied ? "applied" : told === "skipped" ? told : undefined;
   const atWork = job.busy && job.inLine !== true;
   return (
     <>
@@ -356,7 +399,7 @@ export function JobCards({ line, now, ...given }: JobCardsProps) {
         {job.site === null ? null : <SiteCard key={job.site.asked} item={siteItem(job.site)} />}
         {stopped(job) ? <Stopped {...props} review={now.review} /> : null}
         {job.inLine === true ? <InLine {...props} line={line} /> : null}
-        {atWork ? <Working {...props} /> : null}
+        {atWork ? <Working {...props} hasPage={hasPage} /> : null}
         {job.fit === null ? null : <OtherFit fit={job.fit} now={now} />}
       </FieldSet>
       {job.cvChanges === null ? null : (
@@ -367,6 +410,7 @@ export function JobCards({ line, now, ...given }: JobCardsProps) {
       <FieldSet off={old || sending}>
         <There
           {...props}
+          hasPage={hasPage}
           old={old}
           onApplied={() => setMarked({ applied: true, quiet: isQuiet })}
         />

@@ -21,10 +21,11 @@ import {
 
 /** The line the screen draws under the page, which it tells the page of as it does. */
 function draws({ at, page }: Watching): Line | undefined {
-  const around = { asks: false, held: false, working: false, review: false, late: false };
+  const around = { asks: false, held: false, working: false, late: false };
   const shown = page.shown();
   const drawn = shown.drawn !== undefined;
-  const line = lineOf({ ...shown, ...around, drawn, ended: undefined, ready: at.link.isOpen() });
+  const form = { ended: undefined, review: false, wentOut: false };
+  const line = lineOf({ ...shown, ...around, ...form, drawn, ready: at.link.isOpen() });
   page.drewLine(line);
   return line;
 }

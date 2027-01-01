@@ -1,0 +1,160 @@
+// The person's mouse and keys on the live page of their other computer, for the end-to-end tests.
+// Each press is one of this app's window, and the page it reaches is the other app's. Made-up data.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import type { FrameLocator, Locator, Page } from "playwright-core";
+import { type RunningApp, shown, STEP_MS } from "./app.ts";
+import { type Both, inside, part } from "./other-computer-steps.ts";
+import { press } from "./phone-steps.ts";
+import { until } from "./until.ts";
+
+export const stage = (page: Page) => page.locator("[data-part=other-page]");
+/** The row over the page, which says who has it or what became of a click. */
+export const line = (page: Page) => page.locator("[data-part=page-line]");
+
+const shots = join(import.meta.dirname, "../../dist/other-live");
+mkdirSync(shots, { recursive: true });
+/** Keeps a picture of the window for whoever reads this run. */
+export const keep = (page: Page, name: string) =>
+  page.screenshot({ path: join(shots, `${name}.png`) });
+
+/** Waits until a picture of the page is before the person. */
+export const drawn = (page: Page) =>
+  shown(stage(page).locator("canvas:not([hidden])"), { timeout: STEP_MS });
+
+interface Sized {
+  readonly width: number;
+  readonly height: number;
+}
+
+const near = (one: Sized, other: Sized) =>
+  Math.abs(one.width - other.width) <= 1 && Math.abs(one.height - other.height) <= 1;
+
+/**
+ * Waits until the page there has the size it takes for this window, which is never larger than the
+ * pane that shows it there, and until a picture of that size is before the person, pixel for pixel.
+ * A click before that misses, as the page moves under it.
+ */
+const untilSettled = (page: Page, { page: there }: RunningApp, tab: Page) =>
+  until("the page at the size it keeps", async () => {
+    const [room, drew, pane, now] = await Promise.all([
+      page.locator("[data-part=page-room]").boundingBox(),
+      stage(page).locator("canvas").boundingBox(),
+      there.locator("[data-part=page]").boundingBox(),
+      tab.evaluate(() => ({ width: innerWidth, height: innerHeight })),
+    ]);
+    if (room === null || drew === null || pane === null) return undefined;
+    const width = Math.min(room.width, pane.width);
+    const height = Math.min(room.height, pane.height);
+    return near(now, { width, height }) && near(drew, now) ? true : undefined;
+  });
+
+/** The person opens the application's page from its card, and takes it. */
+export async function takes({ page, home, say }: Both, tab: Page): Promise<void> {
+  await drawn(page);
+  await press(page, say("browser.takeControl"));
+  await shown(line(page).getByText(say("other.page.line.yours")), { timeout: STEP_MS });
+  await untilSettled(page, home, tab);
+}
+
+/** Where the middle of `target`, which the tab there shows, lies in this window. */
+async function placeOf(page: Page, target: Locator) {
+  const [at, wide, room] = await Promise.all([
+    target.boundingBox(),
+    target.page().evaluate(() => innerWidth),
+    stage(page).boundingBox(),
+  ]);
+  assert.ok(at !== null && room !== null, "The page shows no such thing");
+  const scale = room.width / wide;
+  return {
+    x: room.x + (at.x + at.width / 2) * scale,
+    y: room.y + (at.y + at.height / 2) * scale,
+  };
+}
+
+export async function clicks(page: Page, target: Locator): Promise<void> {
+  const { x, y } = await placeOf(page, target);
+  await page.mouse.click(x, y);
+}
+
+/** `tries` until `done`, as a person does who reads that their click did not go in. */
+async function untilIn(
+  both: Both,
+  tries: () => Promise<void>,
+  done: () => Promise<boolean>,
+): Promise<void> {
+  const { page, say } = both;
+  const missed = line(page).getByText(say("other.page.line.missed"));
+  await tries();
+  const went = await until("what the click did", async () => {
+    if (await done()) return "in";
+    return (await missed.count()) > 0 ? "missed" : undefined;
+  });
+  if (went === "missed") await untilIn(both, tries, done);
+}
+
+export const clicksUntil = (both: Both, target: Locator, done: () => Promise<boolean>) =>
+  untilIn(both, () => clicks(both.page, target), done);
+
+export const holds = (field: Locator, text: string) =>
+  until(`"${text}" in the page's field`, async () =>
+    (await field.inputValue()) === text ? true : undefined,
+  );
+
+/** The person clicks `field` and types at once, as nobody waits for a field to be ready. */
+export async function types(both: Both, field: Locator, text: string): Promise<void> {
+  const { page } = both;
+  const writes = async () => {
+    await clicks(page, field);
+    await page.keyboard.type(text);
+  };
+  await untilIn(both, writes, async () => (await field.inputValue()) === text);
+}
+
+/** Chooses `option` in the list `target` of the page, by typing a part of its name. */
+export async function chooses(both: Both, target: Locator, option: string): Promise<void> {
+  const { page } = both;
+  const list = page.locator("[data-part=picker]");
+  await clicksUntil(both, target, async () => (await list.count()) > 0);
+  await shown(list.getByRole("option", { name: option, exact: true }));
+  await page.keyboard.type(option);
+  await page.keyboard.press("Enter");
+  await shown(list, { state: "detached" });
+  await holds(target, option);
+}
+
+/** Fills the steps of the page up to Submit: the name, a list, a message of its own and a code. */
+export async function fillsForm(
+  both: Both,
+  on: Page | FrameLocator,
+  { name, city }: { readonly name: string; readonly city: string },
+): Promise<void> {
+  const { page, say } = both;
+  await types(both, on.locator("#full_name"), name);
+  await chooses(both, on.locator("#city"), city);
+  const asks = page
+    .getByRole("dialog")
+    .filter({ hasText: "Is your name written as in your passport?" });
+  await clicksUntil(both, on.locator("#next"), async () => (await asks.count()) > 0);
+  await shown(asks);
+  await keep(page, `${await page.evaluate(() => document.documentElement.lang)}-message`);
+  await asks.getByRole("button", { name: say("other.page.ok"), exact: true }).click();
+  await shown(asks, { state: "detached" });
+  await shown(on.locator("#code"), { timeout: STEP_MS });
+  await types(both, on.locator("#code"), "482916");
+  await clicksUntil(both, on.locator("#verify"), () => on.locator("#submit").isVisible());
+  assert.equal(await on.locator("#shown").textContent(), `${name}, ${city}`);
+}
+
+/** The card of the page that needs the person, with the way to it. */
+export async function opensPage({ page, say }: Both): Promise<void> {
+  const needs = say("other.there.formHere", { computer: inside(say) });
+  await shown(part(page).getByText(needs), { timeout: STEP_MS });
+  await part(page)
+    .getByRole("link", { name: say("other.page.open"), exact: true })
+    .click();
+  await shown(
+    page.getByRole("heading", { name: say("other.page.title", { computer: inside(say) }) }),
+  );
+}

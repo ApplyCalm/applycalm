@@ -7,7 +7,7 @@ import type { Listed } from "@applycalm/core/phone-side/application-list";
 import type { LineRow } from "@applycalm/core/phone-side/line-rows";
 import type { Told } from "@applycalm/core/phone-side/open-job";
 import type { Need } from "@applycalm/core/phone-side/needs";
-import { onComputerOnly, waitsNow } from "@applycalm/core/phone-side/waits";
+import { type HasPage, inPage, onComputerOnly, waitsNow } from "@applycalm/core/phone-side/waits";
 import type { TFunction } from "i18next";
 import { CircleSlash } from "lucide-react";
 import type { OtherComputer } from "../../shared/other-computer.ts";
@@ -156,13 +156,27 @@ export function limitWords(t: TFunction, limit: Limit): string {
     : t("other.limit.atThere", { when, computer });
 }
 
-/** Where the person goes on with what has no card here, or undefined where a card here takes it. */
-export function thereWords(t: TFunction, job: PhoneJob, computer: string): string | undefined {
+/** Where the person goes on with what has no card here: on the application's page, which opens here
+ * too, or at the other computer. Undefined where a card here takes it. */
+export function thereWords(
+  t: TFunction,
+  job: PhoneJob,
+  computer: string,
+  hasPage: HasPage = false,
+): string | undefined {
+  const here = inPage(job, hasPage);
+  if (here !== undefined)
+    return {
+      ready: t("other.there.readyHere"),
+      pack: t("other.there.pack"),
+      form: t("other.there.formHere", { computer }),
+      held: t("other.there.heldHere"),
+    }[here];
   if (waitsNow(job) === "ready") {
     const made = { email: t("other.there.email"), pack: t("other.there.pack") };
     return job.made === undefined
       ? t("other.there.ready", { computer })
       : [made[job.made], t("other.there.goOn", { computer })].join(" ");
   }
-  return onComputerOnly(job) ? t("other.there.goOn", { computer }) : undefined;
+  return onComputerOnly(job, hasPage) ? t("other.there.goOn", { computer }) : undefined;
 }

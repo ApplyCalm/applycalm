@@ -18,6 +18,8 @@ export interface PickerChoice {
   readonly description?: string | undefined;
   /** An icon before the name, such as the mark of a status. */
   readonly mark?: ReactNode;
+  /** It is in the list and can't be picked. */
+  readonly disabled?: boolean | undefined;
 }
 
 /** What a picker offers for typed words that none of its choices holds. */
@@ -87,7 +89,7 @@ interface ItemGroup {
 }
 
 const ITEM =
-  "flex min-h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-lit";
+  "flex min-h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-disabled:text-ink-muted data-highlighted:not-data-disabled:bg-lit";
 
 function itemGroups(groups: readonly PickerGroup[]): ItemGroup[] {
   return groups.map((group, index) => ({
@@ -108,7 +110,7 @@ const newItem = ({ label, description }: PickerNew, typed: string): ItemGroup =>
 
 function Choice({ item }: { readonly item: Item }) {
   return (
-    <Combobox.Item value={item} className={ITEM}>
+    <Combobox.Item value={item} disabled={item.disabled} className={ITEM}>
       {item.mark}
       <span className={`min-w-0 flex-1 ${item.description === undefined ? "truncate" : "py-1.5"}`}>
         {item.ltr === true ? <bdi dir="ltr">{item.label}</bdi> : item.label}
