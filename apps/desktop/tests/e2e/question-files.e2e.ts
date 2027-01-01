@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { toldAfterSite } from "@applycalm/core/attachments";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
@@ -292,11 +295,20 @@ void test(
     } finally {
       await app.close();
     }
-    const applications = join(app.userData, "workspace", "applications");
+    const workspace = join(app.userData, "workspace");
+    const applications = join(workspace, "applications");
     const [dir = ""] = readdirSync(applications);
     assert.deepEqual(JSON.parse(readFileSync(join(applications, dir, "answers.json"), "utf8")), [
       { question: WHY, answer: ANSWER },
     ]);
+    // What the next turn reads of it.
+    const reading = toldAfterSite(workspace, 1).pipe(Effect.provide(storageLayer(workspace)));
+    const { documents = [] } = await Effect.runPromise(reading);
+    assert.deepEqual(
+      documents.map(({ name }) => name),
+      [NOTES.name],
+    );
+    assert.match(documents[0]?.text ?? "", /Wrote the help pages for the billing page\./);
   },
 );
 
