@@ -12,6 +12,12 @@ void test("a longer label that includes a comma restores only the choices the pe
   assert.deepEqual(pickedIn("New York, New York, NY", options), options.slice(0, 2));
 });
 
+void test("an answer that two sets of picks make names none, as the card shows its words", () => {
+  const options = ["Sales", "Marketing", "Sales, Marketing"];
+  assert.deepEqual(pickedIn("Sales, Marketing", options), []);
+  assert.deepEqual(pickedIn("Marketing", options), ["Marketing"]);
+});
+
 void test("an answer of picks alone names them, also one with a comma of its own", () => {
   assert.deepEqual(pickedIn("", CITIES), []);
   assert.deepEqual(pickedIn("Abu Dhabi", CITIES), ["Abu Dhabi"]);

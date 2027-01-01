@@ -24,12 +24,9 @@ function draftIn(hand: Held, flow: ImportFlow): GivenDraft | undefined {
 
 /** Writes what a restart brings back, and nothing of an import that never had any. */
 export function draftsOf({ draft: drafts, flow }: KeptOptions) {
-  let drafted = false;
+  // The disk may have one from before. One that this version can't read goes as an import begins.
+  let drafted = true;
   return {
-    /** The disk has one from before, which goes with its import. */
-    had: () => {
-      drafted = true;
-    },
     write: (hand: Held) => {
       const draft = draftIn(hand, flow);
       if (draft !== undefined || drafted) drafts?.keep(draft);

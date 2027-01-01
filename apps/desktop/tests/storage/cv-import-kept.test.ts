@@ -32,6 +32,15 @@ const NONE = {
   late: [],
 } as const;
 
+void test("a draft that this version could not read goes as an import begins", LIMIT, async () => {
+  const kept: unknown[] = [];
+  const draft = { keep: (one: unknown) => void kept.push(one), safe: () => true };
+  const { add } = importOn(finds, SETTINGS, draft);
+  assert.deepEqual(kept, [], "Nothing goes before the person does something");
+  await add();
+  assert.deepEqual([...new Set(kept)], [undefined]);
+});
+
 void test(
   "a run goes on while the page is away, and coming back shows it, then its review",
   LIMIT,

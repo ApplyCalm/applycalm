@@ -1,14 +1,20 @@
 // Approve CV puts new files in place before it keeps the approval (cv-approval.ts). When the
 // computer loses power between the two, the start puts back the files the person had, and removes
 // each copy of the person's own file that no approval names.
-import { lstatSync, readdirSync, renameSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
-import { cvFileShown, isOwnCv, MADE_PDF, OWN_CV_FOLDER } from "@applycalm/core/approved-files";
+import {
+  cvFileShown,
+  isOwnCv,
+  MADE_DOCX,
+  MADE_PDF,
+  OWN_CV_FOLDER,
+} from "@applycalm/core/approved-files";
 import { removeFilesSync } from "@applycalm/core/private-file";
-import { waitingTailoring } from "@applycalm/core/tailor";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { applicationPaths, approvalsOf, namesIn } from "./cv-approval.ts";
+import { applicationPaths, approvalsOf, makesWord, namesIn } from "./cv-approval.ts";
+import { parseSaved, SAVED } from "./cv-saved.ts";
 
 // The names `approvalFiles` gives a file it is still writing, and the one it sets aside.
 const ID = String.raw`(?:\.(\d+))?\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp(\.previous)?`;
@@ -18,7 +24,9 @@ const OWN = new RegExp(String.raw`^(.*\.(?:pdf|docx))(?:${ID})?$`, "su");
 
 interface Left {
   readonly path: string;
+  /** The name it has in place, which is `path` for a file that is there. */
   readonly file: string;
+  /** Which approval of the application left it. A build before 2027 gave none. */
   readonly number: number | undefined;
   readonly previous: boolean;
   readonly own: boolean;
@@ -55,24 +63,43 @@ function tryEach(steps: readonly (() => void)[]): unknown[] {
   });
 }
 
-function settle(left: readonly Left[], approvals: readonly { file: string }[], waiting: boolean) {
+/**
+ * Removes a Word copy that the approval kept last did not make, as its record says. The one cut off
+ * can have been the first to make it, and then it set nothing aside.
+ */
+function dropWord(at: string, approved: string): void {
+  const { printed } = parseSaved(readFileSync(join(at, SAVED), "utf8"));
+  if (!makesWord(printed.language, isOwnCv(approved))) removeFilesSync([join(at, MADE_DOCX)]);
+}
+
+/** Settles what `left` holds of the folder `at`, and gives what failed. */
+function settle(at: string, left: readonly Left[], approvals: readonly { file: string }[]) {
   const approved = approvals.at(-1)?.file;
   const named =
     approved !== undefined && isOwnCv(approved)
       ? cvFileShown(approved).normalize("NFC")
       : undefined;
-  return tryEach(
-    left.map(({ path, file, number, previous, own }) => () => {
-      // A copy on another disk may write the letters of the name in another way.
-      const wanted = !own || basename(file).normalize("NFC") === named;
-      if (path === file && wanted) return;
-      // Backups from older builds have no number.
-      const committed =
-        number === undefined ? approved !== undefined && !waiting : number <= approvals.length;
-      if (previous && wanted && !committed) renameSync(path, file);
-      else removeFilesSync([path]);
-    }),
-  );
+  // A copy on another disk may write the letters of the name in another way.
+  const isWanted = ({ own, file }: Left) => !own || basename(file).normalize("NFC") === named;
+  const isCutOff = ({ number }: Left) =>
+    number === undefined ? approved === undefined : number > approvals.length;
+  const back = left.filter((one) => one.previous && isWanted(one) && isCutOff(one));
+  const stays = left.filter((one) => one.path === one.file && isWanted(one));
+  const goes = left.filter((one) => !back.includes(one) && !stays.includes(one));
+  return tryEach([
+    // First, as a Mac and Windows take "maps.pdf" for "Maps.pdf", which then comes back.
+    ...goes.map(
+      ({ path }) =>
+        () =>
+          removeFilesSync([path]),
+    ),
+    ...back.map(
+      ({ path, file }) =>
+        () =>
+          renameSync(path, file),
+    ),
+    ...(approved !== undefined && back.length > 0 ? [() => dropWord(at, approved)] : []),
+  ]);
 }
 
 /**
@@ -100,9 +127,7 @@ export const recoverApprovals = (folder: string) =>
           catch: (error) => error,
         });
         if (left.length === 0) return;
-        const older = left.some((file) => file.previous && file.number === undefined);
-        const waiting = older && (yield* waitingTailoring(id)) !== undefined;
-        failed.push(...settle(left, yield* approvalsOf(id), waiting));
+        failed.push(...settle(at, left, yield* approvalsOf(id)));
       });
       yield* settling.pipe(Effect.catch((error) => Effect.sync(() => void failed.push(error))));
     }

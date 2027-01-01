@@ -81,22 +81,30 @@ const NAMED = {
   quot: '"',
   apos: "'",
   nbsp: " ",
+  lsquo: "‘",
   rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
   ndash: "–",
+  mdash: "—",
+  hellip: "…",
 } as const;
+const WINDOWS = new TextDecoder("windows-1252");
 const isNamed = (name: string): name is keyof typeof NAMED => Object.hasOwn(NAMED, name);
 
 function decoded(mark: string, name: string): string {
   if (!name.startsWith("#")) return isNamed(name) ? NAMED[name] : mark;
   const code = Number.parseInt(name.slice(1).replace(/^x/i, "0x"));
   if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "�";
+  // Browsers read these as the signs of Windows, which older pages wrote.
+  if (code >= 128 && code < 160) return WINDOWS.decode(Uint8Array.of(code));
   return String.fromCodePoint(code);
 }
 
 /** The text of a part of a posting, each line of its lists apart from the next. */
 export const shownIn = (html: string): string =>
   textShown(html.replaceAll(/<\/?(?:li|p|div|br|h[1-6])(?=[\s/>])/gi, " $&"))
-    .replaceAll(/&(#(?:\d+|x[\da-f]+)|[a-z]{2,5});/gi, decoded)
+    .replaceAll(/&(#(?:\d+|x[\da-f]+)|[a-z]{2,6});/gi, decoded)
     .replaceAll(/\s+/g, " ")
     .trim();
 

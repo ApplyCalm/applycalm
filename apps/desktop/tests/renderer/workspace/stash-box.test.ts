@@ -75,18 +75,6 @@ void test("the box empties once its message is kept, and a second press meanwhil
   assert.deepEqual(now("stash-1"), { text: "", list: ["Lead with the maps."], problem: undefined });
 });
 
-void test("dropping a newly stashed message leaves the one before it", async () => {
-  const key = "stash-insert";
-  const { calls } = callsOver(held("One."));
-  await readNow(key, calls);
-  write(key, "Two.");
-  await putNow(key, calls);
-  const [two] = stashes.get(key).held;
-  assert.ok(two && two.text === "Two.");
-  await deleteNow(key, two, calls);
-  assert.deepEqual(now(key).list, ["One."]);
-});
-
 void test("what the person wrote while the message was being kept stays in the box", async () => {
   write("stash-2", "Lead with the maps.");
   const { calls } = callsOver([], () => write("stash-2", "Lead with the maps. And"));

@@ -15,6 +15,7 @@ import { testFolder } from "./folder.ts";
 
 const killed = fileURLToPath(new URL("./approval-killed.ts", import.meta.url));
 const FILES = ["resume.docx", "resume.json", "resume.pdf"];
+const UUID = "0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11";
 
 /** An application with older CV files, whose approval lost power at `step`. */
 async function cutOff(step: string) {
@@ -62,22 +63,36 @@ for (const own of [undefined, { name: "Maps.pdf", bytes: Buffer.from("original P
 const texts = async (at: string) =>
   Promise.all(FILES.map(async (name) => readFile(join(at, name), "utf8")));
 
-void test("a replacement interrupted on an older build still waits for approval", async () => {
+void test("the approved file comes back where the new one has its name in other letters", async () => {
   const { folder, workspace, application, messages } = await waiting();
   const at = await workspace(folderOf(folder, application));
   const review = await workspace(toApprove(application, [], messages));
   const own = { name: "Maps.pdf", bytes: Buffer.from("original PDF") };
   await workspace(saveApproval(folder, messages, { ...review, own }, Buffer.from("first PDF")));
-  await workspace(bringBack(await workspace(forkApplication(folder, application))));
-  const suffix = ".0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11.tmp.previous";
-  const original = join(at, "original", own.name);
-  const pdf = join(at, "resume.pdf");
-  await rename(original, original + suffix);
-  await rename(pdf, pdf + suffix);
-  await writeFile(pdf, "second PDF");
+  // A Mac and Windows take the two names for one file.
+  const dir = join(at, "original");
+  await rename(join(dir, own.name), join(dir, `${own.name}.2.${UUID}.tmp.previous`));
+  await writeFile(join(dir, "maps.pdf"), "a PDF nobody approved");
   assert.deepEqual(await workspace(recoverApprovals(folder)), []);
-  assert.equal(await readFile(pdf, "utf8"), "first PDF");
-  assert.deepEqual(await readFile(original), own.bytes);
+  assert.deepEqual(await readdir(dir), [own.name]);
+  assert.deepEqual(await readFile(join(dir, own.name)), own.bytes);
+});
+
+void test("a Word copy that only the cut-off approval made goes", async () => {
+  const { folder, workspace, application, messages } = await waiting();
+  const at = await workspace(folderOf(folder, application));
+  const review = await workspace(toApprove(application, [], messages));
+  await workspace(saveApproval(folder, messages, review, Buffer.from("first PDF")));
+  const kept = ["job.md", "resume.json", "resume.pdf"];
+  assert.deepEqual((await readdir(at)).toSorted(), kept);
+  const record = await readFile(join(at, "resume.json"), "utf8");
+  // The next CV was Arabic, whose Word copy took its place before the record did.
+  await rename(join(at, "resume.pdf"), join(at, `resume.pdf.2.${UUID}.tmp.previous`));
+  for (const name of ["resume.pdf", "resume.docx"]) await writeFile(join(at, name), "not approved");
+  assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+  assert.deepEqual((await readdir(at)).toSorted(), kept);
+  assert.equal(await readFile(join(at, "resume.pdf"), "utf8"), "first PDF");
+  assert.equal(await readFile(join(at, "resume.json"), "utf8"), record);
 });
 
 for (const step of ["between files", "before the approval"]) {

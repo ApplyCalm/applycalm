@@ -38,6 +38,8 @@ void test("a posting can spell its closing notice with HTML character references
   for (const gap of ["&#160;", "&#xA0;", "&#XA0;", "&#32;"])
     assert.ok(showsWords(`<p>No longer${gap}open</p>`, "no longer open"), gap);
   assert.equal(shownIn("It&#8217;s &ndash; it&rsquo;s"), "It’s – it’s");
+  // A browser reads 128 to 159 as the signs of Windows, which older pages wrote.
+  assert.equal(shownIn("It&#146;s &#147;closed&#x94; &mdash; &hellip;"), "It’s “closed” — …");
   assert.equal(shownIn("&#x110000; &#xD800; &#0; &amp;#39;"), "� � � &#39;");
 });
 

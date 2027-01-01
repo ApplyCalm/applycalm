@@ -106,6 +106,19 @@ export async function openingFrom(
   }
 }
 
+/** What saves each place in `file`. Where that fails, `failed` hears of it once. */
+export function placeSaver(file: string, failed: (error: unknown) => void): (place: Place) => void {
+  let told = false;
+  return (place) => {
+    try {
+      writePlace(file, place);
+    } catch (error) {
+      if (!told) failed(error);
+      told = true;
+    }
+  };
+}
+
 /** The saved place, or none when the file is missing or malformed. */
 export async function readPlace(file: string): Promise<Place | undefined> {
   let text: string;
