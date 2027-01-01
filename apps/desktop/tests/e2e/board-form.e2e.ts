@@ -207,7 +207,12 @@ void test(
         readTurn("ar", OPEN_BOARD),
         FIT_TURN,
         TAILOR_TURN,
-        { calls: [{ name: "ac_pack_prepare", arguments: pack }] },
+        {
+          calls: [
+            { name: "ac_browser_act", arguments: { action: { kind: "click", ref: "e1" } } },
+            { name: "ac_pack_prepare", arguments: pack },
+          ],
+        },
       ],
       "dark",
     );
@@ -226,9 +231,11 @@ void test(
       await shown(page.getByText(say("site.boardRefused"), { exact: true }));
       await page.locator('[data-part="pack-card"]').scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(shots, `${name}-pack.png`) });
-      // One turn read the board, and none looked for another site or filled a field.
+      // One turn read the board, and none looked for another site. The turn of the pack has no act,
+      // so the one its agent asked for was refused, and the board's form stayed closed.
       assert.equal(heard(userData, "ac_browser_navigate").length, 1);
-      assert.deepEqual(heard(userData, "ac_browser_act"), []);
+      assert.deepEqual(heard(userData, "ac_browser_act"), [undefined]);
+      assert.equal(await tabPage(app, OPEN_BOARD).locator("dialog[open]").count(), 0);
       const kinds = await kindsShown(page);
       assert.ok(!kinds.includes("filled") && !kinds.includes("handoff"), kinds.join());
       assert.ok((await endings(page)).every((end) => end === "ended" || end === "working"));

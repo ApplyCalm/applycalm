@@ -36,6 +36,21 @@ function file(name: string, source: string) {
   return { name, type: "application/octet-stream", bytes: [...readFileSync(join(folder, source))] };
 }
 
+const PLAN = "The garden plan of the made-up portfolio";
+/** A PDF of one page that says PLAN, which the CV in the other document does not. */
+function planPdf(): number[] {
+  const words = `BT /F1 12 Tf 72 720 Td (${PLAN}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${words.length} >>\nstream\n${words}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  const body = objects.map((object, at) => `${at + 1} 0 obj\n${object}\nendobj\n`).join("");
+  return [...Buffer.from(`%PDF-1.4\n${body}trailer\n<< /Size 6 /Root 1 0 R >>\n%%EOF\n`, "latin1")];
+}
+
 async function openDocument(cards: Locator, buttonName: string) {
   const toggle = cards.getByRole("button", { name: buttonName });
   await toggle.press("Enter");
@@ -56,9 +71,9 @@ async function previewShots(page: Page, preview: Locator, label: string) {
   await shown(preview);
 }
 
-function checkText(stored: string, preview: string | null) {
+function checkText(stored: string, preview: string | null, says: string) {
   const text = readFileSync(stored, "utf8");
-  assert.match(text, /Rana Example/u);
+  assert.ok(text.includes(says), text);
   assert.equal(preview, text);
 }
 
@@ -279,7 +294,7 @@ for (const [language, appearance] of [
         await importCvs(page);
         await toFitCard(page, say, { link, form });
         await setPageSize(page, { width: 960, height: 640 });
-        const pdf = file("Portfolio (Sample).pdf", "cv.pdf");
+        const pdf = { ...file("Portfolio (Sample).pdf", "cv.pdf"), bytes: planPdf() };
         const word = file("شهادة العمل (Example).docx", "cv.docx");
         await pick(page, [pdf, word]);
         await shown(page.getByText(word.name, { exact: true }));
@@ -298,7 +313,7 @@ for (const [language, appearance] of [
           const buttonName = say("feed.previewDocument", { name: item.name });
           const toggle = await openDocument(cards, buttonName);
           const stored = join(folder, `${i + 1}.txt`);
-          checkText(stored, await preview.textContent());
+          checkText(stored, await preview.textContent(), item === pdf ? PLAN : "Rana Example");
           const copy = cards.getByRole("button", { name: say("feed.copyDocument") });
           await shown(copy);
           assert.ok(await copy.isEnabled());

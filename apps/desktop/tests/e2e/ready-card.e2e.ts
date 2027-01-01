@@ -3,7 +3,7 @@
 // form's tab back on show. Mark as applied stays in the header for after Submit. The card shows
 // a picture of the form as the agent handed it over, which the app keeps (PRD, Journey B step 8).
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -124,6 +124,15 @@ async function checkPicture(ready: Locator, say: Say, size: string): Promise<str
   return drawn.src;
 }
 
+/** The pictures of forms the app keeps, in the order the forms were handed over. */
+function formPicturesOf(userData: string): string[] {
+  const folder = join(userData, "workspace", "attachments");
+  return readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((name) => /form-\d+-\d+\.png$/u.test(name))
+    .toSorted()
+    .map((name) => join(folder, name));
+}
+
 /** The PNG files in the folder of every application, any of which an upload may send. */
 const picturesInFolders = (userData: string) =>
   readdirSync(join(userData, "workspace", "applications"), {
@@ -197,7 +206,13 @@ void test(
       await shown(cards.nth(1), { timeout: STEP_MS });
       await untilEnded(app.page, "ended");
       const size = await formSize(app);
-      for (const index of [0, 1]) await checkPicture(cards.nth(index), say, size);
+      // Each card shows the file of its own handoff, as the tab may look the same at both.
+      const files = formPicturesOf(app.userData);
+      assert.equal(files.length, 2);
+      for (const [index, file] of files.entries()) {
+        const shownAs = await checkPicture(cards.nth(index), say, size);
+        assert.equal(shownAs, `data:image/png;base64,${readFileSync(file).toString("base64")}`);
+      }
       const reviews = cards.getByRole("button", { name: say("ready.review") });
       const leads = await reviews.evaluateAll((buttons) =>
         buttons.map((button) => button.matches(".bg-action")),

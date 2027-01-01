@@ -264,20 +264,23 @@ async function controlUnderView(): Promise<number> {
 async function focusControl(asked: {
   readonly index: number;
   readonly toEnd: string;
-}): Promise<{ control: number; pill: number }> {
+}): Promise<{ focused: boolean; inView: boolean; pill: number; end: number }> {
   const feed = document.querySelector("[data-part=feed]");
   const control = feed?.querySelectorAll("button")[asked.index];
   // By its words, as the turn rail's buttons lie beside the feed too.
   const pill = [...(feed?.parentElement?.querySelectorAll(":scope > div button") ?? [])].find(
     (button) => button.textContent === asked.toEnd,
   );
-  if (!(control instanceof HTMLElement) || !(pill instanceof HTMLElement))
+  if (!feed || !(control instanceof HTMLElement) || !(pill instanceof HTMLElement))
     throw new Error("The page has no such control, or no Scroll to end");
   control.focus();
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const { top, bottom: end } = control.getBoundingClientRect();
   return {
-    control: control.getBoundingClientRect().bottom,
+    focused: document.activeElement === control,
+    inView: top >= feed.getBoundingClientRect().top,
     pill: pill.getBoundingClientRect().top,
+    end,
   };
 }
 
@@ -296,8 +299,9 @@ void test(
       const index = await page.evaluate(controlUnderView);
       const toEnd = messagesOf("en")("feed.toEnd");
       await shown(page.getByRole("button", { name: toEnd }));
-      const { control, pill } = await page.evaluate(focusControl, { index, toEnd });
-      assert.ok(control <= pill, `the control ends at ${control}, under the button at ${pill}`);
+      const { end, pill, ...seen } = await page.evaluate(focusControl, { index, toEnd });
+      assert.deepEqual(seen, { focused: true, inView: true });
+      assert.ok(end <= pill, `the control ends at ${end}, under the button at ${pill}`);
     } finally {
       await app.close();
     }

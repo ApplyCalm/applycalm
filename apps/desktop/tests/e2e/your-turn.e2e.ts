@@ -34,6 +34,7 @@ import {
   LUMEN,
   LUMEN_LATER,
   MAPS,
+  ORCHARD,
   QUARRY,
   QUESTIONS,
   said,
@@ -297,10 +298,12 @@ async function endsWithNothing({ page, say, ids, shot }: Way) {
   const empty = turnPage(page).locator("[data-part=nothing-waits]");
   await shown(empty.getByText(say("turn.empty.title"), { exact: true }), { timeout: STEP_MS });
   // It names the application at work, and both ways on lead somewhere.
-  const works = empty.locator("[data-part=works] p");
-  await shown(works.first());
+  const works = empty.locator("[data-part=works]");
+  await shown(works.getByText(ORCHARD.role, { exact: true }));
+  const watch = works.getByRole("link", { name: say("turn.openApplication"), exact: true });
+  assert.equal(await watch.getAttribute("href"), `#workspace/${ids.orchard}`);
   // The name stands under its sentence, on the side where the page's language starts.
-  const starts = await works.evaluateAll((lines) =>
+  const starts = await works.locator("p").evaluateAll((lines) =>
     lines.map((line) => {
       const range = new Range();
       range.selectNodeContents(line);
@@ -308,6 +311,7 @@ async function endsWithNothing({ page, say, ids, shot }: Way) {
       return Math.round(getComputedStyle(line).direction === "rtl" ? right : left);
     }),
   );
+  assert.ok(starts.length > 1);
   assert.equal(new Set(starts).size, 1, String(starts));
   await shot("nothing");
   const ways = empty.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
@@ -333,6 +337,8 @@ for (const [language, appearance] of [
       const sent = submits();
       const say = messagesOf(language);
       try {
+        // The second of two sites confirmed at once waits for the first one's turn.
+        await page.evaluate(() => window.applycalm.changeSettings({ agentsAtOnce: 1 }));
         await toFill(page, say, FORM, "handoff");
         await untilEnded(page, "ended");
         const ready = shownId(page);

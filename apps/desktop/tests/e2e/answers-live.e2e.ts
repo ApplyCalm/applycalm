@@ -89,6 +89,9 @@ async function searchBoth(page: Page, say: Say) {
   // Each word must be in the question or the answer.
   await search.fill("work");
   assert.deepEqual(await questionsShown(page), [WHY]);
+  // One word stands in the question and the other in its answer, far apart.
+  await search.fill("work volunteers");
+  assert.deepEqual(await questionsShown(page), [WHY]);
   await search.fill("work march");
   await shown(page.getByRole("main").getByRole("status"));
   assert.deepEqual(await questionsShown(page), []);

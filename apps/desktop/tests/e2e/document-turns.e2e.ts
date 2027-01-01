@@ -199,7 +199,8 @@ void test("Reload cancels Hand back while an earlier document saves", LIMIT, asy
       { application: shownId(page), file: bytes },
     );
     assert.deepEqual(result.saved, { kept: true });
-    assert.equal(typeof result.during, "object", "Take control must reach the queued fill");
+    const fill = typeof result.during === "object" ? result.during.application : undefined;
+    assert.equal(fill, shownId(page), "Take control must reach the queued fill");
     assert.equal(result.after, "idle");
     const resume = page.getByRole("button", { name: say("browser.handBack") });
     await shown(resume);

@@ -121,9 +121,9 @@ for (const [language, appearance] of [
         });
         await picture(page, `${at}-failed`);
         const third = await ask(page, words.third);
-        await shown(third.getByText(words.long.split("\n").at(-1) ?? "", { exact: false }), {
-          timeout: STEP_MS,
-        });
+        const answer = third.getByText(words.long.split("\n").at(-1) ?? "", { exact: false });
+        await shown(answer, { timeout: STEP_MS });
+        assert.equal(await answer.textContent(), words.long);
         await picture(page, `${at}-long`);
         await paletteOver(page);
         await setPageSize(page, { width: 960, height: 640 });

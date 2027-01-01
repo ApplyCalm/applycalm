@@ -121,10 +121,12 @@ async function onlyOpened(page: Page, window: Locator, say: Say): Promise<void> 
   await group(page, say, often).getByRole("radio", { name: opened, exact: true }).click();
   await holds(page, say, often, opened);
   await shown(window.getByText(say("settings.background.noPause"), { exact: true }));
-  for (const label of [LOCKED, "settings.background.lowPower", BATTERY]) {
-    const live = group(page, say, label).getByRole("radio", { disabled: false });
+  // Windows tells of no low power, so it has no such row.
+  const lowPower = process.platform === "win32" ? [] : ["settings.background.lowPower"];
+  for (const label of [LOCKED, ...lowPower, BATTERY]) {
+    const off = group(page, say, label).getByRole("radio", { disabled: true });
     // oxlint-disable-next-line eslint/no-await-in-loop -- one row after another
-    assert.equal(await live.count(), 0);
+    assert.equal(await off.count(), 2, label);
   }
 }
 

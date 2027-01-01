@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
@@ -25,6 +26,12 @@ const background = watchFront();
 const forms = await startFormServer();
 after(async () => forms.close());
 const form = forms.pageUrl("greenhouse");
+
+/** What the person answered in the application the page shows, as its record keeps it. */
+const answersKept = async (page: Page) =>
+  (await runsShown(page))
+    .flatMap((run) => run.events)
+    .flatMap((event) => (event.kind === "answer" && "text" in event ? [event.text] : []));
 
 for (const action of ["take", "login"]) {
   void test(`in ar, an answer after ${action} waits for Hand back`, LIMIT, async () => {
@@ -165,6 +172,7 @@ for (const login of [true, false])
         if (login) {
           await untilEnded(page, "ended");
           await shown(browserBar(page).getByRole("button", { name: say("browser.handBack") }));
+          assert.deepEqual(await answersKept(page), [ANSWER]);
           const paused = await page.evaluate((job) => window.applycalm.getJob(job), id);
           assert.equal(paused.runs.length, view.runs.length);
           assert.deepEqual(paused.heldOpen, view.heldOpen);
@@ -263,16 +271,14 @@ void test(
       const id = shownId(page);
       const before = await page.evaluate((job) => window.applycalm.getJob(job), id);
       assert.deepEqual(before.heldOpen, []);
-      await page.evaluate(
-        (application) =>
-          window.applycalm.answerQuestion({
-            application,
-            number: 1,
-            text: "I grow apples.",
-            save: false,
-          }),
-        id,
-      );
+      await page.evaluate((reply) => window.applycalm.answerQuestion(reply), {
+        application: id,
+        number: 1,
+        text: ANSWER,
+        save: false,
+      });
+      assert.deepEqual(await answersKept(page), [ANSWER]);
+      await shown(browserBar(page).getByRole("button", { name: say("browser.handBack") }));
       const [job] = await page.evaluate(() => window.applycalm.listApplications());
       assert.equal(job?.status, "needsYou");
       assert.equal((await runsShown(page)).length, before.runs.length);

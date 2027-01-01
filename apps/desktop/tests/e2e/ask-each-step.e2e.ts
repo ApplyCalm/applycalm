@@ -62,17 +62,17 @@ const VERY_LONG = "I plan gardens and I write about them for my neighbours. ".re
 const WORKS = "Are you legally authorised to work in the country where you would work? *";
 const WHY_NAME = "Why do you want to work at Orchard Lane? *";
 
-/** The app in the mode `stepMode` of Settings, whose fill turn makes `calls` and works on. */
+/** The app with `mode` in its settings, whose fill turn makes `calls` and works on. */
 async function appIn(
   name: string,
   { language, appearance }: Look,
   calls: readonly object[],
-  stepMode: "ask" | "fill" = "ask",
+  mode: { readonly stepMode?: "ask" } = { stepMode: "ask" },
 ) {
   const userData = freshFolder(name);
   const turns = turnsIn(language, FORM, [{ calls: [read, ...calls], waits: true }]);
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-  const app = await startApp(userData, { language, appearance, stepMode });
+  const app = await startApp(userData, { language, appearance, ...mode });
   return { ...app, userData, say: messagesOf(language) };
 }
 
@@ -165,6 +165,7 @@ void test(`in ar, each step waits for a yes, and Submit gets no card`, LIMIT, as
     const requests = (await runsShown(page))
       .flatMap((run) => run.events)
       .filter((event) => event.kind === "approval");
+    assert.equal(requests.length, 3);
     assert.deepEqual(
       requests.map((event) => Object.keys(event).toSorted()),
       requests.map(() => ["asks", "at", "kind", "number"]),
@@ -365,7 +366,7 @@ void test("Stop, and the person's hand on the tab, each end a card as a no", LIM
 });
 
 void test("the default mode asks about no step", LIMIT, async () => {
-  const app = await appIn("ask-steps-default", ENGLISH, [type("Email *", EMAIL)], "fill");
+  const app = await appIn("ask-steps-default", ENGLISH, [type("Email *", EMAIL)], {});
   const { page, say } = app;
   try {
     await toFill(page, say, FORM);

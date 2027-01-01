@@ -73,9 +73,12 @@ const DETAILED = (say: Say) => [
   say("feed.did.handOver"),
 ];
 
-function hidesTyped(rows: readonly string[]): void {
+/** No step of the run holds a word the agent typed, in no title or hidden part either. */
+async function hidesTyped(page: Page): Promise<void> {
+  const steps = page.locator("[data-part=run]").last().locator("[data-part=step]");
+  const marked = await steps.evaluateAll((all) => all.map((step) => step.outerHTML));
   for (const word of TYPED)
-    assert.ok(!rows.some((row) => row.includes(word)), `a row shows ${word}: ${rows.join(" | ")}`);
+    assert.ok(!marked.some((step) => step.includes(word)), `a step holds ${word}`);
 }
 
 /** A reason for a refusal is on its row in full, with nothing to press for the rest of it. */
@@ -155,13 +158,13 @@ for (const [language, appearance] of [
         // A person who chose nothing sees the steps alone.
         const simple = await rowsOf(page);
         assert.deepEqual(simple, SIMPLE(say));
-        hidesTyped(simple);
+        await hidesTyped(page);
         await attachmentShot(page, join(shots, `${name}-simple.png`));
         await pick(page, say, "detailed", name);
         await shown(page.getByText(READY));
         const detailed = await rowsOf(page);
         assert.deepEqual(detailed, DETAILED(say));
-        hidesTyped(detailed);
+        await hidesTyped(page);
         await readsWhole(page, say("feed.came.personsButton"));
         await marksRefused(page, say);
         await timesLineUp(page);

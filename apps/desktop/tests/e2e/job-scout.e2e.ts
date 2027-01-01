@@ -217,7 +217,10 @@ void test("with nobody followed the page says how to begin", LIMIT, async () => 
   try {
     await setPageSize(app.page, { width: 1280, height: 800 });
     await goTo(app.page, "#applications/employers");
-    await shown(main(app.page).getByText(messagesOf("en")("employers.none")));
+    const say = messagesOf("en");
+    await shown(main(app.page).getByText(say("employers.none")));
+    await shown(main(app.page).getByText(say("employers.noneHint")));
+    await shown(button(app.page, say("employers.follow")));
     await app.page.screenshot({ path: join(shots, "none-en.png") });
   } finally {
     await app.close();

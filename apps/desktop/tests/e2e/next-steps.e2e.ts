@@ -114,11 +114,13 @@ void test(
       const onShow = tabs(page, say).locator("[aria-current]");
       await open.click();
       await shown(onShow.getByText("Job Application"), { timeout: STEP_MS });
+      assert.equal(await tabs(page, say).count(), 2);
       const first = tabs(page, say).nth(0);
       await first.getByRole("button").first().click();
       await shown(first.locator("[aria-current]"), { timeout: STEP_MS });
       await open.click();
       await shown(onShow.getByText("Job Application"), { timeout: STEP_MS });
+      assert.equal(await tabs(page, say).count(), 2);
     } finally {
       await close();
     }

@@ -110,11 +110,11 @@ async function stops(page: Page, say: Say, ends: string, picture: string): Promi
 
 /** Read my CVs on the CV and the scan, during which neither can be removed. */
 async function readBoth(page: Page, say: Say, cue: string): Promise<void> {
-  const remove = button(page, say("import.removeFile", { file: SCAN }));
-  await shown(remove);
+  const removes = [FILE, SCAN].map((file) => button(page, say("import.removeFile", { file })));
+  for (const remove of removes) await shown(remove);
   await button(page, say("import.find")).click();
   await shown(button(page, say("import.stop")), { timeout: STEP_MS });
-  assert.equal(await remove.count(), 0);
+  for (const remove of removes) assert.equal(await remove.count(), 0);
   writeFileSync(cue, "");
   await found(page, say);
 }
