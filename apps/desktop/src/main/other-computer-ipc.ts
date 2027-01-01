@@ -13,6 +13,7 @@ import {
 import { computerName } from "./computer-name.ts";
 import { handle } from "./ipc.ts";
 import { LOOKS, OtherComputerLink } from "./other-computer.ts";
+import { ownServer } from "./own-server.ts";
 
 /** Says to `link` whether the person looks at `window`, for as long as the app runs. */
 function followLooks(window: BrowserWindow, link: OtherComputerLink): () => void {
@@ -66,6 +67,7 @@ export function serveOtherComputer(
   const link = new OtherComputerLink({
     data: app.getPath("userData"),
     name: computerName(hostname()).name ?? app.getName(),
+    server: ownServer(),
     changed: () => send(COMPUTER_CHANNELS.changed),
     heard: (said) => {
       if (said.type === "jobChanged") send(COMPUTER_CHANNELS.jobChanged, said);

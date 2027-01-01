@@ -17,10 +17,15 @@ export interface Waiting {
   readonly version: string | undefined;
 }
 
+/** What a phone, or another computer that is one, said of itself as it came. */
+export type Came = IncomingMessage["headers"];
+
 export interface MeetingPlace {
   readonly address: string;
   /** The next computer that came, in order. */
   readonly computer: () => Promise<Waiting>;
+  /** The next phone that came, in order. */
+  readonly phone: () => Promise<Came>;
   /** How many computers wait now. */
   readonly waiting: () => number;
   /** Keeps what the phones say from now on, until what this answers is called. */
@@ -45,6 +50,7 @@ const passes = (from: WebSocket, say: (data: Uint8Array) => void) =>
 function meetings() {
   const waiting = new Map<string, WebSocket>();
   const computers = inOrder<Waiting>();
+  const phones = inOrder<Came>();
   let held: (() => void)[] | undefined;
   let refused: number | undefined;
 
@@ -58,6 +64,7 @@ function meetings() {
     computers.put({ socket, forPhone, version: versionOf(request) });
   };
   const comes = (phone: WebSocket, request: IncomingMessage) => {
+    phones.put(request.headers);
     if (refused !== undefined) return phone.close(refused);
     const key = keyOf(request);
     const computer = waiting.get(key);
@@ -82,7 +89,8 @@ function meetings() {
   const refuse = (code: number) => {
     refused = code;
   };
-  return { waits, comes, holdBack, refuse, waiting: () => waiting.size, computer: computers.next };
+  const next = { computer: computers.next, phone: phones.next };
+  return { waits, comes, holdBack, refuse, waiting: () => waiting.size, ...next };
 }
 
 export async function meetingPlace(): Promise<MeetingPlace> {
