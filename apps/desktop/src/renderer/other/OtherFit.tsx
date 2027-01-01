@@ -1,12 +1,11 @@
 // The fit of an application of another computer, on the card of the app's own. Skip asks first, as
 // only that computer brings the application back.
-import { choiceOf } from "@applycalm/core/phone-side/fit-choice";
 import { ConfirmDialog } from "@applycalm/ui";
 import { useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CardActionsContext } from "../workspace/card-actions.ts";
 import { FitCard } from "../workspace/Cards.tsx";
-import { type Fit, fitItem } from "./card-items.ts";
+import { choiceIn, type Fit, fitItem } from "./card-items.ts";
 import type { JobNow } from "./other-now.ts";
 
 interface OtherFitProps {
@@ -22,7 +21,7 @@ export function OtherFit({ fit, now: { open, picked } }: OtherFitProps) {
     () => (actions === undefined ? undefined : { ...actions, skip: () => setSkips(true) }),
     [actions],
   );
-  const { cv = fit.proposed, language } = choiceOf(fit, picked);
+  const chosen = choiceIn(fit, picked);
   const { computer = "", off = true } = actions?.there ?? {};
   // Nothing can be sent now, so the question goes. The page says why.
   if (skips && off) setSkips(false);
@@ -33,8 +32,8 @@ export function OtherFit({ fit, now: { open, picked } }: OtherFitProps) {
         <FitCard
           item={fitItem(fit)}
           picked={{
-            chosen: { cv, language },
-            choose: (next) => open.pick({ cv: next.cv, language: next.language ?? language }),
+            chosen,
+            choose: ({ cv, language = chosen.language }) => open.pick({ cv, language }),
           }}
         />
       </CardActionsContext>

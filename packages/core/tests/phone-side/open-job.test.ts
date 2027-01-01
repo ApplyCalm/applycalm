@@ -138,6 +138,7 @@ void test(
 
 const TURN: PhoneJob = { ...ANSWERED, turn: null, inLine: true };
 const READY: PhoneJob = { ...JOB, questions: [], waits: "ready" };
+const OTHER_CV: PhoneJob = { ...JOB, cvChanges: { ...CHANGES, revision: "b" } };
 const START = { name: "startWaiting", input: "7" } as const satisfies Press;
 const APPLIED = {
   name: "moveApplication",
@@ -149,11 +150,14 @@ const APPROVAL = {
 } as const satisfies Press;
 for (const [press, answer, now, told] of [
   [APPROVAL, true, ANSWERED, undefined],
-  [APPROVAL, "changed", JOB, "cvChanged"],
+  [APPROVAL, "changed", OTHER_CV, "cvChanged"],
+  // No CV waits any more, so there is none to review again.
+  [APPROVAL, "changed", JOB, "changed"],
   [APPROVAL, "notWaiting", ANSWERED, "changed"],
   [APPROVAL, "agentAtWork", { ...JOB, cvChanges: CHANGES }, "cvAtWork"],
   // The computer answers comments with false for both reasons.
-  [COMMENTS, false, JOB, "cvChanged"],
+  [COMMENTS, false, OTHER_CV, "cvChanged"],
+  [COMMENTS, false, JOB, "changed"],
   [COMMENTS, false, { ...JOB, cvChanges: CHANGES }, "cvAtWork"],
   [START, true, ANSWERED, undefined],
   // No page is free for it, so it waits on.
@@ -249,7 +253,7 @@ void test("what was said about a press goes once the person closes it", LIMIT, (
   opened(async ({ guest, job, shown }) => {
     void job.press(APPROVAL);
     await give(guest, await callTo(guest, "approveCv"), "changed");
-    await give(guest, await callTo(guest, "getJob", 2), JOB);
+    await give(guest, await callTo(guest, "getJob", 2), OTHER_CV);
     await shown((one) => one.told === "cvChanged");
     job.heard();
     assert.equal(job.shown().told, undefined);
@@ -260,8 +264,16 @@ void test("a job the person skipped is said to be skipped", LIMIT, () =>
   opened(async ({ guest, job, shown }) => {
     void job.press({ name: "skipJob", input: "7" });
     await give(guest, await callTo(guest, "skipJob"));
-    await give(guest, await callTo(guest, "getJob", 2), { ...JOB, waits: null, questions: [] });
+    const still: PhoneJob = { ...JOB, waits: null, questions: [] };
+    await give(guest, await callTo(guest, "getJob", 2), still);
     assert.equal((await shown((one) => one.sending === undefined)).told, "skipped");
+    // The person took it up again at the computer, so the word is over, also once nothing waits.
+    await guest.end.send({ type: "jobChanged", application: "7" });
+    await give(guest, await callTo(guest, "getJob", 3), ANSWERED);
+    assert.equal((await shown((one) => one.job?.busy === true)).told, undefined);
+    await guest.end.send({ type: "jobChanged", application: "7" });
+    await give(guest, await callTo(guest, "getJob", 4), still);
+    assert.equal((await shown((one) => one.job?.busy === false)).told, undefined);
   }),
 );
 

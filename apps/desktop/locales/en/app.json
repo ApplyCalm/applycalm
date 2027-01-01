@@ -1878,6 +1878,7 @@
     "proposed": "Proposed",
     "why": "Why {{cv}}",
     "proposedGone": "The agent proposed {{cv}}, which you removed. Choose another CV.",
+    "pickedGone": "The CV you chose is gone. Choose another.",
     "noneLeft": "The agent proposed {{cv}}, which you removed. Add a CV, then choose it here.",
     "language": "Application language",
     "postingLanguage": "As in the posting",
@@ -3398,6 +3399,7 @@
     },
     "cv": {
       "onlyChanges": "Only the lines that change show here.",
+      "sendFirst": "The agent has not answered your comments. Press Send comments to send them again with what you wrote since.",
       "madeUnchanged": "Your CV as it is in ApplyCalm",
       "onlyChangesSee": "Only the lines that change show here. To read the whole CV, press See this file.",
       "made": "Your CV, with the changes you keep",
@@ -3408,6 +3410,7 @@
       "loading": "Page {{number}} is loading",
       "failed": "Page {{number}} did not load.",
       "silent": "Page {{at}} of {{of}}. Its text can be read on the other computer.",
+      "word": "These are the pages of ApplyCalm’s PDF. A form that takes Word files gets a Word file with the same words, as many sites misread this script in a PDF.",
       "more": "This file has more pages. Read them on {{computer}}.",
       "over": "This changed on {{computer}}. Close this to see what waits now.",
       "none": "ApplyCalm can't show this file here. Open it on {{computer}} to read it."
