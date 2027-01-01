@@ -1,9 +1,12 @@
 // What the phone takes of a picked file: never more than a CV may have, what was read whatever
 // happens to the copy, and a name the computer takes. Made-up names only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { mock, test } from "node:test";
 import { CV_FILE_BYTES_MAX, FILE_NAME_MAX } from "@applycalm/core/phone-link/cvs";
-import { fileNameOf, readPicked } from "../../src/jobs/picked.ts";
+import { clearPicked, fileNameOf, readPicked } from "../../src/jobs/picked.ts";
 
 /** A file of `bytes`, which gives at most `atOnce` of them for each read. */
 function onPhone(bytes: Uint8Array, atOnce = Infinity) {
@@ -33,6 +36,29 @@ const noCopy = () => assert.fail("No copy is made");
 const breaks = () => {
   throw new Error("Rana.pdf can't be removed");
 };
+
+void test("startup removes only abandoned picked copies and keeps going after a failure", () => {
+  const cache = mkdtempSync(join(tmpdir(), "applycalm-picked-"));
+  const said = mock.method(console, "error", () => undefined);
+  try {
+    for (const name of ["picked-first", "picked-second", "original.pdf", "unpicked-file"])
+      writeFileSync(join(cache, name), BYTES);
+    const files = readdirSync(cache).map((name) => ({
+      name,
+      delete: () => unlinkSync(join(cache, name)),
+    }));
+    clearPicked(() => [{ name: "picked-busy", delete: breaks }, ...files]);
+    assert.deepEqual(readdirSync(cache).toSorted(), ["original.pdf", "unpicked-file"]);
+    clearPicked(breaks);
+    assert.deepEqual(
+      said.mock.calls.map(({ arguments: words }) => words),
+      [["The copy of a picked file was not deleted."], ["The cache could not be read."]],
+    );
+  } finally {
+    said.mock.restore();
+    rmSync(cache, { recursive: true });
+  }
+});
 
 void test("a file is read whole, however little each read gives, and its copy goes", async () => {
   const { file, seen } = onPhone(BYTES, 300);
