@@ -42,6 +42,15 @@ const dateOf = ({ at, sameYear }: Day, language: Language, month: "short" | "lon
     ...(sameYear ? {} : { year: "numeric" }),
   }).format(at);
 
+export function calendarDay(value: string, now: number, language: Language) {
+  const at = Date.parse(value);
+  const days = dayNumber(now) - dayNumber(at);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
+  return dateOf({ kind: "date", at, sameYear }, language, "long");
+}
+
 /** Arabic has no shorter weekday that every phone writes the same. */
 const WEEKDAY = { en: "short", ar: "long" } as const;
 

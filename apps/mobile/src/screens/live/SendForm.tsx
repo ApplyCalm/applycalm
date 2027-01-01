@@ -1,11 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { ScrollView, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { Words } from "../../parts/Words.tsx";
-import { useBeside } from "../../theme/look.tsx";
-import { SPACE } from "../../theme/tokens.ts";
+import { SheetBody } from "./sheet-ends.tsx";
 import type { HeldForm } from "@applycalm/core/phone-side/waits";
 
 interface SendFormProps {
@@ -17,26 +15,18 @@ interface SendFormProps {
 /** The form ApplyCalm held, and the person's own Send it. */
 export function SendForm({ form: { site, ready }, onSend, onClose }: SendFormProps) {
   const { t } = useTranslation();
-  // Huge text leaves no room over fixed buttons, so they come after the text there.
-  const roomy = useBeside() === "row";
   const buttons = (
-    <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingTop: SPACE.m }}>
+    <>
       <Button kind="main" label={t("feed.sendIt")} disabled={!ready} onPress={onSend} />
       <Button label={t("action.cancel")} onPress={onClose} />
-    </View>
+    </>
   );
   return (
-    <>
-      <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
-        <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>
-          <SheetTitle>{t("live.heldTitle", { site })}</SheetTitle>
-          <Words>{t("live.heldBody")}</Words>
-          <Words>{t("live.heldWhole")}</Words>
-          {ready ? null : <Said>{t("feed.heldWaits")}</Said>}
-        </View>
-        {roomy ? null : buttons}
-      </ScrollView>
-      {roomy ? buttons : null}
-    </>
+    <SheetBody buttons={buttons}>
+      <SheetTitle>{t("live.heldTitle", { site })}</SheetTitle>
+      <Words>{t("live.heldBody")}</Words>
+      <Words>{t("live.heldWhole")}</Words>
+      {ready ? null : <Said>{t("feed.heldWaits")}</Said>}
+    </SheetBody>
   );
 }

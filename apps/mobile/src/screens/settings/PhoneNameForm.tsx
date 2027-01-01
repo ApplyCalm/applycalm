@@ -8,7 +8,8 @@ import { SheetForm } from "../../parts/SheetForm.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { link } from "../../phone.ts";
-import { keepsName, MOST_LETTERS, type NameEnd } from "../../settings/phone-name.ts";
+import { MOST_LETTERS } from "@applycalm/core/phone-link/phone-name";
+import { keepsName, type NameEnd } from "../../settings/phone-name.ts";
 import { useIsHere, useOffline } from "../../use.ts";
 
 type NotSaved = Exclude<NameEnd, "saved">;

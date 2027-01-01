@@ -22,7 +22,6 @@ import { VERSION } from "./src/version.ts";
  * Google are asked nothing. */
 const SERVED = addressOf(SERVER) !== undefined;
 
-/** What a build of the app is given. */
 interface Build {
   readonly served: boolean;
   /** The path of the file that Google gave for the app, by which its service knows an Android app. */

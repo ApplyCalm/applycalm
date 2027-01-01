@@ -52,12 +52,15 @@ export function Square({
 /** Where the lines between rows with a Square start, which is where their words do. */
 export const AFTER_SQUARE = SPACE.l + SIDE.square + SPACE.m;
 
-/** A row that opens a page. */
-export function LinkRow(props: LinkRowProps) {
-  const { mark, label, value, note, address = false, strong = false } = props;
-  const { hint, disabled = false, onPress } = props;
+interface RowProps {
+  readonly hint: string | undefined;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+  readonly children: ReactNode;
+}
+
+export function CardRow({ hint, disabled, onPress, children }: RowProps) {
   const colours = useColours();
-  const beside = useBeside() === "row";
   return (
     <Pressable
       accessibilityRole="button"
@@ -76,6 +79,18 @@ export function LinkRow(props: LinkRowProps) {
         opacity: disabled ? OFF : 1,
       })}
     >
+      {children}
+    </Pressable>
+  );
+}
+
+/** A row that opens a page. */
+export function LinkRow(props: LinkRowProps) {
+  const { mark, label, value, note, address = false, strong = false } = props;
+  const { hint, disabled = false, onPress } = props;
+  const beside = useBeside() === "row";
+  return (
+    <CardRow hint={hint} disabled={disabled} onPress={onPress}>
       {mark}
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
         <Words weight={strong ? "strong" : "regular"}>{label}</Words>
@@ -88,6 +103,6 @@ export function LinkRow(props: LinkRowProps) {
       </View>
       {value === undefined || !beside ? null : <Words tone="inkMuted">{value}</Words>}
       <Icon icon={ChevronRight} pointing />
-    </Pressable>
+    </CardRow>
   );
 }

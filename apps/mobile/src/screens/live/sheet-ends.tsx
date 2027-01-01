@@ -1,9 +1,32 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
-import { useColours } from "../../theme/look.tsx";
+import { useBeside, useColours } from "../../theme/look.tsx";
 import { HAIRLINE, SPACE } from "../../theme/tokens.ts";
+
+export function SheetBody({
+  buttons,
+  children,
+}: {
+  readonly buttons: ReactNode;
+  readonly children: ReactNode;
+}) {
+  // Large text leaves too little room for the question above fixed buttons.
+  const roomy = useBeside() === "row";
+  const actions = (
+    <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingTop: SPACE.m }}>{buttons}</View>
+  );
+  return (
+    <>
+      <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
+        <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>{children}</View>
+        {roomy ? null : actions}
+      </ScrollView>
+      {roomy ? actions : null}
+    </>
+  );
+}
 
 /** Between the rows of a sheet, and between them and what stands over and under them. */
 export function Hairline() {
@@ -27,7 +50,6 @@ interface SheetCancelProps {
   readonly onClose: () => void;
 }
 
-/** Cancel under a sheet's rows. */
 export function SheetCancel({ label, onClose }: SheetCancelProps) {
   const { t } = useTranslation();
   return (
