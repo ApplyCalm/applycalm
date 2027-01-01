@@ -4,12 +4,15 @@ import { setTimeout } from "node:timers/promises";
 import { Schema } from "effect";
 import type { ElementHandle, Frame } from "playwright-core";
 import type { PressedForm } from "./agent-press.ts";
+import { fieldOf } from "./fields.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
 const Read = Schema.Struct({
   names: Schema.Array(Schema.String),
   /** Where the browser takes the form, as the page wrote it, and what it is written from. */
   to: Schema.optionalKey(Schema.Tuple([Schema.String, Schema.String])),
+  /** The name and the value the browser adds to the form for the button that sends it. */
+  button: Schema.optionalKey(Schema.Tuple([Schema.String, Schema.String])),
   /** Whether the page kept a part of it from being read. */
   unread: Schema.Boolean,
 });
@@ -20,7 +23,13 @@ const Answers = Schema.Struct({
   /** What the person or the agent wrote in them, long enough to tell one form from another. */
   values: Schema.Array(Schema.String),
 });
-export type FormAnswers = typeof Answers.Type;
+export type FormAnswers = typeof Answers.Type & {
+  /**
+   * The answers typed in forms that mark nothing as required. A page may look one up by itself, as
+   * the only field of a request, and any other request with one is the form.
+   */
+  readonly typed?: readonly string[];
+};
 
 const readAnswers = Schema.decodeUnknownSync(Schema.NullOr(Answers));
 const readForm = Schema.decodeUnknownSync(Read);
@@ -62,10 +71,18 @@ function formOnPage(node: unknown, { kit, sends }: { kit: Kit; sends: boolean })
   };
   const form = (kind === undefined ? null : call(kind, "form", node)) ?? around(node);
   const method = (said(node, "formmethod") ?? said(form, "method") ?? "get").toLowerCase();
+  // The browser sends no form for a button that closes a dialog, empties the form or is in none.
+  const type = said(node, "type")?.toLowerCase();
+  const submits = tag === "button" ? type !== "reset" && type !== "button" : type === "submit";
+  const inForm = kind !== undefined && (call(kind, "form", node) ?? null) !== null;
+  // Only an attribute says what an input adds, as the browser words one that has none by itself.
+  const adds = [said(node, "name"), said(node, "value") ?? (tag === "button" ? "" : undefined)];
+  const isAdded = sends && submits && inForm && method !== "dialog" && Boolean(adds[0]);
+  const added = isAdded && adds[1] !== undefined ? { button: adds } : {};
   const named = (of: unknown[]) => of.flatMap((each) => said(each, "name") || []);
   const names = named(seen(page, "Document"));
   if ((form ?? null) === null || method === "post" || method === "dialog")
-    return { names, unread: state.unread };
+    return { names, ...added, unread: state.unread };
   names.push(...named(listOf(call("HTMLFormElement", "elements", form))));
   // A button that is a picture sends where on it the press came.
   const own = said(node, "name") ?? "";
@@ -74,7 +91,7 @@ function formOnPage(node: unknown, { kit, sends }: { kit: Kit; sends: boolean })
   const action = said(node, "formaction") ?? said(form, "action") ?? "";
   const to = action.trim() === "" ? call("Document", "URL", page) : action;
   const from = call("Node", "baseURI", node);
-  return { names, ...(sends ? { to: [to, from] } : {}), unread: state.unread };
+  return { names, ...added, ...(sends ? { to: [to, from] } : {}), unread: state.unread };
 }
 
 /**
@@ -84,11 +101,13 @@ function formOnPage(node: unknown, { kit, sends }: { kit: Kit; sends: boolean })
 export async function formOf(element: ElementHandle, sends: boolean): Promise<PressedForm | null> {
   const kit = await element.evaluateHandle(kitOnPage);
   try {
-    const { names, to, unread } = readForm(await element.evaluate(formOnPage, { kit, sends }));
+    const read = readForm(await element.evaluate(formOnPage, { kit, sends }));
+    const { names, to, unread } = read;
     if (unread) return null;
-    if (to === undefined) return { names };
+    const button = read.button && fieldOf(read.button);
+    if (to === undefined) return { names, button };
     const address = URL.parse(...to)?.href;
-    return address === undefined ? null : { names, to: address };
+    return address === undefined ? null : { names, to: address, button };
   } finally {
     await kit.dispose();
   }

@@ -15,13 +15,14 @@ export interface Field {
 /** `text` with its line breaks alike, which a form sends as two characters and a script as one. */
 export const alike = (text: string): string => text.toWellFormed().replaceAll(/\r\n?/g, "\n");
 
-const field = ([name, value]: readonly [string, string]): Field => ({
+/** A field of a form, as its name and its value are written. */
+export const fieldOf = ([name, value]: readonly [string, string]): Field => ({
   name: alike(name),
   value: alike(value),
 });
 
 /** The fields of an address's query, or of a body written as one. */
-const inQuery = (text: string): Field[] => [...new URLSearchParams(text)].map(field);
+const inQuery = (text: string): Field[] => [...new URLSearchParams(text)].map(fieldOf);
 
 // A form in parts writes these characters of a name so, as they would end it.
 const ESCAPED = { "%22": '"', "%0D": "\r", "%0A": "\n" };
@@ -48,7 +49,7 @@ function inParts(text: string): Field[] | undefined {
     const name = wordOf(head, "name") ?? "";
     const file = wordOf(head, "filename");
     if (file !== undefined) return [{ name: alike(name), value: alike(file), file: true as const }];
-    return [field([name, part.slice(at + 4).replace(/\r\n$/, "")])];
+    return [fieldOf([name, part.slice(at + 4).replace(/\r\n$/, "")])];
   });
 }
 
@@ -69,17 +70,53 @@ function inJson(value: unknown, name = ""): Field[] {
   if (typeof value === "object" && value !== null)
     return Object.entries(value).flatMap(([key, each]: [string, unknown]) => {
       const inside = inJson(each, key);
-      return inside.length === 0 ? [field([key, ""])] : inside;
+      return inside.length === 0 ? [fieldOf([key, ""])] : inside;
     });
   const said = typeof value === "string" ? value : JSON.stringify(value);
-  return value === null ? [] : [field([name, said])];
+  return value === null ? [] : [fieldOf([name, said])];
 }
 
-/** `text` read as JSON, or nothing when it is none. */
-function jsonOf(text: string): unknown {
+/** Whether `value` is what one field of a form can hold. */
+const isPlain = (value: unknown): boolean => ["string", "number", "boolean"].includes(typeof value);
+
+/** Nothing in place of a number that JavaScript gives back in another way than it is written. */
+function asWritten(_name: string, value: unknown, ...[written]: readonly unknown[]): unknown {
+  const has = typeof written === "object" && written !== null;
+  const source: unknown = has ? Reflect.get(written, "source") : undefined;
+  return typeof value === "number" && String(value) !== source ? null : value;
+}
+
+/**
+ * The fields of `body` when it is a JSON text that says no more than a form can: plain values, each
+ * under a name. What stands around a value in any other may be all that tells two of them apart, and
+ * so may the digits of a number that JavaScript can't hold.
+ */
+export function flatIn(body: Body): Field[] | undefined {
+  const json = body.every(({ bytes }) => bytes !== undefined)
+    ? jsonOf(textOf(body), asWritten)
+    : undefined;
+  if (typeof json !== "object" || json === null || Array.isArray(json)) return undefined;
+  const values = Object.values(json).map((one: unknown) => (Array.isArray(one) ? one : [one]));
+  const flat = values.length > 0 && values.every((all) => all.length > 0 && all.every(isPlain));
+  return flat ? inJson(json) : undefined;
+}
+
+/**
+ * The field of the request to `url` with `body` when it has one in all, by what a form can say.
+ * Nothing when it has more, or holds a file or words that are no such form.
+ */
+export function onlyField({ url, body = [] }: { url: string; body?: Body | undefined }) {
+  const read = body.every(({ bytes }) => bytes !== undefined) ? body : undefined;
+  const sent = body.length === 0 ? [] : read && (formIn(read) ?? flatIn(read));
+  const [one, ...more] = [...inQuery(URL.parse(url)?.search ?? ""), ...(sent ?? [])];
+  return sent === undefined || more.length > 0 || one?.file ? undefined : one;
+}
+
+/** `text` read as JSON, each part of it as `reads` gives it, or nothing when it is none. */
+function jsonOf(text: string, reads?: Parameters<typeof JSON.parse>[1]): unknown {
   if (!/^\s*[[{]/.test(text)) return undefined;
   try {
-    return JSON.parse(text);
+    return JSON.parse(text, reads);
   } catch {
     // Words that only begin as JSON does are the page's own.
     return undefined;

@@ -3,10 +3,17 @@
 // change here is the owner's to read line by line (rule 28).
 import { randomUUID } from "node:crypto";
 import type { OnBeforeRequestListenerDetails, Session, WebContents } from "electron";
-import { noteSocket, personLetsGo, requestOver, sameSite, waitsStill } from "./agent-press.ts";
+import {
+  buttonFor,
+  noteSocket,
+  personLetsGo,
+  requestOver,
+  sameSite,
+  waitsStill,
+} from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { pressedAfter } from "./presses.ts";
-import { askOf, isSocket, onceEach } from "./repeats.ts";
+import { type Ask, askOf, isSocket, likeness, onceEach } from "./repeats.ts";
 import {
   type Failed,
   heldLeft,
@@ -70,7 +77,7 @@ interface Holding extends Also {
 interface Also {
   readonly request: number;
   /** What it asks of its site, by which one the page sends again is known (repeats.ts). */
-  readonly ask: string;
+  readonly ask: Ask;
   /** Whether a script of the page sent it, so no page load waits on it. */
   readonly script: boolean;
   readonly method: string;
@@ -243,7 +250,7 @@ export function holdForm(
   const prior = heldIn.get(page.id);
   const { id: request, method, url } = details;
   const frame = details.frame?.frameTreeNodeId;
-  const ask = askOf(details);
+  const ask = askOf(details, buttonFor(page));
   const one = { request, ask, script, method, url, frame, answer, at: Date.now() };
   if (script && prior !== undefined) {
     if (prior.also.length >= MOST_TOGETHER) return answer({ cancel: true });
@@ -292,9 +299,11 @@ export function forAnother(page: WebContents, url: string): boolean {
 
 /**
  * The person's own press in `page` sends the request of `details`. One its tab holds that asks the
- * same goes no more, and gets no answer, as `onceEach` says. The line of such a one tells how the
- * person's own ended, and what was held with it waits on. Gives what the request must wait for
- * before it leaves, if anything: the note that such a line's form goes.
+ * same goes no more, and gets no answer, as `onceEach` says. So does one that lacks only the button
+ * this one names. One with a button that this one lacks waits on, as a page may save the same answers
+ * for any press. The line of one that goes no more tells how the person's own ended, and what was held
+ * with it waits on. Gives what the request must wait for before it leaves, if anything: the note that
+ * such a line's form goes.
  */
 export function sentByPerson(
   page: WebContents,
@@ -303,8 +312,9 @@ export function sentByPerson(
   const holding = heldIn.get(page.id);
   if (holding === undefined) return undefined;
   const ask = askOf(details);
-  const others = holding.also.splice(0).filter((one) => one.ask !== ask);
-  if (holding.ask !== ask) {
+  const isOther = (one: Also) => !["same", "less"].includes(likeness(one.ask, ask) ?? "");
+  const others = holding.also.splice(0).filter(isOther);
+  if (isOther(holding)) {
     holding.also.push(...others);
     return undefined;
   }

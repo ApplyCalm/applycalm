@@ -298,3 +298,10 @@ export function signInLimit(
   const limitMs = testBuild ? Number(env["APPLYCALM_SIGN_IN_MS"] ?? "") : 0;
   return limitMs > 0 ? { limitMs } : {};
 }
+
+/** How long Undo's minute lasts in a test that can't wait for it, or nothing (undo-pages.ts). */
+export const undoLasts = (
+  env: Readonly<Record<string, string | undefined>>,
+  testBuild: boolean,
+): number | undefined =>
+  testBuild ? Number(env["APPLYCALM_UNDO_MS"] ?? "") || undefined : undefined;

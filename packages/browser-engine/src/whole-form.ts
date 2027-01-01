@@ -9,6 +9,7 @@ import { type Kit, kitOnPage } from "./written.ts";
 const Read = Schema.Struct({
   whole: Schema.Boolean,
   open: Schema.Boolean,
+  marked: Schema.Boolean,
   /** What the field answers now. */
   own: Schema.String,
   /** Whether that is long enough to tell the form by, and no words that only look up a list. */
@@ -24,7 +25,10 @@ const readBeside = Schema.decodeUnknownSync(Beside);
 
 /** What a form asks and answers, as its page shows it. */
 export interface FormRead {
-  /** Whether it marks some fields as required and each of them has its answer. */
+  /**
+   * Whether each field it marks as required has its answer. Where it marks none, each of the several
+   * fields the person is asked has to.
+   */
   readonly whole: boolean;
   /** Whether it marks some fields as required and one of them still misses its answer. */
   readonly open: boolean;
@@ -37,6 +41,8 @@ export interface FormRead {
   readonly text: string;
   /** Whether another field has any answer, a choice, a file or a short one too. */
   readonly answered: boolean;
+  /** Whether it marks any field as required. */
+  readonly marked: boolean;
   /** The first options of its lists that the browser shows by itself, which a page may still send. */
   readonly unpicked: readonly string[];
 }
@@ -49,12 +55,13 @@ export const holdsOf = ({ names, others, own }: FormRead): FormAnswers => ({
 
 /**
  * What tells `read` from the one answer its page just heard. A page may ask its site about that
- * answer, such as whether a street exists, so it tells of the form only when no other does.
+ * answer, such as whether a street exists, so it tells of the form only when no other does. In a form
+ * that marks nothing it does so unless it is all that a request has.
  */
-export const tellsOf = ({ names, others, own }: FormRead): FormAnswers => ({
-  names,
-  values: others.length > 0 ? others : own,
-});
+export const tellsOf = ({ names, others, own, marked }: FormRead): FormAnswers =>
+  marked
+    ? { names, values: others.length > 0 ? others : own }
+    : { names, values: others, typed: own };
 
 /** The kind of node whose prototype tells of each tag that takes an answer. */
 const KINDS = {
@@ -67,6 +74,8 @@ interface Fields {
   readonly fields: unknown[];
   /** Whether a choice drawn of parts among them says that it is on. */
   readonly chosen: boolean;
+  /** Whether the person sees a field, or the label of one drawn by its label alone. */
+  readonly shows: (one: unknown) => boolean;
 }
 
 /**
@@ -116,7 +125,15 @@ function fieldsOnPage(node: unknown, { kit, kinds }: { kit: Kit; kinds: object }
       return !tab && typeof on === "string" && !["false", "undefined", ""].includes(on);
     });
   const chosen = near.some((one) => one !== node && isOn(one) && formOf(one) === form);
-  return { fields: [...new Set([node, ...fields])], chosen };
+  const isSeen = (one: unknown) =>
+    call("Element", "checkVisibility", one, { checkOpacity: true, checkVisibilityCSS: true }) ===
+    true;
+  const shows = (one: unknown) => {
+    const kind = kindOf(one);
+    const labels = typeof kind === "string" ? listOf(call(kind, "labels", one)) : [];
+    return isSeen(one) || labels.some(isSeen);
+  };
+  return { fields: [...new Set([node, ...fields])], chosen, shows };
 }
 
 interface Within {
@@ -161,7 +178,44 @@ function besideOnPage(node: unknown, { kit, kinds, form }: Within): unknown {
   return { answered: others.filter(answers).length > 0 || form.chosen, unpicked };
 }
 
+interface Needed {
+  readonly fields: readonly unknown[];
+  /** Whether the form marks them as required, or marks none and is known by all it asks. */
+  readonly marked: boolean;
+}
+
+/** The fields `form`, that of a node, needs an answer in to be whole, as `FormRead` says. */
+function neededOnPage(_node: unknown, { kit, kinds, form }: Within): Needed {
+  const { call } = kit;
+  const kindOf = (one: unknown): string | undefined => {
+    const kind: unknown = Reflect.get(kinds, String(call("Element", "localName", one)));
+    return typeof kind === "string" ? kind : undefined;
+  };
+  const said = (one: unknown, name: string) => call("Element", "getAttribute", one, name);
+  const marked = form.fields.filter((one) => {
+    const kind = kindOf(one);
+    const needs = kind !== undefined && call(kind, "required", one) === true;
+    return needs || said(one, "aria-required") === "true";
+  });
+  if (marked.length > 0) return { fields: marked, marked: true };
+  const isOff = (one: unknown) =>
+    ["aria-disabled", "aria-readonly"].some((name) => said(one, name) === "true");
+  const asks = form.fields.filter((one) => {
+    const kind = kindOf(one);
+    // A page looks up what these hold, so neither is a question of the form.
+    if (["combobox", "searchbox"].includes(String(said(one, "role")))) return false;
+    if (isOff(one)) return false;
+    if (kind === undefined) return form.shows(one);
+    const type = kind === "HTMLInputElement" ? String(call(kind, "type", one)) : "";
+    if (["submit", "image", "search"].includes(type)) return false;
+    return call(kind, "willValidate", one) === true && form.shows(one);
+  });
+  // One field alone may be all a page looks up, as a street, so it tells of no form.
+  return { fields: asks.length > 1 ? asks : [], marked: false };
+}
+
 interface Asked extends Within {
+  readonly needed: Needed;
   /** What the agent is about to type in the field, or null when it stands as it is. */
   readonly typed: string | null;
   readonly worded: readonly string[];
@@ -169,11 +223,14 @@ interface Asked extends Within {
 }
 
 /**
- * What the fields of `form`, that of `node`, ask and answer, and whether the form marks some as
- * required and each of them has its answer once `node` answers what is typed.
+ * What the fields of `form`, that of `node`, ask and answer, and whether the form is whole, as
+ * `FormRead` says, once `node` answers what is typed.
  */
-function wholeOnPage(node: unknown, { kit, kinds, form, typed, worded, least }: Asked): unknown {
-  const { call, listOf, state } = kit;
+function wholeOnPage(
+  node: unknown,
+  { kit, kinds, form, needed, typed, worded, least }: Asked,
+): unknown {
+  const { call, state } = kit;
   const kindOf = (one: unknown): string | undefined => {
     const kind: unknown = Reflect.get(kinds, String(call("Element", "localName", one)));
     return typeof kind === "string" ? kind : undefined;
@@ -186,10 +243,6 @@ function wholeOnPage(node: unknown, { kit, kinds, form, typed, worded, least }: 
   const typeOf = (one: unknown) =>
     kindOf(one) === "HTMLInputElement" ? String(call("HTMLInputElement", "type", one)) : "";
   const own = typed ?? answerOf(node);
-  const shows = (one: unknown) => call("Element", "checkVisibility", one) === true;
-  // A question the page hides is asked of no one, though one drawn for its field shows its label.
-  const asked = (one: unknown, kind: string) =>
-    shows(one) || listOf(call(kind, "labels", one)).some(shows);
   const isOff = (one: unknown) =>
     ["aria-disabled", "aria-readonly"].some((name) => said(one, name) === "true");
   const groupOf = (one: unknown) =>
@@ -203,9 +256,10 @@ function wholeOnPage(node: unknown, { kit, kinds, form, typed, worded, least }: 
     if (one === node) return own.trim() === "";
     // A list drawn over a text box keeps its answer elsewhere, so its empty box tells nothing.
     if (said(one, "role") === "combobox") return false;
-    if (kind === undefined) return shows(one) && !isOff(one) && answerOf(one).trim() === "";
+    if (kind === undefined) return form.shows(one) && !isOff(one) && answerOf(one).trim() === "";
     // The browser asks nothing of a field that is off or only read, so a form can go without it.
-    if (call(kind, "willValidate", one) !== true || !asked(one, kind)) return false;
+    // A question the page hides is asked of no one.
+    if (call(kind, "willValidate", one) !== true || !form.shows(one)) return false;
     // What the browser asks for covers a file, a tick and a choice among several.
     if (call(kind, "required", one) === true)
       return call("ValidityState", "valueMissing", call(kind, "validity", one)) === true;
@@ -215,11 +269,6 @@ function wholeOnPage(node: unknown, { kit, kinds, form, typed, worded, least }: 
       typeOf(each) === type && call("HTMLInputElement", "checked", each) === true;
     return !form.fields.some((each) => ticked(each) && together(one, each));
   };
-  const marked = form.fields.filter((one) => {
-    const kind = kindOf(one);
-    const needs = kind !== undefined && call(kind, "required", one) === true;
-    return needs || said(one, "aria-required") === "true";
-  });
   const named = form.fields.filter((one) => !["hidden", "file"].includes(typeOf(one)));
   const texts = form.fields.filter((one) => {
     const type = typeOf(one);
@@ -229,8 +278,9 @@ function wholeOnPage(node: unknown, { kit, kinds, form, typed, worded, least }: 
   });
   const here = call("Node", "isConnected", node) === true;
   return {
-    whole: here && marked.length > 0 && !marked.some(misses),
-    open: here && marked.some(misses),
+    whole: here && needed.fields.length > 0 && !needed.fields.some(misses),
+    marked: needed.marked,
+    open: here && needed.marked && needed.fields.some(misses),
     own,
     tells: own.trim().length >= least && said(node, "role") !== "combobox",
     names: named.map((one) => said(one, "name") ?? "").filter((one) => one !== ""),
@@ -239,37 +289,48 @@ function wholeOnPage(node: unknown, { kit, kinds, form, typed, worded, least }: 
   };
 }
 
+/** Runs `reads` on `handle`, which the page keeps no longer than that, however it ends. */
+async function withHandle<H extends { readonly dispose: () => Promise<void> }, A>(
+  handle: H,
+  reads: (handle: H) => Promise<A>,
+): Promise<A> {
+  try {
+    return await reads(handle);
+  } finally {
+    await handle.dispose();
+  }
+}
+
 /**
  * What the form of `field` asks and answers once the agent types `typed` in it, or as it stands when
  * nothing is typed. Null when the page keeps the form from being read, as it may hide a whole one.
  */
-export async function formRead(
+export const formRead = async (
   field: ElementHandle,
   typed: string | null,
-): Promise<FormRead | null> {
-  const kit = await field.evaluateHandle(kitOnPage);
-  try {
-    const form = await field.evaluateHandle(fieldsOnPage, { kit, kinds: KINDS });
-    try {
-      const beside = readBeside(await field.evaluate(besideOnPage, { kit, kinds: KINDS, form }));
-      const asked = { kit, kinds: KINDS, form, typed, worded: WORDED, least: LEAST_CHARS };
-      const { whole, open, own, tells, names, values, unread } = readForm(
-        await field.evaluate(wholeOnPage, asked),
-      );
-      if (unread) return null;
-      return {
-        whole,
-        open,
-        names: [...new Set(names)],
-        others: values.filter((one) => one.trim() !== own.trim()),
-        own: tells ? [own] : [],
-        text: own.trim(),
-        ...beside,
-      };
-    } finally {
-      await form.dispose();
-    }
-  } finally {
-    await kit.dispose();
-  }
-}
+): Promise<FormRead | null> =>
+  withHandle(await field.evaluateHandle(kitOnPage), async (kit) =>
+    withHandle(await field.evaluateHandle(fieldsOnPage, { kit, kinds: KINDS }), async (form) =>
+      withHandle(
+        await field.evaluateHandle(neededOnPage, { kit, kinds: KINDS, form }),
+        async (needed) => {
+          const within = { kit, kinds: KINDS, form, needed };
+          const beside = readBeside(await field.evaluate(besideOnPage, within));
+          const asked = { ...within, typed, worded: WORDED, least: LEAST_CHARS };
+          const read = readForm(await field.evaluate(wholeOnPage, asked));
+          const { whole, open, marked, own, tells, names, values, unread } = read;
+          if (unread) return null;
+          return {
+            whole,
+            open,
+            marked,
+            names: [...new Set(names)],
+            others: values.filter((one) => one.trim() !== own.trim()),
+            own: tells ? [own] : [],
+            text: own.trim(),
+            ...beside,
+          };
+        },
+      ),
+    ),
+  );

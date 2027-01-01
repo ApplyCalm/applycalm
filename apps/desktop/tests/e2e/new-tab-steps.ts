@@ -67,7 +67,7 @@ export async function appWith(
   name: string,
   [language, appearance]: (typeof LOOKS)[number],
   turns: object[],
-  start: { readonly main?: string } = {},
+  start: { readonly main?: string; readonly APPLYCALM_UNDO_MS?: string } = {},
 ) {
   const userData = freshFolder(`${name}-${language}`);
   writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));

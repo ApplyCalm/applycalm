@@ -9,8 +9,12 @@ interface Page extends OwnedPage {
   readonly close: () => void;
 }
 
+/** Whether the person opened the tab `id` by themselves in `application`, which may have left work. */
+const isTheirs = (id: number, application: number): boolean =>
+  tabOwners.isOwn(id) && tabOwners.lastOwnerOf(id) === application;
+
 /**
- * Closes each of `pages` that shows a page of `application`, and has `empties` clear a first tab,
+ * Closes each of `pages` that shows a page of `application`, or that the person opened in it, and has `empties` clear a first tab,
  * which stays. One that fails keeps none of the rest open.
  */
 export const closePages = <P extends Page>(
@@ -21,7 +25,8 @@ export const closePages = <P extends Page>(
 ): Promise<void> =>
   cleanup(
     pages.map((page) => () => {
-      if (page.isDestroyed() || !ownPage(page, application, addresses)) return;
+      if (page.isDestroyed()) return;
+      if (!isTheirs(page.id, application) && !ownPage(page, application, addresses)) return;
       if (tabOwners.isChild(page.id)) return page.close();
       return empties(page);
     }),

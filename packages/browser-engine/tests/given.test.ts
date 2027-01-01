@@ -141,3 +141,32 @@ void test("an answer is found among the other words of a field, in whichever cas
   assert.equal(mentioned(`${part("all", "name: Samira")}--b--`), true);
   assert.equal(mentioned('{"all":"town: Aswan"}'), false);
 });
+
+const STREET = "12 Mill Street";
+/** Whether `text`, sent to `url`, is the form of a street just typed in a form that marks nothing. */
+const isForm = (text: string, url = URL, typed = [STREET]) =>
+  carries({ url, body: body(text) }, { names: ["street", "country"], values: [], typed });
+
+void test("an answer typed in a form that marks nothing is looked up only as the one field a request has", () => {
+  for (const look of ['{"q":"12 mill street "}', '{"q":["12 Mill Street"]}', "q=12+Mill+Street"])
+    assert.equal(isForm(look), false, look);
+  assert.equal(isForm(`${part("q", STREET)}--b--\r\n`), false);
+  const inAddress = { url: `${URL}?q=12+Mill+Street` };
+  assert.equal(carries(inAddress, { names: [], values: [], typed: [STREET] }), false);
+  assert.equal(isForm('{"q":"Egypt","limit":5}'), false, "it does not carry the answer");
+});
+
+void test("an answer typed in a form that marks nothing waits with a second field of any kind", () => {
+  const more = ['"again":"12 Mill Street"', '"file":7', '"news":true', '"token":"x1"', '"at":null'];
+  for (const one of more) assert.equal(isForm(`{"q":"12 Mill Street",${one}}`), true, one);
+  assert.equal(isForm("q=12+Mill+Street&q="), true);
+  assert.equal(isForm('{"q":"12 Mill Street"}', `${URL}?v=2`), true, "one in the address");
+});
+
+void test("an answer typed in a form that marks nothing waits in words that are no form", () => {
+  for (const text of [STREET, '{"q":"12 Mill Street"}\n{}', '{"at":{"q":"12 Mill Street"}}'])
+    assert.equal(isForm(text), true, text);
+  assert.equal(isForm('{"q":"12 Mill Street, Aswan"}'), true, "another answer stands with it");
+  const file = { url: URL, body: [...body("q=12+Mill+Street"), {}] };
+  assert.equal(carries(file, { names: [], values: [], typed: [STREET] }), true);
+});

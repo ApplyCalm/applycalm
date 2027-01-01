@@ -6,18 +6,26 @@ const COMES_MS = 2000;
 
 export interface OpenNow {
   readonly now: () => number | undefined;
-  readonly set: (application: number | undefined) => void;
+  /**
+   * The application the person is at: the one open now, or the last one while they are in a page of
+   * the app `beside` it, as in Settings or My profile. None once they begin a new one.
+   */
+  readonly at: () => number | undefined;
+  readonly set: (application: number | undefined, beside?: boolean) => void;
   /** Gives whether `application` is open, as soon as it is or once it did not come. */
   readonly comes: (application: number) => Promise<boolean>;
 }
 
 export function openNow(limit = COMES_MS): OpenNow {
   let open: number | undefined;
+  let last: number | undefined;
   const waits = new Set<() => void>();
   return {
     now: () => open,
-    set: (application) => {
+    at: () => last,
+    set: (application, beside = false) => {
       open = application;
+      if (application !== undefined || !beside) last = application;
       for (const look of waits) look();
     },
     comes: (application) => {

@@ -1,7 +1,7 @@
 // Whether a request carries a form's answers: once the agent gave a page a file, no read of the page
 // tells what its scripts then do, but what it sends does (ARCHITECTURE §4.4, layer 3). A change here
 // is the owner's to read line by line (rule 28).
-import { alike, type Body, fieldsOf } from "./fields.ts";
+import { alike, type Body, fieldsOf, onlyField } from "./fields.ts";
 import { LEAST_CHARS } from "./pressed-form.ts";
 
 // A longer value may hold a whole form in a code. Plain words are none: each is short, and no number or
@@ -19,13 +19,16 @@ interface Asked {
 interface Answers {
   readonly names: readonly string[];
   readonly values: readonly string[];
+  /** The answers that a page may look up as the only field of a request (pressed-form.ts). */
+  readonly typed?: readonly string[];
 }
 
 /**
- * Whether the request to `url` with `body` holds, whole, an answer of the form, or two of its names.
- * A file's name often holds the person's, and tells nothing of the form.
+ * Whether the request to `url` with `body` holds, whole, an answer of the form, or two of its names,
+ * or an answer `typed` that is not its only field. A file's name often holds the person's, and tells
+ * nothing of the form.
  */
-export function carries(asked: Asked, { names, values }: Answers): boolean {
+export function carries(asked: Asked, { names, values, typed = [] }: Answers): boolean {
   const { fields, words } = fieldsOf(asked);
   const said = new Set(fields.flatMap(({ value, file }) => (file ? [] : value.trim())));
   const named = new Set(fields.map(({ name }) => name));
@@ -34,7 +37,10 @@ export function carries(asked: Asked, { names, values }: Answers): boolean {
     said.has(alike(value).trim()) || words.includes(JSON.stringify(value));
   const asks = (name: string) =>
     named.has(alike(name)) || words.includes(`${JSON.stringify(name)}:`);
-  return values.some(says) || names.filter(asks).length > 1;
+  const isForm = (one: string) =>
+    (mentions(asked, [one]) || plain(words).includes(plain(one))) &&
+    plain(onlyField(asked)?.value ?? "") !== plain(one);
+  return values.some(says) || names.filter(asks).length > 1 || typed.some(isForm);
 }
 
 const plain = (text: string): string => alike(text).trim().toLowerCase();

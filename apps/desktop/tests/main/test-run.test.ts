@@ -13,6 +13,7 @@ import {
   powerByFile,
   memoryOf,
   signInLimit,
+  undoLasts,
   systemsStandIn,
   testRun,
   hostOf,
@@ -260,6 +261,13 @@ void test("only a test build shortens how long a sign-in may take", () => {
   assert.deepEqual(signInLimit({ APPLYCALM_SIGN_IN_MS: "1500" }, false), {});
   assert.deepEqual(signInLimit({ APPLYCALM_SIGN_IN_MS: "soon" }, true), {});
   assert.deepEqual(signInLimit({}, true), {});
+
+  void test("only a test build takes the length of Undo's minute from a variable", () => {
+    const given = { APPLYCALM_UNDO_MS: "1" };
+    assert.deepEqual([undoLasts(given, true), undoLasts(given, false)], [1, undefined]);
+    for (const env of [{}, { APPLYCALM_UNDO_MS: "soon" }])
+      assert.equal(undoLasts(env, true), undefined);
+  });
 });
 
 void test("a test's computer tells what the test wrote, and nothing before", () => {

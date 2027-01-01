@@ -44,6 +44,8 @@ export interface Cues extends SystemsCue {
   readonly APPLYCALM_PHONE_ADDRESSES?: "127.0.0.1" | "127.0.0.1 ::1";
   /** How long a provider's sign-in may take, in milliseconds. */
   readonly APPLYCALM_SIGN_IN_MS?: string;
+  /** How long Undo can bring back an archived application, in milliseconds (undo-pages.ts). */
+  readonly APPLYCALM_UNDO_MS?: string;
   /** Where the app finds its own newer version. Without it, it looks for none (update-site.ts). */
   readonly APPLYCALM_UPDATE_FEED?: string;
   /** The test's own server in place of ApplyCalm's, which a test build otherwise knows none of. */

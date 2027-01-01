@@ -202,6 +202,42 @@ async function tellsOfForm(tab: Tab) {
   return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
 }
 
+/**
+ * The agent's press of the button `name`, whose page sends in several ways. Ends once its tab held
+ * as many `lines` as the page sends forms and first tries, and all it sent by then.
+ */
+async function pressesNamed(tab: Tab, name: string, lines: number) {
+  const { promise: shows, resolve } = Promise.withResolvers<void>();
+  let left = lines;
+  const counts = () => {
+    left -= 1;
+    if (left === 0) resolve();
+    else tab.waiting.push(counts);
+  };
+  tab.waiting.push(counts);
+  await actOn(tab, { kind: "click", name });
+  await shows;
+  // No line tells of a try held with another. What the page asks after them is answered once they are.
+  await tab.page.mainFrame.executeJavaScript('fetch("/links").then(() => null)');
+}
+
+/** Send it for what the page sent as the agent pressed `name`. */
+async function sendsNamed(tab: Tab, name: string, lines: number) {
+  await pressesNamed(tab, name, lines);
+  const ended = nextEnd(tab);
+  sendForm(tab.held.at(-1)?.id ?? "");
+  await ended;
+  await settles(tab.page);
+  personActs(tab.page);
+  return { sites: sitesOf(tab).length, ends: tab.ends.splice(0) };
+}
+
+/** The person's own press, which `submits`, while what the agent's press of `name` led to waits. */
+async function submitsNamed(tab: Tab, name: string, submits: string) {
+  await pressesNamed(tab, name, 1);
+  return submitsAs(tab, submits);
+}
+
 /** Send it for a form that a script of its page then sent too, whose frame must stop loading. */
 async function endsLoad(tab: Tab) {
   await actOn(tab, { kind: "click", name: "Next topic" });
@@ -262,6 +298,14 @@ async function gapsIn(tab: Tab) {
     submitsApart: await submitsApart(tab),
     tellsOfBoth: await tellsOfBoth(tab),
     tellsOfForm: await tellsOfForm(tab),
+    sendsCopies: await sendsNamed(tab, "Next subject", 2),
+    sendsOthers: await sendsNamed(tab, "Next garden", 2),
+    sendsScripts: await sendsNamed(tab, "Next river", 1),
+    sendsBreaks: await sendsNamed(tab, "Next hall", 2),
+    sendsTalks: await sendsNamed(tab, "Next gate", 1),
+    submitsButton: await submitsNamed(tab, "Next bridge", "window.sendsNamed"),
+    savesTurned: await submitsNamed(tab, "Next oven", "window.savesTurned"),
+    savesKept: await submitsNamed(tab, "Next harvest", "window.savesKept"),
     endsLoad: await endsLoad(tab),
     tellsOfWorker: await tellsOfWorker(tab),
     opensNoDialog: await opensNoDialog(tab),

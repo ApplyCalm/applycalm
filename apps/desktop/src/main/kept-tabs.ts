@@ -60,9 +60,11 @@ export interface TabSets<T extends Tabs> {
   readonly undoing: (tabs: T) => boolean;
   /**
    * Whether `tabs` stay though they wait for nobody: a phone holds a page there, a form is on its
-   * way from one, or the minute of the Undo of the application that left them runs.
+   * way from one, the person is at their application and typed in a tab of their own there, or the
+   * minute of the Undo of the application that left them runs. The last two hold them from every turn
+   * but one `by` that application.
    */
-  readonly held: (tabs: T) => boolean;
+  readonly held: (tabs: T, by?: number) => boolean;
   /** Hears that `application` has `tabs` from now on, whose pages of another one close. */
   readonly given: (tabs: T, application: number | undefined) => void;
 }
@@ -111,12 +113,17 @@ function tabsOf<T extends Tabs>(
       : tabs.find((one) => ownerOf(one) === application && fits(one, application));
   // Those an application left can hold what was typed for it, so only that one shows them again.
   const leftBy = ({ page }: T) => tabOwners.lastOwnerOf(page.id);
+  /** Whether `one` shows a page of `application`, or none since the person closed the first one. */
+  const isPageOf = (one: T, application: number | undefined) => {
+    const user = whose(one.page);
+    return user === application || (user === undefined && leftBy(one) === application);
+  };
   /** The tabs of no application, which show `application`'s page still, or a page of nobody's. */
   const nobodys = (application: number | undefined) =>
     tabs.find(
       (one) =>
         ownerOf(one) === undefined &&
-        whose(one.page) === application &&
+        isPageOf(one, application) &&
         [undefined, application].includes(leftBy(one)) &&
         fits(one, application),
     );
@@ -136,7 +143,10 @@ function tabsOf<T extends Tabs>(
     if (tabOwners.ownerOf(page.id) === undefined) tabOwners.bindPersons(page.id, application);
     return page;
   };
-  return { fits, of, onShow, given };
+  /** The tabs `application` left as it left work, while no other one has them. */
+  const left = (application: number) =>
+    tabs.filter((one) => ownerOf(one) === undefined && leftBy(one) === application);
+  return { fits, of, left, onShow, given };
 }
 
 /** What an application needs its tabs for. */
@@ -279,11 +289,11 @@ function shelf<T extends Tabs>(sets: TabSets<T>, needs: Needs, opened: Opened<T>
 function choice<T extends Tabs>(
   sets: TabSets<T>,
   { tabs, taken, holdsForm, free, full, spares }: ReturnType<typeof shelf<T>>,
-  { fits, of }: ReturnType<typeof tabsOf<T>>,
+  { fits, of, left }: ReturnType<typeof tabsOf<T>>,
 ) {
   // A page on its way out would drop the form it sends, so a turn makes a set of its own instead.
   const mayHave = (one: T, application: number) =>
-    free(one) && !taken.inUse(one, application) && !sets.held(one);
+    free(one) && !taken.inUse(one, application) && !sets.held(one, application);
   const fitting = (from: readonly T[], application: number) =>
     spares(from.filter((one) => mayHave(one, application) && fits(one, application)));
   /**
@@ -306,6 +316,8 @@ function choice<T extends Tabs>(
     const own = ownOf(application);
     // Two turns never share a tab, so a form of its own there waits for the other one's end.
     if (own !== undefined && taken.takenFrom(application, own) === undefined) return own;
+    const theirs = fitting(left(application), application);
+    if (theirs !== undefined) return theirs;
     const before = [taken.by(application), taken.latest()].flatMap((one) => one ?? []);
     const one = fitting([...before, ...tabs], application);
     // There is room for one more set, so what Undo can bring back stays.
@@ -335,7 +347,7 @@ const roomIn =
     // Tabs that stay though they wait for nobody take no form's place, and no other turn gets them.
     const left = there.filter((one) => {
       const owner = ownerOf(one);
-      const counts = !free(one) || !held(one);
+      const counts = !free(one) || !held(one, application);
       return counts && (owner === undefined || !others.includes(owner));
     });
     const usable = left.filter((one) => (free(one) && fits(one, application)) || spent(one));

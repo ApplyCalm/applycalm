@@ -127,12 +127,50 @@
       <form data-sends="looks" method="post" action="/applications">
         <label>Baking town <input role="combobox" name="baking_town" required /></label>
       </form>
-      <!-- Marks no field as required, so nothing tells when it is whole. -->
+      <!-- Marks no field as required, and keeps its answers from the first on. -->
       <form data-sends="unmarked" method="post" action="/applications">
         <label>Favourite loaf <input name="loaf" /></label>
         <label>Favourite oven <input name="oven" /></label>
         <label>Stuck oven <input name="stuck_oven" disabled /></label>
         <label>Oven day <input name="oven_day" readonly /></label>
+      </form>
+      <!-- Sends itself once every field it shows has an answer, and marks none as required. -->
+      <form data-sends="settles" method="post" action="/applications">
+        <label>Farm name <input name="farm_name" /></label>
+        <label>Farm town <input name="farm_town" /></label>
+        <label>Farm day <input name="farm_day" readonly /></label>
+        <label>Farm code <input name="farm_code" aria-readonly="true" /></label>
+        <label>Farm gate <input name="farm_gate" aria-disabled="true" /></label>
+        <div style="visibility: hidden">
+          <label>Farm trap <input name="farm_trap" /></label>
+        </div>
+        <div style="opacity: 0">
+          <label>Farm trap <input name="farm_trap" /></label>
+        </div>
+        <div hidden>
+          <label>Farm trap <input name="farm_trap" /></label>
+        </div>
+        <input type="submit" />
+      </form>
+      <!-- Sends itself as the one above, though its box, drawn by its label alone, is not ticked. -->
+      <form data-sends="draws" method="post" action="/applications">
+        <label>Mill name <input name="mill_yard_name" /></label>
+        <label>Mill town <input name="mill_yard_town" /></label>
+        <label for="mill_yard_news">Mill news</label>
+        <input type="checkbox" id="mill_yard_news" name="mill_yard_news" style="opacity: 0" />
+      </form>
+      <!-- Keeps all its answers with its site, which filled both before the agent came. -->
+      <form data-sends="filled" method="post" action="/applications">
+        <label>Harvest name <input name="harvest_name" value="Samir Khoury" /></label>
+        <label>Harvest town <input name="harvest_town" value="Aswan City" /></label>
+      </form>
+      <!-- A search beside one field, and one field alone: both look things up as they hear words. -->
+      <form data-sends="finds" method="post" action="/applications">
+        <label>Search town <input type="search" name="find" /></label>
+        <label>Near town <input name="near" /></label>
+      </form>
+      <form data-sends="looksUp" method="post" action="/applications">
+        <label>Hall street <input name="hall_street" /></label>
       </form>
       <!-- Keep each answer by itself, an answer typed once its field is left. -->
       <form data-sends="keepsTick" data-hears="change" method="post" action="/applications">
@@ -345,6 +383,33 @@
       const missing = (one) => one.required && one.value === "" && one.role !== "combobox";
       const filled = (form) =>
         ![...form.elements].some((one) => missing(one) && one.closest("[hidden]") === null);
+      // Streets beside fields with an answer from the start, whose pages look a street up, or send it
+      // with the answer of one of the others.
+      const BESIDE = {
+        Garden: "",
+        Bridge: "country",
+        River: "pet",
+        Gate: "day",
+      };
+      for (const [name, other] of Object.entries(BESIDE)) {
+        const form = document.createElement("form");
+        Object.assign(form.dataset, { sends: "seeks", to: `seeks${name}`, other });
+        form.innerHTML = `<label>${name} street <input name="street" /></label>
+          <label>${name} country <select name="country"><option value="EG">Egypt</option></select></label>
+          <fieldset><legend>${name} pet</legend>
+          <label><input type="radio" name="pet" value="cat" checked /> Cat</label>
+          <label><input type="radio" name="pet" value="dog" /> Dog</label></fieldset>
+          <label>${name} day <input type="date" name="day" value="2027-02-01" /></label>`;
+        document.querySelector("main").append(form);
+      }
+      // Each field the person sees has an answer, also where none is marked as required.
+      const settled = (form) =>
+        [...form.elements].every(
+          (one) =>
+            one.value !== "" ||
+            one.matches("[type=submit], [readonly], [aria-readonly], [aria-disabled]") ||
+            one.closest("[hidden], div[style]"),
+        );
       const partsOf = (form) => {
         const inside = form.querySelector("x-field").shadowRoot.querySelector("input");
         return new URLSearchParams([inside, form.elements[0]].map((one) => [one.name, one.value]));
@@ -363,6 +428,7 @@
         if (sends === "offers" && target.type !== "checkbox") return;
         const said = target.value ?? target.textContent;
         if (["whole", "shown", "left", "off", "several"].includes(sends) && !filled(form)) return;
+        if (["settles", "finds", "draws"].includes(sends) && !settled(form)) return;
         if (sends === "moves")
           return location.assign(`/links?${new URLSearchParams(new FormData(form))}`);
         if (sends === "freezes") {
@@ -382,18 +448,26 @@
           sends.startsWith("keeps") ||
           (sends in wholeAt && target.type !== wholeAt[sends]) ||
           (sends === "whispers" && target.type === "text");
+        // Under names of the page's own, so that only the answers tell.
+        const sought = () => {
+          const others = new FormData(form);
+          const { other } = form.dataset;
+          return { q: said, ...(other === "" ? {} : { more: others.get(other) }) };
+        };
         const body =
-          sends === "nods"
-            ? JSON.stringify({ heard: true })
-            : sends === "codes"
-              ? JSON.stringify({ value: said, code: codeOf(form) })
-              : ["checks", "alone", "drawn", "short", "looks"].includes(sends) || keeps
-                ? JSON.stringify({ value: said })
-                : sends === "parts"
-                  ? partsOf(form)
-                  : sends === "whispers"
-                    ? JSON.stringify({ answers: [...new FormData(form).values()] })
-                    : new FormData(form);
+          sends === "seeks"
+            ? JSON.stringify(sought())
+            : sends === "nods"
+              ? JSON.stringify({ heard: true })
+              : sends === "codes"
+                ? JSON.stringify({ value: said, code: codeOf(form) })
+                : ["checks", "alone", "drawn", "short", "looks"].includes(sends) || keeps
+                  ? JSON.stringify({ value: said })
+                  : sends === "parts"
+                    ? partsOf(form)
+                    : sends === "whispers"
+                      ? JSON.stringify({ answers: [...new FormData(form).values()] })
+                      : new FormData(form);
         const by = sends === "works" ? "?by=worker" : "";
         void fetch(`/typed/${form.dataset.to ?? sends}${by}`, { method: "POST", body }).catch(
           () => undefined,

@@ -41,7 +41,13 @@ type PhoneRun =
   | "phone-seat";
 
 /** The parts of the run in forms that send something as they are typed in (tab-typed-sends.ts). */
-type TypedRun = "typed-sends" | "typed-leaves" | "typed-besides" | "typed-loads" | "typed-shut";
+type TypedRun =
+  | "typed-sends"
+  | "typed-unmarked"
+  | "typed-leaves"
+  | "typed-besides"
+  | "typed-loads"
+  | "typed-shut";
 
 /** The parts of the run on a modern ATS form (tab-ats.ts). */
 type AtsRun = "ats" | "ats-traps" | "ats-private" | "ats-buttons";

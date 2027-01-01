@@ -27,7 +27,7 @@ import {
   TabIndexSchema,
 } from "../shared/browser.ts";
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
-import { openApplication } from "../shared/open-application.ts";
+import { type Opened, openedAt } from "../shared/open-application.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
 import type { ServedProfiles } from "./browser-profiles-ipc.ts";
@@ -52,6 +52,7 @@ import { leavesPage, takenByApp } from "./page-keys.ts";
 import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 import { watchUses } from "./page-uses.ts";
 import { formsBegun, ownOnShow, type States, tabTells, type Tells } from "./tabs-told.ts";
+import { undoLasts } from "./test-run.ts";
 import { undoPages } from "./undo-pages.ts";
 
 function serveNavigation(
@@ -111,13 +112,11 @@ function serveBar(window: BrowserWindow, now: () => BrowserTab | undefined, byPe
   handle(window, CHANNELS.setTabLook, LookSchema, (look) => now()?.look(look));
 }
 
-/** Tells `open` of the application the window has open, or of none. */
-function followApplication(window: BrowserWindow, open: (application?: number) => void) {
+/** Tells `open` of what the window has open at each of its pages. */
+function followApplication(window: BrowserWindow, open: (opened: Opened) => void) {
   const follow = (url: string, inPage: boolean) => {
-    const { hash } = new URL(url);
-    // After a reload Settings has no application behind it to return to.
-    if (inPage && (hash === "#settings" || hash.startsWith("#settings/"))) return;
-    open(openApplication(hash));
+    const opened = openedAt(new URL(url).hash, inPage);
+    if (opened !== undefined) open(opened);
   };
   window.webContents.on("did-navigate", (_event, url) => follow(url, false));
   window.webContents.on("did-navigate-in-page", (_event, url, mainFrame) => {
@@ -239,6 +238,8 @@ interface OnShow {
   readonly persons: () => BrowserTab;
   readonly now: () => BrowserTab | undefined;
   readonly open: () => number | undefined;
+  /** The application the person is at, also while another page of the app is open. */
+  readonly at: OpenNow["at"];
   /** Whether an application the page goes to now is open, as soon as it is (open-now.ts). */
   readonly comes: OpenNow["comes"];
   /** Whether `tab` shows its first page, the only one an agent drives. */
@@ -319,6 +320,8 @@ function madeTab(
 const atEachBind = (window: BrowserWindow, follow: () => void) =>
   void window.once("closed", tabOwners.onBind(follow));
 
+const undoMs = () => undoLasts(process.env, APPLYCALM_TEST_BUILD);
+
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
@@ -339,7 +342,8 @@ function tabsOnShow(
     if (on === undefined) shown = undefined;
     send(on);
   });
-  const sets = { open: make, close, profileOf: profiles.of, ...factsOf(states, options.undoes) };
+  const facts = factsOf(states, { ...options, at: open.at });
+  const sets = { open: make, close, profileOf: profiles.of, ...facts };
   const tabs = keptTabs(sets, needs, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those on show `stay` unless it just came. */
   const follow = (stay = true) => {
@@ -356,10 +360,11 @@ function tabsOnShow(
     const application = open.now();
     if (application !== undefined) onSwitch(application);
   };
-  const wentTo = undoPages({ ...options, window, tabs, states, open: open.now, now: () => shown });
-  followApplication(window, (application) => {
+  const which = { ...open, open: open.now, now: () => shown };
+  const wentTo = undoPages({ ...options, ...which, window, tabs, states }, undoMs());
+  followApplication(window, ({ application, beside }) => {
     const stay = application === open.now();
-    open.set(application);
+    open.set(application, beside);
     opens(application);
     follow(stay);
     // After it, so a page the person left is on show no more.
@@ -373,9 +378,7 @@ function tabsOnShow(
       follow();
       return tab;
     },
-    now: () => shown,
-    open: open.now,
-    comes: open.comes,
+    ...which,
     onFirst: (tab) => (states.get(tab)?.shown ?? 0) === 0,
     place: (place) => {
       const at = pane.move(place);
