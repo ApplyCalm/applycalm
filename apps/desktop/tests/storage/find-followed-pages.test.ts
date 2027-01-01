@@ -8,11 +8,11 @@ import { seeList } from "@applycalm/core/look-again";
 import { agreeToSite, forgetSite } from "@applycalm/core/look-sites";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { PageRead } from "../../src/main/find-page.ts";
+import { turn } from "./find-again-setup.ts";
 import { CODEX, type Given, HERE, judged, pageOf, started } from "./find-flow-setup.ts";
 import { asks, following, german, KESTREL_AT, lists, row } from "./find-followed-setup.ts";
 
 const MAPS_AT = "https://jobs.example.com/maps";
-const turn = (call: Parameters<typeof fakeHarness>[0][number]) => () => fakeHarness([call]);
 
 /**
  * The followed list with the job of one employer, and a page read into it that shows a job. The two of

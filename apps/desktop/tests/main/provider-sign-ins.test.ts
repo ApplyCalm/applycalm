@@ -15,6 +15,7 @@ import { after, test } from "node:test";
 import { Effect } from "effect";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
+import { waitForCue } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { cliCatalog } from "../../src/main/cli-catalog.ts";
 import { runCounts } from "../../src/main/cli-runs.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
@@ -27,6 +28,8 @@ import { toolsOf } from "./tools-of.ts";
 const root = mkdtempSync(join(tmpdir(), "applycalm-provider-sign-ins-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
+/** How long a stand-in has to say that it began. */
+const CUE_MS = 10_000;
 const COMMANDS = { claude: "claude", antigravity: "agy", grok: "grok", kiro: "kiro-cli" };
 
 /** The settings of `tool`, and how the person saves another place for it, where there is none. */
@@ -103,18 +106,6 @@ function computer(name: string, tool: CliProvider, limits: Limits = {}) {
     read: (file: string) => readFileSync(join(bin, file), "utf8"),
     left: () => readdirSync(runsDir),
   };
-}
-
-function made(folder: string, name: string) {
-  return new Promise<void>((resolve) => {
-    const file = join(folder, name);
-    const look = () => {
-      if (!existsSync(file)) return;
-      clearInterval(looking);
-      resolve();
-    };
-    const looking = setInterval(look, 50);
-  });
 }
 
 const alive = (pid: number) => {
@@ -242,7 +233,7 @@ void test("a tool that ignores the request to stop is ended all the same", async
 void test("a sign-in nobody finishes ends by itself", async () => {
   const { signIns, bin, read } = computer("expired", "kiro", { limitMs: 1_500 });
   const asked = signIns.run({ provider: "kiro" });
-  await made(bin, "sign-in-pids");
+  await waitForCue(bin, "sign-in-pids", CUE_MS);
   assert.equal(await asked, "expired");
   assert.equal(await gone(JSON.parse(read("sign-in-pids"))), true);
 });
@@ -397,7 +388,7 @@ void test("the app's quit lets a sign-out finish, and ends one that takes too lo
     rmSync(join(bin, "claude-signed-out"));
     cue("slow-sign-out");
     const leaving = signIns.signOut("claude");
-    await made(bin, "sign-out-pid");
+    await waitForCue(bin, "sign-out-pid", CUE_MS);
     closed.abort(CLOSED);
     const quit = signIns.quit(finishes ? undefined : 50);
     if (finishes) cue("sign-out-now");
@@ -416,7 +407,7 @@ void test("the app's quit leaves a check of the models that takes too long", asy
   await page(true);
   cue("slow-models");
   cue("let-in");
-  await made(bin, "models-pid");
+  await waitForCue(bin, "models-pid", CUE_MS);
   await signIns.quit(50);
   await failed;
   assert.deepEqual(left(), []);

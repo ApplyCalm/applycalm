@@ -16,7 +16,7 @@ import { Refused } from "../../src/main/asker.ts";
 import { type Current, jobRuns } from "../../src/main/job-run.ts";
 import { phoneTries } from "../../src/main/phone-retry.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
-import { approvedFill, confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
+import { confirm, failedFill, JOB, LINK, ORCHARD } from "./approved-fill.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 import { viewOf } from "./phone-view.ts";
 
@@ -25,14 +25,6 @@ const READY = { reason: "ready_to_submit", message: "Read the form and press Sub
 /** A request of a phone the person allows, which stands while `stands` says so. */
 const asked = (stands = () => true): Current =>
   Object.assign(() => stands(), { unsent: () => true, allowed: () => true });
-
-/** An application whose fill failed, so the page and the phone have Try again. */
-async function failedFill(workspace: Workspace, folder: string): Promise<number> {
-  const application = await approvedFill(workspace, folder, [ORCHARD]);
-  const fill = await workspace(startRun(application, "codex"));
-  await workspace(endRun(fill, "failed", { kind: "ended", reason: "stopped" }));
-  return application;
-}
 
 /** Another application, whose form the agent handed over as ready to submit. */
 async function readyForm(workspace: Workspace, folder: string): Promise<number> {

@@ -21,19 +21,11 @@ import { sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Status } from "../../src/shared/applications.ts";
 import type { Settings } from "../../src/shared/settings.ts";
-import { approvedFill } from "./approved-fill.ts";
+import { approvedFill, ARRIVED, FORM } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 import { ownCodexOnly } from "./targets.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
-const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
-const END = {
-  outcome: "applied",
-  site: "apply.orchard-lane.example",
-  from: [FORM],
-  shownAt: [FORM],
-  held: [],
-} as const;
 const folders = testFolder("sent-forms-moves");
 
 const settings = (): Settings => ({ language: "en", appearance: "system" });
@@ -125,7 +117,7 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
   });
   const tell = watch.begins(tab + 1)?.tell;
   assert.ok(tell);
-  const saved = tell(END);
+  const saved = tell(ARRIVED);
   await waits.promise;
   await choose("needsYou");
   saving.resolve();

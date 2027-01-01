@@ -43,7 +43,6 @@ const NOTHING = {
   cvChanges: null,
   forms: [],
   ended: null,
-  cvSaved: false,
 };
 
 void test("a phone sees each question that waits, and nothing of the person's profile or record", () =>

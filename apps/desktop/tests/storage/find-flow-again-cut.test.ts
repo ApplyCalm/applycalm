@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { seeList } from "@applycalm/core/look-again";
 import { agreeToSite, forgetSite } from "@applycalm/core/look-sites";
-import { lists, NOTHING, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
+import { lists, NOTHING, odd, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
 import { gives, judged, LIST, pageOf, SITE, started } from "./find-flow-setup.ts";
 
 void test("the person's use of a list that still opens ends the look, and keeps its tab", async () => {
@@ -120,9 +120,6 @@ void test("a look the person stopped goes on at the next press past what it had 
   const found = await look(search);
   assert.deepEqual([found.found, found.goesOn, found.jobs.length], [1, "seen", 4]);
 });
-
-/** A job of another kind of address from its third on. */
-const odd = (job: number) => `https://${SITE}/${job > 2 ? "view/a/b/" : "job/"}${String(job)}`;
 
 void test("a new job of another shape under a known one on top is read on from", async () => {
   const { flow, look, again, other, seen, search } = await searched(

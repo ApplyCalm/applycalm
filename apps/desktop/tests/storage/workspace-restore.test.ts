@@ -39,7 +39,7 @@ import {
   workspaceFolder,
 } from "../../src/main/workspace-restore.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
-import { exported, links, posting, root, TIME } from "./restore-setup.ts";
+import { exported, exportOf, links, posting, root, TIME } from "./restore-setup.ts";
 
 const FAILED = `workspace-restore-failed-${TIME}`;
 
@@ -168,9 +168,7 @@ void test("a restore brings the searches back, each with its applications", asyn
   const { data, folder, workspace } = await exported();
   const search = await workspace(addSearch("Support roles, remote"));
   await workspace(putInSearch(1, search));
-  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
-    backupDb: (target) => workspace(backupDatabase(target)),
-  });
+  const copy = await exportOf(workspace, folder);
   await workspace(putInSearch(1, null));
   await stageBackup(data, copy, TIME);
   await starts(data);
@@ -185,9 +183,7 @@ void test("a restore brings the side chat back, whose question at work was cut o
   const first = await workspace(askInSideChat(1, { question: "Who answers growers?", agent }));
   await workspace(endSideQuestion(first, { state: "answered", answer: "The support team." }));
   await workspace(askInSideChat(1, { question: "And at night?", agent }));
-  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
-    backupDb: (target) => workspace(backupDatabase(target)),
-  });
+  const copy = await exportOf(workspace, folder);
   await workspace(clearSideChat(1));
   await stageBackup(data, copy, TIME);
   await starts(data);
@@ -212,9 +208,7 @@ void test("a restore lets no phone in, as the copy may hold one the person remov
   const { data, folder, workspace } = await exported();
   const lost = { name: "Lost phone", publicKey: new Uint8Array(32).fill(7) };
   const id = await workspace(pairPhone(lost));
-  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
-    backupDb: (target) => workspace(backupDatabase(target)),
-  });
+  const copy = await exportOf(workspace, folder);
   await workspace(removePhone(id));
   await stageBackup(data, copy, TIME);
   await starts(data);
@@ -245,9 +239,7 @@ void test("a start deletes no folder of the person's whose name begins as the ap
   const { data, folder, workspace } = await exported();
   for (const name of ["backup-look-december", "backup-look-abc123", "workspace-restoring-1.part"]) {
     mkdirSync(join(data, name));
-    const copy = await exportWorkspace(folder, join(data, name), {
-      backupDb: (target) => workspace(backupDatabase(target)),
-    });
+    const copy = await exportOf(workspace, folder, join(data, name));
     await starts(data);
     assert.ok(existsSync(join(copy, DATABASE_FILE)), name);
   }
@@ -305,9 +297,7 @@ void test("a restored workspace is kept once the start's own steps worked on it,
 void test("a start says what goes on by itself, and leaves the runs of a restored backup to Continue", async () => {
   const { data, folder, workspace } = await exported();
   await workspace(startRun(await workspace(addApplication(posting("at-work"))), "codex"));
-  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
-    backupDb: (target) => workspace(backupDatabase(target)),
-  });
+  const copy = await exportOf(workspace, folder);
   const settle = () =>
     settleLastQuit({
       workspace: openWorkspace(folder),

@@ -70,7 +70,8 @@ async function turnOf(workspace: Workspace, folder: string, application: number)
     await live.answerApproval(application, { run, number: waiting.number, allowed });
     return came;
   };
-  return { run, live, failed, changed, copied, going, send, answered };
+  const card = () => shows.promise;
+  return { run, live, failed, changed, copied, going, send, answered, card };
 }
 
 const saidNo = (came: Copied, words: RegExp) => {
@@ -205,16 +206,10 @@ void test("a yes takes the place of no CV that came to the original meanwhile", 
 void test("the card goes once the person deletes the original", LIMIT, () =>
   inWorkspace(async (workspace, folder) => {
     const { first, made, at } = await approvedCopy(workspace, folder);
-    let shown = 0;
-    const waits = setInterval(() => {
-      shown = at.live.waitingApprovals(made).length;
-      if (shown > 0) at.live.applicationGone(first);
-    }, 5);
-    try {
-      saidNo(await at.send("use_in_original"), /no answer/);
-    } finally {
-      clearInterval(waits);
-    }
-    assert.equal(shown, 1);
+    const came = at.send("use_in_original");
+    await at.card();
+    assert.equal(at.live.waitingApprovals(made).length, 1);
+    at.live.applicationGone(first);
+    saidNo(await came, /no answer/);
   }),
 );

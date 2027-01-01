@@ -7,6 +7,9 @@ import { after } from "node:test";
 import type { PagesHand } from "@applycalm/core/attention";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import type { Schema } from "effect";
+import type { Asker } from "../../src/main/asker.ts";
+import { checkedHandler } from "../../src/main/checked-handler.ts";
 import type { AtServer } from "../../src/main/meeting-line.ts";
 import { waitsNow } from "../../src/main/waits-now.ts";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
@@ -18,6 +21,17 @@ import type { PairingShown } from "../../src/shared/phones.ts";
 import type { WaitingLine } from "../../src/shared/waiting-line.ts";
 import { hearsPast, inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
+
+/** Serves `channel` as `handle` in ipc.ts does for the app. */
+export function serve<T>(
+  calls: PhoneCalls,
+  channel: string,
+  input: Schema.ConstraintDecoder<T>,
+  run: (value: T, asker: Asker) => unknown,
+): void {
+  const handler = checkedHandler(input, run);
+  calls.serve(channel, (raw, asker) => handler(true, raw, asker));
+}
 
 const desks: PhoneAccess[] = [];
 // A test that fails before its own quit must not keep the run open.

@@ -6,14 +6,12 @@ import { PhoneProfile, PhoneProfileRow } from "@applycalm/core/phone-link/profil
 import { addEntry, type Entry, type Profile, saveProfile } from "@applycalm/core/profile";
 import { RowIdSchema } from "@applycalm/core/profile-inputs";
 import { Schema } from "effect";
-import type { Asker } from "../../src/main/asker.ts";
-import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { PHONE_PROFILE, type PhoneCalls } from "../../src/main/phone-calls.ts";
 import { phoneProfile } from "../../src/main/phone-profile.ts";
 import { ProfileChangeInputs, profileChanges } from "../../src/main/profile-changes.ts";
 import { readProfile } from "../../src/main/profile-store.ts";
 import { asks } from "./phone-cvs-setup.ts";
-import { type Desk, paired, withPhones } from "./phone-desk.ts";
+import { type Desk, paired, serve, withPhones } from "./phone-desk.ts";
 
 const strict = { onExcessProperty: "error" } as const;
 const readWhole = Schema.decodeUnknownSync(PhoneProfile, strict);
@@ -70,24 +68,21 @@ function servedProfile(calls: PhoneCalls, workspace: Desk["workspace"]) {
     removals.push("removed");
   });
   const served = { ...phoneProfile(workspace), ...changes };
-  const serve = <T>(
-    channel: string,
-    input: Schema.ConstraintDecoder<T>,
-    run: (value: T, asker: Asker) => unknown,
-  ) => {
-    const handler = checkedHandler(input, run);
-    calls.serve(channel, (raw, asker) => handler(true, raw, asker));
-  };
-  serve(PHONE_PROFILE.read, Schema.Undefined, served.read);
-  serve(PHONE_PROFILE.row, RowIdSchema, served.row);
-  serve(PHONE_PROFILE.contact, ProfileChangeInputs.contact, served.contact);
-  serve(PHONE_PROFILE.preferences, ProfileChangeInputs.preferences, served.preferences);
-  serve(PHONE_PROFILE.job, ProfileChangeInputs.job, served.job);
-  serve(PHONE_PROFILE.work, ProfileChangeInputs.work, served.work);
-  serve(PHONE_PROFILE.entry, ProfileChangeInputs.entry, served.entry);
-  serve(PHONE_PROFILE.study, ProfileChangeInputs.study, served.study);
-  serve(PHONE_PROFILE.certification, ProfileChangeInputs.certification, served.certification);
-  serve(PHONE_PROFILE.remove, ProfileChangeInputs.remove, served.remove);
+  serve(calls, PHONE_PROFILE.read, Schema.Undefined, served.read);
+  serve(calls, PHONE_PROFILE.row, RowIdSchema, served.row);
+  serve(calls, PHONE_PROFILE.contact, ProfileChangeInputs.contact, served.contact);
+  serve(calls, PHONE_PROFILE.preferences, ProfileChangeInputs.preferences, served.preferences);
+  serve(calls, PHONE_PROFILE.job, ProfileChangeInputs.job, served.job);
+  serve(calls, PHONE_PROFILE.work, ProfileChangeInputs.work, served.work);
+  serve(calls, PHONE_PROFILE.entry, ProfileChangeInputs.entry, served.entry);
+  serve(calls, PHONE_PROFILE.study, ProfileChangeInputs.study, served.study);
+  serve(
+    calls,
+    PHONE_PROFILE.certification,
+    ProfileChangeInputs.certification,
+    served.certification,
+  );
+  serve(calls, PHONE_PROFILE.remove, ProfileChangeInputs.remove, served.remove);
   return { served, removals };
 }
 

@@ -131,17 +131,16 @@ void test("a second press waits, and a window asked for meanwhile stays", async 
 
 void test("a close called off while the icon is looked for ends nothing of the next close", async () => {
   const { stays, state, did, close } = appWith({ iconShows: false });
-  const looks = [state.held, Promise.withResolvers<void>()];
-  looks[0] = Promise.withResolvers<void>();
-  state.held = looks[0];
+  const [earlier, later] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  state.held = earlier;
   await close();
   stays.opened();
-  state.held = looks[1] ?? state.held;
+  state.held = later;
   await close();
-  looks[0].resolve();
+  earlier.resolve();
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(did, [], "the second close waits for its own look");
-  looks[1]?.resolve();
+  later.resolve();
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(did, ["quit"]);
 });

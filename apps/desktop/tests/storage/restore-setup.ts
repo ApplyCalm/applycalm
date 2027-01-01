@@ -35,6 +35,12 @@ const JOB = {
 export const links = async (workspace: Workspace) =>
   (await workspace(listApplications)).map((each) => each.sourceUrl);
 
+export const exportOf = (
+  workspace: Workspace,
+  folder: string,
+  place = mkdtempSync(join(root, "place-")),
+) => exportWorkspace(folder, place, { backupDb: (target) => workspace(backupDatabase(target)) });
+
 /** A data folder whose workspace has one job, an export of it, and a job added since. */
 export async function exported() {
   const data = mkdtempSync(join(root, "data-"));
@@ -44,10 +50,7 @@ export async function exported() {
   await workspace(recordJob(folder, first, JOB));
   const dir = await workspace(applicationFolder(first));
   assert.ok(dir !== null);
-  const place = mkdtempSync(join(root, "place-"));
-  const copy = await exportWorkspace(folder, place, {
-    backupDb: (target) => workspace(backupDatabase(target)),
-  });
+  const copy = await exportOf(workspace, folder);
   await workspace(addApplication(posting("since")));
   return { data, folder, workspace, copy, dir };
 }

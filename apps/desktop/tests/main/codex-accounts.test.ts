@@ -318,8 +318,7 @@ void test("removing an account with a named home leaves that home as it was", as
   const named = join(root, "kept-home");
   mkdirSync(named, { recursive: true, mode: 0o700 });
   writeFileSync(join(named, "auth.json"), "{}");
-  const { settings, id } = await added(data, BASE, "Side", named);
-  withoutAccount(settings, id);
+  const { id } = await added(data, BASE, "Side", named);
   await deleteAccountFolder(data, id);
   assert.equal(existsSync(join(named, "auth.json")), true);
 });

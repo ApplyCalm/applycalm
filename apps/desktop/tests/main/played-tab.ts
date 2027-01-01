@@ -8,7 +8,6 @@ export const move = (url: string, more: Partial<Move> = {}): Move => ({
   ...more,
 });
 
-/** A tab whose moves and presses the test plays. */
 export function played() {
   const at = { gone: false };
   const [moves, heardPress] = [new Set<(move: Move) => void>(), new Set<() => void>()];

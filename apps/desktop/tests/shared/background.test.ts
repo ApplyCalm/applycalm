@@ -21,7 +21,7 @@ const POWER: Readonly<Record<string, PowerState>> = {
   offline: { locked: false, onBattery: false, lowPower: false, hot: false, offline: true },
 };
 const waitingOn = (rules: BackgroundRules) =>
-  Object.keys(POWER).filter((name) => waitsNow(rules, POWER[name] ?? {}));
+  Object.entries(POWER).flatMap(([name, power]) => (waitsNow(rules, power) ? [name] : []));
 
 void test("each profile waits where T3 Code's does, and Battery saver checks every third day", () => {
   assert.deepEqual(waitingOn(rulesOf("performance")), ["locked", "hot", "offline"]);

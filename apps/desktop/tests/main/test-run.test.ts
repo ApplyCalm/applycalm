@@ -18,24 +18,21 @@ import {
 } from "../../src/main/test-run.ts";
 import { policyPath } from "../../src/main/managed-policy.ts";
 import { requestable } from "../../src/main/posting-request.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 const set = { APPLYCALM_BACKGROUND: "1", APPLYCALM_USER_DATA: "/tmp/applycalm-test" };
 const LOCAL = " http://127.0.0.1:4173  http://localhost:4173 ";
 
 void test("only a test build with its own folder can interrupt activity reads", () => {
-  const data = mkdtempSync(join(tmpdir(), "applycalm-activity-"));
-  try {
-    const env = { APPLYCALM_USER_DATA: data };
-    mkdirSync(join(data, "workspace"));
-    writeFileSync(join(data, "workspace", "fail-browser-activity"), "");
-    assert.equal(activityCheck(testRun(env, false).userData), undefined);
-    assert.equal(activityCheck(testRun({}, true).userData), undefined);
-    const check = activityCheck(testRun(env, true).userData);
-    assert.ok(check);
-    assert.throws(check, /Browser activity unavailable/);
-  } finally {
-    rmSync(data, { recursive: true, force: true });
-  }
+  const data = tempFolder("activity");
+  const env = { APPLYCALM_USER_DATA: data };
+  mkdirSync(join(data, "workspace"));
+  writeFileSync(join(data, "workspace", "fail-browser-activity"), "");
+  assert.equal(activityCheck(testRun(env, false).userData), undefined);
+  assert.equal(activityCheck(testRun({}, true).userData), undefined);
+  const check = activityCheck(testRun(env, true).userData);
+  assert.ok(check);
+  assert.throws(check, /Browser activity unavailable/);
 });
 
 /** What a run reads, with the addresses of its first look. */
@@ -265,16 +262,12 @@ void test("only a test build shortens how long a sign-in may take", () => {
 });
 
 void test("a test's computer tells what the test wrote, and nothing before", () => {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-power-"));
-  try {
-    assert.deepEqual(powerByFile(folder), {});
-    writeFileSync(join(folder, "power.json"), '{"locked":true,"lowPower":false}');
-    assert.deepEqual(powerByFile(folder), { locked: true, lowPower: false });
-    const looks = readFileSync(join(folder, "power-asked"), "utf8");
-    assert.equal(looks, '{}\n{"locked":true,"lowPower":false}\n');
-  } finally {
-    rmSync(folder, { recursive: true });
-  }
+  const folder = tempFolder("power");
+  assert.deepEqual(powerByFile(folder), {});
+  writeFileSync(join(folder, "power.json"), '{"locked":true,"lowPower":false}');
+  assert.deepEqual(powerByFile(folder), { locked: true, lowPower: false });
+  const looks = readFileSync(join(folder, "power-asked"), "utf8");
+  assert.equal(looks, '{}\n{"locked":true,"lowPower":false}\n');
 });
 
 void test("only a test build plays a computer with other memory", () => {

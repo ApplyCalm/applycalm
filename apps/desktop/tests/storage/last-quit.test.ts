@@ -133,13 +133,7 @@ void test("a folder of a deleted application that cannot be removed holds back n
     mkdirSync(locked, { recursive: true });
     writeFileSync(join(locked, "offer.pdf"), "offer");
     chmodSync(locked, 0o000);
-    const failures: unknown[] = [];
-    await settleLastQuit({
-      workspace: run.opened,
-      folder: run.folder,
-      journal: heldJournal(run.folder),
-      failed: (error) => failures.push(error),
-    });
+    const failures = await settledOf(run);
     assert.equal(failures.length, 1);
     assert.match(String(failures[0]), /EACCES/);
   } finally {

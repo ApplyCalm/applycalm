@@ -2,12 +2,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Layer } from "effect";
 import { addApplication } from "@applycalm/core/applications";
 import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { serveTools } from "@applycalm/harness-bridge/tools/server";
-import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { jobRuns, nextTurnsOf, type JobRunOptions } from "../../src/main/job-run.ts";
 import { sharedRuns } from "../../src/main/job-tools.ts";
@@ -15,6 +12,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
+import { emptyServer, words } from "./job-run-setup.ts";
 import { ownCodexOnly } from "./targets.ts";
 
 const link = "https://orchard-lane.example/jobs/1";
@@ -29,8 +27,8 @@ const job = () =>
 const scope = (application: number) => ({
   application,
   link,
-  turn: jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" }),
-  tools: () => serveTools(Layer.empty),
+  turn: words(link),
+  tools: emptyServer,
 });
 
 const unexpected = () => assert.fail("No tab or takeover in a reading turn");

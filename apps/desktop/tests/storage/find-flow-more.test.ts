@@ -8,6 +8,7 @@ import { addEntry } from "@applycalm/core/profile";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Settings } from "../../src/shared/settings.ts";
+import { turn } from "./find-again-setup.ts";
 import {
   ENTRY,
   flowOn,
@@ -27,7 +28,6 @@ const upTo = (last: number, first = 1) =>
   Array.from({ length: last - first + 1 }, (_none, at) => first + at);
 const second = `${LIST}&page=2`;
 const third = `${LIST}&page=3`;
-const turn = (call: Parameters<typeof fakeHarness>[0][number]) => () => fakeHarness([call]);
 
 /** Reads a list whose first page shows `first`, and says how that ended. */
 async function reads(first: readonly number[], given: Given) {

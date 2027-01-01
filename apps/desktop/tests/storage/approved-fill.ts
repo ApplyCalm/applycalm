@@ -1,3 +1,4 @@
+import type { SendEnd } from "@applycalm/browser-engine/send-watch";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
@@ -10,6 +11,15 @@ import type { Workspace } from "../../src/main/workspace.ts";
 // Made-up data only (AGENTS.md, rule 8).
 export const LINK = "https://jobs.example.com/orchard-lane/support";
 export const ORCHARD = "https://apply.orchard-lane.example/jobs/123/apply";
+/** A form of the same employer, and what the browser tells once the person's send of it arrived. */
+export const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
+export const ARRIVED: SendEnd = {
+  outcome: "applied",
+  site: "apply.orchard-lane.example",
+  from: [FORM],
+  shownAt: [FORM],
+  held: [],
+};
 export const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
@@ -84,5 +94,13 @@ export async function approvedFill(workspace: Workspace, folder: string, forms: 
   await workspace(recordJob(folder, application, JOB));
   for (const form of forms) await confirm(workspace, application, form);
   await approve(workspace, application);
+  return application;
+}
+
+/** An application whose fill failed, so the page and the phone have Try again. */
+export async function failedFill(workspace: Workspace, folder: string): Promise<number> {
+  const application = await approvedFill(workspace, folder, [ORCHARD]);
+  const fill = await workspace(startRun(application, "codex"));
+  await workspace(endRun(fill, "failed", { kind: "ended", reason: "stopped" }));
   return application;
 }

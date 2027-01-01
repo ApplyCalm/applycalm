@@ -6,16 +6,13 @@ import { addApplication, statusOf } from "@applycalm/core/applications";
 import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
-import { serveTools } from "@applycalm/harness-bridge/tools/server";
-import { Layer } from "effect";
 import { type Asker, phoneAsker } from "../../src/main/asker.ts";
 import { askedBy } from "../../src/main/fill-control.ts";
 import { moved, requestOrder } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
-import { inWorkspace, setup } from "./job-run-setup.ts";
+import { emptyServer, inWorkspace, setup } from "./job-run-setup.ts";
 
-const tools = () => serveTools(Layer.empty);
 const GONE = /not allowed any more/;
 
 /** The runs of one application at work, and a phone the test can remove. */
@@ -75,7 +72,7 @@ void test("no turn starts for a phone removed since, and one starts for a phone 
   withPhone(async ({ runs, workspace, application, phone, remove }) => {
     const link = "https://orchard-lane.example/jobs/1";
     const turn = jobTurn(link, { messages: [], newMessages: [], appLanguage: "en" });
-    const scope = { application, link, turn, tools, allowed: phone.still };
+    const scope = { application, link, turn, tools: emptyServer, allowed: phone.still };
     const begun = async () => (await workspace(runsOf(application))).length;
     await runs.turnThenFit(scope);
     assert.equal(await begun(), 1);
