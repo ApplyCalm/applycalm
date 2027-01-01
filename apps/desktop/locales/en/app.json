@@ -3412,6 +3412,7 @@
       "loading": "Page {{number}} is loading",
       "failed": "Page {{number}} did not load.",
       "silent": "Page {{at}} of {{of}}. Its text can be read on the other computer.",
+      "onFirst": "Page {{at}} of {{of}}. The text of the whole CV is on the first page.",
       "word": "These are the pages of ApplyCalm’s PDF. A form that takes Word files gets a Word file with the same words, as many sites misread this script in a PDF.",
       "more": "This file has more pages. Read them on {{computer}}.",
       "over": "This changed on {{computer}}. Close this to see what waits now.",

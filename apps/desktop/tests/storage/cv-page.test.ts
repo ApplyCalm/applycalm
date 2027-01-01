@@ -181,19 +181,26 @@ void test("a page past the last one and a phone removed meanwhile are refused", 
   );
 });
 
-void test("a screen reader gets an Arabic CV of one page in its own words, and no misread ones", async () => {
+void test("a screen reader gets an Arabic CV in its own words on the first page, and no misread ones", async () => {
   const { gives, revision, sees } = await card("ar");
-  const words = async (asked: { own?: boolean }, pages = 1) => {
+  const words = async (asked: { own?: boolean; page?: number }, pages = 1) => {
     const page = await sees({ revision: await revision(), ...asked }, () =>
       Promise.resolve({ ...DRAWN, pages }),
     );
-    return typeof page === "string" ? page : page.text;
+    if (typeof page === "string") return page;
+    const { text: said, onFirst } = page;
+    return { said, onFirst };
   };
   const lines = ["Cartographer", "الخبرة", "Cartographer", "Sample Geo", shared, before];
-  assert.equal(await words({}), lines.join("\n"));
-  assert.equal(await words({}, 2), "");
+  const whole = { said: lines.join("\n"), onFirst: undefined };
+  assert.deepEqual(await words({}), whole);
+  // The print does not say which line stands on which page, so the first one has them all.
+  assert.deepEqual(await words({}, 3), whole);
+  for (const page of [2, 3])
+    assert.deepEqual(await words({ page }, 3), { said: "", onFirst: true });
   await gives(OWN);
-  assert.equal(await words({ own: true }), "");
+  for (const page of [1, 2])
+    assert.deepEqual(await words({ own: true, page }, 2), { said: "", onFirst: undefined });
 });
 
 void test("a call names one page of those a phone may see", () => {

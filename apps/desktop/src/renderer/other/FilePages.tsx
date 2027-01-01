@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { askOther, useOtherComputer } from "./other-now.ts";
+import { pageWords } from "./other-words.ts";
 import { Banner, ConnectionSaid } from "./Reached.tsx";
 
 const EVERY = Array.from({ length: CV_PAGES_MAX }, (_, at) => at + 1);
@@ -56,16 +57,17 @@ interface SheetProps {
   readonly picture: PagePicture;
 }
 
-function Sheet({ at, total, picture: { width, height, jpeg, text } }: SheetProps) {
+function Sheet({ at, total, picture }: SheetProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const { width, height, jpeg } = picture;
   const place = { at: count(at, locale), of: count(total, locale) };
   return (
     <img
       src={`data:image/jpeg;base64,${jpeg}`}
       width={width}
       height={height}
-      alt={text === "" ? t("other.pages.silent", place) : text}
+      alt={pageWords(t, picture, place)}
       className="h-auto w-full rounded-control border border-line"
     />
   );

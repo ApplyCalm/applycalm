@@ -2,7 +2,7 @@
 // shows a PDF (ARCHITECTURE §8). It is made as the approval makes it, from the same revision.
 import { needsWordCopy } from "@applycalm/core/approved-files";
 import { canWait } from "@applycalm/core/attention";
-import type { CvPage, CvPageAsked } from "@applycalm/core/phone-link/job";
+import type { CvPage, CvPageAsked, PagePicture } from "@applycalm/core/phone-link/job";
 import { waitingTailoring } from "@applycalm/core/tailor";
 import type { FontFile, PrintableCv } from "@applycalm/resume-engine/print";
 import type { DrawnPage } from "../shared/pdf-page.ts";
@@ -32,11 +32,18 @@ const linesOf = ({ sections, ...cv }: PrintableCv): string[] => [
 
 /**
  * The words of a drawn page for a screen reader. PDF.js misreads the letters of some languages in
- * most PDFs. Those of a print that takes one page are the CV's own lines, and any others are none.
+ * most PDFs. There the first page of a print has every line of the CV, as nothing says for certain
+ * which page a line is on, and a file of the person's own has none.
  */
-export function wordsOn({ pages, text }: DrawnPage, printed: PrintableCv, own: boolean): string {
-  if (!needsWordCopy(printed.language)) return text;
-  return pages === 1 && !own ? linesOf(printed).filter(Boolean).join("\n") : "";
+export function wordsOn(
+  { text }: DrawnPage,
+  printed: PrintableCv,
+  { own, page }: Pick<CvPageAsked, "own" | "page">,
+): Pick<PagePicture, "text" | "onFirst"> {
+  if (!needsWordCopy(printed.language)) return { text };
+  if (own) return { text: "" };
+  if (page > 1) return { text: "", onFirst: true };
+  return { text: linesOf(printed).filter(Boolean).join("\n") };
 }
 
 /** The PDF that `asked` would send, and the CV as ApplyCalm prints it. None for a Word file. */
@@ -73,7 +80,7 @@ export async function cvPage(
     checkStill(asker);
     if (drawn === "unreadable") return "noPicture";
     if (drawn === "noPage") throw new Refused("The PDF has no such page.");
-    return { ...drawn, text: wordsOn(drawn, printed, asked.own) };
+    return { ...drawn, ...wordsOn(drawn, printed, asked) };
   } catch (error) {
     return refusalOf(error);
   }
