@@ -9,6 +9,7 @@ import { noteHeld, noteLetGo } from "../src/held-forms.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { appliedByItself, lastMoveOf, noteMaybeSent, noteNotArrived } from "../src/sent-forms.ts";
+import { sentTimes } from "../src/sent-times.ts";
 import { keptRecord, moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, iso, MINUTE, NOW, status } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -30,6 +31,7 @@ void test("a form its page said arrived moves the application to Applied, with t
     const application = await approved(folder);
     await atTime(folder, NOW + MINUTE, arrives(application));
     assert.deepEqual(await status(folder), [{ status: "applied" }]);
+    assert.equal((await inStore(folder, sentTimes)).get(application), iso(NOW + MINUTE));
     assert.deepEqual(await noted(folder, application), [
       { kind: "applied", site: SITE, from: "in_progress", at: iso(NOW + MINUTE) },
     ]);

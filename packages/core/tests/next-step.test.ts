@@ -140,6 +140,10 @@ void test("no step waits before a first turn, once the job is closed or after th
     await inStore(folder, moveApplication(application, "applied"));
     assert.equal(await next(folder, application), undefined);
     const closed = await approved(folder);
+    const last = (await inStore(folder, runsOf(closed))).at(-1);
+    assert.ok(last);
+    await inStore(folder, endRun(last.id, "ended"));
+    assert.deepEqual(await next(folder, closed), { kind: "next", key: `next:${last.id}` });
     await inStore(folder, keepPostingAnswer(closed, "closed"));
     assert.equal(await next(folder, closed), undefined);
     assert.equal(await next(folder, 41), undefined);

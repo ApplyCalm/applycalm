@@ -80,7 +80,10 @@ void test("a phone that had the computer at the server looks at home and over Ta
     server,
   ]);
   // The keys went as the person turned the server off, and every address counts again.
-  assert.equal(tried({ hosts: [TAILSCALE, HOME], home: HOME, wasThere: true }).length, 2);
+  assert.deepEqual(tried({ hosts: [TAILSCALE, HOME], home: HOME, wasThere: true }), [
+    [TAILSCALE, ANSWER_MS, QUIET_MS],
+    [HOME, ANSWER_MS, QUIET_MS],
+  ]);
 });
 
 void test("the address where the phone last reached the computer comes after the server", () => {

@@ -8,6 +8,10 @@ const statesAt = (step: NonNullable<PhoneJob["step"]>) =>
   stepsOf({ ...ANSWERED, step })?.map(({ state }) => state);
 
 void test("the steps before the one the computer names are done, and Submit never is", () => {
+  deepEqual(
+    stepsOf({ ...ANSWERED, step: "site" })?.map(({ step }) => step),
+    ["site", "cv", "form", "submit"],
+  );
   deepEqual(statesAt("site"), ["now", "later", "later", "later"]);
   deepEqual(statesAt("cv"), ["done", "now", "later", "later"]);
   deepEqual(statesAt("form"), ["done", "done", "now", "later"]);

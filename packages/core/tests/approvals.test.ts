@@ -251,6 +251,7 @@ void test("a form ready to submit stays ready through a late request", () =>
     const run = await inStore(folder, startRun(application, "codex"));
     await inStore(folder, handOff(run, { reason: "ready_to_submit", message: "Read it." }));
     const number = await inStore(folder, askApproval(run, { asks: "command" }));
+    assert.deepEqual(await status(folder), [{ status: "ready" }]);
     assert.equal((await waits(folder, application))?.kind, "approval");
     await inStore(folder, answerApproval(run, number, "refused"));
     assert.deepEqual(await status(folder), [{ status: "ready" }]);

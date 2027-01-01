@@ -3,7 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { addApplication, type ApplicationStatus } from "../src/applications.ts";
+import {
+  ApplicationNotFound,
+  addApplication,
+  type ApplicationStatus,
+} from "../src/applications.ts";
 import { keepMessage } from "../src/messages.ts";
 import { goesOn } from "../src/resume.ts";
 import { endWorkingRuns } from "../src/resume.ts";
@@ -54,7 +58,9 @@ void test("an application settles by hand, keeps its pin and comes back as it wa
     await atTime(folder, NOW, setSettled(id, false));
     const back = await atTime(folder, NOW, stateOf(id));
     assert.deepEqual(back, { ...settled, settledAt: null });
-    await assert.rejects(() => atTime(folder, NOW, setSettled(9999, true)));
+    const missing = await atTime(folder, NOW, Effect.flip(setSettled(9999, true)));
+    assert.ok(missing instanceof ApplicationNotFound);
+    assert.equal(missing.id, 9999);
   }));
 
 void test("a new turn brings a settled application back, and a message ends a snooze too", () =>

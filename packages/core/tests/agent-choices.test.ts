@@ -63,21 +63,25 @@ void test("an application with no pick follows Settings, and a pick is kept whol
 
 void test("two changes made at once both hold, on the pick before them or on Settings' agent", () =>
   inFolder(async (folder) => {
-    const seen = await run(
-      storageLayer(folder),
-      Effect.gen(function* () {
-        const id = yield* addApplication(job);
-        yield* Effect.all(
-          [
-            changeAgent(id, { model: "gpt-other" }, settings),
-            changeAgent(id, { effort: "low" }, settings),
-          ],
-          { concurrency: "unbounded" },
-        );
-        return yield* agentChoiceOf(id);
-      }),
-    );
-    assert.deepEqual({ ...seen }, { ...WORK, model: "gpt-other", effort: "low" });
+    const own = { ...WORK, account: null, serviceTier: null };
+    for (const pick of [undefined, own]) {
+      const seen = await run(
+        storageLayer(folder),
+        Effect.gen(function* () {
+          const id = yield* addApplication(job);
+          if (pick) yield* chooseAgent(id, pick);
+          yield* Effect.all(
+            [
+              changeAgent(id, { model: "gpt-other" }, settings),
+              changeAgent(id, { effort: "low" }, settings),
+            ],
+            { concurrency: "unbounded" },
+          );
+          return yield* agentChoiceOf(id);
+        }),
+      );
+      assert.deepEqual({ ...seen }, { ...(pick ?? WORK), model: "gpt-other", effort: "low" });
+    }
   }));
 
 void test("a pick for an application that is not there is refused", () =>

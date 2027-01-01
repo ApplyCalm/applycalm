@@ -107,16 +107,19 @@ void test("a deleted side chat is gone, and a late end or a new question brings 
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(KESTREL));
     const other = await atTime(folder, NOW, addApplication(KESTREL));
-    const id = await atTime(folder, NOW, askInSideChat(application, PAY));
     await atTime(folder, NOW, askInSideChat(other, PAY));
+    const id = await atTime(folder, NOW, askInSideChat(application, PAY));
     await atTime(folder, NOW, clearSideChat(application));
     assert.deepEqual(await atTime(folder, NOW, sideChatOf(application)), []);
     assert.equal((await atTime(folder, NOW, sideChatOf(other))).length, 1);
     await atTime(folder, NOW, endSideQuestion(id, { state: "answered", answer: "Late" }));
     assert.deepEqual(await atTime(folder, NOW, sideChatOf(application)), []);
-    // A late end names its question by its id, which no later question may take.
     const later = await atTime(folder, NOW, askInSideChat(application, PAY));
-    assert.ok(later > id + 1);
+    assert.ok(later > id);
+    const before = await atTime(folder, NOW, sideChatOf(application));
+    assert.equal(before.length, 1);
+    await atTime(folder, NOW, endSideQuestion(id, { state: "answered", answer: "Late" }));
+    assert.deepEqual(await atTime(folder, NOW, sideChatOf(application)), before);
   }));
 
 void test("the start of the app ends each question the app closed on, and no other", () =>

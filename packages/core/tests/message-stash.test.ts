@@ -71,8 +71,12 @@ void test("a full stash refuses one more and drops none", () =>
   inFolder(async (folder) => {
     for (let at = 0; at < STASH_MOST; at += 1)
       await putAside(folder, APPLICATION, { text: `Message ${at}`, fields: [] }, asItIs);
-    await assert.rejects(putAside(folder, APPLICATION, { text: "One more", fields: [] }, asItIs));
+    const full = await readStash(folder, APPLICATION, asItIs);
+    await assert.rejects(putAside(folder, APPLICATION, { text: "One more", fields: [] }, asItIs), {
+      message: "The stash is full",
+    });
     const held = await readStash(folder, APPLICATION, asItIs);
+    assert.deepEqual(held, full);
     assert.equal(held.length, STASH_MOST);
     assert.equal(held.at(-1)?.text, "Message 0");
   }));
@@ -84,7 +88,7 @@ void test("a file it cannot read is never written over", () =>
     writeFileSync(file, '[{"id":1}]');
     await assert.rejects(readStash(folder, APPLICATION, asItIs));
     await assert.rejects(putAside(folder, APPLICATION, { text: "One.", fields: [] }, asItIs));
-    assert.equal(statSync(file).size, 10);
+    assert.equal(readFileSync(file, "utf8"), '[{"id":1}]');
   }));
 
 void test("a message whose time is no date is refused, since the list could not say when", () =>

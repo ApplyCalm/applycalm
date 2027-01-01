@@ -49,6 +49,8 @@ void test("an entry kept before the job's id joins the latest job at its company
     const entries = await run(storageLayer(folder), listEntries);
     const roleOf = (title: string) => entries.find((entry) => entry.title === title)?.roleId;
     const senior = entries.find((entry) => entry.title === "Senior Support Engineer")?.id;
+    assert.ok(senior !== undefined);
+    assert.ok(entries.some((entry) => entry.title === "Help pages"));
     assert.equal(roleOf("Help pages"), senior);
     assert.equal(roleOf("Map prize"), null);
     assert.equal(roleOf("Support course"), null);

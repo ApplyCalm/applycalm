@@ -1,7 +1,8 @@
 // The browser profile the person gave each application (ARCHITECTURE §4.1).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Exit, Result } from "effect";
+import { inspect } from "node:util";
+import { Effect, Result } from "effect";
 import { SqlClient } from "effect/sql";
 import {
   applicationProfiles,
@@ -44,6 +45,7 @@ void test("an application keeps the profile it was given, and has none before", 
         const other = yield* addApplication(job(2));
         const before = yield* applicationProfiles;
         yield* giveProfile(id, WORK);
+        assert.deepEqual([...(yield* applicationProfiles)], [[id, WORK]]);
         yield* giveProfile(id, "1");
         return { id, other, before, after: yield* applicationProfiles };
       }),
@@ -96,13 +98,14 @@ void test("an application is added in its profile, or not at all", () =>
       storageLayer(folder),
       Effect.gen(function* () {
         const id = yield* addedIn(WORK, addApplication(job(1)));
+        assert.deepEqual([...(yield* applicationProfiles)], [[id, WORK]]);
         const sql = yield* SqlClient.SqlClient;
         yield* sql`DROP TABLE application_profiles`;
-        const failed = yield* Effect.exit(addedIn(WORK, addApplication(job(2))));
-        return { id, failed: Exit.isFailure(failed), kept: yield* listApplications };
+        const failed = yield* Effect.flip(addedIn(WORK, addApplication(job(2))));
+        return { id, failed, kept: yield* listApplications };
       }),
     );
-    assert.equal(seen.failed, true);
+    assert.match(inspect(seen.failed, { depth: 9 }), /no such table: application_profiles/);
     assert.deepEqual(
       seen.kept.map(({ id }) => id),
       [seen.id],

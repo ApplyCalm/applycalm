@@ -95,12 +95,17 @@ void test("a job the employer took down leaves the list, and is not new again wh
     const id = await readOnce(folder);
     await atTime(folder, NOW + DAY, keepJobs(id, [PLANNER, KEEPER]));
     const keeper = (await inStore(folder, listEmployers))[0]?.jobs[0];
+    assert.ok(keeper);
+    assert.equal(keeper.title, KEEPER.title);
     await atTime(folder, NOW + 2 * DAY, keepJobs(id, []));
     assert.deepEqual(await titles(folder), []);
-    assert.equal(await inStore(folder, newJob(keeper?.id ?? 0)), undefined);
+    assert.equal(await inStore(folder, newJob(keeper.id)), undefined);
     // The new one is still new, under its new title, and the old one is still old.
     await atTime(folder, NOW + 3 * DAY, keepJobs(id, [PLANNER, { ...KEEPER, title: "Keeper" }]));
     assert.deepEqual(await titles(folder), ["Keeper"]);
+    const back = (await inStore(folder, listEmployers))[0]?.jobs[0];
+    assert.equal(back?.id, keeper.id);
+    assert.equal(back?.foundAt, keeper.foundAt);
   }));
 
 void test("a list is due a day after it was read, and never sooner", () =>
