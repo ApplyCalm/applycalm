@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A phone, or another computer that stands for one, can say that nobody is looking at it (setLooking). It then no longer keeps notifications from a phone whose app is closed.
 - 2027-01-01 The phone's rules for an open application, its presses, the line and what waits are shared code in `packages/core/src/phone-side`, so the desktop can use them for another computer.
 - 2027-01-01 The phone's code for its connection to the computer moved from the phone app to `packages/core/src/phone-side/`, so that a second computer can use it too. Nothing changes for a person.
 - 2027-01-01 The council's two rounds on Pi's own setup found thirteen faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 Settings' Providers says “Ready” for every AI the person is signed in to, and no longer for Codex alone, as the owner asked. Claude Code, Antigravity, Grok Build and Kiro say “Signed out” when nobody is. Pi and OpenCode say “Not set up” while they have no key for a model ApplyCalm can run. The list, the head of the page and its Status row follow one rule. “Installed” stays where ApplyCalm could not find out, and the page says so.
 - 2026-12-31 A card for a file that OpenCode wants to change reads that file through one open handle. Another file that takes its place in between, or a pipe, can't be read by mistake or keep the app waiting. CodeQL found it on the pull request.
 - 2026-12-31 The release check stops for a tag when the secrets for macOS are missing, and a trial without a tag has a folder of its own, so no unsigned Mac app gets into a release. A signed Mac build takes 5 minutes in place of 22. Apple notarized the result, both apps opened, and one with a changed language file fails macOS's check (Next 1388 and 1389).
-- 2026-12-31 OpenCode can run with the person's own setup too, by a switch under Settings, Advanced. What its own permission rules ask about waits on the same cards as with Codex and Claude Code, and after a no the agent hears why and goes on. OpenCode without such a rule asks nothing, and the warning says so. Tried with OpenCode 2.7.0 and a scripted model. No real AI has asked yet.

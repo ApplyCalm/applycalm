@@ -329,6 +329,7 @@ void test("a phone keeps the tab through the question and Cancel, then loses its
         held = false;
       },
       ownSetup: false,
+      looks: () => undefined,
     };
     const asker = phoneAsker(() => allowed, 41);
     const ask = async (choice?: HandBackChoice) => {

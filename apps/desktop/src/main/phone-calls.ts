@@ -8,6 +8,8 @@
 // each change of a CV or of the profile names what the phone showed of it, or changes nothing.
 // `addCvOwnFile` takes the bytes of a file the person picked on the phone, in parts, as a phone can
 // name no file of this computer.
+// `setLooking` says whether anyone looks at the phone, or at the other computer that is one here, and
+// changes only whether this computer tells another phone whose app is closed.
 // `getLook` gives a search for jobs as a phone draws it, and `lookAgain` passes each site with no yes.
 //
 // Those on a tab need a phone that holds it (phone-live.ts), and Send it sends a form the person
@@ -49,7 +51,10 @@ interface Seen extends JobRead {
 }
 
 /** What a call on a tab asks of the phone's seat there. */
-type Seat = Pick<PhoneSeat, "takes" | "holds" | "holdsOneOf" | "moves" | "givesBack" | "ownSetup">;
+type Seat = Pick<
+  PhoneSeat,
+  "takes" | "holds" | "holdsOneOf" | "moves" | "givesBack" | "ownSetup" | "looks"
+>;
 
 /** A phone that asks, and its seat at the live tab. */
 export interface Caller {
@@ -144,7 +149,7 @@ const PhoneSwitches = Schema.Struct({ ...CvSwitchesSchema.fields, revision: CvRe
 
 const checks = <T>(schema: Schema.ConstraintDecoder<T>) => Schema.decodeUnknownSync(schema);
 const [onTab, onTabOfJob, heldSend] = [checks(OnTab), checks(OnTabOfJob), checks(HeldSendSchema)];
-const listAsked = checks(ListAsked);
+const [listAsked, isLooking] = [checks(ListAsked), checks(Schema.Boolean)];
 
 function needs(allowed: boolean): void {
   if (!allowed) throw new Refused("This phone does not hold the tab.");
@@ -274,6 +279,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["moveInLine", { channel: LINE_CHANNELS.move }],
   ["startWaiting", { channel: LINE_CHANNELS.start }],
   ["goOnWithLine", { channel: LINE_CHANNELS.goOn }],
+  ["setLooking", { seated: (input, { seat }) => seat.looks(isLooking(input)) }],
   ["takeControl", { seated: takesTab }],
   ["handBack", { channel: CHANNELS.handBack, seated: handsBack }],
   ["sendHeldForm", { channel: CHANNELS.sendHeldForm, seated: sendsIt }],

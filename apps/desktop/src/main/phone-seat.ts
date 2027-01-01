@@ -110,6 +110,8 @@ export class PhoneSeat {
   /** What the phone heard last of its control, and how many pictures this connection had. */
   #control: string | undefined;
   #pictures = 0;
+  /** A phone's connection ends as its app goes to the back, so it is looked at until it says so. */
+  #looking = true;
 
   constructor(live: PhoneLive, watchTab: WatchTab, options: SeatOptions) {
     this.#live = live;
@@ -125,6 +127,15 @@ export class PhoneSeat {
   /** Whether the person's own setup keeps every phone off the tabs. */
   get ownSetup(): boolean {
     return this.#live.locked() === "ownSetup";
+  }
+
+  /** Whether the person has the app on this phone before them, as it said last. */
+  get looking(): boolean {
+    return this.#looking;
+  }
+
+  looks(now: boolean): undefined {
+    this.#looking = now;
   }
 
   hear(message: FromWatcher): void {
