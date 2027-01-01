@@ -49,7 +49,7 @@ async function listed(run: Workspace) {
   const read = { jobs, questions: [], total: null, unlinked: 0, onPage: 2, leftOnPage: 0 };
   await run(keepRead(search, read));
   const blank = { language: "en", title: "", summary: "", entryIds: [], template: "clean-classic" };
-  const cv = String(await run(addCv({ ...blank, name: "Maps", template: "clean-classic" })));
+  const cv = String(await run(addCv({ ...blank, name: "Maps" })));
   const rows = (await run(lookOf(search))).jobs.map(({ id }) => ({ job: String(id), cv }));
   const to = { provider: "codex", model: null } as const;
   return { search: String(search), jobs: rows, adjust: false, goOn: true, to };

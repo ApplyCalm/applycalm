@@ -1,8 +1,7 @@
 // The files of recordings are written and deleted one after another, so Delete recording leaves no
 // picture that was on its way to the disk or still waited for a look at its page (T3_FEATURES §7).
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -13,6 +12,7 @@ import {
   onRecordingChanged,
   sweepOld,
 } from "../../src/main/recording-files.ts";
+import { tempFolder } from "../temp-folder.ts";
 
 const APPLICATION = 12;
 const picturesFrom = (at: number, many: number) =>
@@ -22,14 +22,7 @@ const picturesFrom = (at: number, many: number) =>
     jpeg: new Uint8Array(2048).fill(7),
   }));
 
-async function inFolder(body: (folder: string) => Promise<void>): Promise<void> {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-recording-files-"));
-  try {
-    await body(folder);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
+const inFolder = (body: (folder: string) => Promise<void>) => body(tempFolder("recording-files"));
 
 void test("Delete takes a picture that was still being written", () =>
   inFolder(async (folder) => {

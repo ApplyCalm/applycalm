@@ -8,18 +8,10 @@ import { deletedIn, deleteApplication } from "@applycalm/core/delete";
 import { sentForms } from "../../src/main/sent-forms.ts";
 import { allOver } from "../../src/main/under-way.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
-import { approvedFill } from "./approved-fill.ts";
+import { approvedFill, ARRIVED, FORM } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
-const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
-const END = {
-  outcome: "applied",
-  site: "apply.orchard-lane.example",
-  from: [FORM],
-  shownAt: [FORM],
-  held: [],
-} as const;
 const folders = testFolder("sent-forms-over");
 
 /** An application whose person sent its form, and what a quit waits for beside its turns. */
@@ -53,6 +45,6 @@ void test("the thanks for a form of a deleted application are no failure to tell
   const { folder, workspace, application, underWay, failed, tell } = await sent();
   const aside = deletedIn(join(folder, "downloading"), application);
   await workspace(deleteApplication(folder, application, aside));
-  await Promise.all([tell(END), allOver(underWay)]);
+  await Promise.all([tell(ARRIVED), allOver(underWay)]);
   assert.deepEqual(failed, []);
 });

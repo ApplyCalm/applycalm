@@ -717,7 +717,6 @@
       window.__mutatedClicks = 0;
       window.__dupClicks = 0;
       window.__shadowOkValue = "";
-      window.__arabicDebounceStarted = 0;
       window.__arabicDebounceDone = 0;
       const appSection = document.getElementById("application");
       document.getElementById("reveal-btn").addEventListener("click", () => {
@@ -830,7 +829,6 @@
       const arValue = document.getElementById("arabic_city_value");
       let arTimer = null;
       arInput.addEventListener("input", () => {
-        window.__arabicDebounceStarted += 1;
         if (arTimer) clearTimeout(arTimer);
         arList.innerHTML = "";
         arList.classList.add("hidden");

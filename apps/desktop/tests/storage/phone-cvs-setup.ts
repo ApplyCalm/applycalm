@@ -11,8 +11,6 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Schema } from "effect";
 import { createInstance } from "i18next";
 import en from "../../locales/en/app.json" with { type: "json" };
-import type { Asker } from "../../src/main/asker.ts";
-import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { type CvsSources, listCvRows } from "../../src/main/cvs-view.ts";
 import type { PageAsked } from "../../src/main/pdf-page.ts";
 import { PHONE_CVS, type PhoneCalls } from "../../src/main/phone-calls.ts";
@@ -20,7 +18,7 @@ import { phoneCvs, PhoneCvInputs } from "../../src/main/phone-cvs.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import type { DrawnPage } from "../../src/shared/pdf-page.ts";
 import type { ScriptedPhone } from "../scripted-phone.ts";
-import { type Desk, paired, withPhones } from "./phone-desk.ts";
+import { type Desk, paired, serve, withPhones } from "./phone-desk.ts";
 
 /** The calls on the CVs that only a phone makes, with the channel each reaches. */
 export const CV_CALLS = {
@@ -90,21 +88,13 @@ function servedCvs(calls: PhoneCalls, workspace: Desk["workspace"], folder: stri
       return Promise.resolve(drawing.answer());
     },
   });
-  const serve = <T>(
-    channel: string,
-    input: Schema.ConstraintDecoder<T>,
-    run: (value: T, asker: Asker) => unknown,
-  ) => {
-    const handler = checkedHandler(input, run);
-    calls.serve(channel, (raw, asker) => handler(true, raw, asker));
-  };
-  serve(CHANNELS.listCvs, Schema.Undefined, () => workspace(listCvRows(messages, folder)));
-  serve(PHONE_CVS.open, PhoneCvInputs.open, served.open);
-  serve(PHONE_CVS.picture, PhoneCvInputs.picture, served.picture);
-  serve(PHONE_CVS.save, PhoneCvInputs.save, served.save);
-  serve(PHONE_CVS.send, PhoneCvInputs.send, served.send);
-  serve(PHONE_CVS.give, PhoneCvInputs.give, served.give);
-  serve(PHONE_CVS.remove, PhoneCvInputs.remove, served.remove);
+  serve(calls, CHANNELS.listCvs, Schema.Undefined, () => workspace(listCvRows(messages, folder)));
+  serve(calls, PHONE_CVS.open, PhoneCvInputs.open, served.open);
+  serve(calls, PHONE_CVS.picture, PhoneCvInputs.picture, served.picture);
+  serve(calls, PHONE_CVS.save, PhoneCvInputs.save, served.save);
+  serve(calls, PHONE_CVS.send, PhoneCvInputs.send, served.send);
+  serve(calls, PHONE_CVS.give, PhoneCvInputs.give, served.give);
+  serve(calls, PHONE_CVS.remove, PhoneCvInputs.remove, served.remove);
   return { served, printed, drawn, faults, drawing };
 }
 

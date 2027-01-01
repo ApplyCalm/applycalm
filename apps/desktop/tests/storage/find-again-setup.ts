@@ -14,6 +14,7 @@ import {
   judged,
   LIST,
   pageOf,
+  SITE,
   started,
 } from "./find-flow-setup.ts";
 
@@ -26,6 +27,9 @@ export const NOTHING = turn(gives(0));
 export type Shows = Record<string, readonly number[]>;
 export const jobOn = (address: string) => (job: number) =>
   `${new URL(address).origin}/job/${String(job)}`;
+/** A job of another kind of address from its third on. */
+export const odd = (job: number) =>
+  `https://${SITE}/${job > 2 ? "view/a/b/" : "job/"}${String(job)}`;
 
 export const lists = (shows: Shows): NonNullable<Given["behind"]> =>
   Object.fromEntries(

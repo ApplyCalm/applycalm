@@ -1,7 +1,6 @@
 // The timers of a watch, which a test holds and lets run out itself.
 import assert from "node:assert/strict";
 
-/** The timers a watch holds, which run out when the test says so. */
 export function timers() {
   const held = new Map<number, { readonly run: () => Promise<void>; readonly ms: number }>();
   let made = 0;

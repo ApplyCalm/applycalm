@@ -227,8 +227,8 @@
         });
       }
       const sends = () => quietly(post("/applications"));
-      window.retries = () => (window.trying = setInterval(sends, 300)) > 0;
-      window.retriesNoMore = () => clearInterval(window.trying) === undefined;
+      window.retries = () => void (window.trying = setInterval(sends, 300));
+      window.retriesNoMore = () => clearInterval(window.trying);
       // A closed list in which an arrow key picks the next option, and which no key opens.
       const plot = document.createElement("div");
       plot.innerHTML = `<span id="plot-name">Plot</span>

@@ -5,11 +5,9 @@ import { test } from "node:test";
 import { noteDownload } from "@applycalm/core/downloads";
 import { noteNoCv } from "@applycalm/core/fit";
 import { forkApplication } from "@applycalm/core/forks";
-import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { readFromComputer, writeFromComputer } from "@applycalm/core/phone-link/messages";
 import { approveTailoring } from "@applycalm/core/tailor";
 import { moveApplication } from "@applycalm/core/tracking";
-import { Schema } from "effect";
 import { phoneJob } from "../../src/main/phone-job.ts";
 import { PhoneNeeds } from "../../src/main/phone-needs.ts";
 import type { JobView } from "../../src/shared/job.ts";
@@ -55,10 +53,7 @@ void test("a phone goes back to the site once the person took back their yes to 
 void test("a phone hears that an email is ready on the computer, and of no step of a form", () =>
   inWorkspace(async (workspace, folder) => {
     const { application } = await emailMade(workspace, folder);
-    const seen = async () => {
-      const job = await phoneJob(readOf(workspace), await viewOf(workspace, application), NO_TAB);
-      return Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job)));
-    };
+    const seen = async () => phoneViewOf(workspace, await viewOf(workspace, application));
     const ready = await seen();
     assert.deepEqual([ready.waits, ready.made, ready.onComputer], ["ready", "email", true]);
     assert.equal(ready.step, undefined);

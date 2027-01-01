@@ -5,7 +5,16 @@ import { test } from "node:test";
 import { dropPage } from "@applycalm/core/look-pages";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { jobOn, lists, NOTHING, ORCHARD, SAFFRON, searched, turn } from "./find-again-setup.ts";
+import {
+  jobOn,
+  lists,
+  NOTHING,
+  odd,
+  ORCHARD,
+  SAFFRON,
+  searched,
+  turn,
+} from "./find-again-setup.ts";
 import {
   type Given,
   gives,
@@ -111,9 +120,6 @@ void test("a page longer than one turn is given is not said to be seen with jobs
   const found = await look(search);
   assert.deepEqual([found.stage, found.problem, found.goesOn], ["done", null, "more"]);
 });
-
-/** A job of another kind of address from its third on. */
-const odd = (job: number) => `https://${SITE}/${job > 2 ? "view/a/b/" : "job/"}${String(job)}`;
 
 void test("a job of another shape from a look cut short, under a known one on top, is read on from", async () => {
   let isCut = true;

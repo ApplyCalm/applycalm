@@ -337,12 +337,12 @@ export async function startFormServer(): Promise<FormServer> {
   const places = { ...sitesAt(0), nowhere: "", advert: "", gone: gone.address };
   const server = createServer((request, response) => {
     const { pathname: path, search } = new URL(request.url ?? "/", "http://form.invalid");
-    const { method, submit } = noted(request, path);
-    requests.push(noted(request, path));
+    const asked = noted(request, path);
+    requests.push(asked);
     // The body is read to its end so the sender sees a finished request.
     if (answerTyped(path, request, response)) return;
     request.resume();
-    const page = method === "GET" ? pages.get(path) : undefined;
+    const page = asked.method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
     if (answerNothing(path, request) || answerMovesNowhere(path, response, places.nowhere)) return;
     if (held.answers(path, response) || answerSent(path, response)) return;
@@ -365,7 +365,7 @@ export async function startFormServer(): Promise<FormServer> {
       return;
     }
     if (closed.has(path + search)) response.writeHead(410).end();
-    else if (submit) response.writeHead(200, HTML).end(RECEIVED);
+    else if (asked.submit) response.writeHead(200, HTML).end(RECEIVED);
     else if (page === undefined) response.writeHead(404).end();
     else response.writeHead(200, xmlPaths.has(path) ? XHTML : HTML).end(filled(page, places));
   });

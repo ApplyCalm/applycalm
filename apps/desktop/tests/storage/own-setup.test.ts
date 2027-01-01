@@ -2,9 +2,6 @@
 // site, on a card the person confirmed and still holds, matched as the guard matches a page
 // (Question 104).
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import {
@@ -15,9 +12,8 @@ import {
   runsOf,
   startRun,
 } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { Effect, ManagedRuntime, References } from "effect";
+import { Effect, References } from "effect";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { approvals } from "../../src/main/job-approvals.ts";
 import { lastSteps } from "../../src/main/job-cleanup.ts";
@@ -26,7 +22,7 @@ import { type HarnessId, runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { toolsOf } from "../main/tools-of.ts";
-import { emptyServer, setup, words } from "./job-run-setup.ts";
+import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 type Route = Parameters<typeof proposeRoute>[1];
 
@@ -39,17 +35,6 @@ const JOB = {
 const BOARD: Route = { kind: "board_only", evidence: "Only a board lists it." };
 const EMAIL: Route = { kind: "email", evidence: "The posting says to email the CV." };
 const siteAt = (url: string): Route => ({ kind: "employer_site", url, evidence: "Its careers." });
-
-async function inWorkspace<A>(body: (workspace: Workspace, folder: string) => Promise<A>) {
-  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-run-"));
-  const runtime = ManagedRuntime.make(storageLayer(folder));
-  try {
-    return await body((effect) => runtime.runPromise(effect), folder);
-  } finally {
-    await runtime.dispose();
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
 
 /** A recorded application from the posting at `posting`, and a run of it that proposed `route`. */
 const routed = (folder: string, posting: string, route: Route) =>

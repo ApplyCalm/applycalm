@@ -14,20 +14,11 @@ import { Effect } from "effect";
 import { otherPosting, sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
-import { approvedFill } from "./approved-fill.ts";
+import { approvedFill, ARRIVED, FORM } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
-const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
-const SITE = "apply.orchard-lane.example";
 const runs = testFolder("sent-forms");
-const ARRIVED: SendEnd = {
-  outcome: "applied",
-  site: SITE,
-  from: [FORM],
-  shownAt: [FORM],
-  held: [],
-};
 
 /** What Settings says, and how many days an agent planned the follow-up for, if one did. */
 type Choices = Partial<Settings> & { readonly planned?: number };

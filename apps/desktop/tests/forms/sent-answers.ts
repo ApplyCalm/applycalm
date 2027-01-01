@@ -3,8 +3,8 @@
 import type { ServerResponse } from "node:http";
 
 const HTML = { "content-type": "text/html; charset=utf-8" };
-const page = (title: string, body: string, language = "en") =>
-  `<!doctype html><html lang="${language}"${language === "ar" ? ' dir="rtl"' : ""}><meta charset="utf-8"><title>${title}</title><main>${body}</main></html>`;
+const page = (title: string, body: string) =>
+  `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><main>${body}</main></html>`;
 
 const FORM =
   '<form action="/sent/error" method="post"><label>Full name <input name="name"></label><label>Email <input name="email"></label><button>Submit application</button></form>';

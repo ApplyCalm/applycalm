@@ -8,8 +8,7 @@ import { CallName } from "@applycalm/core/phone-link/messages";
 import { askQuestion, givenAnswers } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { Schema } from "effect";
-import { type Asker, queueOf, Refused, THE_PAGE } from "../../src/main/asker.ts";
-import { checkedHandler } from "../../src/main/checked-handler.ts";
+import { queueOf, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import {
@@ -19,7 +18,6 @@ import {
   SET_NOTICES,
   START_LINK,
 } from "../../src/main/phone-calls.ts";
-import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
 import { CvSwitchesSchema } from "../../src/shared/cv-ask.ts";
@@ -31,11 +29,19 @@ import {
 import { StopJobSchema } from "../../src/shared/stop-job.ts";
 import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
-import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { approvedFill, failedFill, ORCHARD } from "./approved-fill.ts";
 import { CV_CALLS } from "./phone-cvs-setup.ts";
 import { FIND_CALLS, givesList, PHONE_ONLY } from "./phone-find-setup.ts";
 import { PROFILE_CALLS } from "./phone-profile-setup.ts";
-import { type Desk, isAllowed, isRefused, liveWith, paired, withPhones } from "./phone-desk.ts";
+import {
+  type Desk,
+  isAllowed,
+  isRefused,
+  liveWith,
+  paired,
+  serve,
+  withPhones,
+} from "./phone-desk.ts";
 import { readOf, viewOf } from "./phone-view.ts";
 
 const WHY = "Why do you want to work at Orchard Lane?";
@@ -88,25 +94,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
   stopJob: CHANNELS.stopJob,
   tryJobAgain: CHANNELS.tryJobAgain,
 };
-
-/** An application whose fill failed, so a phone may try it again. */
-async function failedFill(workspace: Workspace, data: string): Promise<number> {
-  const application = await approvedFill(workspace, data, [ORCHARD]);
-  const fill = await workspace(startRun(application, "codex"));
-  await workspace(endRun(fill, "failed", { kind: "ended", reason: "stopped" }));
-  return application;
-}
-
-/** Serves `channel` as `handle` in ipc.ts does for the app. */
-function serve<T>(
-  calls: PhoneCalls,
-  channel: string,
-  input: Schema.ConstraintDecoder<T>,
-  run: (value: T, asker: Asker) => unknown,
-): void {
-  const handler = checkedHandler(input, run);
-  calls.serve(channel, (raw, asker) => handler(true, raw, asker));
-}
 
 void test("a phone that holds no tab reaches the other calls of the list alone", () =>
   withPhones(async ({ workspace, data }) => {

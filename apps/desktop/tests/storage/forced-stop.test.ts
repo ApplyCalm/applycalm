@@ -18,7 +18,7 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { PATIENCE_MS } from "../../src/main/turn-ends.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
-import { pidsOnce, plantAgent } from "../stubborn-agent.ts";
+import { pidsOnce, plantAgent, runs } from "../stubborn-agent.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 const SETTINGS: Settings = { language: "en", appearance: "light" };
@@ -245,15 +245,6 @@ void test("a helper that ignores its stop is ended by force", () =>
       ["turnEnded"],
     );
   }));
-
-/** Whether the program `pid` still runs. */
-function runs(pid: number): boolean {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-}
 
 /** Where the made-up agent of `folder` says which programs run. */
 const pidsOf = (folder: string) => join(folder, "agent-pids");

@@ -9,19 +9,24 @@ import { knownProviders } from "../../src/main/known-providers.ts";
 import { piCatalog } from "../../src/main/pi-catalog.ts";
 import { toolsOf } from "./tools-of.ts";
 
+/** What the catalog takes of an app with a key for Pi, whose tools and runs are in a new folder. */
+function appOn(name: string) {
+  const home = mkdtempSync(join(tmpdir(), `pi-${name}-`));
+  const services = {
+    searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+    tools: toolsOf({}),
+    runsDir: home,
+    piKeys: { OPENAI_API_KEY: "synthetic" },
+  };
+  return { home, stop: new AbortController(), services };
+}
+
 void test(
   "a retired Pi read cannot finish a newer catalog check",
   { timeout: 30_000 },
   async () => {
-    const home = mkdtempSync(join(tmpdir(), "pi-catalog-"));
+    const { home, stop, services } = appOn("catalog");
     const catalog = piCatalog();
-    const stop = new AbortController();
-    const services = {
-      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
-      tools: toolsOf({}),
-      runsDir: home,
-      piKeys: { OPENAI_API_KEY: "synthetic" },
-    };
     try {
       const program = plantPi(home);
       writeFileSync(program + ".ts.stall", "");
@@ -46,15 +51,8 @@ void test(
   "a Pi read that a scan or a newer read cuts short answers all the same",
   { timeout: 30_000 },
   async () => {
-    const home = mkdtempSync(join(tmpdir(), "pi-renewed-"));
+    const { home, stop, services } = appOn("renewed");
     const catalog = piCatalog();
-    const stop = new AbortController();
-    const services = {
-      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
-      tools: toolsOf({}),
-      runsDir: home,
-      piKeys: { OPENAI_API_KEY: "synthetic" },
-    };
     try {
       const program = plantPi(home);
       writeFileSync(program + ".ts.stall", "");
@@ -83,15 +81,8 @@ void test(
   "a Pi read cut short does not begin again once its page is gone",
   { timeout: 20_000 },
   async () => {
-    const home = mkdtempSync(join(tmpdir(), "pi-gone-"));
+    const { home, stop, services } = appOn("gone");
     const catalog = piCatalog();
-    const stop = new AbortController();
-    const services = {
-      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
-      tools: toolsOf({}),
-      runsDir: home,
-      piKeys: { OPENAI_API_KEY: "synthetic" },
-    };
     try {
       const program = plantPi(home);
       writeFileSync(program + ".ts.stall", "");
@@ -113,8 +104,7 @@ void test(
   "Pi's last list is kept through a check cut short, and until one fails",
   { timeout: 30_000 },
   async () => {
-    const home = mkdtempSync(join(tmpdir(), "pi-known-"));
-    const stop = new AbortController();
+    const { home, stop, services } = appOn("known");
     const known = knownProviders({
       file: join(home, "known.json"),
       stampOf: () => ({ tool: null, changed: 0, size: 0, home }),
@@ -122,12 +112,6 @@ void test(
       quitting: stop.signal,
     });
     const catalog = piCatalog(known);
-    const services = {
-      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
-      tools: toolsOf({}),
-      runsDir: home,
-      piKeys: { OPENAI_API_KEY: "synthetic" },
-    };
     try {
       const program = plantPi(home);
       const models = await catalog.read(services, stop.signal, "refresh");
