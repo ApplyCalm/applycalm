@@ -13,13 +13,21 @@ const same = (one: MeetKey) => (other: MeetKey) => Redacted.value(one) === Redac
 
 /**
  * Tailscale can be off there for a while, as when it updates itself, and the phone must still find
- * the computer over it later. A computer that is on no network now says no address at all.
+ * the computer over it later. A computer that is on no network now says no address at all. Where
+ * the list is full, the address `at`, which it has just answered at, goes first and stays.
  */
-function placeAfter(before: Kept, { hosts, port }: Computer): Pick<Kept, "hosts" | "port"> {
+function placeAfter(
+  before: Kept,
+  { hosts, port }: Computer,
+  at: string | undefined,
+): Pick<Kept, "hosts" | "port"> {
   if (hosts.length === 0) return { hosts: before.hosts, port: before.port };
   if (hosts.some(isTailscaleAddress)) return { hosts, port };
-  const others = before.hosts.filter(isTailscaleAddress);
-  return { hosts: [...hosts.slice(0, MOST_HOSTS - others.length), ...others], port };
+  const away = before.hosts.filter(isTailscaleAddress).slice(0, MOST_HOSTS / 2);
+  const room = MOST_HOSTS - away.length;
+  const first = hosts.length > room ? hosts.filter((host) => host === at) : [];
+  const near = [...first, ...hosts.filter((host) => !first.includes(host))].slice(0, room);
+  return { hosts: [...near, ...away], port };
 }
 
 /** Where the phone last had the computer on one network with it. It has it at `at` now, or through
@@ -47,7 +55,7 @@ export function keptAfter(before: Kept, said: Computer, at?: string): Kept {
   const home = homeAfter(before, at);
   return {
     ...rest,
-    ...placeAfter(before, said),
+    ...placeAfter(before, said, at),
     ...(home === undefined ? {} : { home }),
     ...(name === undefined ? {} : { name }),
     ...(meet.length === 0 ? {} : { meet }),

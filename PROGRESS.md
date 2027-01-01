@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 Once the person moves an application back to Applied, its line no longer offers to undo that. A CV does not go back to an application while one of two forms waits for Send it. Downloads with very long names are kept, and the phone keeps the address at which the computer answers.
 - 2027-01-01 The end-to-end test of one answer for several forms sets one application at a time. It had failed since the app takes two.
 - 2027-01-01 The design check reads the page again when a media rule inside a style rule starts to apply. Its test used a setting that the app's own sheet has too, which hid that the last change had lost this.
 - 2027-01-01 The phone's line that asks you to check your CV files stays until you close it, also when the phone locks. It no longer shows for a change that no CV can have, such as the pay you look for. A job link beside a very long run of spaces no longer freezes the phone app.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The phone's code that gets the pages of a CV as pictures moved to `packages/core/src/phone-side/`, so that a second computer can show them too. Nothing changes for a person.
 - 2027-01-01 The council's second round on another computer's applications (#749) is fixed: a second code changes nothing while the first computer asks, quitting waits until no key of an unfinished pairing is on the disk, and coming back to the window tries no failed code again.
 - 2027-01-01 The council's first round on another computer's applications (#749) is fixed: a press lost with the connection locks no field, a closed posting says so, Cancel and quitting end a pairing at once, the computer hangs up before it sleeps, and the phone is told in time of what nobody at the second computer sees.
-- 2027-01-01 Fixed what a design review found on the pages of another computer: an answer can be written while that computer is away, Mark as applied says where the application went, a pairing shows that it waits, and the cards name the computer where a saved answer is kept.

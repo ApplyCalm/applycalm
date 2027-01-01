@@ -340,7 +340,7 @@ export const applicationLanguage = (id: number) =>
     return rows[0]?.language ?? null;
   });
 
-/** When application `id` last moved to Applied, or null while it never did. */
+/** When application `id` was sent, or null while it never was. A correction keeps the day. */
 export const appliedAtOf = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -366,6 +366,17 @@ export const statusOf = (id: number) =>
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
     return found.value.status;
+  });
+
+/** When application `id` last moved to Applied, by itself or by the person, also as a correction. */
+export const lastMovedToApplied = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ readonly at: string }>`
+      SELECT moved_at AS at FROM status_moves
+      WHERE application_id = ${id} AND status = 'applied' ORDER BY id DESC LIMIT 1
+    `;
+    return rows[0]?.at ?? null;
   });
 
 /** Keeps a status the person chose for `application` at `at`, which its record lists (tracking.ts). */

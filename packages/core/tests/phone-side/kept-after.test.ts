@@ -35,6 +35,17 @@ void test("a full list of local addresses leaves space for a saved Tailscale add
   const after = keptAfter(before, { hosts, port: 47_200 });
   assert.deepEqual(after.hosts, [...hosts.slice(0, -1), TAILSCALE]);
   assert.equal(after.port, 47_200);
+  // The last one is where the computer answers, so it stays.
+  const [last = ""] = hosts.slice(-1);
+  const there = keptAfter(before, { hosts, port: 47_200 }, last);
+  assert.deepEqual(there.hosts, [last, ...hosts.slice(0, -2), TAILSCALE]);
+});
+
+void test("many saved Tailscale addresses leave space for the computer's new place", () => {
+  const away = Array.from({ length: MOST_HOSTS }, (_, i) => `100.101.102.${i + 1}`);
+  const after = keptAfter({ ...kept, hosts: away }, { hosts: [HOME], port: 47_200 });
+  assert.equal(after.hosts[0], HOME);
+  assert.equal(after.hosts.length, 1 + MOST_HOSTS / 2);
 });
 
 void test("a computer with no network of its own is looked for where it was", () => {

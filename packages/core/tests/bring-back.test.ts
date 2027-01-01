@@ -19,7 +19,7 @@ import { leaveLine } from "../src/leave-line.ts";
 import { limitWaitOf, waitForReset } from "../src/limit-waits.ts";
 import { preparePack } from "../src/pack.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
-import { addRunEvent, endRun, runsOf, startRun } from "../src/runs.ts";
+import { addRunEvent, append, endRun, runsOf, startRun } from "../src/runs.ts";
 import { keepFilled } from "../src/fill.ts";
 import { keepTailoring, tailoringOf, waitingTailoring } from "../src/tailor.ts";
 import { askForChanges } from "../src/tailor-ask.ts";
@@ -34,6 +34,7 @@ import {
   CHANGES,
   fork,
   holdKey,
+  HOST,
   inStore,
   kinds,
   MINUTE,
@@ -289,6 +290,23 @@ const REFUSALS: readonly [
     async (folder, { id }) => {
       const run = await atTime(folder, NOW, startRun(id, "codex"));
       await atTime(folder, NOW, keepFilled(run, { field: "Name", groups: [], value: "Rana" }));
+      await atTime(folder, NOW, endRun(run, "ended"));
+    },
+  ],
+  [
+    "holds one form for Send it after another one ended",
+    "form",
+    async (folder, { id }) => {
+      const run = await atTime(folder, NOW, startRun(id, "codex"));
+      const at = new Date(NOW).toISOString();
+      const notes = [
+        { kind: "held", form: "4f0c", site: HOST, at },
+        { kind: "held", form: "a1b2", site: HOST, at },
+        { kind: "heldEnded", form: "a1b2", sent: false, at },
+        // A later word on the CV card leaves the held form alone to tell.
+        { kind: "skip", at },
+      ] as const;
+      await inStore(folder, append(run, notes));
       await atTime(folder, NOW, endRun(run, "ended"));
     },
   ],
