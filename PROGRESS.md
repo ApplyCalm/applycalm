@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 Ten waits of the end-to-end tests now wait for what they name. Each passed at once before, as Playwright takes the promise of an async function for a yes. `phone-app` waited for an end that never comes, and now waits for the site's thanks.
 - 2027-01-01 A wait of the end-to-end tests for a file or a request holds one promise at a time, and five of these tests read their result whole, as the council asked.
 - 2027-01-01 A fault planted for the design checks says so when the page has no product name to cover, where it used to cover the page's own middle.
 - 2027-01-01 The test of an event that Codex sends as it stops also reads once the client knows of the stop.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The end-to-end tests of approvals, turns, imports and usage limits share one copy of each step. They check what they checked before.
 - 2027-01-01 The end-to-end tests of the phone, the sidebar, messages and searches share one copy of each step. They check what they checked before.
 - 2027-01-01 The end-to-end tests that act on a page in a tab share one copy of each helper. They check what they checked before.
-- 2027-01-01 The test of a window place that cannot be saved leaves no file behind.

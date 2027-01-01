@@ -25,7 +25,7 @@ import {
 } from "./fill-steps.ts";
 import { type Hand, handOn, SCREEN } from "./phone-hand.ts";
 import { fillsFrom, withPhone } from "./phone-person.ts";
-import { HERE, phoneRow, removePhone } from "./phone-steps.ts";
+import { HERE, phoneRow, removePhone, untilApplied } from "./phone-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
@@ -48,15 +48,6 @@ const keep = ({ last }: Hand, name: string) =>
 /** Waits until the page in the tab is as wide as `width` says, as it changes a moment later. */
 const untilWide = (tab: Page, width: number) =>
   shownWhen(tab, ({ wide }) => innerWidth === wide, { wide: width }, { timeout: STEP_MS });
-
-/** Waits until the page's thanks moved the one application to Applied, with no word of the person. */
-const untilApplied = (page: Page) =>
-  shownWhen(
-    page,
-    async () => (await window.applycalm.listApplications())[0]?.status === "applied",
-    undefined,
-    { timeout: STEP_MS },
-  );
 
 /** Fills the form's steps from the phone up to Submit: the name, a list, a message and a code. */
 async function fillsForm(hand: Hand, on: Page | FrameLocator, name: string, city: string) {

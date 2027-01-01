@@ -12,7 +12,7 @@ import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts"
 import { type AccountLimits, LIMIT_CHANNELS } from "../../src/shared/limits.ts";
 import { THREAD_CHANNELS } from "../../src/shared/threads.ts";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, providerRootOf, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, providerRootOf, shown, STEP_MS, watchFront } from "./app.ts";
 import { dropFile } from "./cv-drop.ts";
 import {
   endWords,
@@ -30,6 +30,7 @@ import {
 } from "./limit-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
+import { until as untilIt } from "./until.ts";
 import { ANSWERS, FAILS } from "./wake-words.ts";
 
 const neverInFront = watchFront();
@@ -66,6 +67,13 @@ async function toldApart(page: Page, reset: Date) {
   return windows;
 }
 
+const untilSnoozed = (page: Page, application: string, end: string) =>
+  untilIt("snooze of the application", async () => {
+    const states = await page.evaluate(() => window.applycalm.listThreadStates());
+    const its = states.find(({ applicationId }) => applicationId === application);
+    return its?.snoozedUntil === end || undefined;
+  });
+
 const arabic = messagesOf("ar");
 const ARABIC = { language: "ar", appearance: "dark", form: FORM } as const;
 
@@ -88,14 +96,7 @@ for (const [language, appearance] of LOOKS) {
       await shown(rests);
       const wake = say("limits.wake");
       await keysOn(page, wake);
-      await shownWhen(
-        page,
-        async ({ application, end }) =>
-          (await window.applycalm.listThreadStates()).some(
-            (state) => state.applicationId === application && state.snoozedUntil === end,
-          ),
-        { application: id, end: reset.toISOString() },
-      );
+      await untilSnoozed(page, id, reset.toISOString());
       await limitShots(page, shots, `${name}-snoozed`);
       await wayOf(page, wake).click();
       await shown(wayOf(page, say("limits.snooze", { until })));

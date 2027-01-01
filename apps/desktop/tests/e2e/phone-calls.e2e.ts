@@ -10,7 +10,7 @@ import type { Page } from "playwright-core";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { COMMAND, QUESTIONS } from "./approval-asks.ts";
 import { asking, cardOf, keptAnswers } from "./approval-steps.ts";
 import { choose, read as readPage, tabPage, turnsIn, untilEnded } from "./fill-steps.ts";
@@ -18,6 +18,7 @@ import { FIT_TURN, importTurn } from "./fit-steps.ts";
 import { firstTurnCalls, heard as told, send, stopNote } from "./job-steps.ts";
 import { choosesCv, confirmsSite, fillsFrom, type Person, withPhone } from "./phone-person.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -29,22 +30,18 @@ const FORM = forms.pageUrl("greenhouse");
 const SENDS = forms.pageUrl("choice-posts-here");
 const readText = Schema.decodeUnknownSync(Schema.String);
 const submitted = () => forms.requests.filter((request) => request.submit);
+/** What the app itself says of `application`. */
+const jobIn = (page: Page, application: string) =>
+  page.evaluate((id) => window.applycalm.getJob(id), application);
 
 /** Every call that would let a phone do what the person does in the tab, or more than its list. */
 async function triesMore({ call, job }: Person, page: Page, application: string): Promise<void> {
   // The turn that asked cleans up after its end is saved, which the two reads would show.
-  await shownWhen(
-    page,
-    async ({ id }) => {
-      const { working, goingOn } = await window.applycalm.getJob(String(id));
-      return !working && !goingOn;
-    },
-    { id: application },
-  );
-  const [before, seen] = [
-    await job(application),
-    await page.evaluate((id) => window.applycalm.getJob(id), application),
-  ];
+  await until("end of the turn", async () => {
+    const { working, goingOn } = await jobIn(page, application);
+    return (!working && !goingOn) || undefined;
+  });
+  const [before, seen] = [await job(application), await jobIn(page, application)];
   const tries: readonly (readonly [CallName, Schema.Json?])[] = [
     ["takeControl"],
     ["handBack", application],
@@ -57,7 +54,7 @@ async function triesMore({ call, job }: Person, page: Page, application: string)
   ];
   for (const [name, input] of tries) assert.equal((await call(name, input)).done, false, name);
   assert.deepEqual(await job(application), before);
-  assert.deepEqual(await page.evaluate((id) => window.applycalm.getJob(id), application), seen);
+  assert.deepEqual(await jobIn(page, application), seen);
 }
 
 void test(
@@ -166,19 +163,14 @@ void test(
 
 /** A phone's Try again is not there and is refused, though the agent still has the form to fill. */
 async function triesInVain({ call, job }: Person, page: Page, application: string) {
-  const read = () => page.evaluate((id) => window.applycalm.getJob(id), application);
-  await shownWhen(
-    page,
-    async ({ id }) => {
-      const { working, goingOn, turnDue } = await window.applycalm.getJob(String(id));
-      return !working && !goingOn && turnDue;
-    },
-    { id: application },
-  );
-  const before = await read();
+  await until("turn that is due", async () => {
+    const { working, goingOn, turnDue } = await jobIn(page, application);
+    return (!working && !goingOn && turnDue) || undefined;
+  });
+  const before = await jobIn(page, application);
   assert.equal((await job(application)).retry, null);
   assert.equal((await call("tryJobAgain", { application, searchModel: null })).done, false);
-  assert.deepEqual(await read(), before);
+  assert.deepEqual(await jobIn(page, application), before);
 }
 
 void test(
