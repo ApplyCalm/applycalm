@@ -23,6 +23,11 @@ void test("a bracket that is part of the link stays", () => {
   assert.equal(linkIn(`(${link})`), link);
 });
 
+void test("a long run of punctuation after a job link still leaves the link", () => {
+  assert.equal(linkIn(`See ${JOB}${".".repeat(100_000)}`), JOB);
+  assert.equal(linkIn(`See (${JOB})${")]!".repeat(20_000)}`), JOB);
+});
+
 void test("a text without a link gives none", () => {
   for (const text of ["", "Rana Example, 12 Sample Street", "jobs.example.com/12", "https://"])
     assert.equal(linkIn(text), undefined);
