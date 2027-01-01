@@ -1,7 +1,15 @@
 // Approve CV puts new files in place before it keeps the approval (cv-approval.ts). When the
 // computer loses power between the two, the start puts back the files the person had, and removes
 // each copy of the person's own file that no approval names.
-import { lstatSync, readdirSync, readFileSync, renameSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import {
   cvFileShown,
@@ -15,6 +23,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationPaths, approvalsOf, makesWord, namesIn } from "./cv-approval.ts";
 import { parseSaved, SAVED } from "./cv-saved.ts";
+import { OWN_FILE } from "./word-copy.ts";
 
 // The names `approvalFiles` gives a file it is still writing, and the one it sets aside.
 const ID = String.raw`(?:\.(\d+))?\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp(\.previous)?`;
@@ -63,15 +72,23 @@ function tryEach(steps: readonly (() => void)[]): unknown[] {
   });
 }
 
+/** The text of the file at `path`, and of no link or pipe there, which would hold up the start. */
+function ownText(path: string): string {
+  const fd = openSync(path, OWN_FILE);
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error(`${basename(path)} is no file.`);
+    return readFileSync(fd, "utf8");
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
  * Removes a Word copy that the approval kept last did not make, as its record says. The one cut off
  * can have been the first to make it, and then it set nothing aside.
  */
 function dropWord(at: string, approved: string): void {
-  const record = join(at, SAVED);
-  // A link leads out of the folder, and a pipe would keep the app from starting.
-  if (!lstatSync(record).isFile()) throw new Error(`${SAVED} is no file.`);
-  const { printed } = parseSaved(readFileSync(record, "utf8"));
+  const { printed } = parseSaved(ownText(join(at, SAVED)));
   if (!makesWord(printed.language, isOwnCv(approved))) removeFilesSync([join(at, MADE_DOCX)]);
 }
 

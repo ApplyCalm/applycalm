@@ -114,16 +114,22 @@ void test("the Word copy stays where the record of its CV cannot come back", asy
   assert.deepEqual(await readFile(join(at, "resume.docx")), words);
 });
 
-void test("a link in place of the record is not read, and the Word copy stays", async () => {
-  const { folder, workspace, at, other } = await withWordCopy();
-  const elsewhere = join(testFolder("record"), "resume.json");
-  await writeFile(elsewhere, other);
-  await rm(join(at, "resume.json"));
-  await symlink(elsewhere, join(at, "resume.json"));
-  await rename(join(at, "resume.pdf"), join(at, `resume.pdf.2.${UUID}.tmp.previous`));
-  assert.equal((await workspace(recoverApprovals(folder))).length, 1);
-  assert.ok((await readdir(at)).includes("resume.docx"));
-});
+// Windows keeps no pipe in a folder.
+const NO_FILE = process.platform === "win32" ? ["link"] : ["link", "pipe"];
+for (const what of NO_FILE)
+  void test(`a ${what} in place of the record is not read, and the Word copy stays`, async () => {
+    const { folder, workspace, at, other } = await withWordCopy();
+    const record = join(at, "resume.json");
+    await rm(record);
+    if (what === "link") {
+      const elsewhere = join(testFolder("record"), "resume.json");
+      await writeFile(elsewhere, other);
+      await symlink(elsewhere, record);
+    } else assert.equal(spawnSync("mkfifo", [record]).status, 0);
+    await rename(join(at, "resume.pdf"), join(at, `resume.pdf.2.${UUID}.tmp.previous`));
+    assert.equal((await workspace(recoverApprovals(folder))).length, 1);
+    assert.ok((await readdir(at)).includes("resume.docx"));
+  });
 
 void test("a Word copy that only the cut-off approval made goes", async () => {
   const { folder, workspace, application, messages } = await waiting();
