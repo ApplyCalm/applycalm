@@ -208,6 +208,9 @@ export class PhoneLink {
     if (saving) void this.#forgetLeft();
   }
 
+  /** When the safe has done all it was asked until now, which an app waits for as it closes. */
+  readonly settled = (): Promise<void> => this.#keep.settled();
+
   /** Should the safe refuse, it holds a computer that allowed this phone. The phone then shows it,
    * and the person can forget it there. */
   async #forgetLeft(): Promise<void> {

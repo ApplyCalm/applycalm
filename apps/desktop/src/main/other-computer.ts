@@ -128,8 +128,10 @@ export class OtherComputerLink {
     const stops = this.#stops;
     const own = await keptKey(this.#options.data);
     if (own !== undefined && Buffer.from(own.publicKey).equals(invite.key)) return "own";
-    const isPaired = this.#link.view().state === "paired";
-    if (stops === this.#stops && !isPaired) this.#link.pair(invite, this.#options.name);
+    const { state } = this.#link.view();
+    // One it asks already may have allowed this computer, and a second code would undo that.
+    const isFree = state === "alone" || state === "pairingFailed";
+    if (stops === this.#stops && isFree) this.#link.pair(invite, this.#options.name);
     return "started";
   }
 
@@ -138,10 +140,16 @@ export class OtherComputerLink {
     this.#link.stopPairing();
   };
 
-  /** The person asks or is back at the window, or the computer woke up. */
+  /** The person asks, or the computer woke up. */
   readonly callAgain = async (): Promise<void> => {
     if (this.#link.view().state === "unreadable") await this.#link.start();
-    else this.#link.front();
+    this.#link.front();
+  };
+
+  /** The person is back at the window, and may have updated the other computer meanwhile. A code
+   * that failed is theirs to try again. */
+  readonly atWindow = (): void => {
+    if (this.#link.view().state === "paired") this.#link.front();
   };
 
   /** The computer goes to sleep. The call could not go on, and would still look open afterwards. */
@@ -156,10 +164,12 @@ export class OtherComputerLink {
     this.#tell();
   }
 
-  /** The app quits, so nothing calls again, and no Allow comes for a pairing under way. */
-  readonly quit = (): void => {
+  /** The app quits, so nothing calls again, and no Allow comes for a pairing under way. It ends
+   * once the disk holds no key of that pairing. */
+  readonly quit = (): Promise<void> => {
     this.stopPairing();
     this.#link.back();
+    return this.#link.settled();
   };
 
   #tell(): void {

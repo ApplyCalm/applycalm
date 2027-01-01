@@ -1,7 +1,7 @@
 // The other computer whose applications this one opens, against Phone access of a real one on a real
 // socket. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
@@ -19,7 +19,7 @@ import { asking, type Desk, newInvite, shows, withPhones } from "./phone-desk.ts
 const root = testFolder("other-computer");
 const links: OtherComputerLink[] = [];
 // A test that fails before its own quit must not keep the run open.
-after(() => links.forEach((link) => link.quit()));
+after(() => Promise.all(links.map((link) => link.quit())));
 
 /** ApplyCalm on a second computer, with the folder `data` of its own. */
 function second(data = mkdtempSync(join(root, "data-"))) {
@@ -56,6 +56,8 @@ const open = (view: OtherComputer) =>
     ? view
     : undefined;
 
+const failed = (view: OtherComputer) => (view.state === "pairingFailed" ? view : undefined);
+
 /** Pairs `here` with the computer of `desk`, whose person presses Allow. */
 async function pairs(desk: Desk, here: Second) {
   await here.link.start();
@@ -81,7 +83,7 @@ void test("It calls the computer it kept as the app starts again", () =>
   withPhones(async (desk) => {
     const before = second();
     await pairs(desk, before);
-    before.link.quit();
+    await before.link.quit();
     const here = second(before.data);
     await here.link.start();
     await here.until(open);
@@ -113,7 +115,7 @@ void test("It says when nobody looks at this computer, so the phone is told of w
       [true, false, true],
     );
     await heard(false);
-    here.link.quit();
+    await here.link.quit();
     await here.link.callAgain();
     await here.until(open);
     await heard(false);
@@ -141,10 +143,36 @@ void test("Quitting while the other computer asks about this one ends the reques
     await here.link.start();
     await here.link.pair(writeInvite(await newInvite(desk)));
     await asking(desk);
-    here.link.quit();
+    await here.link.quit();
     await desk.until(shows("gone"));
     assert.equal(statSync(here.file, { throwIfNoEntry: false }), undefined);
   }));
+
+void test("A second code changes nothing while the other computer asks about this one", () =>
+  withPhones(async (desk) => {
+    const here = second();
+    await here.link.start();
+    const code = writeInvite(await newInvite(desk));
+    await here.link.pair(code);
+    const { ask } = await asking(desk);
+    await here.link.pair(code);
+    await desk.access.answer(ask, true);
+    await here.until(open);
+  }));
+
+void test("Coming back to the window calls no computer again whose code failed", async () => {
+  const here = second();
+  await here.link.start();
+  const { publicKey } = await computerKey(mkdtempSync(join(root, "data-")));
+  await withPhones(async (desk) => {
+    const { code } = await newInvite(desk);
+    // Nothing listens at port 1.
+    await here.link.pair(writeInvite({ hosts: ["127.0.0.1"], port: 1, key: publicKey, code }));
+    assert.deepEqual(await here.until(failed), { state: "pairingFailed", why: "unreachable" });
+    here.link.atWindow();
+    assert.ok(failed(here.link.view()));
+  });
+});
 
 void test("A code changes nothing while it has another computer", () =>
   withPhones(async (desk) => {
@@ -160,6 +188,21 @@ void test("It hangs up as this computer goes to sleep, and calls again once it i
     await pairs(desk, here);
     here.link.sleeps();
     assert.equal(open(here.link.view()), undefined);
+    await here.link.callAgain();
+    await here.until(open);
+  }));
+
+void test("It calls after a sleep also where its file could not be read before", () =>
+  withPhones(async (desk) => {
+    const before = second();
+    await pairs(desk, before);
+    await before.link.quit();
+    const kept = readFileSync(before.file, "utf8");
+    const here = second(before.data);
+    writeFileSync(here.file, "{");
+    await here.link.start();
+    here.link.sleeps();
+    writeFileSync(here.file, kept);
     await here.link.callAgain();
     await here.until(open);
   }));

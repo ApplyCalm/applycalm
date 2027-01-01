@@ -76,6 +76,11 @@ export class KeptComputer {
     return this.#next(() => this.#box.remove());
   }
 
+  /** When everything asked until now is done, or the safe refused it. */
+  async settled(): Promise<void> {
+    await this.#last;
+  }
+
   #next<T>(use: () => Promise<T>): Promise<T> {
     const done = this.#last.then(use);
     this.#last = Promise.allSettled([done]);
