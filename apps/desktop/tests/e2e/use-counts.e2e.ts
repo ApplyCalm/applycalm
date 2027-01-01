@@ -55,13 +55,17 @@ const choice = (page: Page, say: Say, which: "on" | "off") =>
 const dayDialog = (page: Page, say: Say) =>
   page.getByRole("dialog", { name: say("settings.counts.title") });
 
-/** Opens the page of what goes out today, and gives each of its lines: a name and what it says. */
-async function sees(page: Page, say: Say): Promise<string[][]> {
+/**
+ * Opens the page of what goes out today, and gives each of its lines: a name and what it says. The
+ * page reads the day anew as it opens, so `says` is a text that only the day to come holds.
+ */
+async function sees(page: Page, say: Say, says?: string): Promise<string[][]> {
   await countsRow(page)
     .getByRole("button", { name: say("settings.counts.see"), exact: true })
     .click();
   const dialog = dayDialog(page, say);
-  await shown(dialog);
+  await shown(dialog.getByText(say("settings.counts.started"), { exact: true }));
+  if (says !== undefined) await shown(dialog.getByText(says, { exact: true }));
   return dialog
     .locator("dl > div")
     .evaluateAll((lines) =>
@@ -160,7 +164,7 @@ void test("the page of what goes out has a line for each part of a day", LIMIT, 
     await shown(countsRow(app.page));
     await holdsAnswer(app.page, folder, USE_TODAY, DAY);
     await givesAnswer(app.page, USE_TODAY);
-    const lines = await sees(app.page, say);
+    const lines = await sees(app.page, say, DAY.version);
     const expected = [
       ["day", "Monday, December 21"],
       ["ever", "No"],

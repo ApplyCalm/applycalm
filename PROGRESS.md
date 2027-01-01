@@ -2,9 +2,9 @@
 
 ## Now
 
-The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1448. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
+The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1450. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. The end-to-end tests. Ten waits that did not wait (Next 1413) are written on the local branch `test/waits-that-wait` and need a rebase, a review and their pull request. Then two small bugs and fourteen tests that are out of date (Next 1446 to 1448).
+1. The end-to-end tests. Ten waits that did not wait (Next 1413) are written on the local branch `test/waits-that-wait` and need a rebase, a review and their pull request. Then two small bugs, fourteen tests that are out of date and one that fails at times (Next 1446 to 1449).
 2. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line, "Mark as applied" (#749), the cards of fit and of CV changes (#750) and the live page (#751) are built. What is left is the way through ApplyCalm's own server.
 3. The open boxes of the roadmap that need nothing from the owner.
 
@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A wait of the end-to-end tests for a file or a request holds one promise at a time, and five of these tests read their result whole, as the council asked.
 - 2027-01-01 A fault planted for the design checks says so when the page has no product name to cover, where it used to cover the page's own middle.
 - 2027-01-01 The test of an event that Codex sends as it stops also reads once the client knows of the stop.
 - 2027-01-01 Two faults planted for the design checks stand where nothing on the page can cover them, so their tests don't lean on the page's layout.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The end-to-end tests of the phone, the sidebar, messages and searches share one copy of each step. They check what they checked before.
 - 2027-01-01 The end-to-end tests that act on a page in a tab share one copy of each helper. They check what they checked before.
 - 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
-- 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.

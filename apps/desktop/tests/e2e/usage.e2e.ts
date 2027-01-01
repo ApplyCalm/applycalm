@@ -144,6 +144,7 @@ async function keepsLess(
   await asksToShorten(page, say, month);
   await press(page, say("usage.keeping.shorterConfirm"));
   const left = before.filter((turn) => turn !== OLD);
+  // Before the page is read, as each read of it drops old counts too.
   await until("the old counts gone", async () =>
     (await turnsKept(userData)).join() === left.join() ? true : undefined,
   );

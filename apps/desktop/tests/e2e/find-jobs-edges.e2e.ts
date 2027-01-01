@@ -216,7 +216,8 @@ async function saysWhen(page: Page, say: Say) {
   await shown(line, { timeout: STEP_MS });
   const words = (await line.textContent()) ?? "";
   // The day and the words of the time follow this computer's zone, so only its hour is read.
-  assert.match(words.slice(start.length, words.indexOf(end)), /\d:\d\d/u);
+  assert.ok(words.startsWith(start) && words.endsWith(end), words);
+  assert.match(words.slice(start.length, words.length - end.length), /\d:\d\d/u);
 }
 
 void test("a look that ends early keeps what it found and offers a way on", LIMIT, async () => {
