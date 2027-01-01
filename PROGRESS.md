@@ -2,16 +2,13 @@
 
 ## Now
 
-The fixes of the code audit are in work, in the owner's audit thread. A council of three read the 1,318 findings of the read-only audit at `a1b9837be`. Its verdicts, work lists and the findings left alone are in `/private/tmp/applycalm-slop-audit.624hjw/council/` on the owner's Mac. The bugs come first, in four pull requests: the phone (#752, merged), the browser and the checks (#753), the desktop (#754) and the core (#755). Then come the repeated code, the small cuts and the weak tests, 923 findings in ten lists. After them the owner wants the thread "ApplyCalm: everything in one place" settled and the work below done in a new one.
+The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1448. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
-
-1. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line and "Mark as applied" (#749), the cards of fit and of CV changes with the pages of the file (#750), and the live page (#751) are built. The owner asked on 2027-01-01 to stop after #751. What comes next, once they say so: the test waits of Next 1413, which are written on the local branch `test/waits-that-wait` and need their pull request, then the way through ApplyCalm's own server.
-2. The open boxes of the roadmap that need nothing from the owner.
+1. The end-to-end tests. Ten waits that did not wait (Next 1413) are written on the local branch `test/waits-that-wait` and need a rebase, a review and their pull request. Then two small bugs and fourteen tests that are out of date (Next 1446 to 1448).
+2. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line, "Mark as applied" (#749), the cards of fit and of CV changes (#750) and the live page (#751) are built. What is left is the way through ApplyCalm's own server.
+3. The open boxes of the roadmap that need nothing from the owner.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
-
-The code audit is closed. Its last reports are Next 1294 and 1402.
 
 Waiting for the owner:
 
