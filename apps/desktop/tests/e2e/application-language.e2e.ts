@@ -8,9 +8,8 @@ import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { DATABASE_FILE } from "@applycalm/core/storage";
-import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
-import { fakeTasksFile, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { tabPage, TAILOR_TURN, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import {
   appWith,
@@ -20,7 +19,7 @@ import {
   importTurn,
   toFitCard,
 } from "./fit-steps.ts";
-import { firstTurnCalls, JOB, shownId, untilKind } from "./job-steps.ts";
+import { firstTurnCalls, JOB, shownId, toldTasks, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 
@@ -40,13 +39,6 @@ const LOOKS = [
   ["en", "light", "German"],
   ["ar", "dark", "الألمانية"],
 ] as const;
-
-/** Every task the fake agent was given, the first first. */
-const tasksOf = (userData: string): readonly string[] =>
-  readFileSync(fakeTasksFile(userData), "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String))(line));
 
 for (const [language, appearance, german] of LOOKS)
   void test(
@@ -80,7 +72,7 @@ for (const [language, appearance, german] of LOOKS)
         await untilEnded(page, "ended");
         await chosen.scrollIntoViewIfNeeded();
         await attachmentShot(page, join(shots, `${language}-${appearance}-chosen.png`));
-        const [fit = "", tailor = ""] = tasksOf(app.userData).slice(-2);
+        const [fit = "", tailor = ""] = toldTasks(app.userData).slice(-2);
         assert.match(fit, /"language":\s*"en"/);
         assert.match(tailor, /"language":\s*"de"/);
       } finally {

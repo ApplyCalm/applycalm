@@ -39,9 +39,9 @@ import {
   press,
   pressEnter,
   routeOf,
-  tabAt,
   tabTakesKeys,
 } from "./open-link-steps.ts";
+import { tabPage } from "./tab-page.ts";
 import { until } from "./until.ts";
 
 // The tests that run MAIN start Electron's own app.
@@ -60,7 +60,7 @@ const SEARCH = { calls: [], finds: [[posting, form]], says: posting };
 const READS = { calls: firstTurnCalls(form) };
 
 /** The page of the tab that shows the form. */
-const formTab = (app: RunningApp): Page => tabAt(app, form);
+const formTab = (app: RunningApp): Page => tabPage(app, form);
 
 /** Waits until the box holds `address` and no notice is left. */
 async function boxTook(page: Page, address: string): Promise<void> {
@@ -91,7 +91,7 @@ void test(
       // A window the result opened leaves with it, so its words are at stake too.
       await formTab(app).evaluate((address) => void window.open(address), helper);
       await shown(tabs.nth(2), { timeout: STEP_MS });
-      const helperField = tabAt(app, helper).getByRole("textbox").first();
+      const helperField = tabPage(app, helper).getByRole("textbox").first();
       await helperField.fill("Lina");
 
       await openLinks(userData, linkTo(JOB));

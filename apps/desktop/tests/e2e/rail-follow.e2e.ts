@@ -3,35 +3,20 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts rail-follow
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { freshFolder, LIMIT, openScreen, shown, startApp, watchFront } from "./app.ts";
+import { LIMIT, shown, watchFront } from "./app.ts";
 import { drawn } from "./find-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { arrived, railFacts } from "./rail-steps.ts";
+import { arrived, onSaffron, railFacts } from "./rail-steps.ts";
 
 const neverInFront = watchFront();
 const say = messagesOf("en");
-
-type Page = Awaited<ReturnType<typeof startApp>>["page"];
-
-/** Runs `steps` on Saffron's Workspace, which opens at its end, in a light, English app. */
-async function onSaffron(name: string, steps: (page: Page) => Promise<void>): Promise<void> {
-  const app = await startApp(freshFolder(name), { language: "en", appearance: "light" });
-  try {
-    await openScreen(app.page, "workspace/saffron");
-    await shown(app.page.locator("[data-part=rail]"));
-    await steps(app.page);
-  } finally {
-    await app.close();
-  }
-}
 
 /** Presses the strip at each of `strips` in turn, with no frame between the presses. */
 function pressEach(strips: readonly number[]): void {
   const marks = document.querySelector("[data-part=rail-marks]");
   for (const strip of strips) {
     const box = marks?.querySelectorAll("[data-mark]")[strip]?.getBoundingClientRect();
-    if (marks === null || marks === undefined || box === undefined)
-      throw new Error("The page has no rail");
+    if (marks === null || box === undefined) throw new Error("The page has no rail");
     marks.dispatchEvent(
       new MouseEvent("click", { bubbles: true, detail: 1, clientX: box.x + 1, clientY: box.y + 1 }),
     );
@@ -192,8 +177,7 @@ function pressAsItShrinks(strip: number): void {
   const marks = document.querySelector("[data-part=rail-marks]");
   const mark = marks?.querySelectorAll("[data-mark]")[strip];
   const box = mark?.getBoundingClientRect();
-  if (feed === null || marks === null || marks === undefined || box === undefined)
-    throw new Error("The page has no rail");
+  if (feed === null || marks === null || box === undefined) throw new Error("The page has no rail");
   const after = `ol > li:nth-child(n + ${Number(mark?.getAttribute("data-mark")) + 2})`;
   feed.addEventListener(
     "scroll",
@@ -231,6 +215,4 @@ void test(
   },
 );
 
-void test("the app was never in front", () => {
-  neverInFront();
-});
+void test("the app was never in front", neverInFront);

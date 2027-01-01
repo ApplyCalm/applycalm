@@ -129,7 +129,6 @@ void test(
         await frees();
         await asked(app, waiting);
         await goesTo(page, `#workspace/${waiting}`);
-        return waiting;
       };
       await next(7, async () => {
         await shows(held[0]);

@@ -19,7 +19,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { asking, closeForms, keptAnswers, type Look, on, press } from "./approval-steps.ts";
+import { asking, keptAnswers, type Look, on, press } from "./approval-steps.ts";
 import { SUMMARY, TAILOR_TURN, toCv } from "./fill-steps.ts";
 import { attachmentShot, FIT_TURN, importTurn } from "./fit-steps.ts";
 import { confirmsItsSite, cvCard, notice } from "./fork-steps.ts";
@@ -31,7 +31,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 const SHOTS = join(import.meta.dirname, "../../dist/e2e/thread-copy");
 mkdirSync(SHOTS, { recursive: true });

@@ -1,6 +1,6 @@
 // Which search boxes and code fields take the phone companion's text, and which of its taps, texts
 // and keys let a form leave (ARCHITECTURE §8 and §4.4), through the engine's one way in for them
-// (remote-press.ts). The phone itself is not built.
+// (remote-press.ts).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
@@ -83,6 +83,4 @@ void test("a form leaves on the phone's tap or Enter, and never on its text", LI
   );
 });
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

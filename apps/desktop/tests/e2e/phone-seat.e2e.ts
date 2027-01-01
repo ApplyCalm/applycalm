@@ -141,6 +141,4 @@ void test("one phone holds the tab, until anything ends that", LIMIT, async () =
   assert.deepEqual(seen, SEEN);
 });
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

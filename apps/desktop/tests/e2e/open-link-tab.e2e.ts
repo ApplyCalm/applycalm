@@ -22,11 +22,11 @@ import {
   OTHER,
   pressEnter,
   routeOf,
-  tabAt,
   tabGivesKeysBack,
   tabTakesKeys,
   touch,
 } from "./open-link-steps.ts";
+import { tabPage } from "./tab-page.ts";
 
 const neverInFront = watchFront("com.github.Electron");
 const forms = await startFormServer();
@@ -78,7 +78,7 @@ void test("a tab keeps no keyboard from a link until the person presses", LIMIT,
     assert.equal(keysNow(userData), form);
 
     // So is a finger, in the tab and in the app.
-    for (const touched of [tabAt(app, form), page]) {
+    for (const touched of [tabPage(app, form), page]) {
       await openUrl(page, linkTo(OTHER));
       await keysAt(userData, "applycalm://");
       await tabGivesKeysBack(page, userData, form);

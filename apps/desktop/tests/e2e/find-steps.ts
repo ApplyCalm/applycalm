@@ -54,7 +54,7 @@ export const findFacts = (page: Page) =>
     };
   });
 
-/** Waits until the count reads `at` of `of`, and `of` alone when `at` is not given. */
+/** Waits until the count reads `at` of `of`. Without `at`, any match may be the one in hand. */
 export const counted = (page: Page, of: number | "some", at?: number) =>
   shownWhen(
     page,

@@ -13,6 +13,7 @@ import { freshFolder, LIMIT, openScreen, shown, shownWhen, startApp, watchFront 
 import {
   addToFeed,
   boxOf,
+  closed,
   counted,
   countOf,
   drawn,
@@ -161,26 +162,9 @@ void test(
   },
 );
 
-/** Adds a made-up entry to the feed's list, at its end or its start, as a turn adds one. */
-async function addEntry(page: Page, where: "end" | "start"): Promise<void> {
-  await page.locator("[data-part=feed] > ol").evaluate((list, place) => {
-    const entry = document.createElement("li");
-    entry.setAttribute("data-find-text", "");
-    const line = document.createElement("p");
-    const strong = document.createElement("b");
-    strong.textContent = "map";
-    line.append("Lead with the ", strong, " work.");
-    // A turn's entry is taller than the distance within which the feed counts as at its end.
-    const more = ["Then the audits.", "Then the dashboard."].map((words) => {
-      const next = document.createElement("p");
-      next.textContent = words;
-      return next;
-    });
-    entry.append(line, ...more);
-    if (place === "end") list.append(entry);
-    else list.prepend(entry);
-  }, where);
-}
+/** A turn's entry, taller than the distance within which the feed counts as at its end. */
+const ENTRY =
+  "<p>Lead with the <b>map</b> work.</p><p>Then the audits.</p><p>Then the dashboard.</p>";
 
 void test(
   "a phrase is found across inline elements, and new words are counted while the feed stays put",
@@ -200,7 +184,7 @@ void test(
         { count: "0/0", none: true, inHand: [] },
       );
       // The feed followed its end. With find open a new entry does not pull it there.
-      await addEntry(page, "end");
+      await addToFeed(page, ENTRY);
       await counted(page, 1, 1);
       const after = await findFacts(page);
       assert.deepEqual(
@@ -211,7 +195,7 @@ void test(
       const toEnd = page.getByRole("button", { name: say("feed.toEnd") });
       assert.equal(await toEnd.count(), 0);
       // An entry above with the same words makes the match in hand the second of two.
-      await addEntry(page, "start");
+      await addToFeed(page, ENTRY, "start");
       await counted(page, 2, 2);
       assert.equal(await toEnd.count(), 0);
       // The feed was left short of its end, which shows once the bar is closed.
@@ -265,7 +249,7 @@ void test(
         await counted(page, "some");
         if (close === "Escape") await page.keyboard.press("Escape");
         else await page.getByRole("button", { name: say("find.close") }).click();
-        await shownWhen(page, () => document.querySelector("[data-part=find]") === null);
+        await closed(page);
         const facts = await findFacts(page);
         assert.deepEqual(
           { inHand: facts.inHand, others: facts.others, focus: facts.focus, marked: facts.marked },
@@ -289,7 +273,7 @@ void test("another application's feed opens with no find bar", LIMIT, async () =
     await counted(page, "some");
     // The sidebar's Working on leads to another application, on the same page.
     await page.locator("nav a[href*='workspace/']:not([aria-current])").first().click();
-    await shownWhen(page, () => document.querySelector("[data-part=find]") === null);
+    await closed(page);
     await shown(page.locator("[data-part=feed]"));
     const facts = await findFacts(page);
     assert.deepEqual({ inHand: facts.inHand, others: facts.others }, { inHand: [], others: 0 });

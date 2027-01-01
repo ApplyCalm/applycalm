@@ -1,7 +1,19 @@
 // What the end-to-end tests of the turn rail share: what the page shows of the rail and where
 // the feed stands, and the waits on them.
 import type { Page } from "playwright-core";
-import { shownWhen } from "./app.ts";
+import { freshFolder, openScreen, shown, shownWhen, startApp } from "./app.ts";
+
+/** Runs `steps` on Saffron's Workspace, which has five marks and opens at its end. */
+export async function onSaffron(name: string, steps: (page: Page) => Promise<void>): Promise<void> {
+  const app = await startApp(freshFolder(name), { language: "en", appearance: "light" });
+  try {
+    await openScreen(app.page, "workspace/saffron");
+    await shown(app.page.locator("[data-part=rail]"));
+    await steps(app.page);
+  } finally {
+    await app.close();
+  }
+}
 
 /** What the page shows of the rail: its strips, its preview and where each marked entry lies. */
 export const railFacts = (page: Page) =>

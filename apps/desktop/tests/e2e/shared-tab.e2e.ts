@@ -29,6 +29,7 @@ import {
   toldTasks,
   untilKind,
 } from "./job-steps.ts";
+import { openJob, startNew, workingOn } from "./line-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -45,16 +46,6 @@ const other = {
     call.name === "ac_job_record" ? { ...call, arguments: { ...JOB, role: "Map Designer" } } : call,
   ),
 };
-
-const rows = (page: Page, say: Say) =>
-  page.getByRole("navigation", { name: say("frame.workingOn") });
-
-async function startNew(page: Page, say: Say) {
-  await rows(page, say)
-    .getByRole("button", { name: say("start.newApplication"), exact: true })
-    .click();
-  await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
-}
 
 /** Another application's workspace offers nothing of the fill of `owner`, and stops nothing of it. */
 async function checkNoControl(page: Page, say: Say, name: string, owner: string) {
@@ -107,14 +98,14 @@ async function checkNoControl(page: Page, say: Say, name: string, owner: string)
           const owner = shownId(page);
           await shown(browserBar(page).getByRole("button", { name: say("browser.takeControl") }));
           if (saved) {
-            await rows(page, say)
+            await workingOn(page, say)
               .getByRole("link", { name: /Map Designer/ })
               .click();
             await siteCard(page, say, form);
             assert.notEqual(shownId(page), owner);
           } else await startNew(page, say);
           await checkNoControl(page, say, name, owner);
-          await rows(page, say).locator(`a[href$="workspace/${owner}"]`).click();
+          await openJob(page, say, owner);
           const take = browserBar(page).getByRole("button", { name: say("browser.takeControl") });
           await shown(take);
           await take.click();
@@ -211,9 +202,6 @@ async function reopenPaused(page: Page, say: Say) {
   await shown(page.getByText("Review the form."), { timeout: STEP_MS });
   return { first, active };
 }
-
-const openJob = (page: Page, say: Say, id: string) =>
-  rows(page, say).locator(`a[href$="workspace/${id}"]`).click();
 
 for (const action of ["Space", "double click", "refusal"]) {
   void test(`Hand back needs its own press after ${action}`, LIMIT, async () => {

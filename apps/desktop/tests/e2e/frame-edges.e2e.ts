@@ -232,6 +232,4 @@ void test("no page makes the window itself scroll", LIMIT, async () => {
   }
 });
 
-void test("the frame's edges never brought the app to the front", () => {
-  neverInFront();
-});
+void test("the frame's edges never brought the app to the front", neverInFront);

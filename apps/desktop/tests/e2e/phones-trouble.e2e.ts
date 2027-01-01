@@ -2,9 +2,7 @@
 // saved, a taken port, a copy that fails and phones that cannot be read (ARCHITECTURE §8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phones-trouble
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { mkdirSync, rmdirSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -27,6 +25,7 @@ import {
   HERE,
   pairOne,
   phoneRow,
+  portTaken,
   press,
   removePhone,
 } from "./phone-steps.ts";
@@ -73,15 +72,11 @@ void test(
   LIMIT,
   async () => {
     const say = messagesOf("ar");
-    const other = createServer().unref();
-    other.listen(0, "::1");
-    await once(other, "listening");
-    const at = other.address();
-    assert.ok(typeof at === "object" && at !== null);
+    const { port, frees } = await portTaken();
     const folder = freshFolder("phones-partly");
     const app = await startApp(
       folder,
-      { language: "ar", appearance: "dark", phones: { on: true, port: at.port } },
+      { language: "ar", appearance: "dark", phones: { on: true, port } },
       { APPLYCALM_PHONE_ADDRESSES: "127.0.0.1 ::1" },
     );
     try {
@@ -93,10 +88,10 @@ void test(
       await press(app.page, say("settings.phones.otherPort"));
       await shown(says, { state: "detached" });
       const invite = await codeShown(app.page, say, folder);
-      assert.deepEqual([invite.hosts, invite.port === at.port], [["127.0.0.1", "::1"], false]);
+      assert.deepEqual([invite.hosts, invite.port === port], [["127.0.0.1", "::1"], false]);
     } finally {
       await app.close();
-      other.close();
+      frees();
     }
   },
 );

@@ -1,6 +1,6 @@
 // What a tab hears of the phone companion's tap, text and key, and which pictures it gives, while
-// the app's window is out of sight (ARCHITECTURE §8). The phone is not built. These tests send
-// what it would send, bare and through the engine's one way in (remote-press.ts), and pin what
+// the app's window is out of sight (ARCHITECTURE §8). These tests send what the phone would send,
+// bare and through the engine's one way in (remote-press.ts), and pin what
 // Chromium and the browser engine do with it.
 // Its windows share one corner of the screen, so one test runs after another.
 import assert from "node:assert/strict";
@@ -154,6 +154,4 @@ for (const place of PLACES)
     },
   );
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

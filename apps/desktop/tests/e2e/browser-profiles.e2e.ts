@@ -3,9 +3,8 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts browser-profiles
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { isolated } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
@@ -37,14 +36,7 @@ const forms = await startFormServer();
 after(async () => {
   await forms.close();
 });
-const shots = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "dist",
-  "pictures",
-  "browser-profiles",
-);
+const shots = join(import.meta.dirname, "../../dist/pictures/browser-profiles");
 mkdirSync(shots, { recursive: true });
 
 const ACCOUNT = forms.pageUrl("account");

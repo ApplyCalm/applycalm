@@ -200,6 +200,16 @@ async function dismissesFolded(page: Page, say: Say, folder: string) {
   await shown(group, { state: "detached" });
 }
 
+/**
+ * Waits until the page has drawn each answer given so far. Answers come in the order they are
+ * given, and the page draws the one before in this frame.
+ */
+async function drawsAnswers(page: Page, folder: string) {
+  await holdsAnswer(page, folder, "nothing-asks-this");
+  await page.evaluate(() => window.applycalm.getSettings());
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+}
+
 /** An undo that finds a later change in its place is not told as done. */
 async function undoneTooLate(page: Page, say: Say, folder: string) {
   await sidebar(page).locator('a[href="#workspace/2"]').click({ button: "right" });
@@ -212,10 +222,7 @@ async function undoneTooLate(page: Page, say: Say, folder: string) {
   await undo.click();
   await shown(undo, { state: "detached" });
   await givesAnswer(page, THREAD_CHANNELS.undoArchive);
-  // Answers come in the order they are given, and the page draws the one before in this frame.
-  await holdsAnswer(page, folder, "nothing-asks-this");
-  await page.evaluate(() => window.applycalm.getSettings());
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await drawsAnswers(page, folder);
   const said = page.locator("[data-part=undo-said]").getByText(say("undo.done"));
   assert.equal(await said.count(), 0);
 }
@@ -367,9 +374,7 @@ void test(
       await dialog.getByRole("button", { name: say("searches.agentReset"), exact: true }).click();
       await shown(failed, { timeout: STEP_MS });
       await givesAnswer(page, CHANNELS.pickSearchAgent);
-      await holdsAnswer(page, folder, "nothing-asks-this");
-      await page.evaluate(() => window.applycalm.getSettings());
-      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await drawsAnswers(page, folder);
       await shown(failed);
     } finally {
       await app.close();

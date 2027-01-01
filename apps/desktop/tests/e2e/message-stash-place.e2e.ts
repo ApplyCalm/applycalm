@@ -18,7 +18,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { boxReads, openNew } from "./draft-steps.ts";
+import { boxReads, menu, openNew, PUT } from "./draft-steps.ts";
 import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
@@ -37,8 +37,6 @@ mkdirSync(shots, { recursive: true });
 // Made-up data only (AGENTS.md, rule 8).
 const FORM = forms.pageUrl("greenhouse");
 const WORDS = { en: "Lead with the map work.", ar: "ابدأ بعمل الخرائط." } as const;
-const PUT = "ControlOrMeta+s";
-const menu = (page: Page) => page.locator("[data-part=stash-menu]");
 
 /** How the open list stands to the message box: the gap between them, and both widths. */
 const placeOf = (page: Page) =>

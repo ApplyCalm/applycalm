@@ -32,9 +32,9 @@ function predicted(filter: number, left: number, up: number, upLeft: number): nu
   if (filter === 3) return Math.floor((left + up) / 2);
   if (filter !== 4) return 0;
   const guess = left + up - upLeft;
-  const [a, b, c] = [left, up, upLeft].map((byte) => Math.abs(guess - byte));
-  if (a !== undefined && b !== undefined && c !== undefined && a <= b && a <= c) return left;
-  return b !== undefined && c !== undefined && b <= c ? up : upLeft;
+  const [a, b, c] = [Math.abs(guess - left), Math.abs(guess - up), Math.abs(guess - upLeft)];
+  if (a <= b && a <= c) return left;
+  return b <= c ? up : upLeft;
 }
 
 /** The RGBA bytes of a picture of 8-bit RGBA rows, each row's filter undone. */

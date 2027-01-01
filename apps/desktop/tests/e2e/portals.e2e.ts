@@ -15,9 +15,9 @@ import {
   browserBar,
   handoff,
   read,
-  SUMMARY,
   tabPage,
   TAILOR_TURN,
+  tailorAndApprove,
   toFill,
   turnsIn,
   type,
@@ -165,14 +165,6 @@ async function untilRead(page: Page, userData: string, count: number): Promise<s
   return look();
 }
 
-async function approve(page: Page, say: Say) {
-  const fit = await fitCard(page, say);
-  await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-  await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-  const feed = page.locator("[data-part=feed]");
-  await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
-}
-
 const looks = [
   ["en", "light"],
   ["ar", "dark"],
@@ -209,7 +201,7 @@ for (const [language, appearance] of looks)
         await shown(facts.getByText(say("route.portal"), { exact: true }));
         await picturedCard(page, say, `${look}-card`, card);
         await card.getByRole("button", { name: say("site.boardReject") }).click();
-        await approve(page, say);
+        await tailorAndApprove(page, say, await fitCard(page, say));
         await untilKind(page, "pack");
         const pack = page.locator('[data-part="pack-card"]');
         await shown(pack.getByText(words.answer), { timeout: STEP_MS });
@@ -297,7 +289,7 @@ void test(
       await send(page, say, link);
       const card = await portalCard(page, say);
       await card.getByRole("button", { name: say("site.portalNotOne") }).click();
-      await approve(page, say);
+      await tailorAndApprove(page, say, await fitCard(page, say));
       await untilKind(page, "handoff");
       await untilEnded(page, "ended");
       await shown(page.getByText(WORDS.en.signIn, { exact: true }), { timeout: STEP_MS });

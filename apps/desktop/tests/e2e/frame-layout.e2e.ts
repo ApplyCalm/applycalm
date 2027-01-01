@@ -322,6 +322,4 @@ void test(
   },
 );
 
-void test("the frame's drags never brought the app to the front", () => {
-  neverInFront();
-});
+void test("the frame's drags never brought the app to the front", neverInFront);

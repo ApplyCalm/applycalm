@@ -35,6 +35,4 @@ void test("nothing more of a phone that left goes in", LIMIT, async () => {
   });
 });
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

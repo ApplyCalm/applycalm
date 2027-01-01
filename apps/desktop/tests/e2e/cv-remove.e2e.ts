@@ -20,6 +20,7 @@ import {
 } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
+import { goTo } from "./sign-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -45,11 +46,6 @@ const turnsIn = (language: "en" | "ar") => [
 const MAPS = { id: "1", name: "Maps" };
 const SUPPORT = { id: "2", name: "Support" };
 
-/** Moves to `address` inside the page, as a link of the app does. */
-const go = (page: Page, address: string) =>
-  page.evaluate((hash) => {
-    location.hash = hash;
-  }, address);
 const cvNames = (page: Page) =>
   page.evaluate(async () => (await window.applycalm.listCvs()).map((cv) => cv.name));
 
@@ -59,7 +55,7 @@ async function askRemoval(
   say: Say,
   cv: { readonly id: string; readonly name: string },
 ) {
-  await go(page, `#cv/${cv.id}/edit`);
+  await goTo(page, `#cv/${cv.id}/edit`);
   await page.getByRole("button", { name: say("cvs.remove") }).click({ timeout: STEP_MS });
   const dialog = page.getByRole("alertdialog", {
     name: say("remove.title", { name: isolated(cv.name) }),
@@ -128,7 +124,7 @@ void test(
 
       await removeCv(page, say, SUPPORT);
       assert.deepEqual(await cvNames(page), ["Maps"]);
-      await go(page, job);
+      await goTo(page, job);
       await applyWithMaps(page, say, "fit-ar.png");
 
       const folder = applicationFolder(app.userData);
@@ -136,7 +132,7 @@ void test(
       await removeCv(page, say, MAPS);
       assert.deepEqual(await cvNames(page), []);
       await shown(page.getByText(say("cvs.none"), { exact: true }), { timeout: STEP_MS });
-      await go(page, job);
+      await goTo(page, job);
       const record = await openRecord(page, say);
       // Among the facts at its head, and beside its file.
       const named = record.locator("[data-cv-version]").filter({ hasText: MAPS.name });
@@ -163,7 +159,7 @@ void test("a fit card with no CV left sends the person to add one", LIMIT, async
     const job = await page.evaluate(() => location.hash);
     await removeCv(page, say, MAPS);
     await removeCv(page, say, SUPPORT);
-    await go(page, job);
+    await goTo(page, job);
     const card = fitCard(page, say);
     const none = say("fit.noneLeft", { cv: isolated(SUPPORT.name) });
     await shown(card.getByText(none, { exact: true }), { timeout: STEP_MS });

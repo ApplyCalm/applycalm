@@ -16,6 +16,7 @@ import { firstTurnCalls, heard, send } from "./job-steps.ts";
 import { reviewed } from "./managed-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { shownWhen } from "./shown.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -138,11 +139,7 @@ async function seesSites(page: Page, language: "en" | "ar", picture: string) {
 
 /** Waits until the hidden run wrote down that it would open the organisation's page. */
 async function assertOpened(file: string) {
-  const deadline = Date.now() + STEP_MS;
-  while (!existsSync(file)) {
-    if (Date.now() > deadline) throw new Error("The page for help was not opened");
-    await new Promise<void>((done) => setImmediate(done));
-  }
+  await until("page for help", () => existsSync(file) || undefined);
   assert.equal(readFileSync(file, "utf8"), `${HELP}\n`);
 }
 

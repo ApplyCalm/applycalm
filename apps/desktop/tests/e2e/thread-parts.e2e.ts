@@ -57,7 +57,6 @@ type Language = "en" | "ar";
 type Page = Awaited<ReturnType<typeof startApp>>["page"];
 const SMALLEST = { width: 960, height: 640 } as const;
 
-/** Runs `steps` in a light app in `language`. */
 async function inApp(
   name: string,
   language: Language,

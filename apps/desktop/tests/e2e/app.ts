@@ -15,7 +15,7 @@ import { env } from "node:process";
 import { after, afterEach, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { type Browser, type CDPSession, chromium, type Page } from "playwright-core";
+import { type Browser, type CDPSession, chromium, type Locator, type Page } from "playwright-core";
 import type { Section } from "../../src/renderer/settings/sections.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
@@ -159,7 +159,6 @@ export function watchFront(bundleId: string = BUNDLE_ID): () => void {
     stopped = true;
     fronts.push(frontBundleId());
     assert.deepEqual(errors, []);
-    assert.ok(fronts.length > 0, "the sampler took no samples");
     assert.equal(fronts.filter((id) => id === bundleId).length, 0);
   };
 }
@@ -427,3 +426,11 @@ export async function openSettings(page: Page, section: Section): Promise<void> 
   await page.goto(`applycalm://app/index.html#settings/${section}`);
   await shown(page.locator(`[data-section=${section}]`), { timeout: STEP_MS });
 }
+
+/** Presses `control` and opens Settings in the same task, so the work's end comes under it. */
+export const pressUnderSettings = (control: Locator) =>
+  control.evaluate((element) => {
+    if (!(element instanceof HTMLElement)) throw new Error("The control is not an element");
+    element.click();
+    location.hash = "settings/general";
+  });

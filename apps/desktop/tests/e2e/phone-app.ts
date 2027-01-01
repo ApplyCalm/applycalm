@@ -15,6 +15,8 @@ import type { PageShown } from "@applycalm/core/phone-side/live/page-shown";
 import { START } from "@applycalm/core/phone-side/live/typed";
 import { LiveTabs } from "@applycalm/core/phone-side/live/tabs";
 import { TestBox } from "../../../../packages/core/tests/phone-side/test-box.ts";
+import { CvDesk } from "../../../mobile/src/jobs/cv-desk.ts";
+import type { CvShown } from "../../../mobile/src/jobs/open-cv.ts";
 import { testCrypto, testDigest } from "../../../mobile/tests/link/test-crypto.ts";
 import { atTestEnd } from "./at-test-end.ts";
 import { until } from "./until.ts";
@@ -197,3 +199,15 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
 
 /** The phone app with an application before the person. */
 export type App = Awaited<ReturnType<typeof openApp>>;
+
+/** The CV `id` as the person has it open on the phone, and a wait for what it shows at rest. */
+export function opensCv(link: PhoneLink, id: string) {
+  const cv = new CvDesk(link).cv(id);
+  cv.listen(() => undefined);
+  const settled = (what: string, fits: (shown: CvShown) => boolean = () => true) =>
+    until(what, () => {
+      const shown = cv.shown();
+      return !shown.old && shown.sending === undefined && fits(shown) ? shown : undefined;
+    });
+  return { cv, settled };
+}

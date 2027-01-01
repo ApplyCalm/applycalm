@@ -80,6 +80,4 @@ void test(
   },
 );
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

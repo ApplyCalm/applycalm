@@ -174,6 +174,4 @@ void test("an input on what moved since its picture was made goes nowhere", LIMI
   });
 });
 
-void test("no window took the focus", LIMIT, () => {
-  neverInFront();
-});
+void test("no window took the focus", LIMIT, neverInFront);

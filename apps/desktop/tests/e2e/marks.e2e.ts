@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, watchFront } from "./app.ts";
-import { click, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
+import { click, handoff, read, toFill, treeOf, turnsIn } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import { heard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
@@ -49,8 +49,6 @@ const TURN = {
   ],
 };
 
-const Read = Schema.Struct({ structuredContent: Schema.Struct({ tree: Schema.String }) });
-const treeOf = (reply: unknown) => Schema.decodeUnknownSync(Read)(reply).structuredContent.tree;
 const Reply = Schema.Struct({
   isError: Schema.optionalKey(Schema.Boolean),
   content: Schema.Tuple([Schema.Struct({ text: Schema.String })]),

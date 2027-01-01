@@ -2,7 +2,7 @@
 // (browser-panels.md rows 302 to 304): its pages with a step each way, the zoom, and find, in
 // English and Arabic, under the page's own content policy, which the viewer must not break.
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { printed } from "./print-run.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN } from "./question-steps.ts";
+import { applicationFolder } from "./read-back.ts";
 import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
@@ -47,12 +48,7 @@ async function toRecord(page: Page, say: Say): Promise<Locator> {
 }
 
 /** The saved resume.pdf of the one application the app holds. */
-function savedPdfOf(userData: string): string {
-  const root = join(userData, "workspace", "applications");
-  const [dir] = readdirSync(root);
-  if (dir === undefined) throw new Error("The workspace holds no application folder");
-  return join(root, dir, "resume.pdf");
-}
+const savedPdfOf = (userData: string) => join(applicationFolder(userData), "resume.pdf");
 
 /**
  * Counts each break of the page's content policy from now on, and gives a reader of them. A style

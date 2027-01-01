@@ -59,9 +59,6 @@ async function inSection(
   }
 }
 
-const isChosen = (page: Page, say: Say, which: "on" | "off") =>
-  choice(page, say, which).isChecked();
-
 /** Moves the keyboard back from the control after `name`'s, so its button shows its ring. */
 async function focusByKeys(page: Page, name: string) {
   await button(page, name).focus();
@@ -289,7 +286,7 @@ inArabic("an Off can be tried again beside a key that can't be deleted", async (
   await choice(page, say, "off").click();
   await shown(off);
   await shown(key);
-  assert.equal(await isChosen(page, say, "off"), true);
+  assert.equal(await choice(page, say, "off").isChecked(), true);
   await dismissError(page, say);
   await shot("off-and-key-not-saved");
   rmdirSync(inTheWay);
@@ -299,7 +296,7 @@ inArabic("an Off can be tried again beside a key that can't be deleted", async (
   rmdirSync(file);
   await revoke(page, say);
   await shown(key, { state: "detached" });
-  assert.equal(await isChosen(page, say, "off"), true);
+  assert.equal(await choice(page, say, "off").isChecked(), true);
   brokeOnPurpose(userData, /EISDIR|EPERM|EACCES/, old);
 });
 

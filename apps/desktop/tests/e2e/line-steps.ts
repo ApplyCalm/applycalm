@@ -12,24 +12,31 @@ export const notice = (page: Page) => page.locator("[data-part=waits-in-line]");
 /** Text as a person reads it, without the marks that keep a name's own direction. */
 export const plain = (text: string) => text.replaceAll(/\p{Cf}/gu, "");
 
-/** Sends `link` as a new application and gives its id. */
-export async function sendNew(page: Page, say: Say, link: string): Promise<string> {
-  await page
-    .getByRole("navigation", { name: say("frame.workingOn") })
+/** The sidebar's list of the applications the person works on. */
+export const workingOn = (page: Page, say: Say) =>
+  page.getByRole("navigation", { name: say("frame.workingOn") });
+
+export const openJob = (page: Page, say: Say, id: string) =>
+  workingOn(page, say).locator(`a[href$="workspace/${id}"]`).click();
+
+/** Opens the page of a new application. */
+export async function startNew(page: Page, say: Say) {
+  await workingOn(page, say)
     .getByRole("button", { name: say("start.newApplication"), exact: true })
     .click();
   await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+}
+
+/** Sends `link` as a new application and gives its id. */
+export async function sendNew(page: Page, say: Say, link: string): Promise<string> {
+  await startNew(page, say);
   await send(page, say, link);
   return until("new application", () => shownId(page) || undefined);
 }
 
 /** Opens the application `id` from its one row in the sidebar, of Working on or of the line. */
 export const openFrom = (page: Page, say: Say, id: string) =>
-  page
-    .getByRole("navigation", { name: say("frame.workingOn") })
-    .or(lineOf(page))
-    .locator(`a[href$="workspace/${id}"]`)
-    .click();
+  workingOn(page, say).or(lineOf(page)).locator(`a[href$="workspace/${id}"]`).click();
 
 /** The pane of an application that waits: no page, no driving mark and no Take control. */
 export async function emptyPane(page: Page, say: Say) {

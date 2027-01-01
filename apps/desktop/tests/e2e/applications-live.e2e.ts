@@ -215,15 +215,7 @@ void test(
   LIMIT,
   async () => {
     const folder = freshFolder("applications-rows");
-    // The app's own workspace folder, which it makes on its first start.
-    const workspace = join(folder, "workspace");
-    mkdirSync(workspace);
-    await Effect.runPromise(
-      Effect.provide(
-        Effect.all([addApplication(KESTREL), addApplication(UNREAD)]),
-        storageLayer(workspace),
-      ),
-    );
+    await seed(folder, [KESTREL, UNREAD]);
     const app = await startApp(folder, { language: "en", appearance: "light" });
     const say = messagesOf("en");
     try {

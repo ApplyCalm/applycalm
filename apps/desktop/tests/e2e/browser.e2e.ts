@@ -1,7 +1,6 @@
 // The built-in browser as a person uses it, against the local form server.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
@@ -14,6 +13,7 @@ import {
   watchFront,
   shownWhen,
 } from "./app.ts";
+import { tabPage } from "./tab-page.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -51,18 +51,6 @@ async function openForm(app: RunningApp): Promise<void> {
   await shown(app.page.getByRole("button", { name: TITLE }));
 }
 
-/** The tab's own page, as the DevTools connection sees it. */
-function tabPage(app: RunningApp): Page {
-  const pages = app.page
-    .context()
-    .browser()
-    ?.contexts()
-    .flatMap((context) => context.pages());
-  const tab = pages?.find((page) => page.url() === forms.pageUrl("greenhouse"));
-  if (tab === undefined) throw new Error("No page of the app shows the tab");
-  return tab;
-}
-
 // These tests keep the real window's size, so the app's page and the tab share its pixels.
 void test("a person opens a job's page in the tab, and nothing is submitted", LIMIT, async () => {
   const app = await startApp(freshFolder("browser-open"), { language: "en", appearance: "light" });
@@ -88,16 +76,20 @@ void test("a person opens a job's page in the tab, and nothing is submitted", LI
     const size = { width: Math.round(area.width), height: Math.round(area.height) };
     // The title can arrive before the view is placed, so wait for the tab to take its size.
     await shownWhen(
-      tabPage(app),
+      tabPage(app, forms.pageUrl("greenhouse")),
       ({ width, height }) => innerWidth === width && innerHeight === height,
       size,
       { timeout: STEP_MS },
     );
-    const inside = await tabPage(app).evaluate(() => ({ bridge: "applycalm" in window }));
+    const inside = await tabPage(app, forms.pageUrl("greenhouse")).evaluate(() => ({
+      bridge: "applycalm" in window,
+    }));
     assert.ok(area.x >= 0 && area.x + area.width <= window.width, "the tab leaves the window");
     assert.ok(area.y >= 0 && area.y + area.height <= window.height, "the tab leaves the window");
     assert.equal(inside.bridge, false, "the site's page can reach the app's calls");
-    const notice = tabPage(app).frameLocator('iframe[title="Privacy notice"]');
+    const notice = tabPage(app, forms.pageUrl("greenhouse")).frameLocator(
+      'iframe[title="Privacy notice"]',
+    );
     await shown(notice.getByText("Orchard Lane keeps your application for twelve months."));
   } finally {
     await app.close();
@@ -122,7 +114,7 @@ void test(
         });
       });
       // The app's page hears the tab's titles once a turn, so it gets the last one, not each.
-      await tabPage(app).evaluate(() => {
+      await tabPage(app, forms.pageUrl("greenhouse")).evaluate(() => {
         for (let count = 1; count <= 1000; count += 1) document.title = `Orchard Lane, ${count}`;
       });
       await shown(app.page.getByRole("button", { name: "Orchard Lane, 1000", exact: true }));

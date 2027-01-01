@@ -61,6 +61,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The desktop tests share the fixtures that stood in two or more files. Nothing changes for a person.
 - 2027-01-01 Repeated code of the desktop app stands in one place. Settings says of archiving what the question before it says, and a failure that could not be told no longer skips the next press on a wait for the usage limit.
 - 2027-01-01 Comments of the desktop app that repeated the code under them are gone, and the one on the look of the browser stands on its own setting again. Nothing changes for a person.
+- 2027-01-01 The end-to-end tests of the phone, the sidebar, messages and searches share one copy of each step. They check what they checked before.
 - 2027-01-01 The end-to-end tests that act on a page in a tab share one copy of each helper. They check what they checked before.
 - 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
 - 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.
@@ -97,4 +98,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 After a crash during CV replacement, the app restores the last approved files. An older build leaves unreadable CV drafts intact, a failed queue refresh lets deletion finish, and an unreadable window position no longer prevents startup.
 - 2027-01-01 The council's second round on #751 found two serious flaws, now fixed. Enter held down on a page pressed OK in the question that page then asked, which could send the form. For some seconds after "Send it", the card said that the form was not sent yet, here and on the phone. Four smaller points are Next 1415 to 1418.
 - 2027-01-01 The council's first round on the live page of another computer (#751) is fixed. Shift and Enter, Enter that is held down, and Enter after a click that missed send no form. The second press of a double one does not reach the page under a window that closed, and a form on its way is no longer said to wait, on the phone too.
-- 2027-01-01 The words the phone app says in its rows, statuses, site cards and live page have unit tests. They had none, which showed once the tested code of the live page moved out of the app.

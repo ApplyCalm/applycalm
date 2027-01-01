@@ -3,7 +3,7 @@
 // each link it would open and each copy to a file, so no test opens GitHub.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts problem-report
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
@@ -24,6 +24,7 @@ import {
 } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { linksOf } from "./notice-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/problem-report");
@@ -80,12 +81,6 @@ const says = (page: Page, say: Say, key: string, values?: Readonly<Record<string
 const saysNot = (page: Page, say: Say, key: string) =>
   shown(dialogOf(page, say).getByText(say(key), { exact: true }), { state: "hidden" });
 
-const linksOf = (userData: string): readonly URL[] => {
-  const file = join(userData, "opened-links");
-  if (!existsSync(file)) return [];
-  const lines = readFileSync(file, "utf8").split("\n");
-  return lines.filter((line) => line !== "").map((line) => new URL(line));
-};
 /** The title and the text of the last issue the browser got. */
 function lastIssue(userData: string) {
   const link = linksOf(userData).at(-1);

@@ -8,35 +8,16 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { CvCovers, coverOf } from "../../../mobile/src/jobs/cv-covers.ts";
 import { typing } from "../../../mobile/src/jobs/cv-draft.ts";
-import { CvDesk } from "../../../mobile/src/jobs/cv-desk.ts";
 import { CvList } from "../../../mobile/src/jobs/cv-list.ts";
 import { CvPages } from "@applycalm/core/phone-side/cv-pages";
-import type { CvShown } from "../../../mobile/src/jobs/open-cv.ts";
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { LIMIT, shown, watchFront } from "./app.ts";
 import { importTurn } from "./fit-steps.ts";
-import { startPhone } from "./phone-app.ts";
+import { opensCv, startPhone } from "./phone-app.ts";
 import { withPhone } from "./phone-person.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
-
-/** The CV `id` as the person has it open on the phone. */
-function opensCv(link: PhoneLink, id: string) {
-  const cv = new CvDesk(link).cv(id);
-  cv.listen(() => undefined);
-  const settled = (what: string, fits: (now: CvShown) => boolean = () => true) =>
-    until(what, () => {
-      const now = cv.shown();
-      return !now.old && now.sending === undefined && fits(now) ? now : undefined;
-    });
-  const types = (title: string) => {
-    const { draft } = cv.shown();
-    assert.ok(draft !== undefined, "The form is open");
-    cv.write(typing(draft, { title }));
-  };
-  return { cv, settled, types };
-}
 
 /** The person at the computer gives the CV `id` another title and summary there. */
 const changesThere = (page: Page, id: string, title: string) =>
@@ -56,7 +37,7 @@ const titleThere = (page: Page, id: string) =>
     id,
   );
 
-/** The list with the small picture of each CV, and all of one CV's pages. */
+/** The list with the small picture of each CV, and page 1 of the file and of the print of one. */
 async function looksThrough(link: PhoneLink) {
   const list = new CvList(link);
   list.watched(true);
@@ -87,7 +68,12 @@ void test(
     try {
       await until("the connection", () => link.isOpen() || undefined);
       const list = await looksThrough(link);
-      const { cv, settled, types } = opensCv(link, "2");
+      const { cv, settled } = opensCv(link, "2");
+      const types = (title: string) => {
+        const { draft } = cv.shown();
+        assert.ok(draft !== undefined, "The form is open");
+        cv.write(typing(draft, { title }));
+      };
       const opened = await settled("the CV");
       assert.equal(opened.cv?.file?.goes, true);
 

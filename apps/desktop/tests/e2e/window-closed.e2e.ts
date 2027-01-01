@@ -17,7 +17,6 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { closeForms } from "./approval-steps.ts";
 import { boxSays, heldIn, pressInBox } from "./box-file.ts";
 import {
   AWAY,
@@ -50,7 +49,6 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(async () => {
   await forms.close();
-  await closeForms();
 });
 const FORM = forms.pageUrl("greenhouse");
 const FILL = {

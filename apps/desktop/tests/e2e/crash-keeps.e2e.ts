@@ -2,7 +2,7 @@
 // next start gives the feed (ARCHITECTURE §4.4; Next 354 and 355).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts crash-keeps
 import assert from "node:assert/strict";
-import { cpSync, existsSync, readFileSync, renameSync } from "node:fs";
+import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setImmediate } from "node:timers/promises";
@@ -12,6 +12,7 @@ import { DATABASE_FILE } from "@applycalm/core/storage";
 import { HELD_JOURNAL } from "../../src/main/held-journal.ts";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import { takeLog } from "./crash-steps.ts";
 import { choose, handoff, read, toFill, turnsIn } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import { shownId } from "./job-steps.ts";
@@ -89,9 +90,7 @@ async function crashed(language: "en" | "ar") {
     runSql(app.userData, "DROP TRIGGER refuses_ends");
     // The app logs the refusal this test made, which its close would take for a flaw.
     await untilThere(join(logs, "errors.log"));
-    const log = join(freshFolder(`crash-log-${language}`), "errors.log");
-    renameSync(join(logs, "errors.log"), log);
-    assert.match(readFileSync(log, "utf8"), /made-up refusal/);
+    assert.match(takeLog(app.userData, `crash-${language}`), /made-up refusal/);
     return { left, id: shownId(app.page) };
   } finally {
     await app.close();
