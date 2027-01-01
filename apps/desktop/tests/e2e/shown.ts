@@ -95,6 +95,7 @@ function limitOf(timeout: number | undefined): number {
 function readState(): string {
   let sheetSeed = 2166136261;
   let ruleCount = 0;
+  const queries = new Set<string>();
   const walk = (rules: CSSRuleList): void => {
     for (const rule of rules) {
       ruleCount += 1;
@@ -103,7 +104,8 @@ function readState(): string {
         sheetSeed ^= text.charCodeAt(i);
         sheetSeed = Math.imul(sheetSeed, 16777619);
       }
-      if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
+      if (rule instanceof CSSMediaRule) queries.add(rule.conditionText);
+      if (rule instanceof CSSGroupingRule || rule instanceof CSSStyleRule) walk(rule.cssRules);
     }
   };
   const sheets = [...document.styleSheets, ...document.adoptedStyleSheets];
@@ -124,9 +126,9 @@ function readState(): string {
           ? `s:${String(el.selectedIndex)}:${String(el.disabled)}`
           : "",
   );
-  const scrolls = [...body.querySelectorAll("*")]
-    .filter((el) => el.scrollTop !== 0 || el.scrollLeft !== 0)
-    .map((el) => `${el.tagName}:${Math.round(el.scrollTop)},${Math.round(el.scrollLeft)}`);
+  const scrolls = [...body.querySelectorAll("*")].flatMap((el, index) =>
+    el.scrollTop || el.scrollLeft ? [`${index}:${el.scrollTop},${el.scrollLeft}`] : [],
+  );
   const dark = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   const viewport = `${innerWidth}x${innerHeight}@${devicePixelRatio}:${dark}`;
   const elemKey = (el: Element | null): string => {
@@ -145,6 +147,7 @@ function readState(): string {
     elemKey(document.activeElement),
     [...body.querySelectorAll(":hover")].map(elemKey).join(","),
     sheetHash,
+    [...queries].map((query) => Number(matchMedia(query).matches)).join(""),
     controls.join(";"),
     scrolls.join(";"),
     body.innerHTML,
