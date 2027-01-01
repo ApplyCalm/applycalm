@@ -1,5 +1,8 @@
-// What the tests of the thread's smaller parts read from the page and do on it. Each runs in the
-// page alone, so it takes what it needs as its one argument and calls nothing of this file.
+// What the tests of the thread's smaller parts read from the page and do on it. Each but
+// `untilStill` runs in the page alone, so it takes what it needs as its one argument and calls
+// nothing of this file.
+import type { Page } from "playwright-core";
+import { until } from "./until.ts";
 
 /** Scrolls the feed `back` px from its end, as a person does. */
 export async function readBack(back: number): Promise<void> {
@@ -149,6 +152,10 @@ export async function standsStill(): Promise<boolean> {
   );
   return feed.scrollTop === top;
 }
+
+/** Waits until the feed is on its way no more. */
+export const untilStill = (page: Page) =>
+  until("feed that stands still", async () => (await page.evaluate(standsStill)) || undefined);
 
 /** The detail of the step that says `words`: how many lines it takes, and whether it is cut. */
 export function detailFacts(words: string): { lines: number; cut: boolean } {

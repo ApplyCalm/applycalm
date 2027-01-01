@@ -11,6 +11,7 @@ import { hearsPast, scriptedPhone, type ScriptedPhone } from "../scripted-phone.
 import { qrSquares } from "../../src/renderer/settings/phones/qr-squares.ts";
 import { openSettings, shown } from "./app.ts";
 import type { Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 /** The app's own address, which phones reach it at. */
 export const HERE = { APPLYCALM_PHONE_ADDRESSES: "127.0.0.1" } as const;
@@ -27,6 +28,13 @@ export async function portTaken() {
 
 export const press = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
+
+/** Waits until the page's thanks moved the one application to Applied, with no word of the person. */
+export const untilApplied = (page: Page) =>
+  until("application under Applied", async () => {
+    const [only] = await page.evaluate(() => window.applycalm.listApplications());
+    return only?.status === "applied" || undefined;
+  });
 
 /** The text Copy code gives in a hidden run, which writes it to a file of the app's `folder`. */
 export async function codeCopied(page: Page, say: Say, folder: string): Promise<string> {

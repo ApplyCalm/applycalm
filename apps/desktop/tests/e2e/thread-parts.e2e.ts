@@ -37,6 +37,7 @@ import {
   standsStill,
   titleFacts,
   toFeedTop,
+  untilStill,
   wrapGaps,
   wheelAsItGrows,
 } from "./thread-steps.ts";
@@ -194,7 +195,7 @@ void test(
       await page.evaluate(readBack, 300);
       await shown(page.getByRole("button", { name: say("feed.toEnd") }));
       await page.evaluate(wheelNearEnd, say("feed.toEnd"));
-      await shownWhen(page, standsStill);
+      await untilStill(page);
       const went = await page.evaluate(sinceWheel);
       assert.ok(Math.abs(went) < 1, `the feed went ${went} px on after the wheel turned`);
     });
@@ -214,7 +215,7 @@ void test(
       await page.evaluate(readBack, 300);
       await shown(page.getByRole("button", { name: say("feed.toEnd") }));
       await page.evaluate(scrollOnTheWay, { toEnd: say("feed.toEnd"), back: 30 });
-      await shownWhen(page, standsStill);
+      await untilStill(page);
       assert.equal(await page.evaluate(fromEnd), 30);
     });
   },
@@ -236,7 +237,7 @@ void test(
       await page.evaluate(growNewest);
       await page.evaluate(scrollOnTheWay, { toEnd: say("feed.toEnd"), back: 200 });
       await shown(toEnd);
-      await shownWhen(page, standsStill);
+      await untilStill(page);
       assert.equal(await page.evaluate(fromEnd), 200);
     });
   },

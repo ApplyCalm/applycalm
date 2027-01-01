@@ -21,6 +21,7 @@ import { attachmentShot, FIT_TURN, fitCard, importTurn, LUMEN } from "./fit-step
 import { connected, toFitTurn } from "./helper-steps.ts";
 import { firstTurnCalls, shownId, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -267,15 +268,12 @@ function toldWhatWasShown(all: readonly string[], words: Words, line: string) {
 async function answered(page: Page, say: Say) {
   const feed = page.locator("[data-part=feed]");
   await feed.getByRole("button", { name: say("fit.tailor") }).click();
-  await shownWhen(
-    page,
-    async ({ id }) => {
-      const { runs, working } = await window.applycalm.getJob(String(id));
+  const over = () =>
+    page.evaluate(async (id) => {
+      const { runs, working } = await window.applycalm.getJob(id);
       return runs.length > 0 && !working && document.querySelector("[data-part=queued]") === null;
-    },
-    { id: shownId(page) },
-    { timeout: STEP_MS },
-  );
+    }, shownId(page));
+  await until("end of the turn", async () => (await over()) || undefined);
 }
 
 for (const [language, appearance] of [

@@ -36,7 +36,7 @@ import {
   toStart,
   writeAtOnce,
 } from "./thread-look-steps.ts";
-import { atEnd, standsStill } from "./thread-steps.ts";
+import { atEnd, untilStill } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -374,7 +374,7 @@ void test(
         words: say("feed.showFull"),
       });
       await shown(page.getByRole("button", { name: say("feed.showLess") }));
-      await shownWhen(page, standsStill);
+      await untilStill(page);
       const went = await page.evaluate(sincePress);
       assert.ok(Math.abs(went) < 1, `the feed went ${went} px on after the press`);
     });

@@ -241,6 +241,7 @@ void test(
     const [waiting] = (await person.job(application)).forms ?? [];
     assert.equal(waiting?.ready, true);
     phone.leave();
+    const at = tabPage(app, SENDS);
     const mine = await openApp(phone.own, invite, application);
     try {
       const before = submitted();
@@ -256,12 +257,7 @@ void test(
       await mine.shown("the word of the tap", ({ told }) => told === "missed");
       assert.equal(submitted(), before);
       await sends();
-      await shownWhen(
-        app.page,
-        async () => (await window.applycalm.listApplications())[0]?.status === "applied",
-        undefined,
-        { timeout: STEP_MS },
-      );
+      await shown(at.getByText("Application received").first(), { timeout: STEP_MS });
       assert.equal(submitted(), before + 1);
       await sends();
       assert.equal(submitted(), before + 1);
