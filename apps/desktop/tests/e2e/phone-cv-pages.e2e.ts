@@ -104,7 +104,7 @@ for (const [language, more] of [
   ["en", 29],
 ] as const)
   void test(
-    `in ${language}, a phone sees each page of the CV it then approves, and the form gets that CV`,
+    `in ${language}, a phone sees each page of the CV it then approves, and that CV is saved`,
     LIMIT,
     async () => {
       const done = "Read the form, then submit.";

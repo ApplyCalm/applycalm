@@ -158,6 +158,22 @@ async function besideFrame(page: WebContents) {
 }
 
 /**
+ * Opens `address` in place of a page that still loads. The promise of this load can end with the
+ * error of the one it replaces, so the tab itself tells what became of it.
+ */
+const replaces = (page: WebContents, address: string) =>
+  new Promise<void>((resolve, reject) => {
+    page.once("did-navigate", (_event, at) => {
+      if (at === address) resolve();
+      else reject(new Error(`The tab went to ${at}`));
+    });
+    page.on("did-fail-load", (_event, _code, words, at) => {
+      if (at === address) reject(new Error(`The tab did not open ${at}: ${words}`));
+    });
+    void page.loadURL(address).catch(() => undefined);
+  });
+
+/**
  * A viewer that comes just as a page opens which the tab then leaves at once. Telling a page of the
  * focus right as it was parsed crashed it when the tab moved on in that moment.
  */
@@ -171,13 +187,7 @@ async function comesEarly(page: WebContents) {
     void page.loadURL(`${address}?round=${round}`);
     await parsed;
     const watcher = watches(page, true);
-    // The tab gives up the first load for this one, whose promise can end with the error of that
-    // load. So the tab itself tells when the next page is there.
-    const then = `${address}?then=${round}`;
-    const opened = once(page, "did-navigate");
-    void page.loadURL(then).catch(() => undefined);
-    await opened;
-    if (page.getURL() !== then) throw new Error(`The tab went to ${page.getURL()}`);
+    await replaces(page, `${address}?then=${round}`);
     await numbers(page);
     await shows(page, round);
     await until(watcher, round);
