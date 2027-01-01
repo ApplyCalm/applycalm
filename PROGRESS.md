@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line and "Mark as applied" are on `main` (#749). In work on `feat/other-computer-cv`: the cards of fit and of CV changes, the pages of the file and the latest steps. They are built, and what a design review and the council's first round found is fixed. Next: the pull request, the council's second round, then the live tab in a pull request of its own.
+1. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line and "Mark as applied" are on `main` (#749). In work on `feat/other-computer-cv`: the cards of fit and of CV changes, the pages of the file and the latest steps. They are built and reviewed, and their pull request (#750) waits for its checks. Next: the live page in a pull request of its own (`feat/other-computer-live`), then the way through ApplyCalm's own server.
 2. The open boxes of the roadmap that need nothing from the owner.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The council's second round on the CV of another computer's application found one sentence that promised too much. The card now says that a new comment on a change replaces the earlier one on it.
 - 2027-01-01 The council's first round on the CV of another computer's application is fixed. An open file gives way to a line once the CV changes there, a comment that was not sent keeps "Try again" off, and a CV that was removed there is never replaced by another without a word.
 - 2027-01-01 On a second computer the person picks the CV for an application of the first one, or skips the job. They turn the changes to the CV on and off, comment on them, see the file's pages and approve it, and read the latest steps. Only the live page is still missing there.
 - 2027-01-01 The phone's code that gets the pages of a CV as pictures moved to `packages/core/src/phone-side/`, so that a second computer can show them too. Nothing changes for a person.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The lock file holds Bun's types at 1.5.0, as package.json names them.
 - 2027-01-01 The type check reads Bun's types at 1.5.0.
 - 2027-01-01 The app reads a CV in Word format with mammoth 1.13.1.
-- 2027-01-01 The phone app draws its icons with react-native-svg 15.16.2. No phone build was made with it yet.
