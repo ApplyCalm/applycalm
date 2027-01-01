@@ -49,6 +49,7 @@ void test("one that pastes, brings from another site or does something else is n
     "لصق السيرة الذاتية",
     "حذف الملف",
     "اختر الدولة",
+    "Upload CV and reset the form",
   ])
     assert.equal(takesFile(name), false, name);
 });

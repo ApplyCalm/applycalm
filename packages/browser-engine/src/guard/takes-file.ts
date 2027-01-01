@@ -13,7 +13,7 @@ import { TAKES_WORDS } from "./takes-words.ts";
 const ANY_TAKES = "upload";
 const ANY_FILES = "cv, resume, file, files, pdf, doc, docx, document, documents";
 
-/** What finds in one language a control that takes a file, and says nothing else. */
+/** What finds in one language a control that takes a file, and one that says nothing else. */
 function readerOf(words: LanguageWords) {
   const {
     takes = "",
@@ -28,19 +28,23 @@ function readerOf(words: LanguageWords) {
   // Any ending would let "photoID" and "documentAndSubmit" through, so the lists name each one.
   const known = `${takes},${words.files}`.replaceAll(/[=*]/g, "");
   const saysNoMore = madeOf(listed(known, ANY_TAKES, picks, ANY_FILES, words.asking, around));
-  return (text: Folded): boolean =>
-    (saysTakes(text) || isWholeName(text) || (saysPicks(text) && saysFile(text))) &&
-    saysNoMore(text);
+  const asks = (text: Folded): boolean =>
+    saysTakes(text) || isWholeName(text) || (saysPicks(text) && saysFile(text));
+  return { asks, asksAlone: (text: Folded): boolean => asks(text) && saysNoMore(text) };
 }
 
 const READERS = LANGUAGES.map(readerOf);
 
-/**
- * Whether a control that says `words` asks for a file, in a language that has a table, and each of
- * its words is one that language's lists know.
- */
+/** Whether a control that says `words` asks for a file, in a language that has a table. */
+export function asksForFile(words: string): boolean {
+  if (hasOnlyEnglish(words)) return false;
+  const folded = fold(words);
+  return READERS.some(({ asks }) => asks(folded));
+}
+
+/** The same, where each of its words is one that language's lists know. */
 export function onlyAsksForFile(words: string): boolean {
   if (hasOnlyEnglish(words)) return false;
   const folded = fold(words);
-  return READERS.some((asksIn) => asksIn(folded));
+  return READERS.some(({ asksAlone }) => asksAlone(folded));
 }

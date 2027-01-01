@@ -21,6 +21,7 @@ import {
   type Act,
   answerButton,
   type ActRefusal,
+  closedPart,
   decideAct,
   type Element as Control,
   type GuardPlaybook,
@@ -44,6 +45,7 @@ import type { ActAt, EngineRefusal, NumbersRefusal, TypesRefusal, YesRefusal } f
 import { placeOf, READ_BACK, showsTyped } from "./shows-typed.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
+import { staysClosed } from "./still-closed.ts";
 import { stillNamed } from "./still-named.ts";
 import { tick } from "./tick.ts";
 import { keyOf } from "./values.ts";
@@ -207,7 +209,9 @@ async function perform(
     return pressAnswer(element, control.role, act.checked, working);
   if (act.kind === "click") {
     const pressed = await pressStep(element, pressedByBrowser(control), state.page, working);
-    return pressed ? ACTED : { handoff: "button_needs_human" };
+    if (!pressed) return { handoff: "button_needs_human" };
+    const shut = closedPart(control) && (await staysClosed(element, state));
+    return shut ? { refused: "part_not_opened" } : ACTED;
   }
   if (act.kind === "press") {
     const press = () => pressKey(element, act.key, state);

@@ -51,8 +51,63 @@ void test("a button with no such mark, one that sends its form and a link are no
   for (const element of refused) assert.equal(verdictOf(SELECT, element), "refuse:not_a_choice");
 });
 
-void test("the button takes no press, tick or words, and a list only the person fills stays theirs", () => {
-  assert.equal(verdictOf({ kind: "click", ref: "e1" }, COUNTRY), "handoff:button_needs_human");
+const CLICK: Act = { kind: "click", ref: "e1" };
+const PERSONS = "handoff:button_needs_human";
+
+void test("a click on the button is refused where a choice in its list works, so the tab stays the agent's", () => {
+  for (const element of [
+    COUNTRY,
+    { ...COUNTRY, tag: "div" },
+    { ...COUNTRY, tag: "input" },
+    { ...COUNTRY, inForm: false },
+    // The choice works once the agent says what the list asks.
+    { ...COUNTRY, name: "Land auswählen" },
+  ])
+    assert.equal(verdictOf(CLICK, element), "refuse:list_button", JSON.stringify(element));
+  assert.equal(verdictOf(SELECT, { ...COUNTRY, name: "Land auswählen" }), "refuse:needs_meaning");
+});
+
+void test("a click goes to the person where no choice works either", () => {
+  const { opensList: _, ...plain } = COUNTRY;
+  const { type: _type, ...typeless } = COUNTRY;
+  for (const element of [
+    plain,
+    { ...COUNTRY, type: "submit" },
+    { ...COUNTRY, type: "reset" },
+    typeless,
+    { ...COUNTRY, tag: "a" },
+    { ...COUNTRY, role: "link", tag: "a" },
+    { ...COUNTRY, role: "menuitem", tag: "div" },
+    { ...COUNTRY, actsElsewhere: true },
+    { ...COUNTRY, name: "Month of birth" },
+    { ...COUNTRY, persons: true },
+  ])
+    assert.equal(verdictOf(CLICK, element), PERSONS, JSON.stringify(element));
+  assert.equal(verdictOf(CLICK, COUNTRY, { ...CONTEXT, confirmedSites: [] }), PERSONS);
+});
+
+void test("a list the words beside it make the person's gets nothing, by a click or a choice", () => {
+  const month = { ...COUNTRY, name: "Month" };
+  // A click reads no words beside the button. It opens no list, and names the choice to make.
+  assert.equal(verdictOf(CLICK, month), "refuse:list_button");
+  assert.equal(verdictOf(SELECT, { ...month, beside: "Date of birth" }), "refuse:sensitive_field");
+});
+
+void test("a button a tested playbook lists is pressed as before, also when it opens a list", () => {
+  const playbook = {
+    status: "tested",
+    allowedButtons: [COUNTRY.name],
+    submitRequests: [],
+    multiStep: false,
+  } as const;
+  assert.equal(verdictOf(CLICK, COUNTRY, { ...CONTEXT, playbook }), "allow");
+  assert.equal(
+    verdictOf(CLICK, COUNTRY, { ...CONTEXT, playbook: { ...playbook, status: "draft" } }),
+    "refuse:list_button",
+  );
+});
+
+void test("the button takes no tick or words, and a list only the person fills stays theirs", () => {
   assert.equal(
     verdictOf({ kind: "check", ref: "e1", checked: true }, COUNTRY),
     "refuse:not_a_choice",

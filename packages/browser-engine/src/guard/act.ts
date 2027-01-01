@@ -9,7 +9,7 @@ import { nameOnId } from "./name-as-on.ts";
 import { holdsOdd, isPersonsField, lessTheId, oddOnAButton, oddOnAnAnswer } from "./odd.ts";
 import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
-import { namesStep } from "./steps.ts";
+import { doesMore, namesStep } from "./steps.ts";
 
 /** What the page says about the element an act names, from the snapshot and the page itself. */
 export interface Element {
@@ -34,6 +34,11 @@ export interface Element {
   readonly showsAnswer?: boolean;
   /** Whether its own marks say that it opens a list box, as a button that holds an answer does. */
   readonly opensList?: boolean;
+  /**
+   * For a button that is all its heading holds: whether its own marks say that it opens a part that
+   * is closed now, and every word the page writes on it, also those a label hides (opens-list.ts).
+   */
+  readonly heads?: { readonly closed: boolean; readonly words: readonly string[] };
   /**
    * Whether Playwright puts a fill, a choice, a tick or an upload on it into another element, as a
    * fill on a label goes to its control, or cannot be followed on the page.
@@ -116,6 +121,13 @@ export type ActRefusal =
   | "drawn_list"
   /** A click on a button that shows an answer, which a second one could clear. A tick keeps it. */
   | "answer_button"
+  /** A click on a button that opens a list, in which a choice works. No press opens the list. */
+  | "list_button"
+  /**
+   * A heading's button that does not say that its part is closed, as "Edit" does not, one that holds
+   * another control, or a part of the person's own data. None is pressed.
+   */
+  | "part_stays_closed"
   /** The key neither moves between fields nor can press a button, such as Backspace or a letter. */
   | "not_a_moving_key"
   /** A field only the person fills: a government ID, a date of birth, bank details or a password. */
@@ -258,6 +270,29 @@ export function listButton(element: Element): boolean {
   return !BLOCKED_CLICK_TAGS.has(tag);
 }
 
+/**
+ * Whether `element` is all that its heading holds, sends no form and follows no link by itself, and
+ * has no word that says that it does more.
+ */
+function headsPart(element: Element): boolean {
+  const { name, heads, role } = element;
+  const [tag, type] = [tagOf(element), typeOf(element)];
+  if (heads === undefined || role !== "button") return false;
+  if (tag === "button" || tag === "input" ? type !== "button" : BLOCKED_CLICK_TAGS.has(tag))
+    return false;
+  // The browser opens a summary's part itself, and a plain click event opens none.
+  return tag !== "summary" && ![name, ...heads.words].some(doesMore);
+}
+
+/**
+ * Whether the agent may press `element` as the heading of a closed part, with no playbook. The
+ * heading is the proof: no button that sends, answers or deletes is all its heading holds. A page can
+ * still do anything then, so what it sends waits for the person, as after a press on Next. A step's
+ * button is pressed as one, and a read leaves out a name past 900 characters.
+ */
+export const closedPart = (element: Element): boolean =>
+  element.heads?.closed === true && element.name !== "" && !goesOn(element) && headsPart(element);
+
 // A line break, typed key by key into a one-line field, presses Enter and can submit its form.
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
@@ -302,6 +337,15 @@ export const pressesIt = (act: Act, element: Element): boolean =>
  */
 const goesOn = (element: Element): boolean => element.role === "button" && namesStep(element.name);
 
+/** Whether the guard lets a choice in the list `element` opens, once the agent says what it asks. */
+function takesChoice(element: Element, context: ActContext): boolean {
+  if (!listButton(element)) return false;
+  const choice = decideOnElement({ kind: "select", ref: "", option: "" }, element, context);
+  return choice.verdict === "refuse"
+    ? choice.reason === "needs_meaning"
+    : choice.verdict === "allow";
+}
+
 /** Layers 1, 2 and 6 for a click. */
 function decideClick(element: Element, context: ActContext): ActDecision {
   const tag = tagOf(element);
@@ -316,9 +360,14 @@ function decideClick(element: Element, context: ActContext): ActDecision {
   // Refused as choosing in it is, so the tab stays the agent's, as the owner chose on 2026-12-04.
   if (listed) return refuse("drawn_list");
   if (answerButton(element)) return refuse("answer_button");
-  if (!step) {
-    if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name))
-      return NEEDS_HUMAN;
+  const part = closedPart(element);
+  if (!step && !part) {
+    if (playbook?.status !== "tested" || !playbook.allowedButtons.includes(element.name)) {
+      // A choice needs no press, so the tab stays the agent's where one works.
+      if (takesChoice(element, context)) return refuse("list_button");
+      // No read tells the agent which heading's button opens a closed part, so this one costs no tab.
+      return headsPart(element) ? refuse("part_stays_closed") : NEEDS_HUMAN;
+    }
     // Multi-step advance buttons require layer 3 request holds behind them (ATS_PLAYBOOKS.md).
     if (playbook.multiStep && playbook.submitRequests.length === 0) return NEEDS_HUMAN;
   }
@@ -331,9 +380,11 @@ function decideClick(element: Element, context: ActContext): ActDecision {
     (tag === "button" && type === "reset")
   )
     return NEEDS_HUMAN;
-  if (element.persons === true || isPersonsField(element) || oddOnAButton(element.name))
-    return refuse("sensitive_field");
-  if (element.actsElsewhere === true) return refuse("acts_elsewhere");
+  const words = [element.name, ...(element.heads?.words ?? [])];
+  const theirs = words.some((name) => isPersonsField({ ...element, name }) || oddOnAButton(name));
+  if (element.persons === true || theirs)
+    return refuse(part ? "part_stays_closed" : "sensitive_field");
+  if (element.actsElsewhere === true) return refuse(part ? "part_stays_closed" : "acts_elsewhere");
   return onConfirmedSite(context.page, context.confirmedSites) ? ALLOW : NOT_CONFIRMED;
 }
 

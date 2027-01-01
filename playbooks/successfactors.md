@@ -27,7 +27,7 @@ SuccessFactors asks for an account before its form shows. The form is one long p
 
 ## Form quirks
 
-- **Closed parts.** A part can be closed, and then its fields are not in your read. You cannot press "Expand all sections". When a part shows its name and neither a field nor an Add button, hand over with `ac_handoff(reason: "button_needs_human")` and ask the person to press it and hand the tab back.
+- **Closed parts.** A part can be closed, and then its fields are not in your read. A part is closed when it shows its name and neither a field nor an Add button. Fill what is open first. Then click the button with a closed part's name, read the page again and fill that part before you open the next one. Open each part once. ApplyCalm presses the button only where it is the heading of its part, and nobody has checked whether a real form builds it so. "Expand all sections" is the person's. When the tab goes to the person for such a button, ask them to press "Expand all sections" and hand the tab back.
 - **Apply sends.** The button named "Apply" at the end of the form sends the application. "Save" keeps a draft. Both are the person's.
 - **Lists.** A field that reads "No Selection" is a list. Use `select` on it, never `type`.
 - **Dates.** A date is one text field in the order its hint shows, such as MM/DD/YYYY.

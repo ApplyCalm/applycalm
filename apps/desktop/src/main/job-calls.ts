@@ -57,6 +57,10 @@ const REFUSED: Record<Refusal, CallCame> = {
   not_a_file_field: "notThere",
   no_file_field: "notThere",
   answer_button: "notThere",
+  list_button: "notThere",
+  // ApplyCalm pressed, and the page opened nothing.
+  part_not_opened: "failed",
+  part_stays_closed: "notThere",
   drawn_list: "notThere",
   only_suggests: "notThere",
   not_on_slider: "notThere",
