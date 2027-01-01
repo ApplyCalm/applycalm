@@ -48,29 +48,27 @@ interface NamedProps {
   readonly full: boolean;
 }
 
-/** What the row says of `field` beside its name. A button in the message was not pressed. */
-function useSaid({ field, held, full }: NamedProps): string {
+/** What the row says of `field`, a `kind`, by its name. A button in the message was not pressed. */
+function useSaid({ field, held, full }: NamedProps, kind: string | undefined): string {
   const { t } = useTranslation();
   const locale = useLocale();
-  const words = useFieldWords();
   if (held && (field?.kind === "button" || field?.kind === "link")) return t("point.addedUnsent");
   if (held) return t("point.added");
   if (full) return t("point.most", { max: count(FIELDS_MOST, locale) });
-  return field === undefined ? t("point.hint") : words(field).kind;
+  return kind ?? t("point.hint");
 }
 
 /** The field pointed at, or what to do, and what a screen reader hears as either changes. */
 function Named(props: NamedProps) {
   const words = useFieldWords();
-  const said = useSaid(props);
-  const { field } = props;
-  if (field === undefined)
+  const name = props.field && words(props.field);
+  const said = useSaid(props, name?.kind);
+  if (name === undefined)
     return (
       <p aria-live="polite" data-part="point-name" className="min-w-0 flex-1 text-ink-muted">
         {said}
       </p>
     );
-  const name = words(field);
   return (
     <p
       aria-live="polite"

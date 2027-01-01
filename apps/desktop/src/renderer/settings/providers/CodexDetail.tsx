@@ -7,8 +7,8 @@ import type { ProviderOverview } from "../../../shared/providers.ts";
 import { type AccountColour, type AccountLook, colourOf } from "../../../shared/account-look.ts";
 import type { AccountStays, CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
-import { HomeRow, NameRow, RemoveRow } from "./AccountRows.tsx";
-import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
+import { HomeRow, RemoveRow } from "./AccountRows.tsx";
+import { DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
 import {
   KeyForm,
@@ -31,6 +31,7 @@ import { providerName } from "./provider-words.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { LimitRow } from "./LimitRow.tsx";
 import { MenuModels } from "./MenuModels.tsx";
+import { LookRows } from "./ProviderDetail.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { RunsRow } from "./RunsRow.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
@@ -400,7 +401,7 @@ function CodexModels({
  */
 export function CodexDetail(props: CodexDetailProps) {
   const { provider, codex } = props;
-  const { account, look, coloured } = props.place;
+  const { account, look } = props.place;
   const busy = props.busy !== "none";
   const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
   const version = codexVersion(codex, provider.version, account?.id);
@@ -435,17 +436,7 @@ export function CodexDetail(props: CodexDetailProps) {
           onShowDetails={props.actions.onShowDetails}
           disabled={busy}
         />
-        {account === undefined ? null : (
-          <NameRow
-            key={`${account.id} ${account.name}`}
-            account={account}
-            onRename={props.actions.onRename}
-            disabled={busy}
-          />
-        )}
-        {coloured ? (
-          <ColourRow look={look} onColour={props.actions.onColour} disabled={busy} />
-        ) : null}
+        <LookRows place={{ ...props.place, ...props.actions }} disabled={busy} />
         <CodexModels loaded={loaded} props={props} />
         {loaded?.signedIn ? <LimitRow provider="codex" account={account?.id} /> : null}
         <PlaceRows props={props} />

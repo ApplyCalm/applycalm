@@ -6,10 +6,7 @@ import type { ProviderId } from "../../../shared/providers.ts";
 import type { AccountStays, CodexAccount } from "../../../shared/settings.ts";
 import type { NamedSetup } from "../../../shared/setups.ts";
 import { providerName } from "./provider-words.ts";
-import { SettingsRow } from "./SettingsRow.tsx";
-
-// A quiet button that is off looks sunken, so it does not read as one the person can press.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+import { OFF, SettingsRow } from "./SettingsRow.tsx";
 
 interface NameRowProps {
   readonly account: NamedSetup;

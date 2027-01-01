@@ -47,21 +47,24 @@ function DraftedAnswerRow({
   );
 }
 
+/** Shows the CV's file, and gives whether that worked. */
+async function showsCv(actions: ReturnType<typeof useRunActions>): Promise<boolean> {
+  if (actions?.showCvFile === undefined) return false;
+  try {
+    await actions.showCvFile();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function ShowPackCv() {
   const { t } = useTranslation();
   const actions = useRunActions();
   const [failed, setFailed] = useState(false);
   const reveal = async () => {
     setFailed(false);
-    if (actions?.showCvFile === undefined) {
-      setFailed(true);
-      return;
-    }
-    try {
-      await actions.showCvFile();
-    } catch {
-      setFailed(true);
-    }
+    setFailed(!(await showsCv(actions)));
   };
   return (
     <>
@@ -193,15 +196,7 @@ function CurrentEmailDraft({ item }: { readonly item: EmailItem }) {
   };
   const reveal = async () => {
     setNotice(undefined);
-    if (actions?.showCvFile === undefined) {
-      setNotice("cvFailed");
-      return;
-    }
-    try {
-      await actions.showCvFile();
-    } catch {
-      setNotice("cvFailed");
-    }
+    if (!(await showsCv(actions))) setNotice("cvFailed");
   };
   return (
     <article className={CARD} data-part="email-draft-card">

@@ -27,10 +27,9 @@ export function SearchWaits({ search }: { readonly search: string }) {
   const { threads } = useFrameData();
   const waiting = useWaitingNow() ?? [];
   const own = waiting.filter(({ id }) => searchOf(threads, id) === search);
-  const [first] = own;
-  if (first === undefined) return null;
+  const to = waitingRoute(own);
+  if (to === undefined) return null;
   const many = own.length;
-  const alone = many === 1;
   return (
     <div
       data-part="search-waits"
@@ -41,8 +40,8 @@ export function SearchWaits({ search }: { readonly search: string }) {
       </p>
       <PageLink
         icon={ListChecks}
-        to={alone ? `workspace/${first.id}` : turnRoute()}
-        words={alone ? t("turn.openApplication") : t("turn.see")}
+        to={to}
+        words={many === 1 ? t("turn.openApplication") : t("turn.see")}
       />
     </div>
   );

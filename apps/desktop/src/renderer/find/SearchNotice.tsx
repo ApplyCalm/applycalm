@@ -41,16 +41,16 @@ function End({ icon, iconClass = "text-ink-muted", title, text }: EndProps) {
   );
 }
 
-type Own = "noPages" | "noResults" | "noSearch" | "searchKey" | "offline" | "noAnswer";
-const OWN: ReadonlySet<LookProblem> = new Set<Own>([
-  "noPages",
-  "noResults",
-  "noSearch",
-  "searchKey",
-  "offline",
-  "noAnswer",
-]);
-const isOwn = (problem: LookProblem): problem is Own => OWN.has(problem);
+/** The ends of a web search alone, which LookNotice.tsx leaves to this file. */
+const OF_SEARCH = ["noPages", "noResults", "noSearch", "searchKey", "offline"] as const;
+type OfSearch = (typeof OF_SEARCH)[number];
+export const isOfSearch = (problem: LookProblem): problem is OfSearch =>
+  OF_SEARCH.some((each) => each === problem);
+
+/** A list that was read can end with no answer too. */
+type Own = OfSearch | "noAnswer";
+const isOwn = (problem: LookProblem): problem is Own =>
+  problem === "noAnswer" || isOfSearch(problem);
 
 interface OwnEndProps {
   readonly problem: Own;

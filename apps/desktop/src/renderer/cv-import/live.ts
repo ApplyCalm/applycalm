@@ -140,7 +140,8 @@ export function linesUnder({ id, type }: ReviewEntry, get: Fields): string[] {
 
 type Edit = NonNullable<ImportSave["edits"]>[number];
 
-const entryFields = (id: string) => [
+/** The fields an entry's row shows once it is open. */
+export const entryFields = (id: string) => [
   FIELD.entryName(id),
   FIELD.entryText(id),
   FIELD.entrySkills(id),

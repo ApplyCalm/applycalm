@@ -18,6 +18,10 @@ export interface Press {
   readonly open: boolean;
 }
 
+/** Whether a run may still be at work, as after a failed refresh, which leaves its end unknown. */
+export const works = (item: FeedItem): boolean =>
+  item.kind === "run" && (item.live === true || item.seconds === null);
+
 /** Each run's fold, by the run's place in the feed. */
 export function foldsOf(items: readonly FeedItem[]): ReadonlyMap<number, Fold> {
   const folds = new Map<number, Fold>();
@@ -26,9 +30,7 @@ export function foldsOf(items: readonly FeedItem[]): ReadonlyMap<number, Fold> {
     const before = run === undefined ? undefined : folds.get(run);
     if (item.kind === "run") {
       if (run !== undefined && before !== undefined) folds.set(run, { ...before, latest: false });
-      // A failed refresh leaves the end unknown. Keep presses with the unfinished turn.
-      const live = item.live === true || item.seconds === null;
-      folds.set(index, { live, stopped: false, latest: true });
+      folds.set(index, { live: works(item), stopped: false, latest: true });
       run = index;
     } else if (item.kind === "ended" && (item.reason === "byPerson" || item.reason === "forced")) {
       if (run !== undefined && before !== undefined) folds.set(run, { ...before, stopped: true });

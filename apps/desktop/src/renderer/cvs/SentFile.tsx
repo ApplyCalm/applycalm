@@ -3,8 +3,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { OwnFileAdded } from "../../shared/cvs.ts";
-import { CV_FILE_BYTES_MAX } from "../../shared/import.ts";
-import { megabytes } from "../format.ts";
+import { fileHelp } from "../cv-import/ReadingFiles.tsx";
 import { useLocale } from "../i18n.ts";
 import type { OwnFileActions } from "./own-file.ts";
 import { SentFilePick } from "./SentFilePick.tsx";
@@ -13,19 +12,6 @@ import type { OpenCv } from "./view.ts";
 interface SentFileProps {
   readonly cv: OpenCv;
   readonly actions: OwnFileActions | undefined;
-}
-
-/** Why a file was not added, in the words an import has for the same file, or null. */
-function useTurnedAway() {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  return (added: OwnFileAdded): string | null => {
-    if (added === "notCv") return t("import.notCvHelp");
-    if (added === "unopened") return t("import.unopenedHelp");
-    if (added === "tooBig")
-      return t("import.tooBigHelp", { size: megabytes(CV_FILE_BYTES_MAX / 1024 / 1024, locale) });
-    return null;
-  };
 }
 
 /**
@@ -51,7 +37,8 @@ function useSteps(
   choice: RefObject<HTMLElement | null>,
 ) {
   const { t } = useTranslation();
-  const turnedAway = useTurnedAway();
+  // An import has the same words for the same file.
+  const help: Partial<Record<OwnFileAdded, string>> = fileHelp(t, useLocale());
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const focusOnAdded = useFocusOnAdded(original, choice);
@@ -72,7 +59,7 @@ function useSteps(
     await act(t("cvs.addOwnFailed"), async () => {
       const outcome = await actions?.add(cv);
       kept = outcome === "added";
-      return outcome === undefined ? null : turnedAway(outcome);
+      return outcome === undefined ? null : (help[outcome] ?? null);
     });
     if (!kept) focusOnAdded(false);
     setAdding(false);

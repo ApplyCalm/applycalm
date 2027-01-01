@@ -2,18 +2,13 @@ import { Button, ConfirmDialog } from "@applycalm/ui";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { dropAllUnsent } from "./unsent.ts";
-
-const ends = () => {
-  dropAllUnsent();
-  window.applycalm.endCvBuild().catch((error: unknown) => window.reportError(error));
-};
+import { endBuild } from "./unsent.ts";
 
 /** Leads back to the ways to start, while there is nothing to lose yet. */
 export function AnotherWay() {
   const { t } = useTranslation();
   return (
-    <Button kind="plain" size="small" icon={RotateCcw} onClick={ends}>
+    <Button kind="plain" size="small" icon={RotateCcw} onClick={endBuild}>
       {t("cvBuild.anotherWay")}
     </Button>
   );
@@ -40,7 +35,7 @@ export function StartOver({ onAsks }: { readonly onAsks?: (asks: boolean) => voi
         cancel={t("cvBuild.startOverKeep")}
         onConfirm={() => {
           setAsking(false);
-          ends();
+          endBuild();
         }}
       >
         <p className="text-body">{t("cvBuild.startOverBody")}</p>

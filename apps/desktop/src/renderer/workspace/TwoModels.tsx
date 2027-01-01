@@ -4,6 +4,7 @@ import { Button, Dialog } from "@applycalm/ui";
 import { Columns2 } from "lucide-react";
 import { type ReactNode, use, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { pickedOn } from "../../shared/fallback.ts";
 import type { TwoModelsSite } from "../../shared/forks.ts";
 import type { Agent } from "../../shared/job.ts";
 import type { Settings } from "../../shared/settings.ts";
@@ -12,7 +13,7 @@ import { CommandDismissed, CoversPage } from "../frame/covered.ts";
 import { runnerName, sharingWords } from "../settings/providers/provider-words.ts";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { BoardRisk, SiteAddress } from "./SiteAddress.tsx";
-import { isTool, withPick } from "./two-agents.ts";
+import { isTool } from "./two-agents.ts";
 import { TwoModelsContext, type TwoModelsOffer } from "./two-models.ts";
 import { useModelNames } from "./use-model-names.ts";
 
@@ -38,7 +39,7 @@ function ModelField({ label, hint, agent, model, settings, onPick }: ModelFieldP
           settings={settings}
           applies={hint}
           modelFirst={model}
-          onPick={(change) => onPick(withPick(agent, change))}
+          onPick={(change) => onPick(pickedOn(agent, change))}
         />
       </div>
       <p className="text-small text-ink-muted">{hint}</p>

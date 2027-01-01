@@ -1,7 +1,7 @@
 import { ListChecks, Monitor, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ActivityView, Appearance, Digits, Language } from "../../shared/settings.ts";
-import { ChoiceGroup, FOCUS, Icon } from "@applycalm/ui";
+import { FOCUS, Icon } from "@applycalm/ui";
 import { offersDigits } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { screenLanguages } from "../language-names.ts";
@@ -10,6 +10,7 @@ import { SettingsRow } from "./providers/SettingsRow.tsx";
 import {
   AnnouncementsRow,
   AskRows,
+  ChoiceRow,
   MessageRows,
   ReadingRows,
   ThemeRow,
@@ -36,19 +37,12 @@ interface RowProps {
 export function LanguageRow({ state: { settings, choose } }: RowProps) {
   const { t } = useTranslation();
   return (
-    <SettingsRow
-      heading="h3"
-      title={t("settings.language.label")}
+    <ChoiceRow<Language>
+      label={t("settings.language.label")}
       description={t("settings.language.description")}
-      control={
-        <ChoiceGroup<Language>
-          hideLabel
-          label={t("settings.language.label")}
-          value={settings.language}
-          choices={screenLanguages()}
-          onChange={(language) => choose({ language })}
-        />
-      }
+      value={settings.language}
+      choices={screenLanguages()}
+      onChange={(language) => choose({ language })}
     />
   );
 }
@@ -56,23 +50,16 @@ export function LanguageRow({ state: { settings, choose } }: RowProps) {
 export function AppearanceRow({ state: { settings, choose } }: RowProps) {
   const { t } = useTranslation();
   return (
-    <SettingsRow
-      heading="h3"
-      title={t("settings.appearance.label")}
+    <ChoiceRow<Appearance>
+      label={t("settings.appearance.label")}
       description={t("settings.appearance.description")}
-      control={
-        <ChoiceGroup<Appearance>
-          hideLabel
-          label={t("settings.appearance.label")}
-          value={settings.appearance}
-          choices={[
-            { value: "light", label: t("settings.appearance.light"), icon: Sun },
-            { value: "dark", label: t("settings.appearance.dark"), icon: Moon },
-            { value: "system", label: t("settings.appearance.system"), icon: Monitor },
-          ]}
-          onChange={(appearance) => choose({ appearance })}
-        />
-      }
+      value={settings.appearance}
+      choices={[
+        { value: "light", label: t("settings.appearance.light"), icon: Sun },
+        { value: "dark", label: t("settings.appearance.dark"), icon: Moon },
+        { value: "system", label: t("settings.appearance.system"), icon: Monitor },
+      ]}
+      onChange={(appearance) => choose({ appearance })}
     />
   );
 }
@@ -83,22 +70,15 @@ function DigitsRow({ state }: RowProps) {
   const { settings, choose } = state;
   if (!offersDigits(settings.language)) return null;
   return (
-    <SettingsRow
-      heading="h3"
-      title={t("settings.digits.label")}
+    <ChoiceRow<Digits>
+      label={t("settings.digits.label")}
       description={t("settings.digits.description")}
-      control={
-        <ChoiceGroup<Digits>
-          hideLabel
-          label={t("settings.digits.label")}
-          value={settings.digits ?? "latn"}
-          choices={[
-            { value: "latn", label: t("settings.digits.latn") },
-            { value: "arab", label: t("settings.digits.arab") },
-          ]}
-          onChange={(digits) => choose({ digits })}
-        />
-      }
+      value={settings.digits ?? "latn"}
+      choices={[
+        { value: "latn", label: t("settings.digits.latn") },
+        { value: "arab", label: t("settings.digits.arab") },
+      ]}
+      onChange={(digits) => choose({ digits })}
     />
   );
 }
@@ -109,22 +89,15 @@ function ActivitySection({ state }: RowProps) {
   const { settings, choose } = state;
   return (
     <SettingsSection title={t("settings.activity.section")}>
-      <SettingsRow
-        heading="h3"
-        title={t("settings.activity.label")}
+      <ChoiceRow<ActivityView>
+        label={t("settings.activity.label")}
         description={t("settings.activity.description")}
-        control={
-          <ChoiceGroup<ActivityView>
-            hideLabel
-            label={t("settings.activity.label")}
-            value={settings.activity ?? "simple"}
-            choices={[
-              { value: "simple", label: t("settings.activity.simple") },
-              { value: "detailed", label: t("settings.activity.detailed") },
-            ]}
-            onChange={(activity) => choose({ activity })}
-          />
-        }
+        value={settings.activity ?? "simple"}
+        choices={[
+          { value: "simple", label: t("settings.activity.simple") },
+          { value: "detailed", label: t("settings.activity.detailed") },
+        ]}
+        onChange={(activity) => choose({ activity })}
       />
     </SettingsSection>
   );

@@ -17,7 +17,7 @@ import { Button, FOCUS, Icon, IconButton, useInertBehind } from "@applycalm/ui";
 import { clockOrDay, count, isolated, listed } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { ReadFailed } from "../ReadFailed.tsx";
-import { chordLabel, onMac, pressedChord, STASH, UNDO, withShortcut } from "../shortcuts.ts";
+import { onMac, pressedChord, shortcutOf, STASH, UNDO, withShortcut } from "../shortcuts.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { titleOf } from "./mention-words.ts";
 import { snippetOf } from "./stash.ts";
@@ -111,17 +111,12 @@ function StashRow({ message, now, stash }: RowProps) {
   );
 }
 
-function useShortcut(chord: typeof STASH): string {
-  const { t } = useTranslation();
-  return chordLabel(chord, onMac(), { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") });
-}
-
 /** Why the box's message stays where it is, or a message stays in the list. */
 function useWhy(stash: StashMenuState): string | undefined {
   const { block, takeBlock, written, held, read, deleted } = stash;
   const { t } = useTranslation();
   const locale = useLocale();
-  const shortcut = useShortcut(STASH);
+  const shortcut = shortcutOf(t, STASH);
   if (written && block === "files") return t("composer.stash.files");
   if (block === "model" || takeBlock === "model") return t("composer.stash.model");
   if (block === "sending" || takeBlock === "sending") return t("composer.sending");
@@ -188,7 +183,7 @@ function StashMenu({ stash }: { readonly stash: StashMenuState }) {
   const { t } = useTranslation();
   const why = useWhy(stash);
   const problem = useProblem(stash);
-  const shortcut = useShortcut(STASH);
+  const shortcut = shortcutOf(t, STASH);
   // The line after the button is in the page before its words are, so `last:` never matches.
   const last = why === undefined && stash.held.length + stash.deleted.length === 0;
   return (

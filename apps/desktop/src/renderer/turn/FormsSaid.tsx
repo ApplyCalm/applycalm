@@ -1,7 +1,7 @@
 // What came of one answer for the forms it went to, with the way on where one did not get it.
 import { Button } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { AppWindow, Bookmark, Check, CircleAlert, type LucideIcon, RotateCcw } from "lucide-react";
+import { AppWindow, Bookmark, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ANSWER_MAX } from "../../shared/job.ts";
 import { count as counted } from "../format.ts";
@@ -11,19 +11,11 @@ import { PageLink } from "../workspace/PageLink.tsx";
 import { useAside } from "./aside.ts";
 import { useName, useNames } from "./form-names.ts";
 import { leadsThere, type Result, type ResultLine, resultLines } from "./form-results.ts";
-import { SaidLine } from "./SaidLine.tsx";
+import { DONE, FAILED, type Look, SaidLine, TROUBLE } from "./SaidLine.tsx";
 import { askKey } from "./question-steps.ts";
 import { useNotAgain } from "./shared-drafts.ts";
 import { followsNow } from "./use-site-answers.ts";
 import { type FormCame, savedBy, type SharedAnswers } from "./use-shared-answers.ts";
-
-interface Look {
-  readonly icon: LucideIcon;
-  readonly tone: string;
-}
-const DONE: Look = { icon: Check, tone: "text-success" };
-const TROUBLE: Look = { icon: CircleAlert, tone: "text-attention" };
-const FAILED: Look = { icon: CircleAlert, tone: "text-danger" };
 
 const LOOKS: Readonly<Record<Result, Look>> = {
   goesOn: DONE,

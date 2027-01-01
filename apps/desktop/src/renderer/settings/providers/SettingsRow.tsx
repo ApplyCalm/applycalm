@@ -14,6 +14,9 @@ interface SettingsRowProps {
   readonly heading?: "h3" | "h4";
 }
 
+/** A quiet button that is off looks sunken, so it does not read as one the person can press. */
+export const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+
 const BESIDE =
   "@min-[32rem]/row:grid @min-[32rem]/row:grid-cols-[minmax(8rem,1fr)_auto] @min-[32rem]/row:items-center @min-[32rem]/row:gap-8";
 

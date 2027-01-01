@@ -1,12 +1,11 @@
 import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@applycalm/ui";
 import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
 import { useOpenCodeModels } from "./opencode-models.ts";
 import type { ToolKey } from "../../../shared/providers.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
-import { MenuModels } from "./MenuModels.tsx";
+import { MenuModels, NoModels } from "./MenuModels.tsx";
 import type { RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import type { ToolModels } from "./tool-models.ts";
@@ -62,7 +61,6 @@ function Models(props: ModelProps) {
   const checking = props.refreshing || catalog === "checking";
   const list = catalog === "checking" ? direct : catalog === "failed" ? undefined : catalog;
   const available = source === "direct" && !!list?.length;
-  const title = t("settings.providers.modelRow");
   const empty =
     source === "free"
       ? t("settings.providers.openCode.empty")
@@ -76,19 +74,8 @@ function Models(props: ModelProps) {
         ) : (
           <FreeModels {...props} models={list} checking={checking} />
         )
-      ) : checking ? (
-        <SettingsRow title={title} description={t("settings.providers.checking")} />
       ) : (
-        <SettingsRow
-          part="no-models"
-          title={title}
-          description={why}
-          control={
-            <Button size="small" onClick={retry}>
-              {t("settings.providers.openCode.retry")}
-            </Button>
-          }
-        />
+        <NoModels checking={checking} why={why} retry={retry} />
       )}
       {source === "free"
         ? props.runs(false, {

@@ -13,7 +13,7 @@ import { nextPage, nothingNew, searchEnded, showsPages, unreadIn, waitingIn } fr
 import { PageRow } from "./PageRow.tsx";
 import { SearchNote } from "./SearchNote.tsx";
 import { SearchTrouble } from "./SearchTrouble.tsx";
-import { SearchWays } from "./SearchWays.tsx";
+import { looksFor, SearchWays } from "./SearchWays.tsx";
 import { useWebSearch } from "./use-web-search.ts";
 
 interface FoundPagesProps {
@@ -162,7 +162,7 @@ function Folded({ look, state }: FoundPagesProps) {
 function Instead({ look, state }: FoundPagesProps) {
   const { t } = useTranslation();
   const web = useWebSearch(state.settings);
-  if (!look.wishes.some(({ on }) => on)) return null;
+  if (!looksFor(look)) return null;
   return (
     <div className="flex flex-col items-start gap-3 px-4 py-6">
       <SearchTrouble web={web} />

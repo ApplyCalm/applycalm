@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { chordLabel, onMac, STASH } from "../shortcuts.ts";
+import { shortcutOf, STASH } from "../shortcuts.ts";
 import type { BoxDraft } from "./box-draft.ts";
 import { useKept } from "./kept.ts";
 import { putBlock } from "./stash.ts";
@@ -10,8 +10,7 @@ export function useSavedLine(draftKey: string, box: BoxDraft): string | undefine
   const { t } = useTranslation();
   const [{ said, held }] = useKept(stashes, draftKey);
   if (said !== "kept" || putBlock(box, false) !== "empty") return undefined;
-  const words = { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") };
-  const shortcut = chordLabel(STASH, onMac(), words);
+  const shortcut = shortcutOf(t, STASH);
   return held.length === 1
     ? t("composer.stash.savedOne", { shortcut })
     : t("composer.stash.savedMany", { shortcut });

@@ -1,7 +1,7 @@
 // What is new in an application's feed since a screen reader last heard of it, as T3 Code derives
 // what it announces of an open thread (threadActivityAnnouncement.ts, turnDetailAnnouncement.ts).
 import type { FeedItem, RunRow } from "../preview/model.ts";
-import { keysOf } from "./feed-parts.ts";
+import { keysOf, works } from "./feed-parts.ts";
 
 /** What the last reading of the feed held. */
 export interface Heard {
@@ -61,10 +61,6 @@ function speaks(item: FeedItem): boolean {
   if (item.kind === "approval") return item.waiting !== undefined;
   return !BESIDE.includes(item.kind);
 }
-
-// After a failed refresh a run has no end and no length, so it is not known to have ended.
-const works = (item: FeedItem): boolean =>
-  item.kind === "run" && (item.live === true || item.seconds === null);
 
 const stopsIn = (item: FeedItem | undefined): boolean =>
   item?.kind === "run" && item.stopping === true;

@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "@applycalm/ui";
 import type { ToolKey } from "../../../shared/providers.ts";
 import type { PiModels } from "../../../shared/settings.ts";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
-import { MenuModels } from "./MenuModels.tsx";
+import { MenuModels, NoModels } from "./MenuModels.tsx";
 import type { RunsOf } from "./RunsRow.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import type { ToolModels } from "./tool-models.ts";
@@ -23,7 +22,6 @@ export function PiRows(props: PiRowsProps) {
   const { models, previous } = viewOf(toolKey);
   const checking = models === "checking";
   const listed = checking ? previous : models === "failed" ? undefined : models;
-  const title = t("settings.providers.modelRow");
   const available = props.installed && !!listed?.length;
   const why =
     models === "failed" ? t("settings.providers.pi.failed") : t("settings.providers.pi.signIn");
@@ -31,19 +29,8 @@ export function PiRows(props: PiRowsProps) {
     <>
       {!props.installed ? null : listed?.length ? (
         <PiMenu models={listed} checking={checking} />
-      ) : checking ? (
-        <SettingsRow title={title} description={t("settings.providers.checking")} />
       ) : (
-        <SettingsRow
-          part="no-models"
-          title={title}
-          description={why}
-          control={
-            <Button size="small" onClick={() => retry(toolKey)}>
-              {t("settings.providers.openCode.retry")}
-            </Button>
-          }
-        />
+        <NoModels checking={checking} why={why} retry={() => retry(toolKey)} />
       )}
       {props.installed
         ? props.runs(available || (checking ? undefined : false), "no-models", checking)

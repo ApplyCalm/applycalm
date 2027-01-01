@@ -1,10 +1,7 @@
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
-import { SettingsRow } from "./SettingsRow.tsx";
-
-// A quiet button that is off looks sunken, so it does not read as one the person can press.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+import { OFF, SettingsRow } from "./SettingsRow.tsx";
 
 interface AccountsRowProps {
   /** Opens Add account's dialog. */

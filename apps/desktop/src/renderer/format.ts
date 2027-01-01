@@ -156,7 +156,7 @@ export function dayAndSecond(date: Date, now: Date, locale: Locale): string {
 
 /** The time of day for a moment of today, and the day with it for any other. */
 export const clockOrDay = (date: Date, now: Date, locale: Locale): string =>
-  date.toDateString() === now.toDateString() ? clock(date, locale) : dayAndClock(date, locale);
+  sameDay(date, now) ? clock(date, locale) : dayAndClock(date, locale);
 
 export function duration(seconds: number, locale: Locale): string {
   const minutes = Math.floor(seconds / 60);

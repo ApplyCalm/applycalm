@@ -7,6 +7,7 @@ import { count } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import type { CodexView } from "./provider-status.ts";
+import { OFF } from "./SettingsRow.tsx";
 
 /** How Codex signs in, as T3 Code's Codex offers: a ChatGPT account, or an OpenAI API key. */
 export type SignInMethod = "chatgpt" | "apiKey";
@@ -42,9 +43,6 @@ export function offersSignIn({
   if (codex.folderUnusable === true) return false;
   return codex.state === "signedOut" || (codex.signedIn && codex.accountKind !== null);
 }
-
-// A held button looks held, as the page's others do.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
 
 interface SignInButtonsProps {
   readonly state: KeySignInState;

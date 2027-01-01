@@ -1,7 +1,7 @@
 // Who drives the page on show and what the toolbar offers there, for the application that is open.
 import type { BrowserActivity } from "../../shared/job.ts";
 
-type Fill = Extract<BrowserActivity, object>;
+export type Fill = Extract<BrowserActivity, object>;
 export type Control = Fill | { readonly handBack: string };
 
 interface Pane {

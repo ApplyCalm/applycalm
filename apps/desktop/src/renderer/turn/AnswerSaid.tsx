@@ -1,20 +1,17 @@
 // What came of the person's last answer on Your turn, over the page until they close it.
 import { IconButton } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { Check, CircleAlert, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { count, isolated } from "../format.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import type { WaitingJob } from "../frame/waiting-now.ts";
 import { useLocale } from "../i18n.ts";
 import { FormsSaid, type FormsSaidProps } from "./FormsSaid.tsx";
-import { SaidLine } from "./SaidLine.tsx";
+import { DONE, FAILED, SaidLine, TROUBLE } from "./SaidLine.tsx";
 import { type Answered, type Follows, followsNow, type SiteAnswers } from "./use-site-answers.ts";
 
 const nameOf = ({ company, role }: WaitingJob): string => isolated(company === "" ? role : company);
-
-const DONE = { icon: Check, tone: "text-success" };
-const TROUBLE = { icon: CircleAlert, tone: "text-attention" };
 
 const yesWords = (t: TFunction, next: Follows, many: number, n: string): string =>
   ({
@@ -51,11 +48,7 @@ function Lines({ said, shared }: Shared & { readonly said: Answered }) {
     ["late", TROUBLE, (name: string) => t("turn.said.late", { name })],
     ["already", TROUBLE, (name: string) => t("turn.said.already", { name })],
     ["unread", TROUBLE, (name: string) => t("turn.said.unread", { name })],
-    [
-      "failed",
-      { icon: CircleAlert, tone: "text-danger" },
-      (name: string) => t("turn.said.failed", { name }),
-    ],
+    ["failed", FAILED, (name: string) => t("turn.said.failed", { name })],
   ] as const;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1 self-center">

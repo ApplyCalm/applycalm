@@ -6,9 +6,7 @@ import type { ProviderId } from "../../../shared/providers.ts";
 import { ADD_STEPS, type AddProviderStep } from "./add-provider.ts";
 import { NameStep, Pane, ProviderStep, Refusal, StepList, ToolStep } from "./AddProviderSteps.tsx";
 import { type AddProviderForm, type AddProviderProps, useAddProvider } from "./use-add-provider.ts";
-
-// A quiet button that is off looks sunken, so it does not read as one the person can press.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+import { OFF } from "./SettingsRow.tsx";
 
 type Panes = Partial<Record<AddProviderStep, HTMLElement>>;
 

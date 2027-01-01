@@ -44,12 +44,13 @@ export const onMac = (): boolean => navigator.platform.startsWith("Mac");
 
 export const onWindows = (): boolean => navigator.platform.startsWith("Win");
 
+/** A chord's keys as this computer writes them, in the person's language. */
+export const shortcutOf = (t: TFunction, chord: Chord): string =>
+  chordLabel(chord, onMac(), { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") });
+
 /** A control's name with its shortcut, as its hover shows them. */
 export const withShortcut = (t: TFunction, name: string, chord: Chord): string =>
-  t("frame.withShortcut", {
-    name,
-    shortcut: chordLabel(chord, onMac(), { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") }),
-  });
+  t("frame.withShortcut", { name, shortcut: shortcutOf(t, chord) });
 
 // A menu or a dialog has the keys while it is open, wherever the focus is, so a page's shortcut
 // waits until it closes. Settings, drawn as a window over the page, counts as one.
