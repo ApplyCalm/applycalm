@@ -70,7 +70,7 @@ export function textRuns(): TextRun[] {
   const painted = { visibilityProperty: true, opacityProperty: true };
   // No fill at all is written as rgba(255, 255, 255, 0) or oklab(1 0 0 / 0).
   const hides = (at: Element) =>
-    at.checkVisibility(painted) && !/[,/] 0\)$/.test(getComputedStyle(at).backgroundColor);
+    at.checkVisibility(painted) && !/(^rgba.*,|\/) 0\)$/.test(getComputedStyle(at).backgroundColor);
   const owners = [...document.querySelectorAll("*")];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
