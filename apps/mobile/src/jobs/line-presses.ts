@@ -1,7 +1,7 @@
 // What the person presses on the waiting line in the list, each once and one at a time. The next
 // list the computer sends shows where the line stands.
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
-import type { Told } from "./open-job.ts";
+import type { Told } from "@applycalm/core/phone-side/open-job";
 
 export type LinePress =
   | {

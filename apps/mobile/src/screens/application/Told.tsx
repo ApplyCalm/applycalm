@@ -3,7 +3,7 @@ import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import type { LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import type { Told as Outcome } from "../../jobs/open-job.ts";
+import type { Told as Outcome } from "@applycalm/core/phone-side/open-job";
 import { Banner } from "../../parts/Banner.tsx";
 import type { Colours } from "../../theme/tokens.ts";
 

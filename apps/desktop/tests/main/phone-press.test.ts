@@ -14,8 +14,8 @@ import {
 } from "../../src/shared/job.ts";
 import { StopJobSchema } from "../../src/shared/stop-job.ts";
 import { CV_PAGES_MAX } from "@applycalm/core/phone-link/job";
-import { COMMENT_MAX } from "../../../mobile/src/jobs/cv-review.ts";
-import { ANSWER_MAX, type Press } from "../../../mobile/src/jobs/press.ts";
+import { COMMENT_MAX } from "@applycalm/core/phone-side/cv-review";
+import { ANSWER_MAX, type Press } from "@applycalm/core/phone-side/press";
 
 const application = "7";
 const REVISION = "a".repeat(64);

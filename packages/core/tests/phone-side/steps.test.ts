@@ -1,8 +1,8 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { stepsOf } from "../../../src/screens/application/steps.ts";
-import { ANSWERED } from "../../jobs/open-here.ts";
+import type { PhoneJob } from "../../src/phone-link/job.ts";
+import { stepsOf } from "../../src/phone-side/steps.ts";
+import { ANSWERED } from "./open-here.ts";
 
 const statesAt = (step: NonNullable<PhoneJob["step"]>) =>
   stepsOf({ ...ANSWERED, step })?.map(({ state }) => state);

@@ -9,7 +9,7 @@ import type { OpenCv } from "../../src/jobs/open-cv.ts";
 import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { allowed, answers, comesBack, FILE, MAPS, openedCv } from "./cv-here.ts";
-import { callsOf, callTo, refuse } from "./open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 
 const NEXT = { ...MAPS, mark: "b".repeat(64) };
 const types = (cv: OpenCv, title: string) => {

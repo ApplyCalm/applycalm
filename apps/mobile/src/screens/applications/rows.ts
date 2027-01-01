@@ -1,12 +1,12 @@
 // The rows of Applications: what each says of its application, and which of them a choice or a
 // search shows. The words agree with Needs you, as both come from the same message.
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import type { Listed } from "../../jobs/application-list.ts";
+import type { Listed } from "@applycalm/core/phone-side/application-list";
 import { plain } from "../../language-choices.ts";
 import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
-import { type LineRow, lineRows } from "../line-rows.ts";
+import { type LineRow, lineRows } from "@applycalm/core/phone-side/line-rows";
 import { type NeedLine, needLines } from "@applycalm/core/phone-link/need-lines";
-import { askedOn } from "../need-lines.ts";
+import { askedOn } from "@applycalm/core/phone-side/needs";
 
 export type Status = Listed["status"];
 

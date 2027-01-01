@@ -1,6 +1,6 @@
 // The CV and the language the person picks on the fit card, before they press Tailor and fill. As
 // on the desktop, the CV the agent proposes and the posting's language stand until they pick others.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { PhoneJob } from "../phone-link/job.ts";
 
 export type Fit = NonNullable<PhoneJob["fit"]>;
 

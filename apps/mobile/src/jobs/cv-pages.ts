@@ -10,7 +10,7 @@ import {
 } from "@applycalm/core/phone-link/job";
 import { Option, Schema } from "effect";
 import type { SentCv } from "./cv-covers.ts";
-import type { Ask } from "./open-job.ts";
+import type { Ask } from "@applycalm/core/phone-side/open-job";
 
 /** Why there are no pages: the CV changed, is gone or waits no more, the agent is at work, or the
  * file is one the computer draws no pages of. */

@@ -15,11 +15,11 @@ import { QUIET_MS, useComputerNow, useHeld, useLinePresses, useLink } from "../u
 import { ToldBanner } from "./application/Told.tsx";
 import { useAfterInitial } from "./ApplicationRow.tsx";
 import { NewJobs } from "./finds/NewJobs.tsx";
-import { atWorkBeside } from "./line-rows.ts";
+import { atWorkBeside } from "@applycalm/core/phone-side/line-rows";
 import { LineCard } from "./LineCard.tsx";
 import { LoadingRows } from "./LoadingRows.tsx";
-import type { Need } from "./need-lines.ts";
-import { needGroups } from "./need-groups.ts";
+import type { Need } from "@applycalm/core/phone-side/needs";
+import { needGroups } from "@applycalm/core/phone-side/need-groups";
 import { NeedRow } from "./NeedRow.tsx";
 import { overLists } from "./pinned.ts";
 import { ReadyCard } from "./ReadyCard.tsx";

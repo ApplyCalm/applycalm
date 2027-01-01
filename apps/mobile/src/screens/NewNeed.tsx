@@ -16,7 +16,7 @@ import { cardLanding, newNeeds } from "../phone.ts";
 import { useBeside, useColours } from "../theme/look.tsx";
 import { CORNER, HAIRLINE, MOST, ROW_PRESSED, SPACE, TOUCH, WIDEST } from "../theme/tokens.ts";
 import { useNewNeeds } from "../use.ts";
-import type { Need } from "./need-lines.ts";
+import type { Need } from "@applycalm/core/phone-side/needs";
 import { needMark, needWords } from "./need-words.ts";
 
 interface SaysProps {

@@ -2,19 +2,11 @@
 // The test plays the computer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PhoneApplications } from "@applycalm/core/phone-link/applications";
-import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
-import { ApplicationList, REST_MS } from "../../src/jobs/application-list.ts";
-import {
-  connection,
-  type Here,
-  here,
-  LIMIT,
-  NAME,
-  needs,
-  ROW,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import type { PhoneApplications } from "../../src/phone-link/applications.ts";
+import { FIRST_CALLS } from "../../src/phone-link/messages.ts";
+import { ApplicationList, REST_MS } from "../../src/phone-side/application-list.ts";
+import { connection, type Here, here, LIMIT, NAME, needs, ROW } from "./phone-here.ts";
+import { type Guest, until } from "./test-computer.ts";
 import { callsOf, callTo, refuse } from "./open-here.ts";
 
 type Row = PhoneApplications["applications"][number];

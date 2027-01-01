@@ -13,7 +13,7 @@ import {
   isKept,
   keeping,
   type Review,
-} from "../../jobs/cv-review.ts";
+} from "@applycalm/core/phone-side/cv-review";
 import { Button } from "../../parts/Button.tsx";
 import { Field } from "../../parts/Field.tsx";
 import { IconButton } from "../../parts/IconButton.tsx";

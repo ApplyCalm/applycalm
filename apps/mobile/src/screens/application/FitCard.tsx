@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { Screens } from "../../screens.ts";
 import { isolated, joined } from "../../isolated.ts";
-import { choiceOf, type Fit, type Picked } from "../../jobs/fit-choice.ts";
+import { choiceOf, type Fit, type Picked } from "@applycalm/core/phone-side/fit-choice";
 import { nameOfLanguage } from "../../language-names.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";

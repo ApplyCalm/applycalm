@@ -8,7 +8,7 @@ import { useLanguage } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { useDayNow } from "../use.ts";
 import { resetWords, timeOf } from "./finds/look-words.ts";
-import type { Rests } from "./line-rows.ts";
+import type { Rests } from "@applycalm/core/phone-side/line-rows";
 
 /** When the line tries an account whose agent told no reset. */
 function tryWords(t: TFunction, { at, trying }: Rests, now: Parameters<typeof timeOf>[1]): string {

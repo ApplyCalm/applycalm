@@ -1,5 +1,5 @@
 // What stays over the lists: that they are old, that a press is on its way, or what became of it.
-import type { ListShown } from "../jobs/application-list.ts";
+import type { ListShown } from "@applycalm/core/phone-side/application-list";
 import type { LineShown } from "../jobs/line-presses.ts";
 
 type Over = "lost" | "old" | "slow" | "told";

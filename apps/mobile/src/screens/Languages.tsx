@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { Screens } from "../screens.ts";
-import { choiceOf, type Fit } from "../jobs/fit-choice.ts";
+import { choiceOf, type Fit } from "@applycalm/core/phone-side/fit-choice";
 import { languageChoices, languagesWith } from "../language-choices.ts";
 import { useLanguage } from "../theme/look.tsx";
 import { useJob } from "../use.ts";

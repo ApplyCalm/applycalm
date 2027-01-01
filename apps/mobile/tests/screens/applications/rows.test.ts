@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import type { Listed } from "../../../src/jobs/application-list.ts";
+import type { Listed } from "@applycalm/core/phone-side/application-list";
 import {
   chosenRows,
   countsOf,

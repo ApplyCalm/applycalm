@@ -7,7 +7,7 @@ import { askServer } from "@applycalm/server-contract/client";
 import { AppTooOld } from "@applycalm/server-contract/refusals";
 import { Effect, Redacted, Schema } from "effect";
 import { TOKEN_MS } from "../../src/notices/notices.ts";
-import { callsOf } from "../jobs/open-here.ts";
+import { callsOf } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { answers } from "../finds/look-here.ts";
 import { connection, LIMIT, state } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { TestComputer, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";

@@ -16,7 +16,7 @@ import { needMark } from "../need-words.ts";
 import { StartForm } from "../start/StartForm.tsx";
 import type { CardOf } from "./card.ts";
 import { limitWords, stepsAfter } from "./next-step.ts";
-import { sendsAgain } from "./waits.ts";
+import { sendsAgain } from "@applycalm/core/phone-side/waits";
 import { whyWords } from "./why-words.ts";
 
 /** The person's own Stop, Take control or work on another application is no fault. */

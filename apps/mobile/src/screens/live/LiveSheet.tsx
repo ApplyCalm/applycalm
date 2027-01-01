@@ -1,7 +1,7 @@
 import type { LivePage } from "../../live/live-page.ts";
 import type { PageShown } from "../../live/page-shown.ts";
 import { Sheet } from "../../parts/Sheet.tsx";
-import type { HeldForm } from "../application/waits.ts";
+import type { HeldForm } from "@applycalm/core/phone-side/waits";
 import { ListChoices } from "./ListChoices.tsx";
 import { HandBackQuestion } from "./HandBackQuestion.tsx";
 import { PageMessage } from "./PageMessage.tsx";

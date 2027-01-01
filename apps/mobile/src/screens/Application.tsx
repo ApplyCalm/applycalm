@@ -45,7 +45,7 @@ import {
   quiet,
   stopped,
   workOf,
-} from "./application/waits.ts";
+} from "@applycalm/core/phone-side/waits";
 import { needMark, needWords } from "./need-words.ts";
 import { NextNeed } from "./NextNeed.tsx";
 import { toApplication } from "./to-application.ts";

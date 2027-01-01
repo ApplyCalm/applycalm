@@ -1,7 +1,7 @@
 import { deepEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { needGroups } from "../../src/screens/need-groups.ts";
-import type { Need } from "../../src/screens/need-lines.ts";
+import { needGroups } from "../../src/phone-side/need-groups.ts";
+import type { Need } from "../../src/phone-side/needs.ts";
 
 const need = (application: string, kind: Need["kind"]): Need => ({
   application,

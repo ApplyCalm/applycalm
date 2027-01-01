@@ -16,8 +16,8 @@ import {
   stopped,
   waitsNow,
   workOf,
-} from "../../../src/screens/application/waits.ts";
-import { ANSWERED, JOB } from "../../jobs/open-here.ts";
+} from "../../src/phone-side/waits.ts";
+import { ANSWERED, JOB } from "./open-here.ts";
 
 const FREE = { ...ANSWERED, waits: null, busy: false, turn: null, ended: null, retry: null };
 const ended = { reason: "stopped" };

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import { type AskedSite, type Opened, openAskedSite } from "../../jobs/asked-site.ts";
+import { type AskedSite, type Opened, openAskedSite } from "@applycalm/core/phone-side/asked-site";
 import { Button } from "../../parts/Button.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { link } from "../../phone.ts";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { choiceOf, type Fit, sameFit } from "../../src/jobs/fit-choice.ts";
+import { choiceOf, type Fit, sameFit } from "../../src/phone-side/fit-choice.ts";
 
 const cv = (id: string) => ({ id, name: "Support", language: "en", title: "Support engineer" });
 const FIT: Fit = {

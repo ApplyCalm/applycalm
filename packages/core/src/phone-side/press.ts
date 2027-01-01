@@ -1,6 +1,6 @@
 // What the person can press on an application, in the words of the computer's own calls, and
 // whether what a press answered still waits (ARCHITECTURE §8). Each names what it answers.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { PhoneJob } from "../phone-link/job.ts";
 
 /** The longest answer the computer takes (the desktop's shared/job.ts). */
 export const ANSWER_MAX = 4000;

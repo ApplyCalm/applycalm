@@ -15,7 +15,7 @@ import {
   ownGoes,
   type Review,
   sending as sendingFile,
-} from "../../jobs/cv-review.ts";
+} from "@applycalm/core/phone-side/cv-review";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Marked } from "../../parts/Marked.tsx";
@@ -26,7 +26,7 @@ import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import type { CardOf } from "./card.ts";
 import { CvChange, type ReviewProps } from "./CvChange.tsx";
-import { revising, sendsAgain } from "./waits.ts";
+import { revising, sendsAgain } from "@applycalm/core/phone-side/waits";
 
 /** What the computer puts between the parts of a heading in the CV. */
 const PART = " · ";

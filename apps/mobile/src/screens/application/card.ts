@@ -1,5 +1,5 @@
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import type { OpenJob } from "../../jobs/open-job.ts";
+import type { OpenJob } from "@applycalm/core/phone-side/open-job";
 
 /** What every card of an application needs beside its own part. */
 export interface CardOf {

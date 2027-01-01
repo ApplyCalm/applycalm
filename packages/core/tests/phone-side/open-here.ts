@@ -1,18 +1,12 @@
 // A phone with one application open, against the real connection. The test plays the computer.
-import type { CvApproved, PhoneJob } from "@applycalm/core/phone-link/job";
-import { JobDesk } from "../../src/jobs/desk.ts";
-import type { JobShown, OpenJob } from "../../src/jobs/open-job.ts";
-import type { Press } from "../../src/jobs/press.ts";
-import {
-  type Call,
-  callTo,
-  type Here,
-  here,
-  paired,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import type { CvApproved, PhoneJob } from "../../src/phone-link/job.ts";
+import { JobDesk } from "../../src/phone-side/desk.ts";
+import type { JobShown, OpenJob } from "../../src/phone-side/open-job.ts";
+import type { Press } from "../../src/phone-side/press.ts";
+import { type Call, callTo, type Here, here, paired } from "./phone-here.ts";
+import { type Guest, until } from "./test-computer.ts";
 
-export { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+export { callsOf, callTo, refuse } from "./phone-here.ts";
 
 const APPLICATION = "7";
 const QUESTION = {

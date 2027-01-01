@@ -6,7 +6,7 @@ import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { LookList } from "../../src/finds/look-list.ts";
 import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
-import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { allowed, answers, carriedOut, changed, comesBack } from "./look-here.ts";
 
 const row = (name: string) => ({

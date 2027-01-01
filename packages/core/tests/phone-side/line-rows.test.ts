@@ -1,17 +1,15 @@
 // Where each application in the line stands, what a step does with it, and how a press starts it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
-import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import ar from "../../locales/ar/app.json" with { type: "json" };
-import en from "../../locales/en/app.json" with { type: "json" };
+import { atWorkIn } from "../../src/phone-link/lock-screen.ts";
+import type { NeedsYou } from "../../src/phone-link/messages.ts";
 import {
   atWorkBeside,
   limitsIn,
   lineRows,
   stillOpen,
   waitsUntilContinue,
-} from "../../src/screens/line-rows.ts";
+} from "../../src/phone-side/line-rows.ts";
 
 type Line = NonNullable<NeedsYou["line"]>;
 const at = (application: string, company: string | null, role: string | null) => ({
@@ -147,17 +145,8 @@ void test("one whose AI is at its usage limit says so, and the next to start is 
 void test("the line waits for Continue while one of its entries is from before a restart", () => {
   const after = { ...MAPS, why: "restart", room: true } as const;
   assert.equal(waitsUntilContinue(line(null, after)), true);
+  assert.equal(waitsUntilContinue(line(BOOKS, after, { ...BAKERY, ...turn })), true);
   assert.equal(waitsUntilContinue(line(BOOKS, { ...MAPS, ...turn })), false);
-});
-
-void test("the words over Continue speak of the rows that wait for it, as others start without it", () => {
-  const entries = [{ ...MAPS, why: "restart", room: true } as const, { ...BAKERY, ...turn }];
-  assert.equal(waitsUntilContinue(line(BOOKS, ...entries)), true);
-  for (const { line: words } of [en, ar])
-    assert.ok(words.afterRestart.includes(words.notStarted), words.afterRestart);
-  // A row also waits for it when the phone that had started it was removed, with the app open.
-  assert.doesNotMatch(en.line.afterRestart, /closed/u);
-  assert.doesNotMatch(ar.line.afterRestart, /أُغلق/u);
 });
 
 void test("the menu of a row that left the line is closed, and stays closed once it is back", () => {

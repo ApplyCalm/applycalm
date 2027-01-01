@@ -12,7 +12,13 @@ import { Rows } from "../parts/Rows.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { ApplicationRow, useAfterInitial } from "./ApplicationRow.tsx";
-import { type Line, limitsIn, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
+import {
+  type Line,
+  limitsIn,
+  lineRows,
+  stillOpen,
+  waitsUntilContinue,
+} from "@applycalm/core/phone-side/line-rows";
 import { LimitNote } from "./LimitNote.tsx";
 import { reasonOf, WAITS } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";

@@ -2,7 +2,7 @@
 // They are held in memory alone, and only while the list is before the person.
 import { CvPicture } from "@applycalm/core/phone-link/cvs";
 import { Option, Schema } from "effect";
-import type { Ask } from "./open-job.ts";
+import type { Ask } from "@applycalm/core/phone-side/open-job";
 
 /** The file of a CV that employers get: the person's own, or ApplyCalm's PDF. */
 export interface SentCv {

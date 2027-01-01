@@ -1,14 +1,14 @@
-// The applications the person opened on the phone since the app started, each kept in step with the
-// connection. They are gone with the app, and once the phone has no computer.
-import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
+// The applications the person opened since the app started, each kept in step with the
+// connection. They are gone with the app, and once there is no computer.
+import type { ComputerLink } from "./computer-link.ts";
 import { OpenJob } from "./open-job.ts";
 
 export class JobDesk {
-  readonly #link: PhoneLink;
+  readonly #link: ComputerLink;
   readonly #jobs = new Map<string, OpenJob>();
   #open: boolean;
 
-  constructor(link: PhoneLink) {
+  constructor(link: ComputerLink) {
     this.#link = link;
     this.#open = link.isOpen();
     link.listen(() => this.#follow());

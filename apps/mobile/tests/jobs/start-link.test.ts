@@ -13,7 +13,7 @@ import {
   NAME,
 } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
-import { callsOf, callTo, refuse } from "./open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 
 const LINK = "https://jobs.example.com/12?id=1&src=2";
 const CALL = "startJob";

@@ -1,7 +1,7 @@
 // What the phone shows of the applications that wait for the agent, and of those at work beside
 // them: the desktop's renderer/frame/line-rows.ts, for the names a phone hears.
-import { atWorkIn } from "@applycalm/core/phone-link/lock-screen";
-import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import { atWorkIn } from "../phone-link/lock-screen.ts";
+import type { NeedsYou } from "../phone-link/messages.ts";
 
 export type Line = NonNullable<NeedsYou["line"]>;
 type Entry = Line["entries"][number];

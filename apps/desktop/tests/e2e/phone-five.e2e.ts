@@ -7,9 +7,9 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { JobDesk } from "../../../mobile/src/jobs/desk.ts";
-import { asApplied, marksApplied } from "../../../mobile/src/screens/application/waits.ts";
-import { needAfter } from "../../../mobile/src/screens/next-need.ts";
+import { JobDesk } from "@applycalm/core/phone-side/desk";
+import { asApplied, marksApplied } from "@applycalm/core/phone-side/waits";
+import { needAfter } from "@applycalm/core/phone-side/next-need";
 import { startFormServer } from "../forms/server.ts";
 import { type RunningApp, shown, STEP_MS, watchFront } from "./app.ts";
 import {

@@ -6,7 +6,7 @@ import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { typing } from "../../src/profile/form-draft.ts";
 import { OpenForm } from "../../src/profile/open-form.ts";
 import { allowed } from "../jobs/cv-here.ts";
-import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { answers, ENTRY, JOB, knows, openedForm, PROFILE, returns, STUDY } from "./profile-here.ts";

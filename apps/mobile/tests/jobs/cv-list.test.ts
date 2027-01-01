@@ -11,7 +11,7 @@ import type { CallEnd } from "@applycalm/core/phone-side/calls";
 import { here, LIMIT, needs } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { allowed, answers, comesBack } from "./cv-here.ts";
-import { callsOf, callTo, refuse } from "./open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 
 const row = (id: string, name: string): PhoneCvs["cvs"][number] => ({
   id,
