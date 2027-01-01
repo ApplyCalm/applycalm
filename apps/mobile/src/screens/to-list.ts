@@ -10,11 +10,13 @@ interface Open {
   readonly routes: readonly { readonly name: string }[];
 }
 
-/** What the navigator does to come to the list of what waits, or nothing where that would lose
- * something. The list would be empty where the phone knows that nothing waits, so all applications
- * show there. It is StackActions.popTo, written out as in to-application.ts. */
-export function toList({ key, routes }: Open, waiting: readonly unknown[] | undefined) {
+/** Return to a tab only if closing the screens above it loses no drafts. */
+export function toTab({ key, routes }: Open, screen: Tab) {
   if (routes.some(({ name }) => HOLDS.some((holds) => holds === name))) return undefined;
-  const screen: Tab = waiting?.length === 0 ? ALL : NEEDS;
   return { type: "POP_TO", payload: { name: "tabs", params: { screen } }, target: key };
+}
+
+/** Show all applications when the phone knows that nothing waits. */
+export function toList(stack: Open, waiting: readonly unknown[] | undefined) {
+  return toTab(stack, waiting?.length === 0 ? ALL : NEEDS);
 }

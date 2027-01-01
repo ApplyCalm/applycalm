@@ -36,7 +36,8 @@ export type FormTold =
 /** How a press ended that closes the form, and the CVs whose own file it kept from employers. */
 export interface FormDone {
   readonly how: "saved" | "removed";
-  readonly stopped: readonly Named[];
+  /** A later read can confirm the change, but only the reply names the affected CVs. */
+  readonly stopped: readonly Named[] | undefined;
 }
 
 export interface FormShown {
@@ -299,7 +300,7 @@ export class OpenForm {
   ) {
     const read = { old: !this.#open, trouble: undefined };
     if (now === null) {
-      if (pressed?.press.kind === "remove") this.#finish({ how: "removed", stopped: [] });
+      if (pressed?.press.kind === "remove") this.#finish({ how: "removed", stopped: undefined });
       else {
         this.#show(read);
         this.#gone(pressed?.press);
@@ -313,7 +314,7 @@ export class OpenForm {
     }
     const { press, came } = pressed;
     if (came === "unknown" && same === "kept") {
-      this.#finish({ how: "saved", stopped: [] });
+      this.#finish({ how: "saved", stopped: undefined });
       return;
     }
     const mark = press.kind === "save" ? now.mark : now.removal?.mark;

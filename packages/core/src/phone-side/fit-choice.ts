@@ -10,10 +10,10 @@ export interface Picked {
   readonly language?: string;
 }
 
-/** The choice as it stands. There is no CV once the proposed one is removed, until another is picked. */
+/** Removing a picked CV must not silently put the proposed one in its place. */
 export function choiceOf({ cvs, proposed, language }: Fit, picked: Picked) {
-  const has = (id: string | undefined) => cvs.some((cv) => cv.id === id);
-  const cv = has(picked.cv) ? picked.cv : has(proposed) ? proposed : undefined;
+  const chosen = picked.cv ?? proposed;
+  const cv = cvs.find(({ id }) => id === chosen)?.id;
   return { cv, language: picked.language ?? language };
 }
 

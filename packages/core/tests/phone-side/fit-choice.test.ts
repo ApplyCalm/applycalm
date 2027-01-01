@@ -22,7 +22,9 @@ void test("a CV the person removed on the computer is no choice", () => {
   const left = { ...FIT, cvs: [cv("1")] };
   assert.equal(choiceOf(left, {}).cv, undefined);
   assert.equal(choiceOf(left, { cv: "1" }).cv, "1");
-  assert.equal(choiceOf({ ...FIT, cvs: [cv("2")] }, { cv: "1" }).cv, "2");
+  const remaining = { ...FIT, cvs: [cv("2")] };
+  assert.equal(choiceOf(remaining, { cv: "1" }).cv, undefined);
+  assert.equal(choiceOf(remaining, { cv: "2" }).cv, "2");
 });
 
 void test("what the person picked stands only for the same proposal", () => {

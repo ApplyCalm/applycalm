@@ -168,6 +168,7 @@
     "proposed": "Proposed",
     "why": "Why {{cv}}",
     "proposedGone": "The agent proposed {{cv}}, which you removed. Choose another CV.",
+    "pickedGone": "The CV you chose is gone. Choose another.",
     "language": "Application language",
     "postingLanguage": "As in the posting",
     "languageHelp": "The agent writes your answers and any email in this language. Your CV keeps its own language."
@@ -351,7 +352,8 @@
       "doneHelp": "The application moved to Archived. You can bring it back on your computer."
     },
     "fit": {
-      "noneLeft": "The agent proposed {{cv}}, which you removed. Add a CV on your computer, then choose it here."
+      "noneLeft": "The agent proposed {{cv}}, which you removed. Add a CV on your computer, then choose it here.",
+      "pickedLast": "The CV you chose is gone. Add a CV on your computer, then choose it here."
     },
     "cv": {
       "review": "Review the changes to your CV ({{number}})",
@@ -874,6 +876,7 @@
       "goneTyped": "This was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it.",
       "sameName": "Your computer has not taken this. Something with the same name was added there meanwhile, and it says other things. Press Save again only if you want both.",
       "stopped": "Employers now get ApplyCalm’s file for these CVs, because your own file does not have the change: {{names}}. You can choose your file again on the CV’s page.",
+      "checkFiles": "This phone couldn’t confirm whether any CVs switched to ApplyCalm’s file. In CVs, open each CV and check “{{section}}”.",
       "goneAnew": "This was removed, so it can’t be saved here. You can add it again with what you typed.",
       "goneJob": "The job of this entry was removed, so nothing can be saved here. What you typed stays until you go back, so you can copy it."
     },
@@ -905,6 +908,7 @@
     "noEntries": "No entries yet. Add what you did here, one piece of work at a time.",
     "keptOut": "Not used in tailored CVs",
     "openCv": "Open {{name}}",
+    "openCvs": "Open CVs",
     "anew": {
       "job": "Add as a new job",
       "entry": "Add as a new entry",

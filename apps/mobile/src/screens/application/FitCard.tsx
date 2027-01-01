@@ -18,6 +18,7 @@ import { Marked } from "../../parts/Marked.tsx";
 import { Option } from "../../parts/Option.tsx";
 import { OwnSide } from "../../parts/OwnSide.tsx";
 import { Question } from "../../parts/Question.tsx";
+import { Said } from "../../parts/Said.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { type Colours, SPACE } from "../../theme/tokens.ts";
@@ -51,22 +52,26 @@ function Points({ title, points, icon, tone }: PointsProps) {
   );
 }
 
+function MissingCv({ fit, picked }: Pick<FitProps, "fit" | "picked">) {
+  const { t } = useTranslation();
+  const none = fit.cvs.length === 0;
+  if (fit.removed === undefined || (picked.cv !== undefined && picked.cv !== fit.proposed))
+    return <Said>{none ? t("job.fit.pickedLast") : t("fit.pickedGone")}</Said>;
+  const gone = { cv: isolated(fit.removed) };
+  return <Said>{none ? t("job.fit.noneLeft", gone) : t("fit.proposedGone", gone)}</Said>;
+}
+
 /** The person's CVs, with the one the agent proposes and its reasons. */
 function CvPick({ open, off, fit, picked }: FitProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { cv: chosen } = choiceOf(fit, picked);
   const proposed = fit.cvs.find(({ id }) => id === fit.proposed);
-  const gone = { cv: isolated(fit.removed ?? "") };
   return (
     <Card>
       <View style={{ gap: SPACE.m, padding: SPACE.l }}>
         <Marked {...needMark("fit")} text={needWords(t, "fit")} state />
-        {fit.removed === undefined ? null : (
-          <Words>
-            {fit.cvs.length === 0 ? t("job.fit.noneLeft", gone) : t("fit.proposedGone", gone)}
-          </Words>
-        )}
+        {chosen === undefined ? <MissingCv {...{ fit, picked }} /> : null}
         {fit.cvs.length === 0 ? null : (
           <View
             accessibilityRole="radiogroup"

@@ -50,7 +50,7 @@ void test("what a form did is said as the person comes back from it, until they 
     profile.tells({ how: "saved", stopped: [{ id: "7", name: "Maps" }] });
     profile.watched(true);
     profile.watched(false);
-    assert.equal(profile.shown().told?.stopped.length, 1);
+    assert.equal(profile.shown().told?.stopped?.length, 1);
     profile.heard();
     assert.equal(profile.shown().told, undefined);
   }),
