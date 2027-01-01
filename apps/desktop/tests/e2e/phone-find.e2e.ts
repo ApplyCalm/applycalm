@@ -14,7 +14,11 @@ import { LookDesk } from "../../../mobile/src/finds/look-desk.ts";
 import { LookList } from "../../../mobile/src/finds/look-list.ts";
 import type { LookShown } from "../../../mobile/src/finds/open-look.ts";
 import { CvList } from "../../../mobile/src/jobs/cv-list.ts";
+import { followEmployer, keepJobs, listEmployers } from "@applycalm/core/followed-employers";
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { freshFolder, LIMIT, providerRootOf, shown, STEP_MS, watchFront } from "./app.ts";
 import {
   BOARD,
@@ -98,15 +102,48 @@ async function hearsItsName({ page }: Way, { row, settled }: Search): Promise<vo
   await settled("the new name", ({ look }) => look?.name === named.name);
 }
 
-/** What the person does on the page of followed employers can change a row the phone shows. */
-async function hearsOfTheirJobs({ page }: Way, link: PhoneLink): Promise<void> {
+type Found = NonNullable<LookShown["look"]>["jobs"][number];
+
+/** Has `job` of the search be a new one of an employer the person follows, and gives its id there. */
+function followed(userData: string, { id, title, company }: Found): Promise<number> {
+  const seeding = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = { system: "lever", board: "kestrel-maps", name: company, words: "" } as const;
+    const employer = yield* followEmployer(at);
+    yield* keepJobs(employer.id, []);
+    yield* keepJobs(employer.id, [{ job: "k-1", title, place: "" }]);
+    const address = "https://jobs.lever.co/kestrel-maps/k-1";
+    yield* sql`UPDATE found_jobs SET address = ${address} WHERE id = ${Number(id)}`;
+    return (yield* listEmployers)[0]?.jobs[0]?.id ?? assert.fail("The employer has no new job");
+  });
+  const workspace = storageLayer(join(userData, "workspace"));
+  return Effect.runPromise(Effect.provide(seeding, workspace));
+}
+
+/** A no on the page of followed employers reaches the same job of the search the phone shows. */
+async function hearsOfTheirJobs(
+  { page, userData }: Way,
+  link: PhoneLink,
+  { open, settled }: Search,
+): Promise<void> {
+  const shared = open.shown().look?.jobs.at(-1);
+  assert.ok(shared);
+  const theirs = String(await followed(userData, shared));
   const at = () => {
     const view = link.view();
     return view.state === "paired" ? view.newJobs?.at : undefined;
   };
   const before = at();
-  await page.evaluate(() => window.applycalm.dismissFoundJob("1"));
-  await until("word of the change", () => (at() === before ? undefined : true));
+  await page.evaluate((job) => window.applycalm.dismissFoundJob(job), theirs);
+  await until("word of the change", () => {
+    const now = at();
+    return now === undefined || now === before ? undefined : true;
+  });
+  const refused = ({ look }: LookShown) => look?.jobs.find(({ id }) => id === shared.id)?.no;
+  await settled("the no to it", (now) => refused(now) === true);
+  // The person takes it back on the phone, so every job can start again.
+  await open.press({ kind: "no", job: shared.id, title: shared.title, no: false });
+  await settled("the job back in the list", (now) => refused(now) === false);
 }
 
 /** Another AI picked for the search at the computer reaches the phone, and so does the way back. */
@@ -205,7 +242,7 @@ void test("the person looks again and starts two jobs from the phone", LIMIT, as
     await needsYes(way, search);
     await hearsItsName(way, search);
     await hearsItsAgent(way, search);
-    await hearsOfTheirJobs(way, link);
+    await hearsOfTheirJobs(way, link, search);
     await startsTwo(way, link, search);
     await hearsItWent(way, search);
   } finally {
