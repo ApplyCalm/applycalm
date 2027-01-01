@@ -99,8 +99,11 @@ void test("one agent at a time works on a website, and another site goes first",
       room: true,
       first: true,
     };
-    assert.deepEqual((await line.view()).entries, [waits]);
     // The page reads the line again and again, which starts nothing on that site.
+    for (const _ of [1, 2, 3]) {
+      const { running, entries } = await line.view();
+      assert.deepEqual([running, entries], [ids(first), [waits]]);
+    }
     assert.equal(started.length, 1);
     void ask(other);
     assert.equal((await nth(2, t.signal)).application, other);

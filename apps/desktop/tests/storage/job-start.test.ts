@@ -363,10 +363,11 @@ void test("a hundred links sent at once wait in the line in their order, with th
     const { entries, running } = await line.view();
     const kept = await workspace(listApplications);
     const linkOf = (id: string) => kept.find((row) => String(row.id) === id)?.sourceUrl;
-    assert.deepEqual([...running, ...entries.map((one) => one.application)].map(linkOf), MANY);
+    const inLine = [...running, ...entries.map((one) => one.application)];
+    assert.deepEqual(inLine.map(linkOf), MANY);
     assert.deepEqual(started, { kind: "started", application: running[0] });
-    const states = await workspace(listThreadStates);
-    assert.ok(states.every((state) => state.searchId === search));
+    const states = (await workspace(listThreadStates)).filter((one) => one.searchId === search);
+    assert.deepEqual(new Set(states.map((one) => one.applicationId)), new Set(inLine.map(Number)));
   }));
 
 void test("where one of several fails to start, the page hears how many did and which did not", () =>
@@ -427,5 +428,6 @@ void test("every link of a list goes to the agent and the browser profile of the
       seen.map((as) => as?.from),
       [undefined, 41, 41],
     );
-    assert.deepEqual(new Set(seen.map((as) => as?.chosen?.piModel)), new Set([undefined]));
+    const chosen = seen.map((as) => as?.chosen);
+    assert.deepEqual(chosen, [pick, pick, pick]);
   }));

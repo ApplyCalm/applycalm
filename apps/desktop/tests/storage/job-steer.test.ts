@@ -124,7 +124,7 @@ void test("a turn that ends before its agent has the message leaves it queued, a
     assert.equal((await app.shown())[0]?.steered, undefined);
   }));
 
-void test("a turn stopped or failed with a message on its way leaves it queued", () =>
+void test("a turn stopped with a message on its way leaves it queued", () =>
   inWorkspace(async (workspace, folder) => {
     const app = await working(workspace, folder, {
       reads: () => new Promise(() => {}),
@@ -144,6 +144,27 @@ void test("a turn stopped or failed with a message on its way leaves it queued",
     await first;
     const queued = (await app.shown()).map(({ queued: id }) => id !== undefined);
     assert.deepEqual(queued, [true, true]);
+  }));
+
+void test("a turn whose agent fails with a message on its way leaves it queued", () =>
+  inWorkspace(async (workspace, folder) => {
+    const fails = cue();
+    const app = await working(workspace, folder, {
+      reads: () => new Promise(() => {}),
+      released: async () => {
+        await fails.promise;
+        throw new Error("The agent went away");
+      },
+    });
+    const first = app.turn();
+    await app.takes;
+    const of = await app.queued();
+    assert.equal(app.steers.steer(app.application, of), true);
+    fails.resolve();
+    await assert.rejects(first, /went away/);
+    assert.equal((await workspace(runsOf(app.application))).at(-1)?.state, "failed");
+    assert.equal((await app.shown())[0]?.queued, of.message);
+    assert.equal(timesTold(app.told), 0);
   }));
 
 void test("a turn whose tab the person has takes no words", () =>

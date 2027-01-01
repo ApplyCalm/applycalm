@@ -102,6 +102,9 @@ void test(
     inWorkspace(async (workspace, folder) =>
       asksAfterFit(workspace, folder, async ({ application, cv, runs, asked, answers, kept }) => {
         await runs.chooseCv(application, cv, "en");
+        const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
+        const chosen = events.findLast((event) => event.kind === "cvChoice");
+        assert.equal(chosen?.cv, cv);
         assert.deepEqual(runs.waitingApprovals(application), [asked]);
         assert.deepEqual([answers(), await kept()], [[], []]);
       }),

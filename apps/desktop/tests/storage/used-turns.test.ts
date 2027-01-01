@@ -183,18 +183,23 @@ void test("a turn whose tool tells nothing is kept without a number", () =>
       { piModel: "mistral/made-up" },
     ];
     for (const picked of picks) await search(harness(undefined, false, picked));
-    const rows = await kept(workspace);
-    const shown = rows.map(({ provider, account, model, work: of, input, costUsd }) => [
-      provider,
-      account,
-      model,
-      of,
-      input,
-      costUsd,
-    ]);
+    const rows = (await kept(workspace)).toSorted((one, other) =>
+      one.provider < other.provider ? -1 : 1,
+    );
     assert.deepEqual(
-      new Set(shown.map((row) => row.join())),
-      new Set(["codex,,,cv,,", "claude,,opus,cv,,", "pi,,mistral/made-up,cv,,"]),
+      rows.map(({ provider, account, model, work: of, input, costUsd }) => [
+        provider,
+        account,
+        model,
+        of,
+        input,
+        costUsd,
+      ]),
+      [
+        ["claude", null, "opus", "cv", null, null],
+        ["codex", null, "", "cv", null, null],
+        ["pi", null, "mistral/made-up", "cv", null, null],
+      ],
     );
   }));
 

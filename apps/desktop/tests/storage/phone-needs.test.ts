@@ -367,14 +367,23 @@ void test("a phone that connects hears what waits, also what changed while no ph
     assert.deepEqual(await again.next(), heard);
   }));
 
-void test("an application the person applied for waits on nothing", () =>
-  withPhones(async (desk) => {
-    const { application } = await asked(desk);
-    await desk.workspace(moveApplication(application, "applied"));
-    const { phone } = await paired(desk, "Rana’s phone");
-    desk.access.jobChanged(application);
-    assert.deepEqual(await phone.next(), changed(application));
-  }));
+void test("an application the person applied for waits on nothing", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  try {
+    await withPhones(async (desk) => {
+      const { application } = await asked(desk);
+      await desk.workspace(moveApplication(application, "applied"));
+      const { phone } = await paired(desk, "Rana’s phone");
+      desk.access.jobChanged(application);
+      assert.deepEqual(await phone.next(), changed(application));
+      // A list that did not change goes out only as the computer says it again.
+      mock.timers.tick(LOOK_MS);
+      assert.deepEqual(await phone.next(), list());
+    });
+  } finally {
+    mock.timers.reset();
+  }
+});
 
 void test("many changes at once are one list, which holds them all", () =>
   withPhones(async (desk) => {

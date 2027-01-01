@@ -338,13 +338,19 @@ void test("what a page sends as it closes keeps no data, as no page is there any
 
 void test("a page that has to stay once the data went leaves the profile cleared", () =>
   withRuns(async ({ closing }) => {
-    const { did, sends, clear, reopens, erases } = profileTabs(closing);
+    const { did, sends, tabs, clear, reopens, erases } = profileTabs(closing);
     erases.meanwhile = () => {
       reopens(NOBODYS);
       sends.add(NOBODYS);
     };
     assert.deepEqual(await clear(), []);
-    assert.equal(did.at(-1), "clear", "the page stays with what it sends");
+    assert.deepEqual(did, [`close ${POPUP}`, `close ${TAB}`, `close ${NOBODYS}`, "clear"]);
+    const open = tabs.pages().filter(({ empty }) => !empty);
+    assert.deepEqual(
+      open.map(({ tab }) => tab),
+      [NOBODYS],
+      "the page stays with what it sends",
+    );
   }));
 
 void test("a page that opens again and again fails the clear and leaves the data", () =>

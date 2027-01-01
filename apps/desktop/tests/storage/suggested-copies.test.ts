@@ -144,7 +144,12 @@ void test("no card opens for what can't be done, and the agent hears why", LIMIT
     const fresh = await setup(workspace, folder, () => fakeHarness([]));
     const early = await turnOf(workspace, folder, fresh.application);
     saidNo(await early.send("copy"), /once its CV is proposed/);
-    for (const { live } of [at, copy, early]) assert.deepEqual(live.waitingApprovals(first), []);
+    const turns = [
+      [at, first],
+      [copy, made],
+      [early, fresh.application],
+    ] as const;
+    for (const [{ live }, of] of turns) assert.deepEqual(live.waitingApprovals(of), []);
   }),
 );
 

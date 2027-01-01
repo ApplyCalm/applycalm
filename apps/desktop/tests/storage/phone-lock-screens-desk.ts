@@ -64,6 +64,13 @@ export function lockScreensOn(desk: Desk) {
     await lockScreens.idle();
     return over.map(({ ms }) => ms);
   };
+  /** Lets the wait that came first pass alone, and gives how long it was. */
+  const passOne = async () => {
+    const first = waiting.shift() ?? assert.fail("Nothing waits");
+    first.run();
+    await lockScreens.idle();
+    return first.ms;
+  };
   const changed = async () => {
     lockScreens.changed();
     await lockScreens.idle();
@@ -73,7 +80,7 @@ export function lockScreensOn(desk: Desk) {
     const { texts, looks } = handedAs("any");
     return JSON.stringify({ ...contentOf(await phones.needs(), wordsFrom("en", texts)), ...looks });
   };
-  return { state, lockScreens, changed, pass, drawn };
+  return { state, lockScreens, changed, pass, passOne, drawn };
 }
 
 /** A phone past its first notification, with `status` on its lock screen and its app open. */

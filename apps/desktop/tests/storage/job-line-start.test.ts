@@ -206,7 +206,8 @@ void test(
     await held.until(async () => (await line.view()).running.length === 0);
     assert.equal(await held.runs(), 0);
     const states = await workspace(listThreadStates);
-    assert.notEqual(states.find((one) => one.applicationId === answered)?.settledAt, null);
+    const settledAt = states.find((one) => one.applicationId === answered)?.settledAt;
+    assert.equal(typeof settledAt, "string");
     assert.deepEqual(await held.inLine(), []);
   },
 );

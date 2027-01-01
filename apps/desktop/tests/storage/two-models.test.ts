@@ -176,18 +176,25 @@ void test("the agent the application runs with stands as it is, also before its 
 const signedOut = () => Promise.reject(new Error("signed out"));
 
 void test("a model picked before the app read its list is looked up, and never taken as gone", async () => {
+  const model = "openai/gpt-made-up";
   const picks = [
-    { ...OWN, pi: true, model: "openai/gpt-made-up", effort: "low" },
-    { ...OWN, openCode: true, model: "openai/gpt-made-up" },
-    SECOND,
-    { ...OWN, model: "gpt-other", effort: "high" },
+    [
+      { ...OWN, pi: true, model, effort: "low" },
+      { piModel: model, effort: "low" },
+    ],
+    [{ ...OWN, openCode: true, model }, { openCodeModel: model }],
+    [SECOND, { cliModel: "claude/sample", effort: "high" }],
+    [
+      { ...OWN, model: "gpt-other", effort: "high" },
+      { model: "gpt-other", effort: "high" },
+    ],
   ] as const;
   const settings = { piInPicker: true, directInPicker: true } as const;
-  for (const [index, second] of picks.entries()) {
+  for (const [index, [second, keeps]] of picks.entries()) {
     const at = await offered(`two-models-unread-${String(index)}`, { settings });
     assert.equal(await at.press({ second }), "started");
     const kept = await at.workspace(agentChoiceOf(await made(at)));
-    assert.equal(kept?.effort, second.effort);
+    assert.deepEqual(kept, { ...OWN, ...keeps });
   }
   const at = await offered("two-models-unread-failed", { lists: signedOut });
   await assert.rejects(at.press(), /signed out/);

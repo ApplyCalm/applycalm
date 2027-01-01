@@ -48,6 +48,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Comments in the desktop's pages that repeated the code are gone, and seven that were out of date or unclear are right again. Nothing changes for a person.
 - 2027-01-01 The check of the files that the phone app loads also looks into the server's contract, and refuses a database, a late import and a log behind a comment.
 - 2027-01-01 The record of an application never shows Applied without the site that confirmed it, also when it is read while the form arrives. The tests of a read beside a write now say when the two never met.
+- 2027-01-01 The desktop storage tests fail when what they name breaks. Each was tried with that behaviour broken.
 - 2027-01-01 The desktop tests share the fixtures that stood in two or more files. Nothing changes for a person.
 - 2027-01-01 Repeated code of the desktop app stands in one place. Settings says of archiving what the question before it says, and a failure that could not be told no longer skips the next press on a wait for the usage limit.
 - 2027-01-01 Comments of the desktop app that repeated the code under them are gone, and the one on the look of the browser stands on its own setting again. Nothing changes for a person.
@@ -94,4 +95,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 If the desktop app cannot start, the release check reports it at once. The form tests now watch for focus changes through all four cases, and the message and reminder tests use distinct IDs and a fixed date.
 - 2027-01-01 Save this job keeps the page you clicked, even if you switch tabs. Find jobs recognizes closing notices with HTML character references, and you can retry a failed read of a recording or another computer's applications.
 - 2027-01-01 After a crash during CV replacement, the app restores the last approved files. An older build leaves unreadable CV drafts intact, a failed queue refresh lets deletion finish, and an unreadable window position no longer prevents startup.
-- 2027-01-01 The council's second round on #751 found two serious flaws, now fixed. Enter held down on a page pressed OK in the question that page then asked, which could send the form. For some seconds after "Send it", the card said that the form was not sent yet, here and on the phone. Four smaller points are Next 1415 to 1418.

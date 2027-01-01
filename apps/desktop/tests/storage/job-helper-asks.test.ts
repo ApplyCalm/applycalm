@@ -32,8 +32,11 @@ void test("OpenCode helpers stay with the parent harness and record its name", (
         assert.equal(recorded.harness, "opencode");
         assert.equal(recorded.modelLabel, MODEL);
         // The feed and the record name the agent that did the work.
-        for (const { agent } of await workspace(helpersOf(app)))
-          assert.deepEqual([agent?.openCode, agent?.model], [true, MODEL]);
+        const inFeed = await workspace(helpersOf(app));
+        assert.deepEqual(
+          inFeed.map(({ agent }) => [agent?.openCode, agent?.model]),
+          [[true, MODEL]],
+        );
       } finally {
         await runner.stop();
       }

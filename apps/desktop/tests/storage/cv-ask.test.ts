@@ -231,10 +231,11 @@ void test("a turn stopped before it corrected a refused change leaves every chan
     const { patches } = proposal(held.entry).arguments;
     const refused = { kind: "remove_bullet", entry: held.entry, bullet: 9, cites: [held.entry] };
     const agent = await connect(server);
-    await agent.call("tools/call", {
+    const reply = await agent.call("tools/call", {
       name: "ac_resume_propose_diff",
       arguments: { patches: [...patches, refused] },
     });
+    assert.match(JSON.stringify(reply), /"rejected":\[\{"index":1,"reason":"no_such_bullet"\}\]/);
     await keep(false);
     const now = await held.workspace(waitingTailoring(held.application));
     assert.deepEqual(now?.patches, held.kept);

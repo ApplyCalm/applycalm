@@ -102,16 +102,24 @@ void test("a site taken back while the agent starts ends the turn before the age
   });
 });
 
-void test("a site taken back while the turn's tools start starts no agent", () =>
-  onSite({}, async ({ workspace, jobs, application, told, turn, ended }) => {
+/** Counts each start of the agent, before it has its task. */
+function startsCounted() {
+  const seen = { starts: 0 };
+  return { seen, starts: async () => void (seen.starts += 1) };
+}
+
+void test("a site taken back while the turn's tools start starts no agent", () => {
+  const { seen, starts } = startsCounted();
+  return onSite({ starts }, async ({ workspace, jobs, application, told, turn, ended }) => {
     await turn(async () => {
       await takeBack(workspace, application);
       await jobs.siteTakenBack();
       return emptyServer();
     });
-    assert.deepEqual(told, []);
+    assert.deepEqual([seen.starts, told], [0, []]);
     assert.equal(await ended(), "byPerson");
-  }));
+  });
+});
 
 void test("a turn goes on when another application's site is taken back as its agent starts", async () => {
   const starting = Promise.withResolvers<void>();
@@ -152,13 +160,15 @@ void test("a turn whose agent has its task goes on when the site is taken back",
   });
 });
 
-void test("a site taken back before its turn starts gives that turn no agent", () =>
-  onSite({}, async ({ workspace, application, told, turn, ended }) => {
+void test("a site taken back before its turn starts gives that turn no agent", () => {
+  const { seen, starts } = startsCounted();
+  return onSite({ starts }, async ({ workspace, application, told, turn, ended }) => {
     await takeBack(workspace, application);
     await turn();
-    assert.deepEqual(told, []);
+    assert.deepEqual([seen.starts, told], [0, []]);
     assert.equal(await ended(), "byPerson");
-  }));
+  });
+});
 
 void test("the turn an application goes on with starts no agent once its site is taken back", async () => {
   const starting = Promise.withResolvers<void>();

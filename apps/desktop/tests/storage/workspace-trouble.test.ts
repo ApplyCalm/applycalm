@@ -72,6 +72,7 @@ void test("a workspace that is whole, new or missing is not why a start failed",
   assert.equal(await workspaceTrouble(fresh), undefined);
   writeFileSync(join(folder, DATABASE_FILE), "");
   refuseNewer(folder);
+  assert.equal(await workspaceTrouble(fresh), undefined);
 });
 
 void test("a copy takes the place of a damaged workspace, which is set aside as it was", async () => {

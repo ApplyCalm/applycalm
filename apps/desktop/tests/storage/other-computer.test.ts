@@ -110,7 +110,8 @@ void test("It asks the other computer, and hears what changes there", () =>
     desk.calls.serve(CHANNELS.listApplications, async () => []);
     await pairs(desk, here);
     desk.access.jobChanged(7);
-    await here.until(() => here.heard.find(({ type }) => type === "jobChanged"));
+    const heard = await here.until(() => here.heard.find(({ type }) => type === "jobChanged"));
+    assert.deepEqual(heard, { type: "jobChanged", application: "7" });
     const answer = await here.link.ask("listApplications", { after: null });
     assert.deepEqual(answer, { state: "done", value: { applications: [], total: 0, more: false } });
   }));
@@ -277,7 +278,7 @@ void test("It forgets the other computer, and its key goes from the disk", () =>
     assert.equal(statSync(here.file, { throwIfNoEntry: false }), undefined);
   }));
 
-void test("It says that a damaged file can't be read, and reads it again when asked", async () => {
+void test("It says that a damaged file can't be read, and forgets it when asked", async () => {
   const here = second();
   writeFileSync(here.file, "{");
   await here.link.start();

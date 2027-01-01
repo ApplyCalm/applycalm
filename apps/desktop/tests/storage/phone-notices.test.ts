@@ -182,13 +182,16 @@ void test("the key of a phone stays in a private file until the phone or the per
 
 void test("a file that cannot be read is said once, and the phone's next call writes it anew", async () => {
   const desk = await deskOn();
-  const { way, asker } = await withPhone(desk);
+  const { id, way, asker } = await withPhone(desk);
   writeFileSync(join(desk.data, PHONE_NOTICE_FILE), `{"phones":"${Redacted.value(way.key)}"}`);
   const next = await deskOn(desk.server, desk.data);
   assert.equal(next.state.failures.length, 1);
   assert.doesNotMatch(String(next.state.failures[0]), new RegExp(Redacted.value(way.key), "u"));
   assert.deepEqual(await next.notices.set(way, asker), { reached: true });
   assert.equal((await next.notices.standing()).size, 1);
+  const after = await deskOn(desk.server, desk.data);
+  assert.deepEqual(after.state.failures, []);
+  assert.deepEqual([...(await after.notices.standing())], [[id, "on"]]);
 });
 
 void test("a phone removed while the app was closed gets nothing from the next start", async () => {

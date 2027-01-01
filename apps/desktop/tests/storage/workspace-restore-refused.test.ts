@@ -130,6 +130,10 @@ void test("a copy whose rows or migrations cannot be read is damaged, whatever r
   assert.deepEqual(readdirSync(data), ["workspace"]);
 });
 
+/** `error` and what it came from, back to the first failure. */
+const causesOf = (error: unknown): readonly unknown[] =>
+  error instanceof Error ? [error, ...causesOf(error.cause)] : [];
+
 void test("a disk too full to open the copy does not call it damaged", async () => {
   const { data, copy } = await exported();
   const full = Object.assign(new Error("database or disk is full"), {
@@ -148,7 +152,7 @@ void test("a disk too full to open the copy does not call it damaged", async () 
       throw full;
     };
     try {
-      await assert.rejects(readBackup(data, copy), (error) => !(error instanceof BackupRefused));
+      await assert.rejects(readBackup(data, copy), (error) => causesOf(error).includes(full));
     } finally {
       calls.prepare = prepare;
     }

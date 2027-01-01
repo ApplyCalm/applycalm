@@ -106,6 +106,7 @@ for (const due of ["fill", "email", "pack"] as const)
       });
       const before = (await workspace(runsOf(first))).length;
       await jobs.goOn(first, LINK);
+      assert.equal(await workspace(statusOf(copy)), "applied");
       assert.equal((await workspace(runsOf(first))).length, before);
       assert.equal(await workspace(statusOf(first)), "needs_you");
       assert.equal(told.at(-1), first);

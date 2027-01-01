@@ -156,6 +156,7 @@ void test("a skill an entry gained while the form was open is not kept in the or
   // The page refuses a form with a longer order, so the CV would never open again.
   const form = parseCvToEdit(await open(cv));
   assert.equal(form?.skillOrder.length, 1000);
+  assert.deepEqual(form?.printable.skills, [...order, "Welding"]);
 });
 
 void test("a form opened before the CV changed elsewhere saves nothing over it", async () => {
@@ -205,7 +206,11 @@ void test("a CV whose template the app does not have opens and saves as Classic"
   const { workspace, role, open } = await withCv();
   const cv = { ...CV, template: "from-a-newer-build", entryIds: [Number(role)] };
   const id = await workspace(addCv(cv));
-  assert.equal((await open(id))?.template, "clean-classic");
+  const { choices: _choices, printable: _printable, ...form } = (await open(id)) ?? assert.fail();
+  assert.equal(form.template, "clean-classic");
+  assert.equal(await workspace(saveCvForm(form)), "done");
+  const saved = (await workspace(listCvs)).find((one) => one.id === id);
+  assert.equal(saved?.template, "clean-classic");
 });
 
 /** An application whose agent proposed a new summary and a new order of skills for CV `cv`. */

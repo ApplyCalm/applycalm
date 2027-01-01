@@ -157,12 +157,12 @@ async function afterSend(desk: Desk, signal: AbortSignal) {
 void test("Hand back asks before queuing a fill when the application may have arrived", (t) =>
   withPhones(async (desk) => {
     const { workspace } = desk;
-    const { id, give, line, close } = await afterSend(desk, t.signal);
+    const { id, ask, line, close } = await afterSend(desk, t.signal);
     try {
       await workspace(noteMaybeSent(id, "jobs.orchard.example"));
       assert.equal(await workspace(dueTurn(id)), "fill");
       assert.equal(await workspace(statusOf(id)), "needs_you");
-      const question = await give();
+      const question = await ask();
       assert.equal(line.waits(id), false);
       assert.equal(await workspace(statusOf(id)), "needs_you");
       assert.ok(question);

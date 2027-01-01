@@ -166,9 +166,11 @@ void test("Pi and OpenCode stay in the agent menu once another agent is picked",
 });
 
 void test("two quick picks both count, for the application and for new ones", () =>
-  desk(CODEX, async ({ now, pick, picks }) => {
+  desk(CODEX, async ({ workspace, application, now, pick, picks }) => {
     await Promise.all([pick(OPUS), pick({ ...OPUS, effort: "high" })]);
     assert.deepEqual(defaultAgent(now()), { ...OWN, ...OPUS, effort: "high" });
+    const kept = { ...OWN, cliModel: OPUS.model, effort: "high" };
+    assert.deepEqual(await workspace(agentChoiceOf(application)), kept);
     const shown = defaultAgent(now());
     // A level of Codex pressed on a page that shows Claude by now goes nowhere.
     assert.equal(await picks.forNew({ shown, effort: "low" }), null);

@@ -6,7 +6,7 @@ import { listEntries } from "@applycalm/core/profile";
 import { quitAsk } from "../../src/main/quit-ask.ts";
 import { LIMIT, SAVE, finds, importOn, reviewIn, working } from "./kept-import.ts";
 
-void test("a quit loses a run at work and a review not saved", LIMIT, async () => {
+void test("a quit loses a run at work", LIMIT, async () => {
   const { harness, atWork } = working();
   const at = importOn(harness);
   assert.equal(at.kept.loses(), undefined);
@@ -18,6 +18,16 @@ void test("a quit loses a run at work and a review not saved", LIMIT, async () =
   await at.kept.quit();
   assert.deepEqual(await finding, { kind: "cancelled" });
   assert.equal(at.kept.loses(), undefined);
+});
+
+void test("a quit loses a review not saved", LIMIT, async () => {
+  const { kept, add, workspace } = importOn(finds);
+  await add();
+  await kept.find();
+  reviewIn(await kept.open(null));
+  assert.equal(kept.loses(), "review");
+  await kept.quit();
+  assert.deepEqual(await workspace(listEntries), []);
 });
 
 /** A review whose Save is held before it writes, and the quit the person presses meanwhile. */

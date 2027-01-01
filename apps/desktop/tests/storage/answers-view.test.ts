@@ -51,6 +51,14 @@ async function savedStart(text: string): Promise<string> {
 
 void test("the page lists each saved answer by a text id, with its language and its last change", async () => {
   const folder = await savedStart("From 1 March");
+  const changedAt = "2999-12-09T10:00:00.000Z";
+  await run(
+    folder,
+    Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql`UPDATE qa_memory SET updated_at = ${changedAt}`,
+    ),
+  );
   const [listed] = parseSavedAnswers(await run(folder, listAnswers));
   assert.deepEqual(listed === undefined ? [] : [listed.question, listed.answer, listed.language], [
     START,
@@ -58,7 +66,7 @@ void test("the page lists each saved answer by a text id, with its language and 
     "en",
   ]);
   assert.match(listed?.id ?? "", /^\d+$/);
-  assert.ok(Number.isFinite(Date.parse(listed?.changedAt ?? "")));
+  assert.equal(listed?.changedAt, changedAt);
 });
 
 void test("an edit and a removal by the page's id change the saved answer, and a second removal fails", async () => {
