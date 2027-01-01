@@ -102,7 +102,7 @@ function groupsOf(
         from: shown?.startDate ?? null,
         to: shown?.endDate ?? null,
         known: job.held !== undefined,
-        ...(given && job.held?.useInCvs === false ? { keptOut: true } : {}),
+        ...(job.held?.useInCvs === false ? { keptOut: true } : {}),
         entries: [
           ...detailsOf(job, given),
           ...job.entries.map((found) => reviewEntry(found, given)),

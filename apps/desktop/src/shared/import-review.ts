@@ -59,7 +59,7 @@ export const ReviewGroupSchema = Schema.Struct({
   to: Schema.NullOr(Schema.String),
   /** Whether My profile already holds the job, so the save adds no job, only its new entries. */
   known: Schema.Boolean,
-  /** The person keeps the job out of their CVs, and so what a CV built with the agent adds to it. */
+  /** The person keeps the job out of their CVs, and so what the import adds to it. */
   keptOut: Schema.optionalKey(Schema.Boolean),
   entries: Schema.Array(ReviewEntrySchema),
 });
