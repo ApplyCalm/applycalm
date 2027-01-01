@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 import { test } from "node:test";
 import type { AskPerson, HarnessAsk } from "../src/asks.ts";
 import { type FakeAsk, makeAsks } from "../src/fake-asks.ts";
@@ -72,14 +73,25 @@ void test("a request with a file to wait for is made once the file is there", as
   const cue = Promise.withResolvers<void>();
   const files: string[] = [];
   const later = { ...FILES, atOnce: true, when: "/run/cue" } as const;
-  const person: AskPerson = async () => {
-    cue.resolve();
-    return { allowed: true };
-  };
-  const { shown } = await answersTo([COMMAND, later], person, (file) => {
-    files.push(file);
-    return cue.promise;
-  });
+  const waiting = Promise.withResolvers<void>();
+  const cards: string[] = [];
+  const result = answersTo(
+    [COMMAND, later],
+    async ({ kind }) => {
+      cards.push(kind);
+      return { allowed: true };
+    },
+    (file) => {
+      files.push(file);
+      waiting.resolve();
+      return cue.promise;
+    },
+  );
+  await Promise.race([waiting.promise, result]);
+  await setImmediate();
+  assert.deepEqual(cards, ["command"]);
+  cue.resolve();
+  const { shown } = await result;
   assert.deepEqual(files, ["/run/cue"]);
   assert.deepEqual(
     shown.map(({ kind }) => kind),

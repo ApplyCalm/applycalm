@@ -69,7 +69,7 @@ void test("Grok Build gets the person's settings, rules and skills, and no grant
     { ownSetup: true },
   ));
 
-void test("Grok Build runs the person's hooks where they are, once each", () =>
+void test("Grok Build lists each hook path once and leaves the original hook file in place", () =>
   withTool(
     "grok",
     async (tool) => {
@@ -131,7 +131,7 @@ void test("a stop while Grok Build starts waits until its files are written", ()
       await Effect.runPromise(Fiber.interrupt(running));
       // The app removes the folder after the stop, and a later write would bring it back.
       assert.equal(await tool.kept("run/work/.grok/config.toml"), RULES);
-      await assert.rejects(tool.kept("calls"));
+      await assert.rejects(tool.kept("calls"), { code: "ENOENT" });
     },
     { ownSetup: true },
   ));
@@ -258,7 +258,7 @@ void test("each typed argument goes where Grok Build reads it, and wins", async 
       async (tool) => {
         assert.equal(await tool.run("two"), "completed");
         assert.deepEqual(await tool.lastArgs(), start);
-        await assert.rejects(tool.kept("run/work/.grok/config.toml"));
+        await assert.rejects(tool.kept("run/work/.grok/config.toml"), { code: "ENOENT" });
       },
       typed(...args),
     );

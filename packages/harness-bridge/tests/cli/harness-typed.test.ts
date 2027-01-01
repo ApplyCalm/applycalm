@@ -151,6 +151,10 @@ void test("a typed model or level decides over the one picked in ApplyCalm", asy
       provider,
       async (tool) => {
         assert.equal(await tool.run("two"), "completed");
+        const typed = await tool.lastArgs();
+        const at = typed.indexOf("--model");
+        assert.ok(at >= 0, provider);
+        assert.equal(typed[at + 1], "one", provider);
         assert.ok(!(await tool.kept("asked")).includes('"configId":"model"'), provider);
       },
       { typed: args("--model", "one") },

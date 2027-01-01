@@ -48,6 +48,7 @@ const TURN = {
 
 /** What a test hears of a fake turn: its task, the agent's words and each call's reply. */
 interface Heard {
+  readonly proposed?: () => void;
   readonly told?: (task: string) => Promise<void>;
   readonly said?: HarnessTurn["said"];
   readonly heard?: (reply: FakeReply) => Promise<void>;
@@ -64,10 +65,16 @@ interface Heard {
 async function turnOf(
   calls: Parameters<typeof fakeHarness>[0],
   end: FakeEnd = {},
-  { told, said, heard, started, takesWords, signal }: Heard = {},
+  { told, said, heard, started, takesWords, signal, proposed }: Heard = {},
 ) {
   const received: ImportProposal[] = [];
-  const tools = await startImportTools({ files: [FILE], propose: (p) => received.push(p) });
+  const tools = await startImportTools({
+    files: [FILE],
+    propose: (p) => {
+      received.push(p);
+      proposed?.();
+    },
+  });
   try {
     const turn: HarnessTurn = {
       ...TURN,
@@ -212,8 +219,10 @@ void test("the fake hands each call's reply, with its tool's name, to the test, 
 });
 
 void test("a fake turn says its words after its calls, as Codex hands on the agent's answer", async () => {
+  const timeline: string[] = [];
   const said: string[] = [];
   const keep = (words: string) => {
+    timeline.push(words);
     said.push(words);
     return Promise.resolve();
   };
@@ -221,11 +230,12 @@ void test("a fake turn says its words after its calls, as Codex hands on the age
   const { status, received } = await turnOf(
     calls,
     { says: "Your CV has one job." },
-    { said: keep },
+    { said: keep, proposed: () => timeline.push("proposal") },
   );
   assert.equal(status, "completed");
   assert.deepEqual(received, [PROPOSAL]);
   assert.deepEqual(said, ["Your CV has one job."]);
+  assert.deepEqual(timeline, ["proposal", "Your CV has one job."]);
 });
 
 void test("a fake turn can stop as Codex stops mid-turn, after its calls reached the tools", async () => {
@@ -302,7 +312,7 @@ const typeInto = (ref: unknown) => ({
   arguments: { action: { kind: "type", ref, text: "Maya" } },
 });
 
-void test("a fake act names its element by role and name, and takes the ref the turn's latest read gave it", () => {
+void test("a fake act finds the ref by role and name in the supplied tree", () => {
   const tree = [
     '- textbox "First name *" [ref=f1e7]',
     '- button "Submit application" [ref=f1e20]',

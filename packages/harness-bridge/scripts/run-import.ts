@@ -3,6 +3,7 @@
 //   bun packages/harness-bridge/scripts/run-import.ts
 // Codex runs from a stand-in home inside the repository, signed in with a made-up key, and its
 // model is the scripted one on this machine, so no real model is called.
+import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
@@ -110,4 +111,5 @@ console.log({
 });
 if (status !== "completed" || received.length !== 1 || !sawText)
   throw new Error("The import turn did not run as it should");
+assert.deepEqual(received, [PROPOSAL]);
 console.log("The import turn ran through Codex and handed back one proposal.");

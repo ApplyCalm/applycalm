@@ -72,6 +72,10 @@ void test("a level is one more option on a session with the same locked settings
       "session/delete",
     ]);
     assert.deepEqual(high.calls, plain.calls.toSpliced(3, 0, "session/set_config_option"));
+    assert.equal(
+      await readFile(join(root, "settings"), "utf8"),
+      JSON.stringify({ configId: "effort", value: "high" }) + "\n",
+    );
   }));
 
 void test("no direct turn is sent at a level its model does not list", () =>

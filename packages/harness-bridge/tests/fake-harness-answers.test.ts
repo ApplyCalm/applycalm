@@ -12,7 +12,7 @@ const typeText = (text: unknown) => ({
 /** The agent's act that picks `option` in the list `ref` names. */
 const pick = (option: unknown) => ({
   name: "ac_browser_act",
-  arguments: { action: { action: "select", ref: "e4", option } },
+  arguments: { action: { kind: "select", ref: "e4", option } },
 });
 
 void test("a decision to leave a field blank supplies no text and keeps the other answers usable", () => {

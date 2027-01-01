@@ -99,6 +99,7 @@ void test("a job board's form is kept with its address, and its site card asks a
     const events = (await store(folder, runsOf(application))).flatMap((run) => run.events);
     const card = events.at(-1);
     assert.equal(card?.kind === "site" && card.board, true);
+    assert.equal(card?.kind === "site" && card.address, ON_BOARD.url);
   }));
 
 void test("a yes to a board covers that board's site, and no form it leads to elsewhere", () =>

@@ -20,6 +20,9 @@ void test("Codex's error answer fails the request, with the method and Codex's m
     ),
   );
   assert.ok(refused instanceof CodexRefused, String(refused));
+  assert.equal(refused.method, "applycalm/no-such-method");
+  assert.equal(refused.code, -32600);
+  assert.match(refused.message, /Invalid request: unknown variant/);
   assert.match(refused.message, /applycalm\/no-such-method/);
 });
 

@@ -328,7 +328,7 @@ void test("a cloud provider Codex carries is asked about again once the person g
   }
 });
 
-void test("a provider whose address ApplyCalm cannot read starts nothing, even once confirmed", async () => {
+void test("a provider with an unreadable address fails with ConfigUnread", async () => {
   const unread = [
     { model_provider: "house" },
     { model_provider: "house", model_providers: null },

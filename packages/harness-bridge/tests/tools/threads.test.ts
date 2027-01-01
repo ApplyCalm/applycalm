@@ -151,8 +151,11 @@ void slowTest("a read stops at its limits and says what it cut and how many are 
     );
     const told = await read("ac_thread_read", { threadId: id }, Answers);
     assert.ok(told.answers.every(({ answer, cut }) => cut === true && answer.length === 1501));
-    assert.equal(told.answers.length + told.more, 12);
-    assert.ok(told.more > 0);
+    assert.deepEqual(
+      told.answers.map(({ question }) => question),
+      Array.from({ length: 7 }, (_, index) => `Question ${index} about your work?`),
+    );
+    assert.equal(told.more, 5);
   }),
 );
 

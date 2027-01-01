@@ -346,7 +346,10 @@ void describe("Pi with the person's own setup", { concurrency: true }, () => {
 void test("a turn hears the tokens and the cost of Pi's messages, added up", testUsage);
 
 void describe("Tests of Pi that cannot go on", { concurrency: true }, () => {
-  void test("a run that takes too long fails, and ends the Pi it started first", testGivingUp);
+  void test(
+    "cancelling after Early stops Pi even when it ignores the first request to exit",
+    testGivingUp,
+  );
   void test("the scripted Pi fails when the program that holds its pipes never starts", async () => {
     assert.equal((await run("unheld")).end, "closed");
   });

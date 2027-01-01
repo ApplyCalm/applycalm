@@ -2,6 +2,7 @@
 // counts as having told its agent only when it shows so, since the words otherwise wait for a turn.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Schema } from "effect";
 import { withTool } from "./tool.ts";
 
 const WORDS = "I can start in March.";
@@ -61,7 +62,22 @@ void test("Antigravity reads the words as a prompt of the same turn, which goes 
     assert.equal(typeof at, "number");
     assert.deepEqual(tool.said, ["Working", "Read"]);
     const asked = (await tool.kept("asked")).split("\n");
-    assert.equal(asked.filter((line) => line.includes('"session/prompt"')).length, 2);
+    const read = Schema.decodeUnknownSync(
+      Schema.fromJsonString(
+        Schema.Struct({
+          method: Schema.Literal("session/prompt"),
+          params: Schema.Struct({ sessionId: Schema.String, prompt: Schema.Array(Schema.Unknown) }),
+        }),
+      ),
+    );
+    const prompts = asked
+      .filter((line) => line.includes('"session/prompt"'))
+      .map((line) => read(line).params);
+    assert.equal(prompts.length, 2);
+    const [first, second] = prompts;
+    assert.ok(first && second);
+    assert.equal(second.sessionId, first.sessionId);
+    assert.deepEqual(second.prompt, [{ type: "text", text: WORDS }]);
   }));
 
 // Antigravity takes prompts in any order, so no reply says which words it has.
