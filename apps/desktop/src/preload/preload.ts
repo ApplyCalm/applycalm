@@ -85,7 +85,7 @@ import { linkCalls } from "./link-calls.ts";
 import { profilesBridge } from "./browser-profiles.ts";
 import { providerCalls } from "./provider-calls.ts";
 import { tabPictureCalls } from "./tab-pictures.ts";
-import { answeredTrue, done, hears } from "./send.ts";
+import { answeredTrue, done, hears, listens } from "./send.ts";
 import { boxCalls } from "./box-calls.ts";
 
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
@@ -117,8 +117,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   stopFind: (toPage) => answeredTrue(CHANNELS.stopFind, toPage),
   onPageFind: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parsePageFindEvent(raw));
-    ipcRenderer.on(CHANNELS.pageFind, receive);
-    return () => ipcRenderer.off(CHANNELS.pageFind, receive);
+    return listens(CHANNELS.pageFind, receive);
   },
   focusPage: () => answeredTrue(CHANNELS.focusPage),
   pointAtPage: (ask) => answeredTrue(CHANNELS.pointAtPage, ask),
@@ -127,19 +126,16 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   pickPoint: () => done(CHANNELS.pickPoint),
   onPagePoint: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parsePagePointEvent(raw));
-    ipcRenderer.on(CHANNELS.pagePoint, receive);
-    return () => ipcRenderer.off(CHANNELS.pagePoint, receive);
+    return listens(CHANNELS.pagePoint, receive);
   },
   onPageKey: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parsePageKey(raw));
-    ipcRenderer.on(CHANNELS.pageKey, receive);
-    return () => ipcRenderer.off(CHANNELS.pageKey, receive);
+    return listens(CHANNELS.pageKey, receive);
   },
   onTabState: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) =>
       listener(raw === null ? undefined : parseTabState(raw));
-    ipcRenderer.on(CHANNELS.tabState, receive);
-    return () => ipcRenderer.off(CHANNELS.tabState, receive);
+    return listens(CHANNELS.tabState, receive);
   },
   getTabState: async () => {
     const raw: unknown = await ipcRenderer.invoke(CHANNELS.getTabState);
@@ -290,8 +286,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   onProviderSignInPage: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) =>
       listener(parseProviderSignInPage(raw));
-    ipcRenderer.on(CHANNELS.providerSignInPage, receive);
-    return () => ipcRenderer.off(CHANNELS.providerSignInPage, receive);
+    return listens(CHANNELS.providerSignInPage, receive);
   },
   openProviderSignIn: async (provider) =>
     parseCodexSignInLinkResult(await ipcRenderer.invoke(CHANNELS.openProviderSignIn, provider)),
@@ -318,8 +313,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   cancelCodexSignIn: () => done(CHANNELS.cancelCodexSignIn),
   onCodexSignInPage: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseCodexSignInPage(raw));
-    ipcRenderer.on(CHANNELS.codexSignInPage, receive);
-    return () => ipcRenderer.off(CHANNELS.codexSignInPage, receive);
+    return listens(CHANNELS.codexSignInPage, receive);
   },
   openCodexSignIn: async () =>
     parseCodexSignInLinkResult(await ipcRenderer.invoke(CHANNELS.openCodexSignIn)),
@@ -358,20 +352,17 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   removeSavedAnswer: (id) => done(CHANNELS.removeSavedAnswer, id),
   onJobChanged: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
-    ipcRenderer.on(CHANNELS.jobChanged, receive);
-    return () => ipcRenderer.off(CHANNELS.jobChanged, receive);
+    return listens(CHANNELS.jobChanged, receive);
   },
   onOpenApplication: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) =>
       listener(raw === null ? null : parseApplicationId(raw));
-    ipcRenderer.on(CHANNELS.openApplication, receive);
-    return () => ipcRenderer.off(CHANNELS.openApplication, receive);
+    return listens(CHANNELS.openApplication, receive);
   },
   onOpenFollowUps: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) =>
       listener(raw === null ? null : parseApplicationId(raw));
-    ipcRenderer.on(FOLLOW_UP_CHANNELS.open, receive);
-    return () => ipcRenderer.off(FOLLOW_UP_CHANNELS.open, receive);
+    return listens(FOLLOW_UP_CHANNELS.open, receive);
   },
   getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
   dismissErrors: () => done(CHANNELS.dismissErrors),

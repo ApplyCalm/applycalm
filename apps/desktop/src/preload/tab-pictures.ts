@@ -12,7 +12,7 @@ import {
   RECORDING_CHANNELS,
   type RecordingBridge,
 } from "../shared/recording-calls.ts";
-import { done } from "./send.ts";
+import { done, listens } from "./send.ts";
 
 export const tabPictureCalls: RecordingBridge & FloatingBridge = {
   listRecording: async (application) =>
@@ -23,15 +23,13 @@ export const tabPictureCalls: RecordingBridge & FloatingBridge = {
   onRecordingChanged: (hear) => {
     const heard = (_event: IpcRendererEvent, application: unknown) =>
       hear(parseRecordedOf(application));
-    ipcRenderer.on(RECORDING_CHANNELS.changed, heard);
-    return () => ipcRenderer.off(RECORDING_CHANNELS.changed, heard);
+    return listens(RECORDING_CHANNELS.changed, heard);
   },
   watchFloating: (application) => done(FLOATING_CHANNELS.watch, application),
   floatingSeen: (number) => done(FLOATING_CHANNELS.seen, number),
   onFloatingPicture: (hear) => {
     const heard = (_event: IpcRendererEvent, picture: unknown) =>
       hear(parseFloatingPicture(picture));
-    ipcRenderer.on(FLOATING_CHANNELS.picture, heard);
-    return () => ipcRenderer.off(FLOATING_CHANNELS.picture, heard);
+    return listens(FLOATING_CHANNELS.picture, heard);
   },
 };

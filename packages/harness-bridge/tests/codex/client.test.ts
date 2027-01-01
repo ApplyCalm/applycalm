@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Schema, Stream } from "effect";
+import { Deferred, Effect, Fiber, Schema, Stream } from "effect";
 import {
   CLIENT_INFO,
   CodexGone,
@@ -8,7 +8,6 @@ import {
   initialize,
   makeCodexClient,
   nextEvent,
-  type Transport,
 } from "../../src/codex/client.ts";
 import { onSession } from "./replay.ts";
 
@@ -52,19 +51,27 @@ void test("the client says when Codex stops, and a request after that fails with
   assert.equal(gone, why);
 });
 
-void test("an event Codex sent before it stopped is read first, and then why it stopped", async () => {
-  const transport: Transport = {
-    send: () => Effect.void,
-    lines: Stream.make('{"method":"account/login/completed","params":{"success":true}}'),
-  };
-  const read = Effect.gen(function* () {
-    const client = yield* makeCodexClient(transport);
-    const events = yield* client.subscribe;
-    const why = yield* client.stopped;
-    const event = yield* nextEvent(client, events);
-    return { event, why, last: yield* Effect.flip(nextEvent(client, events)) };
-  });
-  const { event, why, last } = await Effect.runPromise(Effect.scoped(read));
-  assert.deepEqual(event, { method: "account/login/completed", params: { success: true } });
-  assert.equal(last, why);
+const DONE = { method: "account/login/completed", params: { success: true } };
+
+void test("an event Codex sent as it stopped is read, whenever the read starts, and then why it stopped", async () => {
+  // The first read waits for the event, and the others start once Codex stopped.
+  for (const turns of [0, 1, 2, 3]) {
+    const read = Effect.gen(function* () {
+      const sends = yield* Deferred.make<void>();
+      const line = Effect.as(Deferred.await(sends), JSON.stringify(DONE));
+      const transport = { send: () => Effect.void, lines: Stream.fromEffect(line) };
+      const client = yield* makeCodexClient(transport);
+      const events = yield* client.subscribe;
+      const later = Effect.forEach(Array.from({ length: turns }), () => Effect.yieldNow);
+      const reading = yield* Effect.forkChild(Effect.andThen(later, nextEvent(client, events)));
+      yield* Effect.yieldNow;
+      yield* Deferred.succeed(sends, undefined);
+      const event = yield* Fiber.join(reading);
+      const last = yield* Effect.flip(nextEvent(client, events));
+      return { event, last, why: yield* client.stopped };
+    });
+    const { event, last, why } = await Effect.runPromise(Effect.scoped(read));
+    assert.deepEqual(event, DONE, `${turns} turns`);
+    assert.equal(last, why);
+  }
 });
