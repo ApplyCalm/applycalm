@@ -227,12 +227,10 @@ function plantFaults(): void {
   block.textContent = "بند عربي";
   pane.prepend(block);
   const over = add("p", "Over the product's name");
-  const brand = document.querySelector("[data-part=brand]")?.getBoundingClientRect();
-  Object.assign(over.style, {
-    position: "fixed",
-    top: `${brand?.top ?? 0}px`,
-    insetInlineStart: "0",
-  });
+  const name = document.createRange();
+  name.selectNodeContents(document.querySelector("[data-part=brand]") ?? document.body);
+  const { top, left } = name.getBoundingClientRect();
+  Object.assign(over.style, { position: "fixed", top: `${top}px`, left: `${left}px` });
   for (const link of document.querySelectorAll("nav a")) link.setAttribute("aria-current", "page");
   const icon = document.querySelector("svg");
   if (icon !== null) icon.style.color = "#eeeeee";
@@ -277,7 +275,7 @@ void test("the measured pass reports each fault planted in a page", LIMIT, async
       /^Cut at its beginning: p "An English title"/,
       /^Starts at the far edge: p "سطر عربي قصير"/,
       /^Starts at the far edge: bdi "بند عربي"/,
-      /sits over|Over the product's name" sits/,
+      /^"Over the product's name" sits over "ApplyCalm"$|^"ApplyCalm" sits over "Over the product's name"$/,
       /^More than one current entry in (?!Wren group$|Heron rail$)/,
       /^More than one current entry in Wren group$/,
       /^More than one current entry in Heron rail$/,
@@ -333,10 +331,22 @@ void test("words a sheet covers stay hidden when the page is inert", LIMIT, asyn
         "position: fixed; inset: 0 auto 0 0; width: 40vw; z-index: 20; font-size: 14px; " +
         "color: rgb(51, 51, 51); background: rgb(247, 246, 242);";
       document.body.firstElementChild?.append(sheet);
+      // Words too small under the sheet and beside it, so a reader blind to an inert page is found.
+      for (const [words, side] of [
+        ["Rowan under", "left"],
+        ["Rowan beside", "right"],
+      ] as const) {
+        const small = document.createElement("p");
+        small.textContent = words;
+        small.style.cssText = `position: fixed; top: 50vh; ${side}: 16px; font-size: 10px;`;
+        document.body.firstElementChild?.prepend(small);
+      }
       for (const part of document.body.children) if (part instanceof HTMLElement) part.inert = true;
     });
     const faults = await measure(app.page);
     assert.ok(!faults.some((fault) => fault.includes("Harrow sheet")), faults.join("\n"));
+    const small = faults.filter((fault) => fault.includes("Rowan"));
+    assert.deepEqual(small, ['Text under 12 px (10 px): "Rowan beside"']);
   } finally {
     await app.close();
   }
