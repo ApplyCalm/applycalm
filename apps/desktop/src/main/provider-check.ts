@@ -35,15 +35,20 @@ export function installScriptFor(entry: ProviderEntry, platform: NodeJS.Platform
 // Pi 1.10.0 reads global settings before it handles --version.
 async function piVersion(pi: PiSetup, variables: Typed["variables"]) {
   const home = await mkdtemp(join(tmpdir(), "applycalm-pi-"));
-  const drop = () => rmSync(home, { recursive: true, force: true });
-  // A quit doesn't wait for the answer.
-  process.once("exit", drop);
+  const stop = new AbortController();
+  const drop = () => rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+  // A quit doesn't wait for the answer, and Windows keeps the folder of a program that runs.
+  const quits = () => {
+    stop.abort();
+    drop();
+  };
+  process.once("exit", quits);
   try {
     const ours = { PATH: pi.path, PI_OFFLINE: "1", HOME: home, USERPROFILE: home };
     const env = withVariables(ours, variables);
-    return await readToolVersion(pi.program, env, pi.cli, home);
+    return await readToolVersion(pi.program, env, { cli: pi.cli, cwd: home, signal: stop.signal });
   } finally {
-    process.off("exit", drop);
+    process.off("exit", quits);
     drop();
   }
 }

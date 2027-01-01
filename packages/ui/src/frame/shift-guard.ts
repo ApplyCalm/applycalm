@@ -64,8 +64,11 @@ function shiftGuard(list: HTMLElement) {
   const heard = new AbortController();
   const lastInput = ownInput(list, heard.signal);
   // The person's own scroll moves the rows for them. One the browser made is measured by then.
-  const scrolled = () => (tops = topsOf(list));
-  list.addEventListener("scroll", scrolled, { signal: heard.signal });
+  const scrolled = ({ target }: Event) => {
+    // The list itself, or a part around it that scrolls as one.
+    if (target instanceof Node && target.contains(list)) tops = topsOf(list);
+  };
+  addEventListener("scroll", scrolled, { capture: true, signal: heard.signal });
   return {
     /** Runs after each draw that can move the rows. */
     update: () => {

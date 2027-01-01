@@ -11,3 +11,4 @@ watch(home, () => {
   if (existsSync(join(home, "asked"))) process.exit(0);
 });
 await checkProvider(PROVIDERS.pi, roots, { PATH: "/usr/bin:/bin" }, null);
+throw new Error("The check was over before the app quit.");

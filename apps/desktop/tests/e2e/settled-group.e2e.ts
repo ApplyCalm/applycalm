@@ -4,10 +4,6 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
-import { storageLayer } from "@applycalm/core/storage";
-import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
 import type { Locator, Page } from "playwright-core";
 import { outsideAgent } from "../outside-agent.ts";
 import {
@@ -21,39 +17,18 @@ import {
 } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { button, choice, connected, goTo } from "./outside-steps.ts";
+import { add, quietRoles, seedQuiet } from "./settled-steps.ts";
 
 const neverInFront = watchFront();
-const DAY = 24 * 60 * 60 * 1000;
 const shots = join(import.meta.dirname, "../../dist/e2e/settled-group");
 mkdirSync(shots, { recursive: true });
 
-const add = (roleTitle: string, company: string) =>
-  addApplication({
-    company,
-    roleTitle,
-    location: null,
-    sourceUrl: `http://127.0.0.1:1/${encodeURIComponent(roleTitle)}`,
-    status: "in_progress",
-  });
-
-/** Two applications at work after `quiet` ones that had no activity for ten days. */
-async function seed(folder: string, quiet: readonly string[] = ["Seed Librarian"]) {
-  const workspace = join(folder, "workspace");
-  mkdirSync(workspace);
-  await Effect.runPromise(
-    Effect.provide(
-      Effect.gen(function* () {
-        for (const role of quiet) yield* add(role, "Orchard Lane");
-        const sql = yield* SqlClient.SqlClient;
-        const then = new Date(Date.now() - 10 * DAY).toISOString();
-        yield* sql`UPDATE applications SET updated_at = ${then}`;
-        yield* add("Map Editor", "Kestrel Maps");
-        yield* add("Garden Planner", "Orchard Lane");
-      }),
-      storageLayer(workspace),
-    ),
-  );
-}
+/** Two applications at work after `quiet` ones. */
+const seed = (folder: string, quiet: readonly string[] = ["Seed Librarian"]) =>
+  seedQuiet(folder, quiet, [
+    add("Map Editor", "Kestrel Maps"),
+    add("Garden Planner", "Orchard Lane"),
+  ]);
 
 const sidebar = (page: Page) => page.locator("[data-part=sidebar]");
 const working = (page: Page) => sidebar(page).locator("nav[aria-labelledby] li");
@@ -153,10 +128,7 @@ void test(
   LIMIT,
   async () => {
     const folder = freshFolder("settled-long");
-    await seed(
-      folder,
-      Array.from({ length: 16 }, (_, nth) => `Archivist ${nth + 1}`),
-    );
+    await seed(folder, quietRoles(16));
     const say = messagesOf("en");
     const app = await startApp(folder, { language: "en", appearance: "light" });
     const { page } = app;

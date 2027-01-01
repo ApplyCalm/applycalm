@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The council found seven gaps in the sidebar and the kept tabs, now fixed. An application refused tabs during the minute of an Undo starts once the minute is over, and after a restart the Continue button of the waiting line stays in sight beside a long Settled list. Two rare cases of the page limit are Next 1452.
 - 2027-01-01 Fourteen end-to-end tests check what the app does since the changes of 2026-12-27 to 2026-12-30, from the tabs each turn has of its own to the agent picked last. Each failed once its behaviour was broken on purpose.
 - 2027-01-01 Tabs that stay open for a minute so that Undo can bring their application back no longer count as free for every application in the line. On a full computer each one that asked in that minute got tabs of its own, past the limit of open pages.
 - 2027-01-01 The person's menu at the foot of the sidebar stays in the window. A long Settled list that was open pushed it 129 px below a window of 1280 x 800, and a suggested job 4 px below the smallest one. Settled and the waiting line give way first, and a low window scrolls what is over the menu (Next 1447).
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The desktop storage tests fail when what they name breaks. Each was tried with that behaviour broken.
 - 2027-01-01 The desktop tests share the fixtures that stood in two or more files. Nothing changes for a person.
 - 2027-01-01 Repeated code of the desktop app stands in one place. Settings says of archiving what the question before it says, and a failure that could not be told no longer skips the next press on a wait for the usage limit.
-- 2027-01-01 Comments of the desktop app that repeated the code under them are gone, and the one on the look of the browser stands on its own setting again. Nothing changes for a person.

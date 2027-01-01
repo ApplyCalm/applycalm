@@ -250,13 +250,19 @@ export type VersionRead =
 export async function readToolVersion(
   path: string,
   env: Readonly<Record<string, string>>,
-  cli?: string,
-  cwd?: string,
+  {
+    cli,
+    ...how
+  }: {
+    readonly cli?: string | undefined;
+    readonly cwd?: string;
+    readonly signal?: AbortSignal;
+  } = {},
 ): Promise<VersionRead> {
   try {
     const { stdout } = await runFile(path, cli ? [cli, "--version"] : ["--version"], {
+      ...how,
       env,
-      cwd,
       timeout: VERSION_TIMEOUT_MS,
     });
     return { kind: "ok", version: parseToolVersion(stdout) };

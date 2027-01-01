@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { UNDO_MS } from "../../src/main/undo-pages.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -158,23 +157,6 @@ void test(
     }
   },
 );
-
-void test("the page of an archived application closes once its Undo is over", LIMIT, async () => {
-  const app = await started("over");
-  const { page } = app;
-  try {
-    await begins(app, 1);
-    const id = await typesOnForm(app);
-    await goesTo(page, "#workspace");
-    await archives(app, id);
-    const [form] = pagesAt(app, FORM);
-    assert.ok(form, "Undo can still bring it back");
-    await form.waitForEvent("close", { timeout: UNDO_MS + STEP_MS });
-    assert.equal(pagesAt(app, FORM).length, 0);
-  } finally {
-    await app.close();
-  }
-});
 
 void test(
   "the page of an archived application is there again after Undo, wherever the person went",

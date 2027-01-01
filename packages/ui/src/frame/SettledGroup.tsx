@@ -33,7 +33,7 @@ export function SettledGroup({ settled, menu, openId, onPick }: SettledGroupProp
     <section
       data-part="settled"
       aria-label={title}
-      className={`flex max-h-3/5 shrink-99 flex-col px-2 py-1 ${open ? "min-h-22" : "min-h-10"}`}
+      className={`flex max-h-1/2 shrink-9999 flex-col px-2 py-1 ${open && rows.length > 1 ? "min-h-24" : ""}`}
     >
       <button
         type="button"
