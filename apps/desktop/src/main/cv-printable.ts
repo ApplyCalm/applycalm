@@ -92,7 +92,7 @@ const linesOf = (found: StoredEntry, entries: readonly StoredEntry[]): readonly 
 ];
 
 /** The CV's entries in its order, each found in the profile, or a failure naming the first missing. */
-function listed(cv: StoredCv, entries: readonly StoredEntry[]): StoredEntry[] {
+export function listed(cv: StoredCv, entries: readonly StoredEntry[]): StoredEntry[] {
   const byId = new Map(entries.map((found) => [found.id, found]));
   return cv.entryIds.map((id) => {
     const found = byId.get(id);

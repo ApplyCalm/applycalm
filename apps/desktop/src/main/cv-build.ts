@@ -66,7 +66,8 @@ type Ended = Extract<BuildStep, { kind: "offer" }>;
 /** The turn that looks for questions: at work, or how it ended with none. */
 type Asking =
   | { readonly kind: "asking"; readonly since: string }
-  | ({ readonly kind: "ended"; readonly ask?: PendingProvider } & Pick<Ended, "ended" | "ran">);
+  | ({ readonly kind: "ended"; readonly ask?: PendingProvider } & Pick<Ended, "ran"> &
+      Required<Pick<Ended, "ended">>);
 
 export interface CvBuild {
   /** The CV as it stands. A page opened from what a CV is for names that, or null for itself. */
@@ -235,7 +236,7 @@ function asksOf(hand: InHand, options: CvBuildOptions) {
       const { ask, ended } = asking;
       const over = ask
         ? !currentQuestion(options, ask, options.agentOf(undefined))
-        : other && ended?.kind !== "nothing";
+        : other && ended.kind !== "nothing";
       if (over) move(undefined);
     },
     quit: runs.quit,
@@ -267,7 +268,7 @@ async function stateOf(
     if (now.kind !== "offer" || asking === undefined) return now;
     if (asking.kind === "asking") return { kind: "asking", since: asking.since };
     const { ended, ran } = asking;
-    return { ...now, ...(ended && { ended }), ...(ran && { ran }) };
+    return { ...now, ended, ...(ran && { ran }) };
   };
   const shown = step();
   if (of === undefined) return { step: shown, from: null, cv: null };

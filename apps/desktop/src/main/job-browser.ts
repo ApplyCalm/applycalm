@@ -39,10 +39,10 @@ const shown = (address: string) => {
   return `${url.host}${url.pathname}`;
 };
 
-const PERSONS_TAB = { refused: "persons_tab" } as const;
+export const PERSONS_TAB = { refused: "persons_tab" } as const;
 
 /** The person's tab refuses a move or an act, which the agent hears; any other failure rises. */
-function personsTab(cause: unknown): typeof PERSONS_TAB {
+export function personsTab(cause: unknown): typeof PERSONS_TAB {
   if (cause instanceof PersonsTab) return PERSONS_TAB;
   throw cause;
 }

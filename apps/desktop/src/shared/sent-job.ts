@@ -3,6 +3,7 @@
 // read it here, so the box sends only what a run starts from.
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { Schema } from "effect";
+import type { TabState } from "./browser.ts";
 
 /** The most characters the app takes from the box, which a found link keeps to as well. */
 export const SENT_MAX = 2000;
@@ -108,6 +109,15 @@ export function sentJob(sent: string): SentJob {
   if (address !== undefined) return { kind: "link", link: address.href };
   if (text === "" || (!/\s/.test(text) && SCHEMED.test(text))) return { kind: "none" };
   return { kind: "words", words: text };
+}
+
+const WEB_SCHEME = /^https?:\/\//i;
+
+/** The address of the page a tab shows, or undefined unless it is a web page that loaded. */
+export function pageToSave(tab: Pick<TabState, "address" | "loading" | "failed">): URL | undefined {
+  const address = tab.address.trim();
+  const isLoaded = !tab.loading && tab.failed === undefined;
+  return isLoaded && WEB_SCHEME.test(address) ? addressToOpen(address) : undefined;
 }
 
 /** Whether Send starts something of `sent`, where `links` says that the agent takes links alone. */

@@ -104,7 +104,7 @@ export function accountUse(data: string, settings: Settings, id: string | null):
   const account = accountIn(settings, id);
   return {
     id,
-    home: account.home ?? madeHome(data, id),
+    home: loginHome(data, account),
     providerFile: accountProvider(data, id),
   };
 }

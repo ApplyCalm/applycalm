@@ -110,4 +110,4 @@ export const shownIn = (html: string): string =>
 
 /** Whether `page` shows `words`, however it spaces or capitalises them. */
 export const showsWords = (page: string, words: string): boolean =>
-  plain(shownIn(page)).includes(plain(words));
+  shownIn(page).toLowerCase().includes(plain(words));

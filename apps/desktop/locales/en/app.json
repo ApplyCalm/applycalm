@@ -110,7 +110,6 @@
     },
     "askBefore": {
       "archive": "Before archiving an application",
-      "archiveNote": "Archiving stops a run. You can reopen the application from its record.",
       "forget": "Before removing a saved answer",
       "forgetNote": "A removed answer can't be brought back.",
       "ask": "Ask me",

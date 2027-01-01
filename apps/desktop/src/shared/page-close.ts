@@ -7,7 +7,7 @@ import { TabIdSchema } from "./browser.ts";
  * What keeps a page open: the agent at work on its application, a form there that waits for Send it,
  * or one the person sent from it that its site has not answered yet.
  */
-const PageKeptSchema = Schema.Literals(["working", "held", "sending"]);
+export const PageKeptSchema = Schema.Literals(["working", "held", "sending"]);
 export type PageKept = typeof PageKeptSchema.Type;
 const KeptTabSchema = Schema.Struct({ tab: TabIdSchema, why: PageKeptSchema });
 export type KeptTab = typeof KeptTabSchema.Type;

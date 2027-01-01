@@ -29,8 +29,8 @@ import { SqlClient } from "effect/sql";
 import { CvMarkSchema } from "../shared/cvs.ts";
 import { type ProfileMarks, SetupFactsSchema } from "../shared/profile.ts";
 import { type Asker, checkStill } from "./asker.ts";
+import { profileView } from "./profile-view.ts";
 import {
-  readProfile,
   removeRow,
   saveCertification,
   saveContact,
@@ -95,7 +95,7 @@ export const readMarked = Effect.gen(function* () {
       ]),
     ),
   };
-  return { ...(yield* readProfile), marks };
+  return { ...profileView(saved, rows, cvs), marks };
 });
 
 type Fault = Effect.Error<ReturnType<typeof saveEntry | typeof saveSetupFacts>>;

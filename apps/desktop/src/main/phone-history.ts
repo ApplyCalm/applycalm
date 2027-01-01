@@ -1,12 +1,17 @@
 // What happened last on an application, for the short history under a phone's cards. It names steps
 // and what they were about, and none of the person's answers or the CV's lines.
 import type { PastStep, PhoneJob } from "@applycalm/core/phone-link/job";
+import type { RunEvent } from "@applycalm/core/run-events";
 import type { FeedEvent, JobView } from "../shared/job.ts";
 
 type Past = NonNullable<PhoneJob["history"]>[number] & { readonly what: PastStep };
 /** What happened, and what it was about. */
 type Step = Pick<Past, "about"> & { readonly what: PastStep };
-type Seen = Pick<JobView, "runs" | "cvs">;
+type Event = FeedEvent | RunEvent;
+type Seen = { readonly runs: readonly { readonly events: readonly Event[] }[] } & Pick<
+  JobView,
+  "cvs"
+>;
 type Of<K extends FeedEvent["kind"]> = Extract<FeedEvent, { kind: K }>;
 
 /** The most a phone shows. The whole feed is on the computer. */
@@ -45,7 +50,7 @@ class History {
     return this.#past.slice(-MOST);
   }
 
-  #add(event: FeedEvent): void {
+  #add(event: Event): void {
     if (event.kind === "site") this.#site = event;
     if (event.kind === "question") this.#questions.set(event.number, event.question);
     const past = this.#of(event);
@@ -56,7 +61,7 @@ class History {
     this.#past.push({ ...past, at: event.at });
   }
 
-  #of(event: FeedEvent): Step | undefined {
+  #of(event: Event): Step | undefined {
     if (event.kind === "step") return { what: event.step };
     if (event.kind === "siteAnswer") return siteAnswer(event.confirmed, this.#site);
     if (event.kind === "cvChoice") return { what: "choseCv", ...this.#cv(event.cv) };

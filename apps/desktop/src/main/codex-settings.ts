@@ -255,6 +255,17 @@ export async function checkedSignIn(steps: SignInSteps): Promise<CodexSignInResu
   return result;
 }
 
+export function probeClient(
+  program: string,
+  cwd: string,
+  { args, env }: Pick<ProbeOverviewInput, "args" | "env">,
+) {
+  return Effect.gen(function* () {
+    const transport = yield* startCodex({ program, args: probeLaunchArguments(args), cwd, env });
+    return yield* makeCodexClient(transport, lockedAnswer);
+  });
+}
+
 function inspectHome(
   binaryPath: string,
   cwd: string,
@@ -265,13 +276,7 @@ function inspectHome(
     Effect.gen(function* () {
       if (input.homeStillMatches && !(yield* Effect.tryPromise(input.homeStillMatches)))
         return undefined;
-      const transport = yield* startCodex({
-        program: binaryPath,
-        args: probeLaunchArguments(input.args),
-        cwd,
-        env: input.env,
-      });
-      const client = yield* makeCodexClient(transport, lockedAnswer);
+      const client = yield* probeClient(binaryPath, cwd, input);
       const info = yield* inspectCodex(client, cwd, onAccount, {
         expectedHome: input.expectedHome,
         details: input.details,
@@ -391,13 +396,7 @@ export async function runCodexSignOut(
     if (signal.aborted) return false;
     const logout = Effect.scoped(
       Effect.gen(function* () {
-        const transport = yield* startCodex({
-          program: binaryPath,
-          args: probeLaunchArguments(input.args),
-          cwd,
-          env: input.env,
-        });
-        const client = yield* makeCodexClient(transport, lockedAnswer);
+        const client = yield* probeClient(binaryPath, cwd, input);
         yield* signOutCodex(client, home);
       }),
     ).pipe(Effect.timeout("30 seconds"));
@@ -424,13 +423,7 @@ export async function runCodexSignIn(
   let signedIn = false;
   const effect = Effect.scoped(
     Effect.gen(function* () {
-      const transport = yield* startCodex({
-        program: binaryPath,
-        args: probeLaunchArguments(input.args),
-        cwd,
-        env: input.env,
-      });
-      const client = yield* makeCodexClient(transport, lockedAnswer);
+      const client = yield* probeClient(binaryPath, cwd, input);
       const { login } = input;
       const outcome = yield* login.kind === "chatgpt"
         ? startCodexChatGptLogin(client, input.env.CODEX_HOME, login.openBrowser)

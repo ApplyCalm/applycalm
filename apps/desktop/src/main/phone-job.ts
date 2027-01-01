@@ -207,12 +207,12 @@ function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
 /** The step in hand of the application `waiting` is of. One out of work has none. */
 function stepNow(
   events: readonly FeedEvent[],
-  now: ReturnType<typeof waitsOf> &
+  now: Pick<PhoneJob, "cvSaved"> &
+    ReturnType<typeof waitsOf> &
     Pick<Cards, "atWork" | "route"> & { readonly siteTaken: boolean },
 ): Pick<PhoneJob, "step"> {
   const { atWork, route, waits, made, siteTaken } = now;
-  const { cvSaved } = approvedCv(events);
-  const known = { route, waits, made, cvSaved, siteTaken };
+  const known = { route, waits, made, cvSaved: now.cvSaved, siteTaken };
   const step = atWork ? phoneStep(events, known) : undefined;
   return step === undefined ? {} : { step };
 }
@@ -236,6 +236,7 @@ export async function phoneJob(
   const cards = await workspace(cardsOf(id));
   const kin = await workspace(listKin);
   const events = runs.flatMap((run) => run.events);
+  const approved = approvedCv(events);
   const inLine = view.waitsInLine === true;
   const busy = view.working || view.goingOn || inLine;
   return {
@@ -243,7 +244,7 @@ export async function phoneJob(
     company: application.company,
     role: kin.get(id)?.name ?? application.role,
     ...waiting,
-    ...stepNow(events, { ...cards, ...waiting, siteTaken: view.siteTaken === true }),
+    ...stepNow(events, { ...cards, ...waiting, ...approved, siteTaken: view.siteTaken === true }),
     busy,
     ...(inLine ? { inLine } : {}),
     turn: (view.working ? turnId : undefined) ?? null,
@@ -268,7 +269,7 @@ export async function phoneJob(
     ...maybeSent(events, application),
     ...(application.status === "applied" ? { applied: true } : {}),
     ended: endedOf(lastWord(runs.at(-1)?.events ?? [])),
-    ...approvedCv(events),
+    ...approved,
     history: phoneHistory(view),
   };
 }

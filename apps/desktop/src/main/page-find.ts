@@ -8,24 +8,14 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { PageAskSchema, type PageFindEvent } from "../shared/browser.ts";
 import { FIND, pressedChord } from "../shared/chords.ts";
 import { handle } from "./ipc.ts";
+import { pressOf } from "./page-keys.ts";
 import { agentHas } from "./tab-driver.ts";
 
 /** Whether a key press in the tab's page is the find shortcut. */
 const asksFind = (input: Input): boolean =>
   input.type === "keyDown" &&
   !input.isComposing &&
-  pressedChord(
-    {
-      key: input.key,
-      code: input.code,
-      metaKey: input.meta,
-      ctrlKey: input.control,
-      altKey: input.alt,
-      shiftKey: input.shift,
-    },
-    process.platform === "darwin",
-    FIND,
-  );
+  pressedChord(pressOf(input), process.platform === "darwin", FIND);
 
 /** Takes the find shortcut from a tab's page, which then never hears it, and calls `onAsk` for it. */
 export const takesFind =

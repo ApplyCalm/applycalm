@@ -168,12 +168,10 @@ export function foundIn(
   if (entries.length === 0 && !(joinedBy(given) !== undefined && reaches(said.proposal)))
     return undefined;
   const moreOf = moreIds(entries);
-  const placed = entries.map((entry) => underHeld(entry, stored, moreOf));
+  const placed = entries.map((entry) => ({ of: entry.id, ...underHeld(entry, stored, moreOf) }));
   const under = Object.fromEntries(placed.flatMap((one) => one.under));
   const all = placed.flatMap((one) => one.entries);
-  const idsOf = new Map(
-    entries.map(({ id }, at) => [id, placed[at]?.entries.map((one) => one.id) ?? []]),
-  );
+  const idsOf = new Map(placed.map((one) => [one.of, one.entries.map(({ id }) => id)]));
   return {
     proposal: {
       cvs: cvs.map((cv) => ({ ...cv, entryIds: cv.entryIds.flatMap((id) => idsOf.get(id) ?? []) })),

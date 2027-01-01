@@ -82,7 +82,7 @@ export async function checkedMentions(
   );
   const keys = [...each.keys()];
   const all = await Promise.all(
-    [...each.values()].map(async (one) => checked(workspace, application, one, signal)),
+    [...each.values()].map((one) => checked(workspace, application, one, signal)),
   );
   const messages = mentioned.map(({ mentions, ...message }) => ({
     ...message,

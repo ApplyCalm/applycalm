@@ -1,4 +1,5 @@
 // What Send comments and the switches of the CV changes card send to the main process.
+import { COMMENT_MAX as CV_COMMENT_MAX } from "@applycalm/core/phone-side/cv-review";
 import type { RunEvent } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ApplicationIdSchema, CvRevision, type FeedEvent } from "./job.ts";
@@ -14,8 +15,7 @@ export function proposalOf(events: readonly (FeedEvent | RunEvent)[]): number {
   return proposed.length + (brought === undefined ? 0 : Date.parse(brought.at) - last);
 }
 
-/** The longest comment the person may write on one change of the CV. */
-export const CV_COMMENT_MAX = 500;
+export { CV_COMMENT_MAX };
 
 const ChangeIndex = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 /** The places of the changes the person turned off. */

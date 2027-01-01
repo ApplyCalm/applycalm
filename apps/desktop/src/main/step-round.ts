@@ -71,8 +71,6 @@ export interface Round {
   readonly withdrawn: AbortController;
 }
 
-export const sameStep = (one: Step, other: Step) => keyOfStep(one) === keyOfStep(other);
-
 export const waiting = (calls: readonly StepCall[]) => calls.filter((call) => !call.over());
 
 /** The calls that still wait for a step of `round`. */
@@ -81,7 +79,9 @@ export const callsOf = (round: Round): readonly StepCall[] =>
 
 /** The part of `round` for `step` that no call waits for any more. */
 export const leftPart = (round: Round | undefined, step: Step): RoundPart | undefined =>
-  round?.parts.find((part) => sameStep(part.step, step) && waiting(part.calls).length === 0);
+  round?.parts.find(
+    (part) => keyOfStep(part.step) === keyOfStep(step) && waiting(part.calls).length === 0,
+  );
 
 export const isStep = (part: RoundPart): part is RoundStep => "at" in part;
 

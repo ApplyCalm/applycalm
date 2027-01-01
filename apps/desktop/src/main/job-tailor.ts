@@ -11,7 +11,7 @@ import { type ProposedBefore, tailorTurn } from "@applycalm/harness-bridge/tools
 import { startTailorTools } from "@applycalm/harness-bridge/tools/server";
 import { bound, fitting, type Patch, type TailorableCv } from "@applycalm/resume-engine/patches";
 import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
+import { atOnce } from "./job-mentions.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { NextTurns } from "./job-next.ts";
 import { readyAfterSite } from "./job-told.ts";
@@ -51,15 +51,6 @@ const proposedBefore = ({ cv, citable, asked }: Snapshot): readonly ProposedBefo
     };
   });
 
-const tailoringData = (application: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    // A plain BEGIN lets the tool server write while tailoring reads its snapshot.
-    return yield* sql
-      .withTransaction(tailoringSource(application))
-      .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
-  });
-
 /** A tailoring turn, and what keeps its changes once it ended. */
 export interface Tailoring {
   readonly scope: TurnScope;
@@ -84,7 +75,9 @@ export async function tailoringTurn(
   const words = async (stops: AbortSignal) => {
     // An exclusion can be saved while the turn waits or reads the person's attachments.
     const { told: read, now } = await readyAfterSite(next, application, stops);
-    const { tailoring, cv, citable, asked } = await next.workspace(tailoringData(application));
+    const { tailoring, cv, citable, asked } = await next.workspace(
+      atOnce(tailoringSource(application)),
+    );
     snapshot = { cv: tailoring.tailorable, citable: new Set(tailoring.citable), asked };
     if (asked !== undefined) await next.workspace(markAsked(application, "in_progress"));
     const proposed = proposedBefore(snapshot);

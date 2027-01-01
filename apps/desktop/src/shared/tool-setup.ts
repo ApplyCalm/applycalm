@@ -13,12 +13,12 @@ import {
 } from "./providers.ts";
 import type { Settings } from "./settings.ts";
 
-const Line = (max: number) =>
+export const SafeSingleLine = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max), Schema.isPattern(/^[^\0\r\n]*$/));
 /** The longest path of a tool or its folder, with `~` written out. */
 export const PLACE_MAX = 1024;
-const Path = Line(PLACE_MAX);
-const Arguments = Line(8192);
+const Path = SafeSingleLine(PLACE_MAX);
+const Arguments = SafeSingleLine(8192);
 const Name = Schema.String.check(Schema.isMaxLength(128), Schema.makeFilter(isVariableName));
 const Value = Schema.String.check(Schema.isMaxLength(32_768), Schema.isPattern(/^[^\0]*$/));
 

@@ -368,3 +368,17 @@ void test("looks that fail go on, further and further apart, and the person is t
     assert.deepEqual(at.state.went, [], "nothing goes on once the app closes");
     assert.notEqual(await at.run(limitWaitOf(id)), undefined);
   }));
+
+void test("a failure that could not be told keeps no later press from its turn", () =>
+  desk("untold", async (at) => {
+    const id = await at.waiting("Kestrel");
+    await at.watch.start();
+    at.state.broken = 1;
+    at.state.heard = () => {
+      throw new Error("The failure could not be told");
+    };
+    const untold = assert.rejects(at.watch.phonesChanged(), /could not be told/);
+    await at.watch.callOff(id);
+    await untold;
+    assert.equal(await at.run(limitWaitOf(id)), undefined);
+  }));

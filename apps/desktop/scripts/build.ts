@@ -34,7 +34,7 @@ import { writeNotices } from "./notices.ts";
 import { writeCommand } from "./command-line.ts";
 import { ABOUT, encryptsCookies, packConfig, updatesOf } from "./pack-config.ts";
 import { buildPdfPage } from "./pdf-page.ts";
-import { bundlePreload } from "./preload-bundle.ts";
+import { sideBundles } from "./preload-bundle.ts";
 import { signingOf, withKeyFile } from "./signing.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -70,8 +70,6 @@ function checksums(): Record<string, string> {
 }
 
 const src = (file: string) => join(desktop, "src", file);
-const PERSON_READ = join(desktop, "../../packages/harness-bridge/src/tools/person-read.ts");
-const PRESS_READER = join(desktop, "../../packages/browser-engine/src/press-reader.ts");
 
 async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   const results = await Promise.all([
@@ -92,41 +90,7 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
         APPLYCALM_UPDATES: JSON.stringify(devBuild ? "nobody" : updatesOf(target, signing)),
       },
     }),
-    Bun.build({
-      entrypoints: [join(desktop, "../../packages/harness-bridge/src/opencode/search-plugin.ts")],
-      outdir,
-      naming: "search-plugin.js",
-      target: "node",
-      format: "esm",
-    }),
-    Bun.build({
-      entrypoints: [
-        join(desktop, "../../packages/harness-bridge/src/pi/prompt.ts"),
-        join(desktop, "../../packages/harness-bridge/src/pi/own-extension.ts"),
-      ],
-      outdir,
-      naming: "[name].js",
-      target: "node",
-      format: "esm",
-    }),
-    // The worker that reads each question off the main thread (person-reader.ts), beside main.js.
-    Bun.build({
-      entrypoints: [PERSON_READ],
-      outdir,
-      naming: "person-read.js",
-      target: "node",
-      format: "esm",
-    }),
-    Bun.build({
-      entrypoints: [src("main/document-read.ts")],
-      outdir,
-      naming: "document-read.js",
-      target: "node",
-      format: "esm",
-    }),
-    bundlePreload(src("preload/preload.ts"), outdir, "preload.cjs"),
-    // The one script of the app that a site's page runs, in a world of its own.
-    bundlePreload(PRESS_READER, outdir, "press-reader.cjs"),
+    ...sideBundles(desktop, outdir),
   ]);
   for (const result of results) {
     if (!result.success) throw new AggregateError(result.logs, "Bun.build failed");

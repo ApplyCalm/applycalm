@@ -4,18 +4,12 @@ import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/pro
 import { Schema } from "effect";
 import type { Agent } from "./job.ts";
 import { SentJobsSchema } from "./sent-job.ts";
-import { SetupIdSchema } from "./providers.ts";
+import { ProviderIdSchema, SetupIdSchema } from "./providers.ts";
 import { type SavedSearch, SearchIdSchema } from "./searches.ts";
-import {
-  AgentSchema,
-  CliProviderSchema,
-  cliOf,
-  FallbackSchema,
-  type Settings,
-} from "./settings.ts";
+import { AgentSchema, cliOf, FallbackSchema, type Settings } from "./settings.ts";
 
 export const ShownAgentSchema = Schema.Struct({
-  provider: Schema.Union([Schema.Literals(["codex", "opencode", "pi"]), CliProviderSchema]),
+  provider: ProviderIdSchema,
   /** The model the page names, or null for Codex, whose model it does not name. */
   model: Schema.NullOr(Schema.String.check(Schema.isMaxLength(300))),
   /** The setup the person added, whose account gets the details. Codex's is not named either. */

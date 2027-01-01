@@ -30,11 +30,14 @@ export function handlePhone<T, R>(
   const handler = checkedHandler(input, run);
   const work = workOf(channel);
   const step = pageStep(channel);
-  phoneCalls.serve(channel, (raw, phone) =>
-    untilOver(
-      work,
-      appTraces.timed(step, "phone", () => handler(true, raw, phone)),
-    ),
+  phoneCalls.serve(
+    channel,
+    (raw, phone) =>
+      untilOver(
+        work,
+        appTraces.timed(step, "phone", () => handler(true, raw, phone)),
+      ),
+    channel === CHANNELS.handBack ? "afterAnswer" : "now",
   );
 }
 
@@ -53,15 +56,7 @@ export function handle<T, R>(
       appTraces.timed(step, "app", () => handler(isAppPage(senderOf(window, event)), raw)),
     ),
   );
-  phoneCalls.serve(
-    channel,
-    (raw, phone) =>
-      untilOver(
-        work,
-        appTraces.timed(step, "phone", () => handler(true, raw, phone)),
-      ),
-    channel === CHANNELS.handBack ? "afterAnswer" : "now",
-  );
+  handlePhone(channel, input, run);
 }
 
 /**

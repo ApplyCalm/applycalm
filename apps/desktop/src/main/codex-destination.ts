@@ -2,16 +2,13 @@
 // (ARCHITECTURE §3.7). The answer is Codex's own, as its settings can change at any time.
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { makeCodexClient } from "@applycalm/harness-bridge/codex/client";
 import { readDestination } from "@applycalm/harness-bridge/codex/destination";
-import { lockedAnswer, probeLaunchArguments } from "@applycalm/harness-bridge/codex/lockdown";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
-import { startCodex } from "@applycalm/harness-bridge/codex/process";
 import type { Provider } from "@applycalm/harness-bridge/codex/provider";
 import { Effect } from "effect";
-import { codexConfig, envOf } from "./codex-overview.ts";
+import { type CheckServices, codexConfig, envOf } from "./codex-overview.ts";
 import { folderOf, UnusableHome } from "./codex-sessions.ts";
-import type { SettingsInfoServices } from "./settings-ipc.ts";
+import { probeClient } from "./codex-settings.ts";
 
 // As long as Settings waits for its own check of a Codex.
 const READ_MS = 15_000;
@@ -26,20 +23,14 @@ interface Start {
 const readAt = ({ program, args, cwd, env }: Start) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const transport = yield* startCodex({ program, args: probeLaunchArguments(args), cwd, env });
-      const client = yield* makeCodexClient(transport, lockedAnswer);
+      const client = yield* probeClient(program, cwd, { args, env });
       return yield* readDestination(client, { cwd, env });
     }),
   ).pipe(Effect.timeout(READ_MS));
 
-type Services = Pick<
-  SettingsInfoServices,
-  "data" | "settings" | "tools" | "searchRoots" | "runsDir" | "quitting"
-> & { readonly signIns: Pick<SettingsInfoServices["signIns"], "sessions"> };
-
 /** Where the Codex of `account` sends its runs. It fails when that Codex does not say. */
 export async function codexDestination(
-  services: Services,
+  services: CheckServices,
   account: string | null,
   stopped: AbortSignal,
 ): Promise<Provider> {

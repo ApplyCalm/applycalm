@@ -2,7 +2,8 @@
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
 import { LanguageCode } from "@applycalm/core/languages";
 import { CallCame, CallDid } from "@applycalm/core/run-calls";
-import { AnswerEvent, RunEndReason } from "@applycalm/core/run-events";
+import { ANSWER_MAX } from "@applycalm/core/phone-side/press";
+import { AnswerEvent, RunEndReason, RunStep } from "@applycalm/core/run-events";
 import { AgentLineEvent } from "@applycalm/core/plan-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
@@ -85,8 +86,7 @@ const questionCard = {
 };
 const answered = { ...questionCard, save: Schema.Boolean };
 
-/** The longest answer the person may write on a question card. */
-export const ANSWER_MAX = 4000;
+export { ANSWER_MAX };
 
 export const WrittenAnswerSchema = Schema.Struct({
   ...answered,
@@ -233,7 +233,7 @@ const at = { at: Schema.String };
 export const FeedEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("step"),
-    step: Schema.Literals(["foundJob", "openedJob", "readJob", "foundApplyPage", "foundBoardForm"]),
+    step: RunStep,
     detail: Schema.optionalKey(Schema.String),
     links: Schema.optionalKey(Schema.Array(ResultAddress)),
     ...at,

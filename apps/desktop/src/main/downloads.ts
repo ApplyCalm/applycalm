@@ -355,13 +355,13 @@ export function placeDownloads(given: DownloadOptions): PlaceDownload {
     }
     const free = diskFree(downloading);
     // The oldest, which a newer download stops, no longer counts against the disk.
-    const staying = comingNow.length >= atOnce ? comingNow.slice(1) : comingNow;
+    const oldest = comingNow.length >= atOnce ? comingNow[0] : undefined;
+    const staying = oldest === undefined ? comingNow : comingNow.slice(1);
     if (free === undefined || free - owedBy(staying, fileBytes) - fileBytes < room.free) {
       // With no place to come into, the feed says the download was not saved.
       void note(options, application, notKept(name, free === undefined ? undefined : "disk"));
       return undefined;
     }
-    const oldest = comingNow.length >= atOnce ? comingNow[0] : undefined;
     if (oldest !== undefined) stopFor(comingNow, oldest, "displaced");
     const coming: Coming = { stop: download.stop, bytes: 0, why: undefined };
     comingNow.push(coming);

@@ -59,13 +59,13 @@ export async function askedOnce(
   provider: CliProvider,
   services: Place & Pick<CliServices, "runsDir">,
   signal: AbortSignal,
-) {
+): Promise<CliCatalog> {
   try {
     const check = inspectCli(provider, cliSetup(provider, services), services.runsDir);
     const answer = await Effect.runPromise(Effect.result(check), { signal });
-    return Result.isSuccess(answer)
-      ? { state: "failed" as const, models: answer.success.filter(isCliModel) }
-      : { state: stateOf(answer.failure.step), models: [] };
+    if (Result.isFailure(answer)) return { state: stateOf(answer.failure.step), models: [] };
+    const models = answer.success.filter(isCliModel);
+    return { state: models.length > 0 ? "models" : "failed", models };
   } catch (error) {
     // The provider's page says which value it is. The page of a removed setup goes with it.
     if (error instanceof SecretUnreadable || error instanceof AccountRemoved)
@@ -142,8 +142,7 @@ export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
     const told = known?.asking(provider, account);
     const round = rounds.get(key);
     const through = { ...services, tools: services.tools.for(account) };
-    const { state, models } = await askedOnce(provider, through, signal);
-    const catalog: CliCatalog = { state: models.length > 0 ? "models" : state, models };
+    const catalog = await askedOnce(provider, through, signal);
     // An answer of the tool as it was set before says nothing about it now.
     if (rounds.get(key) !== round) return catalog;
     kept.set(key, { at: now(), catalog });
