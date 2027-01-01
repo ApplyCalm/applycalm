@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   FilePen,
   FileText,
+  type LucideIcon,
   Minus,
   Plus,
 } from "lucide-react";
@@ -52,31 +53,20 @@ function AgentLine({ text }: { readonly text: string }) {
   );
 }
 
-function Points({ points, good }: { readonly points: readonly Local[]; readonly good: boolean }) {
+interface PointsProps {
+  readonly points: readonly Local[];
+  readonly icon: LucideIcon;
+  readonly tone: string;
+}
+
+function Points({ points, icon, tone }: PointsProps) {
   const language = useLanguage();
   return (
     <ul className="mt-1 flex flex-col gap-1">
       {points.map((point, at) => (
         <li key={`${at} ${point.en}`} className="flex gap-2 text-body">
-          <Icon
-            icon={good ? Plus : Minus}
-            className={`mt-1 ${good ? "text-success" : "text-attention"}`}
-          />
+          <Icon icon={icon} className={`mt-1 ${tone}`} />
           <AgentLine text={wordsIn(point, language)} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Reasons({ reasons }: { readonly reasons: readonly Local[] }) {
-  const language = useLanguage();
-  return (
-    <ul className="mt-1 flex flex-col gap-1">
-      {reasons.map((reason, at) => (
-        <li key={`${at} ${reason.en}`} className="flex gap-2 text-body">
-          <Icon icon={Check} className="mt-1 text-ink-muted" />
-          <AgentLine text={wordsIn(reason, language)} />
         </li>
       ))}
     </ul>
@@ -185,7 +175,7 @@ function CvChoice({ item, chosen, choose }: CvChoiceProps) {
       {proposed === undefined || proposed.removed === true ? null : (
         <>
           <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.why", { cv: proposed.name })}</h3>
-          <Reasons reasons={item.reasons} />
+          <Points points={item.reasons} icon={Check} tone="text-ink-muted" />
         </>
       )}
     </>
@@ -323,11 +313,11 @@ export function FitCard({ item, picked }: FitCardProps) {
       {item.again === undefined || item.chosen || skipped ? null : <AsksAgain again={item.again} />}
       <FitChoices item={item} chosen={chosen} choose={choose} />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.strengths")}</h3>
-      <Points points={item.strengths} good />
+      <Points points={item.strengths} icon={Plus} tone="text-success" />
       {item.gaps.length === 0 ? null : (
         <>
           <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.gaps")}</h3>
-          <Points points={item.gaps} good={false} />
+          <Points points={item.gaps} icon={Minus} tone="text-attention" />
         </>
       )}
       {item.reopened === true ? <FitReopened /> : null}

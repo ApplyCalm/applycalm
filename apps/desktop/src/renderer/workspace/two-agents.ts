@@ -6,17 +6,11 @@ import { providerOf, type ToolKey } from "../../shared/providers.ts";
 import { knownCli, knownCodex, knownOpenCode, knownPi } from "../known-providers.ts";
 import { shownModel } from "../settings/providers/provider-words.ts";
 
-const NO_PARTS = { account: null, model: null, effort: null, serviceTier: null };
-
 /** The part of an agent that names its model. */
 export type Runs = Pick<Agent, "pi" | "openCode" | "cli" | "account" | "model">;
 
 export const isTool = ({ pi, openCode, cli }: Partial<Runs>): boolean =>
   pi === true || openCode === true || cli !== undefined;
-
-/** `agent` with the part the person picked. Only Codex keeps the parts the pick leaves out. */
-export const withPick = (agent: Agent, change: Partial<Agent>): Agent =>
-  isTool(agent) || isTool(change) ? { ...NO_PARTS, ...change } : { ...agent, ...change };
 
 /** The key Settings keeps the account `agent` runs on by. */
 export const setupKey = (agent: Runs): ToolKey => agent.account ?? providerOf(agent);

@@ -21,7 +21,7 @@ interface ChoiceRowProps<V extends string> {
   readonly onChange: (value: V) => void;
 }
 
-function ChoiceRow<V extends string>({ label, description, ...choice }: ChoiceRowProps<V>) {
+export function ChoiceRow<V extends string>({ label, description, ...choice }: ChoiceRowProps<V>) {
   return (
     <SettingsRow
       heading="h3"

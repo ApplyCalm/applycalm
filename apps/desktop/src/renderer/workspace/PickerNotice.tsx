@@ -26,12 +26,13 @@ export function PickerNotice({ browser, agent, search, applies, starts }: Notice
   // Only a job search with an agent of its own goes past a pick.
   const searches = useFrameData().searches?.some(({ ownAgent }) => ownAgent) === true;
   const list = search.query.trim() ? browser.searchGroups : browser.shown;
+  const either = new Intl.ListFormat(language, { type: "disjunction" });
   const names = (id: string) => {
     const models = list
       .filter((group) => entrySource(group.id) === id)
       .flatMap(({ items }) => items);
     const vendors = [...new Set(models.map((item) => item.value.split("/")[0] ?? item.value))];
-    return new Intl.ListFormat(language, { type: "disjunction" }).format(vendors);
+    return either.format(vendors);
   };
   const providers = names("pi");
   const direct = names("openCode");
@@ -42,9 +43,7 @@ export function PickerNotice({ browser, agent, search, applies, starts }: Notice
     ),
   );
   const [cli = agent.cli, ...others] = offered;
-  const vendors = new Intl.ListFormat(language, { type: "disjunction" }).format(
-    offered.map((id) => cliWords(t, id).vendor),
-  );
+  const vendors = either.format(offered.map((id) => cliWords(t, id).vendor));
   // A row of an account counts too, as it can stand here before any of its models.
   const codex = list.some(({ items }) => items.some(({ source }) => isCodexSource(source.id)));
   const { tool } = browser;

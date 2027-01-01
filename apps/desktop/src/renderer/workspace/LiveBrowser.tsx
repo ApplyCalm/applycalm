@@ -105,6 +105,7 @@ function PageArea({ state, trouble, opens, ...rest }: PageAreaProps) {
   const { tabs, fills, application, ...placed } = rest;
   const first = isFirst(tabs);
   const { t } = useTranslation();
+  if (hasPlace(state, trouble)) return <Placed {...placed} />;
   if (trouble) return <NoPage text={t("browser.trouble")} />;
   if (state === undefined) {
     // What the pane said in one empty tab stays out of the next. The first can come meanwhile.
@@ -120,8 +121,7 @@ function PageArea({ state, trouble, opens, ...rest }: PageAreaProps) {
         </div>
       </NoPage>
     );
-  if (state.crashed === true) return <Crashed fills={fills} {...placed} />;
-  return <Placed {...placed} />;
+  return <Crashed fills={fills} {...placed} />;
 }
 
 /** Opens the page again that the pane says did not open or stopped. */

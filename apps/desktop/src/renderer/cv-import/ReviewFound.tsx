@@ -94,6 +94,14 @@ function CvToKeep({ cv, at, given, fields, change, problems }: CvToKeepProps) {
 /** The year of a month the files give, as YYYY or YYYY-MM. */
 const yearOf = (month: string): number => Number(month.slice(0, 4));
 
+const When = ({ shown }: { readonly shown: string | undefined }) =>
+  shown === undefined ? null : (
+    <>
+      <Dot />
+      <span className="font-normal text-ink-muted">{shown}</span>
+    </>
+  );
+
 /** The years of a job, from the months the files give: its end alone with no start, or none. */
 function JobYears({ group, fields }: Omit<HeadingProps, "given">) {
   const { t } = useTranslation();
@@ -102,14 +110,7 @@ function JobYears({ group, fields }: Omit<HeadingProps, "given">) {
   const [from, to] = [group.from, end].map((month) => (month ? yearOf(month) : undefined));
   // Until the person gives the end they are asked for, the job runs neither to it nor to now.
   const isAsked = from !== undefined && end === undefined;
-  const shown = isAsked ? year(from, locale) : someYears(t, locale, from, to);
-  if (shown === undefined) return null;
-  return (
-    <>
-      <Dot />
-      <span className="font-normal text-ink-muted">{shown}</span>
-    </>
-  );
+  return <When shown={isAsked ? year(from, locale) : someYears(t, locale, from, to)} />;
 }
 
 interface HeadingProps {
@@ -126,14 +127,7 @@ interface FoundJobProps extends FieldsProps {
 
 /** When a job ran, with the months that are saved, which a CV built with the agent shows. */
 function JobMonths({ group, fields }: Omit<HeadingProps, "given">) {
-  const shown = useJobTime(group, fields);
-  if (shown === undefined) return null;
-  return (
-    <>
-      <Dot />
-      <span className="font-normal text-ink-muted">{shown}</span>
-    </>
-  );
+  return <When shown={useJobTime(group, fields)} />;
 }
 
 /** A job's heading: where, the role, its years, and whether My profile holds it. */

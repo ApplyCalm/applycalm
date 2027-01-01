@@ -89,9 +89,8 @@ function troubleWords(t: TFunction, { provider, name: setup, why }: AgentTrouble
 /** What waits on the person in words, such as "2 applications need you, 1 application ready to submit". */
 function waitWords(t: TFunction, { asks, ready }: Waits, locale: Locale): string | undefined {
   const asking = t("frame.signs.needYou", { count: asks, applications: count(asks, locale) });
-  if (ready === 0) return asks === 0 ? undefined : asking;
   const submits = t("frame.signs.ready", { count: ready, applications: count(ready, locale) });
-  return asks === 0 ? submits : t("frame.signs.both", { asking, submits });
+  return bothWords(t, asks === 0 ? undefined : asking, ready === 0 ? undefined : submits);
 }
 
 /** What the CVs' row says of a CV import: that the AI reads, or that it waits on the person. */

@@ -9,7 +9,7 @@ import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { isSettings } from "../settings/sections.ts";
 import { backTo, isBuild } from "./build-route.ts";
-import { dropAllUnsent } from "./unsent.ts";
+import { endBuild } from "./unsent.ts";
 
 function useWayBack(from: BuildFor): { readonly to: string; readonly words: string } | undefined {
   const { t } = useTranslation();
@@ -19,12 +19,6 @@ function useWayBack(from: BuildFor): { readonly to: string; readonly words: stri
   const words = typeof from === "number" ? t("cvBuild.done.application") : t("cvBuild.done.find");
   return { to, words };
 }
-
-/** Each of its links and buttons ends it, as the CV has its own page from here on. */
-const leaves = () => {
-  dropAllUnsent();
-  window.applycalm.endCvBuild().catch((error: unknown) => window.reportError(error));
-};
 
 /** What the last look for questions and the saves have to say, or nothing. */
 function Said({ none = false, leftOut = 0 }: Pick<Done, "none" | "leftOut">) {
@@ -48,7 +42,10 @@ interface DoneStepProps extends Pick<BuildState, "from" | "cv"> {
   readonly step: Done;
 }
 
-/** Where to go from here: what the CV was for first, and then the CV and My profile. */
+/**
+ * Where to go from here: what the CV was for first, and then the CV and My profile. Each way ends
+ * the build, as the CV has its own page from here on.
+ */
 function Ways({ from, cv }: Pick<BuildState, "from" | "cv">) {
   const { t } = useTranslation();
   const back = useWayBack(from);
@@ -61,10 +58,10 @@ function Ways({ from, cv }: Pick<BuildState, "from" | "cv">) {
           icon={Plus}
           to="workspace/new"
           words={t("cvBuild.done.apply")}
-          onPress={leaves}
+          onPress={endBuild}
         />
       ) : (
-        <PageLink kind="main" size="usual" {...back} onPress={leaves} />
+        <PageLink kind="main" size="usual" {...back} onPress={endBuild} />
       )}
       <div className="flex flex-wrap gap-2">
         {cv === null ? null : (
@@ -73,7 +70,7 @@ function Ways({ from, cv }: Pick<BuildState, "from" | "cv">) {
             icon={FileText}
             to={`cv/${cv.id}`}
             words={t("cvBuild.done.open")}
-            onPress={leaves}
+            onPress={endBuild}
           />
         )}
         <PageLink
@@ -81,9 +78,9 @@ function Ways({ from, cv }: Pick<BuildState, "from" | "cv">) {
           icon={UserRound}
           to="profile"
           words={t("import.openProfile")}
-          onPress={leaves}
+          onPress={endBuild}
         />
-        <Button icon={WandSparkles} onClick={leaves}>
+        <Button icon={WandSparkles} onClick={endBuild}>
           {t("cvBuild.done.another")}
         </Button>
       </div>
@@ -99,7 +96,7 @@ export function DoneStep({ step, from, cv }: DoneStepProps) {
   // Left by the sidebar it is over too, so the next CV begins at the start.
   useEffect(
     () => () => {
-      if (isElsewhere()) leaves();
+      if (isElsewhere()) endBuild();
     },
     [],
   );

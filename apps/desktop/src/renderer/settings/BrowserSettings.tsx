@@ -12,6 +12,7 @@ import { SaveFailed } from "./GeneralSettings.tsx";
 import { JobBookmark } from "./JobBookmark.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
+import { OnOffRow } from "./WhileWorking.tsx";
 
 /** The confirmed sites as read, or that they could not be read. */
 export type SitesView =
@@ -180,36 +181,6 @@ interface BrowserSettingsProps {
   readonly sites: ReactNode;
 }
 
-interface OnOffProps {
-  readonly title: string;
-  readonly description: string;
-  readonly on: { readonly label: string; readonly chosen: boolean };
-  readonly off: string;
-  readonly onChange: (on: boolean) => void;
-}
-
-function OnOffRow({ title, description, on, off, onChange }: OnOffProps) {
-  return (
-    <SettingsRow
-      heading="h3"
-      title={title}
-      description={description}
-      control={
-        <ChoiceGroup<"on" | "off">
-          hideLabel
-          label={title}
-          value={on.chosen ? "on" : "off"}
-          choices={[
-            { value: "on", label: on.label },
-            { value: "off", label: off },
-          ]}
-          onChange={(next) => onChange(next === "on")}
-        />
-      }
-    />
-  );
-}
-
 /**
  * Settings' Browser: the look of the pages in ApplyCalm's browser, its profiles, the bookmark for the person's
  * usual one, what an organisation set, and the confirmed sites.
@@ -241,15 +212,17 @@ export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
         <OnOffRow
           title={t("settings.recordTab.label")}
           description={t("settings.recordTab.description")}
-          on={{ label: t("settings.recordTab.on"), chosen: choices.recordTab }}
+          on={t("settings.recordTab.on")}
           off={t("settings.recordTab.off")}
+          value={choices.recordTab}
           onChange={(recordTab) => state.choose({ recordTab })}
         />
         <OnOffRow
           title={t("settings.floatTab.label")}
           description={t("settings.floatTab.description")}
-          on={{ label: t("settings.floatTab.on"), chosen: choices.floatTab }}
+          on={t("settings.floatTab.on")}
           off={t("settings.floatTab.off")}
+          value={choices.floatTab}
           onChange={(floatTab) => state.choose({ floatTab })}
         />
       </SettingsSection>

@@ -114,6 +114,17 @@ export function siteWords(t: TFunction, item: Extract<FeedItem, { readonly kind:
   };
 }
 
+/** How the hold of a form ended, and when, or nothing while the form waits. */
+export function heldEnd(t: TFunction, item: Extract<FeedItem, { readonly kind: "held" }>) {
+  const { sent, notSent, noAnswer, site } = item;
+  if (sent) return { how: "sent", at: sent, words: t("feed.heldSent", { site }) } as const;
+  if (notSent)
+    return { how: "notSent", at: notSent, words: t("feed.heldNotSent", { site }) } as const;
+  if (noAnswer)
+    return { how: "noAnswer", at: noAnswer, words: t("feed.heldNoAnswer", { site }) } as const;
+  return undefined;
+}
+
 export function stepWords(t: TFunction, step: Step): string {
   const words: Record<Step, string> = {
     foundJob: t("feed.foundJob"),

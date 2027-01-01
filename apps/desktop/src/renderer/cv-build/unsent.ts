@@ -20,7 +20,12 @@ export function dropUnsent(question: string): void {
   kept.delete(question);
 }
 
-/** The CV they were for is done, or the person started again. */
 export function dropAllUnsent(): void {
   kept.clear();
+}
+
+/** The CV they were for is done, or the person started again. */
+export function endBuild(): void {
+  dropAllUnsent();
+  window.applycalm.endCvBuild().catch((error: unknown) => window.reportError(error));
 }

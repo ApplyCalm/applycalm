@@ -177,14 +177,9 @@ function pressOf(feed: HTMLElement, owed: () => boolean) {
  * Stops a move to the end where it is, for a person who turns the wheel, scrolls or opens find
  * on the way. Within 40 px of the end the feed follows from where it stands.
  */
-function stopOf(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pressOf>) {
-  return () => {
-    if (!place.now.going || !sent.press.end) return;
-    sent.halt();
-    place.now.going = false;
-    place.read();
-  };
-}
+const stopOf = (place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pressOf>) => () => {
+  if (sent.press.end) haltMove(place, sent);
+};
 
 /** Stops a move to the end or to an entry where it is, for a press on an entry on the way. */
 function haltMove(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pressOf>): void {

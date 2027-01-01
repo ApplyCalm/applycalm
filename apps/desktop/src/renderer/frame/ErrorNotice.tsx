@@ -20,7 +20,7 @@ interface ErrorNoticeProps {
 }
 
 /** What happened. The person's documents left in OpenCode come first, an empty check's last. */
-function useWords(seen: ErrorsSeen): { readonly title: string; readonly detail?: string } {
+function useWords(seen: ErrorsSeen) {
   const { t } = useTranslation();
   if (seen.openCodeCleanup && !seen.openCodeCheckOnly)
     return { title: t("errors.openCodeCleanup") };
@@ -28,7 +28,8 @@ function useWords(seen: ErrorsSeen): { readonly title: string; readonly detail?:
   if (seen.windowBack)
     return { title: t("errors.windowBack"), detail: t("errors.windowBackDetail") };
   if (seen.openCodeCheckOnly) return { title: t("errors.openCodeModelCleanup") };
-  return { title: t("errors.title") };
+  // The others say what they mean for the person. An error of the app's own needs more words.
+  return { title: t("errors.title"), general: true };
 }
 
 /**
@@ -39,10 +40,7 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const reporting = use(ReportContext);
-  const { title, detail } = useWords(seen);
-  // The other notices say what they mean for the person. An error of the app's own needs this.
-  const general =
-    !seen.openCodeCleanup && !seen.restoreUndone && !seen.windowBack && !seen.openCodeCheckOnly;
+  const { title, detail, general } = useWords(seen);
   const at = (time: string) => clock(new Date(time), locale);
   const when =
     seen.count === 1

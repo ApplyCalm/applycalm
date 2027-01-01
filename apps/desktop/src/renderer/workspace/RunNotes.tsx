@@ -27,6 +27,7 @@ import { LimitEnded } from "./LimitEnded.tsx";
 import { CONTINUES } from "./live-end.ts";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
+import { heldEnd } from "./words.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
@@ -291,6 +292,12 @@ export function ProviderCard({ item }: { readonly item: Item<"provider"> }) {
   );
 }
 
+const HELD_ENDS = {
+  sent: { icon: Send, pointing: true, className: "mt-0.5 self-start text-ink-muted" },
+  notSent: { icon: Ban, className: "mt-0.5 self-start text-ink-muted" },
+  noAnswer: { icon: CircleAlert, className: "mt-0.5 self-start text-attention" },
+};
+
 /**
  * A form a page sent with no press of the person's, which ApplyCalm held, so the tab is theirs.
  * Send it sends that same form once, as the owner chose on 2026-12-04 (ARCHITECTURE §4.4).
@@ -301,28 +308,13 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
   const waitsId = useId();
   const other = item.maybeOther ? t("fork.heldMaybe") : t("fork.heldSent");
   const waits = item.waits ? t("feed.heldWaits") : item.otherSent && other;
-  if (item.sent !== undefined)
+  const end = heldEnd(t, item);
+  if (end !== undefined)
     return (
       <p className="flex items-baseline gap-2 text-small">
-        <When at={item.sent} />
-        <Icon icon={Send} pointing className="mt-0.5 self-start text-ink-muted" />
-        <span>{t("feed.heldSent", { site: item.site })}</span>
-      </p>
-    );
-  if (item.notSent !== undefined)
-    return (
-      <p className="flex items-baseline gap-2 text-small">
-        <When at={item.notSent} />
-        <Icon icon={Ban} className="mt-0.5 self-start text-ink-muted" />
-        <span>{t("feed.heldNotSent", { site: item.site })}</span>
-      </p>
-    );
-  if (item.noAnswer !== undefined)
-    return (
-      <p className="flex items-baseline gap-2 text-small">
-        <When at={item.noAnswer} />
-        <Icon icon={CircleAlert} className="mt-0.5 self-start text-attention" />
-        <span>{t("feed.heldNoAnswer", { site: item.site })}</span>
+        <When at={end.at} />
+        <Icon {...HELD_ENDS[end.how]} />
+        <span>{end.words}</span>
       </p>
     );
   return (

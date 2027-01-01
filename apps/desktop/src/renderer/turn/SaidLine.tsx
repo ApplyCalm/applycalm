@@ -1,6 +1,6 @@
 // One line of what came of an answer on Your turn, with what the person can do about it, if anything.
 import { Icon } from "@applycalm/ui";
-import type { LucideIcon } from "lucide-react";
+import { Check, CircleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 interface SaidLineProps {
@@ -11,6 +11,11 @@ interface SaidLineProps {
   readonly kept?: string | undefined;
   readonly children?: ReactNode;
 }
+
+export type Look = Pick<SaidLineProps, "icon" | "tone">;
+export const DONE: Look = { icon: Check, tone: "text-success" };
+export const TROUBLE: Look = { icon: CircleAlert, tone: "text-attention" };
+export const FAILED: Look = { icon: CircleAlert, tone: "text-danger" };
 
 export function SaidLine({ icon, tone, words, kept, children }: SaidLineProps) {
   return (

@@ -324,3 +324,28 @@ export function MenuModels(props: MenuModelsProps) {
     </SettingsRow>
   );
 }
+
+interface NoModelsProps {
+  readonly checking: boolean;
+  readonly why: string;
+  readonly retry: () => void;
+}
+
+/** In place of a menu with no models: that they are read now, or why there are none. */
+export function NoModels({ checking, why, retry }: NoModelsProps) {
+  const { t } = useTranslation();
+  const title = t("settings.providers.modelRow");
+  if (checking) return <SettingsRow title={title} description={t("settings.providers.checking")} />;
+  return (
+    <SettingsRow
+      part="no-models"
+      title={title}
+      description={why}
+      control={
+        <Button size="small" onClick={retry}>
+          {t("settings.providers.openCode.retry")}
+        </Button>
+      }
+    />
+  );
+}

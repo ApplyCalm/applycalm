@@ -6,9 +6,7 @@ import type { CodexAccountAdd } from "../../../shared/settings.ts";
 import { PLACE_MAX } from "../../../shared/tool-setup.ts";
 import { useLocale } from "../../i18n.ts";
 import { type AddOutcome, type AddProblem, isOfForm, problemWords } from "./add-problem.ts";
-
-// A quiet button that is off looks sunken, so it does not read as one the person can press.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+import { OFF } from "./SettingsRow.tsx";
 
 interface AddAccountDialogProps {
   readonly open: boolean;

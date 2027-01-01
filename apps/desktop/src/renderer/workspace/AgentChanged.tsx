@@ -39,15 +39,13 @@ export function AgentChanged({ item }: { readonly item: Extract<FeedItem, { kind
         <span className="flex min-w-0 items-center gap-2">
           <Icon icon={ArrowRight} pointing className="mt-0.5 shrink-0 self-start" />
           <span className={READ_OUT}>{t("feed.agentChangedTo")}</span>
-          {changed === undefined ? (
-            <span className="flex min-w-0 text-ink">
+          <span className="flex min-w-0 text-ink">
+            {changed === undefined ? (
               <AgentName wrap agent={to} />
-            </span>
-          ) : (
-            <span className="flex min-w-0 text-ink">
+            ) : (
               <AgentSide agent={to} changed={changed} />
-            </span>
-          )}
+            )}
+          </span>
         </span>
       </p>
     </div>

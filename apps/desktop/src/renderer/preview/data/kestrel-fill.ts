@@ -141,6 +141,18 @@ function filling(fields: StepRow): RunState {
   };
 }
 
+const TOOK: Application = {
+  ...onForm,
+  agentDriving: false,
+  handBack: true,
+  page: formPage(3),
+  feed: [
+    ...onForm.feed,
+    { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
+    { kind: "ended", at: at(11, 20), reason: "tookControl" },
+  ],
+};
+
 const KESTREL_FILL: Readonly<Record<string, RunState>> = {
   filling: filling(filledThree),
   fillingUnnamed: filling({ at: filledThree.at, step: "filledFields" }),
@@ -149,33 +161,15 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
     detail:
       "Which of the projects in your portfolio best shows your experience with maps and routing?",
   }),
-  took: {
-    unread: false,
-    application: {
-      ...onForm,
-      agentDriving: false,
-      handBack: true,
-      page: formPage(3),
-      feed: [
-        ...onForm.feed,
-        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
-        { kind: "ended", at: at(11, 20), reason: "tookControl" },
-      ],
-    },
-  },
+  took: { unread: false, application: TOOK },
   // Drawn on 2026-12-03 while the owner was away (PROGRESS, Questions 22): after Take control,
   // the person downloads the benefits page's PDF, then a file that does not come whole.
   downloaded: {
     unread: false,
     application: {
-      ...onForm,
-      agentDriving: false,
-      handBack: true,
-      page: formPage(3),
+      ...TOOK,
       feed: [
-        ...onForm.feed,
-        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
-        { kind: "ended", at: at(11, 20), reason: "tookControl" },
+        ...TOOK.feed,
         { kind: "download", at: at(11, 21), file: "kestrel-benefits.pdf", kept: true },
         { kind: "download", at: at(11, 22), file: "team-handbook.pdf", kept: false },
       ],
@@ -186,17 +180,10 @@ const KESTREL_FILL: Readonly<Record<string, RunState>> = {
   popup: {
     unread: false,
     application: {
-      ...onForm,
-      agentDriving: false,
-      handBack: true,
+      ...TOOK,
       tabs: [FORM_TAB, SIGN_IN_TAB],
       shownTab: 1,
       page: signInPage,
-      feed: [
-        ...onForm.feed,
-        { kind: "run", at: at(11, 19), seconds: 47, steps: [opened, filledThree] },
-        { kind: "ended", at: at(11, 20), reason: "tookControl" },
-      ],
     },
   },
   // Drawn on 2026-12-07 while the owner was away: after Take control, the person picked their Work

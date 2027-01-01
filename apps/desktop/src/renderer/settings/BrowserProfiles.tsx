@@ -1,4 +1,5 @@
 // Settings' browser profiles, which keep two sign-ins of one site apart (ARCHITECTURE §4.1).
+import { FIRST_PROFILE } from "@applycalm/browser-engine/profile-id";
 import { Plus, Trash2 } from "lucide-react";
 import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,6 @@ import { KeptList, Problem, SavedSites } from "./ProfileParts.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
-const FIRST = "1";
 const OFF = "aria-disabled:text-line-strong aria-disabled:hover:bg-raised";
 /** The profile whose name a dialog asks for, or a new one. */
 type Naming = BrowserProfile | "new" | undefined;
@@ -138,8 +138,8 @@ interface RowProps {
 
 /** The profile the finished applications of `profile` move to once it is removed. */
 function afterRemoval({ settings }: SettingsState, profile: BrowserProfile): BrowserProfile {
-  const id = defaultProfile(settings) === profile.id ? FIRST : defaultProfile(settings);
-  return profilesOf(settings).find((one) => one.id === id) ?? { id: FIRST };
+  const id = defaultProfile(settings) === profile.id ? FIRST_PROFILE : defaultProfile(settings);
+  return profilesOf(settings).find((one) => one.id === id) ?? { id: FIRST_PROFILE };
 }
 
 interface RowButtonsProps {
@@ -251,7 +251,7 @@ function ProfileRow({ profile, state, list, onRename, onSaid }: RowProps) {
             clearing.ask(anew());
           }}
           onRemove={
-            profile.id === FIRST
+            profile.id === FIRST_PROFILE
               ? undefined
               : () => {
                   removal.ask(anew());

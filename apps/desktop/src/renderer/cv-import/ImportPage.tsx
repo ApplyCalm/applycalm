@@ -2,7 +2,7 @@ import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { FileSearch } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FIELD, fieldsOf } from "../../shared/import-fields.ts";
+import { fieldsOf } from "../../shared/import-fields.ts";
 import type { ImportReview } from "../../shared/import-review.ts";
 import { cliOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
@@ -15,7 +15,7 @@ import { ChooseFiles } from "./ChooseFiles.tsx";
 import { givenIn, useGivenNote, useGivenRefusal } from "./given-words.ts";
 import { ImportAgent, useImportPick } from "./ImportAgent.tsx";
 import type { EntryEditing } from "./FoundRow.tsx";
-import { type ProblemsByField, readSave } from "./live.ts";
+import { entryFields, type ProblemsByField, readSave } from "./live.ts";
 import { notKept, tooLongNow } from "./too-long.ts";
 import { ReadingFiles } from "./ReadingFiles.tsx";
 import { ReviewFound } from "./ReviewFound.tsx";
@@ -261,9 +261,7 @@ function entryToMend(review: ImportReview, problems: ProblemsByField) {
   const entries = review.groups.flatMap((group) => group.entries);
   return entries.find(({ id }) =>
     // An end to give stands in the row itself, which has no need to open.
-    [FIELD.entryName(id), FIELD.entryText(id), FIELD.entrySkills(id)].some(
-      (field) => problems[field] !== undefined,
-    ),
+    entryFields(id).some((field) => problems[field] !== undefined),
   )?.id;
 }
 

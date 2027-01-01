@@ -11,7 +11,7 @@ import { useLocale } from "../../i18n.ts";
 import { latestMoves } from "../../latest.ts";
 import { problemWords } from "./add-problem.ts";
 import { providerName } from "./provider-words.ts";
-import { SettingsRow } from "./SettingsRow.tsx";
+import { OFF, SettingsRow } from "./SettingsRow.tsx";
 import {
   keyOfSetup,
   namedSetup,
@@ -26,9 +26,6 @@ export interface ToolSetupProps extends SetupRef {
   /** Off while a sign-in or an install runs, which uses what is saved now. */
   readonly disabled: boolean;
 }
-
-// A quiet button that is off looks sunken, so it does not read as one the person can press.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
 
 interface PlaceFieldProps extends ToolSetupProps {
   readonly field: "path" | "home";

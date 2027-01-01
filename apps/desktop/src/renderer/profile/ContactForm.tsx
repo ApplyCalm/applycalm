@@ -1,11 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { AppFrame } from "../frame/AppFrame.tsx";
-import { useFrameData } from "../frame/frame-data.ts";
 import type { Contact, Marked } from "../../shared/profile.ts";
 import type { ContactInput } from "@applycalm/core/profile-inputs";
-import { PageHeader, TextField } from "@applycalm/ui";
+import { TextField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { type Problem, readContact } from "@applycalm/core/profile-forms";
+import { FormPage } from "./FormPage.tsx";
 import { type Save, SaveRow, useProblemText } from "./use-submit.tsx";
 import { type Opened, useRowForm } from "./use-row-form.tsx";
 
@@ -97,38 +96,33 @@ function LineFacts({ contact, problems }: FactsProps) {
 /** The person's contact facts. Short facts sit two to a line, and a fact of several lines takes a box. */
 export function ContactForm({ route, contact, state, opened, save }: ContactFormProps) {
   const { t } = useTranslation();
-  const { base } = useFrameData();
   const { problems, failed, onSubmit, clash } = useRowForm(readContact, save, opened);
   const problem = useProblemText();
   return (
-    <AppFrame screen={route} current="profile" state={state}>
-      <form noValidate className="flex min-w-0 flex-1 flex-col" onSubmit={onSubmit}>
-        <PageHeader
-          title={t("contact.title")}
-          parent={{ name: t("frame.profile"), href: `${base}profile` }}
-        />
-        <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
-          <div data-held className="mx-auto flex max-w-2xl flex-col gap-5 px-6 py-6">
-            <TextField
-              name="name"
-              label={t("contact.name")}
-              defaultValue={contact?.name ?? ""}
-              error={problem(problems.name)}
-            />
-            <TextField
-              name="headline"
-              label={t("contact.headline")}
-              defaultValue={contact?.headline ?? ""}
-              description={t("contact.headlineHint")}
-              error={problem(problems.headline)}
-            />
-            <ShortFacts contact={contact} problems={problems} />
-            <LineFacts contact={contact} problems={problems} />
-            {clash}
-            <SaveRow label={t("contact.save")} failed={failed} />
-          </div>
-        </div>
-      </form>
-    </AppFrame>
+    <FormPage
+      route={route}
+      current="profile"
+      state={state}
+      title={t("contact.title")}
+      onSubmit={onSubmit}
+    >
+      <TextField
+        name="name"
+        label={t("contact.name")}
+        defaultValue={contact?.name ?? ""}
+        error={problem(problems.name)}
+      />
+      <TextField
+        name="headline"
+        label={t("contact.headline")}
+        defaultValue={contact?.headline ?? ""}
+        description={t("contact.headlineHint")}
+        error={problem(problems.headline)}
+      />
+      <ShortFacts contact={contact} problems={problems} />
+      <LineFacts contact={contact} problems={problems} />
+      {clash}
+      <SaveRow label={t("contact.save")} failed={failed} />
+    </FormPage>
   );
 }

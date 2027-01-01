@@ -5,7 +5,7 @@ import type { Locale } from "../format.ts";
 import { type FeedItem, wordsIn } from "../preview/model.ts";
 import { approvalWords } from "./approval-words.ts";
 import type { MarkedKind, RailMark } from "./rail.ts";
-import { siteWords } from "./words.ts";
+import { heldEnd, siteWords } from "./words.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { readonly kind: K }>;
 type Headed = Exclude<MarkedKind, "person" | "held" | "site" | "approval">;
@@ -38,20 +38,12 @@ function siteTitle(item: Item<"site">, t: TFunction): string {
   return item.answer === "yes" ? words.confirmed : words.refused;
 }
 
-/** What became of a held form, read in the order its line in the feed reads it. */
-function heldTitle(item: Item<"held">, t: TFunction): string {
-  if (item.sent !== undefined) return t("feed.heldSent", { site: item.site });
-  if (item.notSent !== undefined) return t("feed.heldNotSent", { site: item.site });
-  if (item.noAnswer !== undefined) return t("feed.heldNoAnswer", { site: item.site });
-  return t("feed.held", { site: item.site });
-}
-
 /**
  * A mark's first line: the person's own words, or what its entry says in the feed, which is a
  * card's heading while it asks and the line it becomes once it is settled.
  */
 export function titleOf({ item, words }: RailMark, t: TFunction, locale: Locale): string {
-  if (item.kind === "held") return heldTitle(item, t);
+  if (item.kind === "held") return heldEnd(t, item)?.words ?? t("feed.held", { site: item.site });
   if (item.kind === "site") return siteTitle(item, t);
   if (item.kind === "approval") return approvalWords(t, item, locale);
   if (item.kind !== "person") return HEADINGS[item.kind](t);

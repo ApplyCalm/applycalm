@@ -1,4 +1,5 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
+import type { TFunction } from "i18next";
 import {
   Check,
   CircleAlert,
@@ -15,7 +16,7 @@ import {
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CV_FILE_BYTES_MAX, CV_FILES_MAX } from "../../shared/import.ts";
-import { count, kilobytes, megabytes } from "../format.ts";
+import { count, kilobytes, type Locale, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { Button, CutText, Dot, Icon, IconButton, PAGE_ICON } from "@applycalm/ui";
@@ -37,6 +38,13 @@ const MARKS: Record<ReadState, { readonly icon: LucideIcon; readonly className: 
   added: FAILED,
 };
 
+/** What the person can do about a file ApplyCalm cannot take, for an import or a CV of its own. */
+export const fileHelp = (t: TFunction, locale: Locale) => ({
+  unopened: t("import.unopenedHelp"),
+  notCv: t("import.notCvHelp"),
+  tooBig: t("import.tooBigHelp", { size: megabytes(CV_FILE_BYTES_MAX / 1024 / 1024, locale) }),
+});
+
 /** The words for each state, and for a file that cannot be used, what the person can do. */
 function useStateWords() {
   const { t } = useTranslation();
@@ -53,9 +61,7 @@ function useStateWords() {
   };
   const help: Partial<Record<ReadState, string>> = {
     pictures: t("import.picturesHelp"),
-    unopened: t("import.unopenedHelp"),
-    notCv: t("import.notCvHelp"),
-    tooBig: t("import.tooBigHelp", { size: megabytes(CV_FILE_BYTES_MAX / 1024 / 1024, locale) }),
+    ...fileHelp(t, locale),
     tooMany: t("import.tooManyHelp", { limit: count(CV_FILES_MAX, locale) }),
     added: t("import.addedHelp"),
   };

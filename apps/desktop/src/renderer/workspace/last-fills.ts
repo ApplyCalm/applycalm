@@ -1,8 +1,6 @@
 // The fills the browser bar knew of last, by application. During an outage each application's pane
 // still offers to take its own, whichever others the agent works on beside it.
-import type { BrowserActivity } from "../../shared/job.ts";
-
-export type Fill = Extract<BrowserActivity, object>;
+import type { Fill } from "./browser-control.ts";
 
 export function lastFills() {
   const fills = new Map<string, Fill>();

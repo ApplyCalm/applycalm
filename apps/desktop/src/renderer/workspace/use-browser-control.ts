@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { BrowserActivity } from "../../shared/job.ts";
 import { latestReads } from "../latest.ts";
-import { controlOnShow, onThisPage } from "./browser-control.ts";
-import { type Fill, lastFills } from "./last-fills.ts";
+import { controlOnShow, type Fill, onThisPage } from "./browser-control.ts";
+import { lastFills } from "./last-fills.ts";
 
 const FIRST_RETRY_MS = 250;
 const MAX_RETRY_MS = 4_000;

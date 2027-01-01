@@ -28,6 +28,7 @@ import { comparedTheirs } from "./page-list.ts";
 import type { LookActions } from "./look-actions.ts";
 import { NewSteps } from "./NewSteps.tsx";
 import { SaveJobHere } from "./SaveJobHere.tsx";
+import { isOfSearch } from "./SearchNotice.tsx";
 
 interface NoticeProps {
   readonly look: Look;
@@ -51,10 +52,6 @@ function TryAgain({ actions, unjudged }: { readonly actions: LookActions; unjudg
 }
 
 type Own = Extract<LookProblem, "noList" | "noAnswer" | "noProfile">;
-/** The ends of a web search, which SearchNotice.tsx says. */
-const OF_SEARCH = ["noPages", "noResults", "noSearch", "searchKey", "offline"] as const;
-const isOfSearch = (problem: LookProblem): problem is (typeof OF_SEARCH)[number] =>
-  OF_SEARCH.some((each) => each === problem);
 const isOwn = (problem: LookProblem): problem is Own =>
   problem === "noList" || problem === "noAnswer" || problem === "noProfile";
 

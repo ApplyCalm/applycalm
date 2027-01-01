@@ -161,8 +161,11 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
 }
 
 /** The name of an added setup, and the colour that tells one of several from the others. */
-function LookRows({ place, disabled }: { readonly place: SetupPlace; readonly disabled: boolean }) {
-  const { account, look, coloured, onRename, onColour } = place;
+export function LookRows(props: {
+  readonly place: Omit<SetupPlace, "onRemove">;
+  readonly disabled: boolean;
+}) {
+  const { account, look, coloured, onRename, onColour } = props.place;
   return (
     <>
       {account === undefined ? null : (
@@ -170,10 +173,10 @@ function LookRows({ place, disabled }: { readonly place: SetupPlace; readonly di
           key={`${account.id} ${account.name}`}
           account={account}
           onRename={onRename}
-          disabled={disabled}
+          disabled={props.disabled}
         />
       )}
-      {coloured ? <ColourRow look={look} onColour={onColour} disabled={disabled} /> : null}
+      {coloured ? <ColourRow look={look} onColour={onColour} disabled={props.disabled} /> : null}
     </>
   );
 }
