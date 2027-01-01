@@ -92,7 +92,21 @@ export function normalOnWindowDisplay(
   };
 }
 
-/** The saved place, or none when there is no file or the app cannot read it. */
+/** A failed read leaves the saved place alone until the person moves or resizes the window. */
+export async function openingFrom(
+  file: string,
+  displays: readonly Bounds[],
+  failed: (error: unknown) => void,
+): Promise<Opening> {
+  try {
+    return opening(await readPlace(file), displays);
+  } catch (error) {
+    failed(error);
+    return { bounds: USUAL, maximized: false, keeping: false };
+  }
+}
+
+/** The saved place, or none when the file is missing or malformed. */
 export async function readPlace(file: string): Promise<Place | undefined> {
   let text: string;
   try {

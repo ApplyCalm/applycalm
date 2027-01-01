@@ -182,7 +182,21 @@ function bringBack(previous: ReadonlyMap<string, Previous>, ours: Ours) {
   }
 }
 
-export function approvalFiles(folder: string) {
+// Approval events stay in the application history when a fork brings back another CV.
+// Number each save inside its transaction so recovery can tell which replacements committed.
+export const approvalsOf = (id: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql<{ file: string }>`
+      SELECT json_extract(e.value, '$.file') AS file
+      FROM agent_runs r JOIN json_each(r.events_json) e
+      WHERE r.application_id = ${id} AND json_extract(e.value, '$.kind') = 'tailorApproved'
+      ORDER BY r.id, e.key
+    `;
+  });
+
+export function approvalFiles(folder: string, number = 1) {
+  const tempName = (file: string) => `${file}.${number}.${randomUUID()}.tmp`;
   const inside = applicationPaths(folder);
   const written = new Map<string, BigIntStats>();
   const previous = new Map<string, Previous>();
@@ -196,7 +210,7 @@ export function approvalFiles(folder: string) {
   };
   const put = (file: string, bytes: Uint8Array, old: BigIntStats | undefined) => {
     if (!inside(file)) throw new Error("The application folder moved.");
-    const temp = `${file}.${randomUUID()}.tmp`;
+    const temp = tempName(file);
     const fd = openSync(temp, "wx", PRIVATE_FILE_MODE);
     try {
       const opened = fstatSync(fd, { bigint: true });
@@ -224,7 +238,7 @@ export function approvalFiles(folder: string) {
   const clear = (file: string) => {
     const old = lstatSync(file, { bigint: true, throwIfNoEntry: false });
     if (!old?.isFile() || !ours(file, old)) return;
-    const backup = `${file}.${randomUUID()}.tmp.previous`;
+    const backup = `${tempName(file)}.previous`;
     renameSync(file, backup);
     previous.set(file, { backup, original: old });
   };
@@ -284,13 +298,15 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
     const docx = word ? cvDocx(printed) : undefined;
     const record = Buffer.from(`${JSON.stringify({ printed, card }, null, 2)}\n`);
     // Rollback may only remove files this approval created, even if a write failed partway.
-    const files = approvalFiles(folder);
-    const undo = Effect.sync(files.undo);
+    let staged: ApprovalFiles | undefined;
+    const undo = Effect.sync(() => staged?.undo());
     const saving = Effect.gen(function* () {
       // A profile save can finish while Chromium prints. Reject the old copy before writing it.
       const current = yield* toApprove(application, kept, messages, approval.revision);
       if (!isDeepStrictEqual(current, reviewed)) yield* Effect.fail(new CvChanged());
       const at = yield* folderOf(folder, application);
+      const files = approvalFiles(folder, (yield* approvalsOf(application)).length + 1);
+      staged = files;
       // First, since it refuses a folder that is a link before anything is made or moved there.
       const savePdf = files.prepare(join(at, SAVED_PDF));
       const saveDocx = docx && files.prepare(join(at, MADE_DOCX));
@@ -307,7 +323,7 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
     // A second connection in this process cannot wait for a writer that yielded to it.
     yield* sql.withTransaction(saving.pipe(Effect.onError(() => undo))).pipe(
       Effect.onError(() => undo),
-      Effect.andThen(Effect.sync(files.finish)),
+      Effect.andThen(Effect.sync(() => staged?.finish())),
       Effect.uninterruptible,
       Effect.provideService(Scheduler.PreventSchedulerYield, true),
     );

@@ -13,7 +13,7 @@ interface DraftOptions<T> {
 export interface Drafts<T> {
   /** Keeps `draft` in the place of the one before, or nothing any more. */
   readonly keep: (draft: T | undefined) => void;
-  /** The draft of before a restart. One this version can't read is dropped, and `failed` hears. */
+  /** The draft of before a restart. Report an unreadable draft and leave it for a compatible build. */
   readonly load: () => Promise<T | undefined>;
   /** Whether the newest draft is on the disk. One on its way there can still fail. */
   readonly safe: () => boolean;
@@ -56,7 +56,6 @@ export function draftsOf<T>({ workspace, part, schema, failed }: DraftOptions<T>
       const draft = Option.getOrUndefined(read(body));
       if (draft !== undefined) return draft;
       failed(new Error(`This version of ApplyCalm can't read the ${part} part of a CV's draft`));
-      await workspace(keepDraft(part, undefined));
       return undefined;
     },
     safe: () => written && writing === undefined,

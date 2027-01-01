@@ -4,6 +4,8 @@ import { mkdir, readdir, readFile, rename, symlink, writeFile } from "node:fs/pr
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { bringBack } from "@applycalm/core/bring-back";
+import { forkApplication } from "@applycalm/core/forks";
 import { waitingTailoring } from "@applycalm/core/tailor";
 import { saveApproval, toApprove } from "../../src/main/cv-approval.ts";
 import { recoverApprovals } from "../../src/main/cv-recover.ts";
@@ -19,13 +21,42 @@ async function cutOff(step: string) {
   const made = await waiting("ar");
   const at = await made.workspace(folderOf(made.folder, made.application));
   for (const name of FILES) await writeFile(join(at, name), `previous ${name}`);
+  interrupt(made, step);
+  return { ...made, at };
+}
+
+function interrupt(made: Awaited<ReturnType<typeof waiting>>, step: string) {
   const { signal } = spawnSync(
     process.execPath,
     [killed, made.folder, String(made.application), step],
     { stdio: "inherit" },
   );
   assert.equal(signal, "SIGKILL");
-  return { ...made, at };
+}
+
+for (const own of [undefined, { name: "Maps.pdf", bytes: Buffer.from("original PDF") }]) {
+  void test(`an interrupted replacement restores ${own?.name ?? "resume.pdf"} and its card`, async () => {
+    const made = await waiting("ar");
+    const { folder, workspace, application, messages } = made;
+    const at = await workspace(folderOf(folder, application));
+    const review = await workspace(toApprove(application, [], messages));
+    const first = own ? { ...review, own } : review;
+    await workspace(saveApproval(folder, messages, first, Buffer.from("first PDF")));
+    const original = await texts(at);
+    const fork = await workspace(forkApplication(folder, application));
+    await workspace(bringBack(fork));
+    await made.exclude(workspace);
+    interrupt(made, "before the approval");
+    assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+    if (own) assert.deepEqual(await readFile(join(at, "original", own.name)), own.bytes);
+    assert.equal(await readFile(join(at, "resume.pdf"), "utf8"), "first PDF");
+    assert.deepEqual(await texts(at), original);
+    assert.ok(await workspace(waitingTailoring(application)));
+    interrupt(made, "after the approval");
+    assert.deepEqual(await workspace(recoverApprovals(folder)), []);
+    assert.equal(await readFile(join(at, "resume.pdf"), "utf8"), "new PDF");
+    if (own) assert.deepEqual(await readdir(join(at, "original")), []);
+  });
 }
 
 const texts = async (at: string) =>

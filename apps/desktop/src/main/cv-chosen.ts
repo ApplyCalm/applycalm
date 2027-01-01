@@ -1,5 +1,5 @@
-// The files the person chose in the system's dialog. Each is read through one open handle, so it
-// cannot change between the size check and the read, and the read stops one byte past the limit.
+// One open handle keeps the size check and the read on the same file. A writer can still append
+// bytes, so the read stops one byte past the limit.
 import { open } from "node:fs/promises";
 import { basename } from "node:path";
 import { CV_FILE_BYTES_MAX, type CvFileRow, HEAD_BYTES } from "../shared/import.ts";

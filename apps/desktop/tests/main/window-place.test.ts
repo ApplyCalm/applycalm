@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import {
   normalOnWindowDisplay,
   opening,
+  openingFrom,
   readPlace,
   USUAL,
   writePlace,
@@ -75,6 +76,14 @@ void test("a place is written for the person alone and read back", async () => {
   assert.deepEqual(await readPlace(file), { ...PLACE, maximized: true });
   if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { ...PLACE, maximized: true });
+});
+
+void test("an unreadable place opens at the usual size and reports the error", async () => {
+  const errors: unknown[] = [];
+  const place = await openingFrom(folder, [WIDE], (error) => errors.push(error));
+  assert.deepEqual(place, { bounds: USUAL, keeping: false, maximized: false });
+  assert.equal(errors.length, 1);
+  assert.ok(statSync(folder).isDirectory());
 });
 
 void test("a missing, damaged or too small place reads as none", async () => {

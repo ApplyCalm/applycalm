@@ -189,7 +189,7 @@ function toFront(window: BrowserWindow): void {
 }
 
 async function openWindow(): Promise<BrowserWindow> {
-  const place = await windowPlace(join(app.getPath("userData"), "window.json"));
+  const place = await windowPlace(app.getPath("userData"), caught.actionFailed);
   const window = new BrowserWindow({
     // The smallest size is the page's (DESIGN.md), and Electron adds the frame around it.
     useContentSize: true,
