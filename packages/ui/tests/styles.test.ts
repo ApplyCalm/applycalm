@@ -53,10 +53,7 @@ function themed(sheet: string, theme: string, more: boolean): Tokens {
 }
 
 function luminance(hex: string): number {
-  const channel = (start: number) => {
-    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
+  const channel = (start: number) => linear(part(hex, start) / 255);
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
@@ -85,8 +82,13 @@ const OWN_ICONS = ["accent", "attention-icon", ...PAGES];
 const ICONS = [...MARKS, ...OWN_ICONS];
 /** The fills that carry words, on a button, a ticked box and a switch. */
 const FILLS = ["action", "stop"] as const;
-/** How much black a pressed or hovered fill takes, as the sheet mixes it. */
-const LIT_SHARE = 0.88;
+/** The part of a pressed or hovered fill that is its own colour, as the sheet mixes it with black. */
+function litShare(fill: string): number {
+  const mix = `--color-${fill}-lit: color-mix\\(in srgb, var\\(--${fill}\\) (\\d+)%, black\\);`;
+  const share = new RegExp(mix).exec(css)?.[1];
+  assert.ok(share !== undefined, `no mix with black for ${fill}`);
+  return Number(share) / 100;
+}
 
 /** The colours that tell one Codex account from another, as a dot or under the initial. */
 const ACCOUNTS = ["blue", "teal", "green", "amber", "red", "pink", "purple"].map(
@@ -159,7 +161,7 @@ for (const [name, sheet, theme] of LOOKS.flatMap(([look, from]) =>
         const words = tokens["on-action"] ?? "";
         const least = more ? 7 : 4.5;
         assert.ok(ratio(words, own) >= least, `${fill} at rest: ${ratio(words, own)}`);
-        const lit = mixed(own, "#000000", LIT_SHARE);
+        const lit = mixed(own, "#000000", litShare(fill));
         assert.ok(ratio(words, lit) >= 4.5, `${fill} under the pointer: ${ratio(words, lit)}`);
         for (const ground of GROUNDS)
           assert.ok(ratio(own, tokens[ground] ?? "") >= 3, `${fill} on ${ground}`);

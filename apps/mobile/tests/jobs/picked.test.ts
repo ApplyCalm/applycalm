@@ -113,12 +113,15 @@ void test("a file the phone can't read is told as such, closed and deleted", asy
 void test("a file that another app hands over is copied first, and the copy always goes", async () => {
   const { file, seen } = onPhone(BYTES);
   const copied = Promise.withResolvers<void>();
-  const reading = readPicked({ ...file, copy: () => copied.promise });
+  const open = mock.fn(file.open);
+  const reading = readPicked({ ...file, open, copy: () => copied.promise });
   await Promise.resolve();
   // It can take a while to come from a cloud, and nothing is there to open before.
   assert.deepEqual(seen, { read: 0, closed: 0, dropped: 0 });
+  assert.equal(open.mock.callCount(), 0);
   copied.resolve();
   assert.deepEqual(await reading, BYTES);
+  assert.equal(open.mock.callCount(), 1);
   assert.deepEqual(seen, { read: 1000, ...TIDY });
   const failed = onPhone(BYTES);
   assert.equal(await readPicked({ ...failed.file, copy: cloudIsAway }), "unread");

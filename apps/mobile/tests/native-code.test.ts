@@ -51,7 +51,10 @@ void test("on Android a header line that ends without a return ends the connecti
 
 void test("Android's switcher shows no picture of the app", () => {
   const code = withoutPicture(ACTIVITY);
-  match(code, /super\.onCreate\(null\)\n.*setRecentsScreenshotEnabled\(false\).*FLAG_SECURE/);
+  match(
+    code,
+    /super\.onCreate\(null\)\n\s*if \(Build\.VERSION\.SDK_INT >= 33\) setRecentsScreenshotEnabled\(false\) else window\.addFlags\(android\.view\.WindowManager\.LayoutParams\.FLAG_SECURE\)/,
+  );
   equal(withoutPicture(code), code);
 });
 

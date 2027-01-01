@@ -94,7 +94,7 @@ void test("Grok Build stops on use of its own tools, another server or a file", 
     await withTool("grok", async (tool) => {
       assert.equal(await tool.run(model), "lockdown", model);
       // It is killed, not asked to wind down.
-      await assert.rejects(tool.kept("wound-down"), model);
+      await assert.rejects(tool.kept("wound-down"), { code: "ENOENT" }, model);
     });
 });
 

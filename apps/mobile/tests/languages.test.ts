@@ -23,6 +23,7 @@ void test("the phone's first language that the app has is the one shown, and Eng
 
 void test("every language has messages, and only Arabic is read from right to left", () => {
   assert.deepEqual(Object.keys(messageResources()), [...LANGUAGES]);
+  assert.deepEqual(messageResources(), { en: { app: en }, ar: { app: ar } });
   assert.deepEqual(LANGUAGES.filter(isRightToLeft), ["ar"]);
 });
 

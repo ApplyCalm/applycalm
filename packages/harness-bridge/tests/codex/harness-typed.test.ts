@@ -14,13 +14,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const runs = join(here, "..", "runs");
 const program = join(here, "..", "fixtures", "codex", "mock-server.ts");
 const answerOf = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
-const readCatalog = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Struct({
-      models: Schema.Array(Schema.Struct({ slug: Schema.String })),
-    }),
-  ),
-);
+const Catalog = Schema.Struct({ models: Schema.Array(Schema.Struct({ slug: Schema.String })) });
+const readCatalog = Schema.decodeUnknownSync(Schema.fromJsonString(Catalog));
 const spawned = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
 /** Runs a turn in which Codex asks to run a command, and answers what it started and was told. */
@@ -62,10 +57,7 @@ async function turnWith(
       }),
     );
     const catalog = join(folder, "applycalm-catalog.json");
-    if (model !== undefined && customModels.includes(model)) {
-      const { models } = readCatalog(readFileSync(catalog, "utf8"));
-      assert.ok(models.some(({ slug }) => slug === model));
-    }
+    const isThere = existsSync(catalog);
     return {
       ended,
       asked: asked.map(({ kind }) => kind),
@@ -75,7 +67,8 @@ async function turnWith(
         .split("\n")
         .map((line) => spawned(line))
         .filter(([first]) => first === "app-server"),
-      catalog: existsSync(catalog) ? catalog : undefined,
+      catalog: isThere ? catalog : undefined,
+      models: isThere ? readCatalog(readFileSync(catalog, "utf8")).models : [],
     };
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -86,8 +79,8 @@ const allowed = { id: "ask-1", result: { decision: "accept" } };
 
 void test("what the person typed goes to each Codex of a turn, and a tool it switches on asks them", async () => {
   const args = ["--enable", "shell_tool"];
-  const { servers, catalog, ...turn } = await turnWith(args);
-  assert.deepEqual(turn, { ended: "completed", asked: ["command"], answer: allowed });
+  const { servers, catalog, ended, asked, answer } = await turnWith(args);
+  assert.deepEqual([ended, asked, answer], ["completed", ["command"], allowed]);
   assert.ok(catalog);
   assert.deepEqual(servers, [probeLaunchArguments(args), launchArguments(catalog, args)]);
 });
@@ -108,8 +101,9 @@ void test("a model outside Codex's list stops the turn unless the person typed w
 // A name goes to Codex inside the catalog file and the thread's own message, and nowhere else.
 void test("a model the person typed runs locked, and its name reaches no argument and no path", async () => {
   const typed = 'gpt-6.2-sol-"$(x)"/../y';
-  const { ended, servers, catalog } = await turnWith([], typed, [], ["else", typed]);
+  const { ended, servers, catalog, models } = await turnWith([], typed, [], ["else", typed]);
   assert.equal(ended, "completed");
+  assert.ok(models.some(({ slug }) => slug === typed));
   assert.ok(catalog);
   assert.deepEqual(servers, [probeLaunchArguments(), launchArguments(catalog)]);
   await assert.rejects(turnWith([], typed, [], ["else"]), /ModelNotInCatalog/);

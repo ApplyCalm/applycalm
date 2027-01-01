@@ -207,9 +207,11 @@ void test("a tab parts each piece of a line, so an Arabic line keeps its phone a
 
 void test("the headings and bullets carry Word's own styles, which parsers look for", () => {
   const document = partOf(cvDocx(ENGLISH), "word/document.xml");
-  assert.match(document, /<w:pStyle w:val="Title"\/>.*Rana Example/);
-  assert.match(document, /<w:pStyle w:val="Heading1"\/>.*Experience/);
-  assert.match(document, /<w:numPr>.*Answered billing questions/);
+  const paragraphs = document.split("</w:p>");
+  const paragraph = (text: string) => paragraphs.find((part) => part.includes(text)) ?? "";
+  assert.match(paragraph("Rana Example"), /<w:pStyle w:val="Title"\/>.*Rana Example/);
+  assert.match(paragraph("Experience"), /<w:pStyle w:val="Heading1"\/>.*Experience/);
+  assert.match(paragraph("Answered billing questions"), /<w:numPr>.*Answered billing questions/);
 });
 
 void test("text from the profile stays text, and cannot close the XML around it", async () => {

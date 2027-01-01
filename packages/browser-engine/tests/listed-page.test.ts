@@ -255,17 +255,13 @@ void test("two lines fit exactly when the newline between them takes the last pl
 });
 
 void test("a very long page is cut at a line, and says so", () => {
-  const kept = Array.from(
-    { length: 3000 },
-    (_, index) => `Line number ${String(index).padStart(7, "0")}`,
+  // With its newline each line takes 20 characters, so 3,000 of them fit in the 60,000.
+  const lines = Array.from(
+    { length: 9000 },
+    (_, each) => `Line number ${`${each}`.padStart(7, "0")}`,
   );
-  const omitted = "Line number 0003000";
-  const tree = [...kept, omitted].map((line) => `- text: ${line}`).join("\n");
-  const page = read(tree, new Map());
+  const page = read(lines.map((line) => `- text: ${line}`).join("\n"), new Map());
   assert.ok(page.cut);
-  assert.equal(page.text, kept.join("\n"));
-  assert.equal(page.text.includes(omitted), false);
-  assert.ok(page.text.length <= 60_000);
-  assert.match(page.text, /Line number \d+$/);
+  assert.equal(page.text, lines.slice(0, 3000).join("\n"));
   assert.equal(read().cut, false);
 });

@@ -16,6 +16,15 @@ void test("Arabic takes its own words with the digits 0 to 9", () => {
 
 void test("the day ends at the next midnight, whatever its length", () => {
   assert.equal(untilTomorrow(now), 6 * 3_600_000);
+  const before = process.env["TZ"];
+  try {
+    process.env["TZ"] = "America/New_York";
+    assert.equal(untilTomorrow(new Date(2026, 2, 8)), 23 * 3_600_000);
+    assert.equal(untilTomorrow(new Date(2026, 10, 1)), 25 * 3_600_000);
+  } finally {
+    if (before === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = before;
+  }
   const last = new Date(2026, 11, 31, 23, 59, 59, 999);
   assert.equal(untilTomorrow(last), 1);
   const next = new Date(last.getTime() + untilTomorrow(last));

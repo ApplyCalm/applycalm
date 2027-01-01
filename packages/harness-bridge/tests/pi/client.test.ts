@@ -85,7 +85,9 @@ async function run(scenario: string, effort?: string, starts?: string[]) {
 }
 
 async function withPipesHeld(scenario: "pipe" | "crash") {
-  const { calls, end } = await run(scenario);
+  const starts: string[] = [];
+  const { calls, end } = await run(scenario, undefined, starts);
+  assert.equal(starts.length, 1, "Pi never took the task");
   assert.match(calls, /pipes held\n$/, scenario);
   return end;
 }
@@ -299,7 +301,8 @@ void describe("Pi RPC client", { concurrency: 3 }, () => {
     assert.equal(await withPipesHeld("pipe"), "completed");
   });
   void test("a crash before settlement fails the turn even when a descendant holds stdout", async () => {
-    assert.notEqual(await withPipesHeld("crash"), "completed");
+    // Node may report the lost pipe as an end or as an error.
+    assert.ok(["closed", "reply"].includes(await withPipesHeld("crash")));
   });
   void test("a rejected prompt closes stdin without starting or waiting for settlement", async () => {
     const starts: string[] = [];
@@ -347,7 +350,7 @@ void test("a turn hears the tokens and the cost of Pi's messages, added up", tes
 
 void describe("Tests of Pi that cannot go on", { concurrency: true }, () => {
   void test(
-    "cancelling after Early stops Pi even when it ignores the first request to exit",
+    "a turn cancelled at Pi's first words fails, and ends the Pi it started first",
     testGivingUp,
   );
   void test("the scripted Pi fails when the program that holds its pipes never starts", async () => {

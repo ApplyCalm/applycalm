@@ -4,9 +4,10 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts approvals-claude
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { assertNoErrorsLogged, LIMIT, shown, watchFront } from "./app.ts";
-import { CLAUDES } from "./approval-asks.ts";
+import { CLAUDES, TONE } from "./approval-asks.ts";
 import {
   askedApp,
   asking,
@@ -30,6 +31,21 @@ const LOOKS: readonly Look[] = [
   { language: "en", appearance: "light" },
   { language: "ar", appearance: "dark" },
 ];
+
+/** What Claude Code heard of each request, by the id of the call it was for. */
+const readTold = Schema.decodeUnknownSync(
+  Schema.Array(
+    Schema.Struct({
+      toolUseID: Schema.String,
+      behavior: Schema.String,
+      updatedInput: Schema.optionalKey(
+        Schema.Struct({
+          answers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+        }),
+      ),
+    }),
+  ),
+);
 
 /** Presses through what Claude Code asks: a yes to all but the site. */
 async function answerClaude(page: Page, say: Say, shot: Shot) {
@@ -76,12 +92,19 @@ for (const look of LOOKS) {
         await answerClaude(page, say, shotsOf(page, look));
         await fitCard(page, say);
         assert.equal(await cardOf(page).count(), 0);
-        const told = heard(userData, "can_use_tool");
-        assert.match(
-          JSON.stringify(told),
-          /^\[\{"behavior":"allow".*"answers":\{"[^"]+":"Warm, Plain"\}/u,
+        const told = readTold(heard(userData, "can_use_tool"));
+        assert.deepEqual(
+          told.map(({ toolUseID, behavior }) => [toolUseID, behavior]),
+          [
+            ["use-Bash", "allow"],
+            ["use-Write", "allow"],
+            ["use-WebFetch", "deny"],
+            ["use-mcp__made-up-notes__delete_note", "allow"],
+            ["use-Skill", "allow"],
+            ["use-AskUserQuestion", "allow"],
+          ],
         );
-        assert.equal(JSON.stringify(told).split('"behavior":"deny"').length, 2);
+        assert.deepEqual(told.at(-1)?.updatedInput?.answers, { [TONE]: "Warm, Plain" });
         assert.deepEqual(await keptAnswers(page), [
           "allowed",
           "allowed",

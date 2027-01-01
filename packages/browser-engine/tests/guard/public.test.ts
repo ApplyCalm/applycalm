@@ -306,12 +306,17 @@ void test("a test build's own servers pass at their exact scheme, host and port 
 // This computer's own resolver, which answers localhost from its hosts file with no network.
 const systemResolver = async (host: string) =>
   (await lookup(host, { all: true })).map((found) => found.address);
+const reaches = (...addresses: readonly string[]) =>
+  onPublicWeb("https://jobs.example/apply", () => Promise.resolve(addresses));
 
-void test("the public web check handles localhost, IP literals and about:blank", async () => {
+void test("a page is on the public web only when every address its host reaches is", async () => {
   assert.equal(await onPublicWeb("http://localhost:4173/jobs", systemResolver), false);
   assert.equal(await onPublicWeb("http://8.8.8.8/jobs", systemResolver), true);
   assert.equal(await onPublicWeb("http://[::1]:4173/jobs", systemResolver), false);
   assert.equal(await onPublicWeb("about:blank", systemResolver), true);
+  assert.equal(await reaches("93.184.215.14", "2606:4700::1111"), true);
+  assert.equal(await reaches("93.184.215.14", "10.20.30.40"), false);
+  assert.equal(await reaches(), false);
 });
 
 void test("a host is public only when it reaches some address and every one it reaches is", () => {

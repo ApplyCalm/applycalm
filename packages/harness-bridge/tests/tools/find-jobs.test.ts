@@ -173,21 +173,22 @@ void test("a page with no list is an answer, not a failure", async () => {
   assert.deepEqual(kept, [{ jobs: [], questions: [], total: null, unlinked: 3, full: false }]);
 });
 
-void test("a list takes three questions and refuses a fourth", async () => {
+void test("a list takes three questions, and no fourth", async () => {
   const questions = ["German", "Location", "Pay"];
-  const three = listed([job(1)], { questions });
-  const four = { ...three, questions: [...questions, "Hours"] };
-  const { answers } = await list(three, four);
+  // The one of four goes first, as a page takes no list after the one it kept.
+  const { answers } = await list(
+    listed([job(1)], { questions: [...questions, "Hours"] }),
+    listed([job(1)], { questions }),
+  );
   assert.deepEqual(
     answers.map(({ refused }) => refused),
-    [false, true],
+    [true, false],
   );
 });
 
-void test("a list refuses more than forty jobs or a different number of answers than wishes", async () => {
+void test("a list of more than forty jobs, or with no word for one of the wishes, is refused", async () => {
   const over = [
     listed(Array.from({ length: 41 }, () => job(1))),
-    listed([job(1)], { questions: ["a", "b", "c", "d"] }),
     listed([job(1, { wishes: [says("yes")] })]),
   ];
   const { kept, answers } = await list(...over);

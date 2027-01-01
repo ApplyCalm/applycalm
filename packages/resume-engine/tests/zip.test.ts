@@ -55,5 +55,11 @@ void test("each file comes back from the zip with its name and its bytes", () =>
 
 void test("the same files make the same bytes, so a saved CV does not change by itself", () => {
   const files = [{ name: "a.xml", data: Buffer.from("<a/>") }];
-  assert.deepEqual(zip(files), zip(files));
+  const archive = Buffer.from(zip(files));
+  assert.deepEqual(archive, Buffer.from(zip(files)));
+  const directory = archive.readUInt32LE(archive.length - 6);
+  assert.equal(archive.readUInt32LE(directory), 0x02014b50);
+  // Both headers must say midnight on 1 January 1980 in DOS time.
+  assert.equal(archive.readUInt32LE(10), 0x00210000);
+  assert.equal(archive.readUInt32LE(directory + 12), 0x00210000);
 });
