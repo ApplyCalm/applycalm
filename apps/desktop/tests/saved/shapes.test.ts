@@ -5,7 +5,7 @@ import { SHAPES, shapeAt } from "./shapes.ts";
 void test("gives each made-up form at its own address, whatever step it asks for", () => {
   assert.deepEqual(
     SHAPES.map(({ name }) => name),
-    ["workday-shape", "icims-shape", "taleo-shape", "successfactors-shape"],
+    ["workday-shape", "icims-shape", "taleo-shape", "successfactors-shape", "accordion-shape"],
   );
   for (const { address } of SHAPES) {
     const page = shapeAt(address);

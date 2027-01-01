@@ -73,6 +73,8 @@ export const PAGES = {
   "file-sends-inside": {},
   "typed-sends": { action: "/applications" },
   "covered-inside": {},
+  "closed-parts": { action: "/applications" },
+  "closed-parts-inside": {},
   "any-lists": { action: "/applications" },
   "option-words": { action: "/applications" },
   "nameless-lists": { action: "/applications" },

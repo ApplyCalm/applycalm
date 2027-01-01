@@ -8,6 +8,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { takenOf, writtenFor } from "./any-answers.ts";
 import { type Attached, attachAnyCv, dialogOver } from "./any-cv.ts";
 import { asksItself, holdsAny, isChoice } from "./any-holds.ts";
+import { nextPart, type Opened, partsIn } from "./any-parts.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
 import { NEXT_ABROAD } from "./any-words.ts";
 import { actOf, hasActed, type FieldScore, type FillScope, treeOf } from "./fill.ts";
@@ -197,8 +198,10 @@ async function rowOf(
   return { place, was, once, done, waits, score: { label, role, asked, shows, filled, answer } };
 }
 
-/** Fills one step of the form, and gives what each of its questions shows at the end. */
-async function fillStep(scope: AnyScope): Promise<Row[]> {
+type Refs = ReadonlySet<string>;
+
+/** Fills what a step asks beside `before`, and gives what each of its questions shows at the end. */
+async function fillStep(scope: AnyScope, before: Refs): Promise<Row[]> {
   let given: readonly Given[] = [];
   const { unmarked, theirs } = scope.person;
   const asks = (one: AnyQuestion) =>
@@ -207,7 +210,9 @@ async function fillStep(scope: AnyScope): Promise<Row[]> {
   let found: readonly (Place | undefined)[] = [];
   const find = () => {
     const answeredRefs = new Set(found.map((place) => place && refOf(place.one)));
-    return placesIn(tree).find(({ one }) => asks(one) && !answeredRefs.has(refOf(one)));
+    return placesIn(tree).find(
+      ({ one }) => asks(one) && !before.has(refOf(one)) && !answeredRefs.has(refOf(one)),
+    );
   };
   for (let next = find(); next !== undefined && given.length < MOST_QUESTIONS; next = find()) {
     const was = next.one;
@@ -261,17 +266,100 @@ const buttonsIn = (tree: string, named: RegExp) =>
       : [],
   );
 
-/** Adds an entry to each part of the step that has an Add button, and gives those that refused. */
-async function addEach(scope: FillScope): Promise<FieldScore[]> {
+const unfilled = (label: string, answer: ActResult): FieldScore => ({
+  label,
+  role: "button",
+  asked: "",
+  shows: "",
+  filled: false,
+  answer,
+});
+
+/**
+ * Opens the next closed part of the step as the agent does, and gives what the step showed before it.
+ * A part the tab goes to the person for ends the score, as it ends the agent's turn.
+ */
+async function openNext(
+  scope: FillScope,
+  opened: Opened,
+): Promise<{ readonly before: Refs; readonly refused: readonly FieldScore[] } | undefined> {
+  const tree = await treeOf(scope.reader);
+  const next = nextPart(partsIn(tree), opened);
+  if (next === undefined) return undefined;
+  const answer = await actOf(scope, { kind: "click", ref: next.ref });
+  if ("handoff" in answer) throw new Error(`The part ${next.name} went to the person`);
+  const before = new Set(elementLinesOf(tree).flatMap(({ ref }) => ref ?? []));
+  return { before, refused: hasActed(answer) ? [] : [unfilled(next.name, answer)] };
+}
+
+/** Adds an entry to each part with an Add button that was not there `before`, and gives those refused. */
+async function addEach(scope: FillScope, before: Refs): Promise<FieldScore[]> {
   const refused: FieldScore[] = [];
+  const adds = async () =>
+    buttonsIn(await treeOf(scope.reader), ADD).filter(({ ref }) => !before.has(ref));
   // The last goes first, so a part that grows moves none of those still to press.
-  for (let at = buttonsIn(await treeOf(scope.reader), ADD).length - 1; at >= 0; at -= 1) {
-    const { ref = "", name = "" } = buttonsIn(await treeOf(scope.reader), ADD)[at] ?? {};
+  for (let at = (await adds()).length - 1; at >= 0; at -= 1) {
+    const { ref = "", name = "" } = (await adds())[at] ?? {};
     const answer = await actOf(scope, { kind: "click", ref });
-    if (!hasActed(answer))
-      refused.push({ label: name, role: "button", asked: "", shows: "", filled: false, answer });
+    if (!hasActed(answer)) refused.push(unfilled(name, answer));
   }
   return refused;
+}
+
+/** What was filled of a step so far, what of it is no question's, and whether the CV is on the form. */
+interface Filled {
+  readonly rows: readonly Row[];
+  readonly others: readonly FieldScore[];
+  readonly attached: boolean;
+}
+
+/** Fills what the step shows now and did not show `before`: its entries, its questions and the CV. */
+async function fillShown(scope: AnyScope, before: Refs, attached: boolean): Promise<Filled> {
+  const added = scope.person.adds ? await addEach(scope, before) : [];
+  const rows = await fillStep(scope, before);
+  // The CV comes last: a page can answer it with a dialog over the rest of the form.
+  const cv: Attached | undefined = attached ? undefined : await attachAnyCv(scope);
+  if (cv === undefined) return { rows, others: added, attached };
+  const last = await afterCv(scope, rows, cv.before);
+  return { rows: last, others: [...added, await cv.score()], attached: true };
+}
+
+/**
+ * Each of `rows` as the step shows it now, so a field that a later part emptied counts as not filled.
+ * One whose part is closed keeps what it last showed.
+ */
+async function seenAgain(scope: FillScope, rows: readonly Row[]): Promise<Row[]> {
+  const places = foundAgain(
+    rows.map(({ place }) => place),
+    await treeOf(scope.reader),
+  );
+  const again: Row[] = [];
+  for (const [at, row] of rows.entries()) {
+    const place = places[at];
+    const waits = row.waits && place?.one.held === true;
+    again.push(
+      place === undefined
+        ? row
+        : { ...(await rowOf(scope, row, { question: place.one, waits })), place },
+    );
+  }
+  return again;
+}
+
+/** Fills what is open in the step first, and then each closed part, one after the other. */
+async function fillParts(
+  scope: AnyScope,
+  attached: boolean,
+): Promise<{ readonly scores: readonly FieldScore[]; readonly attached: boolean }> {
+  let filled = await fillShown(scope, new Set(), attached);
+  const opened: Opened = { keys: new Set(), presses: 0 };
+  for (let part = await openNext(scope, opened); part; part = await openNext(scope, opened)) {
+    const now = await fillShown(scope, part.before, filled.attached);
+    const rows = [...(await seenAgain(scope, filled.rows)), ...now.rows];
+    filled = { ...now, rows, others: [...filled.others, ...part.refused, ...now.others] };
+  }
+  const scores = [...filled.rows.map(({ score }) => score), ...filled.others];
+  return { scores, attached: filled.attached };
 }
 
 /**
@@ -306,17 +394,12 @@ async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
 /** Fills the form step by step, until it has no next one or the next one is the person's. */
 export async function fillAny(scope: AnyScope): Promise<AnyFill> {
   const scores: FieldScore[] = [];
-  const { adds, presses } = scope.person;
-  const left = [...presses];
+  const left = [...scope.person.presses];
   let attached = false;
   for (let step = 0; step < MOST_STEPS; step += 1) {
-    if (adds) scores.push(...(await addEach(scope)));
-    const rows = await fillStep(scope);
-    // The CV comes last: a page can answer it with a dialog over the rest of the form.
-    const cv: Attached | undefined = attached ? undefined : await attachAnyCv(scope);
-    attached ||= cv !== undefined;
-    const last = cv === undefined ? rows : await afterCv(scope, rows, cv.before);
-    scores.push(...last.map(({ score }) => score), ...(cv === undefined ? [] : [await cv.score()]));
+    const filled = await fillParts(scope, attached);
+    attached = filled.attached;
+    scores.push(...filled.scores);
     const went = await goOn(scope);
     if (went === "went") continue;
     const persons = left.shift();

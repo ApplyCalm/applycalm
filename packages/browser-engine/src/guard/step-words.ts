@@ -33,6 +33,51 @@ const holdsRefused = finderOf(
     [refuses, files, applications].join(","),
   ),
 );
+// Words of `refuses` that name a thing in a heading: an account, what is with or without another
+// thing, and what someone likes best.
+const ACCOUNTS = phrasesOf(
+  `hesab*, অ্যাকাউন্ট, акаунт, профил, 账户, 帳戶, 账号, 帳號, račun, účet, účtu, konto, account, konto*,
+  tili, compte, benutzerkonto, λογαριασμό, λογαριασμού, λογαριασμός, חשבון, खाता, खाते, fiók*, akun,
+  アカウント, 계정, kontu, paskyr*, akaun, حساب, konta, conta, cont, contul, аккаунт*, учетную запись,
+  налог, nalog, cuenta, บัญชี, hesap*, обліковий запис, اکاؤنٹ, tài khoản`,
+);
+const THINGS = new Set([
+  ...ACCOUNTS,
+  ...phrasesOf(
+    `ilə, olmadan, দিয়ে, ছাড়া, с, без, putem, bez, přes, med, uden, met, zonder, ilma, ilman, avec, sans,
+    mit, ohne, με, χωρίς, עם, באמצעות, ללא, के साथ, के बिना, nélkül, dengan, tanpa, con, senza, なしで, 없이,
+    ar, su, be, uten, با, بدون, z, com, sem, cu, fără, через, преко, preko, cez, sin, utan, ด้วย, โดยไม่, ile,
+    з, کے ساتھ, کے بغیر, với, bằng, không cần`,
+  ),
+  ...phrasesOf(
+    `sevimli*, পছন্দের, любими, 收藏, favorit*, oblíben*, favoritter, favorieten, lemmikutesse, suosikkeihin,
+    favoris, favoriten, merkliste, αγαπημένα, למועדפים, पसंदीदा, kedvenc*, preferiti, お気に入り, 즐겨찾기,
+    izlasei, mėgstam*, kegemaran, علاقه مندی ها, ulubionych, favoritos, favorite, избранное, омиљен*,
+    omiljen*, obľúben*, favoriter, รายการโปรด, favori*, обраного, پسندیدہ, yêu thích`,
+  ),
+]);
+// Beside an account, these make one.
+const MAKES = phrasesOf(
+  `yarat*, তৈরি, създай, създайте, създаване, 创建, 創建, 建立, 新建, kreiraj, napravi, otvori, vytvořit,
+  založit, opret, aanmaken, maak, loo, luo, créer, créez, création, erstellen, anlegen, eröffnen,
+  δημιουργία, δημιουργήστε, צור, צרו, יצירת, बनाएं, बनाएँ, létrehoz*, buat, crea, creare, 作成, 開設, 만들기, 생성,
+  izveidot, izveido, sukurti, cipta, opprett, ایجاد, ساخت, utwórz, załóż, criar, crie, creează, creați,
+  создать, создайте, создание, направи, креирај, отвори, vytvoriť, založiť, crear, crea, skapa, สร้าง,
+  oluştur*, створити, створіть, بنائیں, tạo`,
+).map((text) => ({ text, unspaced: UNSPACED.test(text) }));
+const isCommand = (phrase: string): boolean => !THINGS.has(phrase);
+const holdsCommand = finderOf([
+  ...inTables(LANGUAGES, ({ refuses }) => phrasesOf(refuses).filter(isCommand).join(",")),
+  ...SAVES,
+]);
+const holdsAccount = finderOf(
+  inTables(LANGUAGES, ({ refuses }) =>
+    phrasesOf(refuses)
+      .filter((phrase) => ACCOUNTS.includes(phrase))
+      .join(","),
+  ),
+);
+const holdsMaking = finderOf(MAKES);
 // A verb that sends in one language beside a file, as in "Gửi tệp", which its table gives apart.
 const GIVING = LANGUAGES.filter(({ gives }) => gives !== undefined).flatMap((words) => {
   const [gives, files] = [
@@ -102,6 +147,15 @@ const says = (name: string) => {
 export function isRefused(name: string): boolean {
   const { folded, sending } = says(name);
   return sending || holdsRefused(folded);
+}
+
+/**
+ * Whether `words` sign in, agree, pay, save or make an account, in any table. They may name an
+ * account, a file or an application as a thing, as "Informations du compte" does.
+ */
+export function commandsTheirs(words: string): boolean {
+  const folded = fold(words);
+  return holdsCommand(folded) || (holdsAccount(folded) && holdsMaking(folded));
 }
 
 /**

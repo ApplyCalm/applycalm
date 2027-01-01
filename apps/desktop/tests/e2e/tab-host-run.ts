@@ -74,6 +74,7 @@ export type HostRun =
   | "labelled-cases"
   | "left-frames"
   | "covered"
+  | "closed-parts"
   | "profiles"
   | "recorded"
   | PhoneRun
@@ -255,6 +256,10 @@ export const labelledCasesInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's ticks of the boxes a page draws something over, on `address`. */
 export const coveredInHost = (folder: string, address: string) =>
   runHost(folder, address, "covered");
+
+/** Runs tab-host.ts's presses on the closed parts of the form at `address`. */
+export const closedPartsInHost = (folder: string, address: string) =>
+  runHost(folder, address, "closed-parts");
 
 /** Runs tab-host.ts's tabs of two browser profiles on `address`, and gives what each was given. */
 export const profilesInHost = (folder: string, address: string) =>

@@ -40,6 +40,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The agent opens a closed part of a form by the button that is its heading, one part at a time, in place of giving the tab to the person before it filled anything. What a page sends as a part opens waits for the person, as after Next. A toggle, a part that shows "Bank details" and a heading's "Edit" are not pressed, and the agent goes on (Next 460).
+- 2027-01-01 A click on a button that opens a list, as Workday's "Country", tells the agent to use select, and the tab stays with it. Before, the tab went to the person. The read still shows such a button as any other (Next 461).
 - 2027-01-01 A second computer finds the direct way again as the person comes back to its window, and says again whether they look where that did not arrive. A device cut off by Off counts as gone at once. The text for two computers on different networks says which one needs Away from home.
 - 2027-01-01 A wait in the phone's tests ends after 15 seconds and names what it looked for, so a failing one keeps no run open.
 - 2027-01-01 The privacy page says when a second computer uses ApplyCalm's server, how often it calls and what a copy of its file can do.
@@ -68,5 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The app's page gets nothing of Electron's own back when it stops hearing of a change. It got the list of what the preload code hears.
 - 2027-01-01 Five tests of the desktop no longer hang on the machine's pace or on a stand-in, as the council asked. One of them now has a real file that cannot be removed.
 - 2027-01-01 Six tests of the design checks fail now when a check goes blind to an inert page, misses words over the product's name, or takes the focus or a style sheet from the page it reads.
-- 2027-01-01 The preload code uses its two helpers for every call with no answer and every word with nothing beside it, where 13 files wrote them out. The page can call and hear what it could before.
-- 2027-01-01 The two tools that search what the person saved share one search, and sign-in and a turn read Codex's events in one way. What the agent gets stays the same.

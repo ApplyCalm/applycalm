@@ -7,6 +7,8 @@ import { askedBy, type Marks } from "../src/opens-list.ts";
 
 const marks = (shown: string, ...labels: readonly string[]): Marks => ({
   opens: true,
+  heads: false,
+  closed: false,
   named: labels.length > 0,
   unread: false,
   shown,

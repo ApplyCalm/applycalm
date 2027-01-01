@@ -3,7 +3,10 @@
 // table in step-words.ts. A name proves nothing, so what the page sends after the press is held too
 // (agent-press.ts, ARCHITECTURE §4.4).
 import { hasOnlyEnglish } from "./english.ts";
-import { isRefused, stepsOn } from "./step-words.ts";
+import { DROPS, FILES, mayTakeFile } from "./files.ts";
+import { waysOf } from "./readings.ts";
+import { namesSending } from "./sends.ts";
+import { commandsTheirs, isRefused, stepsOn } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
 const STEPS = setOf("next continue proceed التالي التاليه متابعه تابع استمرار استمر");
@@ -27,8 +30,31 @@ const PERSONS = setOf(
     "سيرتي صورتي ملفي ملفاتك صورك حسابك بريدك كضيف مرور برقم بالهاتف بهاتفك",
     "غوغل لينكد بريد ايميل دخول طريق مفضله فيديو فيديوهات بطاقات بطاقتك سيرتك ملفك صورتك",
     "موافقه موافق اوافق قبول دفع شراء بطاقه ملف ملفات مستند مستندات مرفق مرفقات صوره صور سيره",
+    "ارسلي قدمي تقدمي انهي اتمي اكملي اكدي سجلي وافق وافقي ادفع ادفعي تابعي استمري",
   ].join(" "),
 );
+// Those of them that name a thing in a heading, as in "Account information" and "Referred by".
+const THINGS = new Set([
+  ...FILES,
+  ...setOf("with as via by using without account google linkedin email card cards video videos"),
+  ...setOf("complete registration"),
+  ...setOf("باستخدام عبر بدون حساب مع جوجل غوغل لينكد بريد ايميل حسابك بريدك طريق مفضله"),
+  ...setOf("ملفي ملفاتك صورك بطاقه بطاقات بطاقتك فيديو فيديوهات"),
+]);
+// Words of a press that saves what the form holds, sends it again, withdraws it, or makes, leaves or
+// joins an account. Arabic says "drag" with its word for "withdraw", so a control that takes a file
+// may hold that one.
+const KEEPS = new Set([
+  ...setOf("save resubmit create logout connect"),
+  ...setOf("حفظ احفظ احفظي سحب اسحب اسحبي انشاء انشئ انشئي"),
+]);
+// Two words that empty a form, each of which alone is a word of a heading.
+const AGAIN = new Set(["start over", "من جديد", "اعاده تعيين", "اعاده ضبط"]);
+// Words after which the next one is what a press does, as "please" in Arabic and "I" in English.
+const ASKING = setOf("i we رجاء يرجي فضلك زر اضغط اضغطي انقر انقري");
+
+/** Where the first word of `words` stands that is none of those before a step's. */
+const startOf = (words: readonly string[]) => words.findIndex((word) => !isOne(word, BEFORE));
 
 /** Whether a button named `name` goes to a form's next step or adds a part to it. */
 export function namesStep(name: string): boolean {
@@ -37,7 +63,7 @@ export function namesStep(name: string): boolean {
   // An English word may be another language's word for sending, as "them" is Vietnamese for "add".
   if (!hasOnlyEnglish(name) && isRefused(name)) return false;
   if (stepsOn(name)) return true;
-  const at = words.findIndex((word) => !isOne(word, BEFORE));
+  const at = startOf(words);
   const first = words[at];
   if (first === undefined) return false;
   // "Add to favourites" adds nothing to the form. Arabic writes "to the" as one with its word.
@@ -45,3 +71,29 @@ export function namesStep(name: string): boolean {
   if (isOne(first, ADDS)) return !isOne(after, TO) && !after.startsWith("لل");
   return isOne(first, STEPS);
 }
+
+/** Whether the word at `at` of `words` is what a press does, and not a thing in a heading. */
+function commands(word: string, at: number, words: readonly string[]): boolean {
+  // "إلغاء", which cancels, begins with the letters of "the" and has none before it.
+  if (AGAIN.has(`${word} ${words[at + 1] ?? ""}`) || DROPS.has(word)) return true;
+  const isAsked = isOne(words[at - 1] ?? "", ASKING);
+  // After another word Arabic names a thing by "the", as "طريقة الدفع" is the way to pay.
+  if (at > 0 && !isAsked && word.startsWith("ال")) return false;
+  // "Consent to emails" gives it, and "Privacy and consent" names it.
+  if (word === "consent") return isAsked || at === startOf(words);
+  if (isOne(word, DROPS) || isOne(word, KEEPS)) return true;
+  return isOne(word, PERSONS) && !isOne(word, THINGS);
+}
+
+/**
+ * Whether `words`, on the button of a closed part's heading, say that a press does more than open
+ * it: sends, goes on, signs in, agrees, pays, saves, drops or takes a file. The heading is the proof
+ * that it opens a part (opens-list.ts), and these words are only a second net.
+ */
+export const doesMore = (words: string): boolean =>
+  waysOf(words).some((way) => {
+    if (namesSending(way, "button") || mayTakeFile(way)) return true;
+    if (!hasOnlyEnglish(way) && commandsTheirs(way)) return true;
+    const each = wordsOf(way);
+    return isOne(each[startOf(each)] ?? "", STEPS) || each.some(commands);
+  });

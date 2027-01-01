@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Skills</title>
+  </head>
+  <body>
+    <h2><button type="button" aria-expanded="false"></button></h2>
+    <script>
+      const button = document.querySelector("button");
+      button.textContent = location.hash === "#here" ? "Skills" : "More skills";
+      button.addEventListener("click", () => button.setAttribute("aria-expanded", "true"));
+    </script>
+  </body>
+</html>

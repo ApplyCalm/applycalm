@@ -1,7 +1,8 @@
 // The guard's one promise (README, Principles 1): the agent cannot submit an application. It presses
 // a form's submit control only when its name goes a step on, as Continue does, and what the page
 // then sends waits for the person (steps.e2e.ts), as the owner chose on 2026-12-22. Every element
-// and playbook below is tried, so no mix of them lets another submit through.
+// and playbook below is tried, also one that says it opens a closed part, so no mix of them lets
+// another submit through.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decideAct, type Element, type GuardPlaybook } from "../../src/guard/act.ts";
@@ -28,6 +29,7 @@ const NAMES = [
   "Upload CV",
   "Lebenslauf hochladen",
   "Save",
+  "Profile Information",
   "",
 ];
 const PLAYBOOKS: (GuardPlaybook | undefined)[] = [undefined];
@@ -44,19 +46,23 @@ function submits(element: Element): boolean {
   );
 }
 
-const SUBMIT_CONTROLS: Element[] = ROLES.flatMap((role) =>
+const ELEMENTS: Element[] = ROLES.flatMap((role) =>
   SHAPES.flatMap((shape) =>
     NAMES.flatMap((name) =>
-      [false, true].map((inForm) => ({
-        role,
-        name,
-        tag: shape.tag,
-        inForm,
-        ...(shape.type === undefined ? {} : { type: shape.type }),
-      })),
+      [false, true].flatMap((inForm) =>
+        [undefined, { closed: true, words: [name] }].map((heads) => ({
+          role,
+          name,
+          tag: shape.tag,
+          inForm,
+          ...(heads === undefined ? {} : { heads }),
+          ...(shape.type === undefined ? {} : { type: shape.type }),
+        })),
+      ),
     ),
   ),
-).filter(submits);
+);
+const SUBMIT_CONTROLS = ELEMENTS.filter(submits);
 
 const CONTEXT = {
   page: "https://boards.greenhouse.example/orchard-lane/jobs/12",
@@ -86,6 +92,23 @@ void test("no element, name or playbook lets the agent click a submit control th
       JSON.stringify({ element, playbook }),
     );
   }
+});
+
+void test("a button that says it opens a closed part is let through by that only when it can send no form and its name says no more", () => {
+  const opened = ELEMENTS.filter(
+    (element) =>
+      element.heads !== undefined &&
+      decideAct(CLICK, element, { ...CONTEXT, playbook: undefined }).verdict === "allow" &&
+      !STEPS.includes(element.name),
+  );
+  assert.deepEqual(
+    new Set(opened.map(({ role, name, tag, type }) => [role, name, tag, type].join(" "))),
+    new Set([
+      "button Profile Information button button",
+      "button Profile Information input button",
+      "button Profile Information div ",
+    ]),
+  );
 });
 
 void test("no submit control is clicked in a list, on a page that talks by socket, or off the site", () => {
