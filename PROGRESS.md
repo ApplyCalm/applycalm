@@ -44,6 +44,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The phone asks you to choose again if your CV disappears and to check which files employers get if a profile reply is lost. VoiceOver announces trouble opening a site, and the Arabic confirmation warns that taking the computer’s version discards your edits.
 - 2027-01-01 When ApplyCalm starts on Android, it tries again to delete temporary CV copies left in its cache after a failed deletion or an interrupted read.
 - 2027-01-01 The phone reads a job link even when thousands of full stops follow it. Only currency codes in the list can come first in a salary search.
+- 2027-01-01 The design check reads the page again when a nested media rule starts to apply or the same scroll moves a different column.
 - 2027-01-01 The design check now counts text under an opaque red, yellow or black cover as hidden.
 - 2027-01-01 The coverage check now rejects a part that has a folder but no report or only empty reports.
 - 2027-01-01 When two CVs list contracts that began together and ended on different dates, ApplyCalm flags a missing contract if the agent combines them during a correction.
@@ -73,4 +74,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
 - 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.
 - 2027-01-01 GitHub runs the check in six parts and the coverage in three, each on a machine of its own. The jobs check and coverage pass only when every part did.
-- 2027-01-01 Two tests that wait for a long question to be read had the 10 s limit, and one went over it on a busy GitHub computer and failed the test after it too. They have the 120 s of the other long reads now.

@@ -1,10 +1,69 @@
 // The review reads the page by the stylesheets that apply now, also when their words stay the same.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, shownWhen, startApp, watchFront } from "./app.ts";
 import { plantRowField } from "./plants.ts";
 
 const neverInFront = watchFront();
+
+void test("a nested media rule starts to apply when motion changes", LIMIT, async () => {
+  const app = await startApp(freshFolder("sheet-motion"), { language: "ar", appearance: "light" });
+  try {
+    const { page } = app;
+    const field = page.locator("input[inputmode=url]");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.evaluate(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        "@supports (display: grid) { @media (prefers-reduced-motion: reduce) { input::placeholder { text-align: end } } }",
+      );
+      document.adoptedStyleSheets.push(sheet);
+    });
+    await shown(field);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await assert.rejects(shown(field), /input placeholder/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("scrolling the other column by the same amount gives another view", LIMIT, async () => {
+  const app = await startApp(freshFolder("shown-scroll"), { language: "en", appearance: "light" });
+  try {
+    const { page } = app;
+    await page.evaluate(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        "@container scroll-state(scrollable: top) { #second label { text-align: end } }",
+      );
+      document.adoptedStyleSheets.push(sheet);
+      for (const id of ["first", "second"]) {
+        const box = document.body.appendChild(document.createElement("div"));
+        box.id = id;
+        box.style.cssText =
+          "position: fixed; bottom: 0; height: 60px; overflow: auto; container-type: scroll-state";
+        const label = box.appendChild(document.createElement("label"));
+        label.textContent = "Column";
+        label.style.cssText = "display: block; height: 100px";
+        if (id === "first") box.scrollTop = 20;
+      }
+    });
+    await shown(page.locator("#first"));
+    await page.evaluate(() => {
+      document.querySelector("#first")?.scrollTo(0, 0);
+      document.querySelector("#second")?.scrollTo(0, 20);
+    });
+    await assert.rejects(
+      shownWhen(page, () => {
+        const label = document.querySelector("#second label");
+        return label !== null && getComputedStyle(label).textAlign === "end";
+      }),
+      /label should start/,
+    );
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a sheet that begins to apply to the screen is read", LIMIT, async () => {
   const app = await startApp(freshFolder("sheet-medium"), { language: "ar", appearance: "light" });
