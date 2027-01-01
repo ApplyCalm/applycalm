@@ -170,7 +170,10 @@ void test("a setup signs in with its own tool, and the provider's own stays sign
     pages.length > 0 &&
       pages.every(({ provider, account }) => provider + account === "grok" + WORK),
   );
-  deepEqual(changed, [["grok", WORK]]);
+  deepEqual(changed, [
+    ["grok", WORK, "signedOut"],
+    ["grok", WORK, "confirmed"],
+  ]);
   const { signal } = new AbortController();
   const read = (asked: { account?: string }) =>
     catalogs.read(services, signal, { provider: "grok", ...asked });

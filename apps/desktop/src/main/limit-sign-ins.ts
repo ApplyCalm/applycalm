@@ -14,13 +14,14 @@ import type { SettingsKeeper } from "./settings-store.ts";
 import { signInKey } from "./signed-in-since.ts";
 
 /**
- * Tells that someone signed in to or out of `provider`'s setup `account`, its own for null. After a
- * sign-out, as `out` says, nobody is signed in to it.
+ * Tells that someone signed in to or out of `provider`'s setup `account`, its own for null. After
+ * "signedOut" nobody is signed in to it. A sign-in whose tool still has to answer for the account
+ * tells that first, and "confirmed" once it did.
  */
 export type SignInChanged = (
   provider: "codex" | CliProvider,
   account?: string | null,
-  out?: "signedOut",
+  to?: "signedOut" | "confirmed",
 ) => Promise<void>;
 
 const providerOf = ({ cli, pi, openCode }: AgentUsed) =>
@@ -57,20 +58,17 @@ export const signInChanged =
     { settings, editSettings, runs, providers, forgetsLimits }: SignInAccounts,
     watch: Pick<LimitWatch, "signInChanged">,
   ): SignInChanged =>
-  async (provider, account = null, out) => {
+  async (provider, account = null, to) => {
     const place = { ...providers, settings };
     const accounts =
       provider === "codex"
         ? await onSameSignIn(place, account)
         : onSameTool(place, provider, account);
     // The line still waits for them once nobody is signed in (line-rests.ts).
-    if (out === undefined) forgetsLimits(provider, accounts);
+    if (to !== "signedOut") forgetsLimits(provider, accounts);
     const ofAccount = (used: AgentUsed) =>
       providerOf(used) === provider && accounts.includes(used.account);
-    try {
-      await watch.signInChanged(ofAccount);
-    } finally {
-      runs.accountChanged(ofAccount);
+    const keep = async () => {
       const at = new Date().toISOString();
       const keys = accounts.map((id) => signInKey(provider, id));
       const times = Object.fromEntries(keys.map((key) => [key, at]));
@@ -79,8 +77,16 @@ export const signInChanged =
         signedIn: { ...now.signedIn, ...times },
         signedOut: [
           ...(now.signedOut ?? []).filter((key) => !keys.includes(key)),
-          ...(out === undefined ? [] : keys),
+          ...(to === "signedOut" ? keys : []),
         ],
       }));
+    };
+    // Each yes for the account before ended as the sign-in began to count.
+    if (to === "confirmed") return keep();
+    try {
+      await watch.signInChanged(ofAccount);
+    } finally {
+      runs.accountChanged(ofAccount);
+      await keep();
     }
   };

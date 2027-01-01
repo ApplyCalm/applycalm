@@ -41,3 +41,23 @@ void test("one that waits for its website is told as a turn, with the one at wor
       assert.deepEqual(heard.line?.entries, [{ ...named(waits), ...told }]);
     }
   }));
+
+void test("one that waits for a sign-in is told so, without whose account it is", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { workspace, data, turns } = desk;
+    const waits = await approvedFill(workspace, data, [ORCHARD]);
+    const agent = { ...OWN, accountName: "Work" };
+    const entry = { application: String(waits), why: "turn", room: true } as const;
+    turns.line = {
+      running: [],
+      pages: 0,
+      entries: [{ ...entry, rests: { agent, signedOut: true } }],
+    };
+    desk.access.jobChanged(waits);
+    await phone.next();
+    const heard = await phone.next();
+    assert.ok(heard.type === "needsYou");
+    const told = { why: "turn", room: true, signedOut: true };
+    assert.deepEqual(heard.line?.entries, [{ ...named(waits), ...told }]);
+  }));

@@ -163,11 +163,11 @@ export function lineRows(line: Line, known: LineJobs): LineRow[] {
 interface RestingAccount {
   readonly id: string;
   readonly rests: LineRest;
-  /** Whether a press starts it at once, whatever its agent said of the limit. */
+  /** Whether a press starts it at once, whatever is known of its account. */
   readonly startsNow: boolean;
 }
 
-/** The first application that waits for each account at its usage limit, with that limit. */
+/** The first application that waits for each account, with what it waits for there. */
 export function restingAccounts({ entries }: Pick<Line, "entries">): RestingAccount[] {
   const found: RestingAccount[] = [];
   for (const { application: id, room, rests, first } of entries)

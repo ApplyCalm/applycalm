@@ -137,11 +137,19 @@ async function signIn(
     }),
   );
   if (!ended) return stop.aborted ? "cancelled" : limit.aborted ? "expired" : "failed";
-  await services.signInChanged(provider, account);
-  // The tool's word is not enough. Only a tool that answers for the account counts as signed in.
-  const { state, models } = await accountNow(services, { provider, account }, tools);
-  if (models.length > 0) return "signedIn";
-  return state === "failed" ? "unconfirmed" : "failed";
+  // The tool's word is not enough. Only a tool that answers for the account counts as signed in, and
+  // until it does the waiting line starts nothing on it (line-rests.ts).
+  await services.signInChanged(provider, account, "signedOut");
+  let out = false;
+  try {
+    const { state, models } = await accountNow(services, { provider, account }, tools);
+    out = state === "signedOut";
+    if (models.length > 0) return "signedIn";
+    return state === "failed" ? "unconfirmed" : "failed";
+  } finally {
+    // A check that gave no answer leaves the tool's word.
+    if (!out) await services.signInChanged(provider, account, "confirmed");
+  }
 }
 
 async function signOut(

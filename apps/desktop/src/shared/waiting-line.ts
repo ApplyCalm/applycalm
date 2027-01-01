@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { ApplicationIdSchema, NamedAgentSchema } from "./job.ts";
 
 /** The usage limit an entry waits for. */
-const LineRestSchema = Schema.Struct({
+const LimitRestSchema = Schema.Struct({
   /** Whose limit it is. */
   agent: NamedAgentSchema,
   /** When the line goes on. */
@@ -13,6 +13,15 @@ const LineRestSchema = Schema.Struct({
   /** Another application on the account tries it now, and this one waits for how that ends. */
   trying: Schema.optionalKey(Schema.Literal(true)),
 });
+/** Nobody is signed in to the AI account an entry waits for, so the line starts nothing on it. */
+const SignInRestSchema = Schema.Struct({
+  /** Whose sign-in it is. */
+  agent: NamedAgentSchema,
+  signedOut: Schema.Literal(true),
+  /** Another application tries the account now, and this one waits for how that ends. */
+  trying: Schema.optionalKey(Schema.Literal(true)),
+});
+const LineRestSchema = Schema.Union([LimitRestSchema, SignInRestSchema]);
 export type LineRest = typeof LineRestSchema.Type;
 
 const LineEntrySchema = Schema.Struct({
@@ -28,7 +37,10 @@ const LineEntrySchema = Schema.Struct({
   room: Schema.Boolean,
   /** Every place is taken or another agent is on its website, so Start now only puts it first. */
   first: Schema.optionalKey(Schema.Literal(true)),
-  /** The AI account that is to work on it is at its usage limit, so it starts after the reset. */
+  /**
+   * The AI account that is to work on it is at its usage limit, so it starts after the reset, or has
+   * nobody signed in to it, so it starts after a sign-in.
+   */
   rests: Schema.optionalKey(LineRestSchema),
 });
 export type LineEntry = typeof LineEntrySchema.Type;

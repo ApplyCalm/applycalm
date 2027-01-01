@@ -28,7 +28,14 @@ void test("a row says what its application waits for", () => {
     "Same website as another one at work",
   );
   assert.equal(says({ kind: "place", place: 3, total: 5 }), "Place 3 of 5 in the line");
-  const kinds = ["waits", "next", "waitsForRoom", "waitsForLimit", "notStarted"] as const;
+  const kinds = [
+    "waits",
+    "next",
+    "waitsForRoom",
+    "waitsForLimit",
+    "waitsForSignIn",
+    "notStarted",
+  ] as const;
   assert.deepEqual(
     kinds.map((kind) => says({ kind })),
     [
@@ -36,6 +43,7 @@ void test("a row says what its application waits for", () => {
       "Next to start",
       "Waits for room",
       "Waits for the limit to reset",
+      "Waits for you to sign in to the AI on your computer",
       "Not started yet",
     ],
   );

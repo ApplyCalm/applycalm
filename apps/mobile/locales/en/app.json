@@ -115,6 +115,7 @@
       "now": "ApplyCalm is trying it again now with one application."
     },
     "keepOpen": "Keep ApplyCalm open on your computer.",
+    "waitsForSignIn": "Waits for you to sign in to the AI on your computer",
     "readyGroup": "Ready to submit",
     "emailMade": "Your email is ready",
     "packMade": "Your CV and answers are ready",

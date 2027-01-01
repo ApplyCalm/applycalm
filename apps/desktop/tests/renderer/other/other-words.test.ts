@@ -30,6 +30,11 @@ void test("a place in the line has the digits of the person's language", () => {
   assert.equal(lineWord(i18n.t, row, "ar-u-nu-arab"), arabic);
 });
 
+void test("one that waits for a sign-in says on which computer", () => {
+  const row = { says: { kind: "waitsForSignIn" } } as const;
+  assert.equal(lineWord(i18n.t, row, "en"), "Waits for you to sign in on the other computer");
+});
+
 void test("a page is heard in its words, or says where they are", () => {
   const place = { at: "2", of: "3" };
   assert.equal(pageWords(i18n.t, { text: "Rana Example" }, place), "Rana Example");

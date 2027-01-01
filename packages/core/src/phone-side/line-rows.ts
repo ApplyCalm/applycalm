@@ -9,7 +9,15 @@ type AtWork = NonNullable<NeedsYou["atWork"]>;
 
 /** What a row says that its application waits for. */
 export type Says =
-  | { readonly kind: "waits" | "next" | "waitsForRoom" | "waitsForLimit" | "notStarted" }
+  | {
+      readonly kind:
+        | "waits"
+        | "next"
+        | "waitsForRoom"
+        | "waitsForLimit"
+        | "waitsForSignIn"
+        | "notStarted";
+    }
   | { readonly kind: "startsAfter"; readonly name: string }
   | { readonly kind: "waitsForSite"; readonly name: string | undefined }
   | { readonly kind: "place"; readonly place: number; readonly total: number };
@@ -46,14 +54,14 @@ function runningName(running: Line["running"], { company }: Entry): string | und
  * press on it does something only where it does not start by itself.
  */
 function startOf(
-  { why, room, first, site, rests }: Entry,
+  { why, room, first, site, rests, signedOut }: Entry,
   at: number,
   { running, sideBySide }: Line,
 ): LineRow["starts"] {
   // A computer from before would stop the one at work for it.
   if (!room || (running !== null && sideBySide === undefined)) return undefined;
   if (first === undefined) return "now";
-  if (at === 0 && why !== "restart" && !rests) return undefined;
+  if (at === 0 && why !== "restart" && !rests && !signedOut) return undefined;
   return site === undefined ? "next" : "front";
 }
 
@@ -62,11 +70,13 @@ export function lineRows(line: Line): LineRow[] {
   // An entry kept from before a restart starts nothing until the person asks, and one whose website
   // is in use lets the others pass.
   const next = entries.findIndex(
-    ({ why, rests, site }) => why !== "restart" && !rests && site === undefined,
+    ({ why, rests, signedOut, site }) =>
+      why !== "restart" && !rests && !signedOut && site === undefined,
   );
   const says = (entry: Entry, at: number): Says => {
     if (entry.why === "restart") return { kind: "notStarted" };
     if (entry.why === "forms" || !entry.room) return { kind: "waitsForRoom" };
+    if (entry.signedOut === true) return { kind: "waitsForSignIn" };
     if (entry.rests !== undefined) return { kind: "waitsForLimit" };
     if (entry.site !== undefined)
       return { kind: "waitsForSite", name: runningName(entry.site, entry) };

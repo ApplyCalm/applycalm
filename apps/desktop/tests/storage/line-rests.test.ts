@@ -168,7 +168,7 @@ void test("another agent at its limit is waited for by its own time", LIMIT, () 
   }),
 );
 
-void test("a sign-out holds the line until the reset, or a sign-in", LIMIT, (t) =>
+void test("a sign-out at a limit holds the line until a sign-in, whatever the reset", LIMIT, (t) =>
   inWorkspace(async (workspace) => {
     const [first, second] = await three(workspace);
     const reset = inHours(3);
@@ -178,7 +178,7 @@ void test("a sign-out holds the line until the reset, or a sign-in", LIMIT, (t) 
     await app.endsWith(first, [second], async () => {
       await ran(workspace, first, OWN, reset);
     });
-    assert.deepEqual([app.started.length, await app.says()], [0, [reset]]);
+    assert.deepEqual([app.started.length, await app.says()], [0, ["signedOut"]]);
     // Codex can be signed in to outside the app, which only the time of its file tells.
     changed = inHours(2);
     await app.line.next();

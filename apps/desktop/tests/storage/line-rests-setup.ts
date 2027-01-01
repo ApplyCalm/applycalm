@@ -10,6 +10,7 @@ import { agentUsed, choiceOfShown, runAgent } from "../../src/main/run-agent.ts"
 import type { StandIns } from "../../src/main/stand-in.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Agent } from "../../src/shared/job.ts";
+import type { KnownProviders } from "../../src/shared/known-providers.ts";
 import { lineOf } from "./job-line-setup.ts";
 import { CODEX, inHours, servicesOf } from "./stand-in-setup.ts";
 
@@ -40,8 +41,12 @@ export async function metUntimed(workspace: Workspace, application: number, agen
 export function restingLine(workspace: Workspace, more: Partial<StandIns> = {}, settings = CODEX) {
   const timers: Timer[] = [];
   const failures: unknown[] = [];
+  /** What the last checks and runs said of the accounts, which the test changes. */
+  const known: { now: KnownProviders } = { now: [] };
+  const services = servicesOf(workspace, settings, more);
   const rests = lineRests({
-    ...servicesOf(workspace, settings, more),
+    ...services,
+    providers: { ...services.providers, known: { now: () => known.now } },
     failed: (error) => failures.push(error),
     later: (look, ms) => {
       const timer = { look, ms };
@@ -53,6 +58,7 @@ export function restingLine(workspace: Workspace, more: Partial<StandIns> = {}, 
   return {
     ...made,
     rests,
+    known,
     timers,
     failures,
     /** Runs `end` as the turn of `application`, with those of `behind` in the line meanwhile. */
@@ -73,11 +79,16 @@ export function restingLine(workspace: Workspace, more: Partial<StandIns> = {}, 
       assert.equal(timers.length, 1);
       timers.pop()?.look();
     },
-    /** Until when each entry rests, "unknown" where nobody said and undefined for one that doesn't. */
+    /**
+     * Until when each entry rests, "unknown" where nobody said, "signedOut" until a sign-in, and
+     * undefined for one that doesn't.
+     */
     says: async () =>
-      (await made.line.view()).entries.map(
-        ({ rests: limit }) => limit && (limit.told ? limit.at : "unknown"),
-      ),
+      (await made.line.view()).entries.map(({ rests: one }) => {
+        if (one === undefined) return undefined;
+        if ("signedOut" in one) return "signedOut";
+        return one.told ? one.at : "unknown";
+      }),
     /** Checks that one timer waits, for `at` and the few seconds after it. */
     waitsFor: (at: string) => {
       assert.equal(timers.length, 1);
