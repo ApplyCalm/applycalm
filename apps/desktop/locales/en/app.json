@@ -4423,6 +4423,7 @@
     "older": "This version of {{product}} has not opened your applications yet. Open it once, then try again.",
     "newer": "A newer version of {{product}} saved your applications. Use the command that came with that version.",
     "noApplication": "No application has the number {{number}}.",
+    "notOpened": "{{product}} did not open. Open it yourself, then give the command again. The system's reason:",
     "closed": "{{product}} is not open, so the message was not sent. Open it, then send the message again.",
     "notArrived": "Your message did not arrive. Look up the number of the application again, as a restored backup can change it. Then send the message once more.",
     "broke": "This did not work. The reason:",

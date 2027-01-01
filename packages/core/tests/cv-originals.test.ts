@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -318,4 +318,19 @@ void test("the sweep leaves what is not a CV's folder, and what a link leads to"
     symlinkSync(join(folder, "other"), join(folder, "cvs"));
     await later(folder, sweepOriginals(folder));
     assert.equal(existsSync(join(folder, "other", "99")), true);
+  }));
+
+void test("a link in the place of a CV's folder goes alone, and keeps what it leads to", () =>
+  inFolder(async (folder) => {
+    await withFile(folder);
+    const theirs = join(folder, "theirs");
+    for (const place of ["99", "98.before", join("97", "deep")]) {
+      put(theirs, NEXT);
+      const link = join(folder, "cvs", place);
+      mkdirSync(dirname(link), { recursive: true });
+      symlinkSync(theirs, link, "junction");
+      await later(folder, sweepOriginals(folder));
+      assert.equal(existsSync(link), false, place);
+      assert.deepEqual(readdirSync(theirs), [NEXT.name], place);
+    }
   }));

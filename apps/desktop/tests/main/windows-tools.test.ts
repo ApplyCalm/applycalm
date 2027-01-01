@@ -11,7 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { endTree, powershell, shimProgram } from "../../src/main/windows-tools.ts";
+import {
+  dropOpened,
+  endTree,
+  openApart,
+  powershell,
+  shimProgram,
+} from "../../src/main/windows-tools.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-windows-tools-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -28,6 +34,27 @@ void test("the end of a script also names every program it started", () => {
     command: "D:\\Windows\\System32\\taskkill.exe",
     args: ["/pid", "4321", "/t", "/f"],
   });
+});
+
+void test("a program opened apart gets its words as variables, so PowerShell runs none of them", () => {
+  const program = "C:\\Users\\o'neil\\ApplyCalm.exe";
+  const word = "applycalm-job://new?address=https%3A%2F%2Fexample.com%2F'$(more)";
+  const opens = openApart({ SystemRoot: "D:\\Windows", KEPT: "yes" }, program, word);
+  assert.equal(opens.command, powershell({ SystemRoot: "D:\\Windows" }));
+  const words = opens.args.join(" ");
+  assert.ok(!words.includes("neil") && !words.includes("more"), words);
+  const given = { SystemRoot: "D:\\Windows", KEPT: "yes" };
+  const named = { APPLYCALM_OPENS: program, APPLYCALM_OPENS_WITH: word };
+  assert.deepEqual(opens.env, { ...given, ...named });
+  // Neither goes on to what the program starts, as an AI tool.
+  const started = { ...opens.env };
+  dropOpened(started);
+  assert.deepEqual(started, given);
+});
+
+void test("a program is opened apart with no word that Windows would cut in two", () => {
+  for (const word of ["two words", 'a"quote', "a\ttab"])
+    assert.throws(() => openApart({}, "C:\\ApplyCalm.exe", word), /space or a quote/u);
 });
 
 const SHIM = [

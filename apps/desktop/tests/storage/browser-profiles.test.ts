@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { profileFolder } from "@applycalm/browser-engine/browser-profiles";
 import {
@@ -316,6 +317,22 @@ void test("a removal whose files stay is reported, and its folder still goes", a
   assert.ok(saved !== "busy");
   assert.deepEqual(saved.goneBrowserProfiles, [WORK], "so the next start looks again");
   assert.deepEqual([failures, existsSync(profileFolder(data, WORK))], [[refused], false]);
+});
+
+void test("a folder Chromium has files of open is no failure, and the next start deletes it", async () => {
+  const { data, profiles, failures, keeper } = await started(work, [WORK]);
+  // SQLite holds its file as Chromium does there, where Node would let it go.
+  const open = new DatabaseSync(join(profileFolder(data, WORK), "Sites"));
+  open.exec("CREATE TABLE sites (name TEXT)");
+  try {
+    await profiles.remove(WORK, () => Promise.resolve());
+    assert.deepEqual(failures, []);
+    // Only Windows keeps a folder that has an open file.
+    assert.equal(existsSync(profileFolder(data, WORK)), process.platform === "win32");
+    assert.deepEqual(keeper.current().goneBrowserProfiles, [WORK], "so the next start looks again");
+  } finally {
+    open.close();
+  }
 });
 
 void test("a start deletes what a removal left, and names a profile the settings lost", async () => {

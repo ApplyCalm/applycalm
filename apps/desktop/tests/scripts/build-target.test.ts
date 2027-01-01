@@ -22,10 +22,10 @@ void test("Windows gets one installer, and Linux an AppImage and a deb", () => {
   assert.equal(linux.output, "pack-linux");
 });
 
-void test("Mac test builds and regular builds have separate folders", () => {
+void test("test builds and regular builds are for this computer and have separate folders", () => {
   const regular = buildTarget([]);
   const tests = buildTarget(["--clean", "--test"]);
-  assert.deepEqual(regular.targets, Platform.MAC.createTarget("dir"));
+  assert.deepEqual(regular.targets, Platform.current().createTarget("dir"));
   assert.equal(regular.output, "pack");
   assert.equal(regular.installer, undefined);
   assert.equal(tests.output, "pack-test");

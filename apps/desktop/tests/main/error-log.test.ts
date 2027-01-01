@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -253,6 +255,34 @@ void test("a file that would pass its limit moves aside, and a new file starts a
   assert.ok(!readFileSync(aside, "utf8").includes("Error: one"));
   assert.ok(existsSync(file));
 });
+
+void test(
+  "two copies of the app that write at once keep every error of both",
+  { timeout: 60_000 },
+  async () => {
+    const file = freshFile();
+    const source = pathToFileURL(join(import.meta.dirname, "../../src/main/error-log.ts")).href;
+    const script = `const { errorLog } = await import(${JSON.stringify(source)});
+    const log = errorLog(${JSON.stringify(file)});
+    for (let n = 0; n < 500; n += 1)
+      log.write(\`\${process.env.COPY} \${n}.\`, "start", new Date());`;
+    // Windows has one copy write at a time, as a file there cannot be emptied and appended to.
+    const copies = process.platform === "win32" ? ["a"] : ["a", "b"];
+    const ended = copies.map(async (copy) => {
+      const env = { ...process.env, COPY: copy };
+      const [code] = await once(spawn(process.execPath, ["-e", script], { env }), "exit");
+      assert.equal(code, 0);
+    });
+    await Promise.all(ended);
+    const text = readFileSync(file, "utf8");
+    const lost = copies.flatMap((copy) =>
+      Array.from({ length: 500 }, (_, n) => `'${copy} ${String(n)}.'`).filter(
+        (said) => !text.includes(said),
+      ),
+    );
+    assert.deepEqual(lost, []);
+  },
+);
 
 void test("one error longer than the file's limit keeps its start, so neither file passes it", () => {
   const file = freshFile();

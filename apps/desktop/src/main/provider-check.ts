@@ -1,8 +1,9 @@
 // Checks each provider's tool, and installs a missing one through its vendor's own script.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeTreeSync } from "@applycalm/core/private-file";
 import { type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
 import { type Typed, withVariables } from "@applycalm/harness-bridge/typed";
 import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
@@ -35,7 +36,7 @@ export function installScriptFor(entry: ProviderEntry, platform: NodeJS.Platform
 async function piVersion(pi: PiSetup, variables: Typed["variables"]) {
   const home = mkdtempSync(join(tmpdir(), "applycalm-pi-"));
   const stop = new AbortController();
-  const drop = () => rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+  const drop = () => removeTreeSync(home, 6);
   // A quit doesn't wait for the answer, and Windows keeps the folder of a program that runs.
   const quits = () => {
     stop.abort();

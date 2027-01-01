@@ -9,7 +9,7 @@ import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { updateAsk } from "../../src/main/update-ask.ts";
 import { stallWatch } from "../../src/main/update-limits.ts";
 import { updateNote } from "../../src/main/update-note.ts";
-import { inAppImage, updaterOf, whoInstalls } from "../../src/main/update-place.ts";
+import { inAppImage, isInstalled, updaterOf, whoInstalls } from "../../src/main/update-place.ts";
 import { parseAppUpdate, type UpdateStep } from "../../src/shared/app-update.ts";
 
 let folder = "";
@@ -257,6 +257,14 @@ void test("each kind of copy looks with an updater that works for it", () => {
   assert.equal(of("linux", "/opt/ApplyCalm/applycalm"), "DebUpdater");
   assert.equal(of("darwin", "/Applications/ApplyCalm.app"), "MacUpdater");
   assert.equal(of("win32", "ApplyCalm.exe"), "NsisUpdater");
+});
+
+void test("a copy on Windows counts as installed only with its uninstaller beside it", async () => {
+  const program = join(folder, "ApplyCalm.exe");
+  await writeFile(program, "");
+  assert.equal(isInstalled(program), false);
+  await writeFile(join(folder, "Uninstall ApplyCalm.exe"), "");
+  assert.equal(isInstalled(program), true);
 });
 
 void test("a copy the person updates finds a version and downloads none, and one of no installer asks nobody", async () => {

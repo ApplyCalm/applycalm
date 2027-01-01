@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { totalmem } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -45,7 +45,7 @@ export function boxesByFile(folder: string) {
       return pressed(options);
     }
     const given = readFileSync(answer, "utf8");
-    rmSync(answer);
+    unlinkSync(answer);
     return given === "return" ? (options.defaultId ?? 0) : Number(given);
   };
   return async (
@@ -55,7 +55,7 @@ export function boxesByFile(folder: string) {
     const offers = options.checkboxLabel ? `\n${options.checkboxLabel}` : "";
     writeFileSync(asked, `${options.message}${offers}`);
     const response = await pressed(options);
-    rmSync(asked);
+    unlinkSync(asked);
     return { response, checkboxChecked: false };
   };
 }
@@ -122,7 +122,7 @@ export function noticesByFile(folder: string): DrawBanner {
     const about = String(application ?? "several");
     const look = setInterval(() => {
       if (!existsSync(pressed) || readFileSync(pressed, "utf8") !== about) return;
-      rmSync(pressed);
+      unlinkSync(pressed);
       press();
     }, ANSWER_LOOK_MS);
     return { close: () => clearInterval(look) };
@@ -143,13 +143,13 @@ export function iconByFile(folder: string): ShowIcon {
       if (!existsSync(pressed)) return;
       const item = readFileSync(pressed, "utf8");
       if (item !== "open" && item !== "quit") return;
-      rmSync(pressed);
+      unlinkSync(pressed);
       presses[item]();
     }, ANSWER_LOOK_MS);
     return {
       remove: () => {
         clearInterval(look);
-        rmSync(shown);
+        unlinkSync(shown);
       },
     };
   };

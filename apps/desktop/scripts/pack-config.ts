@@ -62,8 +62,14 @@ async function afterPack({ appOutDir, electronPlatformName }: AfterPackContext):
  * Whether Chromium encrypts the browser's cookies with a key the system keeps. Windows gives the
  * key to the person's own account without asking. macOS gives it to whoever signed the app: an
  * unsigned app is known by its exact bytes, so each update would ask for the keychain password.
+ * A build that is no installer is for `system`, and opens the data folder of the installed app.
  */
-export function encryptsCookies({ installer }: BuildTarget, { signed }: Signing): boolean {
+export function encryptsCookies(
+  { installer, forTests }: BuildTarget,
+  { signed }: Signing,
+  system: NodeJS.Platform = process.platform,
+): boolean {
+  if (installer === undefined) return system === "win32" && !forTests;
   return installer === "windows" || (installer === "mac" && signed);
 }
 

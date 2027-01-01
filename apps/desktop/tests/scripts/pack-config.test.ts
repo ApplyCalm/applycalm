@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Configuration } from "electron-builder";
 import { buildTarget } from "../../scripts/build-target.ts";
-import { packConfig, updatesOf } from "../../scripts/pack-config.ts";
+import { encryptsCookies, packConfig, updatesOf } from "../../scripts/pack-config.ts";
 import type { Signing } from "../../scripts/signing.ts";
 import { LINK_SCHEME } from "../../src/shared/job-link.ts";
 
@@ -22,6 +22,10 @@ const configOf = (...args: string[]) => packed(args, { signed: false });
 
 const encrypts = (signed: boolean, ...args: string[]) =>
   packed(args, { signed }).electronFuses.enableCookieEncryption;
+
+/** The same of a build for `system` that is no installer. */
+const plain = (system: NodeJS.Platform, ...args: string[]) =>
+  encryptsCookies(buildTarget(args), { signed: false }, system);
 
 const AZURE = {
   endpoint: "https://signing.example",
@@ -71,12 +75,16 @@ void test("a test build keeps out of the Dock and has a bundle ID of its own", (
 // An unsigned app's identity is its exact bytes, so after each update macOS would ask the person
 // for their keychain password before the app could read its own cookie key.
 void test("only a build whose cookie key survives an update encrypts its cookies", () => {
-  for (const args of [[], ["--mac"], ["--test"], ["--linux"]]) {
+  for (const args of [["--mac"], ["--test"], ["--linux"]]) {
     assert.equal(encrypts(false, ...args), false, args.join(" "));
   }
   assert.equal(encrypts(true, "--mac"), true);
   // Windows ties the key to the person's own account and never asks.
   assert.equal(encrypts(false, "--win"), true);
+  // A plain folder is for the computer it is built on, and its app opens the same data folder.
+  assert.deepEqual([plain("win32"), plain("darwin"), plain("linux")], [true, false, false]);
+  assert.equal(plain("win32", "--test"), false);
+  assert.equal(encrypts(false), plain(process.platform));
 });
 
 void test("a signed Mac build is hardened, notarized and fails without its certificate", () => {

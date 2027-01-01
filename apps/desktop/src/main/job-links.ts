@@ -17,6 +17,7 @@ import { handovers } from "./command/handover.ts";
 import { handoverIn } from "./command/words.ts";
 import { handle } from "./ipc.ts";
 import { copied } from "./open-link.ts";
+import { isInstalled } from "./update-place.ts";
 
 interface ServedLinks {
   /** Brings the window to the front, as the person's press on the bookmark asks. */
@@ -148,6 +149,6 @@ export function hearJobLinks(words: readonly string[]): JobLinks {
 }
 
 // The Mac app and the Linux package name the scheme themselves (pack-config.ts), and the Windows
-// installer cannot. A test or a development build never writes to this computer's registry.
+// installer cannot. A copy it did not install, as of a test, never writes to this computer's registry.
 const registersItself = (): boolean =>
-  process.platform === "win32" && app.isPackaged && !APPLYCALM_TEST_BUILD && !APPLYCALM_DEV_BUILD;
+  process.platform === "win32" && isInstalled(process.execPath);

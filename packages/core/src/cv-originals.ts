@@ -9,7 +9,6 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
-  rmSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { Effect, Scheduler, Schema } from "effect";
@@ -18,7 +17,7 @@ import { prepareFolder, storedBytes } from "./attachment-file.ts";
 import { cvFileName } from "./cv-file-name.ts";
 import { cvMark, factsOf } from "./cv-fingerprint.ts";
 import { CvNotFound } from "./cvs.ts";
-import { syncFolder, writePrivateFileSync } from "./private-file.ts";
+import { removeTreeSync, syncFolder, writePrivateFileSync } from "./private-file.ts";
 import { loadProfile, type Profile, saveProfile, type StoredProfile } from "./profile.ts";
 
 const Kind = Schema.Literals(["pdf", "docx"]);
@@ -94,7 +93,7 @@ function replaceFile(workspace: string, cv: number, file: string, bytes: Uint8Ar
   const cvs = dirname(dir);
   // A link in the place of `cvs` is refused here, before anything it leads to changes.
   prepareFolder(workspace, cvs);
-  rmSync(newOf(dir), { recursive: true, force: true });
+  removeTreeSync(newOf(dir));
   prepareFolder(workspace, newOf(dir));
   writeNew(newOf(dir), file, bytes);
   if (lstatSync(dir, { throwIfNoEntry: false })) renameSync(dir, beforeOf(dir));
@@ -258,10 +257,10 @@ export const sendOriginal = (cv: number, goes: boolean) =>
 function settleBefore(workspace: string, dir: string, row: Kept) {
   const path = wholePath(workspace, row);
   if (path === undefined || digestOf(readFileSync(path)) !== row.digest) {
-    rmSync(dir, { recursive: true, force: true });
+    removeTreeSync(dir);
     renameSync(beforeOf(dir), dir);
   }
-  rmSync(beforeOf(dir), { recursive: true, force: true });
+  removeTreeSync(beforeOf(dir));
 }
 
 /** Settles the folders in `cvs` whose names match `named`, by the rows the database has now. */
@@ -278,8 +277,7 @@ const sweep = (workspace: string, named: RegExp): Effect.Effect<void, never, Sql
           const [, cv, beside] = named.exec(name) ?? [];
           if (cv === undefined) continue;
           const row = kept.get(cv);
-          if (row === undefined || beside === ".new")
-            rmSync(join(cvs, name), { recursive: true, force: true });
+          if (row === undefined || beside === ".new") removeTreeSync(join(cvs, name));
           else if (beside === ".before") settleBefore(workspace, join(cvs, cv), row);
         }
       });

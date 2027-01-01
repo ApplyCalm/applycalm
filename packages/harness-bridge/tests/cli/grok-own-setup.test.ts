@@ -8,10 +8,10 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { Effect, Fiber } from "effect";
@@ -108,7 +108,7 @@ void test("a linked or read-only folder of the person's becomes a plain one of t
         assert.equal(readFileSync(join(elsewhere, "skills", "a.md"), "utf8"), "sample");
         assert.equal(readFileSync(join(own, "hooks", "more", "skills", "a.md"), "utf8"), "sample");
         // As the app does once the turn is over.
-        rmSync(own, { recursive: true });
+        await rm(own, { recursive: true });
         assert.ok(existsSync(join(elsewhere, "skills", "a.md")));
       } finally {
         chmodSync(hooks, 0o755);

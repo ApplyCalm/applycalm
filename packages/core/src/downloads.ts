@@ -1,12 +1,12 @@
 // The files a page in the person's tab downloads, which go into the application's `downloads`
 // folder and which the feed names (ARCHITECTURE §4.5). Uploads never read from that folder.
-import { closeSync, constants, openSync, renameSync, rmSync } from "node:fs";
+import { closeSync, constants, openSync, renameSync } from "node:fs";
 import { copyFile, link, lstat, mkdir, open, rm, stat, statfs } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { within } from "./cv-file-name.ts";
-import { namesIn, PRIVATE_FILE_MODE } from "./private-file.ts";
+import { namesIn, PRIVATE_FILE_MODE, removeFilesSync } from "./private-file.ts";
 import type { DownloadWhy } from "./run-events.ts";
 import { append, runsOf } from "./runs.ts";
 
@@ -115,7 +115,7 @@ function moved(copy: string, to: string): boolean {
     renameSync(copy, to);
     return true;
   } catch (cause) {
-    rmSync(to, { force: true });
+    removeFilesSync([to]);
     throw cause;
   }
 }

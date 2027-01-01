@@ -1,21 +1,26 @@
 // Personal-data files stay readable only by the person (0600 on Unix, Next 66 / Next 71).
 import assert from "node:assert/strict";
-import {
+import fs, {
   chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import {
   ensurePrivateFile,
   removeFilesSync,
+  removeTreeSync,
   restrictExistingFiles,
   writePrivateFile,
   writePrivateFileSync,
@@ -87,7 +92,12 @@ void test("restrictExistingFiles tightens present files, ignores ENOENT and reth
   await restrictExistingFiles([existing, join(folder, "missing.db-wal")]);
   assert.equal(modeOf(existing), keptMode(0o600));
 
-  await assert.rejects(restrictExistingFiles([join(existing, "child")]), { code: "ENOTDIR" });
+  // Windows calls a file below a file missing, so there a name no system takes is the other error.
+  const [refused, code] =
+    process.platform === "win32"
+      ? ["a\0b", "ERR_INVALID_ARG_VALUE"]
+      : [join(existing, "child"), "ENOTDIR"];
+  await assert.rejects(restrictExistingFiles([refused]), { code });
 });
 
 void test("removeFilesSync tries every file and throws when one is left", () => {
@@ -108,4 +118,51 @@ void test("removeFilesSync tries every file and throws when one is left", () => 
   );
   assert.equal(existsSync(removable), false);
   assert.equal(existsSync(refused), true);
+});
+
+/** A folder that holds a link to another one, and is one itself. Windows makes junctions of these. */
+function linked(name: string) {
+  const [theirs, own] = [join(folder, name, "theirs"), join(folder, name, "own")];
+  for (const made of [theirs, join(own, "deep")]) mkdirSync(made, { recursive: true });
+  writeFileSync(join(theirs, "a.md"), "theirs");
+  writeFileSync(join(own, "deep", "b.md"), "own");
+  symlinkSync(theirs, join(own, "deep", "link"), "junction");
+  symlinkSync(theirs, `${own}-link`, "junction");
+  return { theirs, trees: [own, `${own}-link`] };
+}
+
+void test("a folder goes with all in it, and what a link leads to stays", async () => {
+  const { theirs, trees } = linked("sync");
+  for (const tree of [...trees, join(folder, "never-there")]) {
+    removeTreeSync(tree);
+    assert.equal(existsSync(tree), false, tree);
+  }
+  assert.deepEqual(readdirSync(theirs), ["a.md"]);
+});
+
+// The app removes the folders of a turn with it, which hold links to the person's own. Node's rmSync
+// deletes what such a link leads to on Windows, and a newer Electron could bring rm the same.
+void test("Node's own rm leaves what a link leads to, as the app counts on", async () => {
+  const { theirs, trees } = linked("async");
+  for (const [at, tree] of trees.entries()) {
+    await rm(tree, { recursive: true, force: true, ...(at === 0 ? {} : { maxRetries: 3 }) });
+    assert.equal(existsSync(tree), false, tree);
+  }
+  assert.deepEqual(readdirSync(theirs), ["a.md"]);
+});
+
+void test("a file another program takes away meanwhile stops no removal", (context) => {
+  const tree = join(folder, "meanwhile");
+  mkdirSync(tree);
+  writeFileSync(join(tree, "a.md"), "own");
+  const found = [...readdirSync(tree), "gone.md"];
+  context.mock.method(fs, "readdirSync", () => found);
+  syncBuiltinESMExports();
+  try {
+    removeTreeSync(tree);
+  } finally {
+    context.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.equal(existsSync(tree), false);
 });
