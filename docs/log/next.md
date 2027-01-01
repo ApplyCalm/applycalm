@@ -1259,3 +1259,4 @@ Number 1365 is left for another branch.
 1407. Give "Phone access" a name that fits computers too, such as "Phone and computer access", in both apps, the documents and the help (same review).
 1408. Decide whether the sidebar's entry of the other computer shows a mark while that computer is away. It shows none now, which looks the same as nothing waiting (same review).
 1409. An English question on a card stands at the right in Arabic while its answer starts at the left. All of the app's question cards do so (same review).
+1410. Bring three things of the other computer's CV card to the phone. Its "Try again" after a stop drops a comment the person has not sent, as the new changes take its place. A CV they picked and then removed on the computer gives way to the proposed one without a word. The pages of an Arabic CV don't say that a form that takes Word files gets a Word file (council on the other computer's CV).

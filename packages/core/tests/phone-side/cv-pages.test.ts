@@ -135,6 +135,14 @@ void test(
   },
 );
 
+void test("a page that says it is of no pages did not come", LIMIT, async () => {
+  const { pages, answers } = pagesHere();
+  pages.want([1]);
+  await answers(1, 1, done(picture(0)));
+  await until(() => pages.shown().failed.has(1) || pages.shown().count !== undefined);
+  assert.deepEqual([...pages.shown().failed], [1]);
+});
+
 void test("a phone shows twenty pages and says that there are more", LIMIT, async () => {
   const { pages, answers } = pagesHere();
   pages.want([1]);

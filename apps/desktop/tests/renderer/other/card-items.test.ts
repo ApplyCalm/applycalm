@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { cvItem, fitItem } from "../../../src/renderer/other/card-items.ts";
+import { choiceIn, cvItem, fitItem } from "../../../src/renderer/other/card-items.ts";
 
 const FIT: NonNullable<PhoneJob["fit"]> = {
   proposed: "2",
@@ -60,6 +60,14 @@ void test("a proposed CV that was removed there is named, and can't be chosen", 
   );
 });
 
+void test("a CV the person picked stays the choice once it is removed there, and no other goes", () => {
+  assert.deepEqual(choiceIn(FIT, {}), { cv: "2", language: "en" });
+  const [shop] = FIT.cvs;
+  assert.ok(shop);
+  const left = { ...FIT, cvs: [shop] };
+  assert.deepEqual(choiceIn(left, { cv: "3", language: "ar" }), { cv: "3", language: "ar" });
+});
+
 void test("each changed line says what it does, where it comes from and whether it is kept", () => {
   const { sections, original, language } = cvItem(CHANGES, "en");
   assert.equal(language, "en");
@@ -89,4 +97,9 @@ void test("a comment the agent has shows on its line until the agent answers it"
 void test("the card of another computer names no person, as that computer sends only the changes", () => {
   const item = cvItem(CHANGES, "en");
   assert.deepEqual([item.name, item.headline], [undefined, undefined]);
+});
+
+void test("a CV whose language the import kept in words shows as an English one", () => {
+  assert.equal(cvItem({ ...CHANGES, language: "Scottish Gaelic" }, "ar").language, "en");
+  assert.equal(cvItem({ ...CHANGES, language: "ar" }, "en").language, "ar");
 });

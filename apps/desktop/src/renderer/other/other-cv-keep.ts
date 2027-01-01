@@ -10,12 +10,14 @@ import {
   isKept,
   keeping,
   ownGoes,
+  type Review,
   sending,
 } from "@applycalm/core/phone-side/cv-review";
 import type { JobShown, OpenJob } from "@applycalm/core/phone-side/open-job";
 import type { CvComments } from "../workspace/cv-comments.ts";
 import type { CvKeep } from "../workspace/cv-keep.ts";
 import { keptStore, useKept } from "../workspace/kept.ts";
+import { underWay } from "./held.ts";
 import { otherJobRoute } from "./other-route.ts";
 
 type Drafts = CvComments["drafts"];
@@ -30,6 +32,17 @@ interface Card {
   readonly open: OpenJob;
 }
 
+/** What the person set, with each open box as what it holds, as on this computer's own card. */
+const withBoxes = (review: Review, drafts: Drafts): Review =>
+  [...drafts].reduce(
+    (now, [index, text]) => commenting(now, index, text.trim() === "" ? undefined : text),
+    review,
+  );
+
+/** Whether the person wrote a comment they have not sent, in a box that is open or closed. */
+export const unsentIn = (changes: CvChanges, review: Review, drafts: Drafts): boolean =>
+  commentsIn(changes, withBoxes(review, drafts)).length > 0;
+
 interface Drawn extends Card {
   readonly boxes: { readonly drafts: Drafts; readonly write: (drafts: Drafts) => void };
 }
@@ -37,11 +50,7 @@ interface Drawn extends Card {
 export function cvKeepOf({ application, changes, shown, open, boxes }: Drawn): CvKeep {
   const { review } = shown;
   const comments = { drafts: boxes.drafts, finished: review.comments };
-  // An open box counts as what it holds, as on this computer's own card.
-  const all = [...boxes.drafts].reduce(
-    (now, [index, text]) => commenting(now, index, text.trim() === "" ? undefined : text),
-    review,
-  );
+  const all = withBoxes(review, boxes.drafts);
   return {
     kept: (index) => isKept(changes, review, index),
     keep: (index, kept) => open.move(keeping(review, index, kept)),
@@ -54,24 +63,35 @@ export function cvKeepOf({ application, changes, shown, open, boxes }: Drawn): C
       boxes.write(drafts);
       if (finished !== review.comments) open.set({ ...review, comments: finished });
     },
-    commented: commentsIn(changes, all).length > 0,
+    commented: unsentIn(changes, review, boxes.drafts),
     approve: () => void open.press(approval(application, changes, review)),
     send: () => {
       open.set(all);
       boxes.write(NONE);
       void open.press(commentsPress(application, changes, all));
     },
-    saving: shown.sending !== undefined,
+    saving: underWay(shown),
     away: shown.old,
     reload: undefined,
     failure: null,
   };
 }
 
-/** The same, with the open boxes kept for as long as that computer's proposal waits. */
+/** The open boxes of a card, kept for as long as that computer's proposal waits. */
+const useBoxes = (application: string, changes: CvChanges | null) =>
+  useKept(
+    openBoxes,
+    `${otherJobRoute(application)}/cv ${changes?.proposal ?? changes?.revision ?? "none"}`,
+  );
+
+/** Whether a comment on the CV's card of `job` waits for Send comments. */
+export function useUnsent({ application, cvChanges }: PhoneJob, review: Review): boolean {
+  const [drafts] = useBoxes(application, cvChanges);
+  return cvChanges !== null && unsentIn(cvChanges, review, drafts);
+}
+
+/** What the card does on its page. */
 export function useOtherCvKeep(card: Card): CvKeep {
-  const { application, changes } = card;
-  const proposal = changes.proposal ?? changes.revision;
-  const [drafts, change] = useKept(openBoxes, `${otherJobRoute(application)}/cv ${proposal}`);
+  const [drafts, change] = useBoxes(card.application, card.changes);
   return cvKeepOf({ ...card, boxes: { drafts, write: (next) => change(() => next) } });
 }

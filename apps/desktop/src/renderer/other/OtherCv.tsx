@@ -1,5 +1,6 @@
 // The changes to a CV of an application of another computer, on the card of the app's own. Only the
 // lines that change come from that computer, and the pages of the file as it would go.
+import { needsWordCopy } from "@applycalm/core/approved-files";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { approval } from "@applycalm/core/phone-side/cv-review";
 import { revising, sendsAgain } from "@applycalm/core/phone-side/waits";
@@ -29,6 +30,7 @@ export function OtherCv({ job, changes, now, computer }: OtherCvProps) {
   const atWork = revising(job);
   // Then the card over this one says that the agent stopped, and sends the comments again.
   const again = sendsAgain(job);
+  const { input } = approval(application, changes, review);
   const late = changes.asked === true && !atWork && !again;
   const sees = changes.pictured === true && !atWork;
   const item: ReturnType<typeof cvItem> = {
@@ -51,7 +53,8 @@ export function OtherCv({ job, changes, now, computer }: OtherCvProps) {
         pages={
           sees ? (
             <FilePages
-              of={approval(application, changes, review).input}
+              of={input}
+              word={!input.own && needsWordCopy(changes.language)}
               computer={computer}
               off={old}
             />

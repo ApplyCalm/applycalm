@@ -1,6 +1,8 @@
 // The cards of an application of another computer, as the desktop's own cards take them.
+import { isLanguageCode } from "@applycalm/core/languages";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import type { Language } from "../../shared/languages.ts";
+import type { Picked } from "@applycalm/core/phone-side/fit-choice";
+import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import { listed } from "../format.ts";
 import type { CvLine, FeedItem, Local } from "../preview/model.ts";
 
@@ -61,11 +63,21 @@ function lineItem(
   };
 }
 
+/**
+ * The choice on the fit card. A CV the person picked stays it once it is removed there, so that the
+ * proposed one does not go in its place unseen.
+ */
+export const choiceIn = (fit: Fit, { cv, language }: Picked) => ({
+  cv: cv ?? fit.proposed,
+  language: language ?? fit.language,
+});
+
 /** The lines of a CV that change, in the app's `language`. Nothing else of the CV comes here. */
 export function cvItem(changes: CvChanges, language: Language): Omit<Item<"cv">, "at" | "kind"> {
   const { sections, original } = changes;
   return {
-    language: changes.language,
+    // An import can keep a language's own words, which are no code.
+    language: isLanguageCode(changes.language) ? changes.language : SOURCE_LANGUAGE,
     sections: sections.map(({ heading, lines }) => ({
       heading,
       lines: lines.map((line) => lineItem(line, changes, language)),

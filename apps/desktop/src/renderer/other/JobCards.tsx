@@ -40,6 +40,7 @@ import { SiteCard } from "../workspace/SiteCard.tsx";
 import { questionItem, siteItem } from "./card-items.ts";
 import { appliedStill, underWay } from "./held.ts";
 import { limitWords, lineWord, needWord, startWord, thereWords, whyWord } from "./other-words.ts";
+import { useUnsent } from "./other-cv-keep.ts";
 import type { JobNow } from "./other-now.ts";
 import { OtherCv } from "./OtherCv.tsx";
 import { OtherFit } from "./OtherFit.tsx";
@@ -119,12 +120,30 @@ function Limit({ job: { ended, retry }, computer }: OfJob) {
   );
 }
 
+/** The comments the agent has not answered, and the button that sends them again. */
+function Unanswered({ unsent, began }: { readonly unsent: boolean; readonly began: boolean }) {
+  const { t } = useTranslation();
+  const again = began ? t("cv.unansweredTryAgain") : t("cv.unansweredGoOn");
+  return (
+    <p className="text-small text-pretty text-ink-muted">
+      {unsent ? t("other.cv.sendFirst") : again}
+    </p>
+  );
+}
+
+interface StoppedProps extends OfJob {
+  readonly review: JobNow["review"];
+}
+
 /** The agent stopped, or its next step has not begun: why, what it said, and Try again. */
-function Stopped(props: OfJob) {
+function Stopped({ review, ...props }: StoppedProps) {
   const { job, open, computer } = props;
   const { application, ended, retry } = job;
   const { t } = useTranslation();
   const reason = ended?.reason;
+  // Try again brings new changes, and a comment that was not sent would go with the ones it is on.
+  const again = sendsAgain(job);
+  const unsent = useUnsent(job, review) && again;
   const signedOut = reason !== undefined && SIGNED_OUT.includes(reason);
   return (
     <Stand {...stopMark(reason)} title={whyWord(t, reason ?? null, computer)}>
@@ -140,15 +159,12 @@ function Stopped(props: OfJob) {
           {t("run.searchRetry", { model: retry.searchModel })}
         </p>
       )}
-      {sendsAgain(job) ? (
-        <p className="text-small text-pretty text-ink-muted">
-          {ended === null ? t("cv.unansweredGoOn") : t("cv.unansweredTryAgain")}
-        </p>
-      ) : null}
+      {again ? <Unanswered unsent={unsent} began={ended !== null} /> : null}
       {retry === null ? null : (
         <Button
-          kind="main"
+          kind={unsent ? "quiet" : "main"}
           icon={ended === null ? Play : RotateCcw}
+          disabled={unsent}
           onClick={() =>
             void open.press({
               name: "tryJobAgain",
@@ -338,7 +354,7 @@ export function JobCards({ line, now, ...given }: JobCardsProps) {
       </FieldSet>
       <FieldSet off={old || sending}>
         {job.site === null ? null : <SiteCard key={job.site.asked} item={siteItem(job.site)} />}
-        {stopped(job) ? <Stopped {...props} /> : null}
+        {stopped(job) ? <Stopped {...props} review={now.review} /> : null}
         {job.inLine === true ? <InLine {...props} line={line} /> : null}
         {atWork ? <Working {...props} /> : null}
         {job.fit === null ? null : <OtherFit fit={job.fit} now={now} />}

@@ -148,7 +148,9 @@ function CvChoice({ item, chosen, choose }: CvChoiceProps) {
       </h3>
       {proposed?.removed === true ? (
         <ProposedGone name={proposed.name} left={offered.length} />
-      ) : null}
+      ) : offered.some((cv) => cv.id === chosen) ? null : (
+        <p className="mt-1 mb-2 text-body">{t("fit.pickedGone")}</p>
+      )}
       <RadioGroup
         aria-labelledby={label}
         value={chosen}

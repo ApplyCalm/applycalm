@@ -2,6 +2,7 @@
 // as long as the dialog is open, as on a phone.
 import { CV_PAGES_MAX, type PagePicture } from "@applycalm/core/phone-link/job";
 import { CvPages, type NoPages } from "@applycalm/core/phone-side/cv-pages";
+import { sendsSame } from "@applycalm/core/phone-side/cv-review";
 import { Button, Dialog } from "@applycalm/ui";
 import type { TFunction } from "i18next";
 import { Eye, LoaderCircle, RotateCcw } from "lucide-react";
@@ -15,21 +16,27 @@ import { Banner, ConnectionSaid } from "./Reached.tsx";
 const EVERY = Array.from({ length: CV_PAGES_MAX }, (_, at) => at + 1);
 
 interface PagesProps {
-  readonly of: ConstructorParameters<typeof CvPages>[1];
+  /** What Approve CV sends as its card stands now. */
+  readonly of: Parameters<typeof sendsSame>[0];
+  /** A form that takes Word files gets a Word file of it in place of these pages. */
+  readonly word: boolean;
   /** What the other computer is called inside a sentence. */
   readonly computer: string;
   /** It is away, so no page comes now. */
   readonly off: boolean;
 }
 
+/** The pages as the card stood when the dialog opened. */
 function usePages({ of, off }: PagesProps) {
   const [pages] = useState(() => new CvPages(askOther, of));
   const shown = useSyncExternalStore(pages.listen, pages.shown);
+  const { count: known = 1 } = shown;
   useEffect(() => {
     pages.watched(true);
-    pages.want(EVERY);
     return () => pages.watched(false);
   }, [pages]);
+  // A file that got shorter starts again at its first page, and its others are asked for after it.
+  useEffect(() => pages.want(EVERY.slice(0, known)), [pages, known]);
   // What the connection took with it is asked for again.
   useEffect(() => {
     if (!off) pages.resume();
@@ -65,7 +72,7 @@ function Sheet({ at, total, picture: { width, height, jpeg, text } }: SheetProps
 }
 
 function Pages(props: PagesProps) {
-  const { computer, off } = props;
+  const { computer, off, word } = props;
   const { t } = useTranslation();
   const locale = useLocale();
   const view = useOtherComputer();
@@ -76,6 +83,9 @@ function Pages(props: PagesProps) {
   const total = known ?? 1;
   return (
     <>
+      {word ? (
+        <p className="text-small text-pretty text-ink-muted">{t("other.pages.word")}</p>
+      ) : null}
       <div role="status" className="empty:hidden">
         {view.state === "paired" ? <ConnectionSaid view={view} over /> : null}
       </div>
@@ -112,6 +122,14 @@ function Pages(props: PagesProps) {
   );
 }
 
+/** The pages for as long as Approve CV sends what it did when they were opened. */
+function SentPages(props: PagesProps) {
+  const { t } = useTranslation();
+  const [opened] = useState(props.of);
+  if (sendsSame(opened, props.of)) return <Pages {...props} />;
+  return <p className="text-body text-pretty">{noneWords(t, "changed", props.computer)}</p>;
+}
+
 /** The button that opens the pages. */
 export function FilePages(props: PagesProps) {
   const { t } = useTranslation();
@@ -128,7 +146,7 @@ export function FilePages(props: PagesProps) {
         title={t("cv.file")}
         footer={<Button onClick={close}>{t("pdf.close")}</Button>}
       >
-        {open ? <Pages {...props} /> : null}
+        {open ? <SentPages {...props} /> : null}
       </Dialog>
     </>
   );

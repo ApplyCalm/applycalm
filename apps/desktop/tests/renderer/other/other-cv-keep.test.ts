@@ -2,20 +2,23 @@
 // computer. The application is the phone's own, and a stand-in answers for the computer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { CallEnd } from "@applycalm/core/phone-side/calls";
+import { NEW_REVIEW } from "@applycalm/core/phone-side/cv-review";
 import { OpenJob } from "@applycalm/core/phone-side/open-job";
 import type { Schema } from "effect";
 import { drafted, finished } from "../../../src/renderer/workspace/cv-comments.ts";
-import { cvKeepOf } from "../../../src/renderer/other/other-cv-keep.ts";
+import { cvKeepOf, unsentIn } from "../../../src/renderer/other/other-cv-keep.ts";
 import { CHANGES, JOB } from "./waiting-job.ts";
 
 const nextTurn = () => new Promise<void>((done) => setImmediate(done));
 
-/** The card of `JOB` on a page, with what the other computer was asked. */
-async function onPage(answer: Schema.Json = true) {
+/** The card of `JOB` on a page, with what the other computer was asked. A press gets `answer`. */
+async function onPage(answer: Schema.Json | Promise<CallEnd> = true) {
   const asked: [string, Schema.Json][] = [];
-  const ask = (name: string, input: Schema.Json) => {
-    if (name !== "getJob") asked.push([name, input]);
-    return Promise.resolve({ state: "done" as const, value: name === "getJob" ? JOB : answer });
+  const ask = (name: string, input: Schema.Json): Promise<CallEnd> => {
+    if (name === "getJob") return Promise.resolve({ state: "done", value: JOB });
+    asked.push([name, input]);
+    return answer instanceof Promise ? answer : Promise.resolve({ state: "done", value: answer });
   };
   const open = new OpenJob("7", { ask, outdated: () => undefined }, true);
   open.listen(() => undefined);
@@ -29,7 +32,7 @@ async function onPage(answer: Schema.Json = true) {
       open,
       boxes: { drafts, write: (next) => void (drafts = next) },
     });
-  return { asked, card, settled: nextTurn, drafts: () => drafts };
+  return { asked, card, open, settled: nextTurn, drafts: () => drafts };
 }
 
 void test("a change turned off stays off on the card, and Approve CV names the ones kept", async () => {
@@ -76,4 +79,21 @@ void test("comments the other computer did not take stay on the card, for the ne
   await settled();
   assert.deepEqual([...card().comments.finished], [[1, "Name the city"]]);
   assert.equal(card().commented, true);
+});
+
+void test("the person can write a comment once the connection ends during a press", async () => {
+  const { card, open } = await onPage(new Promise(() => undefined));
+  card().keep(1, false);
+  card().approve();
+  assert.deepEqual([card().saving, card().away], [true, false]);
+  open.connection(false);
+  assert.deepEqual([card().saving, card().away], [false, true]);
+});
+
+void test("a comment counts as not sent while its box is open and once it is finished", () => {
+  assert.equal(unsentIn(CHANGES, NEW_REVIEW, new Map()), false);
+  assert.equal(unsentIn(CHANGES, NEW_REVIEW, new Map([[1, " "]])), false);
+  assert.equal(unsentIn(CHANGES, NEW_REVIEW, new Map([[1, "Name the city"]])), true);
+  const review = { ...NEW_REVIEW, comments: new Map([[0, "Shorter"]]) };
+  assert.equal(unsentIn(CHANGES, review, new Map()), true);
 });

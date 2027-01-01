@@ -7,6 +7,7 @@ import type { CallEnd } from "./calls.ts";
 import { NEW_REVIEW, type Review, sameProposal, switchesPress, taken } from "./cv-review.ts";
 import { type Picked, sameFit } from "./fit-choice.ts";
 import { arrived, isRead, keepsOthers, type Press, stillWaits } from "./press.ts";
+import { quiet } from "./waits.ts";
 
 /** How the application asks the computer. */
 export type Ask = (name: CallName, input: Schema.Json) => Promise<CallEnd>;
@@ -80,10 +81,12 @@ const NOTHING: JobShown = {
 function cvTold(value: unknown, press: Press, job: PhoneJob): Told | undefined {
   if (value === "agentAtWork") return "cvAtWork";
   if (value === "notWaiting") return "changed";
-  if (value === "changed") return "cvChanged";
+  // Once no CV waits, there is none to review again.
+  const changed = job.cvChanges === null ? "changed" : "cvChanged";
+  if (value === "changed") return changed;
   // Comments get false for both reasons. The CV they read is still there while the agent works.
   if (value === false && press.name === "askCvChanges")
-    return isRead(job, press.input.revision) ? "cvAtWork" : "cvChanged";
+    return isRead(job, press.input.revision) ? "cvAtWork" : changed;
   return undefined;
 }
 
@@ -299,9 +302,11 @@ export class OpenJob {
     return tookIt(pressed) || cameAnyway(pressed, job) ? taken(review, press.input) : review;
   }
 
-  /** Nobody is told to send again what someone else has answered since. */
+  /** Nobody is told to send again what someone else has answered since, or that they skipped what
+   * they took up again at the computer. */
   #outdated(job: PhoneJob): Partial<JobShown> {
     const { told } = this.#shown;
+    if (told === "skipped" && !quiet(job)) return { told: undefined };
     const again = this.#toldOf;
     if (again === undefined || (stillWaits(again.press, job) && !cameAnyway(again, job))) return {};
     this.#toldOf = undefined;

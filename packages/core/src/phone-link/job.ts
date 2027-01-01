@@ -149,7 +149,7 @@ export type CvPageAsked = typeof CvPageAsked.Type;
 /** A page of a PDF as a picture. */
 export const PagePicture = Schema.Struct({
   /** How many pages the PDF has, which can be more than a phone sees. */
-  pages: Schema.Int,
+  pages: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   /** The picture's size in its own pixels. */
   width: Schema.Int,
   height: Schema.Int,

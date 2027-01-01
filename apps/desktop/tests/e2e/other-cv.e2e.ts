@@ -1,10 +1,12 @@
 // The CV of an application of another computer, from this one (ARCHITECTURE §8), with two real apps:
-// the person skips one job, and for another picks a CV, turns a change off, comments on one, sees
-// the file as it would go, stops the agent, has it try again and approves the changes that come
-// back. The AI is the scripted stand-in.
+// the person picks a CV, turns a change off, comments on one, sees the file as it would go, stops
+// the agent, has it try again and approves the changes that come back. For another job they pick a CV
+// that is gone by then, and skip it. The AI is the scripted stand-in.
 // Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts other-cv
 import assert from "node:assert/strict";
+import { readFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -33,8 +35,8 @@ const SKIPPED = forms.pageUrl("lever");
 const FORM = forms.pageUrl("greenhouse");
 const LINE = "Built the WebGL map renderer couriers read in 12 cities.";
 const WORDS = {
-  en: { comment: "Shorter, please.", revised: "Builds map renderers." },
-  ar: { comment: "أقصر من فضلك.", revised: "تبني محركات الخرائط." },
+  en: { comment: "Shorter, please.", more: "Name the city.", revised: "Builds map renderers." },
+  ar: { comment: "أقصر من فضلك.", more: "اذكر المدينة.", revised: "تبني محركات الخرائط." },
 };
 
 const proposing = (summary: string, more: readonly object[] = []) => ({
@@ -49,8 +51,6 @@ const REWRITTEN = { kind: "rewrite_bullet", entry: 1, bullet: 0, text: LINE, cit
 
 const turnsOf = (language: "en" | "ar") => [
   importTurn(language),
-  { calls: firstTurnCalls(SKIPPED) },
-  FIT_TURN,
   { calls: firstTurnCalls(FORM) },
   FIT_TURN,
   proposing(SUMMARY, [REWRITTEN]),
@@ -58,6 +58,8 @@ const turnsOf = (language: "en" | "ar") => [
   { calls: [], waits: true },
   proposing(WORDS[language].revised),
   { calls: [read, handoff("ready_to_submit", "Read the form, then submit.")] },
+  { calls: firstTurnCalls(SKIPPED) },
+  FIT_TURN,
 ];
 
 /** The fit card of the application with the link `form`, whose site the person confirms here. */
@@ -95,10 +97,26 @@ async function picksCv(page: Page, say: Say, fit: Locator): Promise<void> {
   assert.equal(await maps.isChecked(), true);
 }
 
+/** The CV the person picked is removed on the other computer before they press Tailor and fill. No
+ * other CV goes in its place. */
+async function picksGone({ page, home, say }: Both, fit: Locator, folder: string): Promise<void> {
+  await fit.getByRole("radio", { name: "Maps" }).click();
+  await home.page.evaluate(() => window.applycalm.removeCv("1"));
+  const tailor = fit.getByRole("button", { name: say("fit.tailor"), exact: true });
+  await tailor.click();
+  await shown(part(page).getByText(say("other.told.notTaken", { computer: inside(say) })));
+  await shown(fit.getByText(say("fit.pickedGone"), { exact: true }));
+  assert.deepEqual([await fit.getByRole("radio").count(), await tailor.isDisabled()], [1, true]);
+  // The refusal is the one error there, which the end of the test would else fail on.
+  const log = join(folder, "logs", "errors.log");
+  const [, ...said] = readFileSync(log, "utf8").trim().split("\n");
+  assert.deepEqual(said, ["{ id: 1, _tag: 'CvNotFound' }"]);
+  renameSync(log, join(folder, "expected.log"));
+}
+
 /** Skip asks first, and then says where the application went on the other computer. */
-async function skips(both: Both): Promise<void> {
+async function skips(both: Both, fit: Locator): Promise<void> {
   const { page, home, say } = both;
-  const fit = await toFit(both, SKIPPED);
   const skip = fit.getByRole("button", { name: say("fit.skip"), exact: true });
   const asks = page.getByRole("alertdialog");
   await skip.click();
@@ -111,7 +129,7 @@ async function skips(both: Both): Promise<void> {
   const statuses = await home.page.evaluate(async () =>
     (await window.applycalm.listApplications()).map(({ status }) => status),
   );
-  assert.deepEqual(statuses, ["archived"]);
+  assert.equal(statuses.filter((status) => status === "archived").length, 1);
 }
 
 /** The line of the CV's card whose change has `text`. */
@@ -146,9 +164,38 @@ async function seesFile(page: Page, say: Say): Promise<void> {
 
 const isMain = (button: Locator) => button.evaluate((found) => found.matches(".bg-action"));
 
+/** An open file goes once the other computer changes what Approve CV sends. In a script that many
+ * sites misread in a PDF, a Word file goes, and the dialog says so. */
+async function fileIsOver({ page, home, say }: Both, language: "en" | "ar"): Promise<void> {
+  await press(page, say("other.pages.see"));
+  const file = dialog(page, say("cv.file"));
+  await shown(file.getByRole("img").first(), { timeout: STEP_MS });
+  const word = file.getByText(say("other.pages.word"), { exact: true });
+  assert.equal(await word.count(), language === "ar" ? 1 : 0);
+  // The card is itself in a line of that page's list, so its own line is the last.
+  await home.page.locator("li").filter({ hasText: LINE }).last().getByRole("switch").click();
+  const over = say("other.pages.over", { computer: inside(say) });
+  await shown(file.getByText(over, { exact: true }), { timeout: STEP_MS });
+  assert.equal(await file.getByRole("img").count(), 0);
+  await file.getByRole("button", { name: say("pdf.close"), exact: true }).click();
+  await shown(file, { state: "detached" });
+}
+
+/** While a comment is not sent, Try again waits, as the changes it is on would go with it. */
+async function commentsFirst(page: Page, say: Say, again: Locator, more: string): Promise<void> {
+  const line = change(page, LINE);
+  await line.getByRole("button", { name: say("cv.comment"), exact: true }).click();
+  await page.keyboard.type(more);
+  await shown(part(page).getByText(say("other.cv.sendFirst"), { exact: true }));
+  const send = part(page).getByRole("button", { name: say("cv.sendComments"), exact: true });
+  assert.deepEqual([await again.isDisabled(), await isMain(send)], [true, true]);
+  await line.getByRole("button", { name: say("cv.commentCancel"), exact: true }).click();
+  await shown(part(page).getByText(say("cv.unansweredTryAgain")));
+}
+
 /** The person sends the comment and stops the agent before it answers. Its card then says so and has
- * the one main button, which sends the comment again. */
-async function stopsAndRetries(page: Page, say: Say, comment: string): Promise<void> {
+ * the one main button, Try again, which sends the comment again. */
+async function stops(page: Page, say: Say, comment: string): Promise<Locator> {
   const summary = change(page, SUMMARY);
   await press(page, say("cv.sendComments"));
   await shown(part(page).getByText(say("cv.revising")), { timeout: STEP_MS });
@@ -163,7 +210,7 @@ async function stopsAndRetries(page: Page, say: Say, comment: string): Promise<v
   await shown(sent);
   assert.deepEqual([await isMain(again), await isMain(approve)], [true, false]);
   assert.equal(await part(page).getByText(say("cv.unansweredTryAgain")).count(), 1);
-  await again.click();
+  return again;
 }
 
 for (const language of ["en", "ar"] as const)
@@ -176,18 +223,18 @@ for (const language of ["en", "ar"] as const)
     const { app: home, say, folder } = there;
     const { page } = here;
     const both = { page, home, say };
-    const { comment, revised } = WORDS[language];
+    const { comment, more, revised } = WORDS[language];
     try {
       await adds(page, home.page, say, folder);
       await page.goto("applycalm://app/index.html#workspace/new");
-      await skips(both);
-
-      const fit = await toFit(both, FORM);
-      await picksCv(page, say, fit);
+      await picksCv(page, say, await toFit(both, FORM));
       await press(page, say("fit.tailor"));
       await reviews(page, say, comment);
       await seesFile(page, say);
-      await stopsAndRetries(page, say, comment);
+      const again = await stops(page, say, comment);
+      await fileIsOver(both, language);
+      await commentsFirst(page, say, again, more);
+      await again.click();
       await shown(change(page, revised), { timeout: STEP_MS });
       assert.ok(
         toldData(folder)
@@ -202,6 +249,10 @@ for (const language of ["en", "ar"] as const)
         .filter({ hasText: say("other.past.choseCv") });
       await shown(chose.getByText("Maps", { exact: true }));
       await shown(part(page).getByText(say("other.past.savedCv")));
+
+      const fit = await toFit(both, SKIPPED);
+      await picksGone(both, fit, folder);
+      await skips(both, fit);
       assert.equal(forms.requests.filter(({ submit }) => submit).length, 0);
     } finally {
       await Promise.all([here.close(), home.close()]);
