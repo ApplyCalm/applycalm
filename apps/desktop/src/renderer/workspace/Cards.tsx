@@ -27,7 +27,7 @@ import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { ChosenLanguage, LanguagePick } from "./ApplicationLanguage.tsx";
 import { FormPicture } from "./FormPicture.tsx";
 import { ReadyActions, readyTitle } from "./ReadyActions.tsx";
-import { useRunActions } from "./run-actions.ts";
+import { useCardActions } from "./card-actions.ts";
 import { TwoModels } from "./TwoModels.tsx";
 
 export const CARD = "rounded-card border border-line bg-raised p-4";
@@ -35,6 +35,7 @@ export const HEADING = "text-heading font-medium";
 const SUBHEADING = "text-small font-medium text-ink-muted";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
+type FitItem = Omit<Item<"fit">, "at" | "kind">;
 
 /**
  * A line the agent writes on the card. It is asked to write in the person's language, so a line all
@@ -90,13 +91,13 @@ interface FitChoice {
 }
 
 interface FitChoiceProps {
-  readonly item: Item<"fit">;
+  readonly item: FitItem;
   readonly chosen: FitChoice;
   readonly choose: (choice: FitChoice) => void;
 }
 
 interface CvChoiceProps {
-  readonly item: Item<"fit">;
+  readonly item: FitItem;
   readonly chosen: string;
   readonly choose: (cv: string) => void;
 }
@@ -105,8 +106,13 @@ interface CvChoiceProps {
 function ProposedGone({ name, left }: { readonly name: string; readonly left: number }) {
   const { t } = useTranslation();
   const address = useContext(PageAddressContext);
+  const there = useCardActions()?.there;
   const cv = isolated(name);
   if (left > 0) return <p className="mt-1 mb-2 text-body">{t("fit.proposedGone", { cv })}</p>;
+  if (there !== undefined)
+    return (
+      <p className="mt-1 text-body">{t("other.fit.noneLeft", { cv, computer: there.computer })}</p>
+    );
   return (
     <div className="mt-1 flex flex-col items-start gap-2">
       <p className="text-body">{t("fit.noneLeft", { cv })}</p>
@@ -185,7 +191,7 @@ function CvChoice({ item, chosen, choose }: CvChoiceProps) {
 }
 
 /** The CV the person chose for the job, once the card is settled. */
-function ChosenCv({ item }: { readonly item: Item<"fit"> }) {
+function ChosenCv({ item }: { readonly item: FitItem }) {
   const { t } = useTranslation();
   const chosen = item.cvs.find((cv) => cv.id === item.cv);
   if (chosen === undefined) return null;
@@ -204,7 +210,7 @@ function ChosenCv({ item }: { readonly item: Item<"fit"> }) {
  * What the person chose on the card: Tailor and fill, Tailor with two models, or Skip, which
  * archived the application.
  */
-function FitAnswer({ item }: { readonly item: Item<"fit"> }) {
+function FitAnswer({ item }: { readonly item: FitItem }) {
   const { t } = useTranslation();
   const skipped = item.skipped === true;
   const ahead = { adjust: t("fit.chosenAhead"), asIs: t("fit.chosenAsIs") };
@@ -219,7 +225,7 @@ function FitAnswer({ item }: { readonly item: Item<"fit"> }) {
 }
 
 /** Why the card asks though the person chose a CV in Find jobs. */
-function AsksAgain({ again }: { readonly again: NonNullable<Item<"fit">["again"]> }) {
+function AsksAgain({ again }: { readonly again: NonNullable<FitItem["again"]> }) {
   const { t } = useTranslation();
   const words = {
     gone: t("fit.againGone"),
@@ -274,7 +280,7 @@ function FitChoices({ item, chosen, choose }: FitChoiceProps) {
 /** Tailor and fill, with the CV and the language the person kept, and Skip. */
 function FitButtons({ item, chosen }: Omit<FitChoiceProps, "choose">) {
   const { t } = useTranslation();
-  const actions = useRunActions();
+  const actions = useCardActions();
   const { cv, language } = chosen;
   const offered = item.cvs.find((other) => other.id === cv && other.removed !== true);
   const tailor =
@@ -292,14 +298,21 @@ function FitButtons({ item, chosen }: Omit<FitChoiceProps, "choose">) {
   );
 }
 
+interface FitCardProps {
+  readonly item: FitItem;
+  /** What the person picked, where the page keeps it. Without one it is the card's own. */
+  readonly picked?: Pick<FitChoiceProps, "chosen" | "choose">;
+}
+
 /**
  * The CV for the job, what matches and what is missing, and the choice to prepare the
  * application or skip it.
  */
-export function FitCard({ item }: { readonly item: Item<"fit"> }) {
+export function FitCard({ item, picked }: FitCardProps) {
   const { t } = useTranslation();
   const skipped = item.skipped === true;
-  const [chosen, choose] = useState<FitChoice>({ cv: item.cv, language: item.language });
+  const [own, setOwn] = useState<FitChoice>({ cv: item.cv, language: item.language });
+  const { chosen, choose } = picked ?? { chosen: own, choose: setOwn };
   return (
     <article className={CARD}>
       <h2 data-card="fit" tabIndex={-1} className={`rounded-control ${HEADING} ${FOCUS}`}>

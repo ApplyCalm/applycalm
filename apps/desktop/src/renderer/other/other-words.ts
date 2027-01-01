@@ -7,7 +7,7 @@ import type { Listed } from "@applycalm/core/phone-side/application-list";
 import type { LineRow } from "@applycalm/core/phone-side/line-rows";
 import type { Told } from "@applycalm/core/phone-side/open-job";
 import type { Need } from "@applycalm/core/phone-side/needs";
-import { onComputerOnly, revising, waitsNow } from "@applycalm/core/phone-side/waits";
+import { onComputerOnly, waitsNow } from "@applycalm/core/phone-side/waits";
 import type { TFunction } from "i18next";
 import { CircleSlash } from "lucide-react";
 import type { OtherComputer } from "../../shared/other-computer.ts";
@@ -91,12 +91,12 @@ export const startWord = (t: TFunction, starts: LineRow["starts"]): string =>
       ? t("line.startNext")
       : t("line.start");
 
-/** What became of a press. Skip has no card here yet, so nothing tells of it. */
+/** What became of a press. After Skip its card says so. */
 export function toldWord(t: TFunction, told: Exclude<Told, "skipped">, computer: string): string {
   const words: Record<Exclude<Told, "skipped">, string> = {
     changed: t("other.told.changed"),
-    cvChanged: t("other.told.changed"),
-    cvAtWork: t("other.told.notTaken", { computer }),
+    cvChanged: t("other.told.cvChanged"),
+    cvAtWork: t("other.told.cvAtWork", { computer }),
     notTaken: t("other.told.notTaken", { computer }),
     lost: t("other.told.lost", { computer }),
     notArrived: t("other.told.notArrived", { computer }),
@@ -164,6 +164,5 @@ export function thereWords(t: TFunction, job: PhoneJob, computer: string): strin
       ? t("other.there.ready", { computer })
       : [made[job.made], t("other.there.goOn", { computer })].join(" ");
   }
-  const noCard = job.fit !== null || job.cvChanges !== null || onComputerOnly(job);
-  return noCard && !revising(job) ? t("other.there.goOn", { computer }) : undefined;
+  return onComputerOnly(job) ? t("other.there.goOn", { computer }) : undefined;
 }

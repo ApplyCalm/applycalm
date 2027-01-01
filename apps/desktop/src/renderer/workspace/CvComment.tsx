@@ -1,5 +1,5 @@
 import { MessageCircle, Trash2 } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ContentText, Icon, IconButton, TextField } from "@applycalm/ui";
 import { CV_COMMENT_MAX } from "../../shared/cv-ask.ts";
@@ -92,6 +92,39 @@ function CommentBox({ live, index, opener, draft }: CommentProps & { readonly dr
   );
 }
 
+interface WordsProps {
+  readonly text: string;
+  readonly tone: string;
+  /** Whether the agent has it. */
+  readonly says: string;
+  readonly children?: ReactNode;
+}
+
+/** A comment as the agent reads it. */
+function CommentWords({ text, tone, says, children }: WordsProps) {
+  return (
+    <div data-comment="" className="mt-2 flex items-start gap-2 rounded-control bg-sunken p-2">
+      <Icon icon={MessageCircle} className={`mt-0.5 ${tone}`} />
+      <div className="min-w-0 flex-1">
+        <ContentText className="whitespace-pre-wrap wrap-anywhere">{text}</ContentText>
+        <p className="text-ink-muted">{says}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A comment the agent has and has not answered, under its line. */
+export function SentComment({ text }: { readonly text: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  return (
+    <div lang={language} dir={directionOf(language)}>
+      <CommentWords text={text} tone="text-ink-muted" says={t("other.cv.commentSent")} />
+    </div>
+  );
+}
+
 /** The person's comment on a change, under its line: the open box, or the words they finished. */
 export function LineComment(props: CommentProps) {
   const { live, index, opener } = props;
@@ -104,12 +137,7 @@ export function LineComment(props: CommentProps) {
     // The sheet reads in the CV's language, and the comment is the person's word to the agent.
     <div lang={language} dir={directionOf(language)}>
       {draft === undefined ? (
-        <div data-comment="" className="mt-2 flex items-start gap-2 rounded-control bg-sunken p-2">
-          <Icon icon={MessageCircle} className="mt-0.5 text-link" />
-          <div className="min-w-0 flex-1">
-            <ContentText className="whitespace-pre-wrap wrap-anywhere">{text}</ContentText>
-            <p className="text-ink-muted">{t("cv.commentUnsent")}</p>
-          </div>
+        <CommentWords text={text ?? ""} tone="text-link" says={t("cv.commentUnsent")}>
           <IconButton
             icon={Trash2}
             name={t("cv.commentDelete")}
@@ -120,7 +148,7 @@ export function LineComment(props: CommentProps) {
               opener.current?.focus();
             }}
           />
-        </div>
+        </CommentWords>
       ) : (
         <CommentBox {...props} draft={draft} />
       )}

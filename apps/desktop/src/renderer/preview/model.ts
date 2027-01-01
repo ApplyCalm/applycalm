@@ -131,6 +131,9 @@ export interface CvLine {
     readonly kept: boolean;
     /** The change's place in a live tailoring's list, by which the person keeps it. */
     readonly index?: number;
+    /** The person's comment on it that the agent has not answered. Only a card without the
+     * conversation beside it says so. */
+    readonly sent?: string;
   };
 }
 
@@ -249,11 +252,13 @@ export type FeedItem =
       readonly kind: "cv";
       readonly at: Date;
       readonly language: string;
-      readonly name: string;
-      readonly headline: string;
+      /** Whose CV it is, and its title. Left out of another computer's, which sends only the changes. */
+      readonly name?: string;
+      readonly headline?: string;
       readonly sections: readonly CvSection[];
-      /** The person's own file of the CV, which may go in place of the PDF of what is shown. */
-      readonly original?: CardFile;
+      /** The person's own file of the CV, which may go in place of the PDF of what is shown. Only one
+       * on this computer has the CV it is of. */
+      readonly original?: Omit<CardFile, "cv"> & Partial<Pick<CardFile, "cv">>;
       readonly approvedAt?: Date;
       /** The file this employer gets, once the CV is approved. */
       readonly file?: NamedCvFile;

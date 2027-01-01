@@ -1,6 +1,8 @@
 // The cards of an application of another computer, as the desktop's own cards take them.
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import type { FeedItem } from "../preview/model.ts";
+import type { Language } from "../../shared/languages.ts";
+import { listed } from "../format.ts";
+import type { CvLine, FeedItem, Local } from "../preview/model.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { readonly kind: K }>;
 
@@ -17,3 +19,57 @@ export const siteItem = ({ asked, ...card }: NonNullable<PhoneJob["site"]>): Ite
   at: new Date(asked),
   ...card,
 });
+
+export type Fit = NonNullable<PhoneJob["fit"]>;
+export type CvChanges = NonNullable<PhoneJob["cvChanges"]>;
+
+// The agent's words are in the person's language, so both languages show them as written.
+const asWritten = (text: string): Local => ({ en: text, ar: text });
+
+/** The fit, with the person's CVs there. One they removed is named and can't be chosen. */
+export function fitItem(fit: Fit): Omit<Item<"fit">, "at" | "kind"> {
+  const { proposed, removed, language } = fit;
+  const cvs = fit.cvs.map(({ title, ...cv }) => ({ ...cv, headline: title }));
+  const gone = { id: proposed, language, headline: "", removed: true } as const;
+  return {
+    cv: proposed,
+    cvs: removed === undefined ? cvs : [...cvs, { ...gone, name: removed }],
+    language,
+    reasons: fit.reasons.map(asWritten),
+    strengths: fit.strengths.map(asWritten),
+    gaps: fit.gaps.map(asWritten),
+    chosen: false,
+  };
+}
+
+function lineItem(
+  { text, was, change }: CvChanges["sections"][number]["lines"][number],
+  { off, asked, comments = [] }: CvChanges,
+  language: Language,
+): CvLine {
+  const sent = asked ? comments.find(({ index }) => index === change.index)?.text : undefined;
+  return {
+    text,
+    ...(was === undefined ? {} : { was }),
+    change: {
+      kind: change.kind ?? (was === undefined ? "added" : "rewritten"),
+      index: change.index,
+      source: listed(change.sources, language),
+      kept: !off.includes(change.index),
+      ...(sent === undefined ? {} : { sent }),
+    },
+  };
+}
+
+/** The lines of a CV that change, in the app's `language`. Nothing else of the CV comes here. */
+export function cvItem(changes: CvChanges, language: Language): Omit<Item<"cv">, "at" | "kind"> {
+  const { sections, original } = changes;
+  return {
+    language: changes.language,
+    sections: sections.map(({ heading, lines }) => ({
+      heading,
+      lines: lines.map((line) => lineItem(line, changes, language)),
+    })),
+    ...(original === undefined ? {} : { original }),
+  };
+}

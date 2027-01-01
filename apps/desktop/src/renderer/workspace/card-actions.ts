@@ -1,4 +1,4 @@
-// What the buttons of a question's and a site's card do. In this computer's applications they are
+// What the buttons of the cards for a question, a site and the fit do. In this computer's applications they are
 // the run's own (run-actions.ts). An application of another computer gives them in their place.
 import { createContext, useContext } from "react";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
@@ -9,7 +9,7 @@ type NotTaken = "notTaken";
 
 export interface CardActions extends Pick<
   RunActions,
-  "answerSite" | "openAskedSite" | "attach" | "openPreview"
+  "answerSite" | "openAskedSite" | "attach" | "openPreview" | "chooseCv" | "skip"
 > {
   readonly answerQuestion: (
     ...given: Parameters<RunActions["answerQuestion"]>

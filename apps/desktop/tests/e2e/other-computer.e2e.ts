@@ -17,18 +17,20 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { approveCv, SUMMARY, tabPage, turnsIn } from "./fill-steps.ts";
-import { fitCard } from "./fit-steps.ts";
-import { send } from "./job-steps.ts";
+import { SUMMARY, tabPage, turnsIn } from "./fill-steps.ts";
+import { REASONS } from "./fit-steps.ts";
+import { untilKind } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 import {
   adds,
+  type Both,
   computerWith,
   dialog,
   inside,
   nameOf,
   otherOne,
   part,
+  starts,
 } from "./other-computer-steps.ts";
 import { HERE, press } from "./phone-steps.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
@@ -53,19 +55,9 @@ async function forgets(page: Page, say: Say): Promise<void> {
   assert.equal(await way.count(), 0);
 }
 
-interface Both {
-  /** The page of the computer that opens the applications, and of the one that holds them. */
-  readonly page: Page;
-  readonly home: RunningApp;
-  readonly say: Say;
-}
-
 /** The agent there asks about the site, and the person answers on this computer. */
 async function confirmsSite({ page, home, say }: Both): Promise<void> {
-  await home.page.goto("applycalm://app/index.html#workspace/new");
-  await send(home.page, say, FORM);
-  const row = part(page).locator("li[data-application]");
-  await shown(row.getByText(say("waiting.site"), { exact: true }), { timeout: STEP_MS });
+  const row = await starts({ page, home, say }, FORM);
   // The list of all others is read later, and may not know this one yet.
   const none = say("other.noApplications", { computer: inside(say) });
   assert.equal(await part(page).getByText(none).count(), 0);
@@ -77,13 +69,13 @@ async function confirmsSite({ page, home, say }: Both): Promise<void> {
   await press(page, say("site.confirm"));
 }
 
-/** The CV is chosen and approved there, and the page here says so. */
+/** The person chooses the CV and approves its changes on this computer. */
 async function choosesCv({ page, home, say }: Both): Promise<void> {
-  const fit = await fitCard(home.page, say);
-  await shown(part(page).getByText(say("other.there.goOn", { computer: inside(say) })));
-  await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-  await shown(home.page.getByText(SUMMARY), { timeout: STEP_MS });
-  await approveCv(home.page, say);
+  await shown(part(page).getByText(REASONS[0] ?? ""), { timeout: STEP_MS });
+  await press(page, say("fit.tailor"));
+  await shown(part(page).getByText(SUMMARY), { timeout: STEP_MS });
+  await press(page, say("workspace.approveCv"));
+  await untilKind(home.page, "filled");
 }
 
 /** The agent's question on this computer. */
@@ -99,11 +91,12 @@ async function awayAndBack({ page, home, say }: Both, folder: string): Promise<R
   await shown(away, { timeout: STEP_MS });
   await question(page).getByRole("textbox").fill(ANSWER);
   assert.equal(await sends(page, say).isDisabled(), true);
+  // Nobody answers yet. Once the other computer is back, this one may have called it by itself.
+  await press(page, say("other.tryNow"));
   // Its page is gone with it, so the turn after the answer opens the form and fills it again.
   const fills = [TO_FORM, ...ASK_TURN.calls.slice(0, -1), ...ANSWERED_TURN.calls.slice(1)];
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns: [{ calls: fills }] })}\n`);
   const back = await startApp(folder, undefined, HERE);
-  await press(page, say("other.tryNow"));
   await shown(away, { state: "detached", timeout: STEP_MS });
   return back;
 }

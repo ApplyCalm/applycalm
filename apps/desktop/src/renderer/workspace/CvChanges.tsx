@@ -1,19 +1,20 @@
 import { FileCheck, RotateCw, Send } from "lucide-react";
 import type { TFunction } from "i18next";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { clock } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
 import { asksToCompare, CompareRow } from "./CompareRow.tsx";
 import { ApprovedFile, CvFile } from "./CvFile.tsx";
-import { type CvKeep, useCvKeep } from "./cv-keep.ts";
+import { type CvKeep, cvWaits, useCvKeep } from "./cv-keep.ts";
 import { CvSheet } from "./CvSheet.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { ProfileLink } from "./RunFixes.tsx";
 import { BringBackRow, BroughtRow, ChooseAnother } from "./ForkCvRow.tsx";
 import { Button, FOCUS } from "@applycalm/ui";
 
-type CvItem = Extract<FeedItem, { kind: "cv" }>;
+type CvItem = Omit<Extract<FeedItem, { kind: "cv" }>, "at" | "kind">;
 function failureWords(failure: CvKeep["failure"], t: TFunction) {
   if (failure === "changed") return t("cv.changed");
   return failure === "send" ? t("cv.sendFailed") : t("cv.saveFailed");
@@ -38,9 +39,10 @@ interface ApprovalProps {
   readonly unchanged: boolean;
   /** The step's one main action is another one, before the approval. */
   readonly second: boolean;
+  readonly pages: ReactNode;
 }
 
-function CvApproval({ item, unchanged, second }: ApprovalProps) {
+function CvApproval({ item, unchanged, second, pages }: ApprovalProps) {
   const { t } = useTranslation();
   const live = useCvKeep();
   if (live?.reload) {
@@ -61,6 +63,7 @@ function CvApproval({ item, unchanged, second }: ApprovalProps) {
       {live === undefined || item.original === undefined ? null : (
         <CvFile original={item.original} unchanged={unchanged} live={live} />
       )}
+      {pages}
       {item.saveFailed || live?.failure ? (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-small text-danger">
@@ -75,12 +78,12 @@ function CvApproval({ item, unchanged, second }: ApprovalProps) {
           kind={live?.commented || second ? "quiet" : "main"}
           icon={FileCheck}
           onClick={live?.approve}
-          disabled={live?.saving === true}
+          disabled={cvWaits(live)}
         >
           {t("workspace.approveCv")}
         </Button>
         {live?.commented ? (
-          <Button kind="main" icon={Send} pointing onClick={live.send} disabled={live.saving}>
+          <Button kind="main" icon={Send} pointing onClick={live.send} disabled={cvWaits(live)}>
             {t("cv.sendComments")}
           </Button>
         ) : null}
@@ -127,12 +130,22 @@ function CardHeading({ item }: { readonly item: CvItem }) {
   );
 }
 
+interface CvChangesProps {
+  readonly item: CvItem;
+  /** What to know of the page that shows, where it is not the whole CV. */
+  readonly about?: ReactNode;
+  /** The way to the pages of the file that goes, where the card has one. */
+  readonly pages?: ReactNode;
+  /** Another card of the page has the step's one main action. */
+  readonly second?: boolean;
+}
+
 /**
  * The first moment: the tailored CV as a printed page, each change marked in the margin with
  * the profile entry it comes from, a switch to keep or drop it until the CV is approved, and the
  * person's comment on it, which asks the agent to propose its changes again.
  */
-export function CvChanges({ item }: { readonly item: CvItem }) {
+export function CvChanges({ item, about, pages, second = false }: CvChangesProps) {
   const { t } = useTranslation();
   const approved = item.approvedAt !== undefined;
   const settled = approved ? "approved" : item.revising && "revising";
@@ -149,7 +162,8 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
       {unchanged && !approved ? (
         <p className="text-small text-ink-muted">{t("cv.unchanged")}</p>
       ) : null}
-      <CvSheet item={item} settled={settled} />
+      {about}
+      {item.sections.length === 0 ? null : <CvSheet item={item} settled={settled} />}
       {settled === "revising" ? (
         <p role="status" className="text-small text-ink-muted">
           {t("cv.revising")}
@@ -157,7 +171,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
       ) : null}
       {item.file === undefined ? null : <ApprovedFile {...item.file} />}
       {settled === undefined ? (
-        <CvApproval item={item} unchanged={unchanged} second={compares} />
+        <CvApproval {...{ item, unchanged, pages }} second={second || compares} />
       ) : null}
       {fork.bringBack === undefined ? null : (
         // Once the CV is approved, only the changes kept go along.

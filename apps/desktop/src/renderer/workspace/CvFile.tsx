@@ -7,7 +7,8 @@ import { SentFilePick } from "../cvs/SentFilePick.tsx";
 import { isolated } from "../format.ts";
 import type { NamedCvFile } from "../preview/cv-model.ts";
 import type { FeedItem } from "../preview/model.ts";
-import type { CvKeep } from "./cv-keep.ts";
+import { useCardActions } from "./card-actions.ts";
+import { type CvKeep, cvWaits } from "./cv-keep.ts";
 
 interface CvFileProps {
   readonly original: NonNullable<Extract<FeedItem, { kind: "cv" }>["original"]>;
@@ -32,15 +33,14 @@ export function ApprovedFile({ name, whose }: NamedCvFile) {
   );
 }
 
-/** Which file this employer gets: the person's own, or the one ApplyCalm makes of the CV on the card. */
-export function CvFile({ original, unchanged, live }: CvFileProps) {
+/** Shows the person's own file of the CV `cv` in its folder. */
+function ShowFile({ cv }: { readonly cv: string }) {
   const { t } = useTranslation();
-  const id = useId();
   const [failed, setFailed] = useState(false);
   const show = async () => {
     setFailed(false);
     try {
-      await window.applycalm.showCvOwnFile(original.cv);
+      await window.applycalm.showCvOwnFile(cv);
     } catch (error) {
       // The person sees that nothing was shown. The cause goes to the developer console.
       console.error(error);
@@ -48,21 +48,7 @@ export function CvFile({ original, unchanged, live }: CvFileProps) {
     }
   };
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="text-body font-medium">
-        {t("cv.file")}
-      </h3>
-      <SentFilePick
-        file={original}
-        own={live.own}
-        choose={live.sendOwn}
-        label={t("cv.file")}
-        madeNote={unchanged ? t("cv.fileMadeUnchanged") : t("cv.fileMade")}
-        disabled={live.saving}
-      />
-      <p className="text-small text-pretty text-ink-muted">
-        {unchanged ? t("cv.fileHintUnchanged") : t("cv.fileHint")}
-      </p>
+    <>
       {failed ? (
         <p role="alert" className="text-small text-danger">
           {t("sentFile.showFailed")}
@@ -77,6 +63,35 @@ export function CvFile({ original, unchanged, live }: CvFileProps) {
       >
         {t("sentFile.show")}
       </Button>
+    </>
+  );
+}
+
+/** Which file this employer gets: the person's own, or the one ApplyCalm makes of the CV on the card. */
+export function CvFile({ original, unchanged, live }: CvFileProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  // Of a CV on another computer only the lines that change show, so there is none above.
+  const isThere = useCardActions()?.there !== undefined;
+  const asItIs = isThere ? t("other.cv.madeUnchanged") : t("cv.fileMadeUnchanged");
+  const made = isThere ? t("other.cv.made") : t("cv.fileMade");
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} className="text-body font-medium">
+        {t("cv.file")}
+      </h3>
+      <SentFilePick
+        file={original}
+        own={live.own}
+        choose={live.sendOwn}
+        label={t("cv.file")}
+        madeNote={unchanged ? asItIs : made}
+        disabled={cvWaits(live)}
+      />
+      <p className="text-small text-pretty text-ink-muted">
+        {unchanged ? t("cv.fileHintUnchanged") : t("cv.fileHint")}
+      </p>
+      {original.cv === undefined ? null : <ShowFile cv={original.cv} />}
     </section>
   );
 }

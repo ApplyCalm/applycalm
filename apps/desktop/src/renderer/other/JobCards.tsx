@@ -16,6 +16,7 @@ import {
   workOf,
 } from "@applycalm/core/phone-side/waits";
 import {
+  Archive,
   CircleAlert,
   CircleCheck,
   CirclePause,
@@ -37,8 +38,11 @@ import { Said } from "../workspace/EndLine.tsx";
 import { QuestionCard } from "../workspace/QuestionCard.tsx";
 import { SiteCard } from "../workspace/SiteCard.tsx";
 import { questionItem, siteItem } from "./card-items.ts";
-import { appliedStill } from "./held.ts";
+import { appliedStill, underWay } from "./held.ts";
 import { limitWords, lineWord, needWord, startWord, thereWords, whyWord } from "./other-words.ts";
+import type { JobNow } from "./other-now.ts";
+import { OtherCv } from "./OtherCv.tsx";
+import { OtherFit } from "./OtherFit.tsx";
 
 interface OfJob {
   readonly job: PhoneJob;
@@ -52,11 +56,8 @@ interface InTheLine extends OfJob {
   readonly line: PairedComputer["line"];
 }
 
-interface JobCardsProps extends InTheLine {
-  /** What shows is from before the connection was lost. */
-  readonly old: boolean;
-  /** A press is on its way. */
-  readonly sending: boolean;
+interface JobCardsProps extends Omit<InTheLine, "open"> {
+  readonly now: JobNow;
 }
 
 interface StandProps {
@@ -287,16 +288,27 @@ function There(props: Marks) {
   );
 }
 
-/** Nothing waits and nothing is under way, or the person just marked it as applied. */
-function Quiet({ applied, computer }: Pick<OfJob, "computer"> & { readonly applied: boolean }) {
+interface QuietProps extends Pick<OfJob, "computer"> {
+  /** What the person's last press here did to the whole application. */
+  readonly did: "applied" | "skipped" | undefined;
+}
+
+/** Nothing waits and nothing is under way, or the person just marked it as applied or skipped it. */
+function Quiet({ did, computer }: QuietProps) {
   const { t } = useTranslation();
+  const words = {
+    applied: [t("status.applied"), t("other.applied.done", { computer })],
+    skipped: [t("other.skip.done"), t("other.skip.doneHelp", { computer })],
+    nothing: [t("other.quiet"), t("other.quietHelp")],
+  } as const;
+  const [title, help] = words[did ?? "nothing"];
   return (
     <Stand
-      icon={CircleCheck}
-      tone="text-success"
-      title={applied ? t("status.applied") : t("other.quiet")}
+      icon={did === "skipped" ? Archive : CircleCheck}
+      tone={did === "skipped" ? "text-ink-muted" : "text-success"}
+      title={title}
     >
-      <Words>{applied ? t("other.applied.done", { computer }) : t("other.quietHelp")}</Words>
+      <Words>{help}</Words>
     </Stand>
   );
 }
@@ -305,13 +317,17 @@ function Quiet({ applied, computer }: Pick<OfJob, "computer"> & { readonly appli
  * A card for each thing of the application, the ones that wait for the person first. A press waits
  * for the one before and for the connection. What the person writes does not.
  */
-export function JobCards({ line, old, sending, ...props }: JobCardsProps) {
-  const { job, computer } = props;
+export function JobCards({ line, now, ...given }: JobCardsProps) {
+  const { job, computer } = given;
+  const { open, old, told } = now;
+  const props = { ...given, open };
+  const sending = underWay(now);
   const { t } = useTranslation();
   const isQuiet = quiet(job);
   const [marked, setMarked] = useState({ applied: false, quiet: isQuiet });
   const stands = appliedStill(marked, isQuiet);
   if (stands !== marked) setMarked(stands);
+  const did = stands.applied ? "applied" : told === "skipped" ? told : undefined;
   const atWork = job.busy && job.inLine !== true;
   return (
     <>
@@ -325,13 +341,21 @@ export function JobCards({ line, old, sending, ...props }: JobCardsProps) {
         {stopped(job) ? <Stopped {...props} /> : null}
         {job.inLine === true ? <InLine {...props} line={line} /> : null}
         {atWork ? <Working {...props} /> : null}
+        {job.fit === null ? null : <OtherFit fit={job.fit} now={now} />}
+      </FieldSet>
+      {job.cvChanges === null ? null : (
+        <FieldSet off={sending}>
+          <OtherCv changes={job.cvChanges} {...{ job, now, computer }} />
+        </FieldSet>
+      )}
+      <FieldSet off={old || sending}>
         <There
           {...props}
           old={old}
           onApplied={() => setMarked({ applied: true, quiet: isQuiet })}
         />
         {settles(job) ? <Stand {...TURNING} title={t("other.settles")} /> : null}
-        {isQuiet ? <Quiet applied={stands.applied} computer={computer} /> : null}
+        {isQuiet ? <Quiet did={did} computer={computer} /> : null}
       </FieldSet>
     </>
   );
