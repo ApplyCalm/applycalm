@@ -59,6 +59,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The harness tests share a recorded Codex turn, a CV and a job. The OpenCode harness uses the same summary instructions as the other command line tools.
 - 2027-01-01 Browser tests now catch a missing field, a repeated tab announcement and a listing cut before its last complete line.
 - 2027-01-01 The browser now uses the same rules for reading indentation in forms and labels. Its tests share examples of fields, buttons and pages after submission.
+- 2027-01-01 The core reads each message together with how it was read, so one that is taken back meanwhile cannot give its state to another. A phone removed twice at the same moment keeps the time of its first removal.
 - 2027-01-01 Phone tests now check the page cursor after a list changes, the CV pages on screen between replies and what happens when a late answer arrives during another request.
 - 2027-01-01 Core tests now follow questions and submission notices across runs. They also check the application that waits, the files a turn reads and what happens to a queued message after an edit.
 - 2027-01-01 Core tests check what stays on disk after a refused write, which CV and job details survive a restart, and which application a change belongs to.
@@ -92,4 +93,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 On a second computer the person opens the page of an application of the first one, takes control, fills the form with their own mouse and keys and sends it. A reviewer who had not built it found ten flaws: a sent form is no longer offered again, here and on the phone, and the page ends on "Applied".
 - 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.
 - 2027-01-01 The phone's code for the live page moved to `packages/core/src/phone-side/live/` with its tests, so that a second computer can show a page too. Nothing changes for a person.
-- 2027-01-01 The two tests of another computer's applications look which app is in front until both languages are done. CodeRabbit found that they stopped after the first.

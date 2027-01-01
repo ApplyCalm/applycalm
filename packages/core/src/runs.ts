@@ -97,13 +97,17 @@ export class RunNotFound extends Data.TaggedError("RunNotFound")<{ readonly id: 
 /** The run has ended, so a call of its agent still in flight changes nothing more. */
 export class RunEnded extends Data.TaggedError("RunEnded")<{ readonly id: number }> {}
 
-/** Fails unless run `id` is at work, as every call of its agent needs. The person's answers do not. */
+/**
+ * The application of run `id`. Fails unless the run is at work, as every call of its agent needs.
+ * The person's answers do not.
+ */
 export const atWork = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const [row] = yield* sql<{ state: string }>`SELECT state FROM agent_runs WHERE id = ${id}`;
-    if (row === undefined) yield* new RunNotFound({ id });
-    else if (row.state !== "working") yield* new RunEnded({ id });
+    const [row] = yield* sql<{ application: number; state: string }>`
+      SELECT application_id AS application, state FROM agent_runs WHERE id = ${id}`;
+    if (row?.state === "working") return row.application;
+    return yield* row === undefined ? new RunNotFound({ id }) : new RunEnded({ id });
   });
 
 /** A route to a form the agent fills names no page with the form. */
@@ -316,8 +320,7 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
       return [page];
     });
     const proposing = Effect.gen(function* () {
-      yield* atWork(id);
-      yield* noAskWaiting((yield* routeOf(id)).application);
+      yield* noAskWaiting(yield* atWork(id));
       const application = yield* append(id, [...(yield* found), said]);
       yield* changeApplication(application, routeColumns(route.kind, route.url));
       // A fork has its CV card already, and with no form no site card comes before it.

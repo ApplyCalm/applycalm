@@ -116,7 +116,10 @@ export const undoArchive = (application: number, place: Place) =>
 
 const Move = Schema.Struct({ status: ApplicationStatus, at: Schema.String });
 
-// A move to Applied includes the site only when that site confirmed receipt.
+/**
+ * The moves of `application`, whose runs are `runs`, the first first: each the person made, and the
+ * one to Applied it made by itself, with the site that said the application arrived (sent-forms.ts).
+ */
 const movesOf = (application: number, runs: readonly StoredRun[]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -150,10 +153,11 @@ const cvName = (id: number) =>
     return found.value.name;
   });
 
-// Prefer the file on the form when it differs from the approved file.
-export const sentCv = (application: number) => Effect.flatMap(runsOf(application), approvedIn);
-
-const approvedIn = (runs: readonly StoredRun[]) =>
+/**
+ * The CV approved in `runs`: the id and name of the CV it came from, and the file of it the form
+ * holds, or the one approved until a form holds any.
+ */
+const sentIn = (runs: readonly StoredRun[]) =>
   Effect.gen(function* () {
     const events = runs.flatMap((run) => run.events);
     const approved = events.findLastIndex((event) => event.kind === "tailorApproved");
@@ -163,6 +167,9 @@ const approvedIn = (runs: readonly StoredRun[]) =>
     const file = heldCvFile(filesHeld(events.slice(approved)), approval.file) ?? approval.file;
     return { id: tailored.cv, name: yield* cvName(tailored.cv), file };
   });
+
+/** The CV approved for `application`, as `sentIn` gives it. */
+export const sentCv = (application: number) => Effect.flatMap(runsOf(application), sentIn);
 
 /** The job's text as it was recorded, in paragraphs, or null before the agent recorded it. */
 const jobText = (workspace: string, application: number) =>
@@ -189,7 +196,7 @@ export const keptRecord = (workspace: string, application: number) =>
     const runs = yield* runsOf(application);
     return {
       site: ownHost(runs, yield* confirmedHosts(application)) ?? null,
-      cv: yield* approvedIn(runs),
+      cv: yield* sentIn(runs),
       answers: yield* givenAnswers(application),
       job: yield* jobText(workspace, application),
       moves: yield* movesOf(application, runs),

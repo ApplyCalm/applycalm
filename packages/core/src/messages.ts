@@ -16,7 +16,7 @@ import {
   type Written,
   writtenBy,
 } from "./message-fields.ts";
-import { clearOf, isPersons, type MessageRead, readsOf, searchMessage } from "./message-reads.ts";
+import { clearOf, isPersons, MessageRead, readColumns, searchMessage } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
@@ -115,16 +115,18 @@ export const MessageRow = Schema.Struct({
   by: Schema.NullOr(Schema.Int),
 });
 
-/** The messages the person sent about `application`, the first first. */
-export const messagesOf = (application: number) =>
+const ReadRow = Schema.Struct({ ...MessageRow.fields, ...MessageRead.fields });
+
+/** The messages the person sent about `application` with how each was read, the first first. */
+const readMessages = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* statusOf(application);
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
-      Result: MessageRow,
+      Result: ReadRow,
       execute: (key) => sql`
-        SELECT text, sent_at AS sentAt, fields, written_by AS by FROM messages
+        SELECT text, sent_at AS sentAt, fields, written_by AS by, ${readColumns(sql)} FROM messages
         WHERE application_id = ${key} AND ${isPersons(sql)} ORDER BY id
       `,
     });
@@ -136,19 +138,20 @@ export const messagesOf = (application: number) =>
     }));
   });
 
+/** The messages the person sent about `application`, the first first. */
+export const messagesOf = (application: number) =>
+  Effect.map(readMessages(application), (sent) =>
+    sent.map(({ run: _run, steeredAt: _steeredAt, clear: _clear, ...message }) => message),
+  );
+
 /**
  * Each message a turn of `application` may be told, with how it was read: none the person cleared,
  * but those `reader`, the run at work, took itself.
  */
 export const tellable = (application: number, reader?: number) =>
-  Effect.gen(function* () {
-    const reads = yield* readsOf(application);
-    return (yield* messagesOf(application)).flatMap((message, index) => {
-      const read = reads[index] ?? { run: null, steeredAt: null, clear: null };
-      const told = read.clear === null || read.run === reader;
-      return told ? [{ ...message, ...read }] : [];
-    });
-  });
+  Effect.map(readMessages(application), (sent) =>
+    sent.filter(({ run, clear }) => clear === null || run === reader),
+  );
 
 /** A message whose fields the person pointed at, as a turn is told it. */
 export interface PointedMessage {

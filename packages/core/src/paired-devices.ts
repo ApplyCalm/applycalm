@@ -1,7 +1,7 @@
 // The phones the person allowed to connect, each known by its public key (ARCHITECTURE §7). Only
 // the desktop's own Settings adds or removes one, and a phone changes nothing here but its own name.
 import { Clock, Data, Effect, Option, Schema } from "effect";
-import { SqlClient, SqlSchema, type Statement } from "effect/sql";
+import { SqlClient, SqlSchema } from "effect/sql";
 
 export class PhoneNotFound extends Data.TaggedError("PhoneNotFound")<{ readonly id: number }> {
   override get message(): string {
@@ -103,28 +103,32 @@ export const sawPhone = (id: number) =>
     yield* sql`UPDATE paired_devices SET last_seen_at = ${yield* now} WHERE id = ${id}`;
   });
 
-const changePhone = (
-  id: number,
-  value: string,
-  change: (sql: SqlClient.SqlClient, value: string) => Statement.Fragment,
-) =>
+/** Keeps what the phone `id` calls itself from now on. A removed one keeps the name it had. */
+export const renamePhone = (id: number, name: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const update = SqlSchema.findOneOption({
+    // One statement, so a phone removed at the same moment takes no name after it.
+    const rename = SqlSchema.findOneOption({
       Request: Schema.String,
       Result: Schema.Struct({ id: Schema.Int }),
-      execute: (next) => sql`UPDATE paired_devices SET ${change(sql, next)}
-        WHERE id = ${id} AND revoked_at IS NULL RETURNING id`,
+      execute: (called) => sql`
+        UPDATE paired_devices SET device_name = ${called}
+        WHERE id = ${id} AND revoked_at IS NULL RETURNING id
+      `,
     });
-    if (Option.isNone(yield* update(value))) yield* new PhoneNotFound({ id });
+    if (Option.isNone(yield* rename(name))) yield* new PhoneNotFound({ id });
   });
 
-export const renamePhone = (id: number, name: string) =>
-  changePhone(id, name, (sql, called) => sql`device_name = ${called}`);
-
-/** Keep the key so a removed phone cannot pair again with it. */
+/** Removes a phone. Its key stays, marked as removed, and is refused from then on. */
 export const removePhone = (id: number) =>
-  Effect.flatMap(now, (at) => changePhone(id, at, (sql, time) => sql`revoked_at = ${time}`));
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const removed = yield* sql`
+      UPDATE paired_devices SET revoked_at = ${yield* now}
+      WHERE id = ${id} AND revoked_at IS NULL RETURNING id
+    `;
+    if (removed.length === 0) yield* new PhoneNotFound({ id });
+  });
 
 /** Forgets every phone, for a workspace restored from a copy, which may hold one removed since. */
 export const forgetPhones = Effect.gen(function* () {

@@ -3,7 +3,6 @@
 // field is in, so the agent can name no site here.
 import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { applicationOf } from "./questions.ts";
 import { append, atWork, changeStatus, confirmedHosts, noAskWaiting, runsOf } from "./runs.ts";
 
 /** The person was asked about the frame's site before, or holds it, so no card asks again. */
@@ -32,8 +31,7 @@ export const askFrame = (id: number, address: string) =>
     url.hostname = url.hostname.replace(/\.$/, "");
     const domain = url.hostname;
     const asking = Effect.gen(function* () {
-      yield* atWork(id);
-      const application = yield* applicationOf(id);
+      const application = yield* atWork(id);
       yield* noAskWaiting(application);
       const events = (yield* runsOf(application)).flatMap((run) => run.events);
       const asked = events.some((event) => event.kind === "site" && event.domain === domain);

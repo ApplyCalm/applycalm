@@ -9,7 +9,15 @@ import { applicationLanguage } from "./applications.ts";
 import { canonicalCode, LanguageCode, languageIn, languageOf, mayBeIn } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
 import { byHand, needsHandBack, type ShownRun } from "./page-waits.ts";
-import { append, atWork, changeStatus, rewriteEvents, runsOf, waitingAsk } from "./runs.ts";
+import {
+  append,
+  atWork,
+  changeStatus,
+  rewriteEvents,
+  runsOf,
+  type StoredRun,
+  waitingAsk,
+} from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -108,7 +116,8 @@ interface Question {
   readonly answer: Answer | undefined;
 }
 
-function questionsIn(runs: Effect.Success<ReturnType<typeof runsOf>>) {
+/** The questions of `runs`, in the order they were asked. */
+function questionsIn(runs: readonly StoredRun[]) {
   const events = runs.flatMap((run) => run.events.map((event) => ({ run: run.id, event })));
   const answers = new Map<number, Answer>();
   for (const { event } of events) if (event.kind === "answer") answers.set(event.number, event);
@@ -230,7 +239,9 @@ export const askQuestion = (
       yield* atWork(id);
       const application = yield* applicationOf(id);
       const runs = yield* runsOf(application);
-      const same = questionsIn(runs).find((q) => plainOf(q.asked.question) === plainOf(question));
+      const same = questionsIn(runs).find(
+        (each) => plainOf(each.asked.question) === plainOf(question),
+      );
       if (same?.answer !== undefined) {
         if ("blank" in same.answer) return yield* new LeftBlank({ number: same.asked.number });
         return yield* new AlreadyAnswered({ answer: same.answer.text });

@@ -2,7 +2,6 @@
 // open a report of it. It asks nothing of them, and nothing is sent.
 import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { applicationOf } from "./questions.ts";
 import { append, atWork, runsOf } from "./runs.ts";
 import type { ToolProblem } from "./tool-problem.ts";
 
@@ -19,8 +18,7 @@ export const noteProblem = (run: number, { tool, problem }: ToolProblem) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const noting = Effect.gen(function* () {
-      yield* atWork(run);
-      const runs = yield* runsOf(yield* applicationOf(run));
+      const runs = yield* runsOf(yield* atWork(run));
       const told = runs.flatMap(({ id, events }) =>
         events.flatMap((event) => (event.kind === "toolProblem" ? [{ id, event }] : [])),
       );
