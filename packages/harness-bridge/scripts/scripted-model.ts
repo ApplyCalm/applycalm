@@ -3,6 +3,22 @@ import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { Schema } from "effect";
 
+export const file = "sample.pdf";
+export const sampleProposal = {
+  cvs: [
+    {
+      file,
+      language: "en",
+      name: "Support",
+      title: "Support engineer",
+      summary: "",
+      contact: { fullName: "Sample Example", email: null, phone: null, location: null, links: [] },
+      entryIds: [],
+    },
+  ],
+  entries: [],
+};
+
 const Request = Schema.Struct({
   model: Schema.String,
   reasoning_effort: Schema.optionalKey(Schema.String),

@@ -135,7 +135,6 @@ void test("a yes to a file ends when the file changes meanwhile", async (t) => {
     writeFileSync(join(kiro.cwd, "letter.txt"), "the person's own words\n");
     return Promise.resolve(YES);
   });
-  writeFileSync(kiro.at("letter.txt"), "old\n");
   for (const [toolId, input] of [
     ["fs_write", { path: "letter.txt", text: "new\n" }],
     ["delete_file", { targetFile: "letter.txt" }],

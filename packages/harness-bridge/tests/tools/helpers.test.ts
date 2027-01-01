@@ -4,9 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
+import { Schema } from "effect";
+import { store } from "./fill-run.ts";
 import { connect } from "../../src/mcp-client.ts";
 import {
   type DelegateInput,
@@ -18,9 +17,6 @@ import {
 import { serveTools, type ToolServer } from "../../src/tools/server.ts";
 import { statusWithout } from "./mcp.ts";
 import { testFolder } from "./test-folder.ts";
-
-const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
 
 const ToolList = Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) });
 const CallResult = Schema.Struct({

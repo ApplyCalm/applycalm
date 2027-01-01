@@ -49,21 +49,12 @@ const effort = (currentValue: string, levels: readonly string[]) => ({
 });
 const Setting = Schema.Struct({ configId: Schema.String, value: Schema.String });
 const setting = Schema.decodeUnknownSync(Setting);
-interface Asked {
-  /** The folder whose files cue what OpenCode does. */
-  readonly root: string;
-  /** The model a turn runs. */
-  readonly selected: string;
-}
 const model = { value: "openai/sample", name: "OpenAI / Sample" };
 
 /** Only the model named sample takes a level. */
-const withLevels = (options: typeof opened.configOptions, { root }: Asked) =>
+const withLevels = (options: typeof opened.configOptions) =>
   options.some((item) => item.currentValue === model.value)
-    ? [
-        ...options,
-        effort("default", existsSync(join(root, "high-retired")) ? ["low"] : ["low", "high"]),
-      ]
+    ? [...options, effort("default", ["low", "high"])]
     : options;
 
 function begun(selected: string) {
@@ -87,14 +78,14 @@ function begun(selected: string) {
 }
 
 /** The options after one was set, as OpenCode answers. */
-function set(params: unknown, asked: Asked) {
+function set(params: unknown, selected: string) {
   const { configId, value } = setting(params);
   const change = (options: typeof opened.configOptions) =>
     options.map((item) => (item.id === configId ? { ...item, currentValue: value } : item));
-  return { configOptions: change(withLevels(change(begun(asked.selected)), asked)) };
+  return { configOptions: change(withLevels(change(begun(selected)))) };
 }
 
-function answer(method: string, asked: Asked, params: unknown) {
+function answer(method: string, selected: string, params: unknown) {
   if (method === "initialize") return hello;
   if (method === "session/delete") return deleted;
   if (method === "session/prompt")
@@ -102,9 +93,9 @@ function answer(method: string, asked: Asked, params: unknown) {
       stopReason: "end_turn",
       usage: { inputTokens: 1, outputTokens: 2, thoughtTokens: 3, totalTokens: 6 },
     };
-  if (method === "session/set_config_option") return set(params, asked);
+  if (method === "session/set_config_option") return set(params, selected);
   if (method !== "session/new") throw new Error(method);
-  return { ...opened, configOptions: withLevels(begun(asked.selected), asked) };
+  return { ...opened, configOptions: withLevels(begun(selected)) };
 }
 
 function speak(messageId: string, text: string) {
@@ -224,8 +215,6 @@ export async function replay(root: string, log: (method: string) => void) {
       continue;
     }
     if (method === "$/cancel_request") continue;
-    console.log(
-      JSON.stringify({ jsonrpc: "2.0", id, result: answer(method, { root, selected }, params) }),
-    );
+    console.log(JSON.stringify({ jsonrpc: "2.0", id, result: answer(method, selected, params) }));
   }
 }

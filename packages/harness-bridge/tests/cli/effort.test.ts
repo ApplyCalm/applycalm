@@ -59,9 +59,8 @@ void test("a model the tool did not switch to does not get the levels of the one
     ]);
   }));
 
-/** The words after the tool's name on the command line that ran the turn, without the run's folder. */
-const commandOf = (calls: string, cwd: string): string[] =>
-  JSON.parse(calls.replaceAll(cwd, "<run>").trim().split("\n").at(-1) ?? "[]").slice(1);
+const commandOf = async (tool: { cwd: string; lastArgs: () => Promise<readonly string[]> }) =>
+  (await tool.lastArgs()).map((arg) => arg.replaceAll(tool.cwd, "<run>"));
 
 void test("a level is two words on a locked command line that is otherwise the same", async () => {
   for (const [provider, model, flag] of [
@@ -71,12 +70,12 @@ void test("a level is two words on a locked command line that is otherwise the s
     const plain = await withTool(provider, async (tool) => {
       assert.equal(await tool.run(model), "completed");
       assert.deepEqual(tool.used, [], provider);
-      return commandOf(await tool.kept("calls"), tool.cwd);
+      return await commandOf(tool);
     });
     assert.ok(!plain.includes(flag), provider);
     await withTool(provider, async (tool) => {
       assert.equal(await tool.runAt(model, "low"), "completed");
-      const command = commandOf(await tool.kept("calls"), tool.cwd);
+      const command = await commandOf(tool);
       const at = command.indexOf(flag);
       assert.deepEqual(command.splice(at, 2), [flag, "low"]);
       assert.deepEqual(command, plain, provider);
@@ -95,7 +94,7 @@ void test("Antigravity and Kiro take a level as one more option of the same lock
   ] as const) {
     const plain = await withTool(provider, async (tool) => {
       assert.equal(await tool.run("two"), "completed");
-      return { asked: await askedOf(tool), calls: commandOf(await tool.kept("calls"), tool.cwd) };
+      return { asked: await askedOf(tool), calls: await commandOf(tool) };
     });
     await withTool(provider, async (tool) => {
       assert.equal(await tool.runAt("two", "high"), "completed");
@@ -103,7 +102,7 @@ void test("Antigravity and Kiro take a level as one more option of the same lock
       const at = asked.findIndex((line) => line.includes(`"configId":"${configId}"`));
       assert.match(asked.splice(at, 1)[0] ?? "", /"value":"high"/);
       assert.deepEqual(asked, plain.asked, provider);
-      assert.deepEqual(commandOf(await tool.kept("calls"), tool.cwd), plain.calls, provider);
+      assert.deepEqual(await commandOf(tool), plain.calls, provider);
     });
   }
 });

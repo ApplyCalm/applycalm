@@ -3,26 +3,9 @@
 // anywhere. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Schema } from "effect";
-import { connect } from "../../src/mcp-client.ts";
+import { called } from "./mcp.ts";
 import type { CvAsk } from "../../src/tools/cv-ask.ts";
-import { startCvAskTools, type ToolServer } from "../../src/tools/server.ts";
-
-const Reply = Schema.Struct({
-  isError: Schema.Boolean,
-  content: Schema.Array(Schema.Struct({ text: Schema.String })),
-});
-
-async function called(server: ToolServer, questions: readonly CvAsk[]) {
-  const connection = await connect(server);
-  const reply = await connection.call("tools/call", {
-    name: "ac_cv_ask",
-    arguments: { questions },
-  });
-  if (reply.error !== undefined) return { refused: true, text: reply.error.message };
-  const { isError, content } = Schema.decodeUnknownSync(Reply)(reply.result);
-  return { refused: isError, text: content[0]?.text ?? "" };
-}
+import { startCvAskTools } from "../../src/tools/server.ts";
 
 /** Calls the tool with each of `calls`, and gives what the person would be asked. */
 async function ask(...calls: readonly (readonly CvAsk[])[]) {
@@ -30,7 +13,7 @@ async function ask(...calls: readonly (readonly CvAsk[])[]) {
   const server = await startCvAskTools({ keep: (questions) => void kept.push(questions) });
   try {
     const answers = [];
-    for (const questions of calls) answers.push(await called(server, questions));
+    for (const questions of calls) answers.push(await called(server, "ac_cv_ask", { questions }));
     return { kept, answers };
   } finally {
     await server.stop();

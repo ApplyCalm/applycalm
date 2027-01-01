@@ -87,8 +87,6 @@ function envOf(setup: CliSetup, home: string, cwd: string) {
   return withVariables(ours, variables);
 }
 
-const quoted = (value: string) => JSON.stringify(value);
-
 async function commandOf(setup: CliSetup, turn: HarnessTurn, pick: CliPick): Promise<CliCommand> {
   const home = join(turn.cwd, "home");
   await mkdir(home, { mode: 0o700 });
@@ -103,7 +101,7 @@ async function commandOf(setup: CliSetup, turn: HarnessTurn, pick: CliPick): Pro
     join(".grok", "config.toml"),
     [
       "[mcp_servers.applycalm]",
-      `url = ${quoted(turn.server.url)}`,
+      `url = ${JSON.stringify(turn.server.url)}`,
       'headers = { "Authorization" = "${APPLYCALM_MCP_AUTH}" }',
       `tool_timeout_sec = ${turn.server.toolTimeoutSec}`,
       "",

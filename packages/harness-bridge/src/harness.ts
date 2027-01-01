@@ -1,5 +1,3 @@
-// The harness ApplyCalm runs a turn on, behind one interface (ENGINEERING §2.2). Codex is the real
-// one. The fake replays a fixed list of tool calls, so end-to-end tests need no AI.
 import type { ToldPicture } from "@applycalm/core/attachments";
 import type { Effect } from "effect";
 import type { AskPerson } from "./asks.ts";

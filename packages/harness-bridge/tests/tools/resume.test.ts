@@ -9,32 +9,11 @@ import { addEntry, type Entry, updateEntry } from "@applycalm/core/profile";
 import { askSite, proposeRoute, startRun } from "@applycalm/core/runs";
 import { answerCard } from "../../../core/tests/site-card.ts";
 import { fitTools, serveTools, type ToolServer } from "../../src/tools/server.ts";
-import { call, kinds as eventsOf, store, UNREAD } from "./fill-run.ts";
+import { call, kinds as eventsOf, store, UNREAD, JOB, ROLE, FIT, BOARD } from "./fill-run.ts";
 import { testFolder } from "./test-folder.ts";
 
-// Made-up data only (AGENTS.md, rule 8).
-const JOB = {
-  company: "Kestrel Maps",
-  role: "Frontend Engineer, Maps",
-  description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
-  language: "en",
-};
-const ROLE: Entry = {
-  type: "role",
-  org: "Lumen Atlas",
-  title: "Frontend Engineer",
-  startDate: "2021-03",
-  endDate: null,
-  bullets: ["Built the map renderer couriers use in 12 cities"],
-  skills: ["TypeScript", "WebGL"],
-  useInCvs: true,
-  roleId: null,
-};
 const KEPT_OUT: Entry = { ...ROLE, title: "Night courier", useInCvs: false };
 const REASONS = ["It leads with the map renderer, which this job owns", "It is in English"];
-/** The fit the card shows beside the CV, which this turn writes: it alone reads the profile. */
-const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
-const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 const FORM = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
 const NO_JOB = "The job is not kept yet, so no CV is proposed. End your turn.";
 const NO_ROUTE = "How the person applies is not kept yet, so no CV is proposed. End your turn.";

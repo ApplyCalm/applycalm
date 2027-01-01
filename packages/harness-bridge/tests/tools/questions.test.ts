@@ -227,6 +227,11 @@ void test("a draft that asks for a government ID, a date of birth, bank details 
     assert.equal(asked(), 0);
   }));
 
+const LONG = JSON.stringify({
+  message:
+    "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
+});
+
 // Each passes the reader's 100,000 reads of the guard, in about 1 s here with plain words and
 // about 3 s with a mark in each word (Question 86).
 void slowTest(
@@ -241,13 +246,7 @@ void slowTest(
       ]) {
         const result = await call(server, "ac_ask_user", ask);
         assert.equal(result?.isError, true, ask.draft.slice(0, 40));
-        assert.equal(
-          messageOf(result),
-          JSON.stringify({
-            message:
-              "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
-          }),
-        );
+        assert.equal(messageOf(result), LONG);
       }
       assert.deepEqual(await kinds(folder, application), []);
       assert.equal(asked(), 0);
@@ -297,11 +296,6 @@ void test("a question whose lines lead to their answers with dots is asked", () 
     assert.equal(result?.isError, false);
     assert.equal(asked(), 1);
   }));
-
-const LONG = JSON.stringify({
-  message:
-    "ApplyCalm reads no question or draft with so many parts, brackets or marks. Ask this question again in plain words, with a shorter draft or no draft. Ask every question still to ask, and end your turn when you asked any this turn.",
-});
 
 void test("a question or draft that grows past twice the tool's limits once each letter takes its one form is refused in words of its own", () =>
   withFill(async ({ server, folder, application, asked }) => {

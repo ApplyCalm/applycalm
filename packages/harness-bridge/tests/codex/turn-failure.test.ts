@@ -6,41 +6,11 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { CodexRefused, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer } from "../../src/codex/lockdown.ts";
-import { providerAt } from "../../src/codex/provider.ts";
 import { lockThread, runTurn, turnStartParams } from "../../src/codex/session.ts";
 import { CodexTurnFailed } from "../../src/codex/turn-failure.ts";
-import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { STAND_INS } from "../../scripts/codex/lockdown-run.ts";
 import { codexError } from "./items.ts";
-import { readSession, replaySession } from "./replay.ts";
-
-const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
-const THREAD = {
-  ...REQUEST,
-  cwd: `${STAND_INS.root}/run`,
-  server: {
-    url: `http://${STAND_INS.toolHost}/mcp`,
-    authorization: STAND_INS.authorization,
-    toolTimeoutSec: 60,
-  },
-  confirmedProvider: Effect.runSync(providerAt({ name: null, address: ADDRESS })),
-};
-const COMPLETED = '"status":"completed","error":null';
-
-/** The recorded turn, with Codex's `said` before it ends as `status` with `error`. */
-function endedAs(status: string, error: unknown, said: readonly ReturnType<typeof codexError>[]) {
-  const session = readSession("locked-turn");
-  const ends = session.findIndex(({ message }) =>
-    JSON.stringify(message).includes('"method":"turn/completed"'),
-  );
-  const end = session[ends];
-  assert.ok(end !== undefined && JSON.stringify(end.message).includes(COMPLETED));
-  const ended = JSON.stringify(end.message).replace(
-    COMPLETED,
-    `"status":${JSON.stringify(status)},"error":${JSON.stringify(error)}`,
-  );
-  const message: unknown = JSON.parse(ended);
-  return [...session.slice(0, ends), ...said, { ...end, message }, ...session.slice(ends + 1)];
-}
+import { THREAD, endedAs, readSession, replaySession } from "./replay.ts";
 
 /** How the turn of `session` ended: Codex's status, or the words it failed with. */
 const runOf = (session: ReturnType<typeof endedAs>) =>

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
+import type { Entry } from "@applycalm/core/profile";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
@@ -31,6 +32,27 @@ export const UNREAD = {
   sourceUrl: "https://jobs.example.com/kestrel-maps/frontend",
   status: "in_progress" as const,
 };
+
+// Made-up data only (AGENTS.md, rule 8).
+export const JOB = {
+  company: "Kestrel Maps",
+  role: "Frontend Engineer, Maps",
+  description: "Kestrel Maps draws the delivery maps couriers read on their phones.",
+  language: "en",
+};
+export const FIT = { strengths: ["Five years of map front ends"], gaps: ["No Vue 3"] };
+export const ROLE: Entry = {
+  type: "role",
+  org: "Lumen Atlas",
+  title: "Frontend Engineer",
+  startDate: "2021-03",
+  endDate: null,
+  bullets: ["Built the map renderer couriers use in 12 cities"],
+  skills: ["TypeScript", "WebGL"],
+  useInCvs: true,
+  roleId: null,
+};
+export const BOARD = { kind: "board_only" as const, evidence: "Only a job board lists this role." };
 
 const KESTREL = {
   company: "Kestrel Maps",

@@ -8,23 +8,7 @@ import { importTurn } from "../src/tools/import-task.ts";
 import { startImportTools } from "../src/tools/server.ts";
 import { openCodeCommand } from "../src/opencode/lockdown.ts";
 import { runAcp } from "../src/acp/client.ts";
-import { scriptedModel } from "./scripted-model.ts";
-
-const file = "sample.pdf";
-const proposal = {
-  cvs: [
-    {
-      file,
-      language: "en",
-      name: "Support",
-      title: "Support engineer",
-      summary: "",
-      contact: { fullName: "Sample Example", email: null, phone: null, location: null, links: [] },
-      entryIds: [],
-    },
-  ],
-  entries: [],
-};
+import { scriptedModel, file, sampleProposal as proposal } from "./scripted-model.ts";
 
 async function checkFiles(root: string, authorization: string) {
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {

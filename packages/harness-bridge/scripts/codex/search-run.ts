@@ -31,7 +31,6 @@ export const SEARCH_ANSWER = {
   ],
 };
 
-/** The words the scripted model searches for. Codex sends them to the search service. */
 /** What the stand-in person set for Codex's own web search, which no search of ApplyCalm's uses. */
 export const SEARCH_SETUP = {
   city: "APPLYCALM_CANARY_CITY",

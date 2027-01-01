@@ -7,7 +7,6 @@ import { Cause, Effect, Exit, Fiber, Result } from "effect";
 import { TestClock } from "effect/testing";
 import { CodexGone, makeCodexClient } from "../../src/codex/client.ts";
 import { lockedAnswer, ProviderNotConfirmed } from "../../src/codex/lockdown.ts";
-import { providerAt } from "../../src/codex/provider.ts";
 import { PicturesUnsupported } from "../../src/codex/traits.ts";
 import {
   CatalogUnread,
@@ -17,29 +16,14 @@ import {
   searchThread,
   startLockedCodex,
   startSearchCodex,
-  type ThreadRequest,
   turnParamsFor,
   turnStartParams,
 } from "../../src/codex/session.ts";
-import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+import { STAND_INS } from "../../scripts/codex/lockdown-run.ts";
 import { SEARCH_ANSWER, SEARCH_REQUEST } from "../../scripts/codex/search-run.ts";
 import { message, search } from "./items.ts";
 import { isGone, until } from "./processes.ts";
-import { onSession, readSession, replaySession } from "./replay.ts";
-
-// The thread the record script started, with the stand-in values the recording holds.
-const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
-const CONFIRMED = Effect.runSync(providerAt({ name: null, address: ADDRESS }));
-const THREAD: ThreadRequest = {
-  ...REQUEST,
-  cwd: `${STAND_INS.root}/run`,
-  server: {
-    url: `http://${STAND_INS.toolHost}/mcp`,
-    authorization: STAND_INS.authorization,
-    toolTimeoutSec: 60,
-  },
-  confirmedProvider: CONFIRMED,
-};
+import { ADDRESS, CONFIRMED, THREAD, onSession, readSession, replaySession } from "./replay.ts";
 
 // The recording was written only after the record script found every canary out of the model's
 // requests. A client that sends anything else, in any order, fails the replay.

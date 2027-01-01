@@ -1,5 +1,6 @@
 // The Codex client's one stand-in: a session recorded from the real app server (ENGINEERING §2.2).
 // It answers each message the client sends with what Codex sent back in the recording.
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -12,6 +13,24 @@ import {
   makeCodexClient,
   type Transport,
 } from "../../src/codex/client.ts";
+
+import { providerAt } from "../../src/codex/provider.ts";
+import type { ThreadRequest } from "../../src/codex/session.ts";
+import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
+
+// The thread the record script started, with the stand-in values the recording holds.
+export const ADDRESS = `http://${STAND_INS.modelHost}/v1`;
+export const CONFIRMED = Effect.runSync(providerAt({ name: null, address: ADDRESS }));
+export const THREAD: ThreadRequest = {
+  ...REQUEST,
+  cwd: `${STAND_INS.root}/run`,
+  server: {
+    url: `http://${STAND_INS.toolHost}/mcp`,
+    authorization: STAND_INS.authorization,
+    toolTimeoutSec: 60,
+  },
+  confirmedProvider: CONFIRMED,
+};
 
 const Line = Schema.Struct({
   from: Schema.Literals(["applycalm", "codex"]),
@@ -27,6 +46,27 @@ export function readSession(name: string): readonly Line[] {
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => readLine(line));
+}
+
+const completed = Schema.is(
+  Schema.Struct({
+    method: Schema.Literal("turn/completed"),
+    params: Schema.Struct({
+      turn: Schema.Struct({ status: Schema.Literal("completed"), error: Schema.Null }),
+    }),
+  }),
+);
+
+export function endedAs(status: string, error: unknown, said: readonly Line[]) {
+  const session = readSession("locked-turn");
+  const index = session.findIndex(({ message }) => completed(message));
+  const end = session[index];
+  assert.ok(end && completed(end.message));
+  const { params } = end.message;
+  const turn = { ...params.turn, status, error };
+  const message =
+    status === "completed" ? end.message : { ...end.message, params: { ...params, turn } };
+  return [...session.slice(0, index), ...said, { ...end, message }, ...session.slice(index + 1)];
 }
 
 export interface Replay {
