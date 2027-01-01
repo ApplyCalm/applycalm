@@ -210,10 +210,16 @@ export function reportsOfParts(folder: string): string[] {
     ...parts.filter((part) => !left.includes(part)),
     ...left.filter((part) => !parts.includes(part)),
   ];
-  if (wrong.length === 0) return reportsIn(folder);
-  throw new Error(
-    `The coverage needs ${parts.join(", ")} and got ${left.join(", ")}. Run every job of the check again.`,
-  );
+  if (wrong.length > 0)
+    throw new Error(
+      `The coverage needs ${parts.join(", ")} and got ${left.join(", ")}. Run every job of the check again.`,
+    );
+  return parts.flatMap((part) => {
+    const reports = reportsIn(join(folder, part));
+    if (!reports.some((report) => report.trim() !== ""))
+      throw new Error(`${part} left no report of its coverage.`);
+    return reports;
+  });
 }
 
 /** Runs every unit suite with coverage, and answers their reports. */

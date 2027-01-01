@@ -165,6 +165,11 @@ void test("the reports of several machines count only when every part left its o
     () => reportsOfParts(folder),
     /needs 1-of-3, 2-of-3, 3-of-3 and got 1-of-3, 3-of-3/,
   );
+  mkdirSync(join(folder, "2-of-3"));
+  assert.throws(() => reportsOfParts(folder), /2-of-3 left no report/);
+  mkdirSync(join(folder, "2-of-3", "bun-0"));
+  writeFileSync(join(folder, "2-of-3", "bun-0", "lcov.info"), "");
+  assert.throws(() => reportsOfParts(folder), /2-of-3 left no report/);
   leave("2-of-3");
   assert.deepEqual(reportsOfParts(folder).toSorted(), ["1-of-3", "2-of-3", "3-of-3"]);
   leave("2-of-4");
