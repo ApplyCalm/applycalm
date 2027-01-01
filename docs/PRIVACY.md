@@ -41,7 +41,8 @@ The folder holds:
 - what the last check of each AI tool said, so that Settings and the agent menu show it at once: whether the tool was found, where its program is, its version, whether it was signed in and how, and the models it listed. The file, `provider-status.json`, holds no key, email or plan. A check replaces what it held about that tool
 - once you let agents outside ApplyCalm suggest jobs, that choice, the port, the key those agents use, and for each job they suggested a number, how you answered and which application it became. The company, the role and the link are kept only as a code made with the key, which tells the same job when it comes again. Copies you export have none of this. A job you added is an application like any other, so your workspace and the copies you export hold it, with a note that an agent outside ApplyCalm suggested it
 - how much your AI tools said they used: the time, the tool, the account's place in ApplyCalm, the model, the application and the numbers, such as tokens. It holds no message, answer, page text, key or email. Counts are deleted after 3 months (92 days) unless you choose another time in **Settings**, under Usage. A shorter time there deletes the older ones once you confirm it, and **Delete all counts** removes them all at once and stops counting a run still under way. If you delete an application, its counts stay without saying which one it was. A copy you make of your data holds the counts kept at that moment. The prices you set for models are kept until you remove them
-- the phones you allowed to connect, by the name each gave, its public key and when it last connected, and the key that phones know this computer by
+- the phones and computers you allowed to connect, by the name each gave, its public key and when it last connected, and the key that they know this computer by
+- once you open [another computer's applications](#when-another-computer-of-yours-connects) here, the key this computer has for that one, and the other computer's key, name and addresses
 - the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
 - a log of errors, which can hold some of your data
 
@@ -201,7 +202,7 @@ No name, company, role, CV, answer, email address or link is in it. It has no ID
 
 ## When you connect a phone
 
-Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is running, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there.
+Phone access is off until you turn it on in **Settings**, under **Phones and computers**. While it is on and the app is running, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there.
 
 Closing the window does not stop this. ApplyCalm keeps running, with an icon in the menu bar or the taskbar that opens the window again or quits. The computer also stays awake while Phone access is on.
 
@@ -249,7 +250,7 @@ The phone app keeps its own key, your computer's key, its name and addresses, an
 
 No released build of ApplyCalm offers this yet. The server it needs runs since 31 December 2026. This part says what holds once a build has it.
 
-If you turn on **Away from home** in Settings, under Phones, a phone you allowed can also connect from another network, such as mobile data. Your computer and your phone then each open a connection to ApplyCalm's server, which passes on what one sends to the other. The switch is off at first. Your computer calls the server only while it and Phone access are on, and your phone only when it can't reach the computer directly.
+If you turn on **Away from home** in Settings, under Phones and computers, a phone you allowed can also connect from another network, such as mobile data. Your computer and your phone then each open a connection to ApplyCalm's server, which passes on what one sends to the other. The switch is off at first. Your computer calls the server only while it and Phone access are on, and your phone only when it can't reach the computer directly.
 
 - **What the server can read.** Nothing of what the two send. It is encrypted between your phone and your computer, as at home. The server sees the internet addresses both connect from, the keys by which they find each other, the versions of ApplyCalm, how much they send and when. [Cloudflare](#cloudflare-in-front-of-our-server) sees the same and can't read what the two send either.
 - **What the server keeps.** It writes none of that down and logs none of it. It holds it in memory while the two are connected, and counts in memory, for up to a day, how much passes for each internet address.
@@ -276,6 +277,14 @@ A phone shows nothing new from your computer while the app is closed. If you tur
 Anyone who sees your locked phone can read a notification on it. You can change that in the phone's settings.
 
 A copy you made with **Export workspace** names your phones, without this computer's key. When you restore a copy, no phone is allowed any more, and you add each one again.
+
+## When another computer of yours connects
+
+ApplyCalm on another computer of yours can open the applications of this one. It connects as a phone does, at home or over Tailscale. It needs the code you show in **Settings**, under **Phones and computers**, and your **Allow**. What a phone can ask for, and what it does here, [stands above](#when-you-connect-a-phone), and holds for that computer too. Its pages show less than that for now: the list of your applications, and for each one the questions, the site to confirm, where it stands, and why the agent stopped. They show no CV, no profile and no browser tab. A Remove in Settings cuts it off at once.
+
+The computer that opens them keeps a key of its own for the connection, and your computer's key, name and addresses, in the file `other-computer.json` in ApplyCalm's folder. Only your account on that computer can read the file, and no copy you export holds it. Someone who copies ApplyCalm's folder could connect with that key, so remove a computer you lose in the Settings of the one that holds your applications. The pages hold the applications in memory while ApplyCalm runs, with what you wrote and did not send, and nothing of them goes into that computer's own workspace. **Forget** in its Settings deletes the file and empties those pages.
+
+This connection does not go through ApplyCalm's server, also when **Away from home** is on.
 
 ## Cloudflare in front of our server
 

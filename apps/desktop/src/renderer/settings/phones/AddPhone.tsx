@@ -1,11 +1,12 @@
 import { Check, Copy } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog } from "@applycalm/ui";
+import { Button } from "@applycalm/ui";
 import type { PairingShown } from "../../../shared/phones.ts";
 import { clock } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
 import { QrCode } from "./QrCode.tsx";
+import { SixDigits, StepDialog } from "./StepDialog.tsx";
 
 /** A press meant for the button the question came over must not allow a phone. */
 const UNREAD_MS = 600;
@@ -24,39 +25,6 @@ interface AddPhoneProps extends StepProps {
   readonly pairing: PairingShown;
   readonly ended: boolean;
   readonly onAnswer: (ask: number, allow: boolean) => void;
-}
-
-interface StepDialogProps extends StepProps {
-  readonly title: string;
-  readonly description: string;
-  readonly footer: ReactNode;
-  readonly focusFirst?: RefObject<HTMLButtonElement | null>;
-  readonly children?: ReactNode;
-}
-
-function StepDialog({ title, description, footer, children, ...step }: StepDialogProps) {
-  const { t } = useTranslation();
-  // A code can end while the panel is open, so a screen reader hears the change.
-  const said = <span role="status">{description}</span>;
-  return (
-    <Dialog
-      open
-      narrow
-      title={title}
-      description={said}
-      footer={footer}
-      {...(step.focusFirst === undefined ? {} : { focusFirst: step.focusFirst })}
-      focusAfter={step.focusAfter}
-      onClose={step.onClose}
-    >
-      {children}
-      {step.failed ? (
-        <p role="alert" className="text-small text-danger">
-          {t("settings.phones.failed")}
-        </p>
-      ) : null}
-    </Dialog>
-  );
 }
 
 /** The code's text, for a person who has to copy it themselves. */
@@ -178,10 +146,7 @@ function AskStep({
         <div className="flex flex-col gap-1">
           <dt className="text-small text-ink-muted">{t("settings.phones.digits")}</dt>
           <dd className="text-title font-medium">
-            <bdi dir="ltr" data-part="phone-digits" className="tabular-nums">
-              {asks.digits.slice(0, 3)}
-              <span className="ms-2">{asks.digits.slice(3)}</span>
-            </bdi>
+            <SixDigits digits={asks.digits} />
           </dd>
         </div>
         <div className="flex min-w-0 flex-col gap-1">

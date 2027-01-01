@@ -4,9 +4,9 @@ import { type ComponentProps, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import type { FeedItem } from "../preview/model.ts";
+import { useCardActions } from "./card-actions.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { OpenAskedSite } from "./OpenAskedSite.tsx";
-import { useRunActions } from "./run-actions.ts";
 import { BoardRisk, SiteAddress } from "./SiteAddress.tsx";
 import { When } from "./When.tsx";
 import { siteWords } from "./words.ts";
@@ -32,7 +32,7 @@ function BoardWords() {
 
 /** Sends the person's word on the site of `item`, or a change of it, or nothing in the preview. */
 function useAnswer({ domain, at }: SiteProps["item"]) {
-  const actions = useRunActions();
+  const actions = useCardActions();
   return (confirmed: boolean, change = false) =>
     actions === undefined || domain === undefined
       ? undefined

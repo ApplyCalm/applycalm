@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { boxes, reads, setSending } from "./box-draft.ts";
+import { useCardActions } from "./card-actions.ts";
 import { pressOnce } from "./choice-press.ts";
 import { useKept } from "./kept.ts";
-import { useRunActions } from "./run-actions.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
 
 interface Answered {
@@ -21,7 +21,7 @@ interface Answered {
  * while `sending`, which lasts until the card shows the answer.
  */
 export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered) {
-  const actions = useRunActions();
+  const actions = useCardActions();
   const [pressedHere, setPressedHere] = useState<"answer" | "blank">();
   const pressed = useRef(false);
   const [{ pendingAnswer }] = useKept(boxes, draftKey);
@@ -36,11 +36,12 @@ export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered)
       setSending(draftKey, action);
       try {
         if (text === undefined) {
-          await actions.leaveBlank(number);
+          if ((await actions.leaveBlank(number)) === "notTaken") return "refused";
           boxes.change(draftKey, (now) => ({ ...now, interrupted: [] }));
         } else {
           const { pictures } = boxes.get(draftKey);
           const refusal = await actions.answerQuestion(number, text.trim(), save, pictures);
+          if (refusal === "notTaken") return "refused";
           if (refusal !== undefined) {
             draft.refuse(refusal);
             return "refused";

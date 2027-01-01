@@ -13,6 +13,7 @@ import {
   BriefcaseBusiness,
   FileText,
   MessagesSquare,
+  Monitor,
   SearchCheck,
   Settings,
   UserRound,
@@ -25,6 +26,8 @@ import { AgentStep, NextStep } from "../applications/NextStep.tsx";
 import { count, sinceShort, snoozeEnd } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { screenLanguages } from "../language-names.ts";
+import { OTHER_ROUTE } from "../other/other-route.ts";
+import { computerTitle } from "../other/other-words.ts";
 import { pickerWords } from "../picker-words.ts";
 import { isSettings } from "../settings/sections.ts";
 import {
@@ -47,7 +50,7 @@ import { ErrorNotice } from "./ErrorNotice.tsx";
 import { ReportContext } from "../report/report-context.ts";
 import { keepTogether } from "./families.ts";
 import { useForkMarks } from "./fork-marks.ts";
-import { useFrameData } from "./frame-data.ts";
+import { type FrameData, useFrameData } from "./frame-data.ts";
 import { workingRows } from "./line-rows.ts";
 import { JobLinkNotice } from "./JobLinkNotice.tsx";
 import { PaneDragContext } from "./pane-drag.ts";
@@ -70,6 +73,7 @@ import { WaitingLine } from "./WaitingLine.tsx";
 export type Destination =
   | "find"
   | "applications"
+  | "other"
   | "workspace"
   | "profile"
   | "cv"
@@ -80,6 +84,7 @@ export function destinationName(t: TFunction, destination: Destination): string 
   const names: Record<Destination, string> = {
     find: t("frame.find"),
     applications: t("frame.applications"),
+    other: t("other.title"),
     workspace: t("frame.workspace"),
     profile: t("frame.profile"),
     cv: t("frame.cv"),
@@ -89,17 +94,24 @@ export function destinationName(t: TFunction, destination: Destination): string 
   return names[destination];
 }
 
-function destinations(t: TFunction, base: string): NavigationItem[] {
+/** The pages. That of the other computer is there once this one opens its applications. */
+function destinations(t: TFunction, { base, other }: FrameData): NavigationItem[] {
   const items = [
     { id: "find", icon: SearchCheck, hue: "copper", href: `${base}find` },
     { id: "applications", icon: BriefcaseBusiness, hue: "copper", href: `${base}applications` },
+    { id: "other", icon: Monitor, hue: "sky", href: `${base}${OTHER_ROUTE}` },
     { id: "workspace", icon: AppWindow, hue: "indigo", href: `${base}workspace` },
     { id: "profile", icon: UserRound, hue: "green", href: `${base}profile` },
     { id: "cv", icon: FileText, hue: "pink", href: `${base}cv` },
     { id: "answers", icon: MessagesSquare, hue: "sky", href: `${base}answers` },
     { id: "settings", icon: Settings, hue: "teal", href: `${base}settings` },
   ] as const;
-  return items.map((item) => ({ ...item, name: destinationName(t, item.id) }));
+  return items
+    .filter(({ id }) => id !== "other" || other?.state === "paired")
+    .map((item) => ({
+      ...item,
+      name: item.id === "other" ? computerTitle(t, other) : destinationName(t, item.id),
+    }));
 }
 
 const isLanguage = Schema.is(LanguageSchema);
@@ -364,7 +376,8 @@ interface AppFrameProps {
 /** The shared frame, given the app's words, destinations and applications in progress. */
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
-  const { base, threads } = useFrameData();
+  const frame = useFrameData();
+  const { base, threads } = frame;
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
   const reporting = use(ReportContext).covers;
@@ -378,7 +391,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   );
   // The page of a new application, where the card of a job from outside stands.
   const onNew = current === "workspace" && openId === undefined;
-  const { pages, waits } = useSignedPages(destinations(t, base), state.settings);
+  const { pages, waits } = useSignedPages(destinations(t, frame), state.settings);
   const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();
   const listed = shownOrder(workingOn.rows, workingOn.folders, openId);

@@ -84,7 +84,7 @@ const cut = (text: string, most: number): string => {
 };
 
 /** The applications the agent works on now, each once, without those that wait for the person. */
-function working({ waiting, line, atWork = [] }: AtWork) {
+export function working({ waiting, line, atWork = [] }: AtWork) {
   const named = [
     ...(line === undefined ? [] : atWorkIn(line)),
     ...atWork.filter((one) => one.working === true),
