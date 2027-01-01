@@ -2,12 +2,12 @@
 // their settings, extensions and sign-ins, and ApplyCalm's extension before those. The owner reads
 // every change to this file line by line (rule 28).
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { serverName } from "../cli/acp-own-setup.ts";
 import { cliEnv } from "../cli/provider.ts";
 import type { HarnessTurn } from "../harness.ts";
-import { besideTyped, withoutConnection, withVariables } from "../typed.ts";
+import { besideTyped, names, withoutConnection, withVariables } from "../typed.ts";
 import { piAsks } from "./asks.ts";
 import type { PiCommand } from "./client.ts";
 import {
@@ -32,13 +32,17 @@ const EXTENSION = new URL(
   import.meta.url,
 );
 
-/** The person's list of tools with ApplyCalm's in it. One that only adds and removes keeps all. */
+/** The person's arguments, where a list of the tools that Pi has also holds ApplyCalm's. */
 function withOurs(args: readonly string[], ours: string) {
-  const lists = toolsIn(args);
-  const isWhole = lists.some((list) => list.split(",").some((name) => !/^\s*[+-]/u.test(name)));
-  if (!isWhole) return args;
+  const none = names(args, "--no-tools", "-nt") ? "" : undefined;
+  const list = (toolsIn(args).at(-1) ?? none)?.split(",").map((name) => name.trim());
+  // One that only adds and takes away leaves every other tool.
+  if (list === undefined || list.some((name) => /^[+-]/u.test(name))) return args;
+  const tools = list.filter((name) => name !== "");
+  // Pi keeps the tools of every server until a list is empty or names a tool of one.
+  const isOnlyThose = tools.length === 0 || tools.some((name) => name.startsWith("mcp__"));
   const rest = withoutConnection(args, { alone: [], withValue: TOOLS });
-  return ["--tools", [...lists, ours].join(","), ...rest];
+  return ["--tools", [...tools, isOnlyThose ? ours : "mcp__*"].join(","), ...rest];
 }
 
 /** What a turn starts with that its picker decides, unless the person's arguments name it. */
@@ -61,7 +65,17 @@ export async function piOwnSetup(start: Start): Promise<PiCommand> {
   await copyFile(EXTENSION, extension);
   const typed = typedFor(setup);
   const [name, mark] = [serverName(), randomBytes(16).toString("hex")];
-  const ready = join(own, "ready");
+  const [ready, file] = [join(own, "ready"), join(own, "start.json")];
+  const given = {
+    name,
+    url: turn.server.url,
+    authorization: turn.server.authorization,
+    timeout: String(turn.server.toolTimeoutSec),
+    mark,
+    instructions: turn.prompt,
+    ready,
+  };
+  await writeFile(file, JSON.stringify(given), { flag: "wx", mode: 0o600 });
   const theirs = withOurs(
     withoutConnection(typed.args, CONNECTION),
     `mcp__${name.replaceAll("-", "_")}__ac_*`,
@@ -87,20 +101,14 @@ export async function piOwnSetup(start: Start): Promise<PiCommand> {
       // Pi asks the extensions in this order, so this one is asked first.
       "-e",
       extension,
+      // ApplyCalm's tools need Pi's own extension for servers, which a person can have turned off.
+      "-e",
+      "builtin:mcp",
       ...picked(decidedBy(typed), start),
       ...theirs,
     ],
     cwd: work,
-    env: {
-      ...withVariables(ours, typed.variables),
-      APPLYCALM_MCP_NAME: name,
-      APPLYCALM_MCP_URL: turn.server.url,
-      APPLYCALM_MCP_AUTH: turn.server.authorization,
-      APPLYCALM_MCP_TIMEOUT: String(turn.server.toolTimeoutSec),
-      APPLYCALM_ASK_MARK: mark,
-      APPLYCALM_INSTRUCTIONS: turn.prompt,
-      APPLYCALM_READY: ready,
-    },
+    env: { ...withVariables(ours, typed.variables), APPLYCALM_START: file },
     ready,
     answers: piAsks(turn.asks, mark),
   };

@@ -1,0 +1,83 @@
+// The steps that Pi's scripts take with the person's own setup (ARCHITECTURE §3.3, "What Pi asks").
+// Pi starts them side by side, and does not say that a question of a script that ended is void. The
+// owner reads every change to this file line by line (rule 28).
+import { NO, YES } from "./own-extension.ts";
+
+interface ScriptStep {
+  readonly call: string;
+  /** The call of the script that takes it. */
+  readonly script: string;
+  /** Whether it changes a file. */
+  readonly changes: boolean;
+}
+
+export class ScriptSteps {
+  readonly #calls = new Map<string, AbortController>();
+  /** The steps that run beside others, and whether each changes a file. */
+  readonly #running = new Map<string, boolean>();
+  /** The steps without a card, the first to come before the others. */
+  readonly #waiting = new Set<{ readonly changes: boolean; readonly goes: () => void }>();
+  #isAsking = false;
+
+  /** What aborts as Pi is done with `call`. */
+  #over(call: string): AbortController {
+    const over = this.#calls.get(call) ?? new AbortController();
+    this.#calls.set(call, over);
+    return over;
+  }
+
+  /** Lets the next step ask. The card of a change shows what its file holds, so nothing that could
+   * change the file runs then, and a change is over before another step asks. */
+  #next(): void {
+    if (this.#isAsking) return;
+    const running = [...this.#running.values()];
+    const next = this.#waiting
+      .values()
+      .find(({ changes }) => !running.some((isChange) => isChange || changes));
+    if (next === undefined) return;
+    this.#waiting.delete(next);
+    this.#isAsking = true;
+    next.goes();
+  }
+
+  ended(call: string): void {
+    this.#running.delete(call);
+    this.#over(call).abort();
+    this.#next();
+  }
+
+  /** Waits for the step's turn to ask, or until `until` aborts. */
+  #turnOf(changes: boolean, until: AbortSignal): Promise<boolean> {
+    return new Promise((done) => {
+      const step = { changes, goes: () => done(true) };
+      const leaves = () => {
+        this.#waiting.delete(step);
+        done(false);
+      };
+      if (until.aborted) return leaves();
+      until.addEventListener("abort", leaves, { once: true });
+      this.#waiting.add(step);
+      this.#next();
+    });
+  }
+
+  /** What Pi hears for a step, which `ask` asks the person about until its signal aborts. */
+  async alone(
+    { call, script, changes }: ScriptStep,
+    gone: AbortSignal,
+    ask: (until: AbortSignal) => Promise<string>,
+  ): Promise<string> {
+    // A tool that takes steps of its own asks for each, so nothing has to wait for the tool.
+    this.#running.delete(script);
+    const until = AbortSignal.any([gone, this.#over(script).signal]);
+    if (!(await this.#turnOf(changes, until))) return NO;
+    try {
+      const said = await ask(until);
+      if (said === YES && !until.aborted) this.#running.set(call, changes);
+      return said;
+    } finally {
+      this.#isAsking = false;
+      this.#next();
+    }
+  }
+}

@@ -6,14 +6,20 @@ import { Option, Schema } from "effect";
 import { type AcpCard, answerTo, areChoices, asJson, builtInAsk } from "../acp/asks.ts";
 import { editsCard, type Places, writeCard } from "../acp/file-cards.ts";
 import type { AskPerson, HarnessAsk } from "../asks.ts";
-import { YES } from "./own-extension.ts";
+import { NO, YES } from "./own-extension.ts";
+import { ScriptSteps } from "./script-steps.ts";
 
 const PI = "Pi";
-const NO = "The person did not allow this. Go on without it.";
 const HIDDEN =
   "ApplyCalm can't show the person all that this changes. Name the file by its full path. Change a text file with edit, where each oldText is in the file once and word for word, or write a whole text file with write.";
 
-const input = { input: Schema.optionalKey(Schema.Unknown), tool: Schema.String };
+const input = {
+  input: Schema.optionalKey(Schema.Unknown),
+  tool: Schema.String,
+  call: Schema.String,
+  /** The call of the script that takes this step. */
+  script: Schema.optionalKey(Schema.String),
+};
 const Step = Schema.Union([
   Schema.Struct({
     from: Schema.Literal("pi"),
@@ -78,7 +84,7 @@ function cardOf(step: Step): AcpCard | string {
     return { ask: { kind: "server", server, tool, message: "", ...asJson(gets) } };
   }
   const { cwd, home } = step;
-  if (tool === "write" || tool === "edit") return fileCard(gets, { cwd, home }) ?? HIDDEN;
+  if (isChange(step)) return fileCard(gets, { cwd, home }) ?? HIDDEN;
   const isShell = tool === "bash" || tool === "powershell";
   const command = isShell ? Option.getOrUndefined(readCommand(gets))?.command : undefined;
   if (command === undefined) return { ask: builtInAsk(PI, tool, gets) };
@@ -144,18 +150,37 @@ async function dialogAnswer(dialog: Dialog, person: AskPerson | undefined, gone:
   return value === undefined ? none : { value };
 }
 
-/** What Pi hears for a dialog that it sent as `line`, before `gone` aborts. */
-export type PiAnswers = (line: string, gone: AbortSignal) => Promise<object>;
+const isChange = ({ from, tool }: Step) => from === "pi" && (tool === "write" || tool === "edit");
+
+/** What Pi hears for a step: a yes, or why not. */
+async function stepAnswer(step: Step, person: AskPerson | undefined, until: AbortSignal) {
+  const card = cardOf(step);
+  if (typeof card === "string") return card;
+  return (await answerTo(person, card, until)).allowed ? YES : NO;
+}
+
+export interface PiAnswers {
+  /** What Pi hears for a dialog that it sent as `line`, before `gone` aborts. */
+  readonly answer: (line: string, gone: AbortSignal) => Promise<object>;
+  /** Pi is done with the step or the script `call`. */
+  readonly ended: (call: string) => void;
+}
 
 /** Answers Pi's dialogs by `person`, where `mark` tells ApplyCalm's own from any other's. */
-export const piAsks =
-  (person: AskPerson | undefined, mark: string): PiAnswers =>
-  async (line, gone) => {
-    const dialog = Option.getOrUndefined(readDialog(line));
-    if (dialog === undefined) return { cancelled: true };
-    if (dialog.title !== mark) return dialogAnswer(dialog, person, gone);
-    const step = Option.getOrUndefined(readStep(dialog.placeholder));
-    const card = step === undefined ? HIDDEN : cardOf(step);
-    if (typeof card === "string") return { value: card };
-    return { value: (await answerTo(person, card, gone)).allowed ? YES : NO };
+export function piAsks(person: AskPerson | undefined, mark: string): PiAnswers {
+  const scripts = new ScriptSteps();
+  return {
+    ended: (call) => scripts.ended(call),
+    answer: async (line, gone) => {
+      const dialog = Option.getOrUndefined(readDialog(line));
+      if (dialog === undefined) return { cancelled: true };
+      if (dialog.title !== mark) return dialogAnswer(dialog, person, gone);
+      const step = Option.getOrUndefined(readStep(dialog.placeholder));
+      if (step === undefined) return { value: HIDDEN };
+      const ask = (until: AbortSignal) => stepAnswer(step, person, until);
+      const { call, script } = step;
+      if (script === undefined) return { value: await ask(gone) };
+      return { value: await scripts.alone({ call, script, changes: isChange(step) }, gone, ask) };
+    },
   };
+}

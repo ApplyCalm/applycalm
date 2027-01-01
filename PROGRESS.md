@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Pi with the person's own setup, on `feat/own-setup-pi`. Built and tried with Pi 1.12.0 and a scripted model. Next: the council, its findings, then the merge.
+1. Pi with the person's own setup, on `feat/own-setup-pi`. Built and tried with Pi 1.12.0 and a scripted model. The council's first round is answered. Next: its second round on the fixes, then the merge.
 2. Applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
 
 The four pull requests for faster checks on GitHub are on `main` since 2027-01-01, as the owner chose. Codex, Claude Code, OpenCode, Antigravity, Kiro and Grok Build have their switch there too.
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The council's first round on Pi's own setup found seven faults, all fixed. ApplyCalm's token now comes in a file that goes as it is read, a change of a file asks alone, the cards of a script go with it, and a typed list of tools keeps the person's servers. Next 1403 and 1404 hold what is left.
 - 2027-01-01 Pi can run with the person's own setup too, the last of the seven. Pi has no permission requests, so ApplyCalm's extension asks before each command, change of a file and tool of theirs, and runs what the card showed. The real Pi 1.12.0 did so with a made-up setup and a scripted model. No real AI has asked yet.
 - 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
 - 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 OpenCode can run with the person's own setup too, by a switch under Settings, Advanced. What its own permission rules ask about waits on the same cards as with Codex and Claude Code, and after a no the agent hears why and goes on. OpenCode without such a rule asks nothing, and the warning says so. Tried with OpenCode 2.7.0 and a scripted model. No real AI has asked yet.
 - 2026-12-31 The CV edit, removal and template tests share four scripted turns. Each still checks the Arabic DOCX text and verifies that later changes leave the application’s PDF intact (audit M004-13).
 - 2026-12-31 The first signed Mac app exists. Apple notarized it, and macOS's own check accepts the app in its four files with the mark of a download. In a trial with a local server in place of GitHub, a signed build that was not notarized updated itself, kept a test cookie and refused a version with no signer. The iPhone app is signed for a real phone and has not been on one. Nothing is released.
-- 2026-12-31 The desktop build tests now remove a cache input, a partial Mac app and six Git folders even when setup fails. All 45 cases passed before and after the change (audit R026-04, R026-06 and R026-07).

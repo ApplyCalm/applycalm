@@ -2,14 +2,14 @@
 // override"). Pi asks nothing by itself, so this asks before each step but a read, as T3 Code's
 // extension does. Pi loads a copy of this file, so it imports nothing of ApplyCalm's. The owner reads
 // every change to it line by line (rule 28).
-import { writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 
 /** The one answer that lets a step through. Any other is why it doesn't. */
 export const YES = "yes";
-const NO = "The person did not allow this. Go on without it.";
+export const NO = "The person did not allow this. Go on without it.";
 const ONE_AT_A_TIME =
-  "ApplyCalm asks the person about a change of a file by itself. Ask for this step again, after the change before it.";
+  "ApplyCalm asks the person about a change of a file by itself. Ask for this step again, after the steps before it.";
 
 interface Tool {
   readonly name: string;
@@ -30,14 +30,18 @@ interface Context {
     input: (title: string, hint: string, until: object) => Promise<string | undefined>;
   };
 }
+interface Prompt {
+  readonly systemPrompt: string;
+  readonly systemPromptOptions?: {
+    readonly forceSystemPrompt?: string | undefined;
+    readonly sections?: Record<string, string>;
+  };
+}
 interface Pi {
   getActiveTools: () => readonly string[];
   getAllTools: () => readonly Tool[];
   registerMcpServer: (name: string, config: object) => void;
-  on(
-    name: "before_agent_start",
-    handler: (event: { systemPrompt: string }) => { systemPrompt: string },
-  ): void;
+  on(name: "before_agent_start", handler: (event: Prompt) => object | undefined): void;
   on(name: "before_provider_request" | "turn_start", handler: () => void): void;
   on(name: "session_shutdown", handler: (event: { reason: string }) => void): void;
   on(name: "tool_execution_end", handler: (event: { toolCallId: string }) => void): void;
@@ -47,12 +51,21 @@ interface Pi {
   ): void;
 }
 
-// What no other tool, server or command of the person's has to know goes as soon as it is read.
-function take(name: string): string {
-  const value = process.env[name];
-  delete process.env[name];
-  if (!value) throw new Error(`Missing ${name}`);
-  return value;
+/**
+ * What ApplyCalm left for this run, by name. It comes in a file that goes as soon as it is read: Pi
+ * reads any file without a card, and on Linux also the variables that a program started with.
+ */
+function given() {
+  const file = process.env["APPLYCALM_START"] ?? "";
+  delete process.env["APPLYCALM_START"];
+  const text = readFileSync(file, "utf8");
+  rmSync(file);
+  const parts: unknown = JSON.parse(text);
+  return (name: string): string => {
+    const value: unknown = parts instanceof Object ? Reflect.get(parts, name) : undefined;
+    if (typeof value !== "string" || value === "") throw new Error(`Missing ${name}`);
+    return value;
+  };
 }
 
 const READS = new Set(["read", "grep", "find", "ls", "tool_search"]);
@@ -77,21 +90,23 @@ function originOf(tool: Tool) {
 
 /** Asks before each step that is no read and no tool of ApplyCalm's, which ask by themselves. */
 function asksFirst(pi: Pi, mark: string, isOurs: (tool: string) => boolean) {
-  // Pi asks about every step of a message before it takes the first, so a yes to one that changes a
-  // file would wait while the person reads the next card, and the file could be another by then.
-  const changing = new Set<string>();
-  pi.on("turn_start", () => changing.clear());
-  pi.on("tool_execution_end", ({ toolCallId }) => void changing.delete(toolCallId));
+  // Pi asks about every step of a message before it takes the first, and takes them side by side. So
+  // a file could be another by then than the card of its change showed, and a change asks alone.
+  const allowed = new Map<string, { changes: boolean }>();
+  pi.on("turn_start", () => allowed.clear());
+  pi.on("tool_execution_end", ({ toolCallId }) => void allowed.delete(toolCallId));
   pi.on("tool_call", async (event, { cwd, signal, ui }) => {
-    const { toolName: name, toolCallId, parentToolCallId, input } = event;
+    const { toolName: name, toolCallId: call, parentToolCallId: script, input } = event;
     const tool = pi.getAllTools().find((one) => one.name === name) ?? { name };
     if (isOurs(name) || (READS.has(name) && isPis(tool))) return undefined;
-    if (parentToolCallId === undefined && changing.size > 0)
+    const changes = CHANGES.has(name);
+    if (script === undefined && allowed.values().some((one) => one.changes || changes))
       return { block: true, reason: ONE_AT_A_TIME };
-    const step = JSON.stringify({ ...originOf(tool), input, cwd, home: homedir() });
+    const home = homedir();
+    const step = JSON.stringify({ ...originOf(tool), call, script, input, cwd, home });
     const said = await ui.input(mark, step, signal === undefined ? {} : { signal });
     if (said !== YES) return { block: true, reason: said ?? NO };
-    if (parentToolCallId === undefined && CHANGES.has(name)) changing.add(toolCallId);
+    if (script === undefined) allowed.set(call, { changes });
     // Pi runs its own copy, so what an extension of theirs makes of this one after the yes is void.
     event.input = structuredClone(input);
     return undefined;
@@ -99,21 +114,24 @@ function asksFirst(pi: Pi, mark: string, isOurs: (tool: string) => boolean) {
 }
 
 export default function ownSetup(pi: Pi) {
-  const server = take("APPLYCALM_MCP_NAME");
-  const mark = take("APPLYCALM_ASK_MARK");
-  const instructions = take("APPLYCALM_INSTRUCTIONS");
-  const ready = take("APPLYCALM_READY");
+  const take = given();
+  const [server, mark, instructions] = [take("name"), take("mark"), take("instructions")];
+  const ready = take("ready");
   pi.registerMcpServer(server, {
-    url: take("APPLYCALM_MCP_URL"),
-    headers: { Authorization: take("APPLYCALM_MCP_AUTH") },
-    timeout: Number(take("APPLYCALM_MCP_TIMEOUT")),
+    url: take("url"),
+    headers: { Authorization: take("authorization") },
+    timeout: Number(take("timeout")),
     exposure: "direct",
   });
   const ours = `mcp__${server.replaceAll("-", "_")}__ac_`;
   const isOurs = (tool: string) => tool.startsWith(ours);
-  pi.on("before_agent_start", ({ systemPrompt }) => ({
-    systemPrompt: `${systemPrompt}\n\n${instructions}`,
-  }));
+  pi.on("before_agent_start", ({ systemPrompt, systemPromptOptions: parts }) => {
+    if (parts?.sections === undefined || parts.forceSystemPrompt !== undefined)
+      return { systemPrompt: `${systemPrompt}\n\n${instructions}` };
+    // A whole prompt would leave out what Pi adds later about the person's servers and scripts.
+    parts.sections["applycalm"] = instructions;
+    return undefined;
+  });
   asksFirst(pi, mark, isOurs);
   // Pi goes on after an extension failed, and after a reload, where this one would not ask again.
   pi.on("before_provider_request", () => {

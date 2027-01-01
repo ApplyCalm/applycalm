@@ -187,22 +187,30 @@ async function testUnsupportedOrClampedEffort(scenario: string, effort: string, 
 }
 
 /** A turn with the person's own setup, whose dialogs `answers` takes, and what Pi had received. */
-async function own(answers: PiAnswers, effort = "high") {
+async function own(
+  answer: PiAnswers["answer"],
+  effort = "high",
+  isOver: PiAnswers["ended"] = () => {},
+) {
   const { cwd, command, turn, selected, words } = await pi("own");
   return {
     words,
-    turn: runPi({ ...command, answers }, turn, selected, effort),
+    turn: runPi({ ...command, answers: { answer, ended: isOver } }, turn, selected, effort),
     calls: () => readFile(join(cwd, "calls"), "utf8"),
     remove: () => rm(cwd, { recursive: true, force: true }),
   };
 }
 
 async function testOwnSetup() {
-  const lines: string[] = [];
-  const { turn, words, calls, remove } = await own(async (line) => {
-    lines.push(line);
-    return { value: "yes" };
-  });
+  const [lines, over]: [string[], string[]] = [[], []];
+  const { turn, words, calls, remove } = await own(
+    async (line) => {
+      lines.push(line);
+      return { value: "yes" };
+    },
+    "high",
+    (call) => over.push(call),
+  );
   try {
     assert.equal(await ended(turn), "completed");
     assert.deepEqual(words, ["First\u2028line\u2029second", "Finished"]);
@@ -210,6 +218,7 @@ async function testOwnSetup() {
     assert.deepEqual(lines, [
       '{"type":"extension_ui_request","id":"permission","method":"confirm"}',
     ]);
+    assert.deepEqual(over, ["one/1"]);
     const heard = (await calls()).trim().split("\n");
     assert.deepEqual(heard.toSorted(), [
       "extension_ui_response",

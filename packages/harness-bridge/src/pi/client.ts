@@ -50,6 +50,7 @@ const frame = Schema.decodeUnknownSync(
       type: Schema.String,
       id: Schema.optionalKey(Schema.String),
       method: Schema.optionalKey(Schema.String),
+      toolCallId: Schema.optionalKey(Schema.String),
       command: Schema.optionalKey(Schema.String),
       success: Schema.optionalKey(Schema.Boolean),
       data: Schema.optionalKey(Schema.Unknown),
@@ -80,6 +81,7 @@ const DIALOGS = ["select", "confirm", "input", "editor"];
 async function* frames(
   child: ChildProcessWithoutNullStreams,
   asked: (id: string | undefined, line: string) => void,
+  ended: PiAnswers["ended"] | undefined,
 ) {
   let part = "";
   for await (const chunk of child.stdout.setEncoding("utf8")) {
@@ -91,6 +93,7 @@ async function* frames(
       const record = frame(line);
       part = part.slice(end + 1);
       end = part.indexOf("\n");
+      if (record.type === "tool_execution_end" && record.toolCallId) ended?.(record.toolCallId);
       if (record.type !== "extension_ui_request") yield record;
       else if (record.method && DIALOGS.includes(record.method)) asked(record.id, line);
     }
@@ -114,11 +117,11 @@ function steering(child: ChildProcessWithoutNullStreams) {
   };
 }
 
-/** Sends Pi what `answers` says to each dialog. One that fails ends the turn. */
+/** Sends Pi what `answer` says to each dialog. One that fails ends the turn. */
 const answering =
-  (child: ChildProcessWithoutNullStreams, answers: PiAnswers, over: AbortSignal) =>
+  (child: ChildProcessWithoutNullStreams, answer: PiAnswers["answer"], over: AbortSignal) =>
   (id: string | undefined, line: string) => {
-    answers(line, over).then(
+    answer(line, over).then(
       (given) => send(child, { type: "extension_ui_response", id, ...given }),
       () => child.stdout.destroy(),
     );
@@ -140,10 +143,10 @@ function launch(command: PiCommand, told: ToldPrograms | undefined) {
   const readDone = Promise.withResolvers<void>();
   const over = new AbortController();
   let active = false;
-  const answers: PiAnswers = async (line, gone) =>
-    // Pi gets twenty seconds to start, so nothing waits for the person before the task is out.
-    active && command.answers ? command.answers(line, gone) : { cancelled: true };
-  const events = frames(child, answering(child, answers, over.signal));
+  // Pi gets twenty seconds to start, so nothing waits for the person before the task is out.
+  const answer: PiAnswers["answer"] = async (line, gone) =>
+    active && command.answers ? command.answers.answer(line, gone) : { cancelled: true };
+  const events = frames(child, answering(child, answer, over.signal), command.answers?.ended);
   async function request(type: string, data: object = {}) {
     send(child, { ...data, id: type, type });
     for (;;) {
