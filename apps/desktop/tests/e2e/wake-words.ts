@@ -10,3 +10,6 @@ export const GIVES = "gives its answer: ";
 
 /** What a page says before the channel whose call is to fail from then on (limit-main.ts). */
 export const FAILS = "fails from now on: ";
+
+/** The file that says that a call is held, of the one `at` that says that calls will be. */
+export const askedAt = (at: string): string => `${at}-asked`;

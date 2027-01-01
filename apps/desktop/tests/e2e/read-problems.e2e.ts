@@ -1,5 +1,6 @@
 // Late and failed reads in the desktop app. The test main process can delay a reply or refuse it.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
@@ -11,6 +12,7 @@ import { freshFolder, LIMIT, shown, startApp, watchFront } from "./app.ts";
 import { givesAnswer, holdsAnswer } from "./hold-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { addsProfile, rowOf } from "./profile-steps.ts";
+import { until } from "./until.ts";
 import { ANSWERS } from "./wake-words.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -23,8 +25,17 @@ const MAPS = {
 };
 
 const neverInFront = watchFront();
-const answers = (page: Page, channel: string, answer: unknown) =>
-  page.evaluate((words) => console.info(words), ANSWERS + JSON.stringify({ channel, answer }));
+const marks = freshFolder("answers");
+let given = 0;
+
+/** Has the main process give `answer` to each call on `channel` from now on. */
+async function answers(page: Page, channel: string, answer: unknown) {
+  given += 1;
+  const from = join(marks, String(given));
+  const said = JSON.stringify({ channel, answer, from });
+  await page.evaluate((words) => console.info(words), ANSWERS + said);
+  await until("the main process to answer so", () => existsSync(from) || undefined);
+}
 
 const say = messagesOf("en");
 const start = (folder: string) =>
@@ -55,8 +66,8 @@ void test(
 );
 
 void test("a late failure leaves the newer reason a profile is in use", LIMIT, async () => {
-  const folder = freshFolder("profile-read");
-  const app = await start(folder);
+  const data = freshFolder("profile-read");
+  const app = await start(data);
   const { page } = app;
   try {
     const name = "Maps";
@@ -66,8 +77,9 @@ void test("a late failure leaves the newer reason a profile is in use", LIMIT, a
       name: say("settings.profiles.remove"),
       exact: true,
     });
-    await holdsAnswer(page, folder, PROFILE_CHANNELS.use, {});
+    const asked = await holdsAnswer(page, data, PROFILE_CHANNELS.use, {});
     await remove.click();
+    await asked();
     await answers(page, PROFILE_CHANNELS.use, {
       atWork: [{ application: "1", name: "Design" }],
       sites: [],

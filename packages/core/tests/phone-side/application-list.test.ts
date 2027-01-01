@@ -56,6 +56,26 @@ void test("the list comes whole in its parts, and only once the person looks", L
   }),
 );
 
+void test(
+  "an empty list is not shown as the answer while the person's next try is read",
+  LIMIT,
+  () =>
+    here(async (at) => {
+      const { guest, list } = await withList(at);
+      list.watched(true);
+      await answer(guest, 1, []);
+      await until(() => list.shown().rows?.length === 0 && rests(at));
+      await guest.end.send({ type: "jobChanged", application: "2" });
+      at.clock.pass(REST_MS);
+      await refuse(guest, await callTo(guest, CALL, 2));
+      await until(() => list.shown().trouble === "failed");
+      list.again();
+      assert.deepEqual(list.shown(), { rows: undefined, trouble: undefined });
+      await answer(guest, 3, [row("2", 24)]);
+      await until(() => numbers(list)?.join() === "2");
+    }),
+);
+
 void test("news is read once, after a rest, and the same list said again is no news", LIMIT, () =>
   here(async (at) => {
     const { guest, list } = await withList(at);

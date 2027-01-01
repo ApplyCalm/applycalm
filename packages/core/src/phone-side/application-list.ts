@@ -65,7 +65,9 @@ export class ApplicationList {
   /** The person asks for the list that did not come. */
   readonly again = (): void => {
     this.#rested();
-    this.#show({ trouble: undefined });
+    // An empty list from before says nothing of the one that is read now.
+    const { rows } = this.#shown;
+    this.#show({ trouble: undefined, rows: rows?.length === 0 ? undefined : rows });
     this.#changed();
   };
 

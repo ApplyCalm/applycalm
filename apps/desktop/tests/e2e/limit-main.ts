@@ -3,12 +3,14 @@
 // a running app, or wait hours for a tool to tell of its limits again.
 import { writeFileSync } from "node:fs";
 import { app, ipcMain } from "electron";
-import { ANSWERS, FAILS, GIVES, HOLDS } from "./wake-words.ts";
+import { ANSWERS, askedAt, FAILS, GIVES, HOLDS } from "./wake-words.ts";
 
 interface Answers {
   readonly channel: string;
   /** What each call gets, which waits for ever without one. */
   readonly answer?: unknown;
+  /** The file that says so once the next call gets it. */
+  readonly from?: string;
 }
 
 type Handler = Parameters<typeof ipcMain.handle>[1];
@@ -21,9 +23,10 @@ ipcMain.handle = (channel, handler) => {
   handle(channel, handler);
 };
 
-function answers({ channel, answer }: Answers) {
+function answers({ channel, answer, from }: Answers) {
   ipcMain.removeHandler(channel);
   handle(channel, () => answer ?? new Promise(() => undefined));
+  if (from !== undefined) writeFileSync(from, "");
 }
 
 interface Held extends Answers {
@@ -39,6 +42,7 @@ function holds({ at, channel, ...made }: Held) {
   held.set(channel, given.resolve);
   ipcMain.removeHandler(channel);
   handle(channel, async (event, ...args: unknown[]) => {
+    writeFileSync(askedAt(at), "");
     await given.promise;
     return "answer" in made ? made.answer : own.get(channel)?.(event, ...args);
   });
