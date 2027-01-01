@@ -1,7 +1,6 @@
 // Phone access: whether this computer listens for the person's phones, where, and what Settings
 // shows of it (docs/ARCHITECTURE.md §8). It is off until the person turns it on.
 import { randomInt } from "node:crypto";
-import { hostname } from "node:os";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
@@ -34,6 +33,8 @@ export interface PhoneAccessOptions extends Pick<
 > {
   /** The app's data folder, which holds this computer's key. */
   readonly data: string;
+  /** The system's own name for this computer. */
+  readonly host: string;
   readonly workspace: Workspace;
   readonly settings: Pick<SettingsKeeper, "current" | "edit">;
   readonly addresses: () => readonly string[];
@@ -84,7 +85,7 @@ export class PhoneAccess {
       },
       place: () => ({
         ...this.#listener.place,
-        ...computerName(hostname()),
+        ...computerName(options.host),
         calls: options.calls,
       }),
     });
@@ -186,6 +187,7 @@ export class PhoneAccess {
 
   async #leaveServer(): Promise<void> {
     this.#leftServer = true;
+    await this.#guests.leavesServer();
     const { throughServer: _, ...phones } = this.#saved() ?? { on: false };
     try {
       await this.#meeting?.forget();

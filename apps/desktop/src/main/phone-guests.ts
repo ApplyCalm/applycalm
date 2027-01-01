@@ -3,13 +3,7 @@
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { CODE_LASTS_MS, PairingCodes, sixDigits } from "@applycalm/core/phone-link/codes";
 import { ComputerEnd } from "@applycalm/core/phone-link/link";
-import type {
-  Computer,
-  FromPhone,
-  NeedsYou,
-  PairAsk,
-  PairingCode,
-} from "@applycalm/core/phone-link/messages";
+import type { Computer, FromPhone, NeedsYou, PairAsk } from "@applycalm/core/phone-link/messages";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { findPhone, pairPhone, removePhone, sawPhone } from "@applycalm/core/paired-devices";
 import { Effect } from "effect";
@@ -19,24 +13,12 @@ import { cut, type Guest, isGone, leavesTab, newGuest, sameKey, tell } from "./p
 import { cameLate, GuestCalls, type MakeCall } from "./phone-guest-calls.ts";
 import type { PhoneLive } from "./phone-live.ts";
 import type { PhoneMeeting } from "./phone-meeting.ts";
+import { offServer } from "./phone-off-server.ts";
 import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
 import type { Caller as Visitor, Visit } from "./phone-socket.ts";
+import type { Pairing } from "./phone-pairing.ts";
 import { shortened } from "./phone-tab.ts";
 import { welcomeOf } from "./phone-welcome.ts";
-
-interface Asking {
-  readonly state: "asking";
-  /** Names this question, so an answer never reaches a phone that asked after it. */
-  readonly ask: number;
-  readonly name: string;
-  readonly digits: string;
-}
-
-/** How adding a phone stands: a code on show, a phone that asks, or one that left as it asked. */
-export type Pairing =
-  | { readonly state: "code"; readonly code: PairingCode; readonly until: number }
-  | Asking
-  | { readonly state: "gone" };
 
 export interface GuestsOptions extends Omit<NeedsOptions, "tabLocked"> {
   /** Where a phone finds this computer now, what it is called and what it carries out. */
@@ -237,6 +219,10 @@ export class PhoneGuests {
     });
   }
 
+  /** Cuts off every phone that came through ApplyCalm's own server, as the person turned that off.
+   * It waits for no answer of theirs. */
+  readonly leavesServer = (): Promise<void> => offServer(this.#here.values());
+
   /** Tells every phone where this computer is now, after its addresses changed. */
   moved(): Promise<void> {
     return this.#steps.inTurn(async () => {
@@ -369,7 +355,7 @@ export class PhoneGuests {
     const welcome = await welcomeOf(this.#options, here, guest.phone);
     if (guest.gone) return;
     await guest.end.allow(welcome);
-    guest.welcome = true;
+    guest.welcome = welcome;
     this.#sits(guest);
   }
 

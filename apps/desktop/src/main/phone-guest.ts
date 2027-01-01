@@ -1,5 +1,6 @@
 // One connected phone, as phone-guests.ts keeps it, and the end of its connection.
 import type { ComputerEnd } from "@applycalm/core/phone-link/link";
+import type { Computer } from "@applycalm/core/phone-link/messages";
 import type { Beats } from "./phone-beat.ts";
 import { FileParts } from "./phone-file.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
@@ -15,8 +16,8 @@ export interface Guest {
   key: Uint8Array | undefined;
   /** Its number, once it is known as a phone the person allowed. */
   phone: number | undefined;
-  /** Whether it heard that it is allowed, so it may hear the rest. */
-  welcome: boolean;
+  /** What it heard last of being allowed. Before that it may hear nothing else. */
+  welcome: Computer | undefined;
   /** The "Needs you" list and the open tabs as it heard them last. */
   needs: string | undefined;
   tabs: string | undefined;
@@ -32,7 +33,7 @@ export const newGuest = (caller: Pick<Guest, "call" | "end" | "known" | "beats">
   ...caller,
   key: undefined,
   phone: undefined,
-  welcome: false,
+  welcome: undefined,
   needs: undefined,
   tabs: undefined,
   seat: undefined,

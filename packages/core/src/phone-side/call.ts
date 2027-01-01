@@ -21,12 +21,17 @@ import {
  */
 export type CallOver = "unreachable" | "wrongComputer" | "lost" | "updatePhone" | "updateComputer";
 
-interface CallEvents {
+export interface CallEvents {
+  /** Something took the call at an address, and knows nothing of this app yet. With `false` the call
+   * is given up there, and no more is said of it. */
+  readonly answered?: () => boolean;
   /** The computer answered at its address `host`, or through the server where there is none. */
   readonly opened: (host: string | undefined) => void;
   readonly heard: (message: FromComputer) => void;
   /** The server says that this app is too old for it. The call goes on with the addresses. */
   readonly tooOldForServer?: () => void;
+  /** The server says to come back later, which it can do on an open call too. */
+  readonly serverIsFull?: () => void;
   /** Said once, and never after `end`. */
   readonly over: (why: CallOver) => void;
 }
@@ -53,6 +58,9 @@ function outdated(why: LinkEnding): "updatePhone" | "updateComputer" | undefined
   if (why === "notUnderstood") return "updatePhone";
   return why === "updatePhone" || why === "updateComputer" ? why : undefined;
 }
+
+/** WebSocket's own code for "try again later". */
+const LATER = 1013;
 
 /** What the events of one socket go to. */
 interface Listening {
@@ -157,8 +165,10 @@ export class ComputerCall {
     };
     // Any device at an address could close with the same code.
     const closed = (code: number | undefined) => {
-      const isTooOld = way.host === undefined && code === MEET_CLOSED.tooOld;
-      if (isTooOld && !left && !this.#over) this.#events.tooOldForServer?.();
+      if (way.host === undefined && !left && !this.#over) {
+        if (code === MEET_CLOSED.tooOld) this.#events.tooOldForServer?.();
+        if (code === LATER) this.#events.serverIsFull?.();
+      }
       leave();
     };
     this.#listen(socket, { line, met, closed, leave });
@@ -183,7 +193,8 @@ export class ComputerCall {
         return;
       }
       met();
-      then(line.start());
+      if (this.#events.answered?.() === false) this.end();
+      else then(line.start());
     });
     socket.addEventListener("message", ({ data }) => {
       if (data instanceof ArrayBuffer) then(line.receive(new Uint8Array(data)));

@@ -80,3 +80,6 @@ export function keptRefused(before: Kept, after: Kept): Kept {
 const written = ({ hosts, port, home, name, meet = [] }: Kept) =>
   JSON.stringify([hosts, port, home, name, meet.map(Redacted.value)]);
 export const sameKept = (one: Kept, other: Kept): boolean => written(one) === written(other);
+/** Where the computer said it is, to tell whether it says another place. */
+export const placeIn = (kept: Kept | undefined): string =>
+  JSON.stringify([kept?.hosts, kept?.port]);

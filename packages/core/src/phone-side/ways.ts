@@ -102,6 +102,13 @@ function near(hosts: readonly string[], { home, wasThere = false }: Computer): r
   });
 }
 
+/** `computer` with the address that answered `last` before its others. */
+export function lastFirst(computer: Computer, last = computer.home): Computer {
+  const { hosts } = computer;
+  if (last === undefined || !hosts.includes(last)) return computer;
+  return { ...computer, hosts: [last, ...hosts.filter((host) => host !== last)] };
+}
+
 /** The ways to `computer` in the order to try them. `meets` is there in a build that knows the
  * server, and the phone calls no address outside private networks but the server's. */
 export function waysTo(

@@ -2,6 +2,7 @@
 // phone's safe and its clock.
 import assert from "node:assert/strict";
 import type { FromPhone, NeedsYou } from "../../src/phone-link/messages.ts";
+import type { Stays } from "../../src/phone-side/pace.ts";
 import { PhoneLink } from "../../src/phone-side/phone-link.ts";
 import {
   ANSWER_MS,
@@ -34,18 +35,23 @@ export interface Here {
   readonly link: PhoneLink;
 }
 
-export const phoneWith = (box: TestBox, clock: TestClock, meets?: Meets) =>
+export const phoneWith = (box: TestBox, clock: TestClock, meets?: Meets, stays?: Stays) =>
   new PhoneLink(
-    { crypto: nodeCrypto, digest: async (bytes) => nodeCrypto.sha256(bytes), clock, meets },
+    { crypto: nodeCrypto, digest: async (bytes) => nodeCrypto.sha256(bytes), clock, meets, stays },
     box,
   );
 
-/** Runs `body` with a phone and a computer. The phone's build knows the server where `meets` is given. */
-export async function here(body: (at: Here) => Promise<void>, meets?: Meets): Promise<void> {
+/** Runs `body` with a phone and a computer. The phone's build knows the server where `meets` is given,
+ * and it is an app that stays connected for days where `stays` is. */
+export async function here(
+  body: (at: Here) => Promise<void>,
+  meets?: Meets,
+  stays?: Stays,
+): Promise<void> {
   const computer = new TestComputer();
   await computer.open();
   const [box, clock] = [new TestBox(), new TestClock()];
-  const link = phoneWith(box, clock, meets);
+  const link = phoneWith(box, clock, meets, stays);
   try {
     await link.start();
     await body({ computer, box, clock, link });

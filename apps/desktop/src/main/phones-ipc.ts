@@ -4,6 +4,7 @@ import { watchTab } from "@applycalm/browser-engine/pictures";
 import { SetNotices } from "@applycalm/core/phone-link/notices";
 import { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
 import { app, type BrowserWindow } from "electron";
+import { hostname } from "node:os";
 import { Schema } from "effect";
 import { AnswerPhoneSchema, PHONE_CHANNELS, PhoneIdSchema } from "../shared/phones.ts";
 import type { ServedBrowser } from "./browser.ts";
@@ -17,6 +18,7 @@ import { callsListed, phoneCalls, RENAME_PHONE, SET_NOTICES } from "./phone-call
 import { PhoneLive } from "./phone-live.ts";
 import type { PhoneNotices } from "./phone-notices.ts";
 import { anyOwnSetup } from "./run-settings.ts";
+import { hostOf } from "./test-run.ts";
 
 interface PhonesOptions extends Pick<
   PhoneAccessOptions,
@@ -66,6 +68,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
   const { line } = options.runs;
   const access = new PhoneAccess({
     data: app.getPath("userData"),
+    host: hostOf(process.env, APPLYCALM_TEST_BUILD, hostname()),
     workspace,
     settings,
     failed,

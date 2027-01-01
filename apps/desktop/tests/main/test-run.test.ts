@@ -15,6 +15,7 @@ import {
   signInLimit,
   systemsStandIn,
   testRun,
+  hostOf,
 } from "../../src/main/test-run.ts";
 import { policyPath } from "../../src/main/managed-policy.ts";
 import { requestable } from "../../src/main/posting-request.ts";
@@ -275,4 +276,11 @@ void test("only a test build plays a computer with other memory", () => {
   assert.equal(memoryOf({ APPLYCALM_MEMORY: "8000" }, false), totalmem());
   assert.equal(memoryOf({ APPLYCALM_MEMORY: "much" }, true), totalmem());
   assert.equal(memoryOf({}, true), totalmem());
+});
+
+void test("a test build takes a made-up name for this computer, and a person's build its own", () => {
+  const env = { APPLYCALM_COMPUTER_NAME: "Studio computer" };
+  assert.equal(hostOf(env, true, "Desk-Two.local"), "Studio computer");
+  assert.equal(hostOf({}, true, "Desk-Two.local"), "Desk-Two.local");
+  assert.equal(hostOf(env, false, "Desk-Two.local"), "Desk-Two.local");
 });

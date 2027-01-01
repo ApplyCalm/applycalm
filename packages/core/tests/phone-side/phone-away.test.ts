@@ -1,52 +1,20 @@
 // A phone on another network than its computer, which it meets at ApplyCalm's own server. The
 // computer waits there with the desktop app's own code, and the server is the desktop's stand-in.
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
-import { MEET_CLOSED, type MeetKey, phonesKey } from "@applycalm/server-contract/meeting";
+import { MEET_CLOSED, type MeetKey } from "@applycalm/server-contract/meeting";
 import { Redacted } from "effect";
-import { type MeetingPlace, meetingPlace } from "../../../../apps/desktop/tests/meeting-place.ts";
+import { meetingPlace } from "../../../../apps/desktop/tests/meeting-place.ts";
 import { KeptComputer } from "../../src/phone-side/kept.ts";
 import { ComputerCall } from "../../src/phone-side/call.ts";
-import { type Meets, socketAt } from "../../src/phone-side/ways.ts";
 import { connection, type Here, here, LIMIT, NAME, nextCall, paired } from "./phone-here.ts";
+import { meetsAt, newKey, saidKept, saysKept, throughServer, withServer } from "./server-here.ts";
 import { TestClock } from "./test-clock.ts";
 import type { PhoneLink } from "../../src/phone-side/phone-link.ts";
-import { type Guest, until } from "./test-computer.ts";
+import { until } from "./test-computer.ts";
 import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest();
-/** A key as the computer makes it, and what its phone gets of it. */
-function newKey() {
-  const computer: MeetKey = Redacted.make(randomBytes(32).toString("base64url"));
-  return { computer, phone: phonesKey(computer, sha256) };
-}
-
-const meetsAt =
-  (address: string): Meets =>
-  (key) => {
-    const { url, headers } = socketAt({ address, version: "1.2.3" }, key);
-    // The types are React Native's, which takes the headers in another place than Bun and Node.
-    const socket: unknown = Reflect.construct(WebSocket, [url, { headers }]);
-    assert(socket instanceof WebSocket);
-    return socket;
-  };
-
-const withServer = (body: (at: Here, place: MeetingPlace) => Promise<void>) => async () => {
-  const place = await meetingPlace();
-  try {
-    await here((at) => body(at, place), meetsAt(place.address));
-  } finally {
-    await place.close();
-  }
-};
-
-/** The keys that the phone said it keeps, in order. */
-const saidKept = ({ heard }: Guest) =>
-  heard.flatMap((message) => (message.type === "meetKept" ? [Redacted.value(message.key)] : []));
-const saysKept = (guest: Guest, key: MeetKey) =>
-  until(() => saidKept(guest).at(-1) === Redacted.value(key));
 const keysIn = async ({ box }: Here) =>
   (await new KeptComputer(box).read())?.meet?.map((key) => Redacted.value(key));
 /** Waits until the safe holds these keys and no other. */
@@ -54,10 +22,6 @@ async function keeps(at: Here, keys: readonly MeetKey[] | undefined): Promise<vo
   const wanted = keys?.map((key) => Redacted.value(key));
   while (!isDeepStrictEqual(await keysIn(at), wanted)) await new Promise(setImmediate);
 }
-const throughServer = ({ link }: Here) => {
-  const view = link.view();
-  return view.state === "paired" && view.throughServer === true;
-};
 /** What a computer says of its place while it is on no network that a phone at home could use. */
 const NOWHERE = { hosts: [], port: 0 };
 
@@ -298,6 +262,7 @@ async function closedWith(code: number): Promise<readonly string[]> {
       opened: () => undefined,
       heard: () => undefined,
       tooOldForServer: () => said.push("too old"),
+      serverIsFull: () => said.push("full"),
       over: resolve,
     },
   );
@@ -310,4 +275,5 @@ async function closedWith(code: number): Promise<readonly string[]> {
 void test("what the server says as it closes is told apart", LIMIT, async () => {
   assert.deepEqual(await closedWith(MEET_CLOSED.tooOld), ["too old", "unreachable"]);
   assert.deepEqual(await closedWith(MEET_CLOSED.nobody), ["unreachable"]);
+  assert.deepEqual(await closedWith(1013), ["full", "unreachable"]);
 });
