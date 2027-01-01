@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
 - 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.
 - 2027-01-01 After a crash, the app reads the record of a CV through one open file, so nothing can take its place between the check and the read.
 - 2027-01-01 After a crash, the approved Word copy stays also when another program holds the record of its CV. “Try again” on the empty list of another computer shows that it reads.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The council's first round on the live page of another computer (#751) is fixed. Shift and Enter, Enter that is held down, and Enter after a click that missed send no form. The second press of a double one does not reach the page under a window that closed, and a form on its way is no longer said to wait, on the phone too.
 - 2027-01-01 The words the phone app says in its rows, statuses, site cards and live page have unit tests. They had none, which showed once the tested code of the live page moved out of the app.
 - 2027-01-01 On a second computer the person opens the page of an application of the first one, takes control, fills the form with their own mouse and keys and sends it. A reviewer who had not built it found ten flaws: a sent form is no longer offered again, here and on the phone, and the page ends on "Applied".
-- 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.
