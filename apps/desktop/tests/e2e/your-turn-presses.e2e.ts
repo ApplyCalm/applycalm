@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
+import { SMALLEST } from "../../src/main/window-place.ts";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { startFormServer } from "../forms/server.ts";
 import { stopClock } from "./approval-steps.ts";
@@ -37,6 +38,8 @@ after(async () => {
 // Made-up data only (AGENTS.md, rule 8).
 const LOCAL: Job = { company: "Lever", role: "Support Engineer", form: forms.pageUrl("lever") };
 const TURNS = [{ calls: [], says: "I opened the form." }];
+/** As low as the window goes, so the list of addresses scrolls. */
+const LOW = { width: 1280, height: SMALLEST.height };
 
 /** Waits until every card stood long enough to be read, so each takes a press again. */
 const stands = (page: Page) =>
@@ -140,8 +143,8 @@ void test("a row that comes down as the end of the list goes takes no press", LI
   const no = (id: number) =>
     addressOf(page, id).getByRole("button", { name: say("site.reject"), exact: true });
   try {
-    const { lumen, local } = await seedAddresses(userData, LOCAL);
-    await setPageSize(page, { width: 1280, height: 520 });
+    const { lumen, local } = await seedAddresses(userData, LOCAL, MORE);
+    await setPageSize(page, LOW);
     await goTo(page, "#applications/turn");
     await shown(no(local), { timeout: STEP_MS });
     await turnPage(page).evaluate((list) => list.scrollTo(0, list.scrollHeight));
@@ -168,7 +171,7 @@ void test("a row that comes down as one in the middle goes takes no press", LIMI
     addressOf(page, id).getByRole("button", { name: say("site.reject"), exact: true });
   try {
     await seedAddresses(userData, LOCAL, MORE);
-    await setPageSize(page, { width: 1280, height: 520 });
+    await setPageSize(page, LOW);
     await goTo(page, "#applications/turn");
     const rows = turnPage(page).locator("[data-part=address]");
     await shown(rows.nth(2), { timeout: STEP_MS });

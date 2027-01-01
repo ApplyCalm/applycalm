@@ -7,6 +7,9 @@ import { send, shownId } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 import { until } from "./until.ts";
 
+/** A computer whose memory keeps five pages beside the ones at work, the fewest (kept-limit.ts). */
+export const FEW_PAGES = { APPLYCALM_MEMORY: String(2_000 * 1024 * 1024) };
+
 export const lineOf = (page: Page) => page.locator("[data-part=waiting-line]");
 export const notice = (page: Page) => page.locator("[data-part=waits-in-line]");
 /** Text as a person reads it, without the marks that keep a name's own direction. */

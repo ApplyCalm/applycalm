@@ -110,36 +110,38 @@ void test(
   },
 );
 
-void test(
-  "a tab left beside the page of another application is asked about too",
-  LIMIT,
-  async () => {
-    const app = await appWith("profile-beside", "en", [FIRST_TURN, FIRST_TURN]);
-    const { page } = app;
-    const say = messagesOf("en");
-    try {
-      await addsProfile(page, say, WORK);
-      const first = await begins(app, say, [LINK]);
-      const { beside, name } = await typesBeside(app);
-      assert.equal(await page.evaluate(marksApplied, first), true);
-      // It left work, so the next application takes its tabs. The window in use stays for a minute.
-      await begins(app, say, [LINK, BESIDE]);
-      assert.equal(await name.inputValue(), "Rana Haddad");
-      await page.goto(`applycalm://app/index.html#workspace/${first}`);
-      await shown(mark(page, say("settings.profiles.first")), { timeout: STEP_MS });
-      await picks(page, say, WORK);
-      const title = say("browser.profileInstead", { name: isolated(WORK) });
-      await shown(page.getByRole("alertdialog", { name: title }));
-      await attachmentShot(page, join(shots, "beside-en-light.png"));
-      await changes(page, say, ["profileTabs"]);
-      await shown(mark(page, WORK));
-      await closes(beside);
-      assert.deepEqual([tabsAt(page, BESIDE), tabsAt(page, LINK)], [0, 1]);
-      assert.notEqual(await profileOf(page, first), "1");
-    } finally {
-      await app.close();
-    }
-  },
-);
+void test("a window of an application that left work is asked about too", LIMIT, async () => {
+  const app = await appWith("profile-beside", "en", [FIRST_TURN, FIRST_TURN]);
+  const { page } = app;
+  const say = messagesOf("en");
+  try {
+    await addsProfile(page, say, WORK);
+    const first = await begins(app, say, [LINK]);
+    const { beside, name } = await typesBeside(app);
+    assert.equal(await page.evaluate(marksApplied, first), true);
+    // It left work, and its tabs with the window in use stay for a minute, so the next application
+    // gets others.
+    const next = await begins(app, say, [LINK]);
+    assert.equal(await name.inputValue(), "Rana Haddad");
+    await page.goto(`applycalm://app/index.html#workspace/${first}`);
+    await untilTabs(page, [LINK, BESIDE]);
+    await shown(mark(page, say("settings.profiles.first")), { timeout: STEP_MS });
+    await picks(page, say, WORK);
+    const title = say("browser.profileTitle", { name: isolated(WORK) });
+    await shown(page.getByRole("alertdialog", { name: title }));
+    await attachmentShot(page, join(shots, "beside-en-light.png"));
+    await changes(page, say, ["profileReloads", "profileOthers"]);
+    await shown(mark(page, WORK));
+    await closes(beside);
+    await untilTabs(page, [BESIDE]);
+    // The page of the next application alone is left at the link of both.
+    await siteTab(app, BESIDE);
+    assert.equal(tabsAt(page, LINK), 1);
+    assert.notEqual(await profileOf(page, first), "1");
+    assert.equal(await profileOf(page, next), "1", "the next one stays in its own");
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

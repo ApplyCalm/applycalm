@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { Page } from "playwright-core";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import {
@@ -17,19 +18,27 @@ import {
   providerRootOf,
   setPageSize,
   shown,
+  shownAt,
   startApp,
   watchFront,
 } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { goTo } from "./sign-steps.ts";
 
 after(watchFront());
 const shots = join(import.meta.dirname, "../../dist/e2e/opencode-picker");
 mkdirSync(shots, { recursive: true });
 const openCode = { source: "direct", model: "openai/sample" } as const;
 const alternate = "mistral/example";
+/** What Settings keeps once the person picked `alternate`, as new applications start with it. */
+const picked = { ...openCode, model: alternate };
 const link = "https://sample.example/jobs/7";
+const otherLink = "https://sample.example/jobs/8";
+
+const savedChoice = (page: Page) =>
+  page.evaluate(async () => (await window.applycalm.getSettings()).settings.openCode);
 
 function connected(name: string) {
   const folder = freshFolder(name);
@@ -40,7 +49,7 @@ function connected(name: string) {
   return { folder, bin };
 }
 
-void test("OpenCode offers a second direct model for this job only in ar", LIMIT, async () => {
+void test("in ar, OpenCode's second direct model starts new applications too", LIMIT, async () => {
   const { folder, bin } = connected("opencode-picker-ar");
   const say = messagesOf("ar");
   const app = await startApp(folder, { language: "ar", appearance: "dark", openCode });
@@ -90,10 +99,7 @@ void test("OpenCode offers a second direct model for this job only in ar", LIMIT
     assert.equal(agent.openCode, true);
     assert.equal(agent.model, alternate);
     assert.equal(agent.effort, null);
-    assert.deepEqual(
-      await page.evaluate(async () => (await window.applycalm.getSettings()).settings.openCode),
-      openCode,
-    );
+    assert.deepEqual(await savedChoice(page), picked);
     assert.ok(!readFileSync(join(bin, "calls"), "utf8").includes("session/prompt"));
   } finally {
     await app.close();
@@ -220,6 +226,20 @@ void test(
       const option = (model: string) => popup.getByRole("option").filter({ hasText: model });
       await option(alternate).click();
       await shown(trigger.filter({ hasText: alternate }));
+      // The next application picks the first model again, so that one is saved and this job has the
+      // other.
+      const first = shownId(page);
+      await goTo(page, "#workspace");
+      await send(page, say, otherLink);
+      await shownAt(page, /#workspace\/\d+$/u);
+      await trigger.click();
+      await option(openCode.model).click();
+      await shown(trigger.filter({ hasText: openCode.model }));
+      assert.deepEqual(await savedChoice(page), openCode);
+      await goTo(page, `#workspace/${first}`);
+      await shown(trigger.filter({ hasText: alternate }));
+      await trigger.click();
+      await shown(option(openCode.model).and(popup.locator(":not([aria-disabled=true])")));
       writeFileSync(join(bin, "duplicate"), "");
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await shown(
@@ -370,10 +390,7 @@ void test(
       await page.getByRole("button", { name: say("run.tryAgain") }).click();
       await shown(page.getByText("Second reply"));
       assert.equal(calls().match(/session\/prompt/g)?.length, 1);
-      assert.deepEqual(
-        await page.evaluate(async () => (await window.applycalm.getSettings()).settings.openCode),
-        openCode,
-      );
+      assert.deepEqual(await savedChoice(page), picked);
     } finally {
       await app.close();
     }

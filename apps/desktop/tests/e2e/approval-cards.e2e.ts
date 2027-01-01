@@ -150,7 +150,8 @@ void test(
   LIMIT,
   async () => {
     const asks = [COMMAND, { ...FILES, atOnce: true }] as const;
-    const app = await askedApp(`cards-two-ar`, asks, { language: "ar", appearance: "dark" });
+    const look = { language: "ar", appearance: "dark" } as const;
+    const app = await askedApp(`cards-two-ar`, asks, { ...look, atForm: true });
     const { page, say, userData, close } = app;
     const [command, files] = [cardOf(page).first(), cardOf(page).last()];
     try {
@@ -158,9 +159,9 @@ void test(
         timeout: STEP_MS,
       });
       assert.equal(await cardOf(page).count(), 2);
-      // The bar names who the work waits for, also while the agent only reads.
+      // The bar names who the work waits for, also while the agent only read the form.
       await shown(browserBar(page).getByText(say("browser.agentWaiting"), { exact: true }));
-      await shotsOf(page, { language: "ar", appearance: "dark" })("two");
+      await shotsOf(page, look)("two");
       const yes = yesOf(files, say);
       await yes.click({ trial: true });
       await stopClock(page);
@@ -170,7 +171,10 @@ void test(
       await assertOffAtFirst(page, yes);
       await yes.click();
       await page.clock.resume();
-      await fitCard(page, say);
+      // With both answered the turn goes on to its end.
+      await shown(page.getByText(say("run.ended.askedNothing"), { exact: true }), {
+        timeout: STEP_MS,
+      });
       assert.deepEqual(heard(userData, FILES.method), [{ decision: "accept" }]);
     } finally {
       await close();

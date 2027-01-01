@@ -192,10 +192,12 @@ export const seedWaiting = (folder: string, local: Job) =>
   );
 export type Seeded = Awaited<ReturnType<typeof seedWaiting>>;
 
-/** Two more, for a list that still scrolls once one of its rows went. */
+/** More, for a list that still scrolls in the smallest window once one of its rows went. */
 export const MORE: readonly Job[] = [
   { company: "Copper Lane", role: "Kettle Maker", form: "https://copperlane.example/apply" },
   { company: "Willow Mill", role: "Paper Maker", form: "https://willowmill.example/apply" },
+  { company: "Amber Forge", role: "Lock Maker", form: "https://amberforge.example/apply" },
+  { company: "Heron Press", role: "Map Printer", form: "https://heronpress.example/apply" },
 ];
 
 /** Enough addresses to scroll through, with `local`, which the test can open, as the last. */

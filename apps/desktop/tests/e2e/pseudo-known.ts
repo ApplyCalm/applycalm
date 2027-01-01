@@ -18,7 +18,7 @@ export const KNOWN: readonly Known[] = [
   {
     place: "the whole frame, which grows past the window beside a long toolbar",
     screens: /^(?:error\/)?workspace\//,
-    breaks: [/^Cut (?:off|below): div "ApplyCalmApplications and a few mo~Works/],
+    breaks: [/^Cut (?:off|below): div "ApplyCalmFind jobs and a few~Application/],
   },
   {
     place: "a finished run's fold in the feed, whose words wrap",

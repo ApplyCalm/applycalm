@@ -21,6 +21,7 @@ import {
 } from "./app.ts";
 import { browserBar, tabPage, tabsAt } from "./fill-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { FEW_PAGES } from "./line-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -257,7 +258,14 @@ void test("an opened page is never left among another application's tabs", LIMIT
     );
     assert.ok(next.kind === "started");
     await asks(page, next.application);
-    assert.equal(tabsAt(page, form), 0);
+    await goesIn(page)(`#workspace/${next.application}`);
+    await siteCard(page, say, form);
+    await shown(tabs(page, say).first().getByText("Job Application"), { timeout: STEP_MS });
+    assert.equal(await tabs(page, say).count(), 1);
+    // For a minute the page stays with the application it was opened for (ARCHITECTURE §4.1).
+    await goesIn(page)(`#workspace/${application}`);
+    await shown(tabs(page, say).nth(1).getByText("Field engineer"), { timeout: STEP_MS });
+    assert.deepEqual([await tabs(page, say).count(), tabsAt(page, form)], [2, 1]);
   } finally {
     await app.close();
   }
@@ -346,7 +354,7 @@ void test("closing an opened page lets the next application start", LIMIT, async
   const form = `${forms.pageUrl("person-sends")}#script=/sent/json`;
   const folder = freshFolder("next-steps-makes-room");
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify(firstTurnCalls(form))}\n`);
-  const app = await startApp(folder, { language: "en", appearance: "light" });
+  const app = await startApp(folder, { language: "en", appearance: "light" }, FEW_PAGES);
   const { page } = app;
   const say = messagesOf("en");
   const starts = async (nth: number) => {
@@ -354,7 +362,7 @@ void test("closing an opened page lets the next application start", LIMIT, async
     await send(page, say, `${LINK}?job=${nth}`);
   };
   try {
-    // One for each set of tabs the app keeps.
+    // One for each set of tabs the app keeps on such a computer, and one for a turn at work.
     for (const nth of [1, 2, 3, 4, 5, 6]) {
       await starts(nth);
       const card = await siteCard(page, say, form);
