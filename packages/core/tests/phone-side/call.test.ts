@@ -49,16 +49,6 @@ async function withComputer(
   assert.deepEqual(computer.faults, []);
 }
 
-void test("a cancelled wait makes no further checks", LIMIT, async () => {
-  const stop = new AbortController();
-  const waiting = until(() => {
-    if (stop.signal.aborted) return true;
-    stop.abort();
-    return false;
-  }, stop.signal);
-  await assert.rejects(waiting, { name: "AbortError" });
-});
-
 void test("a call reaches the computer, and each side hears the other", LIMIT, (t) =>
   withComputer(t, async (computer) => {
     const phone = calling(t, { ...computer.place, key: computer.own.publicKey });

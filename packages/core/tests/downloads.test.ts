@@ -70,6 +70,18 @@ void test("a download never takes the name of a file already there, whose bytes 
     assert.equal(readFileSync(join(downloads, "cv (1).pdf"), "utf8"), "%PDF-1.4 second");
   }));
 
+void test("a name that is too long, or is nearly all ending, is kept each time it comes", () =>
+  inFolder(async (folder) => {
+    for (const name of [`${"a".repeat(300)}.pdf`, `v1.${"b".repeat(251)}`, "文".repeat(120)]) {
+      const first = await keepDownload(staged(folder, "one", "first"), folder, name);
+      const second = await keepDownload(staged(folder, "two", "next"), folder, name);
+      assert.notEqual(first, second);
+      for (const file of [first, second]) assert.ok(Buffer.byteLength(file) <= 255, file);
+      assert.equal(readFileSync(join(folder, "downloads", second), "utf8"), "next");
+      if (name.endsWith(".pdf")) assert.match(second, / \(1\)\.pdf$/);
+    }
+  }));
+
 void test("a collision at the file name limit leaves room for the number and extension", () =>
   inFolder(async (folder) => {
     const name = `${"a".repeat(251)}.pdf`;

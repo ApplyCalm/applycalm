@@ -4,6 +4,7 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationLanguage, AT_WORK, statusOf } from "./applications.ts";
+import { heldForm } from "./attention.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { pressOf } from "./compare-cvs.ts";
 import { familyOf, type Member } from "./fork-hold.ts";
@@ -40,10 +41,7 @@ function formBegun(runs: readonly StoredRun[]): boolean {
   const approved = card.findLastIndex((event) => event.kind === "tailorApproved");
   const since = approved === -1 ? [] : card.slice(approved);
   if (since.some((event) => IN_FORM.includes(event.kind))) return true;
-  const held = runs
-    .flatMap((run) => run.events)
-    .findLast(({ kind }) => kind === "held" || kind === "heldEnded" || kind === "heldLetGo");
-  return held?.kind === "held";
+  return heldForm(runs.flatMap((run) => run.events)) !== undefined;
 }
 
 const inLine = (application: number) =>

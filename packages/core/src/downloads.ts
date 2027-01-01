@@ -27,6 +27,7 @@ const taken = (cause: unknown) =>
 
 // A site that sends one file a hundred times is not given a hundred and first name.
 const MOST_NAMES = 100;
+const ENDING_BYTES = 32;
 
 /**
  * Waits until the disk holds `staged`, which only the person may open. A symbolic link is refused.
@@ -50,13 +51,15 @@ async function isSameFile(one: string, other: string): Promise<boolean> {
   return a.ino === b.ino && a.dev === b.dev;
 }
 
+/** The names a download of `name` may get, in turn. A disk takes 255 bytes for one. */
 function* candidates(name: string) {
   const kept = downloadName(name);
-  yield kept;
-  const extension = extname(kept);
+  const last = extname(kept);
+  // What follows the last dot of a long name can be most of it, and is no ending then.
+  const extension = Buffer.byteLength(last) > ENDING_BYTES ? "" : last;
   const stem = basename(kept, extension);
-  for (let tried = 1; tried < MOST_NAMES; tried += 1) {
-    const suffix = ` (${tried})${extension}`;
+  for (let tried = 0; tried < MOST_NAMES; tried += 1) {
+    const suffix = tried === 0 ? extension : ` (${tried})${extension}`;
     yield within(stem, 255 - Buffer.byteLength(suffix)) + suffix;
   }
 }

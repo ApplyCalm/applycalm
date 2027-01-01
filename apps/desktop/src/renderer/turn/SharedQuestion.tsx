@@ -16,6 +16,7 @@ import { useNames } from "./form-names.ts";
 import {
   askKey,
   begunWith,
+  choiceIn,
   comparedIn,
   type DraftFor,
   draftsFor,
@@ -135,7 +136,7 @@ function useAnswer({ step, seen }: Pick<SharedQuestionProps, "step" | "seen">) {
     options,
     differ,
     field,
-    chosen: options.find((option) => compared(option) === compared(text)),
+    chosen: choiceIn(options, text),
     inUse: (words: string) => compared(words) === compared(text),
     pick: (words: string, of?: DraftFor) => {
       const [first] = of?.own === false ? of.asks : [];

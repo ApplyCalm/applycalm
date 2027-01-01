@@ -5,8 +5,7 @@ import type { AskedQuestion } from "../../shared/asked-questions.ts";
 import type { JobView, QuestionAnswer } from "../../shared/job.ts";
 import type { WaitingJob } from "../frame/waiting-now.ts";
 import { unansweredQuestions } from "../workspace/live-questions.ts";
-import { plainChoice } from "@applycalm/core/same-question";
-import { askKey } from "./question-steps.ts";
+import { askKey, choiceIn } from "./question-steps.ts";
 import { draftOf, goesShared, notAgain, sharedDrafts, shownFor } from "./shared-drafts.ts";
 
 /** What the agent does once a form has its answer. "more" is another question of that form. */
@@ -36,9 +35,7 @@ interface Calls {
 
 /** The answer in the form's own spelling, where it is one of its choices. */
 const wordsFor = ({ options = [] }: AskedQuestion, text: string): string =>
-  options.includes(text)
-    ? text
-    : (options.find((option) => plainChoice(option) === plainChoice(text)) ?? text);
+  choiceIn(options, text) ?? text;
 
 function nextOf(view: JobView): AfterAnswer {
   if (unansweredQuestions(view).size > 0) return "more";

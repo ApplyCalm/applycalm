@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   askKey,
+  choiceIn,
   draftsFor,
   type Hand,
   handOf,
@@ -62,6 +63,13 @@ void test("what several forms ask comes once, before what one form asks", () => 
   assert.deepEqual([...second.hides], [1]);
   assert.equal(stepFor(steps, "2")?.kind, "together");
   assert.equal(stepFor(steps, "3")?.id, "3");
+});
+
+void test("the choice that is marked is the one in the same words, before one in another case", () => {
+  const options = ["1 mW", "1 MW"];
+  for (const option of options) assert.equal(choiceIn(options, option), option);
+  assert.equal(choiceIn(["Yes", "No"], "yes"), "Yes");
+  assert.equal(choiceIn(options, "2 MW"), undefined);
 });
 
 void test("a question of one form reads as it did", () => {

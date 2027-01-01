@@ -1,7 +1,11 @@
 // What the workspace keeps of an application whose page the person opens, or whose turn is due.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { shownAnswerFiles } from "@applycalm/core/answer-files";
-import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
+import {
+  ApplicationNotFound,
+  lastMovedToApplied,
+  listApplications,
+} from "@applycalm/core/applications";
 import { type Attention, attentionOf, isHold } from "@applycalm/core/attention";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { listCvs } from "@applycalm/core/cvs";
@@ -48,7 +52,7 @@ export const storedJob = (id: number) =>
     const needs = standsFor(yield* attentionOf(id), kept, (yield* listCvs).length);
     return {
       application: found,
-      appliedAt: yield* appliedAtOf(id),
+      appliedAt: yield* lastMovedToApplied(id),
       runs,
       helpers: yield* helpersOf(id),
       fit: yield* jobFit(id),

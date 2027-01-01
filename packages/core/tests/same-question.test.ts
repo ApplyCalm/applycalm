@@ -58,6 +58,9 @@ void test("different quantities and Roman numerals keep forms separate across wi
     assert.notEqual(key(`Have you worked with ${one}?`), key(`Have you worked with ${other}?`));
   }
   joins("How many ｄａｙｓ?", "How many days?");
+  // A small number sign, and an Arabic letter in the form that a PDF gives it.
+  joins("Years of experience with C\ufe5f?", "Years of experience with C#?");
+  joins("هل لديك رخصة قيادة أم \ufefb؟", "هل لديك رخصة قيادة أم لا؟");
   assert.equal(key("Choose", { options: ["ﾊﾞｽ"] }), key("Choose", { options: ["バス"] }));
 });
 

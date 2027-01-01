@@ -83,7 +83,7 @@ function endKind(last: RunEvent | undefined): AttentionKind | undefined {
 }
 
 /** The form the page sent by itself that still waits for Send it. */
-const heldForm = (events: readonly RunEvent[]): string | undefined => {
+export const heldForm = (events: readonly RunEvent[]): string | undefined => {
   const closed = new Set<string>();
   const last = events.findLast((event) => {
     if (event.kind === "heldEnded" || event.kind === "heldLetGo") closed.add(event.form);
