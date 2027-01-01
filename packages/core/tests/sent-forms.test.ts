@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
+import { addApplication } from "../src/applications.ts";
 import { fillAgain, handOff } from "../src/fill.ts";
 import { sentOf } from "../src/fork-hold.ts";
 import { noteHeld, noteLetGo } from "../src/held-forms.ts";
@@ -10,9 +11,11 @@ import { keepPostingAnswer } from "../src/postings.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { appliedByItself, lastMoveOf, noteMaybeSent, noteNotArrived } from "../src/sent-forms.ts";
 import { sentTimes } from "../src/sent-times.ts";
+import { storageLayer } from "../src/storage.ts";
 import { keptRecord, moveApplication } from "../src/tracking.ts";
-import { approved, atTime, inStore, iso, MINUTE, NOW, status } from "./filling.ts";
-import { inFolder } from "./folder.ts";
+import { readBeside } from "./alongside.ts";
+import { approved, atTime, inStore, iso, KESTREL, MINUTE, NOW, status } from "./filling.ts";
+import { inFolder, run } from "./folder.ts";
 
 const SITE = "apply.workable.example";
 
@@ -23,7 +26,7 @@ const arrives = (application: number) =>
 /** The events of the application's last run that this file is about. */
 const noted = async (folder: string, application: number) =>
   (await inStore(folder, runsOf(application)))
-    .flatMap((run) => run.events)
+    .flatMap(({ events }) => events)
     .filter(({ kind }) => kind === "applied" || kind === "maybeSent");
 
 void test("a form its page said arrived moves the application to Applied, with the day and the status before", () =>
@@ -38,6 +41,29 @@ void test("a form its page said arrived moves the application to Applied, with t
     const { moves, cv } = await inStore(folder, keptRecord(folder, application));
     assert.deepEqual(moves, [{ status: "applied", at: iso(NOW + MINUTE), site: SITE }]);
     assert.equal(cv?.file, "resume.pdf");
+  }));
+
+/** The moves in the record of a new application, read `steps` turns before its form arrives. */
+const readAsItArrives = (folder: string, steps: number) =>
+  Effect.gen(function* () {
+    const application = yield* addApplication(KESTREL);
+    yield* endRun(yield* startRun(application, "codex"), "ended");
+    const read = keptRecord(folder, application);
+    const { moves } = yield* readBeside(steps, read, arrives(application));
+    return moves.map((move) => ({ status: move.status, site: "site" in move ? move.site : null }));
+  });
+
+void test("a record read while the form arrives shows the move with its site, or no move yet", () =>
+  inFolder(async (folder) => {
+    // The form arrives later in each round, so in one of them it lands between two of the reads.
+    const steps = Array.from({ length: 32 }, (_, each) => each - 16);
+    const rounds = await run(
+      storageLayer(folder),
+      Effect.forEach(steps, (step) => readAsItArrives(folder, step)),
+    );
+    const moved = [{ status: "applied", site: SITE }];
+    for (const moves of rounds) assert.deepEqual(moves, moves.length === 0 ? [] : moved);
+    assert.equal(new Set(rounds.map(({ length }) => length)).size, 2, "No read met the arrival");
   }));
 
 void test("a form the person says did not arrive is filled again on their word, and its line asks no more", () =>

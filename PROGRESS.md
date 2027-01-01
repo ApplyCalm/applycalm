@@ -47,6 +47,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Settings rows, form pages, confirmations and the end of a held form in the desktop's pages now come from one place each, where two or more copies stood. Nothing changes for a person.
 - 2027-01-01 Comments in the desktop's pages that repeated the code are gone, and seven that were out of date or unclear are right again. Nothing changes for a person.
 - 2027-01-01 The check of the files that the phone app loads also looks into the server's contract, and refuses a database, a late import and a log behind a comment.
+- 2027-01-01 The record of an application never shows Applied without the site that confirmed it, also when it is read while the form arrives. The tests of a read beside a write now say when the two never met.
 - 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
 - 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.
 - 2027-01-01 After a crash, the app reads the record of a CV through one open file, so nothing can take its place between the check and the read.
@@ -84,4 +85,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The coverage check now rejects a part that has a folder but no report or only empty reports.
 - 2027-01-01 When two CVs list contracts that began together and ended on different dates, ApplyCalm flags a missing contract if the agent combines them during a correction.
 - 2027-01-01 The calendar recognises September in full. Job lists keep the last line when it fits exactly and check whole letters and digits when matching a quote.
-- 2027-01-01 A late edit or removal on the computer can no longer change a different answer saved in the meantime. The workspace keeps the highest answer number it has used.

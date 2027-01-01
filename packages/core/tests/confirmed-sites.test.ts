@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { Effect, Exit, References, Schema } from "effect";
+import { Effect, Exit, Schema } from "effect";
 import { addApplication, type ApplicationStatus, recordJob } from "../src/applications.ts";
 import {
   askSite,
@@ -19,6 +19,7 @@ import {
 } from "../src/runs.ts";
 import { backupDatabase, DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { moveApplication } from "../src/tracking.ts";
+import { readBeside } from "./alongside.ts";
 import { inFolder, run } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
 import { answerCard } from "./site-card.ts";
@@ -358,12 +359,8 @@ void test("the confirmed form and sites read beside a yes to a revoked host's ne
           yield* proposeRoute(runId, { kind: "employer_site", url: fresh, evidence: "Another." });
           yield* askSite(runId, alder);
           const before = yield* confirmedSite(appId);
-          const later = Effect.forEach(Array.from({ length: step }), () => Effect.yieldNow);
           const yes = answerCard(appId, { domain: alder, confirmed: true });
-          const both = Effect.all([Effect.andThen(later, confirmedSite(appId)), yes], {
-            concurrency: "unbounded",
-          });
-          const [during] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
+          const during = yield* readBeside(-step, confirmedSite(appId), yes);
           return { before, during, after: yield* confirmedSite(appId) };
         }),
       ),
@@ -373,6 +370,8 @@ void test("the confirmed form and sites read beside a yes to a revoked host's ne
       assert.deepEqual(after, { form: fresh, sites: [larkspur, fresh] });
       assert.deepEqual(during, during.form === fresh ? after : before);
     }
+    const seen = new Set(rounds.map(({ during }) => during.form));
+    assert.deepEqual(seen, new Set([larkspur, fresh]));
   }));
 
 void test("the confirmed form is read while the tool server's connection holds a write", () =>

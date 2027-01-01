@@ -22,7 +22,7 @@ import { languageOf } from "./languages.ts";
 import { noteNotApplication } from "./held-forms.ts";
 import { leaveLine } from "./leave-line.ts";
 import { SENT } from "./postings.ts";
-import { givenAnswers } from "./questions.ts";
+import { answersIn, givenAnswers } from "./questions.ts";
 import { wasSent } from "./sent-times.ts";
 import { ownHost } from "./confirmed.ts";
 import { changeApplication, confirmedHosts, runsOf, type StoredRun } from "./runs.ts";
@@ -188,20 +188,27 @@ const jobText = (workspace: string, application: number) =>
  * What the record of `application` keeps beside its row of the list: the employer's site the
  * person confirmed, the CV sent, the answers given on question cards, the job's text from job.md
  * in `workspace`, the person's moves and how long they were active in it. Each is left out when
- * the application has none.
+ * the application has none. One transaction reads all but the job's text, so a form that arrives
+ * meanwhile shows its move and its site together, or neither.
  */
 export const keptRecord = (workspace: string, application: number) =>
   Effect.gen(function* () {
-    yield* statusOf(application);
-    const runs = yield* runsOf(application);
-    return {
-      site: ownHost(runs, yield* confirmedHosts(application)) ?? null,
-      cv: yield* sentIn(runs),
-      answers: yield* givenAnswers(application),
-      job: yield* jobText(workspace, application),
-      moves: yield* movesOf(application, runs),
-      activeMs: yield* activeTimeOf(application),
-    };
+    const sql = yield* SqlClient.SqlClient;
+    const reading = Effect.gen(function* () {
+      yield* statusOf(application);
+      const runs = yield* runsOf(application);
+      return {
+        site: ownHost(runs, yield* confirmedHosts(application)) ?? null,
+        cv: yield* sentIn(runs),
+        answers: answersIn(runs),
+        moves: yield* movesOf(application, runs),
+        activeMs: yield* activeTimeOf(application),
+      };
+    });
+    const kept = yield* sql
+      .withTransaction(reading)
+      .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
+    return { ...kept, job: yield* jobText(workspace, application) };
   });
 
 /** The text of answers.json for `answers`. */
