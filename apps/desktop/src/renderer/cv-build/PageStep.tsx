@@ -211,7 +211,6 @@ interface SendPartsProps extends Omit<PageStepProps, "trouble"> {
   readonly again: string | undefined;
 }
 
-/** The parts read, and the one press that sends them to the agent. */
 function SendParts({ state, parts, steps, again }: SendPartsProps) {
   const { t } = useTranslation();
   const pick = useImportPick(state);

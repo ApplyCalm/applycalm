@@ -17,7 +17,6 @@ interface ToolCardProps {
   readonly children: ReactNode;
 }
 
-/** One AI to choose. The open one shows what to know about it, and its install and sign-in. */
 export function ToolCard({ tool, title, text, state, open, onOpen, children }: ToolCardProps) {
   const body = useId();
   return (

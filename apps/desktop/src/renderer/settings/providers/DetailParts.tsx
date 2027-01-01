@@ -1,7 +1,7 @@
 // What the page of Codex and the pages of the other providers are both made of.
 import type { TFunction } from "i18next";
 import { Download, ExternalLink } from "lucide-react";
-import type { MouseEvent, ReactNode, Ref } from "react";
+import type { MouseEvent, ReactElement, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
@@ -129,7 +129,7 @@ interface LocationRowProps {
   readonly provider: ProviderOverview;
   /** Whether the path set is the provider's own, which an added setup with none of its own runs. */
   readonly follows?: boolean;
-  readonly children?: ReactNode;
+  readonly children: ReactElement;
 }
 
 /** Where ApplyCalm found the provider's tool, and how. A path the person set stands in its field. */
@@ -153,7 +153,6 @@ export function LocationRow({ provider, follows = false, children }: LocationRow
         </span>
       </span>
     );
-  if (found === undefined && children === undefined) return null;
   return (
     <SettingsRow title={t("settings.providers.locationRow")} description={found} part="location">
       {children}

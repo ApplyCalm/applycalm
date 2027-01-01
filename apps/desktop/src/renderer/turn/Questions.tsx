@@ -111,7 +111,6 @@ interface AlsoAskedProps {
   readonly onTogether: () => void;
 }
 
-/** Under a question on a form's own card: how many others ask it, and the way to one answer. */
 function AlsoAsked({ ask, others, onTogether }: AlsoAskedProps) {
   const { t } = useTranslation();
   const locale = useLocale();

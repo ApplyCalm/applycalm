@@ -9,7 +9,6 @@ interface UsageFiltersProps {
   readonly change: (changes: Partial<UsageView>) => void;
 }
 
-/** What the page measures, and over which time. */
 export function UsageFilters({ speak, view, change }: UsageFiltersProps) {
   const { t } = speak;
   return (

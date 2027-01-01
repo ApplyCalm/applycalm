@@ -15,7 +15,6 @@ function Share({ share, locale }: { readonly share: number; readonly locale: Loc
   );
 }
 
-/** Tokens by kind, in a table whose bars show each one's share. */
 export function UsageKinds({
   speak,
   figures,

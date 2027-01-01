@@ -44,7 +44,6 @@ function show(event: MouseEvent<HTMLElement>, part: string) {
   control?.focus({ preventScroll: true });
 }
 
-/** Leads to the step that is missing. */
 function Lead({ missing }: { readonly missing: Missing }) {
   const { t } = useTranslation();
   const own = typeof missing === "string" ? undefined : missing;

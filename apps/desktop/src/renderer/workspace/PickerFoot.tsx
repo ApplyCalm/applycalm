@@ -6,7 +6,7 @@ import { PickerNotice } from "./PickerNotice.tsx";
 import type { usePickResult } from "./pending-picks.ts";
 
 type FootProps = Parameters<typeof PickerNotice>[0] & {
-  /** The speeds of the picked model, or null where it has one. */
+  /** The speeds of the picked model, or null when it has one speed, so no choice shows. */
   readonly speed: SpeedRow | null;
   readonly failed: ReturnType<typeof usePickResult>["failed"];
   readonly onPick: PickPart;

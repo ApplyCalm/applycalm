@@ -235,7 +235,6 @@ const offeredBy = (view: JobView | undefined): number[] =>
     section.lines.flatMap((line) => (line.change === undefined ? [] : [line.change.index])),
   ) ?? [];
 
-/** What the person reads on the CV changes card of `view`. */
 export const reviewOf = (view: JobView | undefined) => ({
   offered: offeredBy(view),
   revision: view?.tailored?.revision,

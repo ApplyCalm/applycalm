@@ -73,7 +73,6 @@ function wordsOf(item: Marked): string | undefined {
   return undefined;
 }
 
-/** The feed's marks, first to last. */
 export function marksOf(feed: readonly FeedItem[]): RailMark[] {
   const marks: RailMark[] = [];
   for (const [index, item] of feed.entries()) {

@@ -32,8 +32,6 @@ export type Section = (typeof SECTIONS)[number];
 export const isSettings = (route: string): boolean =>
   route === "settings" || route.startsWith("settings/");
 
-const OWN_ADDRESS: readonly Section[] = SECTIONS.filter((section) => section !== "providers");
-
 /**
  * The section an address shows, by the part after "settings": "settings/general" shows General.
  * "settings" alone and a provider's address, such as "settings/claude", show Providers.
@@ -41,7 +39,7 @@ const OWN_ADDRESS: readonly Section[] = SECTIONS.filter((section) => section !==
 export function sectionInRoute(route: string): Section {
   const parts = route.split("/");
   const named = parts[parts.indexOf("settings") + 1];
-  return OWN_ADDRESS.find((section) => section === named) ?? "providers";
+  return SECTIONS.find((section) => section === named) ?? "providers";
 }
 
 /** Each section's icon and its hue, which no neighbour has. */

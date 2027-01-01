@@ -20,7 +20,6 @@ export interface SharedAnswer {
   readonly save: boolean;
 }
 
-/** What came of the answer for one form. */
 export interface FormCame {
   readonly row: WaitingJob;
   readonly ask: AskedQuestion;

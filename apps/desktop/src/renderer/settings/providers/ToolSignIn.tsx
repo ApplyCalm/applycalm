@@ -136,7 +136,6 @@ interface ButtonsProps {
   readonly waiting?: boolean;
 }
 
-/** Sign in, or the running sign-in's page, its link and its Cancel. */
 export function ToolSignInButtons({ view, waiting = false }: ButtonsProps) {
   const { t } = useTranslation();
   const { state } = view;

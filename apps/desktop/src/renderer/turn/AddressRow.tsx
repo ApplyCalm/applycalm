@@ -13,7 +13,6 @@ export interface AddressJob extends WaitingJob {
   readonly asked: AskedAddress;
 }
 
-/** The facts that speak against an address, each on a line of its own. */
 export function Doubts({ row }: { readonly row: AddressJob }) {
   const { t } = useTranslation();
   const words: Record<AddressDoubt, string> = {

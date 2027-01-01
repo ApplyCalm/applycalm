@@ -69,11 +69,10 @@ function runningName(
   application: string,
 ): string | undefined {
   const job = jobs.find(({ id }) => id === running);
-  if (running === undefined || job === undefined) return undefined;
-  const { company } = job;
-  const same = jobs.some((one) => one.id === application && one.company === company);
-  if (company !== "" && !same) return company;
-  return unread.has(running) ? unread.get(running) : job.role;
+  if (job === undefined) return undefined;
+  const same = jobs.some((one) => one.id === application && one.company === job.company);
+  if (job.company !== "" && !same) return job.company;
+  return unread.has(job.id) ? unread.get(job.id) : job.role;
 }
 
 /** `jobs`, with what each goes by that the agent has not read yet, which tells two apart. */

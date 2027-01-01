@@ -177,7 +177,6 @@ interface ProvidersPanelProps {
   readonly full: boolean;
   readonly onRefresh: () => void;
   readonly onAdd: () => void;
-  /** The selected provider's settings. */
   readonly children: ReactNode;
 }
 
