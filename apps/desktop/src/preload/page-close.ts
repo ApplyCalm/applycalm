@@ -6,14 +6,11 @@ import {
   parsePageClosed,
   parsePagesKept,
 } from "../shared/page-close.ts";
+import { hears } from "./send.ts";
 
 export const pageCloseCalls: PageCloseBridge = {
   getPagesKept: async () => parsePagesKept(await ipcRenderer.invoke(PAGE_CLOSE_CHANNELS.kept)),
   closePage: async (close) =>
     parsePageClosed(await ipcRenderer.invoke(PAGE_CLOSE_CHANNELS.close, close)),
-  onPageAnswered: (listener) => {
-    const heard = () => listener();
-    ipcRenderer.on(PAGE_CLOSE_CHANNELS.answered, heard);
-    return () => ipcRenderer.off(PAGE_CLOSE_CHANNELS.answered, heard);
-  },
+  onPageAnswered: hears(PAGE_CLOSE_CHANNELS.answered),
 };
