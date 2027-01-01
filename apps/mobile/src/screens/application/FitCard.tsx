@@ -52,11 +52,15 @@ function Points({ title, points, icon, tone }: PointsProps) {
   );
 }
 
+/** Which CV is gone. The line on the proposed one stays after another pick, as on the computer. */
 function MissingCv({ fit, picked }: Pick<FitProps, "fit" | "picked">) {
   const { t } = useTranslation();
   const none = fit.cvs.length === 0;
-  if (fit.removed === undefined || (picked.cv !== undefined && picked.cv !== fit.proposed))
+  const isChosen = choiceOf(fit, picked).cv !== undefined;
+  const isOwnPick = picked.cv !== undefined && picked.cv !== fit.proposed;
+  if (!isChosen && (fit.removed === undefined || isOwnPick))
     return <Said>{none ? t("job.fit.pickedLast") : t("fit.pickedGone")}</Said>;
+  if (fit.removed === undefined) return null;
   const gone = { cv: isolated(fit.removed) };
   return <Said>{none ? t("job.fit.noneLeft", gone) : t("fit.proposedGone", gone)}</Said>;
 }
@@ -71,7 +75,7 @@ function CvPick({ open, off, fit, picked }: FitProps) {
     <Card>
       <View style={{ gap: SPACE.m, padding: SPACE.l }}>
         <Marked {...needMark("fit")} text={needWords(t, "fit")} state />
-        {chosen === undefined ? <MissingCv {...{ fit, picked }} /> : null}
+        <MissingCv {...{ fit, picked }} />
         {fit.cvs.length === 0 ? null : (
           <View
             accessibilityRole="radiogroup"

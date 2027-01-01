@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The phone's line that asks you to check your CV files stays until you close it, also when the phone locks. It no longer shows for a change that no CV can have, such as the pay you look for. A job link beside a very long run of spaces no longer freezes the phone app.
 - 2027-01-01 The phone asks you to choose again if your CV disappears and to check which files employers get if a profile reply is lost. VoiceOver announces trouble opening a site, and the Arabic confirmation warns that taking the computer’s version discards your edits.
 - 2027-01-01 When ApplyCalm starts on Android, it tries again to delete temporary CV copies left in its cache after a failed deletion or an interrupted read.
 - 2027-01-01 The phone reads a job link even when thousands of full stops follow it. Only currency codes in the list can come first in a salary search.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.
 - 2027-01-01 GitHub runs the check in six parts and the coverage in three, each on a machine of its own. The jobs check and coverage pass only when every part did.
 - 2027-01-01 Two tests that wait for a long question to be read had the 10 s limit, and one went over it on a busy GitHub computer and failed the test after it too. They have the 120 s of the other long reads now.
-- 2027-01-01 GitHub's `check`, `coverage` and `analyze` jobs leave the design pictures out of their checkout, which are 437 of its 476 MB. No check reads them.

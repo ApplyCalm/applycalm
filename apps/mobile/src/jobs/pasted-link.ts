@@ -10,7 +10,7 @@ const END = new RegExp(
   `${UNSEEN}|[<>"]|(?![!-~’])[\\p{Ps}\\p{Pe}\\p{Quotation_Mark}\\p{Terminal_Punctuation}…]`,
   "u",
 );
-const AROUND = new RegExp(`^${UNSEEN}+|${UNSEEN}+$`, "gu");
+const NOTHING = new RegExp(`^${UNSEEN}*$`, "u");
 
 /** What closes a sentence or a quotation after a link. */
 const AFTER = /[.,;:!?'’]$/;
@@ -37,9 +37,11 @@ function trimmed(link: string): string {
 }
 
 export function linkIn(text: string): string | undefined {
-  const [found] = /https?:\/\/[^]*/i.exec(text) ?? [];
-  const [whole = ""] = found?.split(END, 1) ?? [];
+  const at = text.search(/https?:\/\//i);
+  if (at === -1) return undefined;
+  const [whole = ""] = text.slice(at).split(END, 1);
+  const around = [text.slice(0, at), text.slice(at + whole.length)];
   // A link that was copied by itself can end in any sign.
-  const link = text.replaceAll(AROUND, "") === whole ? whole : trimmed(whole);
+  const link = around.every((part) => NOTHING.test(part)) ? whole : trimmed(whole);
   return /^https?:\/\/[^/]/i.test(link) ? link : undefined;
 }

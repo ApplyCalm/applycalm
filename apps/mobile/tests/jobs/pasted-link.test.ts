@@ -28,6 +28,14 @@ void test("a long run of punctuation after a job link still leaves the link", ()
   assert.equal(linkIn(`See (${JOB})${")]!".repeat(20_000)}`), JOB);
 });
 
+// A search that starts again at each space would take minutes here.
+void test("a job link is found beside a long run of spaces", () => {
+  const spaces = " ".repeat(400_000);
+  assert.equal(linkIn(`${JOB}!${spaces}x`), JOB);
+  assert.equal(linkIn(`x${spaces}${JOB}!`), JOB);
+  assert.equal(linkIn(`${spaces}${JOB}!${spaces}`), `${JOB}!`);
+});
+
 void test("a text without a link gives none", () => {
   for (const text of ["", "Rana Example, 12 Sample Street", "jobs.example.com/12", "https://"])
     assert.equal(linkIn(text), undefined);
