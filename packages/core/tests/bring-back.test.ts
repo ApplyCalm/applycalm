@@ -275,6 +275,20 @@ void test("a pack made before a CV was brought and given up is ready again", () 
     assert.deepEqual(await inStore(folder, attentionOf(id)), ready);
   }));
 
+/** A form ended as `how`, and no note tells of the press that let it go. */
+const endedAs =
+  (how: { readonly sent: boolean; readonly noAnswer?: true }) =>
+  async (folder: string, { id }: { readonly id: number }) => {
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    const at = new Date(NOW).toISOString();
+    const notes = [
+      { kind: "held", form: "4f0c", site: HOST, at },
+      { kind: "heldEnded", form: "4f0c", ...how, at },
+    ] as const;
+    await inStore(folder, append(run, notes));
+    await atTime(folder, NOW, endRun(run, "ended"));
+  };
+
 const REFUSALS: readonly [
   string,
   string,
@@ -333,6 +347,12 @@ const REFUSALS: readonly [
       await inStore(folder, append(run, notes));
       await atTime(folder, NOW, endRun(run, "ended"));
     },
+  ],
+  ["sent its form, with the note of the press lost", "form", endedAs({ sent: true })],
+  [
+    "had no answer for its form, with the note of the press lost",
+    "form",
+    endedAs({ sent: false, noAnswer: true }),
   ],
 ];
 for (const [what, reason, make] of REFUSALS)

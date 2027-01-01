@@ -33,8 +33,9 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 /** The application holds no CV brought back that its person could still give up. */
 export class NothingBrought extends Data.TaggedError("NothingBrought")<{ readonly id: number }> {}
 
-// A form held counts while it waits. One that ended unsent says nothing of the CV, also as the app
-// runs: the person handed the page back or left it, or a newer form took its place.
+// A form held counts while it waits, and once its site may have it. One that ended unsent says nothing
+// of the CV, also as the app runs: the person handed the page back or left it, or a newer form took
+// its place.
 const IN_FORM: readonly RunEvent["kind"][] = [
   "filled",
   "attached",
@@ -42,13 +43,15 @@ const IN_FORM: readonly RunEvent["kind"][] = [
   "question",
   "heldLetGo",
 ];
+const mayBeSent = (event: RunEvent) =>
+  event.kind === "heldEnded" && (event.sent || event.noAnswer === true);
 
 /** Whether the agent began the form since the CV was approved, or a page holds a form for Send it. */
 function formBegun(runs: readonly StoredRun[]): boolean {
   const card = sinceCard(runs);
   const approved = card.findLastIndex((event) => event.kind === "tailorApproved");
   const since = approved === -1 ? [] : card.slice(approved);
-  if (since.some((event) => IN_FORM.includes(event.kind))) return true;
+  if (since.some((event) => IN_FORM.includes(event.kind) || mayBeSent(event))) return true;
   return heldForm(runs.flatMap((run) => run.events)) !== undefined;
 }
 

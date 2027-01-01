@@ -29,8 +29,9 @@ export interface HeldJournal {
   readonly write: (records: readonly HeldRecord[]) => void;
   /**
    * Gives the database what the file held as the app last ended, and answers with the forms that wait
-   * by their notes and were surely not sent. A file with a note that nobody can read or the database
-   * refuses goes aside, and no start gives a form it may name. `failed` reports each.
+   * by their notes and were surely not sent. A file with a note that nobody can read goes aside, and
+   * no start gives a form it may name. A note the database refuses stays in the file for the next
+   * start, and its form is not given while it does. `failed` reports each.
    */
   readonly replay: (
     workspace: Workspace,
@@ -79,12 +80,18 @@ export function heldJournal(folder: string): HeldJournal {
   const file = join(folder, HELD_JOURNAL);
   // The ids of the forms that nobody knows to have been sent or not.
   const unsureFile = join(folder, "held-unsure.json");
+  // What the database refused as the app started. A later start may keep it, so it stays in the file.
+  let refused: readonly HeldRecord[] = [];
   // What the last start could not write down. Until it is, no note takes the place of the file.
   let owed: (() => void) | undefined;
-  const write = (records: readonly HeldRecord[]) => {
+  const settle = () => {
     owed?.();
     owed = undefined;
-    put(file, records.length === 0 ? undefined : written(records));
+  };
+  const write = (records: readonly HeldRecord[]) => {
+    settle();
+    const all = [...refused, ...records];
+    put(file, all.length === 0 ? undefined : written(all));
   };
   return {
     write,
@@ -95,38 +102,40 @@ export function heldJournal(folder: string): HeldJournal {
         failed(error);
       };
       const known = attempt(unsureFile, parseIds, unread).flat();
-      const refused: string[] = [];
-      for (const one of attempt(file, parseList, unread).flat()) {
-        let form: string | undefined;
+      const given = attempt(file, parseList, unread).flat();
+      const left: HeldRecord[] = [];
+      for (const one of given) {
+        let record: HeldRecord | undefined;
         try {
-          const record = parseRecord(one);
-          form = formOf(record);
+          record = parseRecord(one);
           await workspace(keepRecord(record));
         } catch (error) {
-          if (form === undefined) unread(error);
+          if (record === undefined) unread(error);
           else {
-            refused.push(form);
+            left.push(record);
             failed(error);
           }
         }
       }
+      refused = left;
       const waiting = await workspace(waitingForms);
-      const unsure = waiting.filter(
-        ({ form }) => !isWhole || known.includes(form) || refused.includes(form),
-      );
+      const unsure = waiting.filter(({ form }) => !isWhole || known.includes(form));
       owed = () => {
         // The list first, so a stop between the two leaves no form that only the file names.
         const ids = unsure.map(({ form }) => form);
         put(unsureFile, ids.length === 0 ? undefined : JSON.stringify(ids));
-        if (!isWhole || refused.length > 0) setAside(folder, file);
+        if (!isWhole) setAside(folder, file);
       };
       try {
-        write([]);
+        // A file the database took nothing of stays as it is, as the disk may be full.
+        if (isWhole && left.length === given.length) settle();
+        else write([]);
       } catch (error) {
         failed(error);
         return [];
       }
-      return waiting.filter((one) => !unsure.includes(one));
+      const named = left.map(formOf);
+      return waiting.filter((one) => !unsure.includes(one) && !named.includes(one.form));
     },
   };
 }

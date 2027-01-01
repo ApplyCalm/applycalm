@@ -208,7 +208,7 @@ for (const [what, name, plant] of [
     assert.deepEqual(await run.notes(), notes);
   });
 
-void test("a note the database refuses makes its own form unsure, and does not come back", async () => {
+void test("no start ends the form of a note the database refuses, and each start tries that note again", async () => {
   const run = await holding();
   await run.sends(OTHER);
   // No run has this number, so the note can't be kept.
@@ -217,8 +217,8 @@ void test("a note the database refuses makes its own form unsure, and does not c
     run.journal,
     JSON.stringify([{ kind: "held", application: run.application, note }]),
   );
-  assert.equal((await settledOf(run)).length, 1);
-  assert.deepEqual(await settledOf(run), []);
+  for (let starts = 0; starts < 2; starts += 1) assert.equal((await settledOf(run)).length, 1);
+  assert.equal(existsSync(run.unsure), false);
   const notes = [heldNote("4f0c"), heldNote(OTHER), ...unsent(OTHER), cutOff];
   assert.deepEqual(await run.notes(), notes);
 });

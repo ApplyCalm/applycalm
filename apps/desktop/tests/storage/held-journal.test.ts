@@ -150,17 +150,58 @@ void test("the notes of an application removed since are left out, and the rest 
   assert.equal(existsSync(file), false);
 });
 
-void test("a note the database refuses at the start is reported and goes aside, and the rest are kept", async () => {
+void test("a note the database refuses at the start is reported and stays in the file", async () => {
+  const { folder, application, notes, file } = await released();
+  const at = "2026-12-22T10:00:00.000Z";
+  const lost = {
+    kind: "held",
+    application,
+    note: { form: "9a1b", site: "a.example", at, run: 9_999 },
+  };
+  const ended = { kind: "ended", application, note: { form: "4f0c", sent: true, at } };
+  writeFileSync(file, JSON.stringify([lost, ended]));
+  assert.equal((await startAgain(folder)).length, 1);
+  assert.deepEqual((await notes()).at(-1), sent);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), [lost]);
+});
+
+void test("a start with every note refused leaves the file alone, as the disk may be full", async () => {
+  const { folder, application, file } = await released();
+  const at = "2026-12-22T10:00:00.000Z";
+  const note = { form: "9a1b", site: "a.example", at, run: 9_999 };
+  const lost = JSON.stringify([{ kind: "held", application, note }]);
+  writeFileSync(file, lost);
+  // Nothing can be written where the fresh file would go.
+  mkdirSync(`${file}.new`);
+  assert.equal((await startAgain(folder)).length, 1);
+  assert.equal(readFileSync(file, "utf8"), lost);
+});
+
+void test("a start that cannot write the file again reports it and goes on", async () => {
   const { folder, application, notes, file } = await released();
   const at = "2026-12-22T10:00:00.000Z";
   const note = { form: "9a1b", site: "a.example", at, run: 9_999 };
   const ended = { kind: "ended", application, note: { form: "4f0c", sent: true, at } };
-  const text = JSON.stringify([{ kind: "held", application, note }, ended]);
-  writeFileSync(file, text);
-  assert.equal((await startAgain(folder)).length, 1);
+  writeFileSync(file, JSON.stringify([{ kind: "held", application, note }, ended]));
+  mkdirSync(`${file}.new`);
+  assert.equal((await startAgain(folder)).length, 2);
   assert.deepEqual((await notes()).at(-1), sent);
-  assert.equal(readFileSync(join(folder, "held-notes-unread-1.json"), "utf8"), text);
-  assert.deepEqual(await startAgain(folder), []);
+});
+
+void test("a note of this run stands behind one the database refused, and never takes its place", async () => {
+  const { folder, application, file } = await released();
+  const at = "2026-12-22T10:00:00.000Z";
+  const note = { form: "9a1b", site: "a.example", at, run: 9_999 };
+  const lost = { kind: "held", application, note } as const;
+  const ended = { kind: "ended", application, note: { form: "4f0c", sent: true, at } } as const;
+  writeFileSync(file, JSON.stringify([lost]));
+  const journal = heldJournal(folder);
+  await journal.replay(openWorkspace(folder), () => undefined);
+  const inFile = (): unknown => JSON.parse(readFileSync(file, "utf8"));
+  journal.write([ended]);
+  assert.deepEqual(inFile(), [lost, ended]);
+  journal.write([]);
+  assert.deepEqual(inFile(), [lost]);
 });
 
 void test("a record that cannot be read costs none of the others, and its file is set aside", async () => {
