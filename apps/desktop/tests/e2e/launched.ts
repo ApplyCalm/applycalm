@@ -1,12 +1,16 @@
 // A started app as a test waits for it: its DevTools address, its first page, and its end.
 import type { ChildProcess } from "node:child_process";
 import { Schema } from "effect";
+import { codeOfEnd } from "../../src/main/limit-end.ts";
 
 /** Whether `child` has ended, or never began. */
 export const isOver = (child: ChildProcess): boolean =>
   child.pid === undefined || child.exitCode !== null || child.signalCode !== null;
 
-/** The code `child` ends with. One still running after `ms` is killed, and fails. */
+/**
+ * The code `child` ends with, which is 0 for a quit its own limit ended (limit-end.ts). One still
+ * running after `ms` is killed, and fails.
+ */
 export function exitCode(child: ChildProcess, ms: number): Promise<number | null> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -17,9 +21,9 @@ export function exitCode(child: ChildProcess, ms: number): Promise<number | null
       clearTimeout(timer);
       reject(error);
     });
-    child.once("exit", (code) => {
+    child.once("exit", (code, signal) => {
       clearTimeout(timer);
-      resolve(code);
+      resolve(codeOfEnd(code, signal));
     });
   });
 }

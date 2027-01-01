@@ -1,6 +1,7 @@
 // What a dev run watches, and how it ends (dev.ts).
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { codeOfEnd } from "../src/main/limit-end.ts";
 
 const desktop = fileURLToPath(new URL("..", import.meta.url));
 const repo = join(desktop, "..", "..");
@@ -15,5 +16,6 @@ export const WATCHED = [
   ),
 ];
 
-/** What the dev run exits with, once its app exited with `code`, or by a signal with none. */
-export const endOf = (code: number | null): number => code ?? 1;
+/** What the dev run exits with, once its app exited with `code`, or by `signal` with none. */
+export const endOf = (code: number | null, signal: NodeJS.Signals | null): number =>
+  codeOfEnd(code, signal) ?? 1;

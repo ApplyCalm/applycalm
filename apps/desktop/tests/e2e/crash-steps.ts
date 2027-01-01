@@ -39,10 +39,18 @@ function devTools(userData: string): string {
 
 const isApp = (url: string) => url.startsWith("applycalm://");
 
+/** What DevTools shows of the app on `userData`: its windows, tabs and workers. */
+const targetsOf = async (userData: string) =>
+  readTargets(await fetch(`${devTools(userData)}/json/list`).then((answer) => answer.json()));
+
+/** Whether the app's own window is open, as DevTools tells it. It fails once the app has left. */
+export const windowIsOpen = async (userData: string): Promise<boolean> =>
+  (await targetsOf(userData)).some(({ url }) => isApp(url));
+
 /** The DevTools connection of the page at an address `is` takes, with the events it hears. */
 async function connected(userData: string, is: (url: string) => boolean) {
-  const list = await fetch(`${devTools(userData)}/json/list`).then((answer) => answer.json());
-  const target = readTargets(list).find(({ type, url }) => type !== "worker" && is(url));
+  const targets = await targetsOf(userData);
+  const target = targets.find(({ type, url }) => type !== "worker" && is(url));
   if (target?.webSocketDebuggerUrl === undefined) throw new Error("No page of the app is there");
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   const heard: string[] = [];

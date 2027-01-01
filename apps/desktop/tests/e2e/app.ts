@@ -16,6 +16,7 @@ import { after, afterEach, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { type Browser, type CDPSession, chromium, type Locator, type Page } from "playwright-core";
+import { codeOfEnd, LIMIT_SIGNAL } from "../../src/main/limit-end.ts";
 import type { Section } from "../../src/renderer/settings/sections.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
@@ -70,6 +71,8 @@ export interface RunningApp {
   readonly close: () => Promise<void>;
   /** Waits until the app has quit by itself with 0, as after its window closed, or fails. */
   readonly quits: () => Promise<void>;
+  /** Whether the limit of its quit ended the app, and not Chromium (quit-limit.ts). */
+  readonly endedAtLimit: () => boolean;
 }
 
 export function appExecutable(): string {
@@ -179,13 +182,15 @@ function exitedWithin(child: ChildProcess, ms: number): Promise<boolean> {
   ]);
 }
 
-/** How `child` ended: "quit" when it exited with 0, or what it ended with. */
+/** How `child` ended: "quit" when it exited with 0 or by its own limit, or what it ended with. */
 const endingOf = (child: ChildProcess): string =>
-  child.exitCode === 0 ? "quit" : `ended with ${String(child.signalCode ?? child.exitCode)}`;
+  codeOfEnd(child.exitCode, child.signalCode) === 0
+    ? "quit"
+    : `ended with ${String(child.signalCode ?? child.exitCode)}`;
 
-// Longer than the 13 s the app gives its own stops (quit.ts) and the 10 s after them in which
-// Chromium waits for its network process to end (browser_process_io_thread.cc).
-const QUIT_MS = 25_000;
+// The most a quit may take on a Mac, and two seconds more: 13 s for the app's stops (quit.ts), 5 s for
+// the save of the sites' data (sites-saved.ts) and 12 s until the limit ends the app (limit-end.ts).
+const QUIT_MS = 32_000;
 
 /** Closes the app, and answers how it ended, as `endingOf` says, unless it had to be killed. */
 async function closed(child: ChildProcess, browser: Browser | undefined): Promise<string> {
@@ -238,6 +243,8 @@ function startedInTest<Child extends ChildProcess>(
 function quitOrFail(ending: string): void {
   if (ending !== "quit") throw new Error(`The app ${ending}`);
 }
+
+const endedAtLimit = (child: ChildProcess) => () => child.signalCode === LIMIT_SIGNAL;
 
 /** Waits up to STEP_MS for `child` to quit by itself, and fails unless it quit with 0. */
 const quitsBy = (child: ChildProcess) => async () => {
@@ -368,7 +375,7 @@ export async function startApp(
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(userData);
       quitOrFail(ending);
     };
-    return { page, close, quits: quitsBy(child) };
+    return { page, close, quits: quitsBy(child), endedAtLimit: endedAtLimit(child) };
   } catch (error) {
     await stop(child, browser, userData);
     throw error;
@@ -414,7 +421,7 @@ export async function startDevApp(
       if (cues.APPLYCALM_FAIL === undefined) assertNoErrorsLogged(`${userData} Dev`);
       quitOrFail(ending);
     };
-    return { page, close, quits: quitsBy(child) };
+    return { page, close, quits: quitsBy(child), endedAtLimit: endedAtLimit(child) };
   } catch (error) {
     await stop(child, browser, userData);
     throw error;
