@@ -106,6 +106,16 @@ void test("a first import makes the profile, the jobs, the kept entries and one 
   );
 });
 
+void test("a CV's language is saved by its code, also where the agent gave its name", async () => {
+  const folder = fresh();
+  const cvs = PROPOSAL.cvs.map((read, at) => ({ ...read, language: ["Both", "Arabic"][at] ?? "" }));
+  await run(folder, saveImport({ ...PROPOSAL, cvs }, INPUT, none(folder)));
+  assert.deepEqual(
+    (await run(folder, listCvs)).map((one) => one.language),
+    ["ar", "Both"],
+  );
+});
+
 void test("what My profile holds is not saved twice, and new entries join its job", async () => {
   const folder = fresh();
   const {

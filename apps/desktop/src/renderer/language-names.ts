@@ -1,6 +1,6 @@
 // Languages by name, in the app's language, for a list to pick one from and for the cards that
 // name one (ARCHITECTURE §12.5). The names are the platform's own, so any language has one.
-import { canonicalCode, isLanguageCode } from "@applycalm/core/languages";
+import { canonicalCode, isLanguageCode, LANGUAGE_CODES } from "@applycalm/core/languages";
 import { type Language, LANGUAGES } from "../shared/languages.ts";
 
 /** The name of the language with `code` in the app's language, or `code` where it has none. */
@@ -13,19 +13,10 @@ export function nameOfLanguage(code: string, language: Language): string {
 export const screenLanguages = () =>
   LANGUAGES.map((value) => ({ value, label: nameOfLanguage(value, value) }));
 
-const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
-
-// Languages a job may ask for that have no two-letter code. The platform names hundreds more, old
-// ones among them, so the list names these alone.
-const LONGER = "ast bho ceb ckb fil gsw haw kab kea kok mai mni nso pcm sat tet yue zgh".split(" ");
-
-/** Every code of two letters or of LONGER the platform names, once for each language: no old code. */
+/** Every code of core's list that the platform names. */
 function namedCodes(language: Language): string[] {
   const names = new Intl.DisplayNames(language, { type: "language", fallback: "none" });
-  const short = LETTERS.flatMap((first) => LETTERS.map((second) => first + second));
-  return [...short, ...LONGER].filter(
-    (code) => canonicalCode(code) === code && names.of(code) !== undefined,
-  );
+  return LANGUAGE_CODES.filter((code) => names.of(code) !== undefined);
 }
 
 /**

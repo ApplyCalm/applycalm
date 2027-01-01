@@ -36,9 +36,9 @@ void test("a Word copy beside ApplyCalm's PDF goes first where a PDF loses lette
 });
 
 void test("a CV needs a Word copy where its script loses letters in a PDF", () => {
-  for (const language of ["ar", "ar_EG", "he", "fa", "hi", "ja", "zh-CN"])
+  for (const language of ["ar", "ar_EG", "he", "fa", "hi", "ja", "zh-CN", "Arabic", "العربية"])
     assert.equal(needsWordCopy(language), true, language);
-  for (const language of ["en", "pt-BR", "ru", "ko", "zh-TW", "any words"])
+  for (const language of ["en", "pt-BR", "ru", "ko", "zh-TW", "Chinese (Traditional)", "any words"])
     assert.equal(needsWordCopy(language), false, language);
 });
 

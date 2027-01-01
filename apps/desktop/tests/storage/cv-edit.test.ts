@@ -132,6 +132,17 @@ void test("a save changes the CV's words, language, entries and the order of its
   );
 });
 
+void test("a language saved by its name opens as its code, and a save leaves the word until the person picks another", async () => {
+  const { workspace, cv, save, open } = await withCv();
+  const kept = async () => (await workspace(listCvs))[0]?.language;
+  await save({ language: "Arabic" });
+  assert.equal((await open(cv))?.language, "ar");
+  await save({ language: "ar", name: "Maps again" });
+  assert.equal(await kept(), "Arabic");
+  await save({ language: "de" });
+  assert.equal(await kept(), "de");
+});
+
 void test("skills left in their entries' order go on following the entries", async () => {
   const { workspace, role, study, save } = await withCv();
   await save({ entries: [study, role], skillOrder: ["SQL", "QGIS", "Statistics"] });

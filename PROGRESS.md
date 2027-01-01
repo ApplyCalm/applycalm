@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A CV whose language an AI saved by its name, such as "Arabic", counts as one in that language. It was printed from left to right under English headings, and a form got its PDF before the Word file (Next 1451).
 - 2027-01-01 The first page of a long Arabic CV says to a screen reader that it has the words of the whole CV, and a CV of more than 200,000 characters sends none, as the council asked. A CV whose language is saved by its name is Next 1451.
 - 2027-01-01 A screen reader on the phone hears every line of an Arabic CV of two pages or more. PDF.js misreads Arabic, so the first page carries the CV's own lines, and each later page says that they are there. ApplyCalm on another computer does the same (Next 1450).
 - 2027-01-01 The council's second round on the sidebar and the kept tabs found four more points, now fixed. A phone that lets a page go tells the waiting line too, and two end-to-end tests find Working on again.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The check of the files that the phone app loads also looks into the server's contract, and refuses a database, a late import and a log behind a comment.
 - 2027-01-01 The record of an application never shows Applied without the site that confirmed it, also when it is read while the form arrives. The tests of a read beside a write now say when the two never met.
 - 2027-01-01 Two cuts of the desktop's repeated code are corrected, one of which had made the code longer. Nothing changes for a person.
-- 2027-01-01 The tests of the desktop's main process and scripts fail when what they name breaks, and their titles say what they check.

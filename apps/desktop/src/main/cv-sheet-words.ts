@@ -1,5 +1,5 @@
 // A CV's words in a language the app's own screens are not in (ARCHITECTURE §12.4).
-import { codeOfTag } from "@applycalm/core/languages";
+import { codeOfLanguage } from "@applycalm/core/languages";
 import sheets from "../../locales/cv-sheet.json" with { type: "json" };
 
 /** The words of a printed CV as the message files hold them, with {{from}} and {{to}} for years. */
@@ -9,7 +9,7 @@ const SHEETS: ReadonlyMap<string, Sheet> = new Map(Object.entries(sheets));
 
 /** The table's words for `language`, by its script or its region before the language alone. */
 export function sheetIn(language: string): Sheet | undefined {
-  const tag = codeOfTag(language);
+  const tag = codeOfLanguage(language);
   if (tag === undefined) return undefined;
   const { language: base, script = "", region = "" } = new Intl.Locale(tag).maximize();
   const code = base === "nb" ? "no" : base;

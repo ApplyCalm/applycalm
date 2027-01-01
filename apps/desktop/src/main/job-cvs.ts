@@ -1,6 +1,7 @@
 // The CVs an application's cards show: the person's own, and any they removed since that the
 // application names, so its card keeps that CV's name.
 import { everyCv, listCvs } from "@applycalm/core/cvs";
+import { languageAsCode } from "@applycalm/core/languages";
 import type { StoredRun } from "@applycalm/core/runs";
 import { Effect } from "effect";
 
@@ -15,7 +16,7 @@ export const cvsOfJob = (runs: readonly StoredRun[]) =>
       .map(({ id, name, language, title }) => ({
         id: String(id),
         name,
-        language,
+        language: languageAsCode(language),
         title,
         ...(saved.has(id) ? {} : { removed: true as const }),
       }));

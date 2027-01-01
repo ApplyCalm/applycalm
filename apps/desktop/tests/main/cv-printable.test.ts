@@ -219,11 +219,23 @@ void test("an Arabic CV prints right to left, and a section with no entry is lef
   );
 });
 
-void test("a CV prints in its own language's direction, and one named in words left to right", () => {
-  const directions = ["fa", "ar-EG", "ar_EG", "de", "Klingon, spoken"].map(
-    (language) => printableCv({ ...cv([5]), language }, PROFILE, ENTRIES, WORDS).direction,
-  );
-  assert.deepEqual(directions, ["rtl", "rtl", "rtl", "ltr", "ltr"]);
+void test("a CV prints in its own language and its direction, also where an AI named it in words", () => {
+  const printed = ["fa", "ar_EG", "Arabic", "de", "Klingon, spoken"].map((language) => {
+    const { direction, language: said } = printableCv(
+      { ...cv([5]), language },
+      PROFILE,
+      ENTRIES,
+      WORDS,
+    );
+    return [said, direction];
+  });
+  assert.deepEqual(printed, [
+    ["fa", "rtl"],
+    ["ar-EG", "rtl"],
+    ["ar", "rtl"],
+    ["de", "ltr"],
+    ["Klingon, spoken", "ltr"],
+  ]);
 });
 
 void test("a CV that lists an entry the profile no longer holds fails, naming it", () => {
@@ -237,6 +249,7 @@ void test("a CV's words are in its own language, and English's for a language wi
     [arabic.experience, arabic.skills, arabic.years("2019", "2022"), arabic.toNow("2022")],
     ["الخبرة", "المهارات", "2019 إلى 2022", "2022 حتى الآن"],
   );
+  assert.equal(cvWords(messages, "Arabic").experience, arabic.experience);
   const read = [
     ["fr-CA", "Expérience professionnelle", "2019 à 2022", "2022 à aujourd’hui"],
     ["pt_BR", "Experiência profissional", "2019 a 2022", "2022 até o momento"],
@@ -248,6 +261,7 @@ void test("a CV's words are in its own language, and English's for a language wi
     ["ja", "職歴", "2019年から2022年", "2022年から現在"],
     ["zh-CN", "工作经历", "2019年至2022年", "2022年至今"],
     ["zh-TW", "工作經歷", "2019年至2022年", "2022年至今"],
+    ["Chinese (Traditional)", "工作經歷", "2019年至2022年", "2022年至今"],
     ["eu", "Experience", "2019 to 2022", "2022 to now"],
     ["Basque or English", "Experience", "2019 to 2022", "2022 to now"],
   ];

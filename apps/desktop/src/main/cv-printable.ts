@@ -1,7 +1,7 @@
 // A stored CV as the print template takes it (ARCHITECTURE §7, step 4). The owner chose on
 // 2026-12-02 that a CV prints as jobs with their entries, then education and certifications.
 import type { StoredCv } from "@applycalm/core/cvs";
-import { codeOfTag } from "@applycalm/core/languages";
+import { codeOfLanguage, languageAsCode } from "@applycalm/core/languages";
 import { cvSkills } from "@applycalm/core/cv-skills";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { PrintableCv, PrintableEntry, PrintableSection } from "@applycalm/resume-engine/print";
@@ -30,7 +30,7 @@ export interface CvWords {
  * not in, or English's for a language in neither.
  */
 export function cvWords(messages: i18n, language: string): CvWords {
-  const own = languageOfTag(language);
+  const own = languageOfTag(languageAsCode(language));
   const sheet = own === undefined ? sheetIn(language) : undefined;
   if (sheet !== undefined) {
     const { years, toNow, ...headings } = sheet;
@@ -134,11 +134,11 @@ export function printableCv(
   const shown = listed(cv, entries);
   const ofType = (type: StoredEntry["type"]) => shown.filter((found) => found.type === type);
   const unplaced = shown.filter((found) => isWork(found) && found.roleId === null);
-  const code = codeOfTag(cv.language);
+  const code = codeOfLanguage(cv.language);
   const contact = [profile?.email, profile?.phone, profile?.location, ...(profile?.links ?? [])];
   return {
     template: templateOf(cv.template),
-    language: cv.language,
+    language: code ?? cv.language,
     direction: code === undefined ? "ltr" : directionOf(code),
     name: profile?.fullName ?? "",
     title: cv.title,

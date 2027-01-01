@@ -9,6 +9,7 @@ import {
   withOriginals,
 } from "@applycalm/core/cv-originals";
 import { addCv, listCvs, updateCv } from "@applycalm/core/cvs";
+import { languageAsCode } from "@applycalm/core/languages";
 import {
   addEntry,
   type Entry,
@@ -279,7 +280,8 @@ const saveCv = (
     // once, where it first stands, as the owner chose on 2026-12-08.
     const named = new Set(read.entryIds.flatMap((id) => rows.ids.get(id) ?? []));
     const entryIds = [...named].filter((id) => !rows.keptOut.has(id));
-    const { language, summary } = read;
+    const { summary } = read;
+    const language = languageAsCode(read.language);
     const id = yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
     if (original.file === undefined) return id;
     const inFile = original.holds.flatMap((entry) => rows.ids.get(entry.id) ?? []);
