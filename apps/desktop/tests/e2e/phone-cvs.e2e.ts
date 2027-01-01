@@ -10,7 +10,7 @@ import { CvCovers, coverOf } from "../../../mobile/src/jobs/cv-covers.ts";
 import { typing } from "../../../mobile/src/jobs/cv-draft.ts";
 import { CvDesk } from "../../../mobile/src/jobs/cv-desk.ts";
 import { CvList } from "../../../mobile/src/jobs/cv-list.ts";
-import { CvPages } from "../../../mobile/src/jobs/cv-pages.ts";
+import { CvPages } from "@applycalm/core/phone-side/cv-pages";
 import type { CvShown } from "../../../mobile/src/jobs/open-cv.ts";
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { LIMIT, shown, watchFront } from "./app.ts";

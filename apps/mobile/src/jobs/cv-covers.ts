@@ -2,13 +2,8 @@
 // They are held in memory alone, and only while the list is before the person.
 import { CvPicture } from "@applycalm/core/phone-link/cvs";
 import { Option, Schema } from "effect";
+import type { SentCv } from "@applycalm/core/phone-side/cv-pages";
 import type { Ask } from "@applycalm/core/phone-side/open-job";
-
-/** The file of a CV that employers get: the person's own, or ApplyCalm's PDF. */
-export interface SentCv {
-  readonly id: string;
-  readonly own: boolean;
-}
 
 /** The JPEG of each in base64, or `none` for a file with no picture, as a Word file is. */
 type Covers = ReadonlyMap<string, string>;

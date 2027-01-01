@@ -2,12 +2,12 @@
 // with everything that is still on its way.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { CvPage } from "@applycalm/core/phone-link/job";
 import type { Schema } from "effect";
-import { CvPages } from "../../src/jobs/cv-pages.ts";
-import type { CallEnd } from "@applycalm/core/phone-side/calls";
-import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import type { CvPage } from "../../src/phone-link/job.ts";
+import type { CallEnd } from "../../src/phone-side/calls.ts";
+import { CvPages } from "../../src/phone-side/cv-pages.ts";
+import { LIMIT } from "./phone-here.ts";
+import { until } from "./test-computer.ts";
 
 const APPROVAL = { application: "7", revision: "a", kept: [0], own: false };
 const picture = (pages = 3) => ({ pages, width: 1654, height: 2339, jpeg: "AAAA", text: "Rana" });

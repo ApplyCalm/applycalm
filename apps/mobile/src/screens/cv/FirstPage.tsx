@@ -5,7 +5,7 @@ import Monitor from "lucide-react-native/icons/monitor";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Pressable, View } from "react-native";
-import { CvPages } from "../../jobs/cv-pages.ts";
+import { CvPages } from "@applycalm/core/phone-side/cv-pages";
 import type { OpenCv } from "../../jobs/open-cv.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";

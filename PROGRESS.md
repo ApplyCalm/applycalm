@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Applications from another computer (T3_FEATURES row 135), on `feat/other-computer`. ApplyCalm on a second computer pairs like a phone, by the code of the first one, and has a page with its applications. The list, the questions, the site to confirm, a stopped run, the waiting line and "Mark as applied" are built. The design review and both rounds of the council are done, and what they found is fixed. Next: the merge. Then the cards of fit and of CV changes with what happened so far, then the live tab, each in a pull request of its own.
+1. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line and "Mark as applied" are on `main` (#749). In work on `feat/other-computer-cv`: the cards of fit and of CV changes, the pages of the file and the latest steps. They are built and a design review's findings are fixed. Next: the pull request and its council, then the live tab in a pull request of its own.
 2. The open boxes of the roadmap that need nothing from the owner.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The phone's code that gets the pages of a CV as pictures moved to `packages/core/src/phone-side/`, so that a second computer can show them too. Nothing changes for a person.
 - 2027-01-01 The council's second round on another computer's applications (#749) is fixed: a second code changes nothing while the first computer asks, quitting waits until no key of an unfinished pairing is on the disk, and coming back to the window tries no failed code again.
 - 2027-01-01 The council's first round on another computer's applications (#749) is fixed: a press lost with the connection locks no field, a closed posting says so, Cancel and quitting end a pairing at once, the computer hangs up before it sleeps, and the phone is told in time of what nobody at the second computer sees.
 - 2027-01-01 Fixed what a design review found on the pages of another computer: an answer can be written while that computer is away, Mark as applied says where the application went, a pairing shows that it waits, and the cards name the computer where a saved answer is kept.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The phone app draws its icons with react-native-svg 15.16.2. No phone build was made with it yet.
 - 2027-01-01 Both apps use react-i18next 18.0.4, on a lock file that keeps ws at 8.23.4. Dependabot's own request would have brought ws 8.23.2 back, with its two known flaws.
 - 2026-12-31 A locked turn of Grok Build sends xAI no counts, crash reports or copy of the session beside what the model needs, also for a person who had turned these off in Grok itself.
-- 2026-12-31 Six desktop test suites share one way to reopen an application. The tests keep its ID before leaving, wait for the list and then wait for the application’s feed (audit M003-07 and R038-05).

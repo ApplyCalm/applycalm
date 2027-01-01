@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CvPages } from "../jobs/cv-pages.ts";
+import { CvPages } from "@applycalm/core/phone-side/cv-pages";
 import { writtenFromRight } from "../languages.ts";
 import { Page } from "../parts/Page.tsx";
 import { link } from "../phone.ts";
