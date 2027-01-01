@@ -94,6 +94,9 @@ async function opens(tab: Tab) {
 /** Types in a form whose page keeps each answer through its worker. */
 async function works(tab: Tab) {
   await inPage(tab.page, WORKS);
+  // The form typed in last misses an answer. Beside a whole one this one's save would wait, as
+  // `savesLast` does.
+  await types(tab, "Quiet tray name", "Mira Haddad");
   const first = await types(tab, "Worker's name", "Mira Haddad");
   return { first, last: await types(tab, "Worker's town", "Orchard Lane") };
 }

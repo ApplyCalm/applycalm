@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The draft of one form opens no way out for another form of the page that is whole, as CodeRabbit found. A form whose page saves it for the first time beside a whole one waits for Send it once (Next 1469).
 - 2027-01-02 One press sends one application. A script's copy of a held form goes no more beside it, whether it is JSON, has another order or lacks the pressed button, and the person's own Submit ends such a copy too (Next 419).
 - 2027-01-02 A form that marks nothing as required waits for Send it once every field the person sees has an answer. A look-up of the one answer just typed still goes (Next 414).
 - 2027-01-02 A tab of the person's with something typed in it stays while they are at its application, in any page of the app (Next 1138).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The person's menu at the foot of the sidebar stays in the window. A long Settled list that was open pushed it 129 px below a window of 1280 x 800, and a suggested job 4 px below the smallest one. Settled and the waiting line give way first, and a low window scrolls what is over the menu (Next 1447).
 - 2027-01-01 The test of a Reload that fails breaks only the note of who has the tab, and a made-up box that stops taking presses does so after each read. Both tests gave another answer at times before (Next 1446 and 1449).
 - 2027-01-01 A quit while ApplyCalm asks Pi for its version leaves no empty folder in the temporary folder.
-- 2027-01-01 A wait of the end-to-end tests ends at its limit also when one look never ends, the changed waits review the page again, and `mentions` waits for the new turn itself, as the council asked.

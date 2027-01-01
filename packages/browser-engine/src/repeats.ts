@@ -16,8 +16,10 @@ export const isSocket = (url: string): boolean => /^wss?:/i.test(url);
 /** What a request asks of its site. Two of one `key` may be one that its page sent again. */
 export interface Ask {
   readonly key: string;
-  /** The keys of the same request without each field that can be that of `button`, if any can. */
-  readonly without: (button: Field | undefined) => readonly string[];
+  /** Where it goes and how, which two tries of one form share. */
+  readonly to: string;
+  /** The fields of its form in the order of their names, unless it carries none that can be read. */
+  readonly form: readonly Field[] | undefined;
   /** The field the browser adds to the form for the button the agent pressed for it, if known. */
   readonly button: Field | undefined;
 }
@@ -37,17 +39,26 @@ export function askOf({ method, url, uploadData = [] }: Asked, button?: Field): 
   const asked = isSocket(url) ? url.split("?", 1)[0] : url;
   // A sort keeps the order of the values under one name.
   const form = (formIn(uploadData) ?? flatIn(uploadData))?.toSorted(byName);
-  const keyOf = (fields?: readonly Field[]) => JSON.stringify([method, asked, fields ?? words]);
-  return {
-    key: keyOf(form),
-    without: (pressed) =>
-      (form ?? []).flatMap(({ name, value, file }, at) =>
-        !file && name === pressed?.name && value === pressed.value
-          ? [keyOf(form?.toSpliced(at, 1))]
-          : [],
-      ),
-    button,
-  };
+  const to = JSON.stringify([method, asked]);
+  return { key: JSON.stringify([to, form ?? words]), to, form, button };
+}
+
+const isField = (one: Field | undefined, other: Field | undefined): boolean =>
+  one?.name === other?.name && one?.value === other?.value && one?.file === other?.file;
+
+/**
+ * Whether `one` asks what `other` does with the field of `button` more. It can stand anywhere among
+ * the values of its name, and the first place where the two part is one that it can have.
+ */
+function hasMore(one: Ask, other: Ask, button: Field | undefined): boolean {
+  const [form, less] = [one.form, other.form];
+  if (button === undefined || form === undefined || less === undefined) return false;
+  if (one.to !== other.to || form.length !== less.length + 1) return false;
+  const at = form.findIndex((field, place) => !isField(field, less[place]));
+  return (
+    isField(form[at], button) &&
+    form.slice(at + 1).every((field, place) => isField(field, less[at + place]))
+  );
 }
 
 /**
@@ -58,8 +69,8 @@ export function askOf({ method, url, uploadData = [] }: Asked, button?: Field): 
 export function likeness(one: Ask, other: Ask): "same" | "more" | "less" | undefined {
   if (one.key === other.key) return "same";
   const buttons = [one.button, other.button];
-  if (buttons.some((button) => one.without(button).includes(other.key))) return "more";
-  return buttons.some((button) => other.without(button).includes(one.key)) ? "less" : undefined;
+  if (buttons.some((button) => hasMore(one, other, button))) return "more";
+  return buttons.some((button) => hasMore(other, one, button)) ? "less" : undefined;
 }
 
 /** A request held for the person, with what it asks. */

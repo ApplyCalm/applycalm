@@ -254,18 +254,16 @@ void test("a worker takes the file of a page on, and its form waits", () => {
   assert.equal(stands(page), true);
 });
 
-void test("a page that first saves a form beside a whole one goes on saving it once it is whole too", () => {
+void test("the draft of one form opens no way out for another one that is whole", () => {
   const page = {};
-  const other = { names: ["name", "town"], values: ["Samir", "Aswan"] };
-  const typing = (at: number, file: FormAnswers, saves?: FormAnswers) =>
-    agentPressed(page, at, { answers: true, form: null, file, typed: true, saves });
-  const save = (more: string) => saying(`{"name":"Samir"${more}}`, { url: `${SITE}/api/other` });
-  // The form typed in before this one is whole, and this one still misses its town.
-  typing(0, ANSWERS, { names: other.names, values: ["Samir"] });
-  assert.equal(weighSent(page, save(""), 10), "pass");
-  // What tells nothing of this form is no save of it.
-  assert.equal(weighSent(page, saying('{"seen":1}'), 20), "pass");
-  typing(100, other);
-  assert.equal(weighSent(page, save(',"town":"Aswan"'), 110), "pass");
-  assert.equal(weighSent(page, saying('{"name":"Samir","town":"Aswan"}'), 120), "hold");
+  const address = { url: `${SITE}/apply` };
+  const typing = (at: number) =>
+    agentPressed(page, at, { answers: true, form: null, file: ANSWERS, typed: true });
+  // The form typed in still misses an answer, and its page saves it where it also sends the whole one.
+  typing(0);
+  assert.equal(weighSent(page, saying('{"pet":"Samir"}', address), 10), "pass");
+  for (const at of [100, 10_000]) {
+    typing(at);
+    assert.equal(weighSent(page, saying(FORM, address), at + 10), "hold");
+  }
 });

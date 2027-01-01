@@ -95,9 +95,10 @@ const UNMARKED = {
   // This one sends itself only once its last field has an answer.
   settles: GOES,
   settlesLast: HELD,
-  // It saves each answer from the first on, also beside another form that is whole.
+  // Another form of the page is whole as this one saves for the first time, so nothing tells its save
+  // of all its answers from the form sent.
   saves: GOES,
-  savesLast: GOES,
+  savesLast: HELD,
   // The site filled it, so nothing tells its saves from the form sent, and each waits.
   filled: HELD,
   // A search asks nothing of the person, and one field alone may be all that a page looks up.
@@ -210,7 +211,7 @@ void test(
     assert.deepEqual(saw, UNMARKED);
     assert.deepEqual(
       sent,
-      pathsOf(["unmarked", "unmarked", "draws", "finds", "looksUp", "seeksGarden", "seeksGarden"]),
+      pathsOf(["unmarked", "draws", "finds", "looksUp", "seeksGarden", "seeksGarden"]),
     );
   },
 );

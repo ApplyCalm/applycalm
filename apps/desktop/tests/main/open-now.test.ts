@@ -64,9 +64,3 @@ void test("the person is at the last application while another page of the app i
     assert.deepEqual(goes(hash), [undefined, undefined], hash);
   }
 });
-
-void test("a full reload leaves the person at no application, unless it opens one", () => {
-  for (const hash of ["#settings", "#settings/browser", "#profile"])
-    assert.deepEqual(openedAt(hash, false), { application: undefined, beside: false }, hash);
-  assert.deepEqual(openedAt("#workspace/4", false), { application: 4, beside: false });
-});

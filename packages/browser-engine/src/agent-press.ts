@@ -57,11 +57,6 @@ export interface PressKind {
    */
   readonly typed?: boolean;
   /**
-   * What the form the agent types in holds while it misses an answer and `file` is another one's.
-   * What carries it is then a save, as it is where no other form is whole.
-   */
-  readonly saves?: FormAnswers | undefined;
-  /**
    * What the page holds beside the answer the agent gives now. An address that took an answer typed
    * may take this one too, but nothing with any of these. While they are unread it takes nothing.
    */
@@ -503,13 +498,7 @@ export function noteSaved(page: object, sent: Sent, at: number): void {
   const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
   const own = !theirs && !listing.has(page) && stopped.get(page)?.has(sent.url) !== true;
   if (!sends(sent) || !own) return;
-  // The form typed in beside a whole one saves as it does alone, with nothing of the whole one.
-  const isOther =
-    press?.saves !== undefined &&
-    press.page === page &&
-    carries(sent, press.saves) &&
-    !mentions(sent, press.file?.values ?? []);
-  if (press === undefined || isOther) return void saves.set(page, noted(sent.url, saves.get(page)));
+  if (press === undefined) return void saves.set(page, noted(sent.url, saves.get(page)));
   const shape = shapeOf(sent);
   if (shape === undefined) return;
   const all = heard.get(page) ?? new Map<string, Taken>();
