@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
+import fs from "node:fs";
+import { mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -76,6 +78,51 @@ void test("the approved file comes back where the new one has its name in other 
   assert.deepEqual(await workspace(recoverApprovals(folder)), []);
   assert.deepEqual(await readdir(dir), [own.name]);
   assert.deepEqual(await readFile(join(dir, own.name)), own.bytes);
+});
+
+/** An approved CV with a Word copy, and the record of one in English, which makes none. */
+async function withWordCopy() {
+  const made = await waiting("ar");
+  const { folder, workspace, application, messages } = made;
+  const at = await workspace(folderOf(folder, application));
+  const review = await workspace(toApprove(application, [], messages));
+  await workspace(saveApproval(folder, messages, review, Buffer.from("first PDF")));
+  const record = await readFile(join(at, "resume.json"), "utf8");
+  const other = record.replace('"language": "ar"', '"language": "en"');
+  assert.notEqual(other, record);
+  return { ...made, at, other };
+}
+
+void test("the Word copy stays where the record of its CV cannot come back", async (t) => {
+  const { folder, workspace, at, other } = await withWordCopy();
+  const words = await readFile(join(at, "resume.docx"));
+  const aside = (name: string) => join(at, `${name}.2.${UUID}.tmp.previous`);
+  for (const name of FILES) await rename(join(at, name), aside(name));
+  await writeFile(join(at, "resume.pdf"), "not approved");
+  await writeFile(join(at, "resume.json"), other);
+  const { renameSync } = fs;
+  t.after(() => {
+    fs.renameSync = renameSync;
+    syncBuiltinESMExports();
+  });
+  fs.renameSync = (from, to) => {
+    if (String(to).endsWith("resume.json")) throw new Error("Another program holds the file.");
+    renameSync(from, to);
+  };
+  syncBuiltinESMExports();
+  assert.equal((await workspace(recoverApprovals(folder))).length, 1);
+  assert.deepEqual(await readFile(join(at, "resume.docx")), words);
+});
+
+void test("a link in place of the record is not read, and the Word copy stays", async () => {
+  const { folder, workspace, at, other } = await withWordCopy();
+  const elsewhere = join(testFolder("record"), "resume.json");
+  await writeFile(elsewhere, other);
+  await rm(join(at, "resume.json"));
+  await symlink(elsewhere, join(at, "resume.json"));
+  await rename(join(at, "resume.pdf"), join(at, `resume.pdf.2.${UUID}.tmp.previous`));
+  assert.equal((await workspace(recoverApprovals(folder))).length, 1);
+  assert.ok((await readdir(at)).includes("resume.docx"));
 });
 
 void test("a Word copy that only the cut-off approval made goes", async () => {

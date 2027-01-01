@@ -7,27 +7,36 @@ import type { WaitingApproval } from "../../shared/approvals.ts";
 const NONE: readonly string[] = [];
 const drafts = keptStore(NONE, (answers) => answers.every((text) => text === ""));
 
+interface Made {
+  readonly picks: readonly string[];
+  /** Whether another set of options makes the same words, as one can have a comma in its name. */
+  readonly twice: boolean;
+}
+
 /**
- * The options that `answer` is made of, in their order. None when the person wrote words of their
- * own, or when two sets of options make the same words, as one can have a comma in its name.
+ * The options that `answer` is made of, in their order, or none when the person wrote words of their
+ * own. Where two sets of options make it, the card shows its words, if it `takesWords`.
  */
-export function pickedIn(answer: string, options: readonly string[]): readonly string[] {
+export function pickedIn(
+  answer: string,
+  options: readonly string[],
+  takesWords = true,
+): readonly string[] {
   const text = `${answer}, `;
   /** What makes the text from a place to its end, of the options looked at so far. */
-  const made = new Map<number, readonly string[] | "two ways">([[text.length, NONE]]);
+  const made = new Map<number, Made>([[text.length, { picks: NONE, twice: false }]]);
   for (const option of options.toReversed()) {
     const label = `${option}, `;
     // An option is picked once, so what it makes here is no start for itself.
     const before = [...made];
-    for (const [end, rest] of before) {
+    for (const [end, { picks, twice }] of before) {
       const start = end - label.length;
       if (start < 0 || !text.startsWith(label, start)) continue;
-      const more = made.has(start) || rest === "two ways" ? "two ways" : [option, ...rest];
-      made.set(start, more);
+      made.set(start, { picks: [option, ...picks], twice: twice || made.has(start) });
     }
   }
-  const picked = made.get(0) ?? NONE;
-  return picked === "two ways" ? NONE : picked;
+  const whole = made.get(0);
+  return whole === undefined || (whole.twice && takesWords) ? NONE : whole.picks;
 }
 
 /**

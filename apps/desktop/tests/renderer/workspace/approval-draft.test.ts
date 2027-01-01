@@ -16,6 +16,9 @@ void test("an answer that two sets of picks make names none, as the card shows i
   const options = ["Sales", "Marketing", "Sales, Marketing"];
   assert.deepEqual(pickedIn("Sales, Marketing", options), []);
   assert.deepEqual(pickedIn("Marketing", options), ["Marketing"]);
+  // Without a field for words, one set shows. Both send the same.
+  assert.equal(pickedIn("Sales, Marketing", options, false).join(", "), "Sales, Marketing");
+  assert.deepEqual(pickedIn("Sales, remote only", options, false), []);
 });
 
 void test("an answer of picks alone names them, also one with a comma of its own", () => {

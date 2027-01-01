@@ -18,9 +18,9 @@ interface AskedProps {
 }
 
 /** The options of a question that `answer` names, and how a press changes them. */
-function usePicked({ question: { options, several }, answer, onAnswer }: AskedProps) {
+function usePicked({ question: { options, several, other }, answer, onAnswer }: AskedProps) {
   const labels = options.map(({ label }) => label);
-  const [kept, keep] = useState(() => pickedIn(answer, labels));
+  const [kept, keep] = useState(() => pickedIn(answer, labels, other));
   return {
     chosen: several ? kept : answer,
     pick: (label: string) => {

@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 After a crash, the approved Word copy stays also when another program holds the record of its CV. “Try again” on the empty list of another computer shows that it reads.
 - 2027-01-01 The phone keeps every saved Tailscale address that its list has space for. On a question for several forms, the marked choice is the one that goes out, also with a space typed beside it.
 - 2027-01-01 Once the person moves an application back to Applied, its line no longer offers to undo that. A CV does not go back to an application while one of two forms waits for Send it. Downloads with very long names are kept, and the phone keeps the address at which the computer answers.
 - 2027-01-01 The end-to-end test of one answer for several forms sets one application at a time. It had failed since the app takes two.
@@ -71,10 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.
 - 2027-01-01 The phone's code for the live page moved to `packages/core/src/phone-side/live/` with its tests, so that a second computer can show a page too. Nothing changes for a person.
 - 2027-01-01 The two tests of another computer's applications look which app is in front until both languages are done. CodeRabbit found that they stopped after the first.
-- 2027-01-01 The council's second round on the CV of another computer's application found one sentence that promised too much. The card now says that a new comment on a change replaces the earlier one on it.
-- 2027-01-01 The council's first round on the CV of another computer's application is fixed. An open file gives way to a line once the CV changes there, a comment that was not sent keeps "Try again" off, and a CV that was removed there is never replaced by another without a word.
-- 2027-01-01 On a second computer the person picks the CV for an application of the first one, or skips the job. They turn the changes to the CV on and off, comment on them, see the file's pages and approve it, and read the latest steps. Only the live page is still missing there.
-- 2027-01-01 The phone's code that gets the pages of a CV as pictures moved to `packages/core/src/phone-side/`, so that a second computer can show them too. Nothing changes for a person.
-- 2027-01-01 The council's second round on another computer's applications (#749) is fixed: a second code changes nothing while the first computer asks, quitting waits until no key of an unfinished pairing is on the disk, and coming back to the window tries no failed code again.
-- 2027-01-01 The council's first round on another computer's applications (#749) is fixed: a press lost with the connection locks no field, a closed posting says so, Cancel and quitting end a pairing at once, the computer hangs up before it sleeps, and the phone is told in time of what nobody at the second computer sees.
-- 2027-01-01 Fixed what a design review found on the pages of another computer: an answer can be written while that computer is away, Mark as applied says where the application went, a pairing shows that it waits, and the cards name the computer where a saved answer is kept.

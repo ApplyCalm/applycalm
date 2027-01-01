@@ -68,7 +68,10 @@ function tryEach(steps: readonly (() => void)[]): unknown[] {
  * can have been the first to make it, and then it set nothing aside.
  */
 function dropWord(at: string, approved: string): void {
-  const { printed } = parseSaved(readFileSync(join(at, SAVED), "utf8"));
+  const record = join(at, SAVED);
+  // A link leads out of the folder, and a pipe would keep the app from starting.
+  if (!lstatSync(record).isFile()) throw new Error(`${SAVED} is no file.`);
+  const { printed } = parseSaved(readFileSync(record, "utf8"));
   if (!makesWord(printed.language, isOwnCv(approved))) removeFilesSync([join(at, MADE_DOCX)]);
 }
 
@@ -86,20 +89,13 @@ function settle(at: string, left: readonly Left[], approvals: readonly { file: s
   const back = left.filter((one) => one.previous && isWanted(one) && isCutOff(one));
   const stays = left.filter((one) => one.path === one.file && isWanted(one));
   const goes = left.filter((one) => !back.includes(one) && !stays.includes(one));
-  return tryEach([
-    // First, as a Mac and Windows take "maps.pdf" for "Maps.pdf", which then comes back.
-    ...goes.map(
-      ({ path }) =>
-        () =>
-          removeFilesSync([path]),
-    ),
-    ...back.map(
-      ({ path, file }) =>
-        () =>
-          renameSync(path, file),
-    ),
-    ...(approved !== undefined && back.length > 0 ? [() => dropWord(at, approved)] : []),
-  ]);
+  // First, as a Mac and Windows take "maps.pdf" for "Maps.pdf", which then comes back.
+  const kept = tryEach(goes.map((one) => () => removeFilesSync([one.path])));
+  const away = tryEach(back.map((one) => () => renameSync(one.path, one.file)));
+  // With one still away, the record that is there can be that of the CV nobody approved.
+  const isBack = back.length > 0 && away.length === 0;
+  const word = approved !== undefined && isBack ? tryEach([() => dropWord(at, approved)]) : [];
+  return [...kept, ...away, ...word];
 }
 
 /**
