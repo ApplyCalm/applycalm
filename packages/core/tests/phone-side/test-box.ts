@@ -7,6 +7,7 @@ export class TestBox implements SafeBox {
   fault: Error | undefined;
   /** How many removals fail from now on. */
   refuses = 0;
+  removing?: () => Promise<void>;
   /** What each write waits for, as a slow safe makes it. */
   slow: Promise<void> = Promise.resolve();
 
@@ -28,6 +29,7 @@ export class TestBox implements SafeBox {
   }
 
   async remove(): Promise<void> {
+    if (this.removing) await this.removing();
     this.#use();
     if (this.refuses > 0) {
       this.refuses -= 1;

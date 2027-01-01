@@ -98,6 +98,7 @@ void test("a code and a name arrive, and the code does not print", () => {
     const heard = read(writeFromPhone(ask));
     assert(heard.type === "pair");
     assert.equal(Redacted.value(heard.code), CODE);
+    assert.equal(heard.name, ask.name);
     assert(!`${inspect(heard, { depth: 9 })}${JSON.stringify(heard)}`.includes(CODE));
   }
 });

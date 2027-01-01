@@ -242,7 +242,10 @@ for (const [arrived, off, told] of [
           const cvChanges = { ...OFFERED, asked: true as const, off };
           await give(guest, await callTo(guest, "getJob", 3), { ...REVIEWING, cvChanges });
           const after = await shown((one) => one.sending === undefined);
-          // The card then shows the switches as the computer holds them.
+          const refreshed = after.job?.cvChanges;
+          assert.ok(refreshed);
+          assert.deepEqual(refreshed.off, off);
+          assert.equal(isKept(refreshed, after.review, 1), !arrived);
           assert.deepEqual([after.told, after.review], [told, NEW_REVIEW]);
         },
         { ...REVIEWING, cvChanges: { ...OFFERED, asked: true } },
