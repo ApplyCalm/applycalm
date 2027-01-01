@@ -1,15 +1,15 @@
 // The phone's side of its one computer: pairing with it, staying connected while the app is in
 // front, and what the screens show of that.
-import type { KeyPair } from "@applycalm/core/phone-link/crypto";
-import type { Invite } from "@applycalm/core/phone-link/invite";
-import type { FromWatcher } from "@applycalm/core/phone-link/live-tab";
+import type { KeyPair } from "../phone-link/crypto.ts";
+import type { Invite } from "../phone-link/invite.ts";
+import type { FromWatcher } from "../phone-link/live-tab.ts";
 import {
   type CallName,
   type Computer,
   FIRST_CALLS,
   type FromComputer,
   type NeedsYou,
-} from "@applycalm/core/phone-link/messages";
+} from "../phone-link/messages.ts";
 import type { MeetKey } from "@applycalm/server-contract/meeting";
 import type { Schema } from "effect";
 import * as Base64Url from "effect/encoding/Base64Url";

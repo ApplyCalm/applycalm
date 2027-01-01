@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canPress } from "../../src/finds/open-look.ts";
 import type { LookPress } from "../../src/finds/told.ts";
-import { CALL_MS } from "../../src/link/calls.ts";
-import { LIMIT } from "../link/phone-here.ts";
+import { CALL_MS } from "@applycalm/core/phone-side/calls";
+import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
-import { until } from "../link/test-computer.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { LookDesk, REST_MS } from "../../src/finds/look-desk.ts";
 import {
   AGENT,

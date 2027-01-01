@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { needAfter, nextNeed } from "../../src/screens/next-need.ts";
 import { ANSWERED, JOB } from "../jobs/open-here.ts";
-import { ROW } from "../link/phone-here.ts";
+import { ROW } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 
 const need = (application: string) => ({ ...ROW, application });
 

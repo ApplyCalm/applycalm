@@ -14,7 +14,7 @@ import { Schema } from "effect";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { readAttachment } from "../../src/main/document-reader.ts";
 import { CHECK_MS, FileChecks, FileParts, inTime } from "../../src/main/phone-file.ts";
-import { CALL_MS } from "../../../mobile/src/link/calls.ts";
+import { CALL_MS } from "@applycalm/core/phone-side/calls";
 import { scriptedPhone } from "../scripted-phone.ts";
 import { asks, OWN, PROFILE, withPhoneAndCv } from "./phone-cvs-setup.ts";
 import { isAllowed } from "./phone-desk.ts";

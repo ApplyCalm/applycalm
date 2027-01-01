@@ -10,7 +10,7 @@ import { test } from "node:test";
 import type { PhoneProfile } from "@applycalm/core/phone-link/profile";
 import type { Page } from "playwright-core";
 import NAMES from "../../../mobile/src/currency-names.json" with { type: "json" };
-import type { PhoneLink } from "../../../mobile/src/link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { typing } from "../../../mobile/src/profile/form-draft.ts";
 import type { Fields, FormOf } from "../../../mobile/src/profile/forms.ts";
 import { MyProfile } from "../../../mobile/src/profile/my-profile.ts";

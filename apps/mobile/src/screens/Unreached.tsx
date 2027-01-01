@@ -4,7 +4,7 @@ import Download from "lucide-react-native/icons/download";
 import Unplug from "lucide-react-native/icons/unplug";
 import { useTranslation } from "react-i18next";
 import { Linking } from "react-native";
-import type { Connection } from "../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";

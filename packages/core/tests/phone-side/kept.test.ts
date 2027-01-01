@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { inspect } from "node:util";
 import { Redacted } from "effect";
-import { KeptComputer } from "../../src/link/kept.ts";
+import { KeptComputer } from "../../src/phone-side/kept.ts";
 import { TestBox } from "./test-box.ts";
-import { testCrypto } from "./test-crypto.ts";
+import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
-const own = testCrypto.newKeyPair();
+const own = nodeCrypto.newKeyPair();
 const computer = {
   ownKey: own.privateKey,
-  key: testCrypto.newKeyPair().publicKey,
+  key: Uint8Array.from(nodeCrypto.newKeyPair().publicKey),
   hosts: ["192.168.1.20", "10.0.0.4"],
   port: 47_100,
 };

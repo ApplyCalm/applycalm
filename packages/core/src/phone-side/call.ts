@@ -1,9 +1,9 @@
 // One call from the phone to the computer: it tries the ways there one after another (ways.ts) and
 // goes on with the first where the computer that holds the right key answers.
-import type { KeyPair, LinkCrypto } from "@applycalm/core/phone-link/crypto";
-import { PhoneEnd } from "@applycalm/core/phone-link/link";
-import type { FromComputer, FromPhone } from "@applycalm/core/phone-link/messages";
-import type { LinkEnding } from "@applycalm/core/phone-link/refused";
+import type { KeyPair, LinkCrypto } from "../phone-link/crypto.ts";
+import { PhoneEnd } from "../phone-link/link.ts";
+import type { FromComputer, FromPhone } from "../phone-link/messages.ts";
+import type { LinkEnding } from "../phone-link/refused.ts";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
 import type { Clock } from "./clock.ts";
 import { type Computer, type Meets, type Way, waysTo } from "./ways.ts";

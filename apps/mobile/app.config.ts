@@ -11,7 +11,7 @@ import { ID } from "./src/app-id.ts";
 import { LANGUAGES } from "./src/languages.ts";
 import { SCHEME } from "@applycalm/core/phone-link/app-address";
 import { leftOut } from "./src/left-out.ts";
-import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
+import { PRIVATE_RANGES } from "@applycalm/core/phone-side/private-addresses";
 import { withCheckedSockets, withoutOldTap, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";
 import { RELEASED, SERVER } from "./src/notices/build.ts";
@@ -30,8 +30,8 @@ interface Build {
 }
 
 // The connection is encrypted inside a plain one (ARCHITECTURE §8), and only to private addresses.
-// link/private-addresses.ts holds the app to them on both systems, as React Native's WebSocket goes
-// past this rule of iOS. The rule holds for everything else the app could load.
+// phone-side/private-addresses.ts in packages/core holds the app to them on both systems, as React
+// Native's WebSocket goes past this rule of iOS. It holds for everything else the app could load.
 const PLAIN = Object.fromEntries(
   PRIVATE_RANGES.map((range) => [range, { NSExceptionAllowsInsecureHTTPLoads: true }]),
 );

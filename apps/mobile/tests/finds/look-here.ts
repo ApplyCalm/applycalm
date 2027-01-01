@@ -5,8 +5,14 @@ import { type CallName, FIRST_CALLS, type NeedsYou } from "@applycalm/core/phone
 import type { Schema } from "effect";
 import type { LookShown, OpenLook } from "../../src/finds/open-look.ts";
 import { LookDesk } from "../../src/finds/look-desk.ts";
-import { connection, type Here, here, NAME, needs } from "../link/phone-here.ts";
-import { type Guest, until } from "../link/test-computer.ts";
+import {
+  connection,
+  type Here,
+  here,
+  NAME,
+  needs,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { callsOf, callTo } from "../jobs/open-here.ts";
 
 const FIND_CALLS = [

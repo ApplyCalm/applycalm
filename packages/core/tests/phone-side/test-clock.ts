@@ -1,5 +1,5 @@
 // The stand-in for the phone's clock: what waits runs only when the test says its time is over.
-import type { Clock } from "../../src/link/clock.ts";
+import type { Clock } from "../../src/phone-side/clock.ts";
 
 interface Waiting {
   readonly ms: number;

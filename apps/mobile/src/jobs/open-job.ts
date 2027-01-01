@@ -3,7 +3,7 @@
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Option, Schema } from "effect";
-import type { CallEnd } from "../link/calls.ts";
+import type { CallEnd } from "@applycalm/core/phone-side/calls";
 import { NEW_REVIEW, type Review, sameProposal, switchesPress, taken } from "./cv-review.ts";
 import { type Picked, sameFit } from "./fit-choice.ts";
 import { arrived, isRead, keepsOthers, type Press, stillWaits } from "./press.ts";

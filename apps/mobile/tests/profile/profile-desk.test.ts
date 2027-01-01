@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ProfileDesk } from "../../src/profile/profile-desk.ts";
-import { here, LIMIT } from "../link/phone-here.ts";
+import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 
 const OF = { kind: "preferences" } as const;
 

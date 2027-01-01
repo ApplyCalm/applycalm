@@ -13,7 +13,7 @@ import { View } from "react-native";
 import { jobCvs, type Picks } from "../finds/cvs-of-jobs.ts";
 import { canPress } from "../finds/open-look.ts";
 import type { ListedCv } from "../jobs/cv-list.ts";
-import type { Connection } from "../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";

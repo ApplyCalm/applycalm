@@ -2,7 +2,7 @@
 // asks for them while the person looks at them and something of a search is new.
 import { PhoneLooks } from "@applycalm/core/phone-link/find-jobs";
 import { Option, Schema } from "effect";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 export type ListedLook = PhoneLooks["looks"][number];
 

@@ -2,7 +2,7 @@
 // asks for it each time the person comes to it, as the computer tells of no change of it.
 import { PhoneProfile } from "@applycalm/core/phone-link/profile";
 import { Option, Schema } from "effect";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import type { FormDone } from "./open-form.ts";
 
 export interface ProfileShown {

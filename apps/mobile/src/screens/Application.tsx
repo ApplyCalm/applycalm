@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { Screens } from "../screens.ts";
-import type { Connection } from "../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Banner } from "../parts/Banner.tsx";
 import { link } from "../phone.ts";
 import { Button } from "../parts/Button.tsx";

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { LookShown, OpenLook } from "../../finds/open-look.ts";
 import type { LookTold } from "../../finds/told.ts";
 import { isolated } from "../../isolated.ts";
-import type { Connection } from "../../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Banner } from "../../parts/Banner.tsx";
 import { Button } from "../../parts/Button.tsx";
 import { QUIET_MS, useHeld } from "../../use.ts";

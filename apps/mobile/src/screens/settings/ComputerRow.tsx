@@ -2,7 +2,7 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Laptop from "lucide-react-native/icons/laptop";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
-import type { Connection } from "../../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Icon } from "../../parts/Icon.tsx";
 import { Marked } from "../../parts/Marked.tsx";
 import { Tile } from "../../parts/Tile.tsx";

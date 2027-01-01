@@ -4,7 +4,7 @@ import MonitorUp from "lucide-react-native/icons/monitor-up";
 import SearchCheck from "lucide-react-native/icons/search-check";
 import { useTranslation } from "react-i18next";
 import type { LooksShown } from "../finds/look-list.ts";
-import type { Connection } from "../link/phone-link.ts";
+import type { Connection } from "@applycalm/core/phone-side/phone-link";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";

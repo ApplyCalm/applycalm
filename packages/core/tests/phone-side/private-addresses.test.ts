@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPrivateAddress, isTailscaleAddress } from "../../src/link/private-addresses.ts";
+import { isPrivateAddress, isTailscaleAddress } from "../../src/phone-side/private-addresses.ts";
 
 void test("the phone calls private addresses and itself, and nothing on the internet", () => {
   for (const near of [

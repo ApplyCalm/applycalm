@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Finger, Fingers } from "../../src/live/fingers.ts";
 import { type Point, WHOLE } from "../../src/live/lie.ts";
-import { TestClock } from "../link/test-clock.ts";
+import { TestClock } from "../../../../packages/core/tests/phone-side/test-clock.ts";
 
 const ROOM = { width: 400, height: 600 };
 const PAGE = { number: 1, tab: 5, document: 1, width: 400, height: 600 };

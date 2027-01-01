@@ -1,6 +1,6 @@
 // The ways from the phone to its computer: the computer's own addresses, at home or over Tailscale,
 // and ApplyCalm's own server for a phone on another network (docs/ARCHITECTURE.md §8).
-import type { Place } from "@applycalm/core/phone-link/messages";
+import type { Place } from "../phone-link/messages.ts";
 import { VERSION_HEADER } from "@applycalm/server-contract/address";
 import { MEET_PATHS, type MeetKey } from "@applycalm/server-contract/meeting";
 import { Redacted } from "effect";

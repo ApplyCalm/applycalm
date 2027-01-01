@@ -7,7 +7,7 @@ import type { LookShown, OpenLook } from "./finds/open-look.ts";
 import { CvPages } from "./jobs/cv-pages.ts";
 import { approval, sendsSame } from "./jobs/cv-review.ts";
 import { writtenFromRight } from "./languages.ts";
-import type { LinkView } from "./link/phone-link.ts";
+import type { LinkView } from "@applycalm/core/phone-side/phone-link";
 import type { JobShown, OpenJob } from "./jobs/open-job.ts";
 import type { ListShown } from "./jobs/application-list.ts";
 import type { SentCv } from "./jobs/cv-covers.ts";

@@ -7,8 +7,8 @@ import { type CvFileAnswer, FILE_PART_BYTES } from "@applycalm/core/phone-link/c
 import { Schema } from "effect";
 import { canStop } from "../../src/jobs/cv-file.ts";
 import type { OpenCv } from "../../src/jobs/open-cv.ts";
-import { LIMIT, state } from "../link/phone-here.ts";
-import type { Guest } from "../link/test-computer.ts";
+import { LIMIT, state } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import type { Guest } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { allowed, answers, comesBack, CV_CALLS, FILE, MAPS, openedCv } from "./cv-here.ts";
 import { callsOf, callTo, refuse } from "./open-here.ts";
 

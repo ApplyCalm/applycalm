@@ -6,8 +6,8 @@ import type { Finger } from "../../src/live/fingers.ts";
 import { LivePage } from "../../src/live/live-page.ts";
 import type { PageShown } from "../../src/live/page-shown.ts";
 import { LiveTabs } from "../../src/live/tabs.ts";
-import { type Here, here, paired } from "../link/phone-here.ts";
-import { type Guest, until } from "../link/test-computer.ts";
+import { type Here, here, paired } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 
 export const TAB = {
   id: 5,

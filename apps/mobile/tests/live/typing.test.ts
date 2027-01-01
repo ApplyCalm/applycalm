@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SETTLES_MS } from "../../src/live/live-page.ts";
 import { START } from "../../src/live/typed.ts";
-import { connection, LIMIT, nextCall } from "../link/phone-here.ts";
-import type { Guest } from "../link/test-computer.ts";
+import {
+  connection,
+  LIMIT,
+  nextCall,
+} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import type { Guest } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import {
   hears,
   holds,

@@ -12,7 +12,7 @@ import { CvDesk } from "../../../mobile/src/jobs/cv-desk.ts";
 import { CvList } from "../../../mobile/src/jobs/cv-list.ts";
 import { CvPages } from "../../../mobile/src/jobs/cv-pages.ts";
 import type { CvShown } from "../../../mobile/src/jobs/open-cv.ts";
-import type { PhoneLink } from "../../../mobile/src/link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { LIMIT, shown, watchFront } from "./app.ts";
 import { importTurn } from "./fit-steps.ts";
 import { startPhone } from "./phone-app.ts";

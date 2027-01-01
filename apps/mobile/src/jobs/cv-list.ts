@@ -2,7 +2,7 @@
 // each time the person comes to the list, as the computer tells of no change of a CV.
 import { PhoneCvs } from "@applycalm/core/phone-link/cvs";
 import { Option, Schema } from "effect";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 export type ListedCv = PhoneCvs["cvs"][number];
 

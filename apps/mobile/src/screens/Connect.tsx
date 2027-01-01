@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import { readCode } from "../link/code.ts";
+import { readCode } from "@applycalm/core/phone-side/code";
 import { thisPhone } from "../native/this-phone.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";

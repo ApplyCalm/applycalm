@@ -1,5 +1,5 @@
 // What the phone keeps of its computer once the computer said something new of itself.
-import { type Computer, MOST_HOSTS } from "@applycalm/core/phone-link/messages";
+import { type Computer, MOST_HOSTS } from "../phone-link/messages.ts";
 import type { MeetKey } from "@applycalm/server-contract/meeting";
 import { Redacted } from "effect";
 import type { Kept } from "./kept.ts";

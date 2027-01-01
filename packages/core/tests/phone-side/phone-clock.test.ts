@@ -1,9 +1,8 @@
 // The computer's time on the phone, and the name the computer has for it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
-import { callTo, refuse } from "../jobs/open-here.ts";
-import { connection, here, LIMIT, NAME, paired } from "./phone-here.ts";
+import { FIRST_CALLS } from "../../src/phone-link/messages.ts";
+import { callTo, connection, here, LIMIT, NAME, paired, refuse } from "./phone-here.ts";
 import { until } from "./test-computer.ts";
 
 const NOON = Date.UTC(2026, 11, 25, 12);

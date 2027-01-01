@@ -6,8 +6,8 @@ import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { typing } from "../../src/jobs/cv-draft.ts";
 import { CvDesk } from "../../src/jobs/cv-desk.ts";
 import type { OpenCv } from "../../src/jobs/open-cv.ts";
-import { here, LIMIT } from "../link/phone-here.ts";
-import { until } from "../link/test-computer.ts";
+import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { allowed, answers, comesBack, FILE, MAPS, openedCv } from "./cv-here.ts";
 import { callsOf, callTo, refuse } from "./open-here.ts";
 

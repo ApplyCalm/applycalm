@@ -2,8 +2,8 @@
 // them while the person looks at the list and something of it is new.
 import { type ListAsked, PhoneApplications } from "@applycalm/core/phone-link/applications";
 import { Option, Schema } from "effect";
-import type { Clock } from "../link/clock.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { Clock } from "@applycalm/core/phone-side/clock";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
 export type Listed = PhoneApplications["applications"][number];
 

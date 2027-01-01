@@ -4,8 +4,8 @@
 import { ChosenStarted, LookAsked, PhoneLook } from "@applycalm/core/phone-link/find-jobs";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Option, Schema } from "effect";
-import type { CallEnd } from "../link/calls.ts";
-import type { PhoneLink } from "../link/phone-link.ts";
+import type { CallEnd } from "@applycalm/core/phone-side/calls";
+import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 import { stillTicked, type Ticked, ticked } from "./ticks.ts";
 import { isAtWork, type LookPress, type LookTold, toldAfter } from "./told.ts";
 
