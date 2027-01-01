@@ -38,7 +38,6 @@ interface RemovalProps {
 /** What a dialog lists by name, such as the CVs that lose a row. Two of them may share a name. */
 export type Named = readonly { readonly id: string; readonly name: string }[];
 
-/** The names a dialog lists. */
 export function Names({ named }: { readonly named: Named }) {
   return (
     <ul className="flex list-disc flex-col gap-0.5 ps-5">

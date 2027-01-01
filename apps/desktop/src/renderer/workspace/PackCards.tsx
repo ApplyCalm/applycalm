@@ -1,5 +1,4 @@
 // Feed cards for Journey C routes: prepared pack (C1, job board only) and email draft (C2, email).
-// Rendered strictly from design tokens and shared @applycalm/ui components (AGENTS.md, rule 25).
 import { Button, ContentText, Icon, PAGE_ICON } from "@applycalm/ui";
 import { Check, Copy, FileText, FolderOpen, Mail } from "lucide-react";
 import { useId, useState } from "react";

@@ -230,7 +230,7 @@ const shown = (variables: readonly { name: string; sensitive: boolean; value?: s
 export const sameVariables = (one: readonly SavedVariable[], other: readonly SavedVariable[]) =>
   shown(one) === shown(other);
 
-/** Whether `rows` save nothing but what is saved already. */
+/** Whether `rows` save nothing new. `shown` hides a secret, so one typed anew is looked for first. */
 export function holds(
   rows: readonly VariableRow[],
   saved: readonly SavedVariable[],

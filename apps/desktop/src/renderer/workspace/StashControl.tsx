@@ -62,7 +62,6 @@ interface RowProps {
   readonly stash: StashMenuState;
 }
 
-/** One message: a press on its words takes it back, and the bin takes it out of the list. */
 function StashRow({ message, now, stash }: RowProps) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -145,7 +144,6 @@ function StashList({ stash }: { readonly stash: StashMenuState }) {
   );
 }
 
-/** What did not work in the last step. */
 function useProblem({ problem, held, block }: StashMenuState): string | undefined {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -159,7 +157,6 @@ function useProblem({ problem, held, block }: StashMenuState): string | undefine
   return problem === "fields" ? t("composer.stash.fieldsLeft") : undefined;
 }
 
-/** Offers to put back what was just deleted, and says when it is back. */
 function DeletedLine({ stash }: { readonly stash: StashMenuState }) {
   const { t } = useTranslation();
   const locale = useLocale();

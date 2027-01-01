@@ -73,7 +73,6 @@ function FileState({ state, word }: { readonly state: ReadState; readonly word: 
   );
 }
 
-/** The file's kind and size, each left out when ApplyCalm does not know it. */
 function FileFacts({ file }: { readonly file: ImportFile }) {
   const locale = useLocale();
   const facts = [

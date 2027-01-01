@@ -9,7 +9,6 @@ export interface Column {
   readonly parts: readonly { readonly of: Group["of"]; readonly figures: Figures }[];
 }
 
-/** One column for each of `buckets`, from the rows of `providers`. */
 export function columnsOf(
   buckets: readonly Bucket[],
   providers: readonly Group[],

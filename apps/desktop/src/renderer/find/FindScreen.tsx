@@ -84,7 +84,6 @@ interface StandingProps {
   readonly noWork: boolean;
 }
 
-/** Where the person stands: without work in their profile, and with their goal for the week. */
 function Standing({ settings, noWork }: StandingProps) {
   return (
     <>

@@ -24,7 +24,6 @@ export interface LinkStarter {
   readonly leave: () => void;
 }
 
-/** Whether a hash route still points to the new-application screen. */
 export function isNewWorkspaceHash(hash: string): boolean {
   const route = hash.startsWith("#") ? hash.slice(1) : hash;
   return (

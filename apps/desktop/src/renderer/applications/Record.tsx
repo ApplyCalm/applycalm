@@ -352,8 +352,8 @@ function JustApplied({ kept: { id, status } }: { readonly kept: Kept }) {
 }
 
 /**
- * The record of an application that is not in progress, beside the list, as in Linear. It keeps
- * what was sent and offers no action that would change it (DESIGN.md, An open application).
+ * The record of an application that is not in progress. Its status, its place in the list and its
+ * reminder can change here. What was sent cannot (DESIGN.md, The record of an application).
  */
 export function ApplicationRecord({
   kept,

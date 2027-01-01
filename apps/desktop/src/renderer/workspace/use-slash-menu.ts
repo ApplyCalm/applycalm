@@ -41,7 +41,6 @@ interface Box extends Pick<BoxDraft, "text" | "asks">, Commands {
 
 interface Command {
   readonly name: "model" | "clear" | "side" | "btw";
-  /** What the person types for it. */
   readonly typed: string;
   readonly about: string;
 }

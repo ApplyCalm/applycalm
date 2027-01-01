@@ -68,7 +68,6 @@ interface AgentPaneProps {
   readonly alone?: boolean;
 }
 
-/** The agent pane: what it holds, and the handle on its end edge. */
 export function AgentPane({ children, alone = false }: AgentPaneProps) {
   const { t } = useTranslation();
   const layout = useAgentLayout();

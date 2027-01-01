@@ -164,7 +164,6 @@ function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null
 interface AgentPickerProps extends ModelProps {
   /** Codex's check in an account's home, or the person's own when null, which lists its models. */
   readonly readCatalog: (account: string | null) => Promise<CodexView>;
-  /** Takes the part of the agent the person changed. */
   readonly onPick: PickPart;
   /** What a pick applies to, or nothing for the next turn of an application. */
   readonly applies?: string;

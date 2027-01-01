@@ -4,10 +4,10 @@ import {
   DraftLine,
   FoldedNote,
   InterruptedFile,
-  PictureStrip,
   RefusedNote,
 } from "./ComposerPictures.tsx";
 import { DocumentList } from "./DocumentList.tsx";
+import { PictureStrip } from "./PictureStrip.tsx";
 import { LockedRow } from "./LockedPdf.tsx";
 import { pastRoom } from "./picture-draft.ts";
 import type { useDraftFiles } from "./use-draft-files.ts";

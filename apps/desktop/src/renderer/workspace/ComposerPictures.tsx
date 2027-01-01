@@ -17,7 +17,6 @@ import { count, isolated, type Locale, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { chordLabel, onMac, PASTE_INLINE } from "../shortcuts.ts";
 import { MESSAGE_MAX } from "../../shared/job.ts";
-export { PictureStrip } from "./PictureStrip.tsx";
 import { SOURCE_BYTES } from "./photo.ts";
 import { PHOTO_PIXELS } from "./photo-size.ts";
 import type { Refused } from "./use-picture-draft.ts";

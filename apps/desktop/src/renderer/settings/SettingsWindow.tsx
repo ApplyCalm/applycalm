@@ -16,7 +16,6 @@ interface SettingsWindowProps {
   readonly setAside: string | undefined;
   /** Goes back to the page that opened Settings. */
   readonly onClose: () => void;
-  /** The section's own content. */
   readonly children: ReactNode;
 }
 

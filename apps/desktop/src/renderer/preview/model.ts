@@ -1,4 +1,4 @@
-// The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
+// The shapes the renderer draws, for the app's own records and the preview's made-up data.
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { CvAsksAgain } from "@applycalm/core/cv-asks-again";
 import type { AgentStep, DownloadWhy } from "@applycalm/core/run-events";

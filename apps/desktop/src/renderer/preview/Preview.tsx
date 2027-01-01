@@ -205,7 +205,6 @@ function PreviewApplications({ route, path, state }: MadeUpProps) {
 }
 
 const keep = (): void => undefined;
-/** A made-up page reads nothing again. */
 const reads = (): Promise<void> => Promise.resolve();
 const SITE_CALLS = { onRevoke: keep, onForget: keep, onReadAgain: reads, revokeFailed: false };
 

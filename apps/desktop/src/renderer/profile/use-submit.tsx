@@ -1,4 +1,4 @@
-// What the three profile forms share: reading on Submit, naming problems, and a save that failed.
+// What the forms share: reading on Submit, naming problems, and a save that failed.
 import { LINE_MAX, LINES_MAX } from "@applycalm/core/preferences";
 import { Check } from "lucide-react";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";

@@ -123,10 +123,10 @@ export const WORK_CODEX: AgentWords = {
   serviceTier: "priority",
 };
 
-/** Maya's other Codex accounts: one for work in a folder ApplyCalm made, one in a folder she picked. */
 /** A name the preview never finishes adding, so a test can press keys while it adds. */
 export const STILL_ADDING = "Freelance";
 
+/** Maya's other Codex accounts: one for work in a folder ApplyCalm made, one in a folder she picked. */
 export const ACCOUNTS: readonly CodexAccount[] = [
   { id: "codex-5b1f0c2e-8d4a-4c1b-9e7f-2a6d3c8b1e40", name: "Work" },
   {

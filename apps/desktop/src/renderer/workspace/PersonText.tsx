@@ -46,7 +46,6 @@ function useTall() {
 
 const OWN = "text-body wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]";
 
-/** Words of the agent's that the person answers. */
 function Quoted({ text }: { readonly text: string }) {
   return (
     <blockquote className="border-s-2 border-line-strong ps-3 text-small text-ink-muted">

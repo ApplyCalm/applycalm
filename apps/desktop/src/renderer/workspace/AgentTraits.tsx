@@ -11,7 +11,6 @@ import type { EffortRow, SpeedRow } from "../settings/providers/codex-traits.ts"
 import { useEffortChoices, useSpeedChoices } from "../settings/providers/TraitPickers.tsx";
 import { isFast } from "./agent-pick.ts";
 
-/** Changes one part of the agent. */
 export type PickPart = (change: Partial<Agent>) => void | Promise<boolean>;
 
 /** An item of the picker: a line of its own, lit under the pointer and the keys. */

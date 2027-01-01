@@ -77,7 +77,6 @@ interface DialogProps {
   readonly onClose: (event?: Event) => void;
 }
 
-/** The two agents picked, and the start with them. */
 function useStart({ offer, cv, language, onClose }: DialogProps) {
   const [first, setFirst] = useState(offer.agent);
   const [second, setSecond] = useState(offer.agent);

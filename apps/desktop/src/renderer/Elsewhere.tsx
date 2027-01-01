@@ -4,7 +4,6 @@ import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { CircleAlert } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
-/** A field by its name, with what it says. */
 export type Said = readonly [name: string, says: string];
 
 /** The words of the card, each in the person's language. */
