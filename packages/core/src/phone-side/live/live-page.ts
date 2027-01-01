@@ -28,6 +28,9 @@ export interface PageTools {
   /** The tabs that may miss some of what the person typed, until they typed on or read so there,
    * with the page itself before them. */
   readonly cut: Set<number>;
+  /** Whether the person is at a computer, whose keyboard waits for no field to open it, and whose
+   * line over the page has a room of its own. */
+  readonly atComputer?: boolean;
 }
 
 /** How long a button waits for what the person typed before it. */
@@ -172,6 +175,11 @@ export class LivePage {
   /** The phone's own field holds `value` now. `emptied` comes while an iPhone may have emptied it. */
   readonly types = (value: string, emptied?: Emptied) => this.#typing.types(value, emptied);
   readonly presses = (key: RemoteKey) => this.#typing.strikes(key);
+  /** A key of a computer's own keyboard, as `Typing.keys` takes it. */
+  readonly keys = (key: RemoteKey): void => {
+    if (this.#shown.yours) this.#typing.keys(key);
+    else this.#shows({ told: "takeFirst" });
+  };
   readonly stopsTyping = () => this.#typing.closes();
 
   /** The person chooses the option at `option` of the list, or closes it with none. */
@@ -242,7 +250,7 @@ export class LivePage {
       return this.#shows({ asking: undefined, question });
     }
     const failed = state === "refused" ? "refused" : "unsure";
-    const done = name === "sendHeldForm" ? ({ told: "formSent" } as const) : {};
+    const done = name === "sendHeldForm" ? ({ told: "formSent", sent: form } as const) : {};
     this.#shows({ asking: undefined, ...(state === "done" ? done : { told: failed }) });
   }
 
@@ -413,6 +421,7 @@ export class LivePage {
 
   /** The typing ended by itself, and the person reads when `lost` says that not all of it is in. */
   #stops(lost: boolean): void {
+    this.#newer ||= lost;
     if (lost) this.#shows({ told: "cut" });
   }
 
@@ -428,13 +437,17 @@ export class LivePage {
   #taps(picture: Shows, place: Point): void {
     if (this.#shown.old || picture.tab !== this.#watching) return;
     this.#newer = false;
+    const { atComputer } = this.#tools;
+    // Else a second click that misses too would look like one nobody heard.
+    if (atComputer === true && this.#shown.told !== "cut") this.#shows({ told: undefined });
     this.#typing.taps(() => {
       this.#at = place;
       this.#inputs.tap(picture, place);
-    });
+    }, atComputer);
   }
 
-  /** The line stays until now, as its room is the page's too, and a tap needs the page as it was. */
+  /** On a phone the line stays until now, as its room is the page's too, and a tap needs the page as
+   * it was. */
   #became(became: Became | "listGone"): void {
     if (became === "listGone") this.#shows({ told: became });
     else if (became !== "sent") this.#shows({ told: TOLD[became] ?? "missed" });

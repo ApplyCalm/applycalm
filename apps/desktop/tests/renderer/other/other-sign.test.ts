@@ -21,6 +21,7 @@ const need = (application: string) =>
 const PAIRED: PairedComputer = {
   state: "paired",
   connection: "open",
+  opened: 1,
   name: "Reading room",
   host: "192.168.4.20",
   waiting: [],

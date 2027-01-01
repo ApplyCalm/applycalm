@@ -1,6 +1,7 @@
 // The applications of another computer of the person's, which this one opens over the connection a
 // phone uses (docs/ARCHITECTURE.md §8): what the page sees of it, and what it may ask.
-import { JobChanged, NeedsYou } from "@applycalm/core/phone-link/messages";
+import { FromWatcher, PictureSaid, ToWatcher } from "@applycalm/core/phone-link/live-tab";
+import { BrowserState, JobChanged, NeedsYou } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
 
 const { waiting, line, atWork } = NeedsYou.fields;
@@ -9,6 +10,9 @@ const PairedSchema = Schema.Struct({
   state: Schema.Literal("paired"),
   /** `updatePhone` says that this computer's ApplyCalm is too old for the other one's. */
   connection: Schema.Literals(["calling", "open", "away", "updatePhone", "updateComputer"]),
+  /** How often it was connected since the app started, as one connection can end and the next one
+   * open between two looks of the page. */
+  opened: Schema.Int,
   /** What the other computer calls itself, or its address where it gave no name. */
   name: Schema.optionalKey(Schema.String),
   host: Schema.String,
@@ -66,6 +70,13 @@ export const AskComputerSchema = Schema.Struct({
     "stopJob",
     "startWaiting",
     "moveApplication",
+    "openAskedSite",
+    "takeControl",
+    "handBack",
+    "goBack",
+    "goForward",
+    "reload",
+    "sendHeldForm",
   ]),
   input: Schema.Json,
 });
@@ -81,6 +92,17 @@ export const parseComputerAnswer = Schema.decodeUnknownSync(AskedSchema);
 export const parseComputerChange = Schema.decodeUnknownSync(JobChanged);
 export type ComputerChange = typeof JobChanged.Type;
 
+/** What the page says of the tab it watches there, and does in it. Each has no answer of its own. */
+export const TellComputerSchema = Schema.Union(FromWatcher);
+type TellComputer = typeof TellComputerSchema.Type;
+
+const OfTabs = Schema.Union([BrowserState, PictureSaid, ...ToWatcher]);
+export const isOfTabs = Schema.is(OfTabs);
+/** What the other computer says of its tabs, and on which of its connections (`opened`). */
+const TabsSaid = Schema.Struct({ opened: Schema.Int, said: OfTabs });
+export type ComputerTabs = typeof TabsSaid.Type;
+export const parseComputerTabs = Schema.decodeUnknownSync(TabsSaid);
+
 /** The IPC channels behind `OtherComputerBridge`. */
 export const COMPUTER_CHANNELS = {
   get: "computer:get",
@@ -89,10 +111,12 @@ export const COMPUTER_CHANNELS = {
   callAgain: "computer:call-again",
   forget: "computer:forget",
   ask: "computer:ask",
+  tell: "computer:tell",
   outdated: "computer:outdated",
-  /** To the page: the view is new, and one application there changed. */
+  /** To the page: the view is new, one application there changed, and what it says of its tabs. */
   changed: "computer:changed",
   jobChanged: "computer:job-changed",
+  tabs: "computer:tabs",
 } satisfies Record<string, string>;
 
 /** What the page asks of the main process for the other computer. */
@@ -107,8 +131,13 @@ export interface OtherComputerBridge {
   readonly forgetComputer: () => Promise<void>;
   /** Asks it for one thing, once. */
   readonly askComputer: (ask: AskComputer) => Promise<ComputerAnswer>;
+  /** Says something of the tab this page watches there, or does it in the tab. */
+  readonly tellComputer: (message: TellComputer) => Promise<void>;
   /** It answered what this ApplyCalm cannot read, so this one is too old. */
   readonly computerOutdated: () => Promise<void>;
   readonly onOtherComputer: (listener: () => void) => () => void;
   readonly onComputerJob: (listener: (change: ComputerChange) => void) => () => void;
+  /** What it says of its tabs, in its order. The last word of which there are comes again just
+   * before each answer of `getOtherComputer`. */
+  readonly onComputerTabs: (listener: (said: ComputerTabs) => void) => () => void;
 }

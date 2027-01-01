@@ -180,14 +180,16 @@ void test("Send it sends the form the computer holds once, and says what became 
     const call = await hears(guest, "call");
     assert.deepEqual([call.name, call.input], ["sendHeldForm", { application: "7", form: "4f0c" }]);
     assert.deepEqual([page.shown().asking, page.shown().told], ["sendHeldForm", undefined]);
+    assert.equal(page.shown().sent, undefined);
     await guest.end.send({ type: "answer", id: call.id, done: true });
     await sent;
     assert.deepEqual([page.shown().asking, page.shown().told], [undefined, "formSent"]);
-    const again = page.sendsForm("4f0c");
+    assert.equal(page.shown().sent, "4f0c");
+    const again = page.sendsForm("5a1d");
     const next = await hears(guest, "call", 2);
     await guest.end.send({ type: "answer", id: next.id, done: false });
     await again;
-    assert.equal(page.shown().told, "refused");
+    assert.deepEqual([page.shown().told, page.shown().sent], ["refused", "4f0c"]);
     assert.equal(guest.heard.filter(({ type }) => type === "call").length, 2);
   }),
 );

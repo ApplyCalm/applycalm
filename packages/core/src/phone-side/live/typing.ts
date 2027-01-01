@@ -26,6 +26,9 @@ interface Step {
   readonly next: RemoteKey | (() => void) | "ends";
 }
 
+/** Whether a step is more than the keyboard's end with nothing typed before it. */
+const saysMore = ({ text, next }: Step) => text.length > 0 || next !== "ends";
+
 export class Typing {
   readonly #does: Does;
   /** What the phone's field holds, or undefined while its keyboard is closed. */
@@ -42,6 +45,8 @@ export class Typing {
   #round = 0;
   /** What the person types waits for the answer to their tap, and then for the word of its place. */
   #tap: "asked" | "sent" | undefined;
+  /** Whether that tap was a click of a person at a computer. */
+  #ownKeys = false;
   /** Whether the person tapped or chose something since the keyboard closed. Nothing else opens it. */
   #may = false;
   /** Who waits until all that was typed is in, or can go in no more. */
@@ -102,12 +107,20 @@ export class Typing {
     if (this.#value !== undefined) this.#cuts(key, START);
   }
 
-  /** The person tapped elsewhere in the page. `goes` sends the tap, once all they typed is in. */
-  taps(goes: () => void): void {
+  /** The same on a computer, whose keys reach the page also while its focus takes no text. */
+  keys(key: RemoteKey): void {
     this.#may = true;
+    this.#cuts(key, this.#value && START);
+  }
+
+  /** The person tapped elsewhere in the page. `goes` sends the tap, once all they typed is in. With
+   * `ownKeys` they can type at once, and it waits for the word of the place they tapped. */
+  taps(goes: () => void, ownKeys = false): void {
+    this.#may = true;
+    this.#ownKeys = ownKeys;
     const idle = this.#value === undefined && this.#way === 0 && this.#steps.length === 0;
-    if (idle && this.#tap === undefined) goes();
-    else this.#cuts(goes, this.#value && START);
+    if (idle && !ownKeys && this.#tap === undefined) goes();
+    else this.#cuts(goes, ownKeys ? START : this.#value && START);
   }
 
   /** What became of the last tap. One that went wrong while the keyboard was open closes it, as the
@@ -131,8 +144,15 @@ export class Typing {
     this.#goes();
   }
 
-  /** The focus takes no text. A tap that is on its way can still open the keyboard. */
+  /** The focus takes no text. A tap that is on its way can still open the keyboard. Says whether
+   * something the person typed has no place to go. */
   shuts(): boolean {
+    if (this.#tap === "sent") {
+      const at = this.#steps.findIndex((step) => this.#goesOn(step));
+      if (at >= 0) return this.#skipsTo(at);
+      // A page's message that the tap opened took the focus, which closes the keyboard too.
+      this.#steps = this.#steps.filter(saysMore);
+    }
     const may = this.#may && this.#value === undefined && this.#tap === undefined;
     const lost = this.ends();
     this.#may = may;
@@ -154,6 +174,23 @@ export class Typing {
       this.#does.changed();
     }
     this.#rests();
+    return lost;
+  }
+
+  /** Whether `next` needs no field: a tap elsewhere or, at a computer, a key. */
+  #goesOn({ next }: Step): boolean {
+    return typeof next === "function" || (this.#ownKeys && next !== "ends");
+  }
+
+  /** Leaves out what was typed for the place tapped last, and goes on with the step at `at`. Says
+   * whether that was anything. */
+  #skipsTo(at: number): boolean {
+    const [next, ...later] = this.#steps.slice(at);
+    if (next === undefined) return false;
+    const lost = next.text.length > 0 || this.#steps.slice(0, at).some(saysMore);
+    this.#steps = [{ ...next, text: [] }, ...later];
+    this.#tap = undefined;
+    this.#goes();
     return lost;
   }
 

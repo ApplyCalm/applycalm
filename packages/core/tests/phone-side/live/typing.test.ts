@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { SETTLES_MS } from "../../../src/phone-side/live/live-page.ts";
 import { START } from "../../../src/phone-side/live/typed.ts";
 import { connection, LIMIT, nextCall } from "../phone-here.ts";
-import type { Guest } from "../test-computer.ts";
 import {
   hears,
   holds,
@@ -16,17 +15,7 @@ import {
   taps,
   type Watching,
 } from "./page-here.ts";
-
-/** What went into the page, in its order. */
-const typed = ({ heard }: Guest) =>
-  heard.flatMap((one) => {
-    if (one.type === "text") return [one.text];
-    if (one.type === "key") return [`<${one.key}>`];
-    return one.type === "tap" ? ["<tap>"] : [];
-  });
-
-const takes = (guest: Guest, takesText: boolean) =>
-  guest.end.send({ type: "field", tab: 5, takesText });
+import { takes, typed } from "./typing-here.ts";
 
 /** The person taps a field on a new picture, and its keyboard opens. */
 async function opens(now: Watching, number: number, tap: number): Promise<void> {

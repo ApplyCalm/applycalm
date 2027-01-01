@@ -3,7 +3,7 @@
 import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
-import type { FromComputer } from "@applycalm/core/phone-link/messages";
+import type { BrowserState, FromComputer } from "@applycalm/core/phone-link/messages";
 import type { Clock } from "@applycalm/core/phone-side/clock";
 import { readCode } from "@applycalm/core/phone-side/code";
 import type { SafeBox } from "@applycalm/core/phone-side/kept";
@@ -11,7 +11,7 @@ import { type LinkView, PhoneLink } from "@applycalm/core/phone-side/phone-link"
 import type { Dials } from "@applycalm/core/phone-side/ways";
 import { writePrivateFile } from "@applycalm/core/private-file";
 import { WebSocket } from "@effect/platform-node/NodeWS";
-import type { OtherComputer, PairStart } from "../shared/other-computer.ts";
+import type { ComputerTabs, OtherComputer, PairStart } from "../shared/other-computer.ts";
 import { isMissing } from "./file-errors.ts";
 import { keptKey } from "./phone-key.ts";
 import { FRAME_MAX } from "./phone-listener.ts";
@@ -66,8 +66,8 @@ export function fileBox(data: string): SafeBox {
   };
 }
 
-/** What the page sees of `view`. */
-export function shownView(view: LinkView): OtherComputer {
+/** What the page sees of `view`, on the connection `opened`. */
+function shownView(view: LinkView, opened: number): OtherComputer {
   if (view.state === "pairing")
     return { state: "pairing", ...(view.digits === undefined ? {} : { digits: view.digits }) };
   if (view.state !== "paired") return view;
@@ -75,6 +75,7 @@ export function shownView(view: LinkView): OtherComputer {
   return {
     state: "paired",
     connection,
+    opened,
     host,
     old,
     ...(name === undefined ? {} : { name }),
@@ -101,6 +102,10 @@ export class OtherComputerLink {
   #told = true;
   /** How often pairing was stopped, so that one still checking its code begins no more. */
   #stops = 0;
+  #open = false;
+  #opened = 0;
+  /** What the other computer said last of its tabs on this connection. */
+  #tabs: BrowserState | undefined;
 
   constructor(options: OtherComputerOptions) {
     this.#options = options;
@@ -109,14 +114,23 @@ export class OtherComputerLink {
       fileBox(options.data),
     );
     this.#link.listen(() => {
+      this.#counts();
       this.#tell();
       options.changed();
     });
-    this.#link.onMessage(options.heard);
+    this.#link.onMessage((message) => {
+      if (message.type === "browserState") this.#tabs = message;
+      options.heard(message);
+    });
   }
 
-  readonly view = (): OtherComputer => shownView(this.#link.view());
+  readonly view = (): OtherComputer => shownView(this.#link.view(), this.#opened);
+  /** How often it was connected to the other computer, which the page knows a connection by. */
+  readonly opened = (): number => this.#opened;
+  readonly tabs = (): ComputerTabs | undefined =>
+    this.#tabs && { opened: this.#opened, said: this.#tabs };
   readonly ask: PhoneLink["ask"] = (name, input) => this.#link.ask(name, input);
+  readonly tell: PhoneLink["tell"] = (message) => this.#link.tell(message);
   readonly outdated = (): void => this.#link.outdated();
 
   /** Reads what this computer kept, and calls the other one. */
@@ -171,6 +185,13 @@ export class OtherComputerLink {
     this.#link.back();
     return this.#link.settled();
   };
+
+  #counts(): void {
+    const open = this.#link.isOpen();
+    if (open && !this.#open) this.#opened += 1;
+    if (!open) this.#tabs = undefined;
+    this.#open = open;
+  }
 
   #tell(): void {
     if (!this.#link.isOpen()) this.#told = true;

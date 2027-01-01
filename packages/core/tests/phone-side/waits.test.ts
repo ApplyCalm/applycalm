@@ -115,6 +115,8 @@ void test("a form that waits for Send it is for the page, and for the computer w
   const later = { ...waiting, forms: [held, { ...held, form: "b" }, { ...held, tab: 6 }] };
   assert.deepEqual([heldOn(later, 5)?.form, heldOn(later, 7)], ["b", undefined]);
   assert.deepEqual([heldOn(undefined, 5), heldOn(waiting, undefined)], [undefined, undefined]);
+  // The job still names a form for a moment after it went out.
+  assert.deepEqual([heldOn(later, 5, "b"), heldOn(later, 5, "a")?.form], [undefined, "b"]);
   assert.equal(inPage({ ...FREE, waits: "form", forms: [] }, true), "form");
 });
 
