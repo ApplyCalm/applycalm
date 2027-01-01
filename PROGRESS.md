@@ -43,6 +43,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2027-01-01 Five tests of the desktop no longer hang on the machine's pace or on a stand-in, as the council asked. One of them now has a real file that cannot be removed.
+- 2027-01-01 The guard reads each address once and builds its lists of a name as on an ID without a step that did nothing. It decides as before.
 - 2027-01-01 On a prepared pack, an earlier press on “Show CV file” that worked no longer takes away the error of a later one.
 - 2027-01-01 Another 38 tests of the desktop's pages fail when the behaviour they name breaks. Each was seen to fail on source that was broken for it.
 - 2027-01-01 Settings rows, form pages, confirmations and the end of a held form in the desktop's pages now come from one place each, where two or more copies stood. Nothing changes for a person.
@@ -72,3 +73,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Core tests check what is left after a refused fork, CV or answer, in which order words and pictures are told, and that a site, its address and its form are read at one moment.
 - 2027-01-01 The core reads each message together with how it was read, so one that is taken back meanwhile cannot give its state to another. A phone removed twice at the same moment keeps the time of its first removal.
 - 2027-01-01 Phone tests now check the page cursor after a list changes, the CV pages on screen between replies and what happens when a late answer arrives during another request.
+- 2027-01-01 Core tests now follow questions and submission notices across runs. They also check the application that waits, the files a turn reads and what happens to a queued message after an edit.
+- 2027-01-01 Core tests check what stays on disk after a refused write, which CV and job details survive a restart, and which application a change belongs to.
+- 2027-01-01 The core tests now share the temporary workspace, job and CV fixtures. The migration tests still name each version they load into SQLite.
+- 2027-01-01 Job board packs and email drafts now share the file and database writes. Questions and application records reuse the runs they read.
+- 2027-01-01 The phone keeps every saved Tailscale address that its list has space for. On a question for several forms, the marked choice is the one that goes out, also with a space typed beside it.
+- 2027-01-01 Once the person moves an application back to Applied, its line no longer offers to undo that. A CV does not go back to an application while one of two forms waits for Send it. Downloads with very long names are kept, and the phone keeps the address at which the computer answers.
