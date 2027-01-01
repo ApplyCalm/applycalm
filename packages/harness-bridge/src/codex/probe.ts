@@ -3,8 +3,8 @@
 // The probe accepts any Codex version (owner, 2026-12-06) and starts no thread.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { Data, Effect, PubSub, Redacted, Schema } from "effect";
-import { CLIENT_INFO, type CodexClient, type CodexEvent, CodexGone, initialize } from "./client.ts";
+import { Data, Effect, Redacted, Schema } from "effect";
+import { CLIENT_INFO, type CodexClient, CodexGone, initialize, nextEvent } from "./client.ts";
 import { AccountAnswer } from "./provider.ts";
 import { checkPictures } from "./traits.ts";
 
@@ -303,16 +303,6 @@ export function isSafeAuthUrl(raw: string): boolean {
     parsed.password === ""
   );
 }
-
-const nextEvent = (client: CodexClient, events: PubSub.Subscription<CodexEvent>) =>
-  Effect.gen(function* () {
-    const [sent] = yield* PubSub.takeUpTo(events, 1);
-    if (sent !== undefined) return sent;
-    return yield* Effect.raceFirst(
-      PubSub.take(events),
-      Effect.flatMap(client.stopped, Effect.fail),
-    );
-  });
 
 export type CodexLoginOutcome =
   | { readonly ok: true }

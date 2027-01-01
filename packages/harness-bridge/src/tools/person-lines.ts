@@ -19,10 +19,10 @@ const STEP = String.raw`(?:step|item|question|part|section|q|#)\s*\p{Nd}+(?:\.\p
 const STEP_END = String.raw`[.):\-–—‐‑‒―⁃]`;
 const LETTER = String.raw`(?:i{1,3}|iv|vi{0,3}|ix|x|\p{L})[.)]|\p{L}[-–—‐‑‒―⁃]`;
 const LISTED = new RegExp(`^(?:${COUNTS}|(?:${STEP}${STEP_END}?|${LETTER})\\s+)`, "iu");
-/** `line` without the list's `marks` before it, however many, as "1— 2— 3— 4— Card" gives "Card". */
-function unlisted(line: string, marks = LISTED): string {
+/** `line` without the list's marks before it, however many, as "1— 2— 3— 4— Card" gives "Card". */
+function unlisted(line: string): string {
   let rest = line;
-  for (let next = rest.replace(marks, ""); next !== rest; next = rest.replace(marks, ""))
+  for (let next = rest.replace(LISTED, ""); next !== rest; next = rest.replace(LISTED, ""))
     rest = next;
   return rest;
 }

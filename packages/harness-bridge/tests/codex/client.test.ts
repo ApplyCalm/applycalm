@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Schema } from "effect";
-import { CLIENT_INFO, CodexGone, CodexRefused, initialize } from "../../src/codex/client.ts";
+import { Effect, Schema, Stream } from "effect";
+import {
+  CLIENT_INFO,
+  CodexGone,
+  CodexRefused,
+  initialize,
+  makeCodexClient,
+  nextEvent,
+  type Transport,
+} from "../../src/codex/client.ts";
 import { onSession } from "./replay.ts";
 
 void test("the client makes the handshake Codex 0.173.0 recorded, and reads its answer", async () => {
@@ -42,4 +50,21 @@ void test("the client says when Codex stops, and a request after that fails with
   assert.ok(why instanceof CodexGone, String(why));
   assert.match(why.message, /its output ended/);
   assert.equal(gone, why);
+});
+
+void test("an event Codex sent before it stopped is read first, and then why it stopped", async () => {
+  const transport: Transport = {
+    send: () => Effect.void,
+    lines: Stream.make('{"method":"account/login/completed","params":{"success":true}}'),
+  };
+  const read = Effect.gen(function* () {
+    const client = yield* makeCodexClient(transport);
+    const events = yield* client.subscribe;
+    const why = yield* client.stopped;
+    const event = yield* nextEvent(client, events);
+    return { event, why, last: yield* Effect.flip(nextEvent(client, events)) };
+  });
+  const { event, why, last } = await Effect.runPromise(Effect.scoped(read));
+  assert.deepEqual(event, { method: "account/login/completed", params: { success: true } });
+  assert.equal(last, why);
 });

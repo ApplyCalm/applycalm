@@ -75,8 +75,14 @@ void test("an application's agent finds the person's others, never its own, with
     );
     const answered = await inStore(folder, othersWithAnswers(own));
     assert.deepEqual(
-      answered.map(({ application, answers }) => [application, answers.length]),
-      all.map((application) => [application, application.id === kestrel ? 1 : 0]),
+      answered,
+      all.map((application) => ({
+        application,
+        answers:
+          application.id === kestrel
+            ? [{ question: "Why do you want this job?", answer: "I walk by map every day." }]
+            : [],
+      })),
     );
   }));
 

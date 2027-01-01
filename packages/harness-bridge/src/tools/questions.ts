@@ -18,6 +18,7 @@ import { SqlClient } from "effect/sql";
 import { LONG_RESULT } from "./long-result.ts";
 import type { Refusal } from "./person-only.ts";
 import { askRead, savedForAgent, stillSaved } from "./person-reader.ts";
+import { byWords } from "./word-search.ts";
 
 /** Why the tool did nothing, in words the agent can act on. */
 const ToolFailure = Schema.Struct({ message: Schema.String });
@@ -95,23 +96,8 @@ const refusal = (error: unknown) => {
   return Effect.die(error);
 };
 
-const folded = (text: string): string => text.normalize("NFKC").toLocaleLowerCase();
-
-/** The saved answers whose question holds a word of `query`, most words first, else in saved order. */
-export function lookup(saved: readonly SavedAnswer[], query: string): SavedAnswer[] {
-  const words = folded(query)
-    .split(/\s+/)
-    .filter((word) => word !== "");
-  if (words.length === 0) return [...saved];
-  return saved
-    .map((answer) => {
-      const question = folded(answer.question);
-      return { answer, score: words.filter((word) => question.includes(word)).length };
-    })
-    .filter((found) => found.score > 0)
-    .toSorted((a, b) => b.score - a.score)
-    .map((found) => found.answer);
-}
+/** The words of a saved answer that a look-up reads. */
+const asksOf = ({ question }: SavedAnswer) => question;
 
 /**
  * The handlers for run `run`, on the SQLite file the server opened. Once a question is kept it
@@ -125,11 +111,11 @@ export const questionHandlers = (run: number, asked: () => void) =>
       return {
         ac_qa_lookup: ({ question }) =>
           Effect.gen(function* () {
-            const found = lookup(yield* savedAnswers, question);
+            const found = byWords(yield* savedAnswers, question, asksOf);
             // A call Codex drops, or the server's stop, ends the read, so the next waits for none.
             const handed = yield* Effect.promise((signal) => savedForAgent(found, signal));
             // An answer the person removed or changed while the reader read is not handed on.
-            const answers = stillSaved(handed, lookup(yield* savedAnswers, question));
+            const answers = stillSaved(handed, byWords(yield* savedAnswers, question, asksOf));
             for (const answer of answers) seen.set(answer.id, answer);
             return { answers };
           }).pipe(Effect.provideService(SqlClient.SqlClient, sql), Effect.orDie),
