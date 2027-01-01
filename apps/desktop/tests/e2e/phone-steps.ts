@@ -120,6 +120,12 @@ export const accessChoice = (page: Page, say: Say, choice: "on" | "off") =>
     .getByRole("radiogroup", { name: say("settings.phones.access") })
     .getByRole("radio", { name: say(`settings.phones.${choice}`), exact: true });
 
+/** The switch for the way through ApplyCalm's own server. */
+export const awayChoice = (page: Page, say: Say, choice: "on" | "off") =>
+  page
+    .getByRole("radiogroup", { name: say("settings.phones.away") })
+    .getByRole("radio", { name: say(`settings.phones.${choice}`), exact: true });
+
 export async function removePhone(page: Page, say: Say, name: string): Promise<void> {
   await phoneRow(page, name).getByRole("button").click();
   await shown(page.getByRole("alertdialog").getByText(say("settings.phones.removeChanges")));

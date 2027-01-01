@@ -80,14 +80,14 @@ export function PageLine({ view, closed, line, ask, onSend, ready }: PageLinePro
   const computer = nameIn(t, view);
   const { connection } = view;
   if (closed && connection !== "open") {
-    const lost = lostWords(t, connection, computer);
+    const lost = lostWords(t, { ...view, connection }, computer);
     // What became of the last press comes first, as the form itself may be out.
     const check = "help" in lost ? lost.help : undefined;
     const help = line === undefined ? check : lineLook(t, line, computer).words;
     return (
       <Row {...lost} help={help}>
         {connection === "calling" ? undefined : <TryNow />}
-        <SeeUpdates connection={connection} />
+        <SeeUpdates view={view} />
       </Row>
     );
   }

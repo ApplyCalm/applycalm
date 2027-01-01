@@ -7,20 +7,14 @@ import { mkdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
-import type { Page } from "playwright-core";
 import { meetingPlace } from "../meeting-place.ts";
 import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
-import { messagesOf, type Say } from "./messages.ts";
-import { accessChoice, HERE, pairOne, phoneRow, portTaken } from "./phone-steps.ts";
+import { messagesOf } from "./messages.ts";
+import { accessChoice, awayChoice, HERE, pairOne, phoneRow, portTaken } from "./phone-steps.ts";
 
 const neverInFront = watchFront();
 const NAMES = { en: "هاتف رنا", ar: "Rana's phone (2)" } as const;
-
-const awayChoice = (page: Page, say: Say, choice: "on" | "off") =>
-  page
-    .getByRole("radiogroup", { name: say("settings.phones.away") })
-    .getByRole("radio", { name: say(`settings.phones.${choice}`), exact: true });
 
 for (const language of ["en", "ar"] as const)
   void test(

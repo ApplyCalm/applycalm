@@ -19,6 +19,7 @@ import type { OtherComputer, PairedComputer } from "../../shared/other-computer.
 import { SaidLine } from "../turn/SaidLine.tsx";
 import { CARD } from "../workspace/Cards.tsx";
 import { PageLink } from "../workspace/PageLink.tsx";
+import { awayHelp, needsUpdateHere } from "./away-words.ts";
 import { useHeld } from "./held.ts";
 import { nameIn } from "./other-words.ts";
 
@@ -56,7 +57,10 @@ export function TryNow() {
   );
 }
 
-type Lost = Exclude<PairedComputer["connection"], "open">;
+/** A computer whose connection is not open. */
+interface Lost extends Pick<PairedComputer, "server"> {
+  readonly connection: Exclude<PairedComputer["connection"], "open">;
+}
 
 const WAITS = { icon: LoaderCircle, tone: "animate-spin text-link motion-reduce:animate-none" };
 const NOT_THERE = { icon: Unplug, tone: "text-attention" };
@@ -66,17 +70,17 @@ const TOO_OLD = { icon: Download, tone: "text-attention" };
 export function lostWords(t: TFunction, lost: Lost, computer: string) {
   const words = {
     calling: { ...WAITS, words: t("other.calling", { computer }) },
-    away: { ...NOT_THERE, words: t("other.away", { computer }), help: t("other.awayHelp") },
+    away: { ...NOT_THERE, words: t("other.away", { computer }), help: awayHelp(t, lost) },
     updatePhone: { ...TOO_OLD, words: t("other.updateHere", { computer }) },
     updateComputer: { ...TOO_OLD, words: t("other.updateThere", { computer }) },
   };
-  return words[lost];
+  return words[lost.connection];
 }
 
 /** The way to this computer's own updates, where its ApplyCalm is the one that is too old. */
-export function SeeUpdates({ connection }: Pick<PairedComputer, "connection">) {
+export function SeeUpdates({ view }: { readonly view: PairedComputer }) {
   const { t } = useTranslation();
-  return connection === "updatePhone" ? (
+  return needsUpdateHere(view) ? (
     <PageLink icon={Info} to="settings/about" words={t("other.openAbout")} />
   ) : null;
 }
@@ -94,9 +98,9 @@ export function ConnectionSaid({ view, over }: ConnectionProps) {
   const lost = useHeld(connection !== "open") || !over;
   if (connection === "open" || !lost) return null;
   return (
-    <Banner {...lostWords(t, connection, nameIn(t, view))}>
+    <Banner {...lostWords(t, { ...view, connection }, nameIn(t, view))}>
       {connection === "calling" ? null : <TryNow />}
-      <SeeUpdates connection={connection} />
+      <SeeUpdates view={view} />
     </Banner>
   );
 }
