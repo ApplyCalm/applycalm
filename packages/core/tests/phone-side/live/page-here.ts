@@ -67,7 +67,7 @@ export function says(
 
 /** The computer sends picture `number`, and the phone draws it. */
 export async function pictures(
-  { page, shown }: Watching,
+  { page }: Watching,
   guest: Guest,
   change: Partial<Picture> = {},
 ): Promise<void> {
@@ -75,8 +75,7 @@ export async function pictures(
   const picture = { type: "picture", number: 1, tab: 5, document: 1, ...SIZE, jpeg } as const;
   made.set(guest, { ...madeFor(guest), newest: change.number ?? 1 });
   await guest.end.send({ ...picture, ...change });
-  const { coming } = await shown((now) => now.coming !== undefined);
-  if (coming !== undefined) page.drew(coming.key);
+  page.drew(await until(() => page.shown().coming?.key));
 }
 
 const finger = (x: number, y: number): Finger => ({ id: 1, x, y });

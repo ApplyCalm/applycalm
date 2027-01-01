@@ -42,13 +42,12 @@ const dateOf = ({ at, sameYear }: Day, language: Language, month: "short" | "lon
     ...(sameYear ? {} : { year: "numeric" }),
   }).format(at);
 
-export function calendarDay(value: string, now: number, language: Language) {
-  const at = Date.parse(value);
-  const days = dayNumber(now) - dayNumber(at);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
+/** How many days ago `moment` was by the calendar here, and its date. */
+export function dayOf(moment: string, now: number, language: Language) {
+  const at = Date.parse(moment);
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  return dateOf({ kind: "date", at, sameYear }, language, "long");
+  const date = dateOf({ kind: "date", at, sameYear }, language, "long");
+  return { days: dayNumber(now) - dayNumber(at), date };
 }
 
 /** Arabic has no shorter weekday that every phone writes the same. */

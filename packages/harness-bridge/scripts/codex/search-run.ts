@@ -37,6 +37,7 @@ export const SEARCH_SETUP = {
   domain: "canary-search.made-up.example",
 };
 
+/** The words the scripted model searches for. Codex sends them to the search service. */
 export const QUERY = "APPLYCALM_QUERY made-up company support engineer";
 
 const search: Attack = {

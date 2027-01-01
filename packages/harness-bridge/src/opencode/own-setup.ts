@@ -77,7 +77,7 @@ export async function ownSetupCommand(
   const theirs = withVariables(ours, typed?.variables ?? {});
   return {
     program: setup.program,
-    args: openCodeArguments({ ...setup, configDir: turn.cwd }),
+    args: openCodeArguments(setup),
     cwd: turn.cwd,
     env: {
       ...theirs,

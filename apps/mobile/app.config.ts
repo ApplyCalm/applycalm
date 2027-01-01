@@ -120,37 +120,40 @@ const config: ExpoConfig = {
       },
     },
   },
-  plugins: [
-    ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],
-    ["expo-secure-store", { faceIDPermission: false }],
-    ["expo-localization", { supportedLocales: [...LANGUAGES] }],
-    ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
-    // Without the address of ApplyCalm's own server the app asks Apple for no address of its own.
-    // The package is named here in any case, as Expo sets it up by itself otherwise.
-    [
-      "expo-notifications",
-      {
-        mode: RELEASED ? "production" : "development",
-        enableRemoteNotifications: SERVED,
-        // Android draws the icon in one colour, from what is not transparent.
-        icon: "../../assets/brand/applycalm-notification.png",
-        color: COLOURS.light.action,
-      },
-    ],
-    // The lock screen's status is drawn by a part of the iPhone app with a name of its own.
-    [
-      "expo-widgets",
-      {
-        bundleIdentifier: `${ID}.widgets`,
-        groupIdentifier: `group.${ID}`,
-        enablePushNotifications: SERVED,
-      },
-    ],
-  ],
 };
 
-/** The app's config, with what `build` says of its Android part. */
-export const configOf = (build: Build): ExpoConfig =>
-  withOwnCode(withQuietGoogle(withScannerAlone({ ...config, android: android(build) }), build));
+const plugins = ({ served }: Build): NonNullable<ExpoConfig["plugins"]> => [
+  ["expo-camera", { microphonePermission: false, recordAudioAndroid: false }],
+  ["expo-secure-store", { faceIDPermission: false }],
+  ["expo-localization", { supportedLocales: [...LANGUAGES] }],
+  ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
+  // Without the address of ApplyCalm's own server the app asks Apple for no address of its own.
+  // The package is named here in any case, as Expo sets it up by itself otherwise.
+  [
+    "expo-notifications",
+    {
+      mode: RELEASED ? "production" : "development",
+      enableRemoteNotifications: served,
+      // Android draws the icon in one colour, from what is not transparent.
+      icon: "../../assets/brand/applycalm-notification.png",
+      color: COLOURS.light.action,
+    },
+  ],
+  // The lock screen's status is drawn by a part of the iPhone app with a name of its own.
+  [
+    "expo-widgets",
+    {
+      bundleIdentifier: `${ID}.widgets`,
+      groupIdentifier: `group.${ID}`,
+      enablePushNotifications: served,
+    },
+  ],
+];
+
+/** The app's config for `build`. */
+export function configOf(build: Build): ExpoConfig {
+  const whole = { ...config, android: android(build), plugins: plugins(build) };
+  return withOwnCode(withQuietGoogle(withScannerAlone(whole), build));
+}
 
 export default configOf({ served: SERVED, google: process.env["APPLYCALM_GOOGLE_SERVICES"] });

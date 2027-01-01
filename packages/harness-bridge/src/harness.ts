@@ -1,3 +1,4 @@
+// The harness ApplyCalm runs a turn on, behind one interface (ENGINEERING §2.2).
 import type { ToldPicture } from "@applycalm/core/attachments";
 import type { Effect } from "effect";
 import type { AskPerson } from "./asks.ts";

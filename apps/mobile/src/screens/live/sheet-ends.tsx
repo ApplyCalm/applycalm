@@ -5,14 +5,14 @@ import { Button } from "../../parts/Button.tsx";
 import { useBeside, useColours } from "../../theme/look.tsx";
 import { HAIRLINE, SPACE } from "../../theme/tokens.ts";
 
-export function SheetBody({
-  buttons,
-  children,
-}: {
+interface SheetBodyProps {
   readonly buttons: ReactNode;
   readonly children: ReactNode;
-}) {
-  // Large text leaves too little room for the question above fixed buttons.
+}
+
+/** What a sheet asks or tells, over its buttons. */
+export function SheetBody({ buttons, children }: SheetBodyProps) {
+  // Huge text leaves no room over fixed buttons, so they come after the text there.
   const roomy = useBeside() === "row";
   const actions = (
     <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingTop: SPACE.m }}>{buttons}</View>

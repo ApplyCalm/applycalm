@@ -1,5 +1,6 @@
 import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { test } from "node:test";
+import type { ExpoConfig } from "expo/config";
 import type { AndroidConfig, ExportedConfig, ModProps } from "expo/config-plugins";
 
 // A shell that builds the app names these, and the tests are of a build that was given none.
@@ -15,6 +16,9 @@ const FOR_GOOGLE = [
   "android.permission.WAKE_LOCK",
   "com.google.android.c2dm.permission.RECEIVE",
 ];
+/** What each native part is given, by its name. */
+const optionsOf = ({ plugins = [] }: ExpoConfig) =>
+  new Map(plugins.map(([name, options]) => [name, options]));
 const plain = config.ios?.infoPlist?.["NSAppTransportSecurity"];
 
 void test("iOS allows a plain connection to private addresses only", () => {
@@ -58,9 +62,9 @@ const emptyManifest = (): AndroidConfig.Manifest.AndroidManifest => ({
   },
 });
 
-void test("a build without the address of ApplyCalm's own server can show no notifications", () => {
+void test("without a server address the config disables push notifications", () => {
   equal(SERVER, "");
-  const given = new Map((config.plugins ?? []).map(([name, options]) => [name, options]));
+  const given = optionsOf(config);
   const { enableRemoteNotifications, mode } = Object(given.get("expo-notifications"));
   deepEqual([enableRemoteNotifications, mode], [false, "development"]);
   equal(config.android?.googleServicesFile, undefined);
@@ -74,7 +78,13 @@ void test("a build without the address of ApplyCalm's own server can show no not
   equal(config.ios?.infoPlist?.["UIBackgroundModes"], undefined);
 });
 
-void test("Google can reach an Android app that has the server's address, and no other", async () => {
+void test("with a server address the config enables push for notifications and the lock screen", () => {
+  const given = optionsOf(configOf({ served: true, google: undefined }));
+  equal(Object(given.get("expo-notifications")).enableRemoteNotifications, true);
+  equal(Object(given.get("expo-widgets")).enablePushNotifications, true);
+});
+
+void test("only a configured Android build includes Google services and notification permissions", async () => {
   const google = "/made/up/google-services.json";
   const { android } = configOf({ served: true, google });
   equal(android?.googleServicesFile, google);

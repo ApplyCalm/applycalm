@@ -32,6 +32,20 @@ export function siteWords(t: TFunction, { board, framed, portal }: Site): SiteWo
   return { question: t("site.question"), confirm: t("site.confirm"), reject: t("site.reject") };
 }
 
+interface SiteAnswer {
+  readonly label: string;
+  /** What the computer hears. */
+  readonly confirmed: boolean;
+}
+
+/** The card's two answers, the main one first. A portal is for the person to fill by hand. */
+export function siteAnswers(t: TFunction, site: Site): readonly [SiteAnswer, SiteAnswer] {
+  const { confirm, reject } = siteWords(t, site);
+  const yes = { label: confirm, confirmed: true };
+  const no = { label: reject, confirmed: false };
+  return site.portal === true ? [no, yes] : [yes, no];
+}
+
 /** What the person reads before they answer, by the kind of site, a paragraph each. */
 export function siteAbout(t: TFunction, { board, framed, portal, ashby }: Site): string[] {
   const kind =

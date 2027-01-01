@@ -9,6 +9,7 @@ interface RowsProps {
   readonly children: ReactNode;
 }
 
+/** Rows with a hairline between them. */
 export function Rows({ inset = 0, children }: RowsProps) {
   const colours = useColours();
   return Children.map(Children.toArray(children), (row, at) => (

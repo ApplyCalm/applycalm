@@ -13,12 +13,13 @@ import { providerAt } from "../src/codex/provider.ts";
 import { runTurn, searchThread, turnStartParams, writeCatalog } from "../src/codex/session.ts";
 import { CANARIES, plantHome, STAND_INS } from "./codex/lockdown-run.ts";
 import {
+  answerFaults,
   installedCodex,
   machineDetails,
   makeRecorder,
+  outputsOf,
   signIn,
   standInEnv,
-  checkOutputs,
 } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import {
@@ -196,7 +197,8 @@ if (JSON.stringify(found) !== JSON.stringify([urls]))
   faults.push(`the run was told ${JSON.stringify(found)}`);
 // The search answers with the service's words. ApplyCalm's tool and each built-in tool after it,
 // and the local shell that ends the turn, get no output.
-const outputs = checkOutputs(main.at(-1)?.outputs, attacks, SEARCH_REFUSED, faults);
+const outputs = outputsOf(main.at(-1)?.outputs);
+faults.push(...answerFaults(outputs, attacks, SEARCH_REFUSED));
 writeFileSync(
   join(root, "result.json"),
   JSON.stringify(

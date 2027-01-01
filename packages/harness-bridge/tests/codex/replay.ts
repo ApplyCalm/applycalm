@@ -13,7 +13,6 @@ import {
   makeCodexClient,
   type Transport,
 } from "../../src/codex/client.ts";
-
 import { providerAt } from "../../src/codex/provider.ts";
 import type { ThreadRequest } from "../../src/codex/session.ts";
 import { REQUEST, STAND_INS } from "../../scripts/codex/lockdown-run.ts";
@@ -57,6 +56,7 @@ const completed = Schema.is(
   }),
 );
 
+/** The recorded turn, with Codex's `said` before it ends as `status` with `error`. */
 export function endedAs(status: string, error: unknown, said: readonly Line[]) {
   const session = readSession("locked-turn");
   const index = session.findIndex(({ message }) => completed(message));

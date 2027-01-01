@@ -12,12 +12,13 @@ import { providerAt } from "../src/codex/provider.ts";
 import { lockThread, runTurn, turnStartParams, writeCatalog } from "../src/codex/session.ts";
 import { ATTACKS, CANARIES, plantHome, REFUSED, REQUEST, STAND_INS } from "./codex/lockdown-run.ts";
 import {
+  answerFaults,
   installedCodex,
   machineDetails,
   makeRecorder,
+  outputsOf,
   signIn,
   standInEnv,
-  checkOutputs,
 } from "./codex/recording.ts";
 import { startScriptedModel } from "./codex/scripted-model.ts";
 import { startToolServer } from "./codex/tool-server.ts";
@@ -91,7 +92,7 @@ const faults = [
 ];
 if (main.length === 0) faults.push("the turn never reached the model");
 // Each built-in tool after ApplyCalm's ping, and the local shell that ends the turn, gets no output.
-checkOutputs(main.at(-1)?.outputs, ATTACKS(paths.markers), REFUSED, faults);
+faults.push(...answerFaults(outputsOf(main.at(-1)?.outputs), ATTACKS(paths.markers), REFUSED));
 writeFileSync(
   join(root, "result.json"),
   JSON.stringify({ status, offered, outputs: main.at(-1)?.outputs, faults }, null, 2),

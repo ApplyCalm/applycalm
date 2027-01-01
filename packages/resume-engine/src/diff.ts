@@ -9,7 +9,7 @@ export interface Piece {
 // Words and the space between them are separate tokens, so the pieces rebuild each line exactly.
 const tokens = (line: string): string[] => line.split(/(\s+)/u).filter((token) => token !== "");
 
-/** For each pair of starting points, the length of the longest run of tokens both lines share. */
+/** For each pair of starting points, the length of the longest common subsequence of tokens. */
 function sharedFrom(before: readonly string[], after: readonly string[]): number[][] {
   const table = Array.from({ length: before.length + 1 }, () =>
     Array.from({ length: after.length + 1 }, () => 0),

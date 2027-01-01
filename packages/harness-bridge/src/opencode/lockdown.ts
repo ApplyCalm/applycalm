@@ -17,7 +17,7 @@ export interface OpenCodeLaunch {
 const CONNECTION = { alone: ["--login", "--wizard", "-v"], withValue: ["--completions"] };
 
 /** The arguments that start OpenCode as an agent, with the person's own after them. */
-export const openCodeArguments = ({ typed = NOTHING_TYPED }: OpenCodeLaunch) => [
+export const openCodeArguments = ({ typed = NOTHING_TYPED }: Pick<OpenCodeLaunch, "typed">) => [
   "acp",
   ...withoutConnection(typed.args, CONNECTION),
 ];

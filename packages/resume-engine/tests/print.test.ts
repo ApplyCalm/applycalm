@@ -187,12 +187,9 @@ void test("the name, the title, the skills and an entry's head each take their o
 });
 
 void test("every template prints the same page of words and elements, and changes its look alone", () => {
-  const bodies = CV_TEMPLATES.map((template) => {
-    const html = cvHtml({ ...CV, template }, FONTS);
-    return html.slice(html.indexOf("<body>"));
-  });
-  assert.equal(new Set(bodies).size, 1);
   const looks = CV_TEMPLATES.map((template) => cvHtml({ ...CV, template }, FONTS));
+  const bodies = looks.map((html) => html.slice(html.indexOf("<body>")));
+  assert.equal(new Set(bodies).size, 1);
   assert.equal(new Set(looks).size, CV_TEMPLATES.length);
 });
 

@@ -89,13 +89,9 @@ const bulletOf = (cv: TailorableCv, entry: EntryId, bullet: number): string | un
     ? cv.entries.find((shown) => shown.id === entry)?.bullets[bullet]
     : undefined;
 
-const sorted = (names: readonly string[]): string[] => names.toSorted();
-
 /** The same skills, each as often, in any order. Case counts, since the CV prints them as given. */
 function sameSkills(cv: TailorableCv, skills: readonly string[]): boolean {
-  const before = sorted(cv.skills);
-  const after = sorted(skills);
-  return before.length === after.length && before.every((name, at) => name === after[at]);
+  return sameOrder(cv.skills.toSorted(), skills.toSorted());
 }
 
 /** Why the CV has no place for a bullet's patch, or nothing when it has. */
