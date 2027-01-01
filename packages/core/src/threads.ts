@@ -20,7 +20,7 @@ export function normalize(text: string): string {
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
-    .toLocaleLowerCase();
+    .toLowerCase();
 }
 
 export const searchedWords = (query: string): readonly string[] =>

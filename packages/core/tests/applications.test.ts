@@ -21,6 +21,7 @@ import {
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
+import { wordsInTurkish } from "./turkish.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const KESTREL: NewApplication = {
@@ -341,3 +342,7 @@ void test("a link names the application that started from it, the one changed la
     assert.equal(found, second);
     assert.equal(changed, first);
   }));
+
+void test("a computer set to Turkish gives an application the folder any other gives it", () => {
+  assert.match(wordsInTurkish().dir, /-indigo-api-مهندس$/);
+});

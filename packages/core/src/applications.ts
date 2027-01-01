@@ -199,7 +199,7 @@ export class ApplicationNotFound extends Data.TaggedError("ApplicationNotFound")
 const slugOf = (text: string) =>
   text
     .normalize("NFKC")
-    .toLocaleLowerCase()
+    .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-/, "")
     .slice(0, 40)
