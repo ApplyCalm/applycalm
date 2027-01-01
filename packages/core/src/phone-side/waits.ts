@@ -39,6 +39,9 @@ export function leadsOn(job: PhoneJob): boolean {
 
 export type HeldForm = NonNullable<PhoneJob["forms"]>[number];
 
+const lastOn = (job: PhoneJob | undefined, tab: number | undefined): HeldForm | undefined =>
+  job?.forms?.findLast((form) => form.tab === tab);
+
 /** The form the page of `tab` tried to send last, which waits for its Send it. The job still names
  * the one that went out as `sent` until the computer tells of it again. */
 export function heldOn(
@@ -46,9 +49,17 @@ export function heldOn(
   tab: number | undefined,
   sent?: string,
 ): HeldForm | undefined {
-  const last = job?.forms?.findLast((form) => form.tab === tab);
-  return last?.form === sent ? undefined : last;
+  const last = lastOn(job, tab);
+  return last?.form === sent || last?.letGo === true ? undefined : last;
 }
+
+/** Whether the person sent a form, of the page of `tab` or earlier, and nobody has said yet whether
+ * it arrived. */
+export const wentOut = (job: PhoneJob | undefined, tab: number | undefined): boolean =>
+  job?.maybeSent !== undefined || lastOn(job, tab)?.letGo === true;
+
+/** Whether a form of the application waits for its Send it. */
+const holdsOne = ({ forms = [] }: PhoneJob): boolean => forms.some(({ letGo }) => letGo !== true);
 
 /** Whether the application has a page open, which nobody knows until this connection said it. */
 export type HasPage = boolean | "unknown";
@@ -61,7 +72,7 @@ export function inPage(
   const waits = waitsNow(job);
   if (hasPage !== true || job.onComputer === true) return undefined;
   if ((waits !== "ready" || job.made === "email") && waits !== "form") return undefined;
-  if ((job.forms ?? []).length > 0) return "held";
+  if (holdsOne(job)) return "held";
   return waits === "ready" && !formReady(job) ? "pack" : waits;
 }
 
@@ -89,7 +100,7 @@ export function maySent(job: PhoneJob, hasPage: HasPage): "alone" | "beside" | u
   if (!asksArrived(job)) return undefined;
   const waits = waitsNow(job);
   const other = waits !== "ready" && waits !== "form" && onComputerOnly(job, hasPage);
-  return other || (job.forms ?? []).length > 0 ? "beside" : "alone";
+  return other || holdsOne(job) ? "beside" : "alone";
 }
 
 /** Whether the person can mark the application as applied here: a form that is ready, or one they

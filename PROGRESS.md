@@ -4,7 +4,7 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line and "Mark as applied" (#749), and the cards of fit and of CV changes with the pages of the file (#750), are on `main`. In work on `feat/other-computer-live`: the live page. It is built, and its review comes next. After it: the eight waits of Next 1413 in a small pull request, then the way through ApplyCalm's own server.
+1. Applications from another computer (T3_FEATURES row 135). The list, the questions, the site, a stopped run, the waiting line and "Mark as applied" (#749), and the cards of fit and of CV changes with the pages of the file (#750), are on `main`. In work: the live page, pull request #751. The council read it once, what it found is fixed, and its second round comes next. After it: the eight waits of Next 1413 in a small pull request, then the way through ApplyCalm's own server.
 2. The open boxes of the roadmap that need nothing from the owner.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The council's first round on the live page of another computer (#751) is fixed. Shift and Enter, Enter that is held down, and Enter after a click that missed send no form. The second press of a double one does not reach the page under a window that closed, and a form on its way is no longer said to wait, on the phone too.
 - 2027-01-01 The words the phone app says in its rows, statuses, site cards and live page have unit tests. They had none, which showed once the tested code of the live page moved out of the app.
 - 2027-01-01 On a second computer the person opens the page of an application of the first one, takes control, fills the form with their own mouse and keys and sends it. A reviewer who had not built it found ten flaws: a sent form is no longer offered again, here and on the phone, and the page ends on "Applied".
 - 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Two tests no longer fail by chance on a busy machine. The test of a switch turned off and on holds the server's answer until both presses are in. The two speed tests of the fields under a heading are four, one for each kind of page, each with the limit on the whole time that two kinds shared before. GitHub's machines had gone over it by up to a third. Long pages are compared with short ones at least as strictly as before.
 - 2027-01-01 The test of a stop while Grok Build starts ends at once when the start writes nothing. On older code it went on until the check's time ran out.
 - 2027-01-01 The next start of the app removes the folder of a turn that a crash or a force stop left. It can hold the turn's conversation.
-- 2027-01-01 Grok Build with the person's own setup refuses a change of a file whose path ends or starts with a space or a quote, as Grok would write another file than its card names. It starts where the person's settings turn on a sandbox, and no longer changes the skills Grok keeps in their folder. The person's hooks run from their own folder and find their scripts. A stop waits until its files are written. The switch's warning now says that the hooks run without asking.

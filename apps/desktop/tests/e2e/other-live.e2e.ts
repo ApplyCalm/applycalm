@@ -20,6 +20,7 @@ import {
   starts,
 } from "./other-computer-steps.ts";
 import {
+  answersTwice,
   clicksUntil,
   drawn,
   fillsForm,
@@ -30,6 +31,7 @@ import {
   stage,
   takes,
   types,
+  waitsUnderSettings,
 } from "./other-live-steps.ts";
 import { press } from "./phone-steps.ts";
 import { until } from "./until.ts";
@@ -116,10 +118,17 @@ void test(
       await keep(page, "en-typing");
       await page.keyboard.press("Backspace");
       await holds(tab.locator("#full_name"), "Rana Hadda");
+      // Enter sends the form of this field, and with Shift it is a new line, which the field leaves out.
+      await page.keyboard.press("Shift+Enter");
+      await page.keyboard.type("d");
+      await holds(tab.locator("#full_name"), "Rana Haddad");
+      assert.equal(submitted(), before);
       // The agent goes on with the page, and gives it back.
       await press(page, say("browser.handBack"));
       await shown(line(page).getByText(say("other.page.line.take")), { timeout: STEP_MS });
       await takes(both, tab);
+      await tab.locator("#full_name").fill("");
+      await answersTwice(both, tab);
       await tab.locator("#full_name").fill("");
       await fillsForm(both, tab, { name: "山田 花子", city: "大阪市" });
       await keep(page, "en-filled");
@@ -154,7 +163,7 @@ async function movesAbout({ page, say }: Both, tab: Page): Promise<void> {
 }
 
 void test(
-  "a person fills and sends a form in a frame there, in Arabic, and hears when it is away",
+  "a person fills and sends a form in a frame there, in Arabic, and moves about its page",
   LIMIT,
   async () => {
     const both = await toPage("other-live-ar", "ar", FRAMED, [LEAVES]);
@@ -168,6 +177,7 @@ void test(
       await fillsForm(both, frame, { name: "ليلى منصور", city: "القاهرة" });
       await keep(page, "ar-filled");
       await movesAbout(both, tab);
+      await waitsUnderSettings(both, tab);
       assert.equal(submitted(), before);
       await clicksUntil(both, frame.locator("#submit"), async () => submitted() > before);
       await untilApplied(home);

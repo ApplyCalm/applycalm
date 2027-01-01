@@ -165,11 +165,11 @@ export class LivePage {
     else {
       this.fingers.shows(next.picture);
       // The person tapped a field of the page before, and this one may be another site's.
-      const on = this.#document();
-      if (on !== next.picture.document) {
+      const before = this.#shown.drawn?.picture;
+      if (before?.document !== next.picture.document) {
         this.#stops(this.#typing.ends());
         if (this.#shown.question)
-          this.#shows({ question: undefined, told: this.#sends.leftOf(on) });
+          this.#shows({ question: undefined, told: this.#sends.leftOf(before) });
       }
       this.#shows({ drawn: next, coming: undefined, old: false });
     }
@@ -181,8 +181,8 @@ export class LivePage {
   readonly presses = (key: RemoteKey) => this.#typing.strikes(key);
   /** A key of a computer's own keyboard, as `Typing.keys` takes it. */
   readonly keys = (key: RemoteKey): void => {
-    if (this.#shown.yours) this.#typing.keys(key);
-    else this.#shows({ told: "takeFirst" });
+    if (!this.#shown.yours) this.#shows({ told: "takeFirst" });
+    else if (!this.#typing.keys(key)) this.#shows({ told: this.#shown.told ?? "missed" });
   };
   readonly stopsTyping = () => this.#typing.closes();
 
@@ -233,11 +233,12 @@ export class LivePage {
     this.#typing.closes();
     this.#shows({ asking: name, told: undefined, question: undefined });
     const round = this.#round;
-    const on = this.#document();
+    const on = this.#shown.drawn?.picture;
+    const moved = () => on?.document !== this.#shown.drawn?.picture.document;
     await this.#settles();
     if (round !== this.#round) return;
-    if (ON_PAGE.has(name) && on !== this.#document()) return this.#shows({ asking: undefined });
-    if (choice && (!this.#shown.yours || on !== this.#document()))
+    if (ON_PAGE.has(name) && moved()) return this.#shows({ asking: undefined });
+    if (choice && (!this.#shown.yours || moved()))
       return this.#shows({ asking: undefined, told: "formChanged" });
     const { id, application } = tab;
     const own =
@@ -251,17 +252,13 @@ export class LivePage {
     const { state } = reply;
     if (name === "handBack" && state === "done" && reply.value !== undefined) {
       if (!isHandBack(reply.value)) return this.#shows({ asking: undefined, told: "unsure" });
-      if (reply.value === "changed" || on !== this.#document())
+      if (reply.value === "changed" || moved())
         return this.#shows({ asking: undefined, told: this.#sends.leftOf(on) });
       const question = this.#shown.yours ? reply.value.question : undefined;
       return this.#shows({ asking: undefined, question });
     }
     const failed = state === "refused" ? "refused" : "unsure";
     this.#shows({ asking: undefined, ...(state === "done" ? {} : { told: failed }) });
-  }
-
-  #document(): number | undefined {
-    return this.#shown.drawn?.picture.document;
   }
 
   /** The person goes to another screen, once the page has what they typed. */
@@ -403,7 +400,7 @@ export class LivePage {
       this.#shows({ list: undefined, question: undefined });
     }
     this.#newer ||= taken || lost;
-    const stays = line === "took" || line === "cut";
+    const stays = line === "took" || line === "cut" || line === "maybeSent";
     const gained = now && !before && !stays ? undefined : line;
     const holder = taken ? "taken" : gained;
     // Take control shows that they lost the page, and nothing else that letters are missing.
@@ -419,7 +416,7 @@ export class LivePage {
   #wants(message: Extract<FromComputer, { readonly tab: number }>): void {
     if (message.type === "choices") this.#shows({ list: message.list ?? undefined });
     if (message.type === "box") this.#shows({ box: message.box ?? undefined, answering: false });
-    if (message.type !== "field" || this.#typing.tapping) return;
+    if (message.type !== "field" || this.#typing.leading) return;
     if (!message.takesText || !this.#shown.yours) return this.#stops(this.#typing.shuts());
     this.#shows({ secret: message.password === true });
     this.#typing.opens();

@@ -192,3 +192,20 @@ void test("what the person wrote for one computer is gone once this one left it"
   // This computer's own application 7 keeps its draft.
   assert.equal(drafts.get(own)?.text, "Mornings");
 });
+
+void test("the tabs of a computer the person forgot are forgotten too", async () => {
+  const { link, reads, told } = bridge();
+  const heard: string[] = [];
+  link.onMessage(({ type }) => heard.push(type));
+  reads[0]?.({ ...PAIRED, waiting: [] });
+  await settled();
+  told.tabs(TABS);
+  told.view();
+  reads[1]?.({ state: "alone", removed: false });
+  await settled();
+  // The next one's first connection has the same number.
+  told.view();
+  reads[2]?.({ ...PAIRED, waiting: [] });
+  await settled();
+  assert.deepEqual(heard, ["needsYou", "browserState", "needsYou"]);
+});

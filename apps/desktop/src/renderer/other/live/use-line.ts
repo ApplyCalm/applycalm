@@ -3,7 +3,7 @@ import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { endedOf, type Line, lineOf } from "@applycalm/core/phone-side/live/line";
 import type { LivePage } from "@applycalm/core/phone-side/live/live-page";
 import type { PageShown } from "@applycalm/core/phone-side/live/page-shown";
-import { formReady } from "@applycalm/core/phone-side/waits";
+import { formReady, wentOut } from "@applycalm/core/phone-side/waits";
 import { useEffect } from "react";
 import { useHeld } from "../held.ts";
 
@@ -35,7 +35,7 @@ export function useLine(
     working: typeof job?.turn === "number",
     drawn: drawn !== undefined,
     review: job !== undefined && formReady(job),
-    wentOut: job?.maybeSent !== undefined,
+    wentOut: wentOut(job, tab?.id),
   });
   // It counts as read once it stood there, as another line can take its place.
   useEffect(() => page.drewLine(line), [page, line]);

@@ -96,8 +96,11 @@ export class BridgeLink implements ComputerLink, LiveLink {
     // One connection ended and the next one opened between two looks. What it took with it is lost.
     if (another && before !== undefined && view.state === "paired")
       this.#shows({ ...view, connection: "calling" });
-    // The next computer can have the same numbers, and must not get what was written for this one.
-    if (view.state !== "paired") forgetDrawn(OTHER_ROUTE);
+    // The next computer can have the same numbers, and must not get what was of this one.
+    if (view.state !== "paired") {
+      forgetDrawn(OTHER_ROUTE);
+      this.#tabs = undefined;
+    }
     this.#shows(view);
     const said = saidIn(view);
     if (said !== undefined) this.#tell(said);

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connection, LIMIT, nextCall } from "../phone-here.ts";
 import type { Guest } from "../test-computer.ts";
-import { hears, holds, names, pictures, TAB, type Watching, watching } from "./page-here.ts";
+import { hears, holds, names, OTHER, pictures, TAB, type Watching, watching } from "./page-here.ts";
 
 /** The person has the page, and pressed Send it for the form `4f0c`. */
 async function sends(
@@ -73,6 +73,41 @@ void test("Hand back on the page that Send it left says that the form went out",
     const next = await hears(guest, "call", 3);
     await guest.end.send({ type: "answer", id: next.id, done: true, value: "changed" });
     await later;
+    assert.equal(page.shown().told, "formChanged");
+  }),
+);
+
+void test(
+  "Take control leaves the word that a form may be out, which says what to check",
+  LIMIT,
+  () =>
+    watching(async (now) => {
+      const { guest, page, shown } = now;
+      await sends(now);
+      guest.end.end();
+      await shown(({ told }) => told === "maybeSent");
+      const again = await connectsAgain(now);
+      await holds(again, true);
+      await shown(({ yours }) => yours);
+      assert.equal(page.shown().told, "maybeSent");
+    }),
+);
+
+void test("another tab with a document of the same number did not send that form", LIMIT, () =>
+  watching(async (now) => {
+    const { guest, page, shown } = now;
+    const { id, over } = await sends(now);
+    await guest.end.send({ type: "answer", id, done: true });
+    await over;
+    await names(guest, 6, TAB, OTHER);
+    await shown(({ tab }) => tab?.id === 6);
+    await holds(guest, true, 6);
+    await pictures(now, guest, { number: 2, tab: 6 });
+    await shown(({ yours, drawn }) => yours && drawn !== undefined);
+    const back = page.handBack();
+    const call = await hears(guest, "call", 2);
+    await guest.end.send({ type: "answer", id: call.id, done: true, value: "changed" });
+    await back;
     assert.equal(page.shown().told, "formChanged");
   }),
 );

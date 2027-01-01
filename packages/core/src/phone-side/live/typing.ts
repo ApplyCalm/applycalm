@@ -42,11 +42,15 @@ export class Typing {
   #way = 0;
   /** Whether those are part of a text, and no key the person pressed. */
   #text = false;
+  /** How many of them are keys, after each of which comes the word of the place it led to. */
+  #keys = 0;
   #round = 0;
   /** What the person types waits for the answer to their tap, and then for the word of its place. */
   #tap: "asked" | "sent" | undefined;
   /** Whether that tap was a click of a person at a computer. */
   #ownKeys = false;
+  /** Whether that click did not go in, so a key would press what the person left with it. */
+  #astray = false;
   /** Whether the person tapped or chose something since the keyboard closed. Nothing else opens it. */
   #may = false;
   /** Who waits until all that was typed is in, or can go in no more. */
@@ -60,9 +64,10 @@ export class Typing {
     return this.#value;
   }
 
-  /** Whether the last tap has no answer yet, so what the page says of a field is of one before. */
-  get tapping(): boolean {
-    return this.#tap === "asked";
+  /** Whether the last tap or key has no answer yet, so what the page says of a field is of a place
+   * the person was at before. */
+  get leading(): boolean {
+    return this.#tap === "asked" || this.#keys > 0;
   }
 
   /** The place the person tapped takes text. */
@@ -107,16 +112,23 @@ export class Typing {
     if (this.#value !== undefined) this.#cuts(key, START);
   }
 
-  /** The same on a computer, whose keys reach the page also while its focus takes no text. */
-  keys(key: RemoteKey): void {
+  /** The same on a computer, whose keys reach the page also while its focus takes no text. What the
+   * person types after Tab waits for the word of its place. Says whether the key goes in, as only Tab
+   * does after a click that did not. */
+  keys(key: RemoteKey): boolean {
+    const leads = key === "Tab";
+    if (this.#astray && !leads) return false;
+    this.#astray = false;
     this.#may = true;
-    this.#cuts(key, this.#value && START);
+    this.#cuts(key, leads ? START : this.#value && START);
+    return true;
   }
 
   /** The person tapped elsewhere in the page. `goes` sends the tap, once all they typed is in. With
    * `ownKeys` they can type at once, and it waits for the word of the place they tapped. */
   taps(goes: () => void, ownKeys = false): void {
     this.#may = true;
+    this.#astray = false;
     this.#ownKeys = ownKeys;
     const idle = this.#value === undefined && this.#way === 0 && this.#steps.length === 0;
     if (idle && !ownKeys && this.#tap === undefined) goes();
@@ -127,6 +139,7 @@ export class Typing {
    * person would else type on in the field before. */
   tapped(sent: boolean): void {
     if (this.#tap !== "asked") return;
+    this.#astray = this.#ownKeys && !sent;
     if (sent) this.#tap = "sent";
     else this.ends();
   }
@@ -165,6 +178,9 @@ export class Typing {
     const lost = typed || this.#steps.length > 0 || (this.#way > 0 && this.#text);
     this.#round += 1;
     this.#way = 0;
+    this.#keys = 0;
+    // It can hold a part of a password.
+    this.#fixed = START;
     this.#there = [];
     this.#steps = [];
     this.#tap = undefined;
@@ -252,10 +268,12 @@ export class Typing {
   #sends(strikes: readonly Strike[]): void {
     const round = this.#round;
     this.#way += strikes.length;
+    this.#keys += strikes.filter(({ type }) => type === "key").length;
     for (const strike of strikes)
       this.#does.strikes(strike, (became, kept) => {
         if (round !== this.#round) return;
         this.#way -= 1;
+        if (strike.type === "key") this.#keys -= 1;
         if (!kept) this.#fixes();
         if (became === "sent") return this.#goes();
         this.ends();

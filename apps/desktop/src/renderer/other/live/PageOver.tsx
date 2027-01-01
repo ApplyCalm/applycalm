@@ -5,9 +5,11 @@ import type { Box, PageShown } from "@applycalm/core/phone-side/live/page-shown"
 import type { HeldForm } from "@applycalm/core/phone-side/waits";
 import { Button, Dialog } from "@applycalm/ui";
 import { Send } from "lucide-react";
-import { type RefObject, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Choices } from "../../workspace/HandBack.tsx";
+import { LANDED_MS } from "../../workspace/stop-phase.ts";
+import { useHeld } from "../held.ts";
 
 interface OverProps {
   readonly page: LivePage;
@@ -33,22 +35,29 @@ interface MessageProps {
  * page of another, so it names the one the other computer says, or none. */
 function PageMessage({ box, answering, onAnswer, stage }: MessageProps) {
   const { t } = useTranslation();
+  const ok = useRef<HTMLButtonElement>(null);
+  // It opens over the page whenever that says so, and what is pressed just then was for the page.
+  const stands = useHeld(box !== undefined, LANDED_MS, box?.id);
+  useEffect(() => {
+    if (stands) ok.current?.focus();
+  }, [stands]);
   const site = box?.site;
+  const off = answering || !stands;
   return (
     <Dialog
       open={box !== undefined}
       narrow
       title={site === undefined ? t("other.page.messageHere") : t("other.page.message", { site })}
-      onClose={() => onAnswer(box?.kind === "alert")}
+      onClose={() => off || onAnswer(box?.kind === "alert")}
       focusAfter={stage}
       footer={
         <>
           {box?.kind === "confirm" ? (
-            <Button disabled={answering} onClick={() => onAnswer(false)}>
+            <Button disabled={off} onClick={() => onAnswer(false)}>
               {t("commands.cancel")}
             </Button>
           ) : null}
-          <Button disabled={answering} onClick={() => onAnswer(true)}>
+          <Button ref={ok} disabled={off} onClick={() => onAnswer(true)}>
             {t("other.page.ok")}
           </Button>
         </>

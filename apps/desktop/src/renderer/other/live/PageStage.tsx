@@ -16,7 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { keyOf, roomsOf } from "./keys.ts";
+import { heldOn, keyOf, roomsOf } from "./keys.ts";
 import { PageField } from "./PageField.tsx";
 import { PageList } from "./PageList.tsx";
 import { usePicture } from "./use-picture.ts";
@@ -86,6 +86,7 @@ function useKeys({ page, shown, onLeave }: Omit<PageStageProps, "computer" | "st
     const { clientWidth: width, clientHeight: height } = event.currentTarget;
     if (rooms !== undefined)
       page.fingers.wheel({ x: width / 2, y: height / 2 }, { x: 0, y: rooms * height });
+    else if (heldOn(event)) event.preventDefault();
     // Without the page, Tab goes on through the app.
     else if (key !== undefined && (shown.yours || key !== "Tab")) page.keys(key);
     else if (event.key === "Escape") {
@@ -154,6 +155,7 @@ export function PageStage({ page, shown, computer, stage, onLeave }: PageStagePr
           {...pointer}
           // The field of the page keeps the focus while the person clicks on in the page.
           onMouseDown={(event) => {
+            pointer.onMouseDown(event);
             if (typing !== undefined) event.preventDefault();
           }}
           onKeyDown={onKeyDown}

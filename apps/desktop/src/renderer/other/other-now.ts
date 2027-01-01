@@ -70,13 +70,18 @@ export function useOtherTabs(application: string): JobTabs | undefined {
 /** How long a page goes on that the person cannot see, as they may copy from another app. */
 const AWAY_MS = 60_000;
 
-/** One application's page there, live for as long as its screen is before the person. */
-export function useOtherPage(application: string): {
+/** One application's page there, live for as long as its screen is before the person, and not
+ * `covered`, as by Settings. */
+export function useOtherPage(
+  application: string,
+  covered: boolean,
+): {
   readonly page: LivePage;
   readonly shown: PageShown;
 } {
   const [page] = useState(() => other().page(application));
-  const away = useHeld(!usePageShown(), AWAY_MS);
+  const shows = usePageShown();
+  const away = useHeld(!shows || covered, AWAY_MS);
   useEffect(() => {
     page.watched(!away);
     return () => page.watched(false);

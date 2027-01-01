@@ -1,6 +1,8 @@
 // The text field nobody sees, which takes what the person types for the field in the picture. The
 // system's own ways to write, as of Japanese, work in it, and it stands where the person clicked, so
-// what they offer shows there. A password has a field of its own, which no such way learns.
+// what they offer shows there. A password has a field of its own, which no such way learns, once the
+// other computer said that the field is one. That field is no good before its word, as macOS would
+// change an Arabic keyboard to a Latin one at each click.
 import type { LivePage } from "@applycalm/core/phone-side/live/live-page";
 import type { Point } from "@applycalm/core/phone-side/live/lie";
 import {
