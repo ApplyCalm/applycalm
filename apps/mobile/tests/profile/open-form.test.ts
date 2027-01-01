@@ -170,8 +170,26 @@ void test("a new row whose answer was lost is not added twice", LIMIT, () =>
     await answers(back, ["getProfile", 1], WITH_MSC);
     assert.equal(await answers(back, ["profileRow", 1], mscRow(2020)), "9");
     await shown(({ end }) => end === "saved");
-    assert.deepEqual(done, [{ how: "saved", stopped: undefined }]);
+    // No CV shows a row that is new.
+    assert.deepEqual(done, [{ how: "saved", stopped: [] }]);
     assert.equal(callsOf(back, "saveStudy").length, 0);
+  }),
+);
+
+void test("a lost answer about the pay they look for leaves no CV in doubt", LIMIT, () =>
+  openedForm([{ kind: "preferences" }, PROFILE], async ({ at, guest, form, done, shown }) => {
+    const { preferences } = PROFILE;
+    assert.ok(preferences?.salary);
+    types(form, { salaryLow: "31000" });
+    void form.save();
+    await callTo(guest, "savePreferences");
+    await answers(await returns(at), ["getProfile", 1], {
+      ...PROFILE,
+      preferences: { ...preferences, salary: { ...preferences.salary, low: 31_000 } },
+      marks: { ...PROFILE.marks, preferences: NEXT.mark },
+    });
+    await shown(({ end }) => end === "saved");
+    assert.deepEqual(done, [{ how: "saved", stopped: [] }]);
   }),
 );
 

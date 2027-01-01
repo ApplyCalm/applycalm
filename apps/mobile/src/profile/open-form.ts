@@ -314,7 +314,9 @@ export class OpenForm {
     }
     const { press, came } = pressed;
     if (came === "unknown" && same === "kept") {
-      this.#finish({ how: "saved", stopped: undefined });
+      // No CV shows what the person looks for, or a row that is new.
+      const noCv = this.#of.kind === "preferences" || isNew(this.#of);
+      this.#finish({ how: "saved", stopped: noCv ? [] : undefined });
       return;
     }
     const mark = press.kind === "save" ? now.mark : now.removal?.mark;
