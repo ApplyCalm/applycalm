@@ -100,9 +100,12 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
       format: "esm",
     }),
     Bun.build({
-      entrypoints: [join(desktop, "../../packages/harness-bridge/src/pi/prompt.ts")],
+      entrypoints: [
+        join(desktop, "../../packages/harness-bridge/src/pi/prompt.ts"),
+        join(desktop, "../../packages/harness-bridge/src/pi/own-extension.ts"),
+      ],
       outdir,
-      naming: "prompt.js",
+      naming: "[name].js",
       target: "node",
       format: "esm",
     }),

@@ -10,7 +10,7 @@ import { SecretUnreadable } from "./tool-secrets.ts";
 interface PiPlace {
   readonly searchRoots: SearchRoots;
   /** Read through the setup that is meant. */
-  readonly tools: Pick<ToolReading, "path" | "typed">;
+  readonly tools: Pick<ToolReading, "path" | "placed" | "typed">;
 }
 
 interface PiServices {
@@ -24,7 +24,7 @@ interface PiServices {
 export function piSetup({ searchRoots, tools }: PiPlace): PiSetup | undefined {
   const found = findTool(PROVIDERS.pi, searchRoots, tools.path("pi"));
   const pi = piInstallation(PROVIDERS.pi, searchRoots, found);
-  return pi && { ...pi, typed: tools.typed("pi") };
+  return pi && { ...pi, env: tools.placed("pi"), typed: tools.typed("pi") };
 }
 
 /** The Pi to ask. One whose saved value can't be read starts for nobody, so its last list goes. */

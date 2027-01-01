@@ -1,4 +1,5 @@
-// Pi RPC, with two replies and an approval request in between.
+// Pi RPC, with two replies and an approval request in between. As "own" it has the person's own setup:
+// it asks once before the task too, and keeps its conversation short by itself.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ const request = Schema.decodeUnknownSync(
       id: Schema.String,
       message: Schema.optionalKey(Schema.String),
       cancelled: Schema.optionalKey(Schema.Boolean),
+      value: Schema.optionalKey(Schema.String),
       level: Schema.optionalKey(Schema.String),
       streamingBehavior: Schema.optionalKey(Schema.String),
     }),
@@ -39,10 +41,12 @@ if (scenario === "catalog" && process.argv[3] === "--version") {
   console.log("1.10.0");
   process.exit(0);
 }
-let thinkingLevel = "low";
-if (scenario !== "missing") writeFileSync("ready", "");
+let thinkingLevel = scenario === "own" ? "high" : "low";
+if (scenario !== "missing") writeFileSync(process.env["APPLYCALM_READY"] ?? "ready", "");
+const asks = (id: string) => answer({ type: "extension_ui_request", id, method: "confirm" });
+if (scenario === "own") asks("early");
 for await (const line of createInterface({ input: process.stdin })) {
-  const { type, id, message, cancelled, level, streamingBehavior } = request(line);
+  const { type, id, message, cancelled, value, level, streamingBehavior } = request(line);
   appendFileSync("calls", type + "\n");
   const response = { type: "response", command: type, id, success: true };
   if (type === "get_available_models") {
@@ -77,7 +81,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (type === "get_state") {
     const data = {
       model: { ...model, input: ["text"], reasoning: true },
-      autoCompactionEnabled: false,
+      autoCompactionEnabled: scenario === "own" || scenario === "compacts",
       thinkingLevel,
     };
     answer({ ...response, data });
@@ -109,10 +113,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     answer({ type: "message_end", message: { role: "user", content: "Sample" } });
     reply("First\u2028line\u2029second", "toolUse");
-    answer({ type: "extension_ui_request", id: "permission", method: "confirm" });
+    asks("permission");
+  } else if (type === "extension_ui_response" && id === "early") {
+    assert.equal(cancelled, true);
   } else if (type === "extension_ui_response") {
     assert.equal(id, "permission");
-    assert.equal(cancelled, true);
+    assert.equal(scenario === "own" ? value === "yes" : cancelled, true);
     answer({ type: "agent_end" });
     reply(
       "Finished",
@@ -140,7 +146,12 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else if (scenario === "late" && type === "abort") {
     answer({ ...response, command: "prompt", id: "prompt", data: { disposition: "started" } });
     answer({ type: "agent_settled", aborted: true });
-  } else if (scenario === "steer-unread" && (type === "clear_queue" || type === "abort")) {
+  } else if (scenario === "own" && type === "abort") {
+    answer({ type: "agent_settled", aborted: true });
+  } else if (
+    (scenario === "steer-unread" || scenario === "own") &&
+    (type === "clear_queue" || type === "abort")
+  ) {
     // Pi clears the words it never read as it is told to, and exits as its input closes.
     continue;
   } else if (scenario !== "refused" && !(scenario === "late" && type === "clear_queue"))

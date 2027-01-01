@@ -1,12 +1,13 @@
 // Each start of a provider's tool with what the person set for it, on stand-ins for the tools.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Result } from "effect";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
+import { plantPi } from "../../../../packages/harness-bridge/tests/pi/installation.ts";
 import { cliCatalog, cliSetup } from "../../src/main/cli-catalog.ts";
 import { runCounts } from "../../src/main/cli-runs.ts";
 import { reasonOf } from "../../src/main/cv-import-run.ts";
@@ -314,6 +315,28 @@ void test("an OpenCode turn starts on the person's settings only when it is told
     const started = readFileSync(join(bin, "started"), "utf8");
     assert.deepEqual(
       [started.includes("OPENCODE_CONFIG_CONTENT"), started.includes("OPENCODE_CONFIG_DIR")],
+      [ownSetup, !ownSetup],
+    );
+  }
+});
+
+void test("a Pi turn starts on the person's settings only when it is told the setup is theirs", async () => {
+  for (const ownSetup of [false, true]) {
+    const bin = join(root, `pi-${ownSetup}`);
+    // The stand-in runs its own model, which only a typed one lets a turn take.
+    const typed = { args: ["--model", "openai/sample"], variables: {} };
+    const env = { HOME: bin, PI_CODING_AGENT_DIR: join(bin, "theirs") };
+    const setup = { program: plantPi(bin), path: bin, env, typed };
+    const keys = { OPENAI_API_KEY: "sample" };
+    const harness = importHarness(undefined, {}, { pi: () => ({ setup, keys }) });
+    const cwd = mkdtempSync(join(root, "turn-"));
+    const made = harness(undefined, ownSetup, { piModel: "openai/sample" });
+    await Effect.runPromise(Effect.result(made.runTurn({ ...TURN, cwd })));
+    const work = ownSetup ? join(cwd, "work") : cwd;
+    assert.match(readFileSync(join(work, "calls"), "utf8"), /^get_state\n/u);
+    // Only then Pi reads the person's folder, and ApplyCalm makes none for it.
+    assert.deepEqual(
+      [existsSync(join(cwd, "pi")), existsSync(join(cwd, "home"))],
       [ownSetup, !ownSetup],
     );
   }

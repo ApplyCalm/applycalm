@@ -32,6 +32,7 @@ const OPENCODE = { openCode: { source: "direct", model: "openai/sample" } } as c
 const ANTIGRAVITY = { cliModel: "antigravity/sample" } as const;
 const KIRO = { cliModel: "kiro/sample" } as const;
 const GROK = { cliModel: "grok/sample" } as const;
+const PI = { piModel: "openai/sample" } as const;
 const EACH = [
   { language: "en", tool: "Codex", saved: { ownSetup: true }, with: {} },
   { language: "ar", tool: "Codex", saved: { ownSetup: true }, with: {} },
@@ -55,6 +56,8 @@ const EACH = [
   { language: "ar", tool: "Kiro", saved: { ownSetupTools: ["kiro"] }, with: KIRO },
   { language: "en", tool: "Grok Build", saved: { ownSetupTools: ["grok"] }, with: GROK },
   { language: "ar", tool: "Grok Build", saved: { ownSetupTools: ["grok"] }, with: GROK },
+  { language: "en", tool: "Pi", saved: { ownSetupTools: ["pi"] }, with: PI },
+  { language: "ar", tool: "Pi", saved: { ownSetupTools: ["pi"] }, with: PI },
 ] as const;
 for (const { language, tool, saved, with: picked } of EACH) {
   void test(`in ${language}, enabling own setup of ${tool} requires confirmation and badges runs started that way after the first turn`, async () => {

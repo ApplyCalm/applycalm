@@ -146,7 +146,9 @@ function verifyJob(requests: string[], count: number, authorization: string) {
     const data = parse(body);
     assert.equal(data.model, "scripted");
     assert.deepEqual(data.tools.map((t) => t.function.name).toSorted(), [
+      "mcp__applycalm__ac_handoff",
       "mcp__applycalm__ac_job_record",
+      "mcp__applycalm__ac_problem_report",
       "mcp__applycalm__ac_route_propose",
       "mcp__applycalm__ac_send_to_user",
       "mcp__applycalm__ac_site_confirm",

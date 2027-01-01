@@ -4,18 +4,19 @@
 
 The owner has one thread for all of ApplyCalm since 2026-12-31 ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
-1. GitHub's checks. The owner asked on 2026-12-29 for checks that are four times as fast, with a pull request for each win, and is asked before one of them merges. The four are #743, #744, #746 and #747, and build on each other in this order. Three reviewers read them in two rounds.
-2. Pi with the person's own setup, then applications from another computer, then the open boxes of the roadmap that need nothing from the owner. Codex, Claude Code, OpenCode, Antigravity, Kiro and Grok Build have their switch on `main`.
+1. Pi with the person's own setup, on `feat/own-setup-pi`. Built and tried with Pi 1.12.0 and a scripted model. Next: the council, its findings, then the merge.
+2. Applications from another computer, then the open boxes of the roadmap that need nothing from the owner.
+
+The four pull requests for faster checks on GitHub are on `main` since 2027-01-01, as the owner chose. Codex, Claude Code, OpenCode, Antigravity, Kiro and Grok Build have their switch there too.
 
 The code audit is closed. Its last reports are Next 1294 and 1402.
 
 Waiting for the owner:
 
-- Which of the pull requests for faster checks to merge: #743, #744 and #746. They build on each other in this order.
 - The trial on their iPhone 16 Pro Max. They write "connected" when the phone is ready. A new CV from a file on the phone (Next 1160) is built after it.
 - Ten real applications, the certificate for Windows, five testers, and the phone app on a real phone.
 
-Built, and still to be tried: a Windows app that updates itself, and a shutdown, Windows and a Linux desktop with the window closed. The own setups of Codex, Claude Code, OpenCode, Antigravity, Grok Build and Kiro ran on stand-ins or a scripted model, and no real AI has asked through one yet. No released build has the address of ApplyCalm's own server.
+Built, and still to be tried: a Windows app that updates itself, and a shutdown, Windows and a Linux desktop with the window closed. The own setups of Codex, Claude Code, OpenCode, Antigravity, Grok Build, Kiro and Pi ran on stand-ins or a scripted model, and no real AI has asked through one yet. No released build has the address of ApplyCalm's own server.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
@@ -39,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 Pi can run with the person's own setup too, the last of the seven. Pi has no permission requests, so ApplyCalm's extension asks before each command, change of a file and tool of theirs, and runs what the card showed. The real Pi 1.12.0 did so with a made-up setup and a scripted model. No real AI has asked yet.
 - 2027-01-01 CodeQL leaves the four kinds of tests folder out on a pull request, which hold half of the code. It reads them on main and every Monday. On this Mac that takes 103 seconds in place of 242.
 - 2027-01-01 The coverage job fails when the report of a part is missing, and reads none from the checkout. It has four parts now.
 - 2027-01-01 GitHub runs the check in six parts and the coverage in three, each on a machine of its own. The jobs check and coverage pass only when every part did.
@@ -68,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-31 The CV edit, removal and template tests share four scripted turns. Each still checks the Arabic DOCX text and verifies that later changes leave the application’s PDF intact (audit M004-13).
 - 2026-12-31 The first signed Mac app exists. Apple notarized it, and macOS's own check accepts the app in its four files with the mark of a download. In a trial with a local server in place of GitHub, a signed build that was not notarized updated itself, kept a test cookie and refused a version with no signer. The iPhone app is signed for a real phone and has not been on one. Nothing is released.
 - 2026-12-31 The desktop build tests now remove a cache input, a partial Mac app and six Git folders even when setup fails. All 45 cases passed before and after the change (audit R026-04, R026-06 and R026-07).
-- 2026-12-31 Shared the clock helpers across the core tests. The same 86 cases passed before and after the change. Two overlapping calls kept different times, including after the tests reopened each database.

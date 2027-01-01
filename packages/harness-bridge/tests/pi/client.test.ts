@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { Effect, Fiber, Result } from "effect";
 import type { ModelUse } from "../../src/token-usage.ts";
+import type { PiAnswers } from "../../src/pi/asks.ts";
 import { runPi } from "../../src/pi/client.ts";
 import { TurnPrograms } from "../../src/turn-programs.ts";
 import { holdPipes } from "../hold.ts";
@@ -185,6 +186,82 @@ async function testUnsupportedOrClampedEffort(scenario: string, effort: string, 
   assert.deepEqual(await run(scenario, effort), { end: "effort", calls, words: [] });
 }
 
+/** A turn with the person's own setup, whose dialogs `answers` takes, and what Pi had received. */
+async function own(answers: PiAnswers, effort = "high") {
+  const { cwd, command, turn, selected, words } = await pi("own");
+  return {
+    words,
+    turn: runPi({ ...command, answers }, turn, selected, effort),
+    calls: () => readFile(join(cwd, "calls"), "utf8"),
+    remove: () => rm(cwd, { recursive: true, force: true }),
+  };
+}
+
+async function testOwnSetup() {
+  const lines: string[] = [];
+  const { turn, words, calls, remove } = await own(async (line) => {
+    lines.push(line);
+    return { value: "yes" };
+  });
+  try {
+    assert.equal(await ended(turn), "completed");
+    assert.deepEqual(words, ["First\u2028line\u2029second", "Finished"]);
+    // The dialog before the task is not the person's to answer, and the level is not set again.
+    assert.deepEqual(lines, [
+      '{"type":"extension_ui_request","id":"permission","method":"confirm"}',
+    ]);
+    const heard = (await calls()).trim().split("\n");
+    assert.deepEqual(heard.toSorted(), [
+      "extension_ui_response",
+      "extension_ui_response",
+      "get_state",
+      "prompt",
+    ]);
+  } finally {
+    await remove();
+  }
+}
+
+async function testOwnSetupLevel() {
+  const { turn, calls, remove } = await own(async () => ({ value: "yes" }), "low");
+  try {
+    const result = await ended(Effect.result(turn));
+    assert.equal(Result.isFailure(result) && result.failure.step, "effort");
+    assert.doesNotMatch(await calls(), /set_thinking_level|prompt/u);
+  } finally {
+    await remove();
+  }
+}
+
+async function testStoppedCard() {
+  const shown = Promise.withResolvers<AbortSignal>();
+  const { turn, remove } = await own((_line, gone) => {
+    shown.resolve(gone);
+    return new Promise((done) =>
+      gone.addEventListener("abort", () => done({ cancelled: true }), { once: true }),
+    );
+  });
+  try {
+    const running = Effect.runFork(turn, { signal: AbortSignal.timeout(6000) });
+    const gone = await shown.promise;
+    assert.equal(gone.aborted, false);
+    await Effect.runPromise(Fiber.interrupt(running));
+    assert.equal(gone.aborted, true);
+  } finally {
+    await remove();
+  }
+}
+
+async function testFailedCard() {
+  const { turn, remove } = await own(() => Promise.reject(new Error("Sample card failed")));
+  try {
+    const result = await ended(Effect.result(turn));
+    assert.equal(Result.isFailure(result) && result.failure.step, "reply");
+  } finally {
+    await remove();
+  }
+}
+
 // Every case starts a real process. Launching the whole suite at once can exhaust a turn's six seconds.
 void describe("Pi RPC client", { concurrency: 3 }, () => {
   void test(
@@ -233,6 +310,9 @@ void describe("Pi RPC client", { concurrency: 3 }, () => {
     "a failed turn omits partial text, stays incomplete and names a limit only if reached",
     testLimit,
   );
+  void test("a locked Pi that would shorten its conversation gets no prompt", async () => {
+    assert.deepEqual(await run("compacts"), { end: "state", calls: "get_state\n", words: [] });
+  });
   void test("Pi sets a supported thinking level before sending the task", testSupportedEffort);
   void test("Pi refuses an unsupported thinking level before sending the task", () =>
     testUnsupportedOrClampedEffort("normal", "xhigh", "get_state\n"));
@@ -242,6 +322,16 @@ void describe("Pi RPC client", { concurrency: 3 }, () => {
       "high",
       "get_state\nset_thinking_level\nget_state\n",
     ));
+});
+
+void describe("Pi with the person's own setup", { concurrency: true }, () => {
+  void test("its dialogs reach them once the task is out", testOwnSetup);
+  void test(
+    "it has to start with the chosen level, which ApplyCalm sets no more",
+    testOwnSetupLevel,
+  );
+  void test("a stop takes back the card that waits", testStoppedCard);
+  void test("a dialog ApplyCalm fails to answer ends the turn", testFailedCard);
 });
 
 void test("a turn hears the tokens and the cost of Pi's messages, added up", testUsage);

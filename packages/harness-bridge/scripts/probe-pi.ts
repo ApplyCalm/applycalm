@@ -1,4 +1,4 @@
-// Run on Electron's Node with the path of a local Pi 1.10.0. No account is needed.
+// Run on Electron's Node with the path of a local Pi 1.12.0. No account is needed.
 import { checkJob, localModel } from "./pi-job.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -139,7 +139,7 @@ async function withoutServer(root: string, program: string) {
     });
     assert.equal(
       execFileSync(program, ["--version"], { cwd, env: command.env, encoding: "utf8" }).trim(),
-      "1.10.0",
+      "1.12.0",
     );
     await rm(join(command.env.PI_CODING_AGENT_DIR, "mcp.json"));
     const local = await localModel(command, model.baseURL);

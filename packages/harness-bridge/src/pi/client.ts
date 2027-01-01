@@ -5,16 +5,19 @@ import type { HarnessTurn } from "../harness.ts";
 import { type Steers, steersOf } from "../steer.ts";
 import { type Limit, limitOfError } from "../usage-limits.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
+import type { PiAnswers } from "./asks.ts";
 import type { PiModel } from "./lockdown.ts";
 import { piUsage } from "./usage.ts";
 import { piThinkingLevels } from "./model-options.ts";
 
-interface Command {
+export interface PiCommand {
   readonly program: string;
   readonly args: readonly string[];
   readonly cwd: string;
   readonly ready: string;
   readonly env: Readonly<Record<string, string>>;
+  /** Who answers Pi's dialogs in a turn with the person's own setup. A locked Pi gets no answer. */
+  readonly answers?: PiAnswers;
 }
 
 export class PiFailure extends Data.TaggedError("PiFailure")<{
@@ -37,7 +40,7 @@ const state = Schema.decodeUnknownSync(
     model,
     thinkingLevel: Schema.optionalKey(Schema.String),
     sessionFile: Schema.optionalKey(Schema.Never),
-    autoCompactionEnabled: Schema.Literal(false),
+    autoCompactionEnabled: Schema.Boolean,
   }),
 );
 const started = Schema.decodeUnknownSync(Schema.Struct({ disposition: Schema.Literal("started") }));
@@ -71,20 +74,25 @@ const message = Schema.decodeUnknownSync(
   }),
 );
 
+const DIALOGS = ["select", "confirm", "input", "editor"];
+
 // Only LF ends an RPC frame. A CV can contain Unicode line separators.
-async function* frames(child: ChildProcessWithoutNullStreams) {
+async function* frames(
+  child: ChildProcessWithoutNullStreams,
+  asked: (id: string | undefined, line: string) => void,
+) {
   let part = "";
   for await (const chunk of child.stdout.setEncoding("utf8")) {
     if (typeof chunk !== "string") throw new PiFailure({ step: "transport" });
     part += chunk;
     let end = part.indexOf("\n");
     while (end >= 0) {
-      const record = frame(part.slice(0, end));
+      const line = part.slice(0, end);
+      const record = frame(line);
       part = part.slice(end + 1);
       end = part.indexOf("\n");
       if (record.type !== "extension_ui_request") yield record;
-      else if (record.method && ["select", "confirm", "input", "editor"].includes(record.method))
-        send(child, { type: "extension_ui_response", id: record.id, cancelled: true });
+      else if (record.method && DIALOGS.includes(record.method)) asked(record.id, line);
     }
   }
   throw new PiFailure({ step: "closed" });
@@ -106,7 +114,17 @@ function steering(child: ChildProcessWithoutNullStreams) {
   };
 }
 
-function launch(command: Command, told: ToldPrograms | undefined) {
+/** Sends Pi what `answers` says to each dialog. One that fails ends the turn. */
+const answering =
+  (child: ChildProcessWithoutNullStreams, answers: PiAnswers, over: AbortSignal) =>
+  (id: string | undefined, line: string) => {
+    answers(line, over).then(
+      (given) => send(child, { type: "extension_ui_response", id, ...given }),
+      () => child.stdout.destroy(),
+    );
+  };
+
+function launch(command: PiCommand, told: ToldPrograms | undefined) {
   const child = spawnTold({ ...command, windowsHide: true }, told);
   child.stderr.resume();
   child.on("error", () => child.stdout.destroy());
@@ -119,9 +137,13 @@ function launch(command: Command, told: ToldPrograms | undefined) {
     });
     child.once("error", () => done());
   });
-  const events = frames(child);
   const readDone = Promise.withResolvers<void>();
+  const over = new AbortController();
   let active = false;
+  const answers: PiAnswers = async (line, gone) =>
+    // Pi gets twenty seconds to start, so nothing waits for the person before the task is out.
+    active && command.answers ? command.answers(line, gone) : { cancelled: true };
+  const events = frames(child, answering(child, answers, over.signal));
   async function request(type: string, data: object = {}) {
     send(child, { ...data, id: type, type });
     for (;;) {
@@ -142,10 +164,12 @@ function launch(command: Command, told: ToldPrograms | undefined) {
     ...steering(child),
     settled() {
       active = false;
+      over.abort();
     },
     readDone: readDone.resolve,
     async close() {
       const deadline = setTimeout(() => child.kill("SIGKILL"), 2000);
+      over.abort();
       try {
         if (active) {
           send(child, { type: "clear_queue", id: "clear" });
@@ -170,7 +194,7 @@ const call = <A>(step: string, action: (signal: AbortSignal) => Promise<A>) =>
     catch: (e) => (e instanceof PiFailure ? e : new PiFailure({ step })),
   });
 
-function session<A>(command: Command, work: (rpc: Rpc) => Effect.Effect<A, PiFailure>) {
+function session<A>(command: PiCommand, work: (rpc: Rpc) => Effect.Effect<A, PiFailure>) {
   return Effect.scoped(
     Effect.acquireRelease(
       Effect.flatMap(TurnPrograms, (told) =>
@@ -184,7 +208,7 @@ function session<A>(command: Command, work: (rpc: Rpc) => Effect.Effect<A, PiFai
   );
 }
 
-export const piModels = (command: Command) =>
+export const piModels = (command: PiCommand) =>
   session(command, (rpc) =>
     call("models", async () => catalog(await rpc.request("get_available_models")).models),
   );
@@ -253,9 +277,17 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal, steers:
   throw new PiFailure({ step: "closed" });
 }
 
-// With no `selected` model, the person's own arguments name the one Pi runs.
-async function prepare(rpc: Rpc, selected: PiModel | undefined, effort: string | undefined) {
+/** What a turn has to run with. With no `model`, the person's own arguments name the one Pi runs. */
+interface Picked {
+  readonly model: PiModel | undefined;
+  readonly effort: string | undefined;
+  /** Pi runs with the person's own settings. A locked one could not keep its instructions. */
+  readonly ownSetup: boolean;
+}
+
+async function prepare(rpc: Rpc, { model: selected, effort, ownSetup }: Picked) {
   const current = state(await rpc.request("get_state"));
+  if (current.autoCompactionEnabled && !ownSetup) throw new PiFailure({ step: "state" });
   const { provider, id } = selected ?? current.model;
   const matches = (item: typeof current) =>
     item.model.provider === provider && item.model.id === id;
@@ -263,6 +295,11 @@ async function prepare(rpc: Rpc, selected: PiModel | undefined, effort: string |
   if (effort === undefined) return current;
   if (!piThinkingLevels(current.model).some((level) => level === effort))
     throw new PiFailure({ step: "effort" });
+  if (ownSetup) {
+    // Pi took the level as it started. Set here, it could stay in the person's settings.
+    if (current.thinkingLevel !== effort) throw new PiFailure({ step: "effort" });
+    return current;
+  }
   // Pi can acknowledge the request after adjusting the level to one the model supports.
   await rpc.request("set_thinking_level", { level: effort });
   const applied = state(await rpc.request("get_state"));
@@ -272,14 +309,16 @@ async function prepare(rpc: Rpc, selected: PiModel | undefined, effort: string |
 }
 
 export const runPi = (
-  command: Command,
+  command: PiCommand,
   turn: HarnessTurn,
   selected: PiModel | undefined,
   effort?: string,
 ) =>
   session(command, (rpc) =>
     Effect.gen(function* () {
-      const current = yield* call("state", () => prepare(rpc, selected, effort)).pipe(
+      const ownSetup = command.answers !== undefined;
+      const picked = { model: selected, effort, ownSetup };
+      const current = yield* call("state", () => prepare(rpc, picked)).pipe(
         Effect.timeoutOrElse({
           duration: "20 seconds",
           orElse: () => Effect.fail(new PiFailure({ step: "startup" })),
