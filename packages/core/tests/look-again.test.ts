@@ -283,6 +283,34 @@ void test("a page taken off a search leaves the jobs it gave", () =>
     assert.deepEqual([pages.length, jobs.length], [0, 1]);
   }));
 
+void test("retrying a missed page after removing another stays within the page count", () =>
+  inFolder(async (folder) => {
+    const search = await inStore(folder, addLook("Maps", ["Maps"]));
+    const address = "https://orchard.example.com/jobs";
+    await reads(folder, search, [1]);
+    await reads(folder, search, [2], { address });
+    const both = { of: 2, from: pressedAt(1) };
+    await reads(folder, search, [1], { at: 1, again: { ...both, at: 1, begins: true } });
+    await inStore(
+      folder,
+      beginRead(search, {
+        address,
+        title: "Maps",
+        profile: "work",
+        again: { ...both, at: 2, begins: false },
+      }),
+    );
+    await inStore(folder, asksSignIn(search, 2));
+    await inStore(folder, endLook(search, { stage: "done" }));
+    await inStore(folder, dropPage(search, 1));
+    const { againAt, againOf } = await lookNow(folder, search);
+    assert.ok(againAt && againOf);
+    const retry = { ...both, at: againAt, of: againOf, begins: false };
+    await reads(folder, search, [2], { address, at: 3, again: retry });
+    const after = await lookNow(folder, search);
+    assert.deepEqual([after.againAt, after.againOf], [1, 1]);
+  }));
+
 void test("a page taken off after a look again is none of the pages that look had", () =>
   inFolder(async (folder) => {
     const search = await inStore(folder, addLook("Maps", ["Maps"]));

@@ -6,8 +6,7 @@ import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { endTurn } from "./approvals.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
-import { limitWaits } from "./limit-waits.ts";
-import { endYes } from "./limit-yes.ts";
+import { endYes, limitYeses } from "./limit-yes.ts";
 import { lastWord, needsHandBack, saidByHand } from "./page-waits.ts";
 import type { CallDid } from "./run-calls.ts";
 import { leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
@@ -29,7 +28,7 @@ const IN_A_ROW_MS = 5 * 60_000;
 function keepsClosing(runs: readonly StoredRun[]): boolean {
   const since = Date.parse(runs.at(-1)?.endedAt ?? "") - IN_A_ROW_MS;
   const whole = runs.findLastIndex(
-    (run) => cutOff(run) === undefined || Date.parse(run.startedAt) < since,
+    (run) => cutOff(run) === undefined || Date.parse(run.endedAt ?? "") < since,
   );
   return runs.length - 1 - whole >= MOST_IN_A_ROW;
 }
@@ -77,7 +76,7 @@ export const goesOn = Effect.gen(function* () {
     FROM applications a LEFT JOIN thread_state s ON s.application_id = a.id
     WHERE ${sql.in("a.status", AT_WORK)} AND s.settled_at IS NULL
       AND (s.snoozed_until IS NULL OR s.snoozed_until <= ${at})
-    ORDER BY (SELECT MAX(id) FROM agent_runs WHERE application_id = a.id)
+    ORDER BY (SELECT MAX(id) FROM agent_runs WHERE application_id = a.id AND parent_run_id IS NULL)
   `;
   const going: GoesOn[] = [];
   for (const { application, link } of rows) {
@@ -141,7 +140,7 @@ export const waitForContinue = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs`;
   for (const { id } of rows) yield* rewrite(id, toPerson);
-  for (const { application } of yield* limitWaits) yield* endYes(application);
+  for (const { application } of yield* limitYeses) yield* endYes(application);
 });
 
 /**

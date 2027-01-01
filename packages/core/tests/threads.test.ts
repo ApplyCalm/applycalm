@@ -85,6 +85,23 @@ void test("pin and snooze persist per application and reject unknown application
     await assert.rejects(() => run(storageLayer(folder), setPinned(9999, true)));
   }));
 
+void test("application search ignores Latin accents but keeps kana distinct", () =>
+  inFolder(async (folder) => {
+    const db = storageLayer(folder);
+    const id = await run(
+      db,
+      addApplication({
+        company: "バス",
+        roleTitle: "Développeur",
+        location: null,
+        sourceUrl: "https://orchard.example/jobs/1",
+        status: "inbox",
+      }),
+    );
+    assert.deepEqual(await run(db, searchApplications(folder, "developpeur")), [id]);
+    assert.deepEqual(await run(db, searchApplications(folder, "ハス")), []);
+  }));
+
 void test("searchApplications folds Arabic forms, ignores answers.json keys, and ignores symlinks", () =>
   inFolder(async (folder) => {
     const outside = mkdtempSync(join(tmpdir(), "applycalm-outside-"));

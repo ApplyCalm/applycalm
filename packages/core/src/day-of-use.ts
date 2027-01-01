@@ -62,8 +62,7 @@ const Ended = Schema.Struct({
   reason: Schema.NullOr(Schema.String),
 });
 
-/** The turns that ended then. A run that began a copy of an application took no time, as no agent ran
- * it, and none ran a helper that asked and got no yes. */
+/** No agent ran the initial feed of a fork or a helper that asked and got no yes. */
 const turnsEnded = (between: typeof Between.Type) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -76,7 +75,8 @@ const turnsEnded = (between: typeof Between.Type) =>
           WHERE value ->> 'kind' = 'ended' ORDER BY key DESC LIMIT 1
         ) AS reason
         FROM agent_runs
-        WHERE ended_at >= ${from} AND ended_at < ${to} AND ended_at <> started_at
+        WHERE ended_at >= ${from} AND ended_at < ${to}
+          AND json_extract(events_json, '$[0].kind') IS NOT 'forked'
           AND (
             EXISTS (SELECT 1 FROM json_each(events_json) WHERE value ->> 'kind' = 'helperAgreed')
             OR NOT EXISTS (SELECT 1 FROM json_each(events_json) WHERE value ->> 'kind' = 'helperAsks')

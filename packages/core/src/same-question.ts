@@ -30,10 +30,13 @@ const ARABIC_MARKS = /[\u064B-\u0652\u0670\u0640]/gu;
 // So does one between two digits, as "1.5 years" is another than "1-5 years".
 const SIGNS = /(?<=\p{N})([^\p{L}\p{M}\p{N}\s]+)(?=\p{N})|[^\p{L}\p{M}\p{N}\p{S}#%&@]+/gu;
 
+// Fold width variants together, but keep quantities such as 10² and 102 distinct.
+const foldWidth = (text: string) =>
+  text.replaceAll(/[\uFF01-\uFFEF]+/gu, (part) => part.normalize("NFKC")).normalize("NFC");
+
 /** `question` without the form's own word that it has to be answered. */
 const withoutNote = (question: string): string =>
-  question
-    .normalize("NFKC")
+  foldWidth(question)
     .replaceAll(/\p{Cf}/gu, "")
     .replace(NEEDED_LAST, " ")
     .replace(NEEDED_FIRST, " ")
@@ -49,8 +52,7 @@ const wordsOf = (question: string): string =>
 
 /** A choice as it is compared. Its marks stay, as "<1 year" is another than "1 year". */
 export const plainChoice = (option: string): string =>
-  option
-    .normalize("NFKC")
+  foldWidth(option)
     .replaceAll(/\p{Cf}/gu, "")
     .replaceAll(/\s+/gu, " ")
     .trim()

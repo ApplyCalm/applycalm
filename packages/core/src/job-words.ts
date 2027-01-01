@@ -35,7 +35,7 @@ export function matchesWords(
   words: string,
 ): boolean {
   const choices = words
-    .split(/[,،、，]/u)
+    .split(/[,،、，､]/u)
     .map(wordsOf)
     .filter((choice) => choice.length > 0);
   if (choices.length === 0) return true;

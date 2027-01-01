@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { Redacted } from "effect";
 import type { Kept } from "../../src/phone-side/kept.ts";
 import { keptAfter, keptWaiting, sameKept } from "../../src/phone-side/kept-after.ts";
+import { MOST_HOSTS } from "../../src/phone-link/messages.ts";
 import { nodeCrypto } from "../../src/phone-link/node-crypto.ts";
 
 const HOME = "192.168.1.20";
@@ -26,6 +27,14 @@ void test("a new address and name are kept, and the way over Tailscale stays", (
   assert.deepEqual(after, { ...kept, ...now });
   assert.equal(sameKept(before, after), false);
   assert.equal(sameKept(after, keptAfter(after, said, "10.0.0.4")), true);
+});
+
+void test("a full list of local addresses leaves space for a saved Tailscale address", () => {
+  const hosts = Array.from({ length: MOST_HOSTS }, (_, i) => `10.0.0.${i + 1}`);
+  const before = { ...kept, hosts: [HOME, TAILSCALE] };
+  const after = keptAfter(before, { hosts, port: 47_200 });
+  assert.deepEqual(after.hosts, [...hosts.slice(0, -1), TAILSCALE]);
+  assert.equal(after.port, 47_200);
 });
 
 void test("a computer with no network of its own is looked for where it was", () => {

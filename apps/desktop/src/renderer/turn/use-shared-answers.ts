@@ -36,7 +36,9 @@ interface Calls {
 
 /** The answer in the form's own spelling, where it is one of its choices. */
 const wordsFor = ({ options = [] }: AskedQuestion, text: string): string =>
-  options.find((option) => plainChoice(option) === plainChoice(text)) ?? text;
+  options.includes(text)
+    ? text
+    : (options.find((option) => plainChoice(option) === plainChoice(text)) ?? text);
 
 function nextOf(view: JobView): AfterAnswer {
   if (unansweredQuestions(view).size > 0) return "more";

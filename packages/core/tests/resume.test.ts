@@ -32,6 +32,7 @@ import {
   runsOf,
   startRun,
 } from "../src/runs.ts";
+import { startHelperRun } from "../src/helpers.ts";
 import { noteMaybeSent } from "../src/sent-forms.ts";
 import { setSnoozed } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
@@ -144,12 +145,25 @@ void test("the applications go on in the order their runs started", () =>
   inFolder(async (folder) => {
     const add = () => atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
     const [first, second] = [await add(), await add()];
-    await atTime(folder, NOW, startRun(second, "codex"));
+    const parent = await atTime(folder, NOW, startRun(second, "codex"));
     await atTime(folder, NOW, startRun(first, "codex"));
+    await atTime(folder, NOW, startHelperRun(parent, { harness: "claude" }));
     assert.deepEqual(
       (await goingOn(folder)).map(({ application }) => application),
       [second, first],
     );
+  }));
+
+void test("a long first turn counts toward four closures in five minutes", () =>
+  inFolder(async (folder) => {
+    const id = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    await atTime(folder, NOW, startRun(id, "codex"));
+    for (const minute of [10, 11, 12]) {
+      const at = NOW + minute * MINUTE;
+      assert.equal((await goingOn(folder, at)).length, 1);
+      await atTime(folder, at, startRun(id, "codex"));
+    }
+    assert.deepEqual(await goingOn(folder, NOW + 13 * MINUTE), []);
   }));
 
 void test("a turn cut off four times within five minutes waits for Continue", () =>
