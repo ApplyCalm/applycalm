@@ -2,13 +2,30 @@
 // `phone-side/live/fingers.ts` takes them.
 import type { Finger, Fingers } from "@applycalm/core/phone-side/live/fingers";
 import type { Point } from "@applycalm/core/phone-side/live/lie";
-import { type PointerEvent, useRef, type WheelEvent } from "react";
+import { type MouseEvent, type PointerEvent, useEffect, useRef, type WheelEvent } from "react";
 
 /** Where the pointer is in the element that hears of it. Nothing drawn in it takes the pointer. */
 const placeOf = ({ nativeEvent }: PointerEvent | WheelEvent): Point => ({
   x: nativeEvent.offsetX,
   y: nativeEvent.offsetY,
 });
+
+/** Whether a press is the second of a double one whose first was on something else, such as the
+ * button of a window that closed with it over the page. */
+function useSecond() {
+  const first = useRef<EventTarget | null>(null);
+  useEffect(() => {
+    const hears = ({ detail, target }: globalThis.MouseEvent) => {
+      if (detail <= 1) first.current = target;
+    };
+    document.addEventListener("mousedown", hears, true);
+    return () => document.removeEventListener("mousedown", hears, true);
+  }, []);
+  return ({ detail, currentTarget }: MouseEvent<HTMLElement>) => {
+    const at = first.current;
+    return detail > 1 && !(at instanceof Node && currentTarget.contains(at));
+  };
+}
 
 /** `lands` hears where a press began, before the page does. */
 export function usePointer(fingers: Fingers, lands: (at: Point) => void) {
@@ -20,6 +37,11 @@ export function usePointer(fingers: Fingers, lands: (at: Point) => void) {
     fingers.touches([...down.current.values()], event.timeStamp);
   };
   const isDown = ({ pointerId }: PointerEvent) => down.current.has(pointerId);
+  const second = useSecond();
+  const lets = () => {
+    down.current.clear();
+    fingers.cancel();
+  };
   return {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
@@ -33,9 +55,13 @@ export function usePointer(fingers: Fingers, lands: (at: Point) => void) {
     onPointerUp: (event: PointerEvent<HTMLElement>) => {
       if (isDown(event)) goes(event, true);
     },
-    onPointerCancel: () => {
-      down.current.clear();
-      fingers.cancel();
+    onPointerCancel: lets,
+    // It comes after every press that ended, and without one where something else took the pointer.
+    onLostPointerCapture: (event: PointerEvent) => {
+      if (isDown(event)) lets();
+    },
+    onMouseDown: (event: MouseEvent<HTMLElement>) => {
+      if (second(event)) lets();
     },
     onWheel: (event: WheelEvent) => {
       // Two fingers that spread on a trackpad come as this, and would else scroll the page.

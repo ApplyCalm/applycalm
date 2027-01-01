@@ -193,3 +193,56 @@ void test(
       assert.equal(page.shown().told, undefined);
     }),
 );
+
+void test(
+  "letters typed after two quick Tabs go into the field the second one leads to",
+  LIMIT,
+  () =>
+    atKeys(async (now) => {
+      const { guest, page, shown } = now;
+      page.keys("Tab");
+      page.keys("Tab");
+      page.types(`${START}Noor`);
+      await says(guest, await hears(guest, "key"));
+      await hears(guest, "key", 2);
+      // The word of the box to tick that the first Tab led to comes after the second one went out.
+      await takes(guest, false);
+      await says(guest, await hears(guest, "key", 2));
+      await takes(guest, true);
+      await says(guest, await hears(guest, "text"));
+      await shown(({ typing }) => typing === `${START}Noor`);
+      assert.equal(page.shown().told, undefined);
+      assert.deepEqual(typed(guest), ["<Tab>", "<Tab>", "Noor"]);
+    }),
+);
+
+void test("after a click that missed, Enter does not press what had the focus before", LIMIT, () =>
+  atKeys(async (now) => {
+    const { guest, page, shown } = now;
+    taps(now, 100, 500);
+    await says(guest, await hears(guest, "tap"));
+    await takes(guest, true);
+    await pictures(now, guest, { number: 2 });
+    taps(now, 100, 200);
+    await says(guest, await hears(guest, "tap", 2), "oldPicture");
+    await shown(({ told }) => told === "missed");
+    page.keys("Enter");
+    assert.equal(page.shown().told, "missed");
+    // Tab shows where it leads to, and the next click goes in.
+    page.keys("Tab");
+    await says(guest, await hears(guest, "key"));
+    page.keys("Enter");
+    await says(guest, await hears(guest, "key", 2));
+    taps(now, 100, 200);
+    await says(guest, await hears(guest, "tap", 3), "unheard");
+    await shown(({ told }) => told === "unheard");
+    page.keys("Enter");
+    assert.equal(page.shown().told, "unheard");
+    taps(now, 100, 200);
+    await wentIn(guest, await hears(guest, "tap", 4));
+    page.keys("Enter");
+    await takes(guest, false);
+    await hears(guest, "key", 3);
+    assert.deepEqual(typed(guest).slice(2), ["<Tab>", "<Enter>", "<tap>", "<tap>", "<Enter>"]);
+  }),
+);

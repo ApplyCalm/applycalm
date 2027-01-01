@@ -124,6 +124,58 @@ export async function chooses(both: Both, target: Locator, option: string): Prom
   await holds(target, option);
 }
 
+const DRAFT = "Your draft is saved.";
+const draftSaid = (page: Page) => page.getByRole("dialog").filter({ hasText: DRAFT });
+/** The page there says something by itself, which waits for the person. */
+async function saysDraft(tab: Page): Promise<void> {
+  const opened = tab.waitForEvent("dialog");
+  await tab.evaluate((words) => {
+    setTimeout(() => alert(words));
+  }, DRAFT);
+  await opened;
+}
+
+/** Answers a message of the page with a double press of the mouse. The message closes on the first
+ * one, and the second must not go to what the page has under it. */
+export async function answersTwice(both: Both, tab: Page): Promise<void> {
+  const { page, say } = both;
+  await tab.evaluate(() => {
+    const { dataset } = document.documentElement;
+    const notes = ({ target }: Event) => {
+      const id = target instanceof Element && target.id !== "" ? target.id : "no field";
+      dataset["pressed"] = [dataset["pressed"] ?? [], id].flat().join(", ");
+    };
+    addEventListener("pointerdown", notes, true);
+  });
+  await saysDraft(tab);
+  await draftSaid(page)
+    .getByRole("button", { name: say("other.page.ok"), exact: true })
+    .click();
+  await shown(draftSaid(page), { state: "detached" });
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  // Whatever went to the page before this is in it by then.
+  await types(both, tab.locator("#full_name"), "Rana");
+  const pressed = await tab.evaluate(() => document.documentElement.dataset["pressed"]);
+  assert.equal(pressed, "full_name");
+}
+
+/** A message of the page waits until the person closes Settings, which cover the page. */
+export async function waitsUnderSettings({ page, say }: Both, tab: Page): Promise<void> {
+  const settings = page.getByRole("dialog", { name: say("frame.settings"), exact: true });
+  await page.evaluate(() => {
+    location.hash = "#settings/general";
+  });
+  await shown(settings);
+  await saysDraft(tab);
+  await settings.getByRole("button", { name: say("settings.close") }).click();
+  await shown(draftSaid(page));
+  await draftSaid(page)
+    .getByRole("button", { name: say("other.page.ok"), exact: true })
+    .click();
+  await shown(draftSaid(page), { state: "detached" });
+}
+
 /** Fills the steps of the page up to Submit: the name, a list, a message of its own and a code. */
 export async function fillsForm(
   both: Both,

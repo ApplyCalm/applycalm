@@ -7,9 +7,10 @@ import { siteHere } from "@applycalm/core/phone-side/live/site-here";
 import { type HeldForm, heldOn } from "@applycalm/core/phone-side/waits";
 import type { TFunction } from "i18next";
 import { AppWindow, ArrowLeft, CircleCheck } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PairedComputer } from "../../../shared/other-computer.ts";
+import { CoveredContext } from "../../frame/covered.ts";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { PageLink } from "../../workspace/PageLink.tsx";
 import { underWay, useHeld } from "../held.ts";
@@ -114,10 +115,12 @@ function useSiteAsk(now: JobNow, shown: PageShown, held: boolean): SiteAsk | und
 interface LivePartProps extends Omit<OtherPageProps, "application"> {
   readonly page: LivePage;
   readonly shown: PageShown;
+  /** Whether a window such as Settings covers the page, over which nothing of the page may stand. */
+  readonly covered: boolean;
 }
 
 /** The page itself under its bar, with what stands over it. */
-function LivePart({ view, now, page, shown }: LivePartProps) {
+function LivePart({ view, now, page, shown, covered }: LivePartProps) {
   const { t } = useTranslation();
   const { job } = now;
   const form = useHeldForm(page, job, shown);
@@ -126,6 +129,9 @@ function LivePart({ view, now, page, shown }: LivePartProps) {
   const closed = useHeld(!open);
   const line = useLine(page, shown, { open, held: form !== undefined, job });
   const [sends, setSends] = useState<HeldForm["form"]>();
+  const { yours } = shown;
+  // Whoever takes the page again reads what became of the form before they are asked about it.
+  if (!yours && sends !== undefined) setSends(undefined);
   const stage = useRef<HTMLDivElement>(null);
   const control = useRef<HTMLButtonElement>(null);
   const ready = open && shown.asking === undefined;
@@ -139,26 +145,29 @@ function LivePart({ view, now, page, shown }: LivePartProps) {
       />
       <PageLine
         {...{ view, closed, line, ask, ready }}
-        onSend={form !== undefined && shown.yours ? () => setSends(form.form) : undefined}
+        onSend={form !== undefined && yours ? () => setSends(form.form) : undefined}
       />
       <PageStage
         {...{ page, shown, stage }}
         computer={nameIn(t, view)}
         onLeave={() => control.current?.focus()}
       />
-      <PageOver
-        {...{ page, shown, stage }}
-        computer={nameIn(t, view)}
-        // A form that takes the place of the one they asked about needs a press of its own.
-        form={shown.yours && form?.form === sends ? form : undefined}
-        onForm={() => setSends(undefined)}
-      />
+      {covered ? null : (
+        <PageOver
+          {...{ page, shown, stage }}
+          computer={nameIn(t, view)}
+          // A form that takes the place of the one they asked about needs a press of its own.
+          form={yours && form?.form === sends ? form : undefined}
+          onForm={() => setSends(undefined)}
+        />
+      )}
     </section>
   );
 }
 
 export function OtherPage({ application, view, now }: OtherPageProps) {
-  const { page, shown } = useOtherPage(application);
+  const covered = use(CoveredContext);
+  const { page, shown } = useOtherPage(application, covered);
   const none = useHeld(shown.tabs?.length === 0);
   if (shown.drawn === undefined && view.connection !== "open")
     return (
@@ -167,5 +176,5 @@ export function OtherPage({ application, view, now }: OtherPageProps) {
       </Column>
     );
   if (none) return <NoPage {...{ application, view }} gone={shown.gone} job={now.job} />;
-  return <LivePart {...{ view, now, page, shown }} />;
+  return <LivePart {...{ view, now, page, shown, covered }} />;
 }

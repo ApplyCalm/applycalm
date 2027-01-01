@@ -16,6 +16,7 @@ import {
   settles,
   stopped,
   waitsNow,
+  wentOut,
   workOf,
 } from "../../src/phone-side/waits.ts";
 import { ANSWERED, JOB } from "./open-here.ts";
@@ -118,6 +119,19 @@ void test("a form that waits for Send it is for the page, and for the computer w
   // The job still names a form for a moment after it went out.
   assert.deepEqual([heldOn(later, 5, "b"), heldOn(later, 5, "a")?.form], [undefined, "b"]);
   assert.equal(inPage({ ...FREE, waits: "form", forms: [] }, true), "form");
+});
+
+void test("a form that Send it let go waits for nobody, though its site has not answered yet", () => {
+  const held = { form: "a", site: "jobs.example", tab: 5, ready: true };
+  const gone = { ...held, ready: false, letGo: true } as const;
+  const job = { ...FREE, waits: "form", forms: [gone] } as const;
+  assert.deepEqual([heldOn(job, 5), inPage(job, true)], [undefined, "form"]);
+  assert.deepEqual([wentOut(job, 5), wentOut(job, 6), wentOut(undefined, 5)], [true, false, false]);
+  assert.equal(maySent({ ...job, maybeSent }, true), "alone");
+  // A newer form of the same page waits again.
+  const newer = { ...job, forms: [gone, { ...held, form: "b" }] };
+  assert.deepEqual([heldOn(newer, 5)?.form, wentOut(newer, 5)], ["b", false]);
+  assert.equal(wentOut({ ...FREE, maybeSent }, 5), true);
 });
 
 void test("a stop is over once the next turn waits in the line", () => {

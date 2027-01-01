@@ -336,7 +336,8 @@ void test("a phone sees the forms that wait for Send it, with the tab of each", 
     assert.deepEqual(await seen(), [{ form: "open", site, tab: 3, ready: true }, waits]);
     // Send it let it go, and the site has not answered yet.
     await workspace(noteLetGo(application, "open"));
-    assert.deepEqual(await seen(), [{ form: "open", site, tab: 3, ready: false }, waits]);
+    const gone = { form: "open", site, tab: 3, ready: false, letGo: true };
+    assert.deepEqual(await seen(), [gone, waits]);
   }));
 
 const READY = { reason: "ready_to_submit", message: "Read the form and press Submit." } as const;

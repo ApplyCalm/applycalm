@@ -14,6 +14,7 @@ const KEYS: ReadonlyMap<string, RemoteKey> = new Map([
 /** A key as it was pressed, which the browser tells of. */
 export interface Pressed {
   readonly key: string;
+  readonly repeat: boolean;
   readonly shiftKey: boolean;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
@@ -23,11 +24,15 @@ export interface Pressed {
 const withAnother = ({ ctrlKey, metaKey, altKey }: Pressed) => ctrlKey || metaKey || altKey;
 
 /** The key that goes to the page, or undefined for one that does not. Shift and Tab leave the page,
- * as the other computer knows no way back to the field before. */
+ * as the other computer knows no way back to the field before. Shift and Enter writes a new line in
+ * the field of this page, and as Enter alone it could send the form. */
 export function keyOf(pressed: Pressed): RemoteKey | undefined {
-  if (withAnother(pressed) || (pressed.shiftKey && pressed.key !== "Enter")) return undefined;
-  return KEYS.get(pressed.key);
+  return withAnother(pressed) || pressed.shiftKey ? undefined : KEYS.get(pressed.key);
 }
+
+/** Whether this is no press of its own, as of Enter that is held down and could send the form once
+ * the page before it is another one. */
+export const heldOn = ({ key, repeat }: Pressed): boolean => repeat && key === "Enter";
 
 /** How many rooms of the picture a key scrolls down. */
 const ROOMS: ReadonlyMap<string, number> = new Map([

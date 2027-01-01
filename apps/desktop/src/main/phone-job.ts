@@ -165,9 +165,9 @@ function heldForms(
   return events.filter(isOf("held")).flatMap(({ form, site }) => {
     const id = tab.tabOf(form);
     if (id === undefined || !(open.has(form) || waiting.has(form))) return [];
-    return [
-      { form, site, tab: id, ready: open.has(form) && !waiting.has(form) && !letGo.has(form) },
-    ];
+    const gone = letGo.has(form);
+    const ready = open.has(form) && !waiting.has(form) && !gone;
+    return [{ form, site, tab: id, ready, ...(gone ? { letGo: true as const } : {}) }];
   });
 }
 

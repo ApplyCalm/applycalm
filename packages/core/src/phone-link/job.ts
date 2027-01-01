@@ -214,6 +214,8 @@ const HeldForm = Schema.Struct({
   tab: Schema.Int,
   /** Whether it can go now. Not while another turn has the tab, or a note is still being saved. */
   ready: Schema.Boolean,
+  /** Whether the person's Send it let it go, and its site has not answered yet. */
+  letGo: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export const PhoneJob = Schema.Struct({
