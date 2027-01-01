@@ -147,8 +147,9 @@ interface Measured {
   readonly report: string;
 }
 
+const namesFiles = (report: string): boolean => report.includes("SF:");
 const isEmpty = (report: string): boolean =>
-  !existsSync(report) || !readFileSync(report, "utf8").includes("SF:");
+  !existsSync(report) || !namesFiles(readFileSync(report, "utf8"));
 
 /** Fails when a suite that passed left no report, since its lines would count as run by no test. */
 export function requireReports(suites: readonly Measured[]): void {
@@ -216,7 +217,7 @@ export function reportsOfParts(folder: string): string[] {
     );
   return parts.flatMap((part) => {
     const reports = reportsIn(join(folder, part));
-    if (!reports.some((report) => report.trim() !== ""))
+    if (reports.length === 0 || !reports.every(namesFiles))
       throw new Error(`${part} left no report of its coverage.`);
     return reports;
   });
