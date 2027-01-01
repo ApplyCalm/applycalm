@@ -21,7 +21,7 @@ import {
 import { removeFilesSync } from "@applycalm/core/private-file";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { applicationPaths, approvalsOf, makesWord, namesIn } from "./cv-approval.ts";
+import { applicationPaths, approvalsOf, makesWord, namesIn, sameFile } from "./cv-approval.ts";
 import { parseSaved, SAVED } from "./cv-saved.ts";
 import { OWN_FILE } from "./word-copy.ts";
 
@@ -76,7 +76,10 @@ function tryEach(steps: readonly (() => void)[]): unknown[] {
 function ownText(path: string): string {
   const fd = openSync(path, OWN_FILE);
   try {
-    if (!fstatSync(fd).isFile()) throw new Error(`${basename(path)} is no file.`);
+    const opened = fstatSync(fd, { bigint: true });
+    // Windows opens what a link leads to, and then another file stands at `path`.
+    if (!opened.isFile() || !sameFile(path, opened))
+      throw new Error(`${basename(path)} is no file of its own.`);
     return readFileSync(fd, "utf8");
   } finally {
     closeSync(fd);

@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.
 - 2027-01-01 After a crash, the app reads the record of a CV through one open file, so nothing can take its place between the check and the read.
 - 2027-01-01 After a crash, the approved Word copy stays also when another program holds the record of its CV. “Try again” on the empty list of another computer shows that it reads.
 - 2027-01-01 The phone keeps every saved Tailscale address that its list has space for. On a question for several forms, the marked choice is the one that goes out, also with a space typed beside it.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The words the phone app says in its rows, statuses, site cards and live page have unit tests. They had none, which showed once the tested code of the live page moved out of the app.
 - 2027-01-01 On a second computer the person opens the page of an application of the first one, takes control, fills the form with their own mouse and keys and sends it. A reviewer who had not built it found ten flaws: a sent form is no longer offered again, here and on the phone, and the page ends on "Applied".
 - 2027-01-01 On a phone, "Send it" goes away as soon as its form went out. A second click or a key that the person made before the computer said what became of their last one is no longer lost.
-- 2027-01-01 The phone's code for the live page moved to `packages/core/src/phone-side/live/` with its tests, so that a second computer can show a page too. Nothing changes for a person.

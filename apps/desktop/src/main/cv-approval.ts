@@ -143,7 +143,7 @@ export async function withOwnFile(
   return { ...reviewed, own: { name: original.file, bytes } };
 }
 
-function sameFile(file: string, opened: BigIntStats) {
+export function sameFile(file: string, opened: BigIntStats) {
   const now = lstatSync(file, { bigint: true, throwIfNoEntry: false });
   return now?.isFile() && now.dev === opened.dev && now.ino === opened.ino;
 }
