@@ -22,7 +22,7 @@ export function lookedWords(t: TFunction, at: string | null, { now, language }: 
   const { days, date } = dayOf(at, now, language);
   if (days <= 0) return t("finds.lookedToday");
   if (days === 1) return t("finds.lookedYesterday");
-  return t("finds.lookedOn", { date });
+  return t("finds.lookedOn", { date: date() });
 }
 
 export interface Standing {
