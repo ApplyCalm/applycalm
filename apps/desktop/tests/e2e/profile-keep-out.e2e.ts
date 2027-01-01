@@ -1,8 +1,10 @@
 // Keeping an entry out of CVs while a saved CV shows it, on the real SQLite file, in English and
 // in Arabic (ENGINEERING §2.3). The owner chose on 2026-12-07 that the app names the CVs that
-// will change and asks first.
+// will change and asks first. Also what a job's form and an import of files leave as the person had
+// it: the months of its dates, and that it stays out of CVs.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts profile-keep-out
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -13,10 +15,14 @@ import { isolated } from "../../src/renderer/format.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { takeLog } from "./crash-steps.ts";
 import { appWith } from "./fit-steps.ts";
+import { button as named, comeBack, found as foundAll, PROPOSE, read } from "./import-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { usualAgent } from "./usual-agent.ts";
 
 const neverInFront = watchFront();
+const shots = fileURLToPath(new URL("../../dist/e2e/profile-keep-out", import.meta.url));
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test file under two names.
 const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages");
@@ -177,5 +183,94 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+const SHOP = { company: "Harbor Books", role: "Bookseller" };
+const HEAD = "Head bookseller";
+const LIST = "Winter reading list";
+
+/** A file with a new line on the job in the shop, and a job My profile does not have. */
+const ADDS = {
+  name: PROPOSE.name,
+  arguments: {
+    cvs: PROPOSE.arguments.cvs.map((cv) => ({ ...cv, entryIds: ["shop", "list", "library"] })),
+    entries: PROPOSE.arguments.entries.flatMap((job) => [
+      { ...job, title: HEAD },
+      { ...job, id: "list", type: "project", title: LIST, startDate: null, endDate: null },
+      { ...job, id: "library", org: "Mill Library", title: "Librarian", bullets: ["Ran it."] },
+    ]),
+  },
+};
+
+/** Each row of My profile: its name, its dates and whether CVs may show it. */
+function rowsIn(userData: string) {
+  const db = new DatabaseSync(join(userData, "workspace", DATABASE_FILE), { readOnly: true });
+  try {
+    const rows = "SELECT title, start_date, end_date, use_in_cvs FROM experience_items ORDER BY id";
+    return db.prepare(rows).all().map(Object.values);
+  } finally {
+    db.close();
+  }
+}
+
+/** Gives the job another title in its form, which shows the years of its dates alone. */
+async function renameJob(page: Page, say: Say): Promise<void> {
+  await page
+    .locator("[data-part=sidebar]")
+    .getByRole("link", { name: say("frame.profile") })
+    .click();
+  await page.getByRole("link", { name: say("profile.editJob", SHOP) }).click();
+  assert.equal(await page.getByLabel(say("job.from")).inputValue(), "2019");
+  await page.getByLabel(say("job.role")).fill(HEAD);
+  await page.getByRole("button", { name: say("job.save") }).click();
+  const renamed = say("profile.editJob", { ...SHOP, role: HEAD });
+  await shown(page.getByRole("link", { name: renamed }), { timeout: STEP_MS });
+}
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(
+    `in ${language} and ${appearance}, a job kept out of CVs keeps its months, and a file's new line stays out with it`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const turns = [{ calls: [ADDS] }];
+      const app = await appWith(`keep-job-${language}`, language, turns, appearance);
+      const { page, userData } = app;
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await page.evaluate(
+          (job) => window.applycalm.saveJob({ jobId: null, ...job, from: "2019", to: "2021" }),
+          SHOP,
+        );
+        // The form takes no month and has no tick for a whole job, so the file gets both here.
+        const dated = "start_date = '2019-04', end_date = '2021-09', use_in_cvs = 0";
+        inFile(userData, `UPDATE experience_items SET ${dated}`);
+        await renameJob(page, say);
+        const job = [HEAD, "2019-04", "2021-09", 0];
+        assert.deepEqual(rowsIn(userData), [job]);
+
+        await comeBack(page, say);
+        await read(page, say);
+        await foundAll(page, say);
+        const note = page.getByText(say("import.given.keptOut"), { exact: true });
+        await shown(note);
+        assert.equal(await note.count(), 1);
+        await note.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: join(shots, `${language}-${appearance}-review.png`) });
+        await named(page, say("import.save")).click();
+        await shown(page.locator("[data-part=added]"), { timeout: STEP_MS });
+        assert.deepEqual(rowsIn(userData), [
+          job,
+          [LIST, null, null, 0],
+          ["Librarian", "2019", "2021", 1],
+        ]);
+        assert.deepEqual(await cvsOf(page), { Shop: ["Librarian"] });
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

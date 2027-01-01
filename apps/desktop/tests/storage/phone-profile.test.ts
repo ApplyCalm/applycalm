@@ -7,7 +7,13 @@ import { join } from "node:path";
 import { keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
 import { addCv, updateCv } from "@applycalm/core/cvs";
 import type { CallName } from "@applycalm/core/phone-link/messages";
-import { loadProfile, saveProfile } from "@applycalm/core/profile";
+import {
+  addEntry,
+  type Entry,
+  listEntries,
+  loadProfile,
+  saveProfile,
+} from "@applycalm/core/profile";
 import { Effect, type Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { phoneAsker, THE_PAGE } from "../../src/main/asker.ts";
@@ -135,6 +141,33 @@ void test("each form changes its part, and a second save needs the new mark", ()
     assert.deepEqual(
       [after.certifications[0]?.name, after.certifications[0]?.year],
       ["Fellow", undefined],
+    );
+  }));
+
+void test("a new name from a phone leaves the months of a job, a study and a certification", () =>
+  withPhoneAndProfile(async ({ workspace, value, row }) => {
+    const blank = { bullets: [], skills: [], useInCvs: true, roleId: null };
+    const dates = { startDate: "2015-09", endDate: "2017-06" };
+    const add = async (type: Entry["type"]) => {
+      const entry = { ...blank, ...dates, type, org: "Hill Club", title: "Guide" };
+      return String(await workspace(addEntry(entry)));
+    };
+    const [jobId, studyId] = [await add("role"), await add("education")];
+    const certificationId = await add("certification");
+    const years = { from: "2015", to: "2017" };
+    const job = { jobId, company: "Hill Club", role: "Lead guide", ...years };
+    const study = { studyId, what: "Lead guide", where: "Hill Club", ...years };
+    const passed = { certificationId, name: "Lead guide", issuer: "Hill Club", year: "2017" };
+    const { mark } = await row("job", jobId);
+    assert.deepEqual(await value("saveJob", { ...job, mark }), SAVED);
+    const learned = (await row("study", studyId)).mark;
+    assert.deepEqual(await value("saveStudy", { ...study, mark: learned }), SAVED);
+    const certified = (await row("certification", certificationId)).mark;
+    assert.deepEqual(await value("saveCertification", { ...passed, mark: certified }), SAVED);
+    const renamed = (await workspace(listEntries)).filter(({ title }) => title === "Lead guide");
+    assert.deepEqual(
+      renamed.map(({ startDate, endDate }) => ({ startDate, endDate })),
+      [dates, dates, dates],
     );
   }));
 

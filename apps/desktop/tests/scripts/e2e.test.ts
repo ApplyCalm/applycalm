@@ -10,6 +10,9 @@ import { clearOldRuns, codeOf, runFile, selectE2eFiles } from "../../scripts/e2e
 
 type Active = Parameters<typeof runFile>[2];
 
+const LIMIT = { timeout: 20_000 };
+// It counts from a program's start, which takes longer than half a second on a busy Mac.
+const TIME_MS = 3_000;
 const ALL = ["first-run.e2e.ts", "held.e2e.ts", "profile.e2e.ts"];
 
 void test("selectE2eFiles returns functional e2e files in order when no filter is passed and keeps measured on demand", () => {
@@ -68,7 +71,7 @@ void test("clearOldRuns has nothing to remove before the first run", () => {
 });
 
 // On 2026-12-23 a file hung on GitHub for 52 minutes, and its output, which names its tests, was lost.
-void test("runFile stops a file that never ends, says so and fails it", async (t) => {
+void test("runFile stops a file that never ends, says so and fails it", LIMIT, async (t) => {
   // Node runs no test file from inside another one while this is set.
   const context = process.env["NODE_TEST_CONTEXT"];
   if (context !== undefined) {
@@ -78,10 +81,10 @@ void test("runFile stops a file that never ends, says so and fails it", async (t
     });
   }
   const file = join(import.meta.dirname, "fixtures", "never-ends.ts");
-  const entry = { name: "never.e2e.ts", file, limitMs: 500 };
+  const entry = { name: "never.e2e.ts", file, limitMs: TIME_MS };
   const result = await runFile(process.execPath, entry, new Set(), false);
   assert.notEqual(result.code, 0);
-  assert.match(result.output, /never\.e2e\.ts was still running after 0\.5 s, and was stopped/);
+  assert.match(result.output, /never\.e2e\.ts was still running after 3 s, and was stopped/);
 });
 
 async function ranFor(
@@ -98,20 +101,24 @@ async function ranFor(
 
 const LEFT = /left\.e2e\.ts left a program that could not be stopped/;
 
-void test("a file that ended well and left a program at work past its time fails", async () => {
-  await ranFor("shared", 500, async (ran, [run]) => {
-    assert.ok(run);
-    assert.deepEqual(await once(run.child, "exit"), [0, null]);
-    const { code, output } = await ran;
-    assert.match(output, /left\.e2e\.ts was still running after 0\.5 s, and was stopped/);
-    assert.doesNotMatch(output, LEFT);
-    assert.equal(code, 1);
-  });
-});
+void test(
+  "a file that ended well and left a program at work past its time fails",
+  LIMIT,
+  async () => {
+    await ranFor("shared", TIME_MS, async (ran, [run]) => {
+      assert.ok(run);
+      assert.deepEqual(await once(run.child, "exit"), [0, null]);
+      const { code, output } = await ran;
+      assert.match(output, /left\.e2e\.ts was still running after 3 s, and was stopped/);
+      assert.doesNotMatch(output, LEFT);
+      assert.equal(code, 1);
+    });
+  },
+);
 
 void test(
   "a file whose program made a group of its own and holds the output fails, and the run goes on",
-  { timeout: 20_000 },
+  LIMIT,
   async () => {
     await ranFor("detached", 60_000, async (ran, [run]) => {
       assert.ok(run?.child.stdout);

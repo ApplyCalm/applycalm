@@ -159,6 +159,18 @@ void test("entries My profile holds are left out, and new ones sit under their j
   assert.equal(groups[0]?.entries[0]?.text, "Built the kit.\nShared it.");
 });
 
+void test("a job kept out of CVs says so above what the files add to it", () => {
+  const out = STORED.map((row) => (row.type === "role" ? { ...row, useInCvs: false } : row));
+  const { groups } = reviewOf(PROPOSAL, PROFILE, out);
+  assert.deepEqual(
+    groups.map(({ org, keptOut }) => [org, keptOut]),
+    [
+      ["Corvid Studio", true],
+      ["Pale Moth Press", undefined],
+    ],
+  );
+});
+
 void test("new skills are those no entry of My profile names, in any case", () => {
   assert.deepEqual(reviewOf(PROPOSAL, PROFILE, STORED).newSkills, ["Figma"]);
 });

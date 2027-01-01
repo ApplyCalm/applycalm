@@ -965,7 +965,7 @@ The numbers from 1067 to 1079 are left for other branches.
 
 1080. Let the person correct the full name, the email and the summary in the review of a CV built with the agent. Its Save takes only the offered choices for a contact detail and the summary as the text says it (`cv-import-save.ts`), so they correct it on My profile and on the CV afterwards.
 1081. Tell two people apart whose addresses share a part, as `/people/engineering/alice` and `/people/engineering/bob`. The yes to one page about the person holds for the other now, as `/in/rana/details/…` has to stay one person (`personIn` in `private-page.ts`).
-1082. Keep a line that an import of files adds to a job kept out of CVs out of them too. A CV built with the agent does so since its second council round, and the import of files still saves such a line as one for CVs (`saveEntries` in `cv-import-save.ts`).
+1082. Done. A line that an import of files adds to a job kept out of CVs is kept in My profile alone. The review says so above the line, the new CV shows neither the job nor the line, and the file itself goes to no employer until the person chooses it (`saveEntries` in `cv-import-save.ts`).
 
 The numbers from 1083 to 1099 are left for other branches.
 
@@ -978,7 +978,7 @@ The numbers from 1083 to 1099 are left for other branches.
 The numbers from 1105 to 1119 are left for other branches.
 
 1120. Done. The desktop's forms of My profile and their Remove name the mark of what they were opened on, so one left open there saves nothing over a change from the phone (`profile-changes.ts`, `use-row-form.tsx`).
-1121. Keep the month of a job's or a study's dates when only another field of its form changes. The form shows the year alone and its save writes the year alone, on the desktop and the phone (`editedRole` in `profile-view.ts`).
+1121. Done. A job, a study or a certification whose form is saved keeps the month of each date whose year the person left as shown. A year they changed is saved as typed, and an end they took away or set to now is gone. A phone and another computer save through the same code (`keptDate` in `profile-view.ts`).
 1122. Done. The phone's form of a CV keeps what the person typed when that CV is removed on the computer meanwhile (`open-cv.ts`).
 1123. Read the phone's open CVs and forms with one shared class. `OpenCv` and `OpenForm` read, press and tell of a press in the same way (`open-cv.ts`, `open-form.ts`).
 1124. Say on the desktop's forms of My profile, too, that a change ended the use of the person's own file for the CVs that print it. The answer to a save names them, and only the phone tells (`profile-changes.ts`).
@@ -1307,3 +1307,7 @@ Number 1365 is left for another branch.
 1455. Shorten the wait of what the person asks while a second computer changes back to the direct way. An address that takes the socket and never finishes holds it for up to five seconds (`way-back.ts`, the council on a second computer at the server, second round, 2027-01-01).
 1456. Look for the direct way less often on a foreign network. A second computer tries the first one's addresses every three minutes for as long as it has it through the server (`pace.ts`, same round).
 1457. Let two copies of `other-computer.json` rest. Two computers that hold one push each other out every second, as each finds the first one again at once (`phone-link.ts`, same round).
+1458. Hold a new line to what the review of an import said of it. When a phone renames a job kept out of CVs while the review is open on the desktop, the save no longer finds that job, and the line that the review said stays out goes into CVs (`cv-import-save.ts`, Astra on the months and kept-out jobs).
+1459. Keep a job that is out of CVs off the print also when an older project under it is for CVs. The print takes the job's heading from such a project (`cv-printable.ts`, same round).
+1460. Let a person keep a whole job out of CVs, and show that one is. The form of a job has no tick for it, so the note in the review of an import names a choice nobody can find (Claude, same round).
+1461. Say what becomes of a file whose only lines are on jobs kept out of CVs. It makes a CV with no entries (`cv-import-save.ts`, Claude, same round).

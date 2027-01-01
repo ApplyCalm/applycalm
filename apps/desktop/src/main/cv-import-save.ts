@@ -157,7 +157,16 @@ const jobRow = (job: ImportJob, input: ImportSave, given: boolean) =>
     return yield* addEntry(asEntry(ended(kept, input), null));
   });
 
-/** Saves each job, then each kept entry under the job the review showed it under. */
+/** The row of each entry the files give, by the agent's ids, and those that no CV may show. */
+interface Rows {
+  readonly ids: ReadonlyMap<string, number>;
+  readonly keptOut: ReadonlySet<number>;
+}
+
+/**
+ * Saves each job, then each kept entry under the job the review showed it under. Gives the row of
+ * each, also of one kept out of CVs: a file may hold that one, and stops once it changes.
+ */
 const saveEntries = (
   proposal: ImportProposal,
   input: ImportSave,
@@ -166,6 +175,7 @@ const saveEntries = (
   Effect.gen(function* () {
     // Each agent id's row: My profile's own, or the one saved now.
     const ids = new Map<string, number>();
+    const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
     for (const found of proposal.entries) {
       const before = heldAs(found, held);
       if (before !== undefined) ids.set(found.id, before.id);
@@ -173,15 +183,16 @@ const saveEntries = (
     for (const job of jobsOf(proposal.entries, held, given?.under)) {
       const roleId = yield* jobRow(job, input, given !== undefined);
       if (job.role !== undefined && roleId !== null) ids.set(job.role.id, roleId);
-      // What a page or an answer adds to a job kept out of CVs stays out of them with it.
-      const out = given !== undefined && job.held?.useInCvs === false;
+      // What an import adds to a job kept out of CVs stays out of them with it.
+      const out = job.held?.useInCvs === false;
       for (const found of job.entries.filter((entry) => input.keep.includes(entry.id))) {
         const entry = asEntry(ended(edited(found, input.edits), input), roleId);
         const id = yield* addEntry({ ...entry, useInCvs: !out });
-        if (!out) ids.set(found.id, id);
+        ids.set(found.id, id);
+        if (out) keptOut.add(id);
       }
     }
-    return ids;
+    return { ids, keptOut } satisfies Rows;
   });
 
 /** The files the run read, and the workspace that keeps the one each CV came from. */
@@ -192,13 +203,13 @@ export interface Originals {
   readonly given?: Given | undefined;
 }
 
-/** Shows the new entries of `ids` at the end of CV `cv`, or nothing once the person removed it. */
-const joinCv = (cv: number, ids: ReadonlyMap<string, number>, held: readonly StoredEntry[]) =>
+/** Shows the new entries of `rows` at the end of CV `cv`, or nothing once the person removed it. */
+const joinCv = (cv: number, { ids, keptOut }: Rows, held: readonly StoredEntry[]) =>
   Effect.gen(function* () {
     const saved = (yield* listCvs).find(({ id }) => id === cv);
     if (saved === undefined) return [];
     const { id, lastUsedAt: _used, updatedAt: _updated, ...rest } = saved;
-    const before = new Set([...rest.entryIds, ...held.map((entry) => entry.id)]);
+    const before = new Set([...rest.entryIds, ...held.map((entry) => entry.id), ...keptOut]);
     const added = [...new Set(ids.values())].filter((entry) => !before.has(entry));
     if (added.length > 0) yield* updateCv(id, { ...rest, entryIds: [...rest.entryIds, ...added] });
     return [id];
@@ -225,10 +236,11 @@ const sameWords = (one: ProposedEntry, other: ProposedEntry | StoredEntry) => {
   return wordsOf(one).every((word, at) => word === words[at]);
 };
 
-/** What the review offered, and what My profile holds before and after the save. */
+/** What the review offered, what My profile holds before and after the save, and the rows saved. */
 interface Saving {
   readonly offered: ReturnType<typeof reviewOf>;
   readonly held: readonly StoredEntry[];
+  readonly rows: Rows;
   readonly profile: Profile;
 }
 
@@ -236,14 +248,14 @@ interface Saving {
  * Whether the CVs of ApplyCalm say `found` as its file does: as My profile holds it, or for a new
  * entry the review showed, as the person kept it.
  */
-function saidAsFound(found: ProposedEntry, input: ImportSave, { offered, held }: Saving) {
+function saidAsFound(found: ProposedEntry, input: ImportSave, { offered, held, rows }: Saving) {
   const before = heldAs(found, held);
   if (before !== undefined) return before.useInCvs && sameWords(found, before);
   const shown = offered.groups.some(({ entries }) => entries.some(({ id }) => id === found.id));
   if (!shown) return true;
-  return (
-    input.keep.includes(found.id) && sameWords(found, ended(edited(found, input.edits), input))
-  );
+  const row = rows.ids.get(found.id);
+  const isShown = input.keep.includes(found.id) && row !== undefined && !rows.keptOut.has(row);
+  return isShown && sameWords(found, ended(edited(found, input.edits), input));
 }
 
 /**
@@ -267,7 +279,7 @@ function leftAsRead(read: ProposedCv, input: ImportSave, found: ImportProposal, 
 const saveCv = (
   read: ProposedCv,
   kept: ImportSave["cvs"][number],
-  rows: { readonly ids: ReadonlyMap<string, number>; readonly keptOut: ReadonlySet<number> },
+  rows: Rows,
   original: {
     readonly folder: string;
     readonly file?: GivenCvFile;
@@ -305,19 +317,18 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
       const profile = yield* mergedProfile(before, proposal, input.contact);
       yield* saveFilledProfile(profile);
       const { given } = originals;
-      const ids = yield* saveEntries(proposal, input, { held, given });
+      const rows = yield* saveEntries(proposal, input, { held, given });
       const joins = joinedBy(given?.source);
-      if (joins !== undefined) return yield* joinCv(joins, ids, held);
-      const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
+      if (joins !== undefined) return yield* joinCv(joins, rows, held);
       const saved: number[] = [];
       for (const kept of input.cvs) {
         const read = proposal.cvs.find((cv) => cv.file === kept.file);
         if (read === undefined) continue;
         const file = originals.files.find((one) => one.name === kept.file);
-        const goes = leftAsRead(read, input, proposal, { offered, held, profile });
+        const goes = leftAsRead(read, input, proposal, { offered, held, profile, rows });
         const holds = heldBy(read, proposal);
         const own = { folder: originals.folder, goes, holds, ...(file && { file }) };
-        saved.push(yield* saveCv(read, kept, { ids, keptOut }, own));
+        saved.push(yield* saveCv(read, kept, rows, own));
       }
       return saved;
     }),

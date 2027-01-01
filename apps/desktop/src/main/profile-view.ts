@@ -226,9 +226,20 @@ const keeping = (next: Row, before: StoredEntry): Row => ({
   useInCvs: before.useInCvs,
 });
 
+/** The date saved before, month and all, where the form sends back the year it showed of it. */
+const keptDate = (year: string | null, before: string | null): string | null =>
+  before?.slice(0, 4) === year ? before : year;
+
+/** As `keeping`, for a row whose form shows the years of its two dates. */
+const keepingMonths = (next: Row, before: StoredEntry): Row => ({
+  ...keeping(next, before),
+  startDate: keptDate(next.startDate, before.startDate),
+  endDate: keptDate(next.endDate, before.endDate),
+});
+
 /** A job changed in its form. */
 export const editedRole = (input: JobInput, before: StoredEntry): Row =>
-  keeping(roleEntry(input), before);
+  keepingMonths(roleEntry(input), before);
 
 /** A study is an education row: the course in `title`, the school in `org`, and its years. */
 export const studyEntry = (input: Omit<StudyInput, "studyId">): Row => ({
@@ -257,10 +268,15 @@ export const certificationEntry = (input: Omit<CertificationInput, "certificatio
 });
 
 export const editedStudy = (input: StudyInput, before: StoredEntry): Row =>
-  keeping(studyEntry(input), before);
+  keepingMonths(studyEntry(input), before);
 
-export const editedCertification = (input: CertificationInput, before: StoredEntry): Row =>
-  keeping(certificationEntry(input), before);
+/** A certification changed in its form, which shows one year of the dates an import may give it. */
+export function editedCertification(input: CertificationInput, before: StoredEntry): Row {
+  const next = keeping(certificationEntry(input), before);
+  const { startDate, endDate } = before;
+  const shown = (endDate ?? startDate)?.slice(0, 4) ?? null;
+  return shown === input.year ? { ...next, startDate, endDate } : next;
+}
 
 /** The row of this kind with this id, which a form changes. */
 export const rowOf = (rows: readonly StoredEntry[], type: Row["type"], id: string) =>
