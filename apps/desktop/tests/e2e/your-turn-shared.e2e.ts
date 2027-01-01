@@ -11,7 +11,17 @@ import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { closeForms, stopClock } from "./approval-steps.ts";
-import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  setPageSize,
+  shown,
+  shownWhen,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import { appWith, attachmentShot, importCvs, importTurn } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { goTo } from "./sign-steps.ts";
@@ -292,8 +302,11 @@ for (const [language, appearance] of [
     const ends = join(shots, `${name}-turn-ends`);
     const works = { calls: [], endsWhen: ends, says: "I opened the form." };
     const turns = [importTurn(language), works];
-    const app = await appWith(`your-turn-shared-${name}`, language, turns, appearance);
-    const { page, userData } = app;
+    // With one at a time, a form that has its answer waits while another is at work.
+    const userData = freshFolder(`your-turn-shared-${name}`);
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language, appearance, agentsAtOnce: 1 });
+    const { page } = app;
     try {
       // The seeded applications go out with the first of these.
       await importCvs(page);

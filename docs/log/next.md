@@ -1279,3 +1279,4 @@ Number 1365 is left for another branch.
 1427. Let the coverage check know which reports each part has to bring. One that is lost on the way, beside others that came, is not missed (`coverage.ts`, council's second round on the browser and check fixes).
 1428. Decide whether "72" is a quote of a page that says "€72,000". ARCHITECTURE §6.6 asks for whole numbers, and a test takes it (`listed-page.ts`, same round).
 1429. Run every end-to-end file once before the first release. GitHub runs none, and `your-turn-shared` was out of date for two days before somebody ran it.
+1430. Let the place read last win where two searches list one job. The list takes the one that was added last, also after the other was read again (`job-standing.ts`, council on the core fixes of the code audit).
