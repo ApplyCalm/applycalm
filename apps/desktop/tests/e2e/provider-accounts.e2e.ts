@@ -21,6 +21,7 @@ import {
 import { type Computer, computer, hold, open, release, until } from "./held-tools.ts";
 import { send, shownId, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { settingsOf } from "./open-link-steps.ts";
 import { look, pageOf, press, readSettings, saved, say } from "./own-setup-steps.ts";
 import { detailOf } from "./provider-steps.ts";
 
@@ -249,13 +250,13 @@ for (const [tool, id] of [
   });
 
 void test("Add provider's steps keep the focus and what is typed", LIMIT, async () => {
-  const app = await open(computer("add-steps"), look);
-  const { page } = app;
+  const made = computer("add-steps");
+  const { page, close } = await open(made, look);
   try {
     await openSettings(page, "providers");
+    const before = settingsOf(made.folder);
     await addButton(page).click();
-    const checked = dialogOf(page).getByRole("radio", { checked: true });
-    await shown(checked.and(focused(page)));
+    await shown(dialogOf(page).getByRole("radio", { checked: true }).and(focused(page)));
     await dialogOf(page)
       .getByRole("radio", { name: say("settings.providers.names.grok") })
       .click();
@@ -279,6 +280,7 @@ void test("Add provider's steps keep the focus and what is typed", LIMIT, async 
     assert.equal(await saves.count(), 0);
     await path.fill("/made-up/grok");
     await inDialog(page, say("settings.providers.wizard.back")).click();
+    assert.equal(settingsOf(made.folder), before);
     assert.equal(await nameField(page).inputValue(), "Research");
     await inDialog(page, say("settings.providers.wizard.next")).click();
     assert.equal(await path.inputValue(), "/made-up/grok");
@@ -296,8 +298,9 @@ void test("Add provider's steps keep the focus and what is typed", LIMIT, async 
     await page.keyboard.press("Escape");
     await shown(dialogOf(page), { state: "hidden" });
     await shown(addButton(page).and(focused(page)));
+    assert.equal(settingsOf(made.folder), before);
   } finally {
-    await app.close();
+    await close();
   }
 });
 

@@ -8,7 +8,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { USE_COUNTS_FILE } from "../../src/main/use-counts.ts";
+import { USE_TODAY, type UseOfDay } from "../../src/shared/use-counts.ts";
 import { freshFolder, LIMIT, openSettings, shown, startApp, watchFront } from "./app.ts";
+import { givesAnswer, holdsAnswer } from "./hold-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { startServer } from "./server-steps.ts";
 import { until } from "./until.ts";
@@ -30,6 +32,21 @@ const daysAgo = (before: number) => {
 };
 const dayOf = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 
+/** A made-up day of use, each of whose counts is another one. */
+const DAY: UseOfDay = {
+  day: "2026-12-21",
+  version: "1.2.3",
+  first: { ever: false, month: false, week: true },
+  system: "linux",
+  language: "ar",
+  tools: ["codex", "claude"],
+  phone: true,
+  applications: { started: 3, sent: 2 },
+  searches: 4,
+  turns: { done: 5, stopped: 6, failed: { limit: 7, signedOut: 8, other: 9 } },
+};
+const LIMITS = join(import.meta.dirname, "limit-main.ts");
+
 const countsRow = (page: Page) => page.locator("[data-part=use-counts]");
 const choice = (page: Page, say: Say, which: "on" | "off") =>
   countsRow(page).getByRole("radio", { name: say(`settings.counts.${which}`), exact: true });
@@ -38,17 +55,18 @@ const choice = (page: Page, say: Say, which: "on" | "off") =>
 const dayDialog = (page: Page, say: Say) =>
   page.getByRole("dialog", { name: say("settings.counts.title") });
 
-/** Opens the page of what goes out today, and gives what it says of `line`. */
-async function sees(page: Page, say: Say, line: string): Promise<string> {
+/** Opens the page of what goes out today, and gives each of its lines: a name and what it says. */
+async function sees(page: Page, say: Say): Promise<string[][]> {
   await countsRow(page)
     .getByRole("button", { name: say("settings.counts.see"), exact: true })
     .click();
   const dialog = dayDialog(page, say);
   await shown(dialog);
   return dialog
-    .locator("div", { has: page.getByText(line, { exact: true }) })
-    .last()
-    .innerText();
+    .locator("dl > div")
+    .evaluateAll((lines) =>
+      lines.map((line) => [...line.children].map((part) => part.textContent)),
+    );
 }
 const closes = async (page: Page, say: Say) => {
   await page
@@ -71,7 +89,10 @@ void test(
       await openSettings(app.page, "data");
       await shown(countsRow(app.page));
       assert.equal(await choice(app.page, say, "off").isChecked(), true);
-      assert.match(await sees(app.page, say, say("settings.counts.started")), /\n0$/u);
+      const none = new Map(
+        (await sees(app.page, say)).map(([name = "", says = ""]) => [name, says]),
+      );
+      assert.equal(none.get(say("settings.counts.started")), "0");
       await shown(app.page.getByText(say("settings.counts.soFarOff")));
       await shot(app.page, "seen-en");
       await closes(app.page, say);
@@ -79,7 +100,7 @@ void test(
 
       await choice(app.page, say, "on").click();
       await until("days that wait", () => existsSync(file) || undefined);
-      await sees(app.page, say, say("settings.counts.started"));
+      await sees(app.page, say);
       await shown(app.page.getByText(say("settings.counts.soFar")));
       await closes(app.page, say);
       await countsRow(app.page).scrollIntoViewIfNeeded();
@@ -108,7 +129,7 @@ void test(
       );
       await openSettings(later.page, "data");
       assert.equal(await choice(later.page, arabic, "on").isChecked(), true);
-      await sees(later.page, arabic, arabic("settings.counts.started"));
+      await sees(later.page, arabic);
       await shot(later.page, "seen-ar");
       await closes(later.page, arabic);
       await countsRow(later.page).scrollIntoViewIfNeeded();
@@ -122,6 +143,52 @@ void test(
     neverInFront();
   },
 );
+
+/** How many numbers, words and lists a day that goes out holds. */
+const partsOf = (value: unknown): number =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.values(value).reduce((sum: number, part) => sum + partsOf(part), 0)
+    : 1;
+
+void test("the page of what goes out has a line for each part of a day", LIMIT, async () => {
+  const say = messagesOf("en");
+  const folder = freshFolder("use-counts-lines");
+  const settings = { language: "en", appearance: "light" } as const;
+  const app = await startApp(folder, settings, { APPLYCALM_SERVER: address, main: LIMITS });
+  try {
+    await openSettings(app.page, "data");
+    await shown(countsRow(app.page));
+    await holdsAnswer(app.page, folder, USE_TODAY, DAY);
+    await givesAnswer(app.page, USE_TODAY);
+    const lines = await sees(app.page, say);
+    const expected = [
+      ["day", "Monday, December 21"],
+      ["ever", "No"],
+      ["week", "Yes"],
+      ["month", "No"],
+      ["version", "1.2.3"],
+      ["system", "Linux"],
+      ["language", "Arabic"],
+      ["phone", "Yes"],
+      ["tools", "Codex and Claude Code"],
+      ["started", "3"],
+      ["sent", "2"],
+      ["searches", "4"],
+      ["done", "5"],
+      ["stopped", "6"],
+      ["limit", "7"],
+      ["signedOut", "8"],
+      ["other", "9"],
+    ] as const;
+    assert.deepEqual(
+      lines,
+      expected.map(([key, says]) => [say(`settings.counts.${key}`), says]),
+    );
+    assert.equal(lines.length, partsOf(DAY));
+  } finally {
+    await app.close();
+  }
+});
 
 void test("a build without the server's address does not speak of the counts", LIMIT, async () => {
   const app = await startApp(freshFolder("no-use-counts"), { language: "en", appearance: "light" });

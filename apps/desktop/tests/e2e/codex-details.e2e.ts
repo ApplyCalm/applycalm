@@ -265,7 +265,7 @@ for (const way of ["chatgpt", "apiKey", "signOut"] as const)
       const { page } = app;
       try {
         // The page's own withdrawal is left out, as the main process may not lean on it.
-        await page.evaluate(
+        const { changed, first } = await page.evaluate(
           async ([account, how]) => {
             const { applycalm } = window;
             const yes = [null, account].map((id) =>
@@ -276,10 +276,17 @@ for (const way of ["chatgpt", "apiKey", "signOut"] as const)
               apiKey: () => applycalm.signInCodexKey(account, "made-up-key-0001"),
               signOut: () => applycalm.signOutCodex(account),
             };
-            await Promise.allSettled([...yes, change[how]()]);
+            const [own, , made] = await Promise.allSettled([...yes, change[how]()]);
+            return {
+              changed: made?.status === "fulfilled" && "kind" in made.value && made.value.kind,
+              first: own?.status,
+            };
           },
           [WORK, way] as const,
         );
+        // The stand-in takes no ChatGPT sign-in, and the yes goes as one starts.
+        const ends = { chatgpt: "failed", apiKey: "signedIn", signOut: "signedOut" };
+        assert.deepEqual([changed, first], [ends[way], "fulfilled"]);
         assert.deepEqual(await saidYes(page), []);
       } finally {
         await app.close();

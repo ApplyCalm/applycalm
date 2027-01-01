@@ -83,8 +83,8 @@ export async function changes(
   const count = (key: string) => asks.getByText(say(`browser.${key}`), { exact: true }).count();
   const said = await Promise.all(ASKS.map(count));
   assert.deepEqual(
-    ASKS.filter((_, at) => said[at] === 1),
-    asked,
+    said,
+    ASKS.map((key) => (asked.includes(key) ? 1 : 0)),
   );
   await asks.getByRole("button", { name: say("browser.profileYes"), exact: true }).click();
 }

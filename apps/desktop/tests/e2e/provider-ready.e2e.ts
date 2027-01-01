@@ -166,11 +166,11 @@ void test(
       assert.equal(pi(), 0);
       await go(page, "settings/codex");
       await shown(row(page, say, "pi", "ready"));
-      const once = pi();
+      assert.equal(pi(), 1);
       await select(page, say, "pi");
       await shown(detailOf(page).locator("[data-part=menu-models]"));
       await shown(header(page, say, "ready"));
-      assert.equal(pi(), once);
+      assert.equal(pi(), 1);
       // Check again on the page shows in the list too.
       await select(page, say, "kiro");
       await shown(header(page, say, "ready"));
@@ -242,6 +242,7 @@ void test("a second return while Check again runs waits for the newest answer", 
     await comeBack(page);
     release(made, "antigravity", "models");
     await shown(row(page, say, "antigravity", "signedOut"));
+    await until("Antigravity asked on the last return", () => agy() > before + 2);
   } finally {
     await app.close();
   }

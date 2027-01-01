@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { storageLayer } from "@applycalm/core/storage";
+import { startUsage, usageFrom } from "@applycalm/core/usage";
+import { Effect } from "effect";
 import type { Page } from "playwright-core";
 import { compact, daysLong, dollars, localeOf, percent } from "../../src/renderer/format.ts";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
@@ -89,8 +92,39 @@ async function asksToShorten(page: Page, say: Say, time: string) {
   return question;
 }
 
+/** The turns whose counts the workspace of `userData` still holds, whatever the page shows. */
+const turnsKept = (userData: string) =>
+  Effect.runPromise(
+    usageFrom(new Date(0).toISOString()).pipe(
+      Effect.map((counts) => counts.map(({ turn }) => turn)),
+      Effect.provide(storageLayer(join(userData, "workspace"))),
+    ),
+  );
+
+const OLD = "turn-of-sixty-days-ago";
+/** Adds the counts of a turn past the month that `keepsLess` picks. */
+const keepsOld = (userData: string) =>
+  Effect.runPromise(
+    startUsage(
+      {
+        turn: OLD,
+        at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
+        provider: "codex",
+        account: null,
+      },
+      MODEL,
+    ).pipe(Effect.provide(storageLayer(join(userData, "workspace")))),
+  );
+
 /** A shorter time deletes nothing until the person says so, also when the arrow keys pass it. */
-async function keepsLess(page: Page, say: Say, language: Language): Promise<void> {
+async function keepsLess(
+  page: Page,
+  say: Say,
+  language: Language,
+  userData: string,
+): Promise<void> {
+  const before = await turnsKept(userData);
+  assert.ok(before.includes(OLD) && before.length > 1);
   const month = daysLong(30, localeOf(language, "latn"));
   const choice = (name: string) =>
     keeping(page, say).getByRole("radio", { name, exact: true, includeHidden: true });
@@ -101,12 +135,18 @@ async function keepsLess(page: Page, say: Say, language: Language): Promise<void
     await choice(say("usage.keeping.quarter", { n: "3" })).getAttribute("aria-checked"),
     "true",
   );
+  assert.deepEqual(await turnsKept(userData), before);
   await page.keyboard.press("Escape");
   await shown(question, { state: "hidden" });
   assert.equal(await keptDays(page), 92);
+  assert.deepEqual(await turnsKept(userData), before);
   await choice(month).click();
   await asksToShorten(page, say, month);
   await press(page, say("usage.keeping.shorterConfirm"));
+  const left = before.filter((turn) => turn !== OLD);
+  await until("the old counts gone", async () =>
+    (await turnsKept(userData)).join() === left.join() ? true : undefined,
+  );
   await until("30 days of counts", async () => (await keptDays(page)) === 30 || undefined);
   // A longer time deletes nothing, so it asks nothing.
   await choice(say("usage.keeping.year")).click();
@@ -162,6 +202,7 @@ for (const language of ["en", "ar"] as const)
       } finally {
         await first.close();
       }
+      await keepsOld(userData);
       const tells = { calls: [], limits: TURN.limits };
       writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns: [tells] })}\n`);
       const again = await startApp(userData);
@@ -175,7 +216,7 @@ for (const language of ["en", "ar"] as const)
         const link = page.getByRole("link", { name: words, exact: true });
         await shown(link);
         assert.equal(await link.getAttribute("href"), `#workspace/${id}`);
-        await keepsLess(page, say, language);
+        await keepsLess(page, say, language, userData);
         await clears(page, say, id);
         await hearsLimit(page, say, language);
       } finally {

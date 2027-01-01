@@ -66,6 +66,9 @@ export const buttonInSight = (page: Page) =>
     const at = button.getBoundingClientRect();
     const menu = document.querySelector("[data-part=agent-popup]")?.getBoundingClientRect();
     if (menu === undefined) throw new Error("The picker is not open");
-    const inWindow = [at, menu].every((box) => box.top >= 0 && box.bottom <= innerHeight);
+    const inWindow = [at, menu].every(
+      (box) =>
+        box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth,
+    );
     return inWindow && (menu.bottom <= at.top || menu.top >= at.bottom);
   });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -107,12 +107,20 @@ void test("a recheck keeps disconnected favorites out of the list", LIMIT, async
     await shown(
       menu.locator("[role=option]:not([aria-disabled=true])").filter({ hasText: openCode.model }),
     );
+    const missing = menu.getByRole("option").filter({ hasText: first });
+    assert.equal(await missing.count(), 0);
+    // The recheck finds the last account gone, which tells in the list that its answer came.
+    rmSync(join(bin, "connected"));
     writeFileSync(join(bin, "hold-auth"), "");
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await waitForCue(bin, "snapshot", STEP_MS);
-    const missing = await menu.getByRole("option").filter({ hasText: first }).count();
+    assert.equal(await missing.count(), 0);
     renameSync(join(bin, "hold-auth"), join(bin, "released"));
-    assert.equal(missing, 0);
+    await shown(
+      menu.locator("[role=option]:not([aria-disabled=true])").filter({ hasText: openCode.model }),
+      { state: "detached" },
+    );
+    assert.equal(await missing.count(), 0);
   } finally {
     await app.close();
   }

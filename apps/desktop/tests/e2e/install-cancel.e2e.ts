@@ -106,11 +106,12 @@ void test("the first Cancel on retry replaces the previous failure", LIMIT, asyn
     const first = install.evaluate((button, label) => {
       const row = button.closest("[data-part=status]");
       if (!row || !(button instanceof HTMLButtonElement)) throw new Error("No Install row");
-      return new Promise<string | null>((resolve) => {
+      return new Promise<{ status: string | undefined; failed: boolean }>((resolve) => {
         const watch = new MutationObserver(() => {
           if (!row.textContent.includes(label)) return;
           watch.disconnect();
-          resolve(row.querySelector("[role=status]")?.textContent ?? null);
+          const status = row.querySelector("[role=status]")?.textContent;
+          resolve({ status, failed: row.querySelector("[role=alert]") !== null });
         });
         watch.observe(row, { subtree: true, childList: true, characterData: true });
         button.click();
@@ -118,7 +119,8 @@ void test("the first Cancel on retry replaces the previous failure", LIMIT, asyn
     }, cancel);
     const name = say("settings.providers.names.claude");
     const told = await within(first, "The row offered no Cancel");
-    assert.equal(told, say("settings.providers.installingHint", { name }));
+    const status = say("settings.providers.installingHint", { name });
+    assert.deepEqual(told, { status, failed: false });
     await buttonOf(page, cancel).click();
     await shown(statusOf(page).getByText(say("settings.providers.installCancelled")));
   } finally {

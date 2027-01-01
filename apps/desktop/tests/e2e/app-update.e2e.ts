@@ -21,6 +21,7 @@ import {
 import { boxSays, pressInBox } from "./box-file.ts";
 import { handoff, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { linksOf } from "./notice-steps.ts";
 import { until } from "./until.ts";
 import { NEXT, updateSite } from "./update-site.ts";
 
@@ -205,7 +206,8 @@ void test("a site that goes quiet is given up, and can be asked again", LIMIT, a
 });
 
 void test("a copy of no installer looks for no newer version", LIMIT, async () => {
-  const app = await startApp(freshFolder("app-update-none"), {
+  const folder = freshFolder("app-update-none");
+  const app = await startApp(folder, {
     language: "en",
     appearance: "light",
   });
@@ -213,7 +215,11 @@ void test("a copy of no installer looks for no newer version", LIMIT, async () =
     await openSettings(app.page, "about");
     await reads(app.page, messagesOf("en"), "nobody");
     // Its one button leads to the page with the installers.
-    assert.equal(await about(app.page).getByRole("button").count(), 1);
+    const button = about(app.page).getByRole("button");
+    assert.equal(await button.count(), 1);
+    await button.click();
+    const opened = await until("the page of the releases", () => linksOf(folder)[0]?.href);
+    assert.equal(opened, "https://github.com/ApplyCalm/applycalm/releases");
   } finally {
     await app.close();
   }

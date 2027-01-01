@@ -48,6 +48,8 @@ for (const language of ["en", "ar"] as const)
             assert.ok(title !== null && again !== null);
             const gap = Math.max(title.x - again.x - again.width, again.x - title.x - title.width);
             assert.ok(gap >= 16, `${gap} px beside the heading at ${size.width}, ${textSize}`);
+            const oneRow = again.y < title.y + title.height && title.y < again.y + again.height;
+            assert.ok(oneRow, `on a row of its own at ${size.width}, ${textSize}`);
             await app.page.screenshot({
               path: join(shots, `${language}-${textSize}-${size.width}.png`),
             });

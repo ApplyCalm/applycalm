@@ -4,7 +4,7 @@
 // the message box or on the import's page, where a pick goes on. It keeps pictures in apps/desktop/dist/e2e/plain-errors.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts plain-errors
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
@@ -172,7 +172,10 @@ for (const [language, appearance] of [
         await shown(page.getByText(say("import.cliNote", words)), { timeout: STEP_MS });
         assert.equal(await refused.count(), 0);
         await shown(page.getByText("lina.pdf"));
-        await shown(page.getByRole("button", { name: say("import.find"), exact: true }));
+        await page.getByRole("button", { name: say("import.find"), exact: true }).click();
+        // The stand-in of Claude Code reads the files' text, and finds nothing in it.
+        await shown(page.getByText(say("import.nothing"), { exact: true }), { timeout: STEP_MS });
+        assert.ok(readFileSync(join(bin, "input"), "utf8").includes("lina.pdf"));
         const { cliModel } = await page.evaluate(
           async () => (await window.applycalm.getSettings()).settings,
         );

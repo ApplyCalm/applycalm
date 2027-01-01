@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import type { Page } from "playwright-core";
 import {
   freshFolder,
@@ -18,8 +19,10 @@ import {
   openSettings,
   setPageSize,
   shown,
+  shownAt,
   shownWhen,
   startApp,
+  STEP_MS,
   watchFront,
 } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
@@ -32,16 +35,32 @@ mkdirSync(shots, { recursive: true });
 
 const ROLE = "Garden Planner";
 
-/** One made-up application in progress. */
+const QUESTION = "When could you start?";
+const ANSWERED = {
+  question_canonical: QUESTION,
+  question_variants_json: "[]",
+  category: "custom",
+  auto_fill: 1,
+  answer_text: "In March.",
+  language: "en",
+  language_code: "en",
+  updated_at: "2026-12-18T08:00:00.000Z",
+};
+
+/** One made-up application in progress, and one saved answer. */
 async function seed(folder: string): Promise<string> {
   const workspace = join(folder, "workspace");
   mkdirSync(workspace);
-  const added = addApplication({
-    company: "Orchard Lane",
-    roleTitle: ROLE,
-    location: null,
-    sourceUrl: "http://127.0.0.1:1/planner",
-    status: "in_progress",
+  const added = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`INSERT INTO qa_memory ${sql.insert(ANSWERED)}`;
+    return yield* addApplication({
+      company: "Orchard Lane",
+      roleTitle: ROLE,
+      location: null,
+      sourceUrl: "http://127.0.0.1:1/planner",
+      status: "in_progress",
+    });
   });
   return String(await Effect.runPromise(Effect.provide(added, storageLayer(workspace))));
 }
@@ -158,18 +177,11 @@ const pushedOut = (page: Page) =>
     ];
   });
 
-/**
- * In Arabic at the smallest window, the ragged left edge of a note under an English CV line lands
- * 5 px from that line's start, which the design review reads as two starts of one column.
- */
-const ragged = (name: string, screen: string, width: number): boolean =>
-  name.startsWith("ar") && screen === "workspace" && width === 960;
-
 async function drawAll(page: Page, name: string): Promise<void> {
   const flaws: string[] = [];
   for (const size of SIZES) {
     await setPageSize(page, size);
-    for (const screen of DRAWN.filter((one) => !ragged(name, one, size.width))) {
+    for (const screen of DRAWN) {
       await openScreen(page, screen);
       await attachmentShot(
         page,
@@ -196,45 +208,74 @@ async function archivesAtOnce(page: Page, say: Say, id: string): Promise<void> {
   assert.equal(record.application.status, "archived");
 }
 
-void test("each choice of General is at work once made, and stays (ar, dark)", LIMIT, async () => {
-  const say = messagesOf("ar");
-  const folder = freshFolder("choices-ar");
-  const id = await seed(folder);
-  const app = await startApp(folder, { language: "ar", appearance: "dark" });
-  try {
-    const { page } = app;
-    await setPageSize(page, { width: 1280, height: 900 });
-    await openSettings(page, "general");
-    await attachmentShot(page, join(shots, "ar-dark-general-default.png"));
-    assert.equal((await rootLook(page)).size, "14px");
-    await change(page, say);
-    assert.deepEqual(await rootLook(page), {
-      size: "18px",
-      ink: "rgb(255, 255, 255)",
-    });
-    await openScreen(page, "workspace");
-    const times = await page.locator(TIMES).allInnerTexts();
-    assert.ok(
-      times.some((time) => /^\d\d:\d\d$/.test(time)),
-      times.join(),
-    );
-    assert.ok(
-      times.every((time) => !/[AP]M|[صم]$/.test(time)),
-      times.join(),
-    );
-    await sendsWithMod(page, say);
-    await archivesAtOnce(page, say, id);
-  } finally {
-    await app.close();
-  }
-  const again = await startApp(folder);
-  try {
-    await shownWhen(again.page, () => document.documentElement.dataset["motion"] === "less");
-    assert.equal((await rootLook(again.page)).size, "18px");
-  } finally {
-    await again.close();
-  }
-});
+/** With the question off, Remove in a saved answer's form removes it at once. */
+async function forgetsAtOnce(page: Page, say: Say): Promise<void> {
+  await page.goto("applycalm://app/index.html#answers");
+  await page
+    .getByRole("link", { name: say("answers.edit", { question: QUESTION }) })
+    .click({ timeout: STEP_MS });
+  await page.getByRole("button", { name: say("answers.remove") }).click();
+  await shown(page.getByText(say("answers.none"), { exact: true }), { timeout: STEP_MS });
+  assert.equal(await page.getByRole("alertdialog").count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.applycalm.listSavedAnswers()), []);
+}
+
+/** In a new application too, Enter writes a line, and Cmd or Ctrl with it sends the words. */
+async function sendsNew(page: Page, say: Say): Promise<void> {
+  await page.goto("applycalm://app/index.html#workspace/new");
+  const box = page.getByRole("textbox", { name: say("composer.label") });
+  await box.fill("http://127.0.0.1:1/baker");
+  await box.press("Enter");
+  assert.equal(await box.inputValue(), "http://127.0.0.1:1/baker\n");
+  await box.press("ControlOrMeta+Enter");
+  await shownAt(page, /workspace\/\d+$/, { timeout: STEP_MS });
+}
+
+void test(
+  "each choice of General is at work once made, and the look stays (ar, dark)",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const folder = freshFolder("choices-ar");
+    const id = await seed(folder);
+    const app = await startApp(folder, { language: "ar", appearance: "dark" });
+    try {
+      const { page } = app;
+      await setPageSize(page, { width: 1280, height: 900 });
+      await openSettings(page, "general");
+      await attachmentShot(page, join(shots, "ar-dark-general-default.png"));
+      assert.equal((await rootLook(page)).size, "14px");
+      await change(page, say);
+      assert.deepEqual(await rootLook(page), {
+        size: "18px",
+        ink: "rgb(255, 255, 255)",
+      });
+      await openScreen(page, "workspace");
+      const times = await page.locator(TIMES).allInnerTexts();
+      assert.ok(
+        times.some((time) => /^\d\d:\d\d$/.test(time)),
+        times.join(),
+      );
+      assert.ok(
+        times.every((time) => !/[AP]M|[صم]$/.test(time)),
+        times.join(),
+      );
+      await sendsWithMod(page, say);
+      await archivesAtOnce(page, say, id);
+      await forgetsAtOnce(page, say);
+      await sendsNew(page, say);
+    } finally {
+      await app.close();
+    }
+    const again = await startApp(folder);
+    try {
+      await shownWhen(again.page, () => document.documentElement.dataset["motion"] === "less");
+      assert.equal((await rootLook(again.page)).size, "18px");
+    } finally {
+      await again.close();
+    }
+  },
+);
 
 for (const [language, appearance] of [
   ["en", "light"],

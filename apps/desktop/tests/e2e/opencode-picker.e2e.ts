@@ -326,7 +326,11 @@ void test("overlapping OpenCode reads share one session and delete it", LIMIT, a
         window.applycalm.getOpenCodeModels("direct"),
       ]),
     );
-    assert.deepEqual(lists[0], lists[1]);
+    const ids = [openCode.model, alternate];
+    assert.deepEqual(
+      lists.map((models) => models.map(({ id }) => id)),
+      [ids, ids],
+    );
     const calls = readFileSync(join(bin, "calls"), "utf8");
     assert.equal(calls.match(/session\/new/g)?.length, 1);
     assert.equal(calls.match(/session\/delete/g)?.length, 1);

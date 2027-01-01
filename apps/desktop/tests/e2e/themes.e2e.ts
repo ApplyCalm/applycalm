@@ -33,19 +33,20 @@ const LOOKS = [
 ] as const;
 const DRAWN = ["workspace", "applications", "cv", "settings/general"] as const;
 
-/** The colours of the app's page, its main button, and the first site's page or CV sheet on it. */
-const colours = (page: Page) =>
-  page.evaluate(() => {
-    const root = document.documentElement;
-    const [app, kept] = [root, root.querySelector("[data-site], [data-paper]")].map((part) => {
-      const style = part === null ? undefined : getComputedStyle(part);
-      return {
-        surface: style?.getPropertyValue("--surface"),
-        action: style?.getPropertyValue("--action"),
-      };
+/** The ground and the main button's colour as `part` of the page has them. */
+const colours = (page: Page, part: string) =>
+  page
+    .locator(part)
+    .first()
+    .evaluate((found) => {
+      const style = getComputedStyle(found);
+      return ["--surface", "--action"].map((name) => style.getPropertyValue(name));
     });
-    return { surface: app?.surface, action: app?.action, kept: `${kept?.surface} ${kept?.action}` };
-  });
+/** The site on the Workspace and the sheet on the CVs page, which no set of colours changes. */
+const KEPT = { workspace: "[data-site]", cv: "[data-sheet]" } as const;
+type Kept = Readonly<Partial<Record<(typeof DRAWN)[number], readonly string[] | undefined>>>;
+const keptOn = async (page: Page, screen: string) =>
+  screen === "workspace" || screen === "cv" ? colours(page, KEPT[screen]) : undefined;
 
 for (const [language, appearance] of LOOKS)
   void test(
@@ -61,9 +62,13 @@ for (const [language, appearance] of LOOKS)
         const { page } = app;
         await setPageSize(page, { width: 1280, height: 900 });
         await openScreen(page, "workspace");
-        const first = await colours(page);
-        assert.match(first.kept, /^#[0-9a-f]{6} #[0-9a-f]{6}$/);
-        const seen = new Set([first.action]);
+        const [ground, action] = await colours(page, ":root");
+        const site = await keptOn(page, "workspace");
+        await openScreen(page, "cv");
+        const kept: Kept = { workspace: site, cv: await keptOn(page, "cv") };
+        for (const own of Object.values(kept))
+          assert.match(String(own), /^#[0-9a-f]{6},#[0-9a-f]{6}$/);
+        const seen = new Set([action]);
         for (const theme of THEMES) {
           await openSettings(page, "general");
           const group = page.getByRole("radiogroup", { name: say("settings.theme.label") });
@@ -74,15 +79,15 @@ for (const [language, appearance] of LOOKS)
           await page.reload();
           for (const screen of DRAWN) {
             await openScreen(page, screen);
+            assert.deepEqual(await keptOn(page, screen), kept[screen], `${theme} on ${screen}`);
             const name = `${language}-${appearance}-${theme}-${screen.replace("/", "-")}.png`;
             await attachmentShot(page, join(shots, name));
           }
           await openScreen(page, "workspace");
-          const now = await colours(page);
-          seen.add(now.action);
-          assert.equal(now.kept, first.kept);
+          const [groundNow, actionNow] = await colours(page, ":root");
+          seen.add(actionNow);
           // Dark keeps its neutral grounds in every set.
-          assert.equal(now.surface === first.surface, appearance === "dark");
+          assert.equal(groundNow === ground, appearance === "dark");
         }
         assert.equal(seen.size, 1 + THEMES.length);
       } finally {

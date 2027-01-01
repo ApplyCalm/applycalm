@@ -169,12 +169,23 @@ void test(
       // The last model in the menu cannot leave it, and says so on hover.
       const kept = row(page).getByTitle(say("settings.menuModels.lastWhy"));
       await shown(kept.filter({ hasText: third }).locator("[role=checkbox][data-disabled]"));
+      const saved = await menuEntries(page);
       await app.close();
       // The tool then lists one model alone, which the person hid beside others.
       writeFileSync(join(providerRootOf(folder), "bin", "models"), "  * grok-two (default)\n");
       // It opens on the settings it saved, which name the two hidden models.
       app = await startApp(folder);
       ({ page } = app);
+      assert.deepEqual(await menuEntries(page), saved);
+      assert.deepEqual(
+        saved?.map(({ order, hidden }) => [order, hidden.toSorted()]),
+        [
+          [
+            [second, third, first].map((model) => `grok/${model}`),
+            [first, second].map((model) => `grok/${model}`).toSorted(),
+          ],
+        ],
+      );
       await page.goto("applycalm://app/index.html#workspace");
       await send(page, say, "https://sample.example/jobs/7");
       // The last known list, which leaves that model out, shows until the tool has answered.
