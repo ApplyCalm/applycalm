@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 The test of an event that Codex sends as it stops also reads once the client knows of the stop.
 - 2027-01-01 Two faults planted for the design checks stand where nothing on the page can cover them, so their tests don't lean on the page's layout.
 - 2027-01-01 The app's page gets nothing of Electron's own back when it stops hearing of a change. It got the list of what the preload code hears.
 - 2027-01-01 Five tests of the desktop no longer hang on the machine's pace or on a stand-in, as the council asked. One of them now has a real file that cannot be removed.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The test of a window place that cannot be saved leaves no file behind.
 - 2027-01-01 After a crash, the app follows no link in place of a CV's record on Windows either.
 - 2027-01-01 After a crash, the app reads the record of a CV through one open file, so nothing can take its place between the check and the read.
-- 2027-01-01 After a crash, the approved Word copy stays also when another program holds the record of its CV. “Try again” on the empty list of another computer shows that it reads.

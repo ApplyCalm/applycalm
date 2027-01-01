@@ -54,15 +54,18 @@ void test("the client says when Codex stops, and a request after that fails with
 const DONE = { method: "account/login/completed", params: { success: true } };
 
 void test("an event Codex sent as it stopped is read, whenever the read starts, and then why it stopped", async () => {
-  // The first read waits for the event, and the others start once Codex stopped.
-  for (const turns of [0, 1, 2, 3]) {
+  // The first read waits for the event, and the last one starts once the client knows of the stop.
+  for (const turns of [0, 1, 2, 3, "stopped"] as const) {
     const read = Effect.gen(function* () {
       const sends = yield* Deferred.make<void>();
       const line = Effect.as(Deferred.await(sends), JSON.stringify(DONE));
       const transport = { send: () => Effect.void, lines: Stream.fromEffect(line) };
       const client = yield* makeCodexClient(transport);
       const events = yield* client.subscribe;
-      const later = Effect.forEach(Array.from({ length: turns }), () => Effect.yieldNow);
+      const later =
+        turns === "stopped"
+          ? Effect.asVoid(client.stopped)
+          : Effect.asVoid(Effect.forEach(Array.from({ length: turns }), () => Effect.yieldNow));
       const reading = yield* Effect.forkChild(Effect.andThen(later, nextEvent(client, events)));
       yield* Effect.yieldNow;
       yield* Deferred.succeed(sends, undefined);
@@ -71,7 +74,7 @@ void test("an event Codex sent as it stopped is read, whenever the read starts, 
       return { event, last, why: yield* client.stopped };
     });
     const { event, last, why } = await Effect.runPromise(Effect.scoped(read));
-    assert.deepEqual(event, DONE, `${turns} turns`);
+    assert.deepEqual(event, DONE, `a read after: ${turns}`);
     assert.equal(last, why);
   }
 });
