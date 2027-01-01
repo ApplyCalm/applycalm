@@ -7,25 +7,27 @@ import type { WaitingApproval } from "../../shared/approvals.ts";
 const NONE: readonly string[] = [];
 const drafts = keptStore(NONE, (answers) => answers.every((text) => text === ""));
 
-/** The options that `answer` is made of, or none when the person wrote words of their own. */
+/**
+ * The options that `answer` is made of, in their order. None when the person wrote words of their
+ * own, or when two sets of options make the same words, as one can have a comma in its name.
+ */
 export function pickedIn(answer: string, options: readonly string[]): readonly string[] {
-  // The card joins picks in option order. Match whole endings so a comma in one label
-  // cannot hide a longer choice or make a free answer look like a set of picks.
   const text = `${answer}, `;
-  const endings = new Map<number, readonly string[]>([[text.length, NONE]]);
+  /** What makes the text from a place to its end, of the options looked at so far. */
+  const made = new Map<number, readonly string[] | "two ways">([[text.length, NONE]]);
   for (const option of options.toReversed()) {
     const label = `${option}, `;
-    // A single option can only be selected once.
-    const later = [...endings];
-    for (const [end, rest] of later) {
+    // An option is picked once, so what it makes here is no start for itself.
+    const before = [...made];
+    for (const [end, rest] of before) {
       const start = end - label.length;
       if (start < 0 || !text.startsWith(label, start)) continue;
-      const found = endings.get(start)?.[0];
-      if (found === undefined || found.length < option.length)
-        endings.set(start, [option, ...rest]);
+      const more = made.has(start) || rest === "two ways" ? "two ways" : [option, ...rest];
+      made.set(start, more);
     }
   }
-  return endings.get(0) ?? NONE;
+  const picked = made.get(0) ?? NONE;
+  return picked === "two ways" ? NONE : picked;
 }
 
 /**

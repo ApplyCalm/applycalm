@@ -10,7 +10,7 @@ import {
   type Place,
   SMALLEST,
   USUAL,
-  writePlace,
+  placeSaver,
 } from "./window-place.ts";
 
 const SAVE_AFTER_MS = 500;
@@ -58,7 +58,7 @@ function placeAt(window: BrowserWindow, bounds: Bounds | typeof USUAL): void {
     );
 }
 
-function keepPlace(window: BrowserWindow, file: string, start: Opening): void {
+function keepPlace(window: BrowserWindow, start: Opening, saves: (place: Place) => void): void {
   placeAt(window, start.bounds);
   // Until the window first shows, it stays maximized as it was kept: it maximizes only as it
   // shows, and a test run never shows it.
@@ -83,7 +83,7 @@ function keepPlace(window: BrowserWindow, file: string, start: Opening): void {
   };
   const save = (): void => {
     clearTimeout(timer);
-    if (last !== undefined) writePlace(file, last);
+    if (last !== undefined) saves(last);
   };
   const changed = (): void => {
     remember();
@@ -106,5 +106,6 @@ export async function windowPlace(
 ): Promise<WindowPlace> {
   const file = join(userData, "window.json");
   const start = await openingFrom(file, displays(), failed);
-  return { ...start, keep: (window) => keepPlace(window, file, start) };
+  const saves = placeSaver(file, failed);
+  return { ...start, keep: (window) => keepPlace(window, start, saves) };
 }

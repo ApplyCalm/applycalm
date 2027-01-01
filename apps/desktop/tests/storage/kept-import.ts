@@ -64,6 +64,7 @@ export const asks = () =>
 export function importOn(
   harness: () => ReturnType<typeof fakeHarness>,
   starts: Settings = SETTINGS,
+  draft?: NonNullable<Parameters<typeof keptImport>[0]["draft"]>,
 ) {
   const folder = tempFolder("import-kept");
   const workspace = openWorkspace(join(folder, "workspace"));
@@ -88,6 +89,7 @@ export function importOn(
       return !gone.has(id);
     },
     changed: () => heard.push(kept.status()),
+    ...(draft === undefined ? {} : { draft }),
   });
   settings.onSaved(kept.settingsSaved);
   const add = (name = FILE) => kept.change((files) => files.add([{ name, bytes: BYTES }]));

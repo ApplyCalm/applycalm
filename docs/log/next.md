@@ -1284,3 +1284,6 @@ Number 1365 is left for another branch.
 1432. Keep forms apart whose choices differ in their case alone, such as "1 mW" and "1 MW". One that lacks the chosen spelling gets the first that reads the same (`same-question.ts`, same round).
 1433. Take a page off a search in one transaction. Two quick presses on Remove can count it twice, and the page then says "0 of 0" (`look-pages.ts`, same round).
 1434. Give a finished download with a very long name a short one while it waits. Its file is not found again after a crash (`setWhole` in `downloads.ts`, same round).
+1430. Keep the browser profile of the page with "Save this job". It is looked up once the save has its turn, so a profile changed meanwhile opens the new job under another sign-in (`save-tab-job.ts`, council on the desktop fixes of the code audit).
+1431. Let only the last press on a site say what failed, in Find jobs and in My profile, as Settings does for browser profiles (`NewSteps.tsx`, `ProfileClear.tsx`, same round).
+1432. Remove the files of a first approval that lost power before it was kept. Nothing attaches them, and they lie in the folder until the next approval (`cv-recover.ts`, same round).

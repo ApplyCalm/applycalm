@@ -288,13 +288,17 @@ function ownFile(files: ApprovalFiles, at: string, { own }: Approval) {
   };
 }
 
+/** Whether an approval makes a Word copy: beside the person's `own` file, or for its language. */
+export const makesWord = (language: string, own: boolean): boolean =>
+  own || needsWordCopy(language);
+
 export const saveApproval = (folder: string, messages: i18n, approval: Approval, pdf: Uint8Array) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const { own, ...reviewed } = approval;
     const { application, kept, printed, card } = reviewed;
     // A form that doesn't take the type of the person's file gets one of ApplyCalm's two.
-    const word = own !== undefined || needsWordCopy(printed.language);
+    const word = makesWord(printed.language, own !== undefined);
     const docx = word ? cvDocx(printed) : undefined;
     const record = Buffer.from(`${JSON.stringify({ printed, card }, null, 2)}\n`);
     // Rollback may only remove files this approval created, even if a write failed partway.

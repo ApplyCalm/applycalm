@@ -9,6 +9,7 @@ import {
   openingFrom,
   readPlace,
   USUAL,
+  placeSaver,
   writePlace,
 } from "../../src/main/window-place.ts";
 
@@ -84,6 +85,10 @@ void test("an unreadable place opens at the usual size and reports the error", a
   assert.deepEqual(place, { bounds: USUAL, keeping: false, maximized: false });
   assert.equal(errors.length, 1);
   assert.ok(statSync(folder).isDirectory());
+  // It cannot be written either, which the person hears of once, however often they move the window.
+  const saves = placeSaver(folder, (error) => errors.push(error));
+  for (const x of [1, 2, 3]) saves({ ...PLACE, x });
+  assert.equal(errors.length, 2);
 });
 
 void test("a missing, damaged or too small place reads as none", async () => {

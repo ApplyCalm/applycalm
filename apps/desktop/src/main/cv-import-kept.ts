@@ -432,7 +432,6 @@ export function keptImport(given: KeptOptions): KeptImport {
   return {
     ...gives,
     restore: async (draft) => {
-      drafts.had();
       restoring = true;
       await gives.restore(draft);
       restoring = false;
