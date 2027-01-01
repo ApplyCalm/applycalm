@@ -85,7 +85,7 @@ const applied = Effect.gen(function* () {
   const applications = yield* list();
   if (applications.every(({ place, link }) => place !== "" || link === null)) return applications;
   const placed = yield* sql<{ readonly address: string; readonly place: string }>`
-    SELECT address, place FROM found_jobs WHERE place <> '' ORDER BY id DESC
+    SELECT address, place FROM found_jobs WHERE place <> '' ORDER BY id
   `;
   const isTheirs = onPagesOf(applications.flatMap(({ link }) => link ?? []));
   const said = placed.filter(({ address }) => isTheirs(address));

@@ -24,6 +24,7 @@ import {
   type NewHelperRun,
   stopOf,
 } from "./helper-events.ts";
+import { sinceCard } from "./page-waits.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
 import { recentWords } from "./recent-words.ts";
 import { type AgentUsed, isKnownEvent, type RunEvent, SavedEventsJson } from "./run-events.ts";
@@ -124,10 +125,7 @@ export const buildHandoverBrief = (application: number) =>
     const app = found.value;
     const runs = yield* runsOf(application);
     const cvs = yield* everyCv;
-    const approved = runs
-      .flatMap((run) => run.events)
-      .flatMap((event) => (event.kind === "tailorApproved" ? [event] : []))
-      .at(-1);
+    const approved = sinceCard(runs).findLast((event) => event.kind === "tailorApproved");
     const cvName = app.cvId === null ? undefined : cvs.find((cv) => cv.id === app.cvId)?.name;
     const ready = yield* readyForCv(application);
     const approvedCv =

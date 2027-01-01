@@ -63,6 +63,27 @@ void test("comments the computer answered true are shown as sent", LIMIT, () =>
   }),
 );
 
+void test("a second comment after a stop replaces the first but leaves a later draft", LIMIT, () =>
+  reviewed(async ({ guest, job, shown }) => {
+    job.set(WRITTEN);
+    void job.press(COMMENTS);
+    await give(guest, await callTo(guest, "askCvChanges"), true);
+    await give(guest, await callTo(guest, "getJob", 3), REVIEWING);
+    const stopped = await shown((one) => one.sending === undefined);
+    assert.deepEqual(stopped.review.sent, COMMENTS.input.comments);
+    const revised = commenting(stopped.review, 0, "Name the city.");
+    job.set(revised);
+    void job.press(commentsPress("7", OFFERED, revised));
+    const call = await callTo(guest, "askCvChanges", 2);
+    job.set(commenting(revised, 0, "Another draft."));
+    await give(guest, call, true);
+    await give(guest, await callTo(guest, "getJob", 4), REVIEWING);
+    const { review } = await shown((one) => one.sending === undefined);
+    assert.deepEqual(review.sent, [{ index: 0, text: "Name the city." }]);
+    assert.equal(review.comments.get(0), "Another draft.");
+  }),
+);
+
 const HELD = COMMENTS.input.comments;
 const TAKEN = { ...NEW_REVIEW, sent: HELD };
 const holding = (comments: typeof HELD | readonly [], off: readonly number[]) => ({

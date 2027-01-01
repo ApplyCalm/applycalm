@@ -12,7 +12,9 @@ const ARABIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 /** Normalizes text for case-, diacritic-, and Arabic-letter-form-insensitive search matching. */
 export function normalize(text: string): string {
   return text
-    .normalize("NFKC")
+    .normalize("NFKD")
+    .replaceAll(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .normalize("NFC")
     .replace(TATWEEL, "")
     .replace(ARABIC_MARKS, "")
     .replace(/[أإآٱ]/g, "ا")

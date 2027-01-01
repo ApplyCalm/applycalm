@@ -19,7 +19,7 @@ function placeAfter(before: Kept, { hosts, port }: Computer): Pick<Kept, "hosts"
   if (hosts.length === 0) return { hosts: before.hosts, port: before.port };
   if (hosts.some(isTailscaleAddress)) return { hosts, port };
   const others = before.hosts.filter(isTailscaleAddress);
-  return { hosts: [...hosts, ...others].slice(0, MOST_HOSTS), port };
+  return { hosts: [...hosts.slice(0, MOST_HOSTS - others.length), ...others], port };
 }
 
 /** Where the phone last had the computer on one network with it. It has it at `at` now, or through

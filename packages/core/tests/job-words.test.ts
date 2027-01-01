@@ -51,6 +51,7 @@ void test("a word after a hyphen is found without its Arabic article too", () =>
 void test("a word is found inside a title of a language that writes no spaces", () => {
   const jobs = [
     ["シニアフロントエンドエンジニア【正社員】", "東京都渋谷区", "エンジニア 渋谷"],
+    ["デザイナー", "", "エンジニア､デザイナー"],
     ["高级前端工程师（远程）", "上海市", "工程师、设计师"],
     ["วิศวกรซอฟต์แวร์อาวุโส", "กรุงเทพมหานคร", "ซอฟต์แวร์"],
     ["프론트엔드개발자", "서울특별시 강남구", "개발자，디자이너"],

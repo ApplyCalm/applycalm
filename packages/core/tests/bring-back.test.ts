@@ -9,6 +9,7 @@ import {
   keepOwnCv,
   NothingBrought,
 } from "../src/bring-back.ts";
+import { buildHandoverBrief } from "../src/helpers.ts";
 import { attentionOf } from "../src/attention.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { statusOf } from "../src/applications.ts";
@@ -64,6 +65,8 @@ void test("the fork's CV and its changes wait on the person in the application i
   inFolder(async (folder) => {
     const { id, studio, made } = await pair(folder);
     assert.equal(await atTime(folder, LATER, bringBack(made)), id);
+    const brief = () => inStore(folder, buildHandoverBrief(id));
+    assert.equal((await brief()).approvedCv, null);
     const waiting = await inStore(folder, waitingTailoring(id));
     assert.deepEqual([waiting?.cv, waiting?.patches], [studio, CHANGES]);
     assert.equal((await inStore(folder, tailoringOf(id))).cv, studio);
@@ -71,6 +74,7 @@ void test("the fork's CV and its changes wait on the person in the application i
     // Nothing is sent or filled with it before the person approves it there.
     assert.equal(await inStore(folder, dueTurn(id)), "none");
     await approve(folder, id, [0]);
+    assert.equal((await brief()).approvedCv?.id, studio);
     assert.equal(await inStore(folder, dueTurn(id)), "fill");
     // The fork keeps its own.
     assert.deepEqual((await inStore(folder, waitingTailoring(made)))?.patches, CHANGES);

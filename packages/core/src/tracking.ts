@@ -23,6 +23,7 @@ import { noteNotApplication } from "./held-forms.ts";
 import { leaveLine } from "./leave-line.ts";
 import { SENT } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
+import { wasSent } from "./sent-times.ts";
 import { ownHost } from "./confirmed.ts";
 import { changeApplication, confirmedHosts, runsOf } from "./runs.ts";
 
@@ -55,10 +56,14 @@ export const moveApplication = (
       if (from === status && !(yield* showsAnother(application, status))) return;
       // The person says so that no form they sent until now was the application.
       if (SENT.includes(from) && AT_WORK.includes(status)) yield* noteNotApplication(application);
+      const correction =
+        status === "applied" &&
+        (SENT.includes(from) || from === "archived") &&
+        (yield* wasSent(application));
       yield* keepMove(application, status, at);
       yield* changeApplication(
         application,
-        status === "applied" ? { status, applied_at: at } : { status },
+        status === "applied" && !correction ? { status, applied_at: at } : { status },
       );
       yield* followMove(application, status, followUpOn);
       if (AT_WORK.includes(status))

@@ -56,6 +56,27 @@ void test("applications count on the day they were started, and on the day they 
     assert.deepEqual((await at(folder)).applications, { started: 1, sent: 1 });
   }));
 
+void test("real turns that ended in their starting millisecond still count", () =>
+  inFolder(async (folder) => {
+    const id = await atTime(folder, NOW, addApplication(KESTREL));
+    const failed = await atTime(folder, NOW, startRun(id, "codex"));
+    await atTime(folder, NOW, endRun(failed, "failed"));
+    const done = await atTime(folder, NOW, startRun(id, "pi"));
+    await atTime(folder, NOW, endRun(done, "ended"));
+    const { turns, tools } = await at(folder);
+    assert.deepEqual(turns, { done: 1, stopped: 0, failed: { limit: 0, signedOut: 0, other: 1 } });
+    assert.deepEqual(tools.toSorted(), ["codex", "pi"]);
+  }));
+
+void test("correcting a later status to Applied counts no second send", () =>
+  inFolder(async (folder) => {
+    const id = await atTime(folder, NOW - DAY, addApplication(KESTREL));
+    await atTime(folder, NOW - MINUTE, moveApplication(id, "applied"));
+    await atTime(folder, NOW, moveApplication(id, "interview"));
+    await atTime(folder, NOW + MINUTE, moveApplication(id, "applied"));
+    assert.equal((await at(folder)).applications.sent, 0);
+  }));
+
 void test("a turn counts by how it ended, on the day it ended", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW - DAY, addApplication(KESTREL));

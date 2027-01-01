@@ -153,7 +153,16 @@ void test("the person's yes brings a settled application back, which days of wai
 void test("a restored backup goes on with nothing by itself", () =>
   inFolder(async (folder) => {
     const id = await waiting(folder);
-    await atTime(folder, NOW, waitForContinue);
+    const queued = await waiting(folder);
+    await joined(folder, queued);
+    const ordinary = await atTime(folder, NOW, atLimit);
+    await atTime(folder, RESET, joinLine(ordinary, { front: true }));
+    await atTime(folder, RESET, waitForContinue);
+    assert.equal(await atTime(folder, RESET, limitYesOf(queued)), undefined);
+    assert.equal(await atTime(folder, RESET, statusOf(queued)), "needs_you");
+    assert.deepEqual(await atTime(folder, RESET, waitingLine), [
+      { application: ordinary, handedBack: false },
+    ]);
     assert.deepEqual(await waits(folder, NOW), []);
     assert.equal(await atTime(folder, NOW, statusOf(id)), "needs_you");
   }));

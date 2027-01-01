@@ -54,6 +54,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The coverage check now rejects a part that has a folder but no report or only empty reports.
 - 2027-01-01 When two CVs list contracts that began together and ended on different dates, ApplyCalm flags a missing contract if the agent combines them during a correction.
 - 2027-01-01 The calendar recognises September in full. Job lists keep the last line when it fits exactly and check whole letters and digits when matching a quote.
+- 2027-01-01 Shared answers keep the exact choice, and searches recognize accented titles and the latest location for a link. After a restart, applications keep their order and dates, and the phone keeps the latest comment on each CV change and the computer's Tailscale address.
+
 - 2027-01-01 ApplyCalm keeps both downloads when a long name repeats and recognizes the last file in a full folder after a crash. New CV names avoid Windows device names and extra spaces, and email links use the line breaks mail apps expect.
 
 - 2027-01-01 The council's second round on #751 found two serious flaws, now fixed. Enter held down on a page pressed OK in the question that page then asked, which could send the form. For some seconds after "Send it", the card said that the form was not sent yet, here and on the phone. Four smaller points are Next 1415 to 1418.
@@ -84,4 +86,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 Two tests that wait for a long question to be read had the 10 s limit, and one went over it on a busy GitHub computer and failed the test after it too. They have the 120 s of the other long reads now.
 - 2027-01-01 GitHub's `check`, `coverage` and `analyze` jobs leave the design pictures out of their checkout, which are 437 of its 476 MB. No check reads them.
 - 2027-01-01 `bun run test` takes 121 seconds on a busy Mac in place of 239. The desktop's storage tests share five processes and the core package's share two, on GitHub and in its coverage job too.
-- 2027-01-01 Two tests no longer fail by chance on a busy machine. The test of a switch turned off and on holds the server's answer until both presses are in. The two speed tests of the fields under a heading are four, one for each kind of page, each with the limit on the whole time that two kinds shared before. GitHub's machines had gone over it by up to a third. Long pages are compared with short ones at least as strictly as before.

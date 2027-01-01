@@ -94,7 +94,7 @@ export function taken(review: Review, { comments, dropped }: Commented): Review 
     ([index, text]) => text.trim() !== "" && !isIn(comments, { index, text: text.trim() }),
   );
   const moved = [...review.moved].filter(([index, kept]) => kept === dropped.includes(index));
-  const earlier = review.sent.filter((one) => !isIn(comments, one));
+  const earlier = review.sent.filter((one) => !comments.some(({ index }) => index === one.index));
   return {
     ...review,
     comments: new Map(left),

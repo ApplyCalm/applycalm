@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "../src/applications.ts";
+import { changeApplication } from "../src/runs.ts";
 import { sentTimes } from "../src/sent-times.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
@@ -40,6 +41,24 @@ void test("an application counts from the time it was sent, whatever came after"
   assert.equal(await countedAfter("applied", "in_progress", "applied"), iso(NOW + 3 * MINUTE));
 });
 
+void test("a correction keeps the day saved before the workspace recorded status moves", () =>
+  inFolder(async (folder) => {
+    const id = await inStore(
+      folder,
+      addApplication({
+        company: "Kestrel Maps",
+        roleTitle: "Editor",
+        location: null,
+        sourceUrl: null,
+        status: "applied",
+      }),
+    );
+    await atTime(folder, NOW, changeApplication(id, { applied_at: iso(NOW) }));
+    await atTime(folder, NOW + MINUTE, moveApplication(id, "interview"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(id, "applied"));
+    assert.equal((await inStore(folder, sentTimes)).get(id), iso(NOW));
+  }));
+
 void test("a status put right later does not count it as sent again", async () => {
   const at = iso(NOW + MINUTE);
   assert.equal(await countedAfter("applied", "interview", "applied"), at);
@@ -61,4 +80,9 @@ void test("one put back in the Inbox was not sent, until it is marked again", as
   assert.equal(await countedAfter("applied", "inbox"), undefined);
   assert.equal(await countedAfter("applied", "inbox", "archived"), undefined);
   assert.equal(await countedAfter("applied", "inbox", "applied"), iso(NOW + 3 * MINUTE));
+  assert.equal(
+    await countedAfter("applied", "inbox", "archived", "applied"),
+    iso(NOW + 4 * MINUTE),
+  );
+  assert.equal(await countedAfter("interview", "applied"), iso(NOW + 2 * MINUTE));
 });

@@ -47,6 +47,20 @@ void test("spaces, case, marks and the form's own star or required make no other
   joins("希望年収を教えてください。", "希望年収を教えてください【必須】", "ja");
 });
 
+void test("different quantities and Roman numerals keep forms separate across width variants", () => {
+  for (const [one, other] of [
+    ["10²", "102"],
+    ["h₂", "h2"],
+    ["ⅳ", "iv"],
+  ] as const) {
+    const quantity = (text: string) => key("Which area?", { options: [`${text} hectares`] });
+    assert.notEqual(quantity(one), quantity(other));
+    assert.notEqual(key(`Have you worked with ${one}?`), key(`Have you worked with ${other}?`));
+  }
+  joins("How many ｄａｙｓ?", "How many days?");
+  assert.equal(key("Choose", { options: ["ﾊﾞｽ"] }), key("Choose", { options: ["バス"] }));
+});
+
 void test("other words, signs that count, fields, choices and languages are other questions", () => {
   const plain = key("What is your notice period?");
   assert.notEqual(key("What is your current notice period?"), plain);

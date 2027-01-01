@@ -22,8 +22,12 @@ export interface Guest {
 }
 
 /** Waits until `look` finds something. A test that waits in vain ends at its own time limit. */
-export async function until<T>(look: () => T | undefined | false): Promise<T> {
+export async function until<T>(
+  look: () => T | undefined | false,
+  signal?: AbortSignal,
+): Promise<T> {
   for (;;) {
+    signal?.throwIfAborted();
     const found = look();
     if (found !== undefined && found !== false) return found;
     await new Promise((resolve) => setImmediate(resolve));
@@ -117,7 +121,7 @@ export class TestComputer {
   }
 
   /** The phone that got through last, once there are `count` of them. */
-  guest(count = 1): Promise<Guest> {
-    return until(() => (this.guests.length >= count ? this.guests.at(-1) : undefined));
+  guest(count = 1, signal?: AbortSignal): Promise<Guest> {
+    return until(() => (this.guests.length >= count ? this.guests.at(-1) : undefined), signal);
   }
 }

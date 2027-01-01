@@ -9,7 +9,7 @@ import { declineHelper } from "../src/helper-asks.ts";
 import { forkHold } from "../src/fork-hold.ts";
 import { goOnPast } from "../src/forks.ts";
 import { startHelperRun } from "../src/helpers.ts";
-import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
+import { noteHeld, noteHeldEnded, noteLetGo } from "../src/held-forms.ts";
 import { waitForReset } from "../src/limit-waits.ts";
 import { endYes } from "../src/limit-yes.ts";
 import { waitsOrNext } from "../src/next-step.ts";
@@ -183,6 +183,22 @@ void test("a form a page sent waits for Send it until it ends", () =>
     assert.deepEqual(await waits(folder, application), { kind: "form", key: "held:f1" });
     await inStore(folder, noteHeldEnded(application, { form: "f1", sent: false }));
     assert.equal(await waits(folder, application), undefined);
+  }));
+
+void test("ending or releasing a second form leaves the first one waiting", () =>
+  inFolder(async (folder) => {
+    const id = await approved(folder);
+    await inStore(folder, startRun(id, "codex"));
+    await inStore(folder, noteHeld(id, { form: "first", site: HOST }));
+    await inStore(folder, noteHeld(id, { form: "second", site: HOST }));
+    assert.deepEqual(await waits(folder, id), { kind: "form", key: "held:second" });
+    await inStore(folder, noteHeldEnded(id, { form: "second", sent: false }));
+    assert.deepEqual(await waits(folder, id), { kind: "form", key: "held:first" });
+    await inStore(folder, noteHeld(id, { form: "third", site: HOST }));
+    await inStore(folder, noteLetGo(id, "third"));
+    assert.deepEqual(await waits(folder, id), { kind: "form", key: "held:first" });
+    await inStore(folder, noteLetGo(id, "first"));
+    assert.equal(await waits(folder, id), undefined);
   }));
 
 void test("an application that was deleted waits on nothing", () =>

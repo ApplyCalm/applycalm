@@ -156,6 +156,24 @@ void test("a job knows its application by any of its addresses, and by its words
     assert.equal(await applicationIn(other), application);
   }));
 
+void test("a pasted job link takes its place from the newest listing at that address", () =>
+  inFolder(async (folder) => {
+    await reads(folder, await added(folder), [JOB]);
+    await reads(folder, await added(folder), [{ ...JOB, place: "Paris" }]);
+    const application = await inStore(
+      folder,
+      addApplication({
+        ...KESTREL,
+        sourceUrl: JOB.address,
+        company: JOB.company,
+        roleTitle: JOB.title,
+      }),
+    );
+    const other = await added(folder);
+    await reads(folder, other, [{ ...ON_BOARD, place: "Paris" }], "board");
+    assert.equal((await jobsNow(folder, other))[0]?.application, application);
+  }));
+
 void test("the words of an application count where the list that gave it says the same place", () =>
   inFolder(async (folder) => {
     const search = await added(folder);

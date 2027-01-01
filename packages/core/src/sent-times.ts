@@ -9,6 +9,20 @@ type Marked = typeof Marked.Type;
 /** The statuses before an application is sent. */
 const UNSENT: readonly ApplicationStatus[] = ["inbox", ...AT_WORK];
 
+/** A later status can have no send date, or one the person took back before archiving. */
+export const wasSent = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`
+      SELECT 1 FROM applications WHERE id = ${application} AND applied_at IS NOT NULL
+        AND COALESCE((
+          SELECT status FROM status_moves WHERE application_id = ${application}
+            AND ${sql.in("status", [...UNSENT, "applied"])} ORDER BY id DESC LIMIT 1
+        ), 'applied') = 'applied'
+    `;
+    return rows.length > 0;
+  });
+
 /** The first move of each application to Applied after it was last unsent, by its id. */
 function firstApplied(moves: readonly Marked[]): ReadonlyMap<number, string | undefined> {
   const first = new Map<number, string | undefined>();
@@ -43,7 +57,8 @@ export const sentTimes = Effect.gen(function* () {
   const sent = new Map<number, string>();
   for (const { id, at, status } of yield* marked(undefined)) {
     // One from before the moves were kept has its day alone.
-    const went = first.has(id) ? first.get(id) : at;
+    const move = first.get(id);
+    const went = !first.has(id) || (move !== undefined && at < move) ? at : move;
     if (went !== undefined && !UNSENT.includes(status)) sent.set(id, went);
   }
   return sent;
