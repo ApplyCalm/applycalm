@@ -7,6 +7,7 @@ export function pageWords(
   { text, onFirst }: Pick<PagePicture, "text" | "onFirst">,
   place: { readonly at: number; readonly of: number },
 ): string {
-  if (onFirst === true) return t("job.pages.onFirst", place);
-  return text === "" ? t("job.pages.silent", place) : `${t("pdf.page", place)}. ${text}`;
+  if (onFirst !== true)
+    return text === "" ? t("job.pages.silent", place) : `${t("pdf.page", place)}. ${text}`;
+  return text === "" ? t("job.pages.onFirst", place) : `${t("job.pages.whole", place)} ${text}`;
 }

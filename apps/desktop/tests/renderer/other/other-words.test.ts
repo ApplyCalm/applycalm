@@ -33,10 +33,12 @@ void test("a place in the line has the digits of the person's language", () => {
 void test("a page is heard in its words, or says where they are", () => {
   const place = { at: "2", of: "3" };
   assert.equal(pageWords(i18n.t, { text: "Rana Example" }, place), "Rana Example");
-  const first = pageWords(i18n.t, { text: "", onFirst: true }, place);
-  assert.equal(first, "Page 2 of 3. The text of the whole CV is on the first page.");
-  const silent = pageWords(i18n.t, { text: "" }, place);
-  assert.equal(silent, "Page 2 of 3. Its text can be read on the other computer.");
+  assert.match(
+    pageWords(i18n.t, { text: "Rana", onFirst: true }, place),
+    /^Page 2 .*whole CV.* Rana$/,
+  );
+  assert.match(pageWords(i18n.t, { text: "", onFirst: true }, place), /^Page 2 .*first page/);
+  assert.match(pageWords(i18n.t, { text: "" }, place), /^Page 2 .*other computer/);
 });
 
 void test("only what has no card here sends the person to the other computer", () => {

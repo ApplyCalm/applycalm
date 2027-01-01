@@ -231,7 +231,7 @@ void test("a screen reader gets a saved Arabic CV of two pages whole on the firs
     const lines = first.text.split("\n");
     assert.deepEqual([lines[0], lines.at(-1)], ["Rana Example", "SQL"]);
     for (const line of [arabic.summary, ...ROLE.bullets]) assert(lines.includes(line), line);
-    assert.equal(first.onFirst, undefined);
+    assert.equal(first.onFirst, true);
     assert.deepEqual(await sees(2), { ...DRAWN, pages: 2, text: "", onFirst: true, mark });
   }));
 

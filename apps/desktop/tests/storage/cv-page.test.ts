@@ -13,7 +13,7 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Schema } from "effect";
 import { type Asker, Refused, THE_PAGE } from "../../src/main/asker.ts";
 import { tailoredView } from "../../src/main/cv-approve.ts";
-import { cvPage } from "../../src/main/cv-page.ts";
+import { cvPage, wordsOn } from "../../src/main/cv-page.ts";
 import type { PageAsked } from "../../src/main/pdf-page.ts";
 import { CvPageSchema } from "../../src/shared/cv-page.ts";
 import type { DrawnPage } from "../../src/shared/pdf-page.ts";
@@ -192,15 +192,39 @@ void test("a screen reader gets an Arabic CV in its own words on the first page,
     return { said, onFirst };
   };
   const lines = ["Cartographer", "الخبرة", "Cartographer", "Sample Geo", shared, before];
-  const whole = { said: lines.join("\n"), onFirst: undefined };
-  assert.deepEqual(await words({}), whole);
+  const said = lines.join("\n");
+  assert.deepEqual(await words({}), { said, onFirst: undefined });
   // The print does not say which line stands on which page, so the first one has them all.
-  assert.deepEqual(await words({}, 3), whole);
+  assert.deepEqual(await words({}, 3), { said, onFirst: true });
   for (const page of [2, 3])
     assert.deepEqual(await words({ page }, 3), { said: "", onFirst: true });
   await gives(OWN);
   for (const page of [1, 2])
     assert.deepEqual(await words({ own: true, page }, 2), { said: "", onFirst: undefined });
+});
+
+/** An Arabic CV that holds `summary` alone. */
+const arabicCv = (summary: string): PrintableCv => ({
+  template: "compact",
+  language: "ar",
+  direction: "rtl",
+  name: "",
+  title: "",
+  contact: [],
+  summary,
+  skillsHeading: "",
+  skills: [],
+  sections: [],
+});
+
+/** The words of page `page` of a long print of it. */
+const on = (summary: string, page: number) =>
+  wordsOn({ pages: 90, text: "misread" }, arabicCv(summary), { own: false, page });
+
+void test("an Arabic CV too long for one answer has no words, and no page that leads to them", () => {
+  const long = "س".repeat(200_000);
+  assert.deepEqual(on(long, 1), { text: long, onFirst: true });
+  for (const page of [1, 2]) assert.deepEqual(on(`${long}س`, page), { text: "" });
 });
 
 void test("a call names one page of those a phone may see", () => {

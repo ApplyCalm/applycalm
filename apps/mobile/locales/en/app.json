@@ -372,6 +372,7 @@
       "failed": "This page did not load.",
       "silent": "Page {{at}} of {{of}}. Its text can be read on your computer.",
       "onFirst": "Page {{at}} of {{of}}. The text of the whole CV is on the first page.",
+      "whole": "Page {{at}} of {{of}}, with the text of the whole CV.",
       "more": "This file has more pages. Read them on your computer.",
       "over": "This changed on your computer",
       "overHelp": "Go back to the application to see what waits now.",
