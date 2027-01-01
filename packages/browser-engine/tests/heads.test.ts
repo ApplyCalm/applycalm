@@ -328,5 +328,7 @@ void test("a list button after a yes or no question about a licence asks for any
     label("Year"),
     '- button "Select" [ref=e1]',
   ];
-  assert.equal(elementsOf(read.join("\n"), new Map([["e1", false]])).get("e1")?.under, undefined);
+  const button = elementsOf(read.join("\n"), new Map([["e1", false]])).get("e1");
+  assert.ok(button);
+  assert.equal(button.under, undefined);
 });

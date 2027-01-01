@@ -17,10 +17,10 @@ const theirsIn = (...lines: readonly string[]): string[] =>
 let refs = 0;
 const ref = () => `[ref=e${(refs += 1)}]`;
 /** A row that holds a label and its field, as most forms draw one. */
-const row = (name: string, role = "textbox"): string[] => [
+const row = (name: string, role = "textbox", id?: string): string[] => [
   `  - generic ${ref()}:`,
   `    - generic ${ref()}: ${name}`,
-  `    - ${role} "${name}" ${ref()}`,
+  `    - ${role} "${name}" ${id ?? ref()}`,
 ];
 /** The same label and field with nothing around the two. */
 const flat = (name: string, role = "textbox"): string[] => [
@@ -196,9 +196,20 @@ void test("the words of a choice, a hint and a field's own label end no group", 
 
 void test("a heading of a lower level ends no group, and one of the same level does", () => {
   const passport = [heading("Passport", 2), ...row("Country of issue")];
-  const lower = [...passport, heading("Main page", 3), ...row("Number")];
+  const lower = [
+    ...passport,
+    heading("Main page", 3),
+    ...row("Number", "textbox", "[ref=passport]"),
+  ];
   assert.deepEqual(theirsIn(FORM, ...lower), ["Number"]);
-  assert.deepEqual(theirsIn(FORM, ...lower, heading("Phone", 2), ...row("Number")), ["Number"]);
+  const both = [FORM, ...lower, heading("Phone", 2), ...row("Number", "textbox", "[ref=phone]")];
+  assert.deepEqual(theirsIn(...both), ["Number"]);
+  const fields = elementsOf(both.join("\n"));
+  assert.ok(fields.has("phone"));
+  assert.deepEqual(
+    [...fields].filter(([, seen]) => isPersonsField(seen)).map(([id]) => id),
+    ["passport"],
+  );
 });
 
 void test("a button beside its words, as one that opens a calendar, makes no group of them", () => {

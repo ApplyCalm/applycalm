@@ -307,7 +307,7 @@ void test("a test build's own servers pass at their exact scheme, host and port 
 const systemResolver = async (host: string) =>
   (await lookup(host, { all: true })).map((found) => found.address);
 
-void test("a page is on the public web only when every address its host reaches is", async () => {
+void test("the public web check handles localhost, IP literals and about:blank", async () => {
   assert.equal(await onPublicWeb("http://localhost:4173/jobs", systemResolver), false);
   assert.equal(await onPublicWeb("http://8.8.8.8/jobs", systemResolver), true);
   assert.equal(await onPublicWeb("http://[::1]:4173/jobs", systemResolver), false);

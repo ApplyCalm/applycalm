@@ -138,12 +138,10 @@ const LINES: Readonly<Record<string, string>> = {
 void test("what such a line says is read in every language of the lists", () => {
   const languages = ["English", "Arabic", ...LANGUAGES.map(({ language }) => language)];
   assert.deepEqual(Object.keys(LINES).toSorted(), languages.toSorted());
-  const missed = Object.entries(LINES).flatMap(([language, lines]) =>
-    lines.split(" | ").flatMap((line, at) => {
-      const found = held(line);
-      const meant = at < 2 ? ALL : FEW;
-      return found.join() === meant.join() ? [] : [`${language}: ${line} holds ${found.join()}`];
-    }),
-  );
-  assert.deepEqual(missed, []);
+  for (const [language, lines] of Object.entries(LINES)) {
+    const examples = lines.split(" | ");
+    assert.equal(examples.length, language === "Thai" ? 3 : 4, language);
+    for (const [at, line] of examples.entries())
+      assert.deepEqual(held(line), at < 2 ? ALL : FEW, `${language}: ${line}`);
+  }
 });

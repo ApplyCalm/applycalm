@@ -107,12 +107,12 @@ void describe("the fields a person can point at", () => {
   });
 
   void it("has no name for a field of a frame it could not look into", () => {
-    const [city] = fieldsIn(FORM, PAGE, {
+    const city = fieldsIn(FORM, PAGE, {
       looks: new Map(),
       radios: new Map(),
       typed: [],
       chips: [],
-    });
+    }).find(({ ref }) => ref === "e3");
     assert.equal(city?.field.question, "");
   });
 });

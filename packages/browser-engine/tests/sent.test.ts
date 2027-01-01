@@ -6,8 +6,9 @@ import type { Answer } from "../src/held.ts";
 import { holdsOnFailure } from "../src/sent.ts";
 
 const PAGE = "a page";
+const unread = new Error("It could not be read");
 const fails = (): never => {
-  throw new Error("It could not be read");
+  throw unread;
 };
 
 const passes = (_details: unknown, answer: Answer): void => answer({ cancel: false });
@@ -30,7 +31,8 @@ function weighed(
   let failed = false;
   try {
     on(page === undefined ? {} : { webContents: page }, (response) => answers.push(response));
-  } catch {
+  } catch (error) {
+    assert.equal(error, unread);
     failed = true;
   }
   return { held, answers, failed };
@@ -42,7 +44,12 @@ void test("a request that cannot be weighed waits for the person, and the failur
 
 void test("one that cannot be held either goes nowhere, and neither does one of no page", () => {
   const stopped = [{ cancel: true }];
-  assert.deepEqual(weighed(fails, PAGE, fails), { held: [PAGE], answers: stopped, failed: true });
+  assert.deepEqual(
+    weighed(fails, PAGE, () => {
+      throw new Error("Cannot hold");
+    }),
+    { held: [PAGE], answers: stopped, failed: true },
+  );
   assert.deepEqual(weighed(fails), { held: [], answers: stopped, failed: true });
 });
 

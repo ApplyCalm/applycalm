@@ -19,6 +19,11 @@ void test("every language has its goals", () => {
 });
 
 for (const [code, { on, ends }] of Object.entries(GOALS)) {
+  void test(`${code} names every destination`, () => {
+    assert.equal(on.length, 4);
+    assert.equal(ends.length, code === "it" ? 5 : 4);
+    assert.ok([...on, ...ends].every((name) => name.trim() !== ""));
+  });
   const said = CASES[code];
   const receipt = said?.arrived[0] ?? RECEIPTS[code] ?? "";
   const beside = (button: string) =>

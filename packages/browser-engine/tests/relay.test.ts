@@ -209,7 +209,10 @@ void test("a message the relay cannot read closes it, and names what was wrong",
 
 const AttachedChild = Schema.Struct({
   method: Schema.Literal("Target.attachedToTarget"),
-  params: Schema.Struct({ sessionId: Schema.String }),
+  params: Schema.Struct({
+    sessionId: Schema.String,
+    targetInfo: Schema.Struct({ targetId: Schema.String }),
+  }),
 });
 
 void test("the relay announces open and new child tabs, routes their commands and events, and detaches cleanly", async () => {
@@ -338,6 +341,12 @@ void test("a child opened while an existing child is still attaching is still an
   relay.send({ id: 1, method: "Target.setAutoAttach", params: { autoAttach: true } });
   await nextTurn();
   await nextTurn();
-  assert.equal(received.filter((msg) => msg["method"] === "Target.attachedToTarget").length, 3);
+  const attached = received.filter((msg) => msg["method"] === "Target.attachedToTarget");
+  const targets = Schema.decodeUnknownSync(Schema.Array(AttachedChild))(attached);
+  assert.deepEqual(targets.map(({ params }) => params.targetInfo.targetId).toSorted(), [
+    "CHILD-1",
+    "CHILD-2",
+    "TAB-1",
+  ]);
   relay.close();
 });

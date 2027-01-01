@@ -85,7 +85,7 @@ void test("two requests are built alike when they have the same fields, whatever
   assert.notEqual(shape('{"answers":["a","b"]}'), shape('{"answers":["a","b","c"]}'));
   assert.equal(shape('{"value":"Samira"}'), shape('{"agree":true}'));
   // A JSON text in the one field holds more of them.
-  assert.notEqual(shape(new URLSearchParams({ all: '{"a":1,"b":2}' }).toString()), "one");
+  assert.equal(shape(new URLSearchParams({ all: '{"a":1,"b":2}' }).toString()), '["a","all","b"]');
   assert.equal(shape("words that are no form"), undefined);
   assert.equal(shapeOf({ url: URL }), undefined);
   assert.equal(shapeOf({ url: `${URL}?id=1`, body: body("words that are no form") }), undefined);
