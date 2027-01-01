@@ -93,7 +93,6 @@ const opensTapped = (tap: Tap) => void openTapped(tap);
 const ofApplication = ({ params }: { readonly params: Screens["application"] }) =>
   params.application;
 
-/** One of the person's CVs, its pages, and its form with what the form opens. */
 const cvScreens = (t: TFunction) => (
   <>
     <Stack.Screen name="cv" component={Cv} options={{ title: t("cvs.one") }} />
@@ -105,7 +104,6 @@ const cvScreens = (t: TFunction) => (
   </>
 );
 
-/** My profile, its forms, and the list one of them opens. */
 const profileScreens = (t: TFunction) => (
   <>
     <Stack.Screen name="profile" component={Profile} options={{ title: t("profile.title") }} />
@@ -122,7 +120,6 @@ const profileScreens = (t: TFunction) => (
   </>
 );
 
-/** The searches for jobs, one of them, and the one yes to the jobs ticked in it. */
 const searchScreens = (t: TFunction) => (
   <>
     <Stack.Screen name="searches" component={Searches} options={{ title: t("findJobs.title") }} />

@@ -72,7 +72,6 @@ const looks = (t: TFunction): Readonly<Record<(typeof TEMPLATES)[number], Look>>
   modern: { label: t("cvs.modern"), note: t("cvs.modernNote") },
 });
 
-/** The three looks ApplyCalm's PDF can have. */
 export function TemplatePart({ draft, write, off }: PartProps) {
   const { t } = useTranslation();
   const { form, theirs } = draft;

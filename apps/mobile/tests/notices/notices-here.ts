@@ -3,7 +3,8 @@
 import { randomBytes } from "node:crypto";
 import { type Computer, FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { StandInServer } from "../../../../packages/server-contract/tests/stand-in.ts";
-import { Redacted } from "effect";
+import { NoticesWay } from "@applycalm/core/phone-link/notices";
+import { Redacted, Schema } from "effect";
 import { LockScreen } from "../../src/lock-screen/lock-screen.ts";
 import { type Asking, Notices, type NoticesShown } from "../../src/notices/notices.ts";
 import type { PlaceParts } from "../../src/notices/server-place.ts";
@@ -21,6 +22,8 @@ import { type Guest, until } from "../../../../packages/core/tests/phone-side/te
 import { answers } from "../finds/look-here.ts";
 import { TestPhone } from "../lock-screen/test-phone.ts";
 import { textsIn } from "../lock-screen/texts-in.ts";
+
+export const wayIn = Schema.decodeUnknownSync(NoticesWay);
 
 export const TOKEN = "ab".repeat(32);
 /** What Google gives an app, which has capital letters and marks too. */

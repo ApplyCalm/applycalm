@@ -32,6 +32,7 @@ export function PairingFailed({ why }: { readonly why: PairingFailure }) {
   const again = why === "unreachable";
   // A new code changes nothing before the update, so it is no main button.
   const update = why === "updatePhone" || why === "updateComputer";
+  const kind = again || update ? "plain" : "main";
   const look = update
     ? ({ icon: Download, tone: "attention" } as const)
     : ({ icon: CircleAlert, tone: "danger" } as const);
@@ -44,11 +45,7 @@ export function PairingFailed({ why }: { readonly why: PairingFailure }) {
             <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
           </>
         ) : null}
-        {again || update ? (
-          <Button label={t("failed.newCode")} onPress={() => link.stopPairing()} />
-        ) : (
-          <Button kind="main" label={t("failed.newCode")} onPress={() => link.stopPairing()} />
-        )}
+        <Button kind={kind} label={t("failed.newCode")} onPress={() => link.stopPairing()} />
       </Notice>
     </Page>
   );

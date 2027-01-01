@@ -5,7 +5,7 @@ import type { LockScreenWords } from "./lock-screen.ts";
 import { needLines } from "./need-lines.ts";
 
 const MOST_LETTERS = 120;
-const [NAME, COUNT] = ["{{name}}", "{{n}}"] as const;
+export const [NAME, COUNT] = ["{{name}}", "{{n}}"] as const;
 
 const Text = Schema.String.check(Schema.isBetweenLength(1, MOST_LETTERS));
 const Naming = Text.check(Schema.isIncluding(NAME));

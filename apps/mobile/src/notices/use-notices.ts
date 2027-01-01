@@ -34,8 +34,8 @@ export function useNotices({ language, t, opens }: Frame): void {
     return () => watching.remove();
   }, []);
   useEffect(() => {
-    if (notices === undefined || typeof wanted !== "string") return undefined;
-    const following = notifications?.follows({ opens: hears, shows });
-    return () => void following?.then((ends) => ends());
+    if (notifications === undefined || typeof wanted !== "string") return undefined;
+    const following = notifications.follows({ opens: hears, shows });
+    return () => void following.then((ends) => ends());
   }, [wanted, hears]);
 }

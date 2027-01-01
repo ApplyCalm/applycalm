@@ -3,9 +3,6 @@ import { PhoneName } from "@applycalm/core/phone-link/phone-name";
 import { Schema } from "effect";
 import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
 
-/** The longest name the computer takes. */
-export const MOST_LETTERS = 60;
-
 export type NameEnd = "saved" | "notName" | "refused" | "unsure";
 
 const isName = Schema.is(PhoneName);

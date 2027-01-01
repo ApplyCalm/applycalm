@@ -14,7 +14,6 @@ import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-s
 
 const NEXT = { ...MAPS, mark: "b".repeat(64) };
 const GIVEN = { ...NEXT, file: FILE };
-/** Two parts and a half. */
 const BYTES = Uint8Array.from({ length: FILE_PART_BYTES * 2.5 }, (_, at) => at % 251);
 const readPart = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -64,9 +63,7 @@ void test("a file goes in parts, each after the last, and the CV then shows it",
     const now = await shown(({ sending }) => sending === undefined);
     assert.deepEqual([now.told, now.cv?.file], ["fileAdded", FILE]);
     assert.deepEqual(
-      ["addCvOwnFile", "removeCv"].map(
-        (name) => guest.heard.filter((one) => one.type === "call" && one.name === name).length,
-      ),
+      [callsOf(guest, "addCvOwnFile").length, callsOf(guest, "removeCv").length],
       [3, 0],
     );
   }),

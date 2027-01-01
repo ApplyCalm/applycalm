@@ -10,7 +10,6 @@ interface SiteWords {
   readonly reject: string;
 }
 
-/** The question and its two answers. */
 export function siteWords(t: TFunction, { board, framed, portal }: Site): SiteWords {
   if (portal === true)
     return {

@@ -41,9 +41,10 @@ const showsPlainly = (name: string) => {
     !letters.some((letter) => among(letter, DISGUISES))
   );
 };
+export const MOST_LETTERS = 60;
 /** What a phone calls itself, which the computer shows beside Allow and in Settings. */
 export const PhoneName = Schema.String.check(
-  Schema.isBetweenLength(1, 60),
+  Schema.isBetweenLength(1, MOST_LETTERS),
   Schema.makeFilter(showsPlainly),
 );
 /** What a phone asks to be called. The computer knows by the connection which phone it is. */

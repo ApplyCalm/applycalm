@@ -20,7 +20,7 @@ import { Segmented } from "../parts/Segmented.tsx";
 import { SectionTitle } from "../parts/SectionTitle.tsx";
 import { link, lockScreen, notices, settings } from "../phone.ts";
 import type { SettingsScreens } from "../screens.ts";
-import type { Appearance } from "../settings/app-settings.ts";
+import { lockScreenOn, type Appearance } from "../settings/app-settings.ts";
 import { useLanguage } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { useLink, useSettings } from "../use.ts";
@@ -111,7 +111,7 @@ export function Settings({ large }: { readonly large?: string }) {
         />
       </View>
       {lockScreen === undefined ? null : (
-        <LockScreenCard of={lockScreen} on={choices.lockScreen ?? true} />
+        <LockScreenCard of={lockScreen} on={lockScreenOn(choices)} />
       )}
       {notices === undefined ? null : view.state === "paired" ? (
         <NoticesCard of={notices} on={notified} />

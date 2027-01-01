@@ -2,16 +2,13 @@
 // Made-up data only (AGENTS.md, rule 8).
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
-import { NoticesWay } from "@applycalm/core/phone-link/notices";
-import { Schema } from "effect";
 import { LIMIT, needs, ROW } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { textsIn } from "../lock-screen/texts-in.ts";
 import { answers } from "../finds/look-here.ts";
-import { lockScreenOf, returns, takes, turnedOn } from "./notices-here.ts";
+import { lockScreenOf, returns, wayIn, takes, turnedOn } from "./notices-here.ts";
 
 const STATUS_TOKEN = "ef".repeat(32);
-const wayIn = Schema.decodeUnknownSync(NoticesWay);
 
 void test(
   "the computer gets what it needs to keep the lock screen up to date, while one stands",

@@ -1,13 +1,10 @@
 // Notifications on a phone with Android, which Google brings. Made-up data only (AGENTS.md, rule 8).
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
-import { NoticesWay } from "@applycalm/core/phone-link/notices";
-import { Redacted, Schema } from "effect";
+import { Redacted } from "effect";
 import { callsOf } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { ANDROID, GOOGLE_TOKEN, NAMED, noticesHere, takes } from "./notices-here.ts";
-
-const wayIn = Schema.decodeUnknownSync(NoticesWay);
+import { ANDROID, GOOGLE_TOKEN, NAMED, noticesHere, wayIn, takes } from "./notices-here.ts";
 
 void test(
   "a phone with Android tells the server its address at Google, and no lock screen",

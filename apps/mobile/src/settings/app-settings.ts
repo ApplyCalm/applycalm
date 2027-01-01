@@ -14,6 +14,7 @@ const Choices = Schema.Struct({
   notices: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type Choices = typeof Choices.Type;
+export const lockScreenOn = (choices: Choices) => choices.lockScreen ?? true;
 export type Appearance = Choices["appearance"];
 
 const Written = Schema.fromJsonString(Choices);

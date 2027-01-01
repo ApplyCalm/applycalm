@@ -1,11 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { ScrollView, View } from "react-native";
 import type { Box } from "@applycalm/core/phone-side/live/page-shown";
 import { Button } from "../../parts/Button.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";
-import { useBeside } from "../../theme/look.tsx";
-import { SPACE } from "../../theme/tokens.ts";
+import { SheetBody } from "./sheet-ends.tsx";
 
 interface PageMessageProps {
   readonly box: Box;
@@ -18,28 +16,20 @@ interface PageMessageProps {
  * page of another, so it names the one the computer says, or none. */
 export function PageMessage({ box, ready, onAnswer }: PageMessageProps) {
   const { t } = useTranslation();
-  // Huge text leaves no room over fixed buttons, so they come after the text there.
-  const roomy = useBeside() === "row";
   const buttons = (
-    <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingTop: SPACE.m }}>
+    <>
       <Button label={t("action.ok")} disabled={!ready} onPress={() => onAnswer(true)} />
       {box.kind === "confirm" ? (
         <Button label={t("action.cancel")} disabled={!ready} onPress={() => onAnswer(false)} />
       ) : null}
-    </View>
+    </>
   );
   return (
-    <>
-      <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
-        <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>
-          <SheetTitle>
-            {box.site === undefined ? t("live.messageHere") : t("live.message", { site: box.site })}
-          </SheetTitle>
-          <Said>{box.message}</Said>
-        </View>
-        {roomy ? null : buttons}
-      </ScrollView>
-      {roomy ? buttons : null}
-    </>
+    <SheetBody buttons={buttons}>
+      <SheetTitle>
+        {box.site === undefined ? t("live.messageHere") : t("live.message", { site: box.site })}
+      </SheetTitle>
+      <Said>{box.message}</Said>
+    </SheetBody>
   );
 }

@@ -1,4 +1,5 @@
 import { readPreferences } from "@applycalm/core/preference-form";
+import { LINE_MAX } from "@applycalm/core/preferences";
 import type { Problem } from "@applycalm/core/profile-forms";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -25,9 +26,6 @@ import { SPACE } from "../../theme/tokens.ts";
 import { TextPart, Theirs } from "../cv/TextPart.tsx";
 import { fieldsFor, type FormField, problemWords } from "./form-words.ts";
 import { salaryWords } from "./profile-words.ts";
-
-/** The most characters of a text of one line, as the computer takes it. */
-const LINE = 200;
 
 interface FieldProps {
   readonly field: FormField;
@@ -153,7 +151,7 @@ function Text({ field, draft, off, problem, tries, write }: FieldProps) {
   const { name, label, hint, type, keys, fills } = field;
   const long = type === "text";
   // Skills stand on one line and can be many, so their length is said and not cut off.
-  const most = long || name === "skills" ? {} : { maxLength: LINE };
+  const most = long || name === "skills" ? {} : { maxLength: LINE_MAX };
   return (
     <TextPart
       {...{ label, problem, tries, ...most }}

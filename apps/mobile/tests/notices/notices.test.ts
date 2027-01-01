@@ -2,10 +2,9 @@
 // know for that. Made-up data only (AGENTS.md, rule 8).
 import { deepEqual, equal, notEqual } from "node:assert/strict";
 import { test } from "node:test";
-import { NoticesWay } from "@applycalm/core/phone-link/notices";
 import { askServer } from "@applycalm/server-contract/client";
 import { AppTooOld } from "@applycalm/server-contract/refusals";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Redacted } from "effect";
 import { TOKEN_MS } from "../../src/notices/notices.ts";
 import { callsOf } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { answers } from "../finds/look-here.ts";
@@ -17,12 +16,11 @@ import {
   noticesHere,
   pairs,
   returns,
+  wayIn,
   takes,
   TOKEN,
   turnedOn,
 } from "./notices-here.ts";
-
-const wayIn = Schema.decodeUnknownSync(NoticesWay);
 
 void test("nothing leaves the phone before the person turned them on", LIMIT, () =>
   noticesHere(async (now) => {

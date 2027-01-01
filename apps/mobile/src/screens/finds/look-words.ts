@@ -1,8 +1,8 @@
 // What a search for jobs does now, how its last work ended and when that was, as a row of the list
 // and its own page say it. The words of the desktop are its own (tests/words.test.ts).
-import type { LookNow, PhoneLook } from "@applycalm/core/phone-link/find-jobs";
+import type { PhoneLook } from "@applycalm/core/phone-link/find-jobs";
 import type { TFunction } from "i18next";
-import { dayNumber } from "../../ago.ts";
+import { calendarDay, dayNumber } from "../../ago.ts";
 import type { ListedLook } from "../../finds/look-list.ts";
 import type { LookShown } from "../../finds/open-look.ts";
 import { isAtWork } from "../../finds/told.ts";
@@ -19,16 +19,9 @@ export interface Now {
 /** When a search was looked at last, by the day. */
 export function lookedWords(t: TFunction, at: string | null, { now, language }: Now): string {
   if (at === null) return t("findJobs.notYet");
-  const then = Date.parse(at);
-  const days = dayNumber(now) - dayNumber(then);
-  if (days <= 0) return t("finds.lookedToday");
-  if (days === 1) return t("finds.lookedYesterday");
-  const sameYear = new Date(then).getFullYear() === new Date(now).getFullYear();
-  const date = new Intl.DateTimeFormat(LOCALE[language], {
-    day: "numeric",
-    month: "long",
-    ...(sameYear ? {} : { year: "numeric" }),
-  }).format(then);
+  const date = calendarDay(at, now, language);
+  if (date === "today") return t("finds.lookedToday");
+  if (date === "yesterday") return t("finds.lookedYesterday");
   return t("finds.lookedOn", { date });
 }
 
@@ -37,12 +30,10 @@ export interface Standing {
   readonly text: string;
 }
 
-const atWork = (now: LookNow): boolean => isAtWork({ now });
-
 /** What a row says over when it was looked at: that it works, waits or stopped early, if it does. */
 export function rowStands(t: TFunction, look: ListedLook): Standing | undefined {
   const { now, missed, early } = look;
-  if (atWork(now)) return { how: "works", text: t("findJobs.atWork") };
+  if (isAtWork({ now })) return { how: "works", text: t("findJobs.atWork") };
   if (now === "asks") return { how: "needsYou", text: t("findJobs.needsYes") };
   if (missed > 0)
     return {

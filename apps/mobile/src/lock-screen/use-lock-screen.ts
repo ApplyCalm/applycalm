@@ -4,6 +4,7 @@ import { Linking } from "react-native";
 import type { Language } from "../languages.ts";
 import { lockScreen } from "../phone.ts";
 import { needTexts } from "../screens/need-texts.ts";
+import { lockScreenOn } from "../settings/app-settings.ts";
 import { useSettings } from "../use.ts";
 import { type Tap, tapAt } from "@applycalm/core/phone-link/app-address";
 import { useTapped } from "./use-tapped.ts";
@@ -34,7 +35,7 @@ export function useLockScreen({ language, t, opens }: Frame): void {
     lockScreen?.speaks(language, lockScreenTexts(language, t, needTexts(t)));
   }, [language, t]);
   useEffect(() => {
-    if (choices !== undefined) lockScreen?.wanted(choices.lockScreen ?? true);
+    if (choices !== undefined) lockScreen?.wanted(lockScreenOn(choices));
   }, [choices]);
   useTaps(opens);
 }

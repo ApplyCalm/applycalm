@@ -1,7 +1,5 @@
 import Plus from "lucide-react-native/icons/plus";
-import { Pressable } from "react-native";
-import { useColours } from "../theme/look.tsx";
-import { OFF, SPACE, TOUCH } from "../theme/tokens.ts";
+import { CardRow } from "./LinkRow.tsx";
 import { Icon } from "./Icon.tsx";
 import { Words } from "./Words.tsx";
 
@@ -15,29 +13,12 @@ interface AddRowProps {
 
 /** The last row of a card, which adds another one. */
 export function AddRow({ label, hint, off = false, onPress }: AddRowProps) {
-  const colours = useColours();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={hint}
-      accessibilityState={{ disabled: off }}
-      disabled={off}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: TOUCH,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACE.m,
-        paddingHorizontal: SPACE.l,
-        paddingVertical: SPACE.m,
-        backgroundColor: pressed ? colours.lit : undefined,
-        opacity: off ? OFF : 1,
-      })}
-    >
+    <CardRow hint={hint} disabled={off} onPress={onPress}>
       <Icon icon={Plus} tone="link" />
       <Words tone="link" weight="strong">
         {label}
       </Words>
-    </Pressable>
+    </CardRow>
   );
 }
