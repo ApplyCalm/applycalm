@@ -21,7 +21,6 @@ import { appliedByItself, lastMoveOf } from "@applycalm/core/sent-forms";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { minutesLong } from "../../src/renderer/format.ts";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
 
@@ -136,7 +135,7 @@ void test("the record says how long the person was active in ar dark", LIMIT, as
     await page.evaluate((of) => {
       location.hash = `#applications/${of}`;
     }, String(id));
-    const time = minutesLong(14, "ar");
+    const time = new Intl.DurationFormat("ar", { style: "long" }).format({ minutes: 14 });
     const say = messagesOf("ar");
     await shown(page.getByText(say("record.active", { time })), { timeout: STEP_MS });
     await shown(page.getByText(say("record.appliedByItself", { site: SITE })));

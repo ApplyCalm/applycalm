@@ -291,9 +291,11 @@ for (const [name, to] of [
   void test(`a second click of a double click ${name}`, LIMIT, () =>
     onForm(`double${to.replaceAll("/", "-")}`, `loads=${to}`, async ({ page, tab }) => {
       // As far apart as a person's clicks, so the first form has left by the second.
-      const submits = tab.getByRole("button", { name: "Submit application" });
-      await submits.dblclick({ delay: 80 });
+      await tab.getByRole("button", { name: "Submit application" }).dblclick({ delay: 80 });
+      // The thanks answer the last of the two forms, so neither is on its way by then.
+      await shown(tab.getByRole("heading", { name: "Thank you" }), { timeout: STEP_MS });
       assert.deepEqual(await ending(page), APPLIED);
+      assert.equal(await line(page).count(), 1);
     }),
   );
 

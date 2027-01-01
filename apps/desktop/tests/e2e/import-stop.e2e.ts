@@ -62,7 +62,7 @@ void test(
       const stop = app.page.getByRole("button", { name: say("import.stop") });
       await shown(stop, { timeout: STEP_MS });
       // The tool has taken the proposal, and the turn goes on, when the person presses Stop.
-      assert.notEqual(await proposed(userData), undefined, "the tool refused the proposal");
+      assert.match(JSON.stringify(await proposed(userData)), /"received":true/);
       await app.page.screenshot({ path: join(shots, "ar-sorting.png") });
       await stop.click();
       await shown(app.page.getByText(say("import.readyNote"), { exact: true }), {

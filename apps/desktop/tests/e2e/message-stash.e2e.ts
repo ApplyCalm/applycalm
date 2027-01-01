@@ -23,7 +23,7 @@ import {
 import { boxReads, counted, menu, openNew, openRow, PUT, rows } from "./draft-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { agentEdge, drag, middle, out } from "./frame-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard, toldData } from "./job-steps.ts";
+import { firstTurnCalls, send, shownId, siteCard, toldData, turnsBegun } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -138,10 +138,10 @@ void test(
   "in ar-dark, a message put aside comes back after a restart, and the agent reads none of it",
   LIMIT,
   async () => {
-    const { first } = WORDS.ar;
+    const { first, third } = WORDS.ar;
     const say = messagesOf("ar");
     const userData = freshFolder("message-stash-ar-dark");
-    const turns = [{ calls: firstTurnCalls(FORM) }];
+    const turns = [{ calls: firstTurnCalls(FORM) }, { calls: [] }];
     writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
     let app = await startApp(userData, { language: "ar", appearance: "dark" });
     let id = "";
@@ -165,6 +165,15 @@ void test(
       await page.screenshot({ path: join(shots, "ar-dark-put.png") });
       // The line under the box says again who gets the words, some seconds after.
       await note(page, say("composer.toProviderWithPictures"));
+      // The next turn, after "Not this site", is told the message the person sends, and nothing of
+      // the one put aside.
+      await send(page, say, third);
+      const card = await siteCard(page, say, FORM);
+      await card.getByRole("button", { name: say("site.reject") }).click();
+      await turnsBegun({ userData }, 2);
+      const [, next = ""] = toldData(userData);
+      assert.deepEqual([next.includes(third), next.includes(first)], [true, false]);
+      await counted(page, total(1));
       // Another application's box offers none of it.
       await openNew(page, say);
       await shown(page.locator("[data-part=stash]"), gone);

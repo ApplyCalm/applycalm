@@ -19,7 +19,7 @@ import {
   type,
 } from "./fill-steps.ts";
 import { appWith, attachmentShot, fitCard, importCvs, toFitCard } from "./fit-steps.ts";
-import { askedAt, send, shownId, siteCard } from "./job-steps.ts";
+import { askedAt, kindsShown, runsShown, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 
 const background = watchFront();
@@ -284,7 +284,11 @@ const pressTwice = (button: HTMLElement | SVGElement) => {
   button.click();
 };
 
-for (const twice of ["site", "choice", "skip"]) {
+for (const [twice, saved, turns] of [
+  ["site", "siteAnswer", 3],
+  ["choice", "cvChoice", 3],
+  ["skip", "skip", 2],
+] as const) {
   void test(`two presses on the ${twice} card save once without an error`, LIMIT, async () => {
     const say = messagesOf("en");
     const app = await appWith("twice-" + twice, "en", turnsIn("en", form, []));
@@ -307,6 +311,8 @@ for (const twice of ["site", "choice", "skip"]) {
         await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
       }
       assert.equal(await page.evaluate(() => window.applycalm.getErrors()), undefined);
+      assert.equal((await kindsShown(page)).filter((kind) => kind === saved).length, 1);
+      assert.equal((await runsShown(page)).length, turns);
     } finally {
       await app.close();
     }

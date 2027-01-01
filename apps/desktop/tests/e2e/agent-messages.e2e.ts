@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { Schema } from "effect";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -71,15 +71,14 @@ async function message(page: Page, say: Say, text: string): Promise<void> {
   });
 }
 
-/** Whether the person's message `text` comes after the first site card in the feed. */
-const afterTheCard = (page: Page, text: string) =>
-  page.evaluate((sent) => {
-    const card = document.querySelector("article");
-    const bubble = [...document.querySelectorAll('[data-from="person"]')].find((found) =>
-      found.textContent.includes(sent),
+/** Whether the person's message `text` comes after `card` in the feed. */
+const afterTheCard = (card: Locator, text: string) =>
+  card.evaluate((found, sent) => {
+    const bubble = [...document.querySelectorAll('[data-from="person"]')].find((each) =>
+      each.textContent.includes(sent),
     );
-    if (card === null || bubble === undefined) return false;
-    return (card.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (bubble === undefined) return false;
+    return (found.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   }, text);
 
 /** The words that describe the message box, and whether they sit under the box. */
@@ -133,7 +132,7 @@ void test(
       const sendButton = page.getByRole("button", { name: say("composer.send") });
       assert.equal(await sendButton.isDisabled(), true);
       await message(page, say, MESSAGE.ar);
-      assert.equal(await afterTheCard(page, MESSAGE.ar), true);
+      assert.equal(await afterTheCard(card, MESSAGE.ar), true);
       assert.equal((await runsShown(page)).length, 1);
       // "Not this site" starts the turn that looks again, which reads the message.
       await card.getByRole("button", { name: say("site.reject") }).click();

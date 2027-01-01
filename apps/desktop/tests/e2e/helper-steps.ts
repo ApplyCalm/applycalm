@@ -49,8 +49,11 @@ export const rowOf = (page: Page, task: string) =>
 /** `key`'s words before the length of time in them, which a clock decides. */
 const beforeTime = (say: Say, key: string) => say(key, { duration: "|" }).split("|")[0] ?? "";
 
+export const standing = (row: Locator, say: Say, key: string) =>
+  row.getByText(beforeTime(say, key));
+
 export const stands = (row: Locator, say: Say, key: string) =>
-  shown(row.getByText(beforeTime(say, key)), { timeout: STEP_MS });
+  shown(standing(row, say, key), { timeout: STEP_MS });
 
 /** Skips the application at its fit card, and opens who its record says worked on it. */
 export async function skipToRecord(page: Page, say: Say): Promise<Locator> {

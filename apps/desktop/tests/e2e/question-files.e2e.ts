@@ -172,7 +172,9 @@ for (const [language, look] of [
         await files.scrollIntoViewIfNeeded();
         await attachmentShot(page, join(shots, `${label}-answered.png`));
         const told = toldData(app.userData).at(-1) ?? "";
-        assert.ok(told.includes(NOTES.name) && told.includes(PLAN), "The turn missed a file");
+        // The names alone reach the turn with the answer, so the words of the PDF show that it did.
+        for (const part of [NOTES.name, PLAN, "Wrote the help pages for the billing page."])
+          assert.ok(told.includes(part), `The turn missed ${part}`);
         const applications = join(app.userData, "workspace", "applications");
         const [dir = ""] = readdirSync(applications);
         assert.deepEqual(

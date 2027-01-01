@@ -333,7 +333,7 @@ for (const [language, appearance] of [
 }
 
 /** The chip of something deleted says why nothing goes, before a press and in its popover. */
-async function saysWhy(page: Page, why: string) {
+async function saysWhy(page: Page, say: Say, why: string) {
   const chip = page.locator("[data-part=mention]");
   await shownWhen(
     page,
@@ -346,6 +346,9 @@ async function saysWhy(page: Page, why: string) {
     { timeout: STEP_MS },
   );
   // With no words the message cannot go, and the button is off.
+  const form = page.locator("form").filter({ has: box(page) });
+  const send = form.getByRole("button", { name: say("composer.send"), exact: true });
+  assert.equal(await send.isDisabled(), true);
   await attachmentShot(page, join(shots, "send-off.png"));
   await chip.click();
   await shown(popover(page).getByText(why, { exact: true }), { timeout: STEP_MS });
@@ -397,7 +400,7 @@ void test(
       await shown(draft, gone);
       await shown(chips(page).getByText(deleted, { exact: true }), { timeout: STEP_MS });
       assert.equal(await chips(page).getByText(words.company).count(), 0);
-      await saysWhy(page, say("composer.mention.wasDeleted"));
+      await saysWhy(page, say, say("composer.mention.wasDeleted"));
       // The menu offers it no more, and nothing else has its name.
       await box(page).focus();
       await box(page).pressSequentially(words.find);

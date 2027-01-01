@@ -95,8 +95,10 @@ void test(
       // The test holds only if a scroll's end came with the feed near its end and not yet there.
       const owed: unknown = await page.evaluate(() => Reflect.get(window, "railOwed"));
       assert.ok(typeof owed === "object" && owed !== null && "fromEnd" in owed && "under" in owed);
-      assert.ok(Number(owed.fromEnd) <= 40, `the first end came ${String(owed.fromEnd)} px away`);
-      assert.notEqual(owed.under, 24);
+      const { fromEnd, under } = owed;
+      assert.ok(typeof fromEnd === "number" && typeof under === "number");
+      assert.ok(fromEnd > 0 && fromEnd <= 40, `the first end came ${fromEnd} px away`);
+      assert.notEqual(under, 24);
       await shown(page.getByRole("button", { name: say("feed.toEnd") }));
     });
   },

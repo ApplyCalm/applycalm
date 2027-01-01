@@ -88,6 +88,13 @@ void test(
         const each = texts.map((text) => window.applycalm.sendJobMessage({ application, text }));
         return Promise.all(each);
       }, sent);
+      await until("the turn of the messages", () => toldTasks(userData).length === 2 || undefined);
+      assert.deepEqual(await endings(page), ["ended: byPerson", "working"]);
+      // One saved after that turn read its messages waits in line for the next turn.
+      const heard = readNew(toldData(userData).at(-1) ?? "").newMessages;
+      const view = await page.evaluate((id) => window.applycalm.getJob(id), sent.application);
+      const waiting = view.messages.filter(({ queued }) => queued !== undefined);
+      assert.deepEqual([...heard, ...waiting.map(({ text }) => text)], TWO);
       await stopOf(page, say).click({ timeout: STEP_MS });
       await shown(stopNote(page, say).nth(1), { timeout: STEP_MS });
       // A turn may start after the second Stop, as a message's turn waits for none at work; but no

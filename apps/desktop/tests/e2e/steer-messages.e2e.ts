@@ -371,6 +371,10 @@ void test(
     } finally {
       await app.close();
     }
+    assert.deepEqual(told(userData), [[]]);
+    // The stand-in counts its turns anew in each app, and the turn goes on by itself in this one.
+    const turns = [{ calls: firstTurnCalls(FORM) }];
+    writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
     const again = await startApp(userData, look);
     try {
       const { page } = again;
@@ -378,13 +382,9 @@ void test(
         location.hash = hash;
       }, route);
       await shown(entry(page, words.now), { timeout: STEP_MS });
+      await siteCard(page, say, FORM);
+      assert.deepEqual(told(userData), [[], [words.now]]);
       assert.equal(await page.locator("[data-part=steered]").count(), 0);
-      assert.equal(
-        told(userData)
-          .flat()
-          .filter((text) => text === words.now).length <= 1,
-        true,
-      );
     } finally {
       await again.close();
     }

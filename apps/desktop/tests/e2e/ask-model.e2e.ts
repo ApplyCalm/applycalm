@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { Schema } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { freshFolder, LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { attachmentShot, FIT_TURN, IMPORT_TURN } from "./fit-steps.ts";
 import {
   connected,
@@ -19,11 +19,13 @@ import {
   picture,
   rowOf,
   skipToRecord,
+  standing,
   stands,
   toFitTurn,
 } from "./helper-steps.ts";
 import { firstTurnCalls, heard, send, shownId, siteCard, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -138,14 +140,12 @@ const Held = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.Boolean])),
 );
 
-/** Ends once the clock of the helper at work moved. */
-async function clockMoves(page: Page, row: Locator) {
-  const text = (await row.textContent()) ?? "";
-  await shownWhen(
-    page,
-    ({ was }) => document.querySelector("[data-part=helper]")?.textContent !== was,
-    { was: text },
-    { timeout: STEP_MS },
+/** Ends once the time in the words that the helper of `row` works moved. */
+async function clockMoves(row: Locator, say: Say) {
+  const words = standing(row, say, "feed.helper.working");
+  const was = await words.textContent();
+  await until("the next second of the clock", async () =>
+    (await words.textContent()) === was ? undefined : true,
   );
 }
 
@@ -235,7 +235,7 @@ for (const [language, appearance] of [
         await shown(row.getByText(say("feed.helper.yours"), { exact: true }));
         await shown(row.getByText(GROK.name));
         await attachmentShot(page, join(shots, `${at}-working.png`));
-        await clockMoves(page, row);
+        await clockMoves(row, say);
         writeFileSync(ends, "");
         await stands(row, say, "feed.helper.finished");
         await shown(row.getByText(words.answer));
@@ -244,9 +244,9 @@ for (const [language, appearance] of [
         await attachmentShot(page, join(shots, `${at}-answer.png`));
 
         // The helper was told the words, and no turn of the application's own agent began.
-        assert.match(
-          toldTasks(app.userData).at(-1) ?? "",
-          new RegExp(`TASK:\n.*${words.after.slice(0, 8)}`, "u"),
+        assert.ok(
+          toldTasks(app.userData).at(-1)?.includes(`TASK:
+${asked}`),
         );
         assert.deepEqual(await viewOf(page), { ...before, helpers: 1 });
       } finally {

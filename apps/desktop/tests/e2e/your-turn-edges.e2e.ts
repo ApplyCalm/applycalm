@@ -97,6 +97,8 @@ async function changesOwnProfile(page: Page, say: Say, id: number) {
     const { settings } = await window.applycalm.getSettings();
     return settings.browserProfiles?.find((one) => one.name === name)?.id ?? "";
   }, WORK);
+  // New applications open in that profile too, so the pick below is of this application alone.
+  await page.evaluate((profile) => window.applycalm.chooseBrowserProfile(profile), work);
   const given = await page.evaluate((change) => window.applycalm.giveProfile(change), {
     application: String(id),
     profile: work,
@@ -111,7 +113,9 @@ async function changesOwnProfile(page: Page, say: Say, id: number) {
   await changes(page, say);
   await shown(mark(page, first), { timeout: STEP_MS });
   assert.equal(await profileOf(page, String(id)), "1");
-  assert.equal(await profileOf(page, null), "1", "the next new application keeps its own");
+  assert.equal(await profileOf(page, null), work, "the next new application keeps its own");
+  const kept = await page.evaluate(async () => (await window.applycalm.getSettings()).settings);
+  assert.equal(kept.browserProfile, work);
 }
 
 /** The X of the page on show asks before a started form goes. Cancel keeps it as it was. */

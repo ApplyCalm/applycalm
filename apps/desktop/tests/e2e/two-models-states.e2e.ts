@@ -263,10 +263,19 @@ for (const language of ["en", "ar"] as const) {
         await shown(dialog.getByText(say("twoModels.siteBoard")));
         await shown(dialog.getByText(say("site.boardRisk")));
         await state(page, `${language}-board`);
+        const stands = () =>
+          page.evaluate(async (id) => {
+            const { runs, tailored, working } = await window.applycalm.getJob(id);
+            const listed = await window.applycalm.listApplications();
+            return { runs, tailored, working, applications: listed.length };
+          }, shownId(page));
+        const before = await stands();
+        assert.equal(before.applications, 1);
         await whileRefused(app.userData, STARTS, async () => {
           await start.click();
           await shown(dialog.getByText(say("fork.failed")), { timeout: STEP_MS });
         });
+        assert.deepEqual(await stands(), before);
         await dialog.getByText(say("fork.failed")).scrollIntoViewIfNeeded();
         await state(page, `${language}-start-failed`);
         // The account of the second model is removed meanwhile.
