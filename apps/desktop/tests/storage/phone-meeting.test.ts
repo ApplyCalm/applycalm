@@ -69,6 +69,7 @@ void test("turned off, the server is left at once and the keys are gone, and a p
     assert.ok(existsSync(file));
     await place.computer();
     await desk.access.throughServer(false);
+    assert.equal((await welcomed(phone)).meet, null, "It hears that its key is worth nothing");
     await endsFor(phone);
     assert.equal(existsSync(file), false);
     const home = scriptedPhone(invite, own);
@@ -80,6 +81,23 @@ void test("turned off, the server is left at once and the keys are gone, and a p
     assert.notEqual(await keeps(home, (await welcomed(home)).meet), key);
     await place.computer();
     assert.deepEqual(await callsFrom(place, { key, own, invite }).next(), { type: "closed" });
+  }));
+
+void test("turned off, a phone that answers nothing is cut off too, and what it said last does nothing", () =>
+  atServer(async (at) => {
+    const { desk, place } = at;
+    const done: unknown[] = [];
+    desk.calls.serve(CHANNELS.skipJob, async (input) => void done.push(input));
+    const { phone } = await away(at);
+    await place.computer();
+    const letGo = place.holdBack();
+    await phone.send({ type: "call", id: 1, name: "skipJob", input: "late" });
+    // Neither the phone nor the server hears this computer hang up.
+    for (const line of place.lines()) line.pause();
+    await desk.access.throughServer(false);
+    letGo();
+    await desk.until(({ phones }) => (phones[0]?.here === false ? true : undefined));
+    assert.deepEqual([done, place.waiting()], [[], 0]);
   }));
 
 void test("whoever holds the key of a phone for the server is not let in without the phone's own", () =>

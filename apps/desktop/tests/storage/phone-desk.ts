@@ -2,6 +2,7 @@
 // workspace and real settings. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
 import type { PagesHand } from "@applycalm/core/attention";
@@ -167,6 +168,7 @@ export async function deskOn(
   const quiet = quietTurns(held, (application) => access.jobChanged(application));
   const access = new PhoneAccess({
     data,
+    host: hostname(),
     workspace: held,
     ...quiet.options,
     settings: settingsKeeper(file, settings),

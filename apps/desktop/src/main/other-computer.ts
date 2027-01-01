@@ -26,6 +26,12 @@ export const OTHER_COMPUTER_FILE = "other-computer.json";
  */
 export const LOOKS = { idleS: 45, everyMs: 10_000 } as const;
 
+/** How a computer that stays connected for days goes about it. It looks for the other one's own
+ * address every three minutes while it has it through the server. One that was gone for five minutes
+ * it calls every five, until the person is back. */
+const MINUTE_MS = 60_000;
+const STAYS = { lookMs: 3 * MINUTE_MS, restAfterMs: 5 * MINUTE_MS, restMs: 5 * MINUTE_MS } as const;
+
 const clock: Clock = {
   after: (ms, run) => {
     const timer = setTimeout(run, ms);
@@ -87,9 +93,15 @@ const atServer = ({ canMeet, tooOldForServer, throughServer }: Paired) =>
 /** What the page sees of `view`, on the connection `opened`, in a build that knows the server or
  * not. */
 function shownView(view: LinkView, opened: number, knowsServer: boolean): OtherComputer {
+  if (view.state === "starting" || view.state === "unreadable") return view;
+  const knows = knowsServer ? ({ knowsServer } as const) : {};
   if (view.state === "pairing")
-    return { state: "pairing", ...(view.digits === undefined ? {} : { digits: view.digits }) };
-  if (view.state !== "paired") return view;
+    return {
+      state: "pairing",
+      ...knows,
+      ...(view.digits === undefined ? {} : { digits: view.digits }),
+    };
+  if (view.state !== "paired") return { ...view, ...knows };
   const { connection, host, name, waiting, line, atWork, old } = view;
   return {
     state: "paired",
@@ -138,6 +150,7 @@ export class OtherComputerLink {
         digest: async (bytes) => nodeCrypto.sha256(bytes),
         clock,
         dials,
+        stays: STAYS,
         meets: server === undefined ? undefined : meetsAt(server),
       },
       fileBox(data),
@@ -184,7 +197,8 @@ export class OtherComputerLink {
     this.#link.stopPairing();
   };
 
-  /** The person asks, or the computer woke up. */
+  /** The person asks, or the computer woke up. While it is connected through the server, this looks
+   * for the other one's own address. */
   readonly callAgain = async (): Promise<void> => {
     if (this.#link.view().state === "unreadable") await this.#link.start();
     this.#link.front();

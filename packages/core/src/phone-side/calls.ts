@@ -47,6 +47,11 @@ export class Calls {
     });
   }
 
+  /** Whether an answer is still to come. */
+  get waits(): boolean {
+    return this.#waiting.size > 0;
+  }
+
   answered(answer: Answer): void {
     this.#end(
       answer.id,

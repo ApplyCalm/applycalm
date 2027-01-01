@@ -30,8 +30,13 @@ export interface MeetingPlace {
   readonly waiting: () => number;
   /** Keeps what the phones say from now on, until what this answers is called. */
   readonly holdBack: () => () => void;
+  /** Every socket of a computer that is open now. */
+  readonly lines: () => readonly WebSocket[];
   /** Closes each phone that comes from now on with `code`. */
   readonly refuse: (code: number) => void;
+  /** Lets each phone that comes from now on wait for its computer, as the real one does for some
+   * seconds. */
+  readonly keepsPhones: () => void;
   readonly close: () => Promise<void>;
 }
 
@@ -53,12 +58,16 @@ function meetings() {
   const phones = inOrder<Came>();
   let held: (() => void)[] | undefined;
   let refused: number | undefined;
+  let keeps = false;
+  const lines = new Set<WebSocket>();
 
   const waits = (socket: WebSocket, request: IncomingMessage) => {
     const forPhone = createHash("sha256").update(keyOf(request)).digest("base64url");
     waiting.get(forPhone)?.close(MEET_CLOSED.replaced);
     waiting.set(forPhone, socket);
+    lines.add(socket);
     socket.on("close", () => {
+      lines.delete(socket);
       if (waiting.get(forPhone) === socket) waiting.delete(forPhone);
     });
     computers.put({ socket, forPhone, version: versionOf(request) });
@@ -68,7 +77,7 @@ function meetings() {
     if (refused !== undefined) return phone.close(refused);
     const key = keyOf(request);
     const computer = waiting.get(key);
-    if (computer === undefined) return phone.close(MEET_CLOSED.nobody);
+    if (computer === undefined) return keeps ? undefined : phone.close(MEET_CLOSED.nobody);
     waiting.delete(key);
     passes(computer, (data) => phone.send(data));
     passes(phone, (data) => {
@@ -89,8 +98,12 @@ function meetings() {
   const refuse = (code: number) => {
     refused = code;
   };
+  const keepsPhones = () => {
+    keeps = true;
+  };
+  const more = { keepsPhones, lines: () => [...lines], waiting: () => waiting.size };
   const next = { computer: computers.next, phone: phones.next };
-  return { waits, comes, holdBack, refuse, waiting: () => waiting.size, ...next };
+  return { waits, comes, holdBack, refuse, ...more, ...next };
 }
 
 export async function meetingPlace(): Promise<MeetingPlace> {

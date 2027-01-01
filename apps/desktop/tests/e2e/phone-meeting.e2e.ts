@@ -7,11 +7,18 @@ import { mkdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MEET_CLOSED } from "@applycalm/server-contract/meeting";
-import { meetingPlace } from "../meeting-place.ts";
 import { callsFrom, endsFor, keeps, welcomed } from "../phone-at-server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
-import { accessChoice, awayChoice, HERE, pairOne, phoneRow, portTaken } from "./phone-steps.ts";
+import {
+  accessChoice,
+  awayChoice,
+  HERE,
+  pairOne,
+  phoneRow,
+  portTaken,
+  serverOfTest,
+} from "./phone-steps.ts";
 
 const neverInFront = watchFront();
 const NAMES = { en: "هاتف رنا", ar: "Rana's phone (2)" } as const;
@@ -24,7 +31,7 @@ for (const language of ["en", "ar"] as const)
       const say = messagesOf(language);
       const name = NAMES[language];
       const folder = freshFolder(`phone-meeting-${language}`);
-      const place = await meetingPlace();
+      const place = await serverOfTest();
       const start = { ...HERE, APPLYCALM_SERVER: place.address };
       const app = await startApp(folder, { language, appearance: "light" }, start);
       try {
@@ -49,6 +56,7 @@ for (const language of ["en", "ar"] as const)
         await shown(row.getByText(say("settings.phones.here")));
 
         await awayChoice(page, say, "off").click();
+        assert.equal((await welcomed(phone)).meet, null);
         await endsFor(phone);
         await shown(row.getByText(say("settings.phones.here")), { state: "detached" });
         assert.equal(place.waiting(), 0);
@@ -57,7 +65,6 @@ for (const language of ["en", "ar"] as const)
         });
       } finally {
         await app.close();
-        await place.close();
       }
     },
   );
@@ -68,7 +75,7 @@ void test(
   async () => {
     const say = messagesOf("en");
     const folder = freshFolder("phone-meeting-trouble");
-    const place = await meetingPlace();
+    const place = await serverOfTest();
     const settings = { language: "en", appearance: "dark" } as const;
     const start = { ...HERE, APPLYCALM_SERVER: place.address };
     const app = await startApp(folder, settings, start);
@@ -109,7 +116,6 @@ void test(
       assert.equal(await awayChoice(page, say, "off").isChecked(), true);
     } finally {
       await app.close();
-      await place.close();
     }
   },
 );
@@ -121,7 +127,7 @@ void test(
     const say = messagesOf("ar");
     const folder = freshFolder("phone-meeting-port");
     const { port, frees } = await portTaken();
-    const place = await meetingPlace();
+    const place = await serverOfTest();
     const phones = { on: true, port };
     const app = await startApp(
       folder,
@@ -145,7 +151,6 @@ void test(
       assert.equal(await through.count(), 0);
     } finally {
       await app.close();
-      await place.close();
       frees();
     }
   },

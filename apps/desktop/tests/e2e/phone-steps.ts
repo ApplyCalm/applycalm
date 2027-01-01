@@ -7,14 +7,23 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
+import { type MeetingPlace, meetingPlace } from "../meeting-place.ts";
 import { hearsPast, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { qrSquares } from "../../src/renderer/settings/phones/qr-squares.ts";
 import { openSettings, shown } from "./app.ts";
+import { atTestEnd } from "./at-test-end.ts";
 import type { Say } from "./messages.ts";
 import { until } from "./until.ts";
 
 /** The app's own address, which phones reach it at. */
 export const HERE = { APPLYCALM_PHONE_ADDRESSES: "127.0.0.1" } as const;
+
+/** The stand-in of ApplyCalm's own server, which closes with the test also when no app starts. */
+export async function serverOfTest(): Promise<MeetingPlace> {
+  const place = await meetingPlace();
+  atTestEnd(place.close);
+  return place;
+}
 
 /** Another program's hold on a port of this computer's IPv6 address, until `frees`. */
 export async function portTaken() {

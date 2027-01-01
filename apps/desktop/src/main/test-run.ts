@@ -276,6 +276,14 @@ export const serverOf = (
   built: string,
 ): string | undefined => addressOf(testBuild ? env["APPLYCALM_SERVER"] : built);
 
+/** What the system calls this computer, or in a test build a made-up name, which no picture of a test
+ * has to hide. */
+export const hostOf = (
+  env: Readonly<Record<string, string | undefined>>,
+  testBuild: boolean,
+  own: string,
+): string => (testBuild ? (folderOf(env["APPLYCALM_COMPUTER_NAME"]) ?? own) : own);
+
 /** The bytes of memory this computer has, or in a test build those the test plays. */
 export const memoryOf = (
   env: Readonly<Record<string, string | undefined>>,

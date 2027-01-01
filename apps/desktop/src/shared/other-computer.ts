@@ -6,6 +6,9 @@ import { Schema } from "effect";
 
 const { waiting, line, atWork } = NeedsYou.fields;
 
+/** Whether this build can meet another computer at ApplyCalm's own server. A paired one says more. */
+const knows = { knowsServer: Schema.optionalKey(Schema.Literal(true)) };
+
 const PairedSchema = Schema.Struct({
   state: Schema.Literal("paired"),
   /** `updatePhone` says that this computer's ApplyCalm is too old for the other one's. */
@@ -32,9 +35,14 @@ export type PairedComputer = typeof PairedSchema.Type;
 
 const OtherComputerSchema = Schema.Union([
   Schema.Struct({ state: Schema.Literals(["starting", "unreadable"]) }),
-  Schema.Struct({ state: Schema.Literal("alone"), removed: Schema.Boolean }),
-  Schema.Struct({ state: Schema.Literal("pairing"), digits: Schema.optionalKey(Schema.String) }),
+  Schema.Struct({ state: Schema.Literal("alone"), removed: Schema.Boolean, ...knows }),
   Schema.Struct({
+    state: Schema.Literal("pairing"),
+    digits: Schema.optionalKey(Schema.String),
+    ...knows,
+  }),
+  Schema.Struct({
+    ...knows,
     state: Schema.Literal("pairingFailed"),
     why: Schema.Literals([
       "unreachable",

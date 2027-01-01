@@ -39,6 +39,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-01 A second computer goes back from ApplyCalm's server to the direct way once that answers, and calls one that is gone every five minutes after the first five. Off tells each device that its key is worth nothing before it hangs up.
 - 2027-01-01 The architecture, the privacy page and the README say how a second computer uses ApplyCalm's server and what the server and Cloudflare see of it.
 - 2027-01-01 A second computer says that it is connected through ApplyCalm's server, and what to check when it is not, by whether it has a key or needs an update. The texts of Away from home name computers beside phones.
 - 2027-01-01 ApplyCalm on a second computer also calls the first one through ApplyCalm's own server, in a build that knows it. It gets its key for that while both are on one network, as a phone does.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 On a prepared pack, an earlier press on “Show CV file” that worked no longer takes away the error of a later one.
 - 2027-01-01 Another 38 tests of the desktop's pages fail when the behaviour they name breaks. Each was seen to fail on source that was broken for it.
 - 2027-01-01 Settings rows, form pages, confirmations and the end of a held form in the desktop's pages now come from one place each, where two or more copies stood. Nothing changes for a person.
-- 2027-01-01 Comments in the desktop's pages that repeated the code are gone, and seven that were out of date or unclear are right again. Nothing changes for a person.

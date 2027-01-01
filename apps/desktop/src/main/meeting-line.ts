@@ -90,11 +90,13 @@ export class MeetingLine {
     this.#anew();
   }
 
-  /** Leaves the server, and cuts off the phone that came this way. */
+  /** Leaves the server, and cuts off the phone that came this way. A socket that closes already has
+   * its last word on the way, and ends within a second (phone-socket.ts). */
   close(): void {
     this.#closed = true;
     clearTimeout(this.#again);
-    for (const socket of this.#sockets) socket.terminate();
+    for (const socket of this.#sockets)
+      if (socket.readyState !== WebSocket.CLOSING) socket.terminate();
   }
 
   /** Drops a socket the server forgot, such as one from before this computer slept. */
