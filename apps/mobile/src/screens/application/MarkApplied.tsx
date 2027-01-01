@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../parts/Button.tsx";
 import { Question } from "../../parts/Question.tsx";
 import type { CardOf } from "./card.ts";
-import { asApplied } from "./waits.ts";
+import { asApplied } from "@applycalm/core/phone-side/waits";
 
 /** For a form the person sent whose page did not say that it arrived. It asks first, as the
  * application's page closes with it. */

@@ -1,6 +1,6 @@
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { leadsOn } from "./application/waits.ts";
-import type { Need } from "./need-lines.ts";
+import type { PhoneJob } from "../phone-link/job.ts";
+import { leadsOn } from "./waits.ts";
+import type { Need } from "./needs.ts";
 
 /** What waits for the person beside `application`: the first the phone can answer, or else one that
  * only the computer can. */

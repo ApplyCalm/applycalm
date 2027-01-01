@@ -2,7 +2,7 @@
 // the desktop's phone-press.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrived, type Press, stillWaits } from "../../src/jobs/press.ts";
+import { arrived, type Press, stillWaits } from "../../src/phone-side/press.ts";
 import { ANSWER, ANSWERED, JOB } from "./open-here.ts";
 
 const application = "7";

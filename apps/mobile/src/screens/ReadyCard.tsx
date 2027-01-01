@@ -9,7 +9,7 @@ import type { Screens } from "../screens.ts";
 import { SPACE } from "../theme/tokens.ts";
 import { useJobTabs } from "../use.ts";
 import { ApplicationRow, type RowTime } from "./ApplicationRow.tsx";
-import type { Need } from "./need-lines.ts";
+import type { Need } from "@applycalm/core/phone-side/needs";
 
 interface ReadyCardProps {
   readonly need: Need;

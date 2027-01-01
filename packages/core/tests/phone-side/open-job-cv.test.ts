@@ -1,7 +1,7 @@
 // The CV's changes on the phone: what the person set on them stays or goes by what the computer holds.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { PhoneJob } from "../../src/phone-link/job.ts";
 import {
   commenting,
   commentsPress,
@@ -9,9 +9,9 @@ import {
   keeping,
   NEW_REVIEW,
   sending,
-} from "../../src/jobs/cv-review.ts";
-import { CALL_MS } from "@applycalm/core/phone-side/calls";
-import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+} from "../../src/phone-side/cv-review.ts";
+import { CALL_MS } from "../../src/phone-side/calls.ts";
+import { LIMIT } from "./phone-here.ts";
 import { callsOf, callTo, CHANGES, COMMENTS, give, JOB, opened, refuse } from "./open-here.ts";
 
 const line = (index: number) => ({ text: "Ran the shop.", change: { index, sources: [] } });

@@ -1,7 +1,7 @@
 // The page a site card asks about, which the computer opens beside the agent's own, so the person
 // looks at the site before they say whose it is.
-import type { CallEnd } from "@applycalm/core/phone-side/calls";
-import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
+import type { CallEnd } from "./calls.ts";
+import type { ComputerLink } from "./computer-link.ts";
 
 export interface AskedSite {
   readonly application: string;
@@ -17,5 +17,5 @@ export function openedOf(end: CallEnd): Opened {
   return end.state === "done" && end.value === true ? "opened" : "failed";
 }
 
-export const openAskedSite = async (link: PhoneLink, card: AskedSite): Promise<Opened> =>
+export const openAskedSite = async (link: ComputerLink, card: AskedSite): Promise<Opened> =>
   openedOf(await link.ask("openAskedSite", { ...card }));

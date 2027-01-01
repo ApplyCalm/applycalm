@@ -1,8 +1,8 @@
 import { equal } from "node:assert/strict";
 import { test } from "node:test";
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { headLine } from "../../../src/screens/application/head-line.ts";
-import { ANSWERED, CHANGES, JOB } from "../../jobs/open-here.ts";
+import type { PhoneJob } from "../../src/phone-link/job.ts";
+import { headLine } from "../../src/phone-side/head-line.ts";
+import { ANSWERED, CHANGES, JOB } from "./open-here.ts";
 
 const waiting = (waits: PhoneJob["waits"], more: Partial<PhoneJob> = {}) =>
   headLine({ ...ANSWERED, waits, ...more });

@@ -1,5 +1,5 @@
 // How far an application is, in the four steps of its page, as the computer tells it.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { PhoneJob } from "../phone-link/job.ts";
 
 export type Step = NonNullable<PhoneJob["step"]>;
 const STEPS: readonly Step[] = ["site", "cv", "form", "submit"];

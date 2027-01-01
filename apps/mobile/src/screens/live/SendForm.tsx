@@ -6,7 +6,7 @@ import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useBeside } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import type { HeldForm } from "../application/waits.ts";
+import type { HeldForm } from "@applycalm/core/phone-side/waits";
 
 interface SendFormProps {
   readonly form: HeldForm;

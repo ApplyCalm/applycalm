@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { LinePresses } from "../../../mobile/src/jobs/line-presses.ts";
-import { lineRows } from "../../../mobile/src/screens/line-rows.ts";
+import { lineRows } from "@applycalm/core/phone-side/line-rows";
 import { startFormServer } from "../forms/server.ts";
 import { fakeHarnessFile, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { importTurn } from "./fit-steps.ts";

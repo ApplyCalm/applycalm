@@ -1,6 +1,6 @@
 // Which cards an application shows on the phone.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { askedOn } from "../need-lines.ts";
+import type { PhoneJob } from "../phone-link/job.ts";
+import { askedOn } from "./needs.ts";
 
 /** Whether the agent works on the person's comments. While that turn waits in the line, the CV's card
  * can still be answered, as on the desktop. */

@@ -11,7 +11,7 @@ import {
   NAME,
 } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
-import { callTo } from "./open-here.ts";
+import { callTo } from "../../../../packages/core/tests/phone-side/open-here.ts";
 
 export const CV_CALLS = [
   ...FIRST_CALLS,

@@ -1,7 +1,7 @@
 // What stands under an application's name: what waits, where no card right below says it.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { offeredIn } from "../../jobs/cv-review.ts";
-import type { Need } from "../need-lines.ts";
+import type { PhoneJob } from "../phone-link/job.ts";
+import { offeredIn } from "./cv-review.ts";
+import type { Need } from "./needs.ts";
 import { waitsNow } from "./waits.ts";
 
 /** What the first card under the name says itself. */

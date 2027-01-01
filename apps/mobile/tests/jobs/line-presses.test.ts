@@ -11,7 +11,7 @@ import {
   ROW,
 } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
-import { callsOf, callTo, refuse } from "./open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 
 const move = { name: "moveInLine", input: { application: "8", before: "7" } } as const;
 const start = { name: "startWaiting", input: "8" } as const;

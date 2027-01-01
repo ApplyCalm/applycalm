@@ -1,9 +1,9 @@
 // Every application on the computer, as rows. The phone holds them in memory alone, and asks for
 // them while the person looks at the list and something of it is new.
-import { type ListAsked, PhoneApplications } from "@applycalm/core/phone-link/applications";
+import { type ListAsked, PhoneApplications } from "../phone-link/applications.ts";
 import { Option, Schema } from "effect";
-import type { Clock } from "@applycalm/core/phone-side/clock";
-import type { PhoneLink } from "@applycalm/core/phone-side/phone-link";
+import type { Clock } from "./clock.ts";
+import type { ComputerLink } from "./computer-link.ts";
 
 export type Listed = PhoneApplications["applications"][number];
 
@@ -21,7 +21,7 @@ const NONE: ListShown = { rows: undefined, trouble: undefined };
 const decode = Schema.decodeUnknownOption(PhoneApplications);
 
 export class ApplicationList {
-  readonly #link: PhoneLink;
+  readonly #link: ComputerLink;
   readonly #clock: Clock;
   readonly #listeners = new Set<() => void>();
   #shown = NONE;
@@ -35,7 +35,7 @@ export class ApplicationList {
   /** What the computer said last of what waits, which it repeats every few seconds. */
   #said = "";
 
-  constructor(link: PhoneLink, clock: Clock) {
+  constructor(link: ComputerLink, clock: Clock) {
     this.#link = link;
     this.#clock = clock;
     this.#open = link.isOpen();

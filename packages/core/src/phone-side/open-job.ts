@@ -1,9 +1,9 @@
 // One application as the person sees it on the phone. It is read again each time the computer says
 // that it changed. A press is sent once, and what became of it is read from the application.
-import { PhoneJob } from "@applycalm/core/phone-link/job";
-import type { CallName } from "@applycalm/core/phone-link/messages";
+import { PhoneJob } from "../phone-link/job.ts";
+import type { CallName } from "../phone-link/messages.ts";
 import { Option, Schema } from "effect";
-import type { CallEnd } from "@applycalm/core/phone-side/calls";
+import type { CallEnd } from "./calls.ts";
 import { NEW_REVIEW, type Review, sameProposal, switchesPress, taken } from "./cv-review.ts";
 import { type Picked, sameFit } from "./fit-choice.ts";
 import { arrived, isRead, keepsOthers, type Press, stillWaits } from "./press.ts";

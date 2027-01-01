@@ -1,4 +1,4 @@
-import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import type { NeedsYou } from "../phone-link/messages.ts";
 
 export type Need = NeedsYou["waiting"][number];
 

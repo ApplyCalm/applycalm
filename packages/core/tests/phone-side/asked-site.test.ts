@@ -1,15 +1,10 @@
 // The button of a site card asks the computer for the card's page, and names the card alone.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
-import { openAskedSite, openedOf } from "../../src/jobs/asked-site.ts";
-import {
-  connection,
-  here,
-  LIMIT,
-  NAME,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
-import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import { FIRST_CALLS } from "../../src/phone-link/messages.ts";
+import { openAskedSite, openedOf } from "../../src/phone-side/asked-site.ts";
+import { connection, here, LIMIT, NAME } from "./phone-here.ts";
+import { until } from "./test-computer.ts";
 import { callTo } from "./open-here.ts";
 
 const CALL = "openAskedSite";

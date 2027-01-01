@@ -7,7 +7,7 @@ import { Card } from "../parts/Card.tsx";
 import { landing, newNeeds } from "../phone.ts";
 import { useLink } from "../use.ts";
 import { NeedRow } from "./NeedRow.tsx";
-import { needAfter } from "./next-need.ts";
+import { needAfter } from "@applycalm/core/phone-side/next-need";
 
 interface NextNeedProps {
   /** The application the person is at, once the computer answered. */

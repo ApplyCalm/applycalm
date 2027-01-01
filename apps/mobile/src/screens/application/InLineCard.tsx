@@ -7,7 +7,7 @@ import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { useLink } from "../../use.ts";
 import { LimitNote } from "../LimitNote.tsx";
-import { type LineRow, lineRows } from "../line-rows.ts";
+import { type LineRow, lineRows } from "@applycalm/core/phone-side/line-rows";
 import { reasonOf, startOf, WAITS } from "../line-words.ts";
 import type { CardOf } from "./card.ts";
 

@@ -1,16 +1,11 @@
 // An application open on the phone: what it shows, and what became of each press on it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { NEW_REVIEW } from "../../src/jobs/cv-review.ts";
-import type { Press } from "../../src/jobs/press.ts";
-import { CALL_MS } from "@applycalm/core/phone-side/calls";
-import {
-  connection,
-  LIMIT,
-  needs,
-  nextCall,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import type { PhoneJob } from "../../src/phone-link/job.ts";
+import { NEW_REVIEW } from "../../src/phone-side/cv-review.ts";
+import type { Press } from "../../src/phone-side/press.ts";
+import { CALL_MS } from "../../src/phone-side/calls.ts";
+import { connection, LIMIT, needs, nextCall } from "./phone-here.ts";
 import {
   ANSWER,
   ANSWERED,

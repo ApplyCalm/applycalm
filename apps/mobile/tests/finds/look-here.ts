@@ -13,7 +13,7 @@ import {
   needs,
 } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { type Guest, until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
-import { callsOf, callTo } from "../jobs/open-here.ts";
+import { callsOf, callTo } from "../../../../packages/core/tests/phone-side/open-here.ts";
 
 const FIND_CALLS = [
   ...FIRST_CALLS,

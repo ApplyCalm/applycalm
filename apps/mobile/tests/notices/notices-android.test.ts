@@ -3,7 +3,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { NoticesWay } from "@applycalm/core/phone-link/notices";
 import { Redacted, Schema } from "effect";
-import { callsOf } from "../jobs/open-here.ts";
+import { callsOf } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { ANDROID, GOOGLE_TOKEN, NAMED, noticesHere, takes } from "./notices-here.ts";
 

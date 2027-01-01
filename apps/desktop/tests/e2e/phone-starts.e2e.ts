@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { LinkStarted, PhoneApplications } from "@applycalm/core/phone-link/applications";
 import { Schema } from "effect";
-import { ApplicationList } from "../../../mobile/src/jobs/application-list.ts";
+import { ApplicationList } from "@applycalm/core/phone-side/application-list";
 import { StartLink } from "../../../mobile/src/jobs/start-link.ts";
 import { chosenRows, joined } from "../../../mobile/src/screens/applications/rows.ts";
 import { keepsName } from "../../../mobile/src/settings/phone-name.ts";

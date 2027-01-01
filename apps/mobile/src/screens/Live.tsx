@@ -21,7 +21,7 @@ import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { type JobNow, QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
-import { formReady, heldOn } from "./application/waits.ts";
+import { formReady, heldOn } from "@applycalm/core/phone-side/waits";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { Offline } from "./live/Offline.tsx";

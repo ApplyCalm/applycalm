@@ -1,15 +1,10 @@
 // The applications a phone has open belong to the computer it is paired with.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { JobDesk } from "../../src/jobs/desk.ts";
-import {
-  here,
-  LIMIT,
-  paired,
-  state,
-} from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { JobDesk } from "../../src/phone-side/desk.ts";
+import { here, LIMIT, paired, state } from "./phone-here.ts";
 import { callTo, give, JOB } from "./open-here.ts";
-import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
+import { until } from "./test-computer.ts";
 
 void test("nothing of an application stays once the phone has no computer", LIMIT, () =>
   here(async (at) => {

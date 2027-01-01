@@ -8,7 +8,7 @@ import { SheetTitle } from "../parts/SheetTitle.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
-import type { LineRow, Step } from "./line-rows.ts";
+import type { LineRow, Step } from "@applycalm/core/phone-side/line-rows";
 import { reasonOf, startOf } from "./line-words.ts";
 import { SheetCancel, SheetHead } from "./live/sheet-ends.tsx";
 

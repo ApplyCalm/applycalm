@@ -16,7 +16,7 @@ import {
   sending,
   sendsSame,
   switchesPress,
-} from "../../src/jobs/cv-review.ts";
+} from "../../src/phone-side/cv-review.ts";
 
 const line = (index: number, text = "Ran the shop.") => ({ text, change: { index, sources: [] } });
 const original = { name: "cv.pdf", goes: true, hasText: true };

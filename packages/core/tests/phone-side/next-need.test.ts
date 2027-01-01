@@ -1,9 +1,9 @@
 // What the person goes on with after one application, without the list between them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { needAfter, nextNeed } from "../../src/screens/next-need.ts";
-import { ANSWERED, JOB } from "../jobs/open-here.ts";
-import { ROW } from "../../../../packages/core/tests/phone-side/phone-here.ts";
+import { needAfter, nextNeed } from "../../src/phone-side/next-need.ts";
+import { ANSWERED, JOB } from "./open-here.ts";
+import { ROW } from "./phone-here.ts";
 
 const need = (application: string) => ({ ...ROW, application });
 

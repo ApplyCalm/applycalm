@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { keepsName } from "../../src/settings/phone-name.ts";
-import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import {
   connection,
   here,

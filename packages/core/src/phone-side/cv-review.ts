@@ -1,7 +1,7 @@
 // What the person sets on the card of the CV's changes before they send it: which changes they
 // keep, which file goes and their comments. The rules are those of the desktop's card
 // (renderer/workspace/cv-keep.ts), so a CV goes out the same from either.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { PhoneJob } from "../phone-link/job.ts";
 import { type Commented, isIn, type Press } from "./press.ts";
 
 /** The longest comment on one change the computer takes (the desktop's shared/cv-ask.ts). */

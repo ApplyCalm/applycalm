@@ -2,7 +2,7 @@ import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import { offeredIn } from "../../jobs/cv-review.ts";
+import { offeredIn } from "@applycalm/core/phone-side/cv-review";
 import { Initial } from "../../parts/Initial.tsx";
 import { type Mark, Marked } from "../../parts/Marked.tsx";
 import { Outside } from "../../parts/Outside.tsx";
@@ -11,8 +11,8 @@ import { Words } from "../../parts/Words.tsx";
 import { useBeside } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { needMark, needWords } from "../need-words.ts";
-import { headLine } from "./head-line.ts";
-import { type Step, stepsOf } from "./steps.ts";
+import { headLine } from "@applycalm/core/phone-side/head-line";
+import { type Step, stepsOf } from "@applycalm/core/phone-side/steps";
 
 type Line = NonNullable<ReturnType<typeof headLine>>;
 

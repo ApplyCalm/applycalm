@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { FIRST_CALLS } from "@applycalm/core/phone-link/messages";
 import { MyProfile } from "../../src/profile/my-profile.ts";
 import { allowed } from "../jobs/cv-here.ts";
-import { callsOf, callTo, refuse } from "../jobs/open-here.ts";
+import { callsOf, callTo, refuse } from "../../../../packages/core/tests/phone-side/open-here.ts";
 import { here, LIMIT } from "../../../../packages/core/tests/phone-side/phone-here.ts";
 import { until } from "../../../../packages/core/tests/phone-side/test-computer.ts";
 import { answers, knows, PROFILE, returns } from "./profile-here.ts";

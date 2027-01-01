@@ -1,4 +1,4 @@
-import type { Need } from "./need-lines.ts";
+import type { Need } from "./needs.ts";
 
 interface Groups {
   readonly ready: readonly Need[];
