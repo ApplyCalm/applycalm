@@ -2,6 +2,7 @@
 // two inputs in the same application, and never a pause of more than a minute.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { activeTime, applicationAt } from "../../src/main/active-time.ts";
 
 const SECOND = 1000;
@@ -84,6 +85,8 @@ void test("what is asked for waits for the time still being written", async () =
   const order: string[] = [];
   const kept = time.kept().then(() => order.push("kept"));
   const wrote = writing.promise.then(() => order.push("wrote"));
+  await setImmediate();
+  assert.deepEqual(order, []);
   writing.resolve();
   await Promise.all([kept, wrote, leaving]);
   assert.deepEqual(order, ["wrote", "kept"]);

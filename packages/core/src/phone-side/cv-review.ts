@@ -4,7 +4,7 @@
 import type { PhoneJob } from "../phone-link/job.ts";
 import { type Commented, isIn, type Press } from "./press.ts";
 
-/** The longest comment on one change the computer takes (the desktop's shared/cv-ask.ts). */
+/** The longest comment on one change the computer takes. */
 export const COMMENT_MAX = 500;
 
 export type CvChanges = NonNullable<PhoneJob["cvChanges"]>;

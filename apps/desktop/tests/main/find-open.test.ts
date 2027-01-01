@@ -179,13 +179,19 @@ void test("a list a script draws is read once it stays the same", async () => {
   assert.equal(page.times(), 5);
 });
 
-void test("a page that asks for a password is read once, and one with no list to the end", async () => {
+void test("a page that asks for a password is read once, and one with no list to the end", async (t) => {
   const signIn = answers([{ refused: "signIn" }]);
   assert.deepEqual(await readDrawn(signIn.read, HELD, PACE), { refused: "signIn" });
   assert.equal(signIn.times(), 1);
-  const empty = answers([EMPTY, EMPTY, EMPTY]);
-  assert.equal(await readDrawn(empty.read, HELD, { ...PACE, most: 50 }), EMPTY);
-  assert.ok(empty.times() > 2, "it was read until its time was over");
+  // Each read takes 20 ms of a clock that the test moves, so the third ends the time there is.
+  t.mock.timers.enable({ apis: ["Date"] });
+  const empty = answers([EMPTY]);
+  const read = () => {
+    t.mock.timers.tick(20);
+    return empty.read();
+  };
+  assert.equal(await readDrawn(read, HELD, { ...PACE, most: 50 }), EMPTY);
+  assert.equal(empty.times(), 3);
 });
 
 void test("a page the person leaves while it is read gives nothing, whatever was read", async () => {
