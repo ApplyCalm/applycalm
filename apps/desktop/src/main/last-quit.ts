@@ -1,6 +1,6 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { dirname } from "node:path";
-import { noteClosedPages } from "@applycalm/core/closed-pages";
+import { endHeldForms, noteClosedPages } from "@applycalm/core/closed-pages";
 import { sweepOriginals } from "@applycalm/core/cv-originals";
 import { putBackKept, wipeDeleted } from "@applycalm/core/delete";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
@@ -51,9 +51,10 @@ export async function settleLastQuit({
   await workspace(endWorkingRuns);
   await workspace(endSideQuestions);
   // How a form ended that the database would not take. It follows its run's end.
-  await journal.replay(workspace, failed);
-  // The page of each form that waited as ready went with the app.
+  const unsent = await journal.replay(workspace, failed);
+  // The page of each form that waited as ready, or for Send it, went with the app.
   await workspace(noteClosedPages);
+  await workspace(endHeldForms(unsent));
   // An approval a lost power cut off leaves the CV files of before it set aside.
   for (const error of await workspace(recoverApprovals(folder))) failed(error);
   // A file that came whole and was not kept yet is kept now.

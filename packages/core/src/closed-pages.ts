@@ -1,10 +1,12 @@
-// The forms that waited as ready when the app closed, whose pages went with it (Next 888).
+// The forms that waited on the person when the app closed, whose pages went with it: one handed over
+// as ready (Next 888), and one held for Send it (Next 1431).
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { movedSince } from "./attention.ts";
 import { byHand, readyAs } from "./page-waits.ts";
-import { append, runsOf } from "./runs.ts";
+import { isKnownEvent } from "./run-events.ts";
+import { append, rewrite, runsOf } from "./runs.ts";
 
 /**
  * Notes, as the app starts, each form that waited as ready when it closed, so it waits on the person
@@ -37,3 +39,45 @@ export const noteClosedPages = Effect.gen(function* () {
   });
   yield* sql.withTransaction(noting);
 });
+
+export type WaitingForm = { readonly run: number; readonly form: string };
+
+/** Each form that waits for Send it by its notes, with its run. As the app starts, no tab holds one. */
+export const waitingForms = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* sql<WaitingForm>`
+    SELECT DISTINCT r.id AS run, json_extract(h.value, '$.form') AS form
+    FROM agent_runs r, json_each(r.events_json) h
+    WHERE instr(r.events_json, '"kind":"held"') > 0 AND json_extract(h.value, '$.kind') = 'held'
+      AND NOT EXISTS (
+        SELECT 1 FROM agent_runs o, json_each(o.events_json) e
+        WHERE o.application_id = r.application_id
+          AND json_extract(e.value, '$.kind') IN ('heldEnded', 'heldLetGo')
+          AND json_extract(e.value, '$.form') = json_extract(h.value, '$.form')
+      )
+  `;
+});
+
+const lost = ({ form, at }: { readonly form: string; readonly at: string }) =>
+  [
+    { kind: "heldEnded", form, sent: false, at },
+    { kind: "pageClosed", at },
+  ] as const;
+
+/** Ends `forms` unsent, as the page of each closed with the app when it stopped. */
+export const endHeldForms = (forms: readonly WaitingForm[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    // Beside the hold and at its time, as nobody knows when the app stopped. A note after the run's
+    // own end would hide that the app cut it off.
+    const ending = Effect.forEach(forms, ({ run, form }) =>
+      rewrite(run, (saved) =>
+        saved.flatMap((event) =>
+          isKnownEvent(event) && event.kind === "held" && event.form === form
+            ? [event, ...lost(event)]
+            : [event],
+        ),
+      ),
+    );
+    yield* sql.withTransaction(ending);
+  });

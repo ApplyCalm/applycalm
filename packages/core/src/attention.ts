@@ -155,7 +155,10 @@ function ofRuns(runs: readonly StoredRun[], due: boolean): Attention | undefined
     const key = `made:${String(made.id)}`;
     return { kind: "ready" as const, key, made: pack ? ("pack" as const) : ("email" as const) };
   }
-  const kind = run.state === "working" ? undefined : endKind(lastWord(run.events));
+  // The page of a form that waited for Send it closed with the app, so it is theirs to open again.
+  const lost = !hands && run.events.some((event) => event.kind === "pageClosed");
+  const ended = endKind(lastWord(run.events)) ?? (lost ? "form" : undefined);
+  const kind = run.state === "working" ? undefined : ended;
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }
 

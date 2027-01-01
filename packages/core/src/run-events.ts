@@ -311,7 +311,7 @@ export const FORM_EVENTS = [
    * asked it to (fill.ts). An earlier build takes it for an event it can't show.
    */
   Schema.Struct({ kind: Schema.Literal("formGone"), ...at }),
-  /** The app closed on a form that waited as ready, and the page it was on with it (fill.ts). */
+  /** The app closed on a form that waited as ready, or for Send it, and its page with it (fill.ts). */
   Schema.Struct({ kind: Schema.Literal("pageClosed"), ...at }),
   /** The person sent a form on `site` that may have been the application. Only the last is kept. */
   Schema.Struct({

@@ -362,6 +362,8 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     readEnd,
     async () => {
       const note: TurnEnd["note"] = missing ? { kind: "ended", reason: "stopped" } : ended?.note;
+      // The end keeps what nobody answered as unanswered, so what the person just did comes first.
+      await runs.approvals.answersKept(run);
       await workspace(endTurn(run, ended?.state ?? "failed", note));
       saved = true;
     },

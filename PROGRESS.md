@@ -40,6 +40,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 After a crash or a power cut, a form that waited for Send it says "Not sent" in place of asking for a form that is gone, and a CV can go back. The application's row offers "Open form". A form that may have been sent is left as it is (Next 1431).
+- 2027-01-02 A quit keeps the answer to an approval card pressed just before it, and still stops every agent at once. A yes to a step that meets the quit starts nothing (Next 1339).
 - 2027-01-01 Editing a job, a study or a certification in My profile keeps the month of a date whose year stays as it was. It fell back to the year alone (Next 1121).
 - 2027-01-01 What an import of files adds to a job kept out of CVs stays out of them too. The file it came from stops going to employers once the person corrects or removes that line (Next 1082).
 - 2027-01-01 A second computer finds the direct way again as the person comes back to its window, and says again whether they look where that did not arrive. A device cut off by Off counts as gone at once. The text for two computers on different networks says which one needs Away from home.
@@ -68,5 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The test of an event that Codex sends as it stops also reads once the client knows of the stop.
 - 2027-01-01 Two faults planted for the design checks stand where nothing on the page can cover them, so their tests don't lean on the page's layout.
 - 2027-01-01 The app's page gets nothing of Electron's own back when it stops hearing of a change. It got the list of what the preload code hears.
-- 2027-01-01 Five tests of the desktop no longer hang on the machine's pace or on a stand-in, as the council asked. One of them now has a real file that cannot be removed.
-- 2027-01-01 Six tests of the design checks fail now when a check goes blind to an inert page, misses words over the product's name, or takes the focus or a style sheet from the page it reads.

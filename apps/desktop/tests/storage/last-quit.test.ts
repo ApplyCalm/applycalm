@@ -1,4 +1,5 @@
-// What the last quit left in the `downloading` folder, settled as the app starts, on a real workspace.
+// What the last quit left in the `downloading` folder, and the forms it left held, settled as the app
+// starts, on a real workspace.
 // Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import {
@@ -10,6 +11,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  rmdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -17,9 +19,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { heldJournal } from "../../src/main/held-journal.ts";
+import { noteHeld } from "@applycalm/core/held-forms";
+import { HELD_JOURNAL, heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
 import { LIMITS, setUp } from "./downloads-setup.ts";
+import { form, heldNote, lines, SITE } from "./held-setup.ts";
 
 void test("a folder nobody can read holds back no start, and the file in it waits for the next one", async () => {
   const run = await setUp(LIMITS);
@@ -67,12 +72,15 @@ void test("a folder nobody can read holds back no start, and the file in it wait
 });
 
 /** Settles the last quit of `run`, and answers what could not be settled. */
-const settledOf = async (run: Awaited<ReturnType<typeof setUp>>): Promise<readonly unknown[]> => {
+const settledOf = async (
+  run: { readonly opened: Workspace; readonly folder: string },
+  journal = heldJournal(run.folder),
+): Promise<readonly unknown[]> => {
   const failures: unknown[] = [];
   await settleLastQuit({
     workspace: run.opened,
     folder: run.folder,
-    journal: heldJournal(run.folder),
+    journal,
     failed: (error) => failures.push(error),
   });
   return failures;
@@ -140,4 +148,92 @@ void test("a folder of a deleted application that cannot be removed holds back n
     if (existsSync(locked)) chmodSync(locked, 0o700);
     run.close();
   }
+});
+
+const OTHER = "9a1b";
+const UNSURE = "held-unsure.json";
+const unsent = (id: string) => [
+  { kind: "heldEnded", form: id, sent: false },
+  { kind: "pageClosed" },
+];
+const letGo = { kind: "heldLetGo", form: "4f0c" };
+const cutOff = { kind: "ended", reason: "stopped", cutOff: "agent" };
+
+/** A run at work whose page sent the form `4f0c`, which waits for Send it as the app stops. */
+async function holding() {
+  const lined = await lines((id) => id);
+  const { application, folder, workspace: opened } = lined;
+  lined.held.watch.held(form("4f0c"), undefined);
+  await lined.untilTold(1);
+  /** A page sends one more form, in the run there is. */
+  const sends = (id: string) => opened(noteHeld(application, { form: id, site: SITE }));
+  return {
+    ...lined,
+    opened,
+    journal: join(folder, HELD_JOURNAL),
+    unsure: join(folder, UNSURE),
+    sends,
+  };
+}
+
+void test("a form that waited for Send it as the app stopped has ended unsent at the next start", async () => {
+  const run = await holding();
+  for (let starts = 0; starts < 2; starts += 1) assert.deepEqual(await settledOf(run), []);
+  assert.deepEqual(await run.notes(), [heldNote("4f0c"), ...unsent("4f0c"), cutOff]);
+  assert.equal(existsSync(run.unsure), false);
+});
+
+void test("a form the person sent, whose press the database refused, never ends unsent", async () => {
+  const run = await holding();
+  run.refusing.writes = 1;
+  await run.held.watch.letGo(form("4f0c"));
+  assert.equal(existsSync(run.journal), true);
+  assert.deepEqual(await settledOf(run), []);
+  assert.deepEqual(await run.notes(), [heldNote("4f0c"), cutOff, letGo]);
+});
+
+for (const [what, name, plant] of [
+  ["notes that is no list", HELD_JOURNAL, (file: string) => writeFileSync(file, "not a list")],
+  ["notes of another build", HELD_JOURNAL, (file: string) => writeFileSync(file, '[{"kind":"x"}]')],
+  ["notes behind a dead link", HELD_JOURNAL, (file: string) => symlinkSync(`${file}.gone`, file)],
+  ["unsure forms that is no list", UNSURE, (file: string) => writeFileSync(file, "{")],
+] as const)
+  void test(`a file of ${what} leaves the forms open then unsure for good, and no later one`, async () => {
+    const run = await holding();
+    plant(join(run.folder, name));
+    assert.equal((await settledOf(run)).length, 1);
+    await run.sends(OTHER);
+    for (let starts = 0; starts < 2; starts += 1) assert.deepEqual(await settledOf(run), []);
+    const notes = [heldNote("4f0c"), cutOff, heldNote(OTHER), ...unsent(OTHER)];
+    assert.deepEqual(await run.notes(), notes);
+  });
+
+void test("a note the database refuses makes its own form unsure, and does not come back", async () => {
+  const run = await holding();
+  await run.sends(OTHER);
+  // No run has this number, so the note can't be kept.
+  const note = { form: "4f0c", site: SITE, at: "2026-12-22T10:00:00.000Z", run: 9_999 };
+  writeFileSync(
+    run.journal,
+    JSON.stringify([{ kind: "held", application: run.application, note }]),
+  );
+  assert.equal((await settledOf(run)).length, 1);
+  assert.deepEqual(await settledOf(run), []);
+  const notes = [heldNote("4f0c"), heldNote(OTHER), ...unsent(OTHER), cutOff];
+  assert.deepEqual(await run.notes(), notes);
+});
+
+void test("no form ends while the list of the unsure ones can't be written, and the start goes on", async () => {
+  const run = await holding();
+  writeFileSync(run.journal, "not a list");
+  mkdirSync(`${run.unsure}.new`);
+  const journal = heldJournal(run.folder);
+  assert.equal((await settledOf(run, journal)).length, 2);
+  // Nor does a note of this run take the place of the one nobody could read.
+  assert.throws(() => journal.write([]));
+  assert.equal(readFileSync(run.journal, "utf8"), "not a list");
+  rmdirSync(`${run.unsure}.new`);
+  await run.sends(OTHER);
+  assert.equal((await settledOf(run)).length, 1);
+  assert.deepEqual(await run.notes(), [heldNote("4f0c"), cutOff, heldNote(OTHER)]);
 });
