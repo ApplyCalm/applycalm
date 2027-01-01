@@ -1,4 +1,8 @@
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useNavigation, useNavigationState } from "@react-navigation/native";
+import type {
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
+} from "@react-navigation/native-stack";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
@@ -21,6 +25,7 @@ import { LoadingRows } from "./LoadingRows.tsx";
 import { Contact, Wishes } from "./profile/Facts.tsx";
 import { NoProfile } from "./profile/NoProfile.tsx";
 import { Certifications, Jobs, Others, Studies } from "./profile/Work.tsx";
+import { toTab } from "./to-list.ts";
 import { isOutdated, OldBanner, OutdatedBanner } from "./Unreached.tsx";
 
 interface DoneProps {
@@ -31,11 +36,27 @@ interface DoneProps {
 /** How many CVs the line has buttons for. It names them all. */
 const MOST_CVS = 3;
 
+function CheckFiles({ text }: { readonly text: string }) {
+  const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
+  const stack = useNavigationState((state) => state);
+  const action = toTab(stack, "cvsTab");
+  const check = t("profile.told.checkFiles", { section: t("cvs.sent") });
+  return (
+    <Banner icon={CircleAlert} tone="attention" text={`${text} ${check}`} onClose={myProfile.heard}>
+      {action === undefined ? null : (
+        <Button label={t("profile.openCvs")} onPress={() => navigation.dispatch(action)} />
+      )}
+    </Banner>
+  );
+}
+
 /** What a form did, and which CVs send ApplyCalm's PDF from then on, with the way to them. */
 function Done({ told: { how, stopped }, onCv }: DoneProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const text = how === "saved" ? t("cvs.told.saved") : t("profile.told.removed");
+  if (stopped === undefined) return <CheckFiles text={text} />;
   const names = joined(
     stopped.map(({ name }) => name),
     language,

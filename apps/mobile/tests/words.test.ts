@@ -7,6 +7,10 @@ import AGENTS from "../src/agent-names.json" with { type: "json" };
 import ar from "../locales/ar/app.json" with { type: "json" };
 import en from "../locales/en/app.json" with { type: "json" };
 
+void test("the Arabic confirmation warns that taking the computer's version loses local edits", () => {
+  assert.match(ar.clash.help, /^ستفقد ما غيّرته هنا/);
+});
+
 /** The desktop's words as the phone writes them, with the apostrophe of a printed text. */
 const printed = (words: unknown): unknown =>
   typeof words === "string" ? words.replaceAll("'", "’") : words;

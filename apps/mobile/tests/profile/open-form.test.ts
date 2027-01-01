@@ -125,10 +125,35 @@ void test("a save whose answer was lost is told from what the computer has", LIM
       await answers(await back, ["profileRow", 1], value);
       const now = await shown(({ sending }) => sending === undefined);
       assert.equal(now.end ?? now.told, how);
-      assert.deepEqual(done, how === "saved" ? [{ how: "saved", stopped: [] }] : []);
+      assert.deepEqual(done, how === "saved" ? [{ how: "saved", stopped: undefined }] : []);
       assert.equal(now.draft === undefined, how === "saved");
     });
 });
+
+void test(
+  "only the reply to an address change names the CV that switched to ApplyCalm’s PDF",
+  LIMIT,
+  async () => {
+    const stopped = [{ id: "7", name: "Maps" }];
+    for (const lost of [false, true])
+      await openedForm([{ kind: "contact" }, PROFILE], async ({ at, guest, form, done, shown }) => {
+        const place = "Port Merrow";
+        types(form, { place });
+        void form.save();
+        if (lost) {
+          await callTo(guest, "saveContact");
+          assert.ok(PROFILE.contact);
+          await answers(await returns(at), ["getProfile", 1], {
+            ...PROFILE,
+            contact: { ...PROFILE.contact, place },
+            marks: { ...PROFILE.marks, contact: NEXT.mark },
+          });
+        } else await answers(guest, ["saveContact", 1], { stopped });
+        await shown(({ end }) => end === "saved");
+        assert.deepEqual(done, [{ how: "saved", stopped: lost ? undefined : stopped }]);
+      });
+  },
+);
 
 const MSC = { id: "9", what: "MSc", where: "Hill School", from: 2020 };
 const WITH_MSC = { ...PROFILE, studies: [...PROFILE.studies, MSC] };
@@ -145,7 +170,7 @@ void test("a new row whose answer was lost is not added twice", LIMIT, () =>
     await answers(back, ["getProfile", 1], WITH_MSC);
     assert.equal(await answers(back, ["profileRow", 1], mscRow(2020)), "9");
     await shown(({ end }) => end === "saved");
-    assert.deepEqual(done, [{ how: "saved", stopped: [] }]);
+    assert.deepEqual(done, [{ how: "saved", stopped: undefined }]);
     assert.equal(callsOf(back, "saveStudy").length, 0);
   }),
 );
@@ -209,7 +234,7 @@ void test("a removal whose answer was lost is over once the row is gone", LIMIT,
     await callTo(guest, "removeFromProfile");
     await answers(await returns(at), ["profileRow", 1], null);
     await shown(({ end }) => end === "removed");
-    assert.deepEqual(done, [{ how: "removed", stopped: [] }]);
+    assert.deepEqual(done, [{ how: "removed", stopped: undefined }]);
   }),
 );
 

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { type AskedSite, type Opened, openAskedSite } from "@applycalm/core/phone-side/asked-site";
 import { Button } from "../../parts/Button.tsx";
-import { Words } from "../../parts/Words.tsx";
+import { Said } from "../../parts/Said.tsx";
 import { link } from "../../phone.ts";
 import { SPACE } from "../../theme/tokens.ts";
 import { useIsHere } from "../../use.ts";
@@ -33,9 +33,9 @@ export function OpenAskedSite({ card, off, onOpen }: OpenAskedSiteProps) {
     <View style={{ gap: SPACE.s }}>
       <Button kind="quiet" label={words} disabled={off || opening} onPress={() => void press()} />
       {came === "failed" || came === "updateComputer" ? (
-        <Words size="small" tone="danger" accessibilityLiveRegion="polite">
+        <Said size="small" tone="danger">
           {came === "failed" ? t("site.openFailed") : t("job.openSiteTooOld")}
-        </Words>
+        </Said>
       ) : null}
     </View>
   );
