@@ -298,8 +298,7 @@ void test("a message after a form ready to submit makes the fill due again, whic
   inFolder(async (folder) => {
     const application = await approved(folder);
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
-    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
-    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + MINUTE, handOff(fill, READY));
     await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
     assert.equal(await inStore(folder, dueTurn(application)), "none");
     const asked = "Did you put my phone number in?";
@@ -312,7 +311,7 @@ void test("a message after a form ready to submit makes the fill due again, whic
     await atTime(folder, NOW + 3 * MINUTE, takeMessages(application));
     // While that turn works, the old ready form waits on it, not on the person (council on #210).
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
-    await atTime(folder, NOW + 4 * MINUTE, handOff(next, ready));
+    await atTime(folder, NOW + 4 * MINUTE, handOff(next, READY));
     assert.equal(await inStore(folder, dueTurn(application)), "none");
   }));
 
@@ -320,8 +319,7 @@ void test("a message stays unread while the fill turn Hand back started is stopp
   inFolder(async (folder) => {
     const application = await approved(folder);
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
-    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
-    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + MINUTE, handOff(fill, READY));
     await atTime(folder, NOW + MINUTE, endRun(fill, "ended"));
     await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Is my phone in?"));
     const next = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
@@ -347,8 +345,7 @@ void test("a message while a fill that asked hands over as ready makes no fill g
       answerQuestion(application, { number, text: "May", save: false }),
     );
     await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, "Use my work email."));
-    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
-    await atTime(folder, NOW + 3 * MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + 3 * MINUTE, handOff(fill, READY));
     await atTime(folder, NOW + 3 * MINUTE, endRun(fill, "ended"));
     assert.equal(await inStore(folder, dueTurn(application)), "fill");
     assert.equal(await inStore(folder, dueByAnswers(application)), "none");
@@ -396,8 +393,7 @@ void test("a handoff from a turn still at work after the person moved the applic
     const application = await approved(folder);
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
     await atTime(folder, NOW, moveApplication(application, "archived"));
-    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
-    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + MINUTE, handOff(fill, READY));
     assert.deepEqual(await status(folder), [{ status: "archived" }]);
   }));
 
@@ -405,8 +401,7 @@ void test("Hand back leaves a form ready to submit as ready", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
     const fill = await atTime(folder, NOW, startRun(application, "codex"));
-    const ready = { reason: "ready_to_submit" as const, message: "Read it, then submit." };
-    await atTime(folder, NOW + MINUTE, handOff(fill, ready));
+    await atTime(folder, NOW + MINUTE, handOff(fill, READY));
     await inStore(folder, handBack(application));
     assert.deepEqual(await status(folder), [{ status: "ready" }]);
   }));

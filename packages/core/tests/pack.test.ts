@@ -29,7 +29,6 @@ import { addEntry } from "../src/profile.ts";
 import { append, endRun, proposeRoute, RunEnded, runsOf, startRun } from "../src/runs.ts";
 import { approveTailoring, keepTailoring, tailoringOf } from "../src/tailor.ts";
 import { inFolder } from "./folder.ts";
-import { keptMode } from "./kept-mode.ts";
 import { atTime, failure } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -60,7 +59,6 @@ const CV = {
 
 const NOW = Date.UTC(2026, 11, 5, 10, 0);
 
-/** Sets up an application routed as `kind`, with an approved CV when `approved` is true. */
 async function setup(folder: string, kind: "board_only" | "email", approved = true) {
   const application = await atTime(
     folder,
@@ -137,7 +135,7 @@ void test("board_only route asks for a pack turn after Approve CV, then saves pa
     assert.equal(parsed.file, "resume.pdf");
     assert.equal(parsed.answers.length, 1);
     if (process.platform !== "win32")
-      assert.equal((await stat(packFile)).mode & 0o777, keptMode(0o600), "pack.json must be 0600");
+      assert.equal((await stat(packFile)).mode & 0o777, 0o600, "pack.json must be 0600");
 
     const events = (await atTime(folder, NOW + 10_000, runsOf(application))).flatMap(
       (r) => r.events,
@@ -182,11 +180,7 @@ void test("email route asks for an email turn after Approve CV, saves email.json
     assert.equal(parsed.body, DRAFT.body);
     assert.equal(parsed.to, "careers@cedarloom.example");
     if (process.platform !== "win32")
-      assert.equal(
-        (await stat(emailFile)).mode & 0o777,
-        keptMode(0o600),
-        "email.json must be 0600",
-      );
+      assert.equal((await stat(emailFile)).mode & 0o777, 0o600, "email.json must be 0600");
 
     const latest = await atTime(folder, NOW + 10_000, latestEmailDraft(application));
     assert.notEqual(latest, undefined);

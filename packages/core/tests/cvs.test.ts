@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 import {
   addCv,
   type Cv,
@@ -15,6 +14,7 @@ import {
 import { addEntry, type Entry, EntryNotFound } from "../src/profile.ts";
 import { storageLayer } from "../src/storage.ts";
 import { inFolder, run } from "./folder.ts";
+import { atTime } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROLE: Entry = {
@@ -43,9 +43,6 @@ const edit = (entryIds: readonly number[]) => ({ ...cvOf(entryIds), skillOrder: 
 
 // 2026-12-02 at 09:30 UTC, then an hour later, so each saved time is known.
 const NOW = Date.UTC(2026, 11, 2, 9, 30);
-const atTime = <A, E, R>(at: number, effect: Effect.Effect<A, E, R>) =>
-  TestClock.setTime(at).pipe(Effect.andThen(effect));
-const withClock = (folder: string) => Layer.merge(storageLayer(folder), TestClock.layer());
 
 const twoEntries = (folder: string) =>
   run(storageLayer(folder), Effect.all([addEntry(ROLE), addEntry(STUDY)]));
@@ -54,7 +51,7 @@ void test("a CV keeps the entries it shows in its own order, and has not been us
   inFolder(async (folder) => {
     const [role, study] = await twoEntries(folder);
     const cv = cvOf([study, role]);
-    const id = await run(withClock(folder), atTime(NOW, addCv(cv)));
+    const id = await atTime(folder, NOW, addCv(cv));
     assert.deepEqual(await run(storageLayer(folder), listCvs), [
       { id, ...cv, skillOrder: [], lastUsedAt: null, updatedAt: "2026-12-02T09:30:00.000Z" },
     ]);
@@ -90,13 +87,13 @@ void test("a CV that shows an entry kept out of CVs, or one entry twice, is refu
 void test("editing a CV changes it in place, with its time", () =>
   inFolder(async (folder) => {
     const [role, study] = await twoEntries(folder);
-    const id = await run(withClock(folder), atTime(NOW, addCv(cvOf([role]))));
+    const id = await atTime(folder, NOW, addCv(cvOf([role])));
     const edited = {
       ...cvOf([role, study]),
       skillOrder: ["Zendesk", "SQL"],
       summary: "Support engineer and writer.",
     };
-    await run(withClock(folder), atTime(NOW + 3_600_000, updateCv(id, edited)));
+    await atTime(folder, NOW + 3_600_000, updateCv(id, edited));
     assert.deepEqual(await run(storageLayer(folder), listCvs), [
       { id, ...edited, lastUsedAt: null, updatedAt: "2026-12-02T10:30:00.000Z" },
     ]);
@@ -122,8 +119,7 @@ void test("editing a CV that is not there, or with an entry that is not, fails",
 void test("CVs list the last used first, then those never used, the last changed first", () =>
   inFolder(async (folder) => {
     const [role] = await twoEntries(folder);
-    const add = (name: string, at: number) =>
-      run(withClock(folder), atTime(at, addCv({ ...cvOf([role]), name })));
+    const add = (name: string, at: number) => atTime(folder, at, addCv({ ...cvOf([role]), name }));
     const old = await add("Old", NOW);
     const fresh = await add("Fresh", NOW + 1000);
     const used = await add("Used", NOW - 1000);

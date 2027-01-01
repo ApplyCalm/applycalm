@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
-import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import savedSearches from "../../src/migrations/0024_saved_searches.ts";
 import followedEmployers from "../../src/migrations/0030_followed_employers.ts";
@@ -13,7 +11,7 @@ import applications from "../../src/migrations/0006_applications.ts";
 import cvs from "../../src/migrations/0005_cvs.ts";
 import profile from "../../src/migrations/0001_profile.ts";
 import { keyOf } from "../../src/job-standing.ts";
-import { DATABASE_FILE } from "../../src/storage.ts";
+import { layerOf } from "./layer.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
 const EARLIER = {
@@ -25,10 +23,6 @@ const EARLIER = {
   "0030_followed_employers": followedEmployers,
   "0043_job_looks": jobLooks,
 };
-const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fromRecord>[0]) =>
-  SqliteMigrator.layer({ loader: SqliteMigrator.fromRecord(migrations) }).pipe(
-    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
-  );
 
 void test("jobs found before have no words, and no list from before takes those of employers", () =>
   inFolder(async (folder) => {

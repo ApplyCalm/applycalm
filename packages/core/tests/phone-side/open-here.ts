@@ -47,7 +47,6 @@ export const COMMENTS = {
     dropped: [1],
   },
 } as const satisfies Press;
-/** The CV's changes that wait, which hold no line. */
 export const CHANGES = { revision: "a", language: "en", sections: [], off: [] };
 
 export interface Opened {

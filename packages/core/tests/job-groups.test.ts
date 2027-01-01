@@ -122,6 +122,6 @@ void test("a question counts only the jobs still in the list", () => {
 });
 
 void test("a job the person said no to is left out for that, whatever else holds of it", () => {
-  const refused = job({ no: true, wishes: { [WISHES[0]?.text ?? ""]: "no" }, verdict: "out" });
+  const refused = job({ no: true, wishes: { [REMOTE]: "no" }, verdict: "out" });
   assert.deepEqual(groupOf(refused, WISHES, []), { group: "out", because: "saidNo" });
 });

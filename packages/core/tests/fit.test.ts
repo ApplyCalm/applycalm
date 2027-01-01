@@ -50,7 +50,6 @@ import {
   KEPT_OUT,
   cvOf,
   REASONS,
-  FORM,
   HOST,
   BOARD,
   ON_SITE,
@@ -153,9 +152,8 @@ const inSecond = async (folder: string) => {
   const application = await atTime(folder, NOW, addApplication(KESTREL));
   await atTime(folder, NOW, recordJob(folder, application, JOB));
   const runId = await atTime(folder, NOW, startRun(application, "codex"));
-  const url = "https://apply.workable.example/kestrel-maps/j/frontend-maps";
-  await atTime(folder, NOW, proposeRoute(runId, { kind: "employer_site", url, evidence: "x" }));
-  await atTime(folder, NOW, askSite(runId, "apply.workable.example"));
+  await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
+  await atTime(folder, NOW, askSite(runId, HOST));
   return { application, runId };
 };
 
@@ -165,8 +163,7 @@ void test("a proposal waits for a route, and on the employer's site for the pers
     const proposal = { cv: maps, reasons: REASONS, fit: FIT };
     assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof NoRouteYet);
     assert.equal(await run(storageLayer(folder), jobFit(application)), null);
-    const onSite = { kind: "employer_site" as const, url: FORM, evidence: "Its careers page." };
-    await atTime(folder, NOW, proposeRoute(runId, onSite));
+    await atTime(folder, NOW, proposeRoute(runId, ON_SITE));
     assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteNotConfirmed);
     await atTime(folder, NOW, askSite(runId, HOST));
     assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteAskOpen);

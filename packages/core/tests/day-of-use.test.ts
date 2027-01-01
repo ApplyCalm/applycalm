@@ -34,7 +34,6 @@ const turn = async (folder: string, minute: number, of: Turn) => {
   const note = reason === undefined ? undefined : ({ kind: "ended", reason } as const);
   const end = note === undefined ? endRun(run, "ended") : endRun(run, "failed", note);
   await atTime(folder, NOW + (minute + 1) * MINUTE, end);
-  return run;
 };
 interface Turn {
   readonly application: number;

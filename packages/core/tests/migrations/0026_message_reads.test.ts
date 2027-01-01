@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "node:test";
-import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import cvs from "../../src/migrations/0005_cvs.ts";
 import applications from "../../src/migrations/0006_applications.ts";
 import runs from "../../src/migrations/0007_runs.ts";
 import messages from "../../src/migrations/0010_messages.ts";
 import messageReads from "../../src/migrations/0026_message_reads.ts";
-import { DATABASE_FILE } from "../../src/storage.ts";
+import { layerOf } from "./layer.ts";
 import { inFolder, plain, run } from "../folder.ts";
 
 const EARLIER = {
@@ -18,10 +16,7 @@ const EARLIER = {
   "0007_runs": runs,
   "0010_messages": messages,
 };
-const layerOf = (folder: string, migrations: Parameters<typeof SqliteMigrator.fromRecord>[0]) =>
-  SqliteMigrator.layer({ loader: SqliteMigrator.fromRecord(migrations) }).pipe(
-    Layer.provideMerge(SqliteClient.layer({ filename: join(folder, DATABASE_FILE) })),
-  );
+
 const after = (folder: string) =>
   layerOf(folder, { ...EARLIER, "0026_message_reads": messageReads });
 

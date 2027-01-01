@@ -18,7 +18,6 @@ import { inFolder } from "./folder.ts";
 const DAY = "2026-12-10";
 const LATER = "2026-12-14";
 const reminders = (folder: string) => inStore(folder, listFollowUps);
-/** Tells of every reminder whose day came by `day`. */
 const by = (day: string) => takeDue((dueOn) => dueOn <= day);
 /** An application its person moved to Applied, with its reminder on `DAY`. */
 const sent = async (folder: string) => {
