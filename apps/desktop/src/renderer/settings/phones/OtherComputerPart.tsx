@@ -9,26 +9,29 @@ import { useOtherComputer } from "../../other/other-now.ts";
 import { awayHelp } from "../../other/away-words.ts";
 import { OTHER_ROUTE } from "../../other/other-route.ts";
 import { computerTitle, nameIn } from "../../other/other-words.ts";
-import { lostWords, SeeUpdates, TRY_AGAIN, TryNow } from "../../other/Reached.tsx";
+import { Help, lostWords, SeeUpdates, TRY_AGAIN, TryNow } from "../../other/Reached.tsx";
 import { PageLink } from "../../workspace/PageLink.tsx";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
 import { AddComputer } from "./AddComputer.tsx";
 
 interface AddRowProps {
+  /** This build can meet that computer at ApplyCalm's own server later. */
+  readonly knowsServer: boolean;
   /** The other computer took this one off its list. */
   readonly removed: boolean;
   readonly button: RefObject<HTMLButtonElement | null>;
   readonly onAdd: () => void;
 }
 
-function AddRow({ removed, button, onAdd }: AddRowProps) {
+function AddRow({ knowsServer, removed, button, onAdd }: AddRowProps) {
   const { t } = useTranslation();
+  const needs = knowsServer ? t("settings.computer.needsServer") : t("settings.computer.needs");
   return (
     <SettingsRow
       heading="h3"
       title={removed ? t("other.removed") : t("other.add")}
-      description={removed ? t("other.removedHelp") : t("settings.computer.needs")}
+      description={removed ? t("other.removedHelp") : needs}
       control={
         <Button ref={button} size="small" onClick={onAdd}>
           {t("settings.computer.enter")}
@@ -73,6 +76,9 @@ function Forget({ words, detail, computer, onForget }: ForgetProps) {
   );
 }
 
+/** The circle turns inside its square, which stays in line with the name over it. */
+const TURNS = "text-link *:origin-center *:animate-spin motion-reduce:*:animate-none";
+
 interface PairedRowProps {
   readonly view: PairedComputer;
   readonly onForget: () => void;
@@ -83,6 +89,13 @@ function PairedRow({ view, onForget }: PairedRowProps) {
   const computer = nameIn(t, view);
   const { connection } = view;
   const lost = connection === "open" ? undefined : lostWords(t, { ...view, connection }, computer);
+  const waits =
+    lost === undefined || connection !== "calling" ? undefined : (
+      <span className="flex items-center gap-1">
+        <Icon icon={lost.icon} className={TURNS} />
+        {lost.words}
+      </span>
+    );
   const here = (
     <span className="flex items-center gap-1 text-ink">
       <Icon icon={CircleCheck} className="text-success" />
@@ -93,7 +106,9 @@ function PairedRow({ view, onForget }: PairedRowProps) {
     <SettingsRow
       heading="h3"
       title={<bdi className="wrap-anywhere">{computerTitle(t, view)}</bdi>}
-      description={connection === "away" ? t("settings.computer.notHere") : (lost?.words ?? here)}
+      description={
+        connection === "away" ? t("settings.computer.notHere") : (waits ?? lost?.words ?? here)
+      }
       control={
         <>
           <PageLink to={OTHER_ROUTE} words={t("settings.computer.open")} />
@@ -109,7 +124,7 @@ function PairedRow({ view, onForget }: PairedRowProps) {
       {connection === "open" || connection === "calling" ? null : (
         <div className="flex flex-col items-start gap-3">
           {connection === "away" ? (
-            <p className="text-small text-pretty text-ink-muted">{awayHelp(t, view)}</p>
+            <Help of={awayHelp(t, view, computer)} look="text-small" />
           ) : null}
           <div className="flex flex-wrap gap-2">
             <TryNow />
@@ -181,7 +196,12 @@ export function OtherComputerPart({ visible }: { readonly visible: boolean }) {
       {state === "paired" ? <PairedRow view={view} onForget={forget} /> : null}
       {state === "unreadable" ? <UnreadableRow onForget={forget} /> : null}
       {state === "paired" || state === "unreadable" ? null : (
-        <AddRow removed={removed} button={button} onAdd={() => setAdding(true)} />
+        <AddRow
+          knowsServer={"knowsServer" in view}
+          removed={removed}
+          button={button}
+          onAdd={() => setAdding(true)}
+        />
       )}
       {visible && steps ? (
         <AddComputer

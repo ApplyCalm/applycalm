@@ -2,10 +2,8 @@
 // the one that opens them. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
-import { hostname } from "node:os";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright-core";
-import { computerName } from "../../src/main/computer-name.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -23,10 +21,14 @@ import type { Cues } from "./start-options.ts";
 
 type Language = "en" | "ar";
 
-/** What the app calls this computer, which both are here. */
-export const nameOf = (say: Say) => computerName(hostname()).name ?? say("other.title");
-/** The same as it stands inside a sentence. */
-export const inside = (say: Say) => `\u2068${nameOf(say)}\u2069`;
+/** What the two computers call themselves, as both are this one here: the one that holds the
+ * applications, and the one that opens them. */
+export const STUDIO = "Studio computer";
+export const DESK = "Desk computer";
+/** The first one's name as it stands inside a sentence. */
+export const INSIDE = `\u2068${STUDIO}\u2069`;
+/** How the first one starts, on the address of this computer. */
+export const AT_HOME = { ...HERE, APPLYCALM_COMPUTER_NAME: STUDIO } as const;
 
 interface Starts {
   readonly appearance?: "light" | "dark";
@@ -44,7 +46,7 @@ export async function computerWith(
   const folder = freshFolder(`${name}-there`);
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
   const settings = { language, appearance, stepMode: "fill" } as const;
-  const app = await startApp(folder, settings, { ...HERE, ...server });
+  const app = await startApp(folder, settings, { ...AT_HOME, ...server });
   const say = messagesOf(language);
   await importCvs(app.page);
   return { app, folder, say };
@@ -57,7 +59,7 @@ export function otherOne(
   { appearance = "light", server = {} }: Starts = {},
 ) {
   const folder = freshFolder(`${name}-here`);
-  return startApp(folder, { language, appearance }, server);
+  return startApp(folder, { language, appearance }, { APPLYCALM_COMPUTER_NAME: DESK, ...server });
 }
 
 export const part = (page: Page) => page.locator("[data-part=other-computer]");
@@ -97,7 +99,7 @@ export async function adds(here: Page, there: Page, say: Say, folder: string): P
   const waits = dialog(here, say("settings.computer.allow"));
   await shown(waits);
   const question = dialog(there, say("settings.phones.ask"));
-  await shown(question.getByText(nameOf(say), { exact: true }));
+  await shown(question.getByText(DESK, { exact: true }));
   const digits = await digitsIn(question);
   assert.match(digits ?? "", /^\P{Nd}*(\p{Nd}\P{Nd}*){6}$/u);
   assert.equal(await digitsIn(waits), digits);

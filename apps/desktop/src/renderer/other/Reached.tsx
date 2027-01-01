@@ -27,8 +27,19 @@ interface BannerProps {
   readonly icon: LucideIcon;
   readonly tone: string;
   readonly words: string;
-  readonly help?: string | undefined;
+  /** What to check. Each text is a paragraph. */
+  readonly help?: string | readonly string[] | undefined;
   readonly children?: ReactNode;
+}
+
+/** The paragraphs of `of`, or nothing where there are none. */
+export function Help({ of, look }: { readonly of: BannerProps["help"]; readonly look: string }) {
+  const parts = typeof of === "string" ? [of] : (of ?? []);
+  return parts.map((words) => (
+    <p key={words} className={`${look} text-pretty text-ink-muted`}>
+      {words}
+    </p>
+  ));
 }
 
 /** One line over the page, with what the person can do about it. */
@@ -38,9 +49,7 @@ export function Banner({ icon, tone, words, help, children }: BannerProps) {
       <SaidLine icon={icon} tone={tone} words={words}>
         {children}
       </SaidLine>
-      {help === undefined ? null : (
-        <p className="ps-6 text-small text-pretty text-ink-muted">{help}</p>
-      )}
+      <Help of={help} look="ps-6 text-small" />
     </div>
   );
 }
@@ -70,7 +79,7 @@ const TOO_OLD = { icon: Download, tone: "text-attention" };
 export function lostWords(t: TFunction, lost: Lost, computer: string) {
   const words = {
     calling: { ...WAITS, words: t("other.calling", { computer }) },
-    away: { ...NOT_THERE, words: t("other.away", { computer }), help: awayHelp(t, lost) },
+    away: { ...NOT_THERE, words: t("other.away", { computer }), help: awayHelp(t, lost, computer) },
     updatePhone: { ...TOO_OLD, words: t("other.updateHere", { computer }) },
     updateComputer: { ...TOO_OLD, words: t("other.updateThere", { computer }) },
   };
@@ -117,9 +126,7 @@ export function Empty({ icon: Shape, tone, title, help, children }: EmptyProps) 
         <Shape aria-hidden className={`mt-1 size-4 shrink-0 ${tone}`} />
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-heading font-medium text-pretty">{title}</h2>
-          {help === undefined ? null : (
-            <p className="text-body text-pretty text-ink-muted">{help}</p>
-          )}
+          <Help of={help} look="text-body" />
         </div>
       </div>
       {children === undefined ? null : <div className="flex flex-wrap gap-2">{children}</div>}

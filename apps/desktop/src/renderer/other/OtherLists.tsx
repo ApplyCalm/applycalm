@@ -143,6 +143,19 @@ function Everything({ above, view, list }: EveryProps) {
   );
 }
 
+/** That there are no applications there, or were none as far as this computer knows. */
+function NoneThere({ view, computer }: Pick<EveryProps, "view"> & { readonly computer: string }) {
+  const { t } = useTranslation();
+  const lost = useHeld(view.connection !== "open");
+  return (
+    <p className="text-body text-pretty text-ink-muted">
+      {lost
+        ? t("other.noApplicationsBefore", { computer })
+        : t("other.noApplications", { computer })}
+    </p>
+  );
+}
+
 export function OtherLists({ view }: { readonly view: PairedComputer }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -157,9 +170,7 @@ export function OtherLists({ view }: { readonly view: PairedComputer }) {
     return (
       <>
         <ConnectionSaid view={view} over />
-        <p className="text-body text-pretty text-ink-muted">
-          {t("other.noApplications", { computer })}
-        </p>
+        <NoneThere view={view} computer={computer} />
       </>
     );
   return (

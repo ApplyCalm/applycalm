@@ -23,16 +23,17 @@ import { untilKind } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 import {
   adds,
+  AT_HOME,
   type Both,
   computerWith,
   dialog,
-  inside,
-  nameOf,
+  INSIDE,
+  STUDIO,
   otherOne,
   part,
   starts,
 } from "./other-computer-steps.ts";
-import { HERE, press } from "./phone-steps.ts";
+import { press } from "./phone-steps.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
@@ -43,10 +44,10 @@ const TO_FORM = { name: "ac_browser_navigate", arguments: { target: { kind: "con
 
 /** The person takes the other computer off this one, which shows nothing of it then. */
 async function forgets(page: Page, say: Say): Promise<void> {
-  const way = page.getByRole("navigation").getByRole("link", { name: nameOf(say) });
+  const way = page.getByRole("navigation").getByRole("link", { name: STUDIO });
   assert.equal(await way.count(), 1);
   await openSettings(page, "phones");
-  const named = say("settings.computer.forgetNamed", { name: inside(say) });
+  const named = say("settings.computer.forgetNamed", { name: INSIDE });
   await page.getByRole("button", { name: named, exact: true }).click();
   const asks = page.getByRole("alertdialog");
   await shown(asks.getByText(say("settings.computer.forgetChanges")));
@@ -59,9 +60,9 @@ async function forgets(page: Page, say: Say): Promise<void> {
 async function confirmsSite({ page, home, say }: Both): Promise<void> {
   const row = await starts({ page, home, say }, FORM);
   // The list of all others is read later, and may not know this one yet.
-  const none = say("other.noApplications", { computer: inside(say) });
+  const none = say("other.noApplications", { computer: INSIDE });
   assert.equal(await part(page).getByText(none).count(), 0);
-  const sign = say("other.needYou_one", { applications: "1", computer: inside(say) });
+  const sign = say("other.needYou_one", { applications: "1", computer: INSIDE });
   await shown(page.getByRole("navigation").getByTitle(sign, { exact: true }));
   await row.getByRole("link").click();
   await shown(part(page).getByText(new URL(FORM).pathname));
@@ -87,7 +88,7 @@ const sends = (page: Page, say: Say) =>
 async function awayAndBack({ page, home, say }: Both, folder: string): Promise<RunningApp> {
   await shown(question(page), { timeout: STEP_MS });
   await home.close();
-  const away = part(page).getByText(say("other.away", { computer: inside(say) }));
+  const away = part(page).getByText(say("other.away", { computer: INSIDE }));
   await shown(away, { timeout: STEP_MS });
   await question(page).getByRole("textbox").fill(ANSWER);
   assert.equal(await sends(page, say).isDisabled(), true);
@@ -96,7 +97,7 @@ async function awayAndBack({ page, home, say }: Both, folder: string): Promise<R
   // Its page is gone with it, so the turn after the answer opens the form and fills it again.
   const fills = [TO_FORM, ...ASK_TURN.calls.slice(0, -1), ...ANSWERED_TURN.calls.slice(1)];
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns: [{ calls: fills }] })}\n`);
-  const back = await startApp(folder, undefined, HERE);
+  const back = await startApp(folder, undefined, AT_HOME);
   await shown(away, { state: "detached", timeout: STEP_MS });
   return back;
 }
@@ -115,11 +116,8 @@ async function marksApplied(page: Page, say: Say): Promise<void> {
   const asks = page.getByRole("alertdialog");
   await shown(asks.getByText(say("other.applied.ask")));
   await asks.getByRole("button", { name: say("workspace.markApplied"), exact: true }).click();
-  await shown(part(page).getByText(say("other.applied.now", { computer: inside(say) })));
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: nameOf(say) })
-    .click();
+  await shown(part(page).getByText(say("other.applied.now", { computer: INSIDE })));
+  await page.getByRole("navigation").getByRole("link", { name: STUDIO }).click();
   await shown(part(page).getByText(say("status.applied"), { exact: true }));
 }
 
@@ -135,7 +133,7 @@ for (const language of ["en", "ar"] as const)
       ]);
       const { say, folder } = there;
       const { page } = here;
-      const computer = inside(say);
+      const computer = INSIDE;
       let home = there.app;
       try {
         await adds(page, home.page, say, folder);
