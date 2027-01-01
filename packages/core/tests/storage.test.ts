@@ -38,10 +38,12 @@ void test("the database and its WAL sidecars are readable only by the person", (
     try {
       await run(
         storageLayer(folder),
-        Effect.sync(() => {
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`CREATE TABLE permission_test (value INTEGER)`;
           assert.equal(statSync(db).mode & 0o777, keptMode(0o600));
-          if (existsSync(wal)) assert.equal(statSync(wal).mode & 0o777, keptMode(0o600));
-          if (existsSync(shm)) assert.equal(statSync(shm).mode & 0o777, keptMode(0o600));
+          assert.equal(statSync(wal).mode & 0o777, keptMode(0o600));
+          assert.equal(statSync(shm).mode & 0o777, keptMode(0o600));
         }),
       );
     } finally {

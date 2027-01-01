@@ -26,8 +26,8 @@ const confirmCard = (application: number, url: string) =>
     yield* answerCard(application, { domain: new URL(url).hostname, confirmed: true });
   });
 
-/** An application whose alder card the person revoked, with a new alder card waiting for a yes. */
-const revokedThenAsked = (job: string) =>
+/** An application with a new alder card waiting for a yes: a portal's, or one after a revoked one. */
+const askedAgain = (job: string, portal: boolean) =>
   Effect.gen(function* () {
     const appId = yield* addApplication({
       company: null,
@@ -42,39 +42,55 @@ const revokedThenAsked = (job: string) =>
       (each) => each.applicationId === appId && each.domain === ALDER,
     );
     if (row === undefined) return yield* Effect.die(new Error("alder is not confirmed"));
-    yield* revokeConfirmedSite(row.id);
+    if (!portal) yield* revokeConfirmedSite(row.id);
     const runId = yield* startRun(appId, "codex");
     const fresh = "https://careers.alder.example/new";
     yield* proposeRoute(runId, { kind: "employer_site", url: fresh, evidence: "Another." });
-    yield* askSite(runId, ALDER);
+    yield* askSite(runId, ALDER, portal);
     return appId;
   });
 
-/** Reads the route before, beside and after a yes that starts `steps` turns of the scheduler later. */
-const readsAround = (steps: number) =>
+/** Waits `count` turns of the scheduler, or none below zero. */
+const turns = (count: number) =>
+  Effect.forEach(Array.from({ length: Math.max(0, count) }), () => Effect.yieldNow);
+
+/**
+ * Reads the route before, beside and after a yes that starts `steps` turns of the scheduler after
+ * the read, or before it where `steps` is below zero.
+ */
+const readsAround = (steps: number, portal: boolean) =>
   Effect.gen(function* () {
-    const appId = yield* revokedThenAsked(`https://jobs.example.com/race/${steps}`);
+    const appId = yield* askedAgain(`https://jobs.example.com/race/${steps}`, portal);
     const before = yield* employerRoute(appId);
-    const later = Effect.forEach(Array.from({ length: steps }), () => Effect.yieldNow);
+    const read = Effect.andThen(turns(-steps), employerRoute(appId));
     const yes = answerCard(appId, { domain: ALDER, confirmed: true });
-    const both = Effect.all([employerRoute(appId), Effect.andThen(later, yes)], {
+    const both = Effect.all([read, Effect.andThen(turns(steps), yes)], {
       concurrency: "unbounded",
     });
     const [during] = yield* Effect.provideService(both, References.MaxOpsBeforeYield, 1);
     return { before, during, after: yield* employerRoute(appId) };
   });
 
-void test("a route read beside a yes to a revoked host's new card is all from before the yes or all from after it", () =>
-  inFolder(async (folder) => {
-    // The yes starts later in each round, so in one of them it lands between two of the reads.
-    const steps = Array.from({ length: 16 }, (_, each) => each);
-    const rounds = await run(storageLayer(folder), Effect.forEach(steps, readsAround));
-    for (const { before, during, after } of rounds) {
-      assert.notDeepEqual(before, after);
-      const seen = JSON.stringify(during);
-      assert.ok(
-        [before, after].some((each) => JSON.stringify(each) === seen),
-        seen,
+// Only a yes to a portal's card changes the address with the sites.
+for (const [card, portal] of [
+  ["a revoked host's new card", false],
+  ["a portal's card", true],
+] as const)
+  void test(`a route read beside a yes to ${card} is all from before the yes or all from after it`, () =>
+    inFolder(async (folder) => {
+      // The yes starts later in each round, so in one of them it lands between two of the reads.
+      const steps = Array.from({ length: 32 }, (_, each) => each - 16);
+      const rounds = await run(
+        storageLayer(folder),
+        Effect.forEach(steps, (step) => readsAround(step, portal)),
       );
-    }
-  }));
+      for (const { before, during, after } of rounds) {
+        assert.equal(before.address !== after.address, portal);
+        assert.notDeepEqual(before.sites, after.sites);
+        const seen = JSON.stringify(during);
+        assert.ok(
+          [before, after].some((each) => JSON.stringify(each) === seen),
+          seen,
+        );
+      }
+    }));

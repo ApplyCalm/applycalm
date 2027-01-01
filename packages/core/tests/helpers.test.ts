@@ -19,7 +19,7 @@ import {
   stopChildRuns,
   stopHelperRun,
 } from "@applycalm/core/helpers";
-import { keepMessage, toldMessages } from "@applycalm/core/messages";
+import { keepMessage, takeMessages, toldMessages } from "@applycalm/core/messages";
 import { addEntry, type Entry } from "@applycalm/core/profile";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import {
@@ -38,9 +38,8 @@ import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { answerCard } from "./site-card.ts";
-
 import { inFolder } from "./folder.ts";
+import { answerCard } from "./site-card.ts";
 import { inStore } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -126,7 +125,11 @@ async function seedApplication(folder: string) {
 void test("buildHandoverBrief summarizes application state, approved CV, questions, sites, and messages without helper runs", () =>
   inFolder(async (folder) => {
     const { application, cvId, run } = await seedApplication(folder);
+    const helper = await inStore(folder, startHelperRun(run, { harness: "codex" }));
+    const result = "The helper found three missing labels.";
+    await inStore(folder, endHelperRun(helper.id, result));
     const brief = await inStore(folder, buildHandoverBrief(application));
+    assert.ok(!JSON.stringify(brief).includes(result));
     assert.equal(brief.applicationId, application);
     assert.equal(brief.company, "Harbor Grid");
     assert.equal(brief.roleTitle, "Staff UI Engineer");
@@ -213,15 +216,15 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
     );
     assert.equal(child.applicationId, appA);
 
-    // Helper runs must not appear as top-level runs in runsOf() or skew toldMessages().
+    // Helper runs must not appear as top-level runs in runsOf().
     const topRuns = await inStore(folder, runsOf(appA));
     assert.deepEqual(
       topRuns.map((r) => r.id),
       [parentA],
     );
-    await inStore(folder, keepMessage(appA, "Check the second bullet too."));
-    const told = await inStore(folder, toldMessages(appA));
-    assert.deepEqual(told.newMessages, ["Check the second bullet too."]);
+    const message = "Check the second bullet too.";
+    await inStore(folder, keepMessage(appA, message));
+    assert.deepEqual((await inStore(folder, takeMessages(appA))).newMessages, [message]);
 
     // Nested helper delegation is refused.
     const nestedErr = await inStore(
@@ -258,8 +261,11 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
     const stopped = await inStore(folder, stopChildRuns(parentA, "stopped"));
     assert.equal(stopped, MAX_HELPERS_PER_RUN - 1);
 
+    // The helper that did its work is no answer to the message its stopped parent took.
+    await inStore(folder, endRun(parentA, "failed", { kind: "ended", reason: "stopped" }));
+    assert.deepEqual((await inStore(folder, toldMessages(appA))).newMessages, [message]);
+
     // Ended parent run cannot start new helpers.
-    await inStore(folder, endRun(parentA, "ended"));
     const endedErr = await inStore(
       folder,
       Effect.flip(startHelperRun(parentA, { harness: "codex" })),

@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect, Exit } from "effect";
+import { inspect } from "node:util";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { agentChoiceOf, chooseAgent } from "../src/agent-choices.ts";
 import { answerFiles } from "../src/answer-files.ts";
 import { applicationProfiles, giveProfile } from "../src/application-profiles.ts";
-import { recorded } from "./fit-job.ts";
-import { listApplications, applicationFolder, statusOf } from "../src/applications.ts";
+import { applicationFolder, listApplications, statusOf } from "../src/applications.ts";
 import { answerWithFiles } from "../src/attachments.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { chooseCv, dueTurn, recordedJob, waitingFit } from "../src/fit.ts";
@@ -58,6 +58,7 @@ import {
   tailored,
   yes,
 } from "./family.ts";
+import { recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
 import { answerCard } from "./site-card.ts";
 
@@ -238,19 +239,18 @@ void test("an answer to a notice that has changed since goes nowhere", () =>
     assert.equal(await inStore(folder, dueTurn(made)), "none");
   }));
 
-for (const reason of ["tookControl", "byPerson"] as const)
-  void test(`a yes to go on starts no turn after ${reason}`, () =>
-    inFolder(async (folder) => {
-      const id = await tailored(folder);
-      const made = await readyFork(folder, id);
-      await atTime(folder, NOW, goOnPast(made, await holdKey(folder, made)));
-      const fill = await atTime(folder, NOW, startRun(made, "codex"));
-      await atTime(folder, NOW, addRunEvent(fill, { kind: "agent", text: "Filling." }));
-      await atTime(folder, NOW, endRun(fill, "ended", { kind: "ended", reason }));
-      await atTime(folder, NOW, moveApplication(id, "applied"));
-      assert.equal(await atTime(folder, NOW, goOnPast(made, await holdKey(folder, made))), false);
-      assert.equal(await inStore(folder, dueTurn(made)), "fill");
-    }));
+void test("a yes to go on starts no turn on a tab the person took over", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    const made = await readyFork(folder, id);
+    await atTime(folder, NOW, goOnPast(made, await holdKey(folder, made)));
+    const fill = await atTime(folder, NOW, startRun(made, "codex"));
+    await atTime(folder, NOW, addRunEvent(fill, { kind: "agent", text: "Filling." }));
+    await atTime(folder, NOW, endRun(fill, "ended", { kind: "ended", reason: "tookControl" }));
+    await atTime(folder, NOW, moveApplication(id, "applied"));
+    assert.equal(await atTime(folder, NOW, goOnPast(made, await holdKey(folder, made))), false);
+    assert.equal(await inStore(folder, dueTurn(made)), "fill");
+  }));
 
 void test("a fork can start from another CV, which is tailored anew once chosen", () =>
   inFolder(async (folder) => {
@@ -304,11 +304,11 @@ void test("a fork that can't be made leaves no folder and no row", () =>
       // The last thing a fork writes to the database is its folder, on its own row.
       yield* sql`
         CREATE TEMP TRIGGER refuse BEFORE UPDATE OF workspace_dir ON applications
-        BEGIN SELECT RAISE(ABORT, 'no'); END
+        BEGIN SELECT RAISE(ABORT, 'no workspace'); END
       `;
-      return yield* Effect.exit(forkApplication(folder, id));
+      return yield* Effect.flip(forkApplication(folder, id));
     });
-    assert.ok(Exit.isFailure(await atTime(folder, NOW, breaking)));
+    assert.match(inspect(await atTime(folder, NOW, breaking), { depth: 9 }), /no workspace/);
     assert.deepEqual(await inStore(folder, listApplications), before);
     assert.equal(readdirSync(join(folder, "applications")).length, 1);
     assert.equal(existsSync(join(folder, "attachments", "2")), false);

@@ -11,11 +11,8 @@ import {
   stopHelperRun,
 } from "@applycalm/core/helpers";
 import { startRun } from "@applycalm/core/runs";
-import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
-
 import { inFolder } from "./folder.ts";
-import { inStore } from "./test-store.ts";
+import { atTime, inStore, iso, MINUTE } from "./test-store.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const APP = {
@@ -86,34 +83,31 @@ void test("a helper that asks ends with its turn or by a Stop, and what the pers
     assert.deepEqual(await inStore(folder, agreedTo(application)), ["grok"]);
   }));
 
-/** Moves the start of helper `id`, and all it was saved with then, to `at`. */
-const startedAt = (id: number, at: string) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE agent_runs SET started_at = ${at} WHERE id = ${id}`;
-  });
-
 void test("a helper's work counts from the person's yes, and one that never got it did no work", () =>
   inFolder(async (folder) => {
     const application = await inStore(folder, addApplication(APP));
     const parent = await inStore(folder, startRun(application, "codex"));
-    const long = "2026-12-20T09:00:00.000Z";
+    const started = Date.parse("2026-12-20T09:00:00.000Z");
     const start = async (to?: string) => {
-      const { id } = await inStore(
+      const { id } = await atTime(
         folder,
+        started,
         startHelperRun(parent, { harness: "x", task: TASK, asks: to }),
       );
-      await inStore(folder, startedAt(id, long));
       return id;
     };
     await start();
     const agreed = await start("claude");
-    await inStore(folder, agreeTo(application, agreed));
+    await atTime(folder, started + MINUTE, agreeTo(application, agreed));
     await start("grok");
-    await inStore(folder, declineHelper(application, await start("pi:openai")));
-    const [free, yes, waits, no] = await inStore(folder, helpersOf(application));
-    assert.equal(free?.workedFrom, long);
-    assert.ok(yes?.workedFrom && yes.workedFrom > long);
+    await atTime(folder, started + MINUTE, declineHelper(application, await start("pi:openai")));
+    const [free, yes, waits, no] = await atTime(
+      folder,
+      started + 2 * MINUTE,
+      helpersOf(application),
+    );
+    assert.equal(free?.workedFrom, iso(started));
+    assert.equal(yes?.workedFrom, iso(started + MINUTE));
     assert.deepEqual([waits?.workedFrom, no?.workedFrom], [null, null]);
   }));
 

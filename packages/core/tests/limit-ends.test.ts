@@ -4,7 +4,13 @@ import { test } from "node:test";
 import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { addedWith, agentChoiceOf } from "../src/agent-choices.ts";
-import { addApplication, listApplications, type NewApplication } from "../src/applications.ts";
+import {
+  addApplication,
+  ApplicationNotFound,
+  listApplications,
+  type NewApplication,
+} from "../src/applications.ts";
+import { startHelperRun, endHelperRun } from "../src/helpers.ts";
 import { lastLimitEnd } from "../src/limit-ends.ts";
 import { noteDownload } from "../src/downloads.ts";
 import { limitEnd } from "../src/limit-waits.ts";
@@ -128,7 +134,12 @@ void test("a run that ended before another met the limit doesn't hide it, though
         yield* TestClock.setTime(Date.parse("2026-12-03T11:00:00.000Z"));
         const met = yield* startRun(id, "codex");
         yield* addRunEvent(met, codex);
-        yield* ran(id, codex);
+        // A helper of that run, which answers while the run goes on.
+        yield* at("11:15");
+        const helper = yield* startHelperRun(met, { harness: "codex" });
+        yield* addRunEvent(helper.id, codex);
+        yield* endHelperRun(helper.id);
+        assert.deepEqual(yield* lastOf(isCodex), [null, null]);
         yield* TestClock.setTime(Date.parse("2026-12-03T12:00:00.000Z"));
         yield* endRun(met, "failed", limit(RESET));
         const stands = yield* lastOf(isCodex);
@@ -181,7 +192,15 @@ void test("an application is added with its agent, or not at all", () =>
       Effect.gen(function* () {
         const id = yield* addedWith(CLAUDE, addApplication(job));
         // No application has this id, so the pick can't be kept.
-        yield* Effect.exit(addedWith(CLAUDE, Effect.as(addApplication(job), 99)));
+        const inserted: number[] = [];
+        const adding = Effect.map(addApplication(job), (added) => {
+          inserted.push(added);
+          return 99;
+        });
+        const error = yield* Effect.flip(addedWith(CLAUDE, adding));
+        assert.deepEqual(error, new ApplicationNotFound({ id: 99 }));
+        assert.equal(inserted.length, 1);
+        assert.ok(!(yield* listApplications).some((row) => inserted.includes(row.id)));
         return [yield* agentChoiceOf(id), (yield* listApplications).length] as const;
       }),
     );

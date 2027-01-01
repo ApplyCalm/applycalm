@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect, Schema } from "effect";
-import { addApplication, keepFoundLink, recordJob } from "../src/applications.ts";
+import { Schema } from "effect";
+import { addApplication, keepFoundLink, listApplications, recordJob } from "../src/applications.ts";
 import { addCv, CvNotFound, listCvs } from "../src/cvs.ts";
 import {
   chooseCv,
@@ -106,26 +106,33 @@ void test("a proposal keeps the CV and why in the run's feed, and the fit card w
     assert.equal(await dueOf(folder, application), "none");
   }));
 
+/** All that a proposal or a choice may change of `application`, with the row of each one. */
+const savedFit = async (folder: string, application: number) => ({
+  rows: await columns(folder),
+  listed: await run(storageLayer(folder), listApplications),
+  fit: await run(storageLayer(folder), jobFit(application)),
+  runs: await run(storageLayer(folder), runsOf(application)),
+});
+
 void test("a CV that is not the person's, or a job not read yet, is refused, and nothing is kept", () =>
   inFolder(async (folder) => {
     const { application, runId, maps } = await recorded(folder);
+    const before = await savedFit(folder, application);
     const unknown = await failure(
       folder,
       proposeCv(runId, { cv: maps + 100, reasons: REASONS, fit: FIT }),
     );
     assert.ok(unknown instanceof CvNotFound);
+    assert.deepEqual(await savedFit(folder, application), before);
     const unread = await atTime(folder, NOW, addApplication(KESTREL));
     const unreadRun = await atTime(folder, NOW, startRun(unread, "codex"));
+    const started = await savedFit(folder, unread);
     const early = await failure(
       folder,
       proposeCv(unreadRun, { cv: maps, reasons: REASONS, fit: FIT }),
     );
     assert.ok(early instanceof JobNotRecorded);
-    const runs = await run(storageLayer(folder), runsOf(application));
-    assert.deepEqual(
-      runs.flatMap((kept) => kept.events).map((event) => event.kind),
-      ["agent"],
-    );
+    assert.deepEqual(await savedFit(folder, unread), started);
   }));
 
 void test("while a fit card or a site question waits on the person, the run proposes no CV", () =>
@@ -211,17 +218,21 @@ void test("a choice after the person moved the application out of work sets its 
 
 void test("a choice with no fit card waiting, or of a CV that is not there, changes nothing", () =>
   inFolder(async (folder) => {
-    const { application, runId, maps } = await recorded(folder);
+    const { application, runId, maps, support } = await recorded(folder);
+    const before = await savedFit(folder, application);
     const none = await failure(folder, chooseCv(application, maps, "en"));
     assert.ok(none instanceof NoFitProposed);
+    assert.deepEqual(await savedFit(folder, application), before);
     await atTime(folder, NOW, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+    const proposed = await savedFit(folder, application);
     const gone = await failure(folder, chooseCv(application, maps + 100, "en"));
     assert.ok(gone instanceof CvNotFound);
-    const twice = await failure(
-      folder,
-      Effect.andThen(chooseCv(application, maps, "en"), chooseCv(application, maps, "en")),
-    );
+    assert.deepEqual(await savedFit(folder, application), proposed);
+    await atTime(folder, NOW, chooseCv(application, maps, "en"));
+    const chosen = await savedFit(folder, application);
+    const twice = await failure(folder, chooseCv(application, support, "de"));
     assert.ok(twice instanceof NoFitProposed);
+    assert.deepEqual(await savedFit(folder, application), chosen);
     assert.deepEqual(await columns(folder), [{ status: "in_progress", cv: maps }]);
   }));
 
@@ -356,22 +367,24 @@ void test("once the person chose a CV or skipped, the run proposes no other, and
     const { application, runId, maps, support } = await recorded(folder);
     await atTime(folder, NOW, proposeCv(runId, { cv: support, reasons: REASONS, fit: FIT }));
     await atTime(folder, NOW, skipFit(application));
+    const first = await savedFit(folder, application);
     const skipped = await failure(
       folder,
       proposeCv(runId, { cv: maps, reasons: REASONS, fit: LATER_FIT }),
     );
     assert.ok(skipped instanceof FitAnswered);
+    assert.deepEqual(await savedFit(folder, application), first);
     assert.deepEqual(await columns(folder), [{ status: "archived", cv: null }]);
     assert.deepEqual(await run(storageLayer(folder), jobFit(application)), FIT);
 
     const other = await recorded(folder);
     await atTime(folder, NOW, proposeCv(other.runId, { cv: support, reasons: REASONS, fit: FIT }));
     await atTime(folder, NOW, chooseCv(other.application, maps, "en"));
-    const chosen = await failure(
-      folder,
-      proposeCv(other.runId, { cv: support, reasons: REASONS, fit: FIT }),
-    );
+    const second = await savedFit(folder, other.application);
+    const later = { cv: support, reasons: ["It covers the second role."], fit: LATER_FIT };
+    const chosen = await failure(folder, proposeCv(other.runId, later));
     assert.ok(chosen instanceof FitAnswered);
+    assert.deepEqual(await savedFit(folder, other.application), second);
     const [, kept] = await columns(folder);
     assert.deepEqual(kept, { status: "in_progress", cv: maps });
   }));

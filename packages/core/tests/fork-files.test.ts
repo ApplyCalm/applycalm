@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { inspect } from "node:util";
 import { Effect, Exit } from "effect";
 import { SqlClient } from "effect/sql";
 import { answerWithFiles } from "../src/attachments.ts";
@@ -40,29 +41,29 @@ async function withPictures(folder: string) {
   return { id, all: join(folder, "attachments") };
 }
 
-/** Forks `id` in a store that refuses the row of the second file, once the first is copied. */
+/** Why a fork of `id` fails in a store that refuses the second file's row, with the first copied. */
 const failing = (folder: string, id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`
       CREATE TEMP TRIGGER refuse BEFORE INSERT ON answer_files
       WHEN (SELECT count(*) FROM answer_files) = 3
-      BEGIN SELECT RAISE(ABORT, 'no'); END
+      BEGIN SELECT RAISE(ABORT, 'no second file'); END
     `;
-    return yield* Effect.exit(forkApplication(folder, id));
+    return inspect(yield* Effect.flip(forkApplication(folder, id)), { depth: 9 });
   });
 
-/** The files of the answers of `application`, by the rows that name them. */
+/** The files of the answers of `application`, with the question of each, by the rows that name them. */
 const rowsOf = (folder: string, application: number) =>
   atTime(
     folder,
     NOW,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const rows = yield* sql<{ id: number }>`
-        SELECT id FROM answer_files WHERE application_id = ${application} ORDER BY id
+      return yield* sql<{ file: string; question: number }>`
+        SELECT id || '.png' AS file, question FROM answer_files
+        WHERE application_id = ${application} ORDER BY id
       `;
-      return rows.map(({ id }) => `${String(id)}.png`);
     }),
   );
 
@@ -70,7 +71,7 @@ void test("a fork gets each file of the answers, byte for byte", () =>
   inFolder(async (folder) => {
     const { id, all } = await withPictures(folder);
     const made = await atTime(folder, NOW, forkApplication(folder, id));
-    const copies = await rowsOf(folder, made);
+    const copies = (await rowsOf(folder, made)).map(({ file }) => file);
     assert.equal(copies.length, 2);
     assert.deepEqual(readdirSync(join(all, String(made))).toSorted(), copies.toSorted());
     for (const name of copies)
@@ -91,12 +92,17 @@ for (const [what, replace] of Object.entries(REPLACED))
       const { id, all } = await withPictures(folder);
       const outside = join(folder, "outside.png");
       writeFileSync(outside, OUTSIDE);
-      const [first = ""] = await rowsOf(folder, id);
-      rmSync(join(all, String(id), first));
-      replace(join(all, String(id), first), outside);
+      const [first] = await rowsOf(folder, id);
+      const gone = join(all, String(id), first?.file ?? assert.fail());
+      rmSync(gone);
+      replace(gone, outside);
       const made = await atTime(folder, NOW, forkApplication(folder, id));
-      const [, second] = await rowsOf(folder, made);
-      assert.deepEqual(readdirSync(join(all, String(made))), [second]);
+      const rows = await rowsOf(folder, made);
+      assert.deepEqual(
+        rows.map(({ question }) => question),
+        [1, 2],
+      );
+      assert.deepEqual(readdirSync(join(all, String(made))), [rows[1]?.file]);
       assert.equal(readFileSync(outside, "utf8"), OUTSIDE);
     }));
 
@@ -105,7 +111,7 @@ void test("a fork that fails leaves a folder that was there before it, with its 
     const { id, all } = await withPictures(folder);
     mkdirSync(join(all, "2"));
     writeFileSync(join(all, "2", "kept.txt"), "The person's own.");
-    assert.ok(Exit.isFailure(await atTime(folder, NOW, failing(folder, id))));
+    assert.match(await atTime(folder, NOW, failing(folder, id)), /no second file/);
     assert.deepEqual(readdirSync(join(all, "2")), ["kept.txt"]);
   }));
 
@@ -138,7 +144,7 @@ void test("a fork that meets a file in the place of its copy leaves that file an
 void test("a fork that fails after a file was copied takes it back with its folders", () =>
   inFolder(async (folder) => {
     const { id, all } = await withPictures(folder);
-    assert.ok(Exit.isFailure(await atTime(folder, NOW, failing(folder, id))));
+    assert.match(await atTime(folder, NOW, failing(folder, id)), /no second file/);
     assert.equal(existsSync(join(all, "2")), false);
     assert.equal(readdirSync(join(folder, "applications")).length, 1);
     assert.equal(readdirSync(join(all, "1")).length, 2);

@@ -81,11 +81,16 @@ void test("a deleted application leaves its number and no name in each message t
     const both = [mentions.role, mentions.kestrel];
     await inStore(folder, keepMessage(first, { text: "One.", mentions: both, fields: [CITY] }));
     await inStore(folder, keepMessage(second, { text: "Two.", mentions: [mentions.role] }));
-    assert.deepEqual(await remove(folder, kestrel), [first]);
+    await inStore(folder, keepMessage(second, { text: "Three.", mentions: [mentions.kestrel] }));
+    assert.deepEqual(
+      (await remove(folder, kestrel)).toSorted((a, b) => a - b),
+      [first, second],
+    );
     const marked = [mentions.role, markOf(mentions.kestrel)];
     assert.deepEqual(await kept(folder, first), [{ mentions: marked, fields: [CITY] }]);
     assert.deepEqual(await kept(folder, second), [
       { mentions: [mentions.role], fields: undefined },
+      { mentions: [markOf(mentions.kestrel)], fields: undefined },
     ]);
   }));
 
