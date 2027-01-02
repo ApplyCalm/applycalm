@@ -5,6 +5,7 @@
 import type { ElementHandle, JSHandle } from "playwright-core";
 import { type Before, parentOfOption } from "./combobox-page.ts";
 import { type Element as Control, optionRefused } from "./guard/act.ts";
+import { withCyrillicI } from "./guard/cyrillic-i.ts";
 import { holdsOdd } from "./guard/odd.ts";
 import { namesSending } from "./guard/sends.ts";
 import { isSensitive } from "./guard/sensitive.ts";
@@ -15,16 +16,17 @@ import { writtenOf } from "./written.ts";
  * Whether any option word source, `writtenOf` text, or enclosing listbox, fieldset, landmark, or
  * control group (including group-to-group pairs like `"Number"` + `"Passport"`) is sensitive or
  * holds odd characters. Passes `role: "option"` on option and written strings so standalone
- * `"Bank"` or `"بنك"` industry options stay allowed.
+ * `"Bank"` or `"بنك"` industry options stay allowed. A Latin "i" in a Cyrillic word reads as its own
+ * letter, as in a field's words.
  */
 export function isUnsafeOptionText(
   groups: readonly string[],
   optionTexts: readonly string[],
   written: readonly string[] = [],
 ): boolean {
-  const nonEmptyGroups = groups.filter(Boolean);
-  const nonEmptyParts = optionTexts.filter(Boolean);
-  const nonEmptyWritten = written.filter(Boolean);
+  const nonEmptyGroups = groups.filter(Boolean).map(withCyrillicI);
+  const nonEmptyParts = optionTexts.filter(Boolean).map(withCyrillicI);
+  const nonEmptyWritten = written.filter(Boolean).map(withCyrillicI);
   if (
     nonEmptyGroups.some(holdsOdd) ||
     nonEmptyParts.some(holdsOdd) ||

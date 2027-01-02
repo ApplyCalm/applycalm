@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT } from "./app.ts";
-import { actsInHost } from "./tab-host-run.ts";
+import { actsInHost, select } from "./tab-host-run.ts";
 
 const forms = await startFormServer();
 after(() => forms.close());
@@ -101,10 +101,29 @@ void test("a Latin i in a Cyrillic word leaves a private word private", LIMIT, a
   assert.deepEqual(kept, ["Київ", "", "", ""]);
 });
 
+const pick = (name: string, option: string, means: string) => ({ ...select(name, option), means });
+
+void test(
+  "an ordinary option of a drawn list is chosen with a Latin i in its word, and no other one",
+  LIMIT,
+  async () => {
+    const { answers, kept } = await actsInHost(freshFolder("field-words-drawn"), pageOf("drawn"), [
+      pick("Ваше мiсто", "ВIС", "Your city"),
+      pick("Ваше мiсто", "Iдентифiкацiйний код", "Your city"),
+      pick("Ваше мiсто", "Чернiгiв", "Your city"),
+      // The page does not say that this item is an answer, and it reads as a command.
+      pick("Що далi?", "Надiслати заявку", "What comes next"),
+      pick("Що далi?", "Чекати на дзвiнок", "What comes next"),
+    ]);
+    assert.deepEqual(answers, [THEIRS, THEIRS, ACTED, { refused: "drawn_list" }, ACTED]);
+    assert.deepEqual(kept, ["Чернiгiв", "Чекати на дзвiнок"]);
+  },
+);
+
 /** What a pick of `option` in the list with no name gives on the page `show`, and what it holds. */
-async function pickOn(show: string, option: string) {
+async function pickOn(show: string, option: string, means?: string) {
   const seen = await actsInHost(freshFolder(`field-words-${show}`), pageOf(show), [
-    { kind: "select", role: "combobox", name: "", option },
+    { ...select("", option), ...(means === undefined ? {} : { means }) },
   ]);
   return { answers: seen.answers, kept: seen.kept };
 }
@@ -115,6 +134,10 @@ void test(
   async () => {
     assert.deepEqual(await pickOn("birth", "Oman"), { answers: [ACTED], kept: ["", "Oman"] });
     assert.deepEqual(await pickOn("yours", "الأردن"), { answers: [ACTED], kept: ["", "الأردن"] });
+    assert.deepEqual(await pickOn("latin", "Нiмеччина", "Country"), {
+      answers: [ACTED],
+      kept: ["", "Нiмеччина"],
+    });
   },
 );
 

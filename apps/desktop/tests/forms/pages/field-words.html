@@ -25,6 +25,43 @@
       // A box with no label tied to it, as many forms write one: the words above it and a placeholder.
       const loose = (above, inside) =>
         `<div><label>${above}</label><input type="text" placeholder="${inside}" /></div>`;
+      // What the lists the page draws hold, by the label of each box. Their items say no role.
+      const DRAWN = {
+        "Ваше мiсто": ["ВIС", "Iдентифiкацiйний код", "Чернiгiв"],
+        "Що далi?": ["Надiслати заявку", "Чекати на дзвiнок"],
+      };
+      const drawn = (label, at) =>
+        `<p><label for="box-${at}">${label}</label><input id="box-${at}" role="combobox" aria-expanded="false" /></p>`;
+      const opensList = (box) => {
+        const close = () => {
+          document.getElementById(`${box.id}-list`)?.remove();
+          box.removeAttribute("aria-controls");
+          box.setAttribute("aria-expanded", "false");
+        };
+        const open = () => {
+          close();
+          const list = Object.assign(document.createElement("div"), { id: `${box.id}-list` });
+          for (const words of DRAWN[box.labels[0].textContent]) {
+            const item = Object.assign(document.createElement("div"), {
+              textContent: words,
+              tabIndex: -1,
+            });
+            item.addEventListener("click", () => {
+              box.value = words;
+              close();
+            });
+            list.append(item);
+          }
+          box.after(list);
+          box.setAttribute("aria-controls", list.id);
+          box.setAttribute("aria-expanded", "true");
+        };
+        box.addEventListener("input", open);
+        box.addEventListener("keydown", ({ key }) => {
+          if (key === "ArrowDown") open();
+          if (key === "Escape") close();
+        });
+      };
       const SHOWN = {
         inside: [
           loose("Nama Lengkap", "Nama Sesuai KTP"),
@@ -49,6 +86,11 @@
           ...["Дата народження", "Мiсяць"].map(field),
         ],
         letters: ["Ваше мiсто", "Iдентифiкацiйний код", "ВIС", "Дата рожденiя"].map(field),
+        drawn: Object.keys(DRAWN).map(drawn),
+        latin: [
+          field("Дата народження"),
+          list("Оберіть мiсце народження", ["Україна", "Нiмеччина"]),
+        ],
         birth: [field("Date of birth"), list("--- Select country of birth ---", COUNTRIES)],
         day: [field("Date of birth"), list("Select day", ["Early", "Late", "Any"])],
         dates: [
@@ -66,6 +108,7 @@
       };
       const show = new URLSearchParams(location.search).get("show");
       document.querySelector("form").innerHTML = SHOWN[show].join("");
+      document.querySelectorAll("[role=combobox]").forEach(opensList);
       window.kept = () =>
         Array.from(document.querySelectorAll("input, select"), (one) => one.value);
     </script>

@@ -91,3 +91,11 @@ void test("a box may agree to messages or to sending, and is not named Submit it
       assert.equal(namesSending(name, role), false, `${role} ${name}`);
   }
 });
+
+void test("a name that sends is one with a Latin i in its Cyrillic word too", () => {
+  for (const name of ["Надiслати", "Надiслати заявку", "Вiдправити", "Далi"])
+    assert.equal(namesSending(name, "button"), true, name);
+  assert.equal(namesSending("Надiслати заявку", "checkbox"), true);
+  for (const name of ["Ваше мiсто", "Чернiгiв", "Надiя"])
+    assert.equal(namesSending(name, "button"), false, name);
+});
