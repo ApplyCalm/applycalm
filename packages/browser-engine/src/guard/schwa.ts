@@ -2,8 +2,8 @@
 // like any other, as the owner chose on 2027-01-02, and reads it as an "e" (fold.ts). No other
 // language here writes it, so where it stands in for a vowel of a word the guard's rules know, as in
 // "Pəssport" and "Enviər", the text is an odd one (odd.ts). A step's button with an "ə" goes on only
-// by Azerbaijani's own table (steps.ts). A change here is the owner's to read line by line
-// (AGENTS.md, rule 28).
+// by the table of a language that knows each of its words, and by none of the English ones (steps.ts).
+// A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { isEnglishWord } from "./english.ts";
 import { DROPS, FILES, TAKES } from "./files.ts";
 import { LANGUAGES } from "./languages/all.ts";

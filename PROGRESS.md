@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-03 The documents say which step a button with an "ə" takes and which spellings the guard does not hold, as the code has it (CodeRabbit on #791).
 - 2027-01-03 The part "Now" names what is on `main` by now, #784 to #790, and what is in work.
 - 2027-01-02 The agent fills a form in Azerbaijani. The guard no longer takes its letter "ə" for one that tricks a reader, except in a word of a private field or of a button in English or another language, as "Pəssport" and "Enviər" (Next 1200).
 - 2027-01-02 Two companies under one end of a country, as one.co.uk and two.co.uk, count as two websites. The person's Submit on one no longer waits beside an agent on the other, and both can be worked on at once (Next 1307).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A form that a page sends for a typed date also waits for the person when the page checks that date with its site first, longer than the typing waits (council on the typed dates).
 - 2027-01-02 A date typed in a box whose calendar opens stays once the box is left. Bootstrap's date picker emptied the box and daterangepicker wrote today's date, as both hear of typed text only when a key goes up. ApplyCalm now tells them so, and a form the page sends for it waits for the person.
 - 2027-01-02 A date typed in a box whose calendar opens stays once the box is left. Bootstrap's date picker emptied the box and daterangepicker wrote today's date, as both hear of typed text only when a key goes up. ApplyCalm now tells them so, in the same hold as the typing, and closes the calendar with Escape.
-- 2027-01-02 When a page's own new tab finds no room, the row under the browser's bar asks the person to look at the page before they press again, as its form may have gone out already. It says so once for each press, stays with the tabs it is about, and takes no question's place.
