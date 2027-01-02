@@ -190,3 +190,18 @@ void test("the month is the word beside the day, also where a weekday's word is 
   }
   assert.equal(showsDay("9 mar 2026", { year: 2027, month: 3, day: 9 }), "no");
 });
+
+void test("a box that surely names another month holds a wrong day, wherever the word stands", () => {
+  const day = { year: 2027, month: 3, day: 9 };
+  for (const shown of ["April the 9th, 2027", "April glorp 9, 2027", "9 glorp 2027 April"])
+    assert.equal(showsDay(shown, day), "no", shown);
+  // Small words stand between a month and its day, and say nothing of either.
+  for (const shown of ["March the 9th, 2027", "the 9th of March, 2027", "9 del marzo del 2027"])
+    assert.equal(showsDay(shown, day), "yes", shown);
+  // The sixth of April with its weekday after the month, which reads as "March" in Spanish.
+  assert.equal(showsDay("abril mar 6 2027", { ...day, day: 6 }), "no");
+  assert.equal(showsDay("abril mar 6 2027", { year: 2027, month: 4, day: 6 }), "unnamed");
+  assert.equal(showsDay("abril mar 6 2027", { year: 2027, month: 5, day: 6 }), "no");
+  // "Mar" may be Tuesday, so it is no month for sure.
+  assert.equal(showsDay("mar 9 glorp 2027", { ...day, month: 4 }), "unnamed");
+});

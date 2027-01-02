@@ -18,7 +18,7 @@ export interface Reader {
   readonly textIn: (part: unknown) => string;
   /** What a box holds, or the option a list shows, and nothing for another part. */
   readonly valueIn: (part: unknown) => string | undefined;
-  /** The HTML in a part, and what its boxes hold, which tells whether anything in it changed. */
+  /** The HTML of a part, and what its boxes hold, which tells whether anything on or in it changed. */
   readonly stateOf: (part: unknown) => string;
 }
 
@@ -26,6 +26,19 @@ export interface Reader {
 export function readerOnPage(_: unknown, kit: Kit): Reader {
   const { call, listOf } = kit;
   const kind = (node: unknown) => String(call("Node", "nodeName", node)).toUpperCase();
+  const styleOf = (part: unknown, name: string) => {
+    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
+    const style: unknown =
+      typeof computed === "function" ? Reflect.apply(computed, globalThis, [part]) : undefined;
+    return call("CSSStyleDeclaration", "getPropertyValue", style, name);
+  };
+  // A part with `display: contents` has no box of its own, and is drawn where the part around it is.
+  const isDrawn = (part: unknown): boolean =>
+    call("Element", "checkVisibility", part) === true ||
+    (part !== null &&
+      part !== undefined &&
+      styleOf(part, "display") === "contents" &&
+      isDrawn(call("Node", "parentElement", part)));
   const valueIn = (part: unknown) => {
     if (kind(part) === "INPUT") return String(call("HTMLInputElement", "value", part));
     if (kind(part) !== "SELECT") return undefined;
@@ -37,7 +50,7 @@ export function readerOnPage(_: unknown, kit: Kit): Reader {
     holds: (part, node) => call("Node", "contains", part, node) === true,
     around: (part) => call("Node", "parentElement", part),
     is: (part, what) => call("Element", "matches", part, what) === true,
-    sees: (part) => call("Element", "checkVisibility", part, { visibilityProperty: true }) === true,
+    sees: (part) => isDrawn(part) && styleOf(part, "visibility") === "visible",
     textIn: (part) =>
       listOf(call("Node", "childNodes", part))
         .filter((node) => call("Node", "nodeType", node) === 3)
@@ -46,7 +59,7 @@ export function readerOnPage(_: unknown, kit: Kit): Reader {
     valueIn,
     stateOf: (part) =>
       [
-        call("Element", "innerHTML", part),
+        call("Element", "outerHTML", part),
         ...listOf(call("Element", "querySelectorAll", part, "input, select")).map(valueIn),
       ].join("\n"),
   };
@@ -273,10 +286,14 @@ export function firstColumn(numbers: Numbers, { reader, at }: { reader: Reader; 
   return week.filter(({ x }) => way * x < way * first.x - 1).length;
 }
 
-/** What has to hold as a part is pressed: its calendar is as it was read, and its day still shows. */
+/**
+ * What has to hold as a part is pressed: its calendar is as it was read, its day still shows, and the
+ * lists of its year and its month still stand there with these values.
+ */
 export interface Proof {
   readonly near?: Near | undefined;
   readonly day?: string | undefined;
+  readonly lists?: readonly { readonly on: unknown; readonly value: string }[] | undefined;
 }
 
 /**
@@ -291,10 +308,14 @@ export function pressPart(
 ): boolean {
   const { kit, is, sees, stateOf } = reader;
   const { call } = kit;
-  const { near, day } = proof;
+  const { near, day, lists = [] } = proof;
   const standsIn = (what: string) => call("Element", "closest", part, what) !== null;
   if (near !== undefined && (near.scope === null || stateOf(near.scope) !== near.state))
     return false;
+  const holdsIt = ({ on, value }: { readonly on: unknown; readonly value: string }) =>
+    sees(on) &&
+    call(is(on, "select") ? "HTMLSelectElement" : "HTMLInputElement", "value", on) === value;
+  if (!lists.every(holdsIt)) return false;
   if (!sees(part) || standsIn(':disabled, [aria-disabled="true" i], [inert]')) return false;
   const never = ':any-link, summary, button:not([type="button" i]), input:not([type="button" i])';
   if (standsIn(near === undefined ? never : `${never}, label`)) return false;

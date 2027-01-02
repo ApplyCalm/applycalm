@@ -16,15 +16,21 @@ for (const [at, names] of MONTH_NAMES.entries())
 // "كانون الثاني" has two words, and Mongolian writes some months in three.
 const MOST_WORDS = 3;
 
-/** Each of `words` in its order, the name of a month as the months it may be. */
-export function itemsIn(words: readonly string[]): readonly (string | readonly number[])[] {
-  const items: (string | readonly number[])[] = [];
+/** A word, or the name of a month with the months it may be. */
+interface Item {
+  readonly word: string;
+  readonly months?: readonly number[] | undefined;
+}
+
+/** Each of `words` in its order, those of one month's name as one. */
+export function itemsIn(words: readonly string[]): readonly Item[] {
+  const items: Item[] = [];
   let at = 0;
   while (at < words.length) {
     let long = MOST_WORDS;
     while (long > 1 && !NAMES.has(words.slice(at, at + long).join(" "))) long -= 1;
     const word = words.slice(at, at + long).join(" ");
-    items.push(NAMES.get(word) ?? word);
+    items.push({ word, months: NAMES.get(word) });
     at += long;
   }
   return items;
@@ -36,18 +42,20 @@ const SMALL = new Set(
     .split(" ")
     .map(foldedWords),
 );
+/** Whether `word` is one of the small words that stand beside a month and a year. */
+export const isSmall = (word: string): boolean => SMALL.has(word);
 const isYear = (number: number) => number >= 1000 && number <= 9999;
 
 /** The years, the other numbers and the months in `said`, or nothing when it says any other word. */
 function partsOf(said: string) {
   const words = foldedWords(said);
   const items = itemsIn(words.match(/[^\d ]+/g) ?? []);
-  if (items.some((item) => typeof item === "string" && !SMALL.has(item))) return undefined;
+  if (items.some(({ word, months }) => months === undefined && !isSmall(word))) return undefined;
   const numbers = (words.match(/\d+/g) ?? []).map(Number);
   return {
     years: numbers.filter(isYear),
     others: numbers.filter((one) => !isYear(one)),
-    named: items.filter((item) => typeof item !== "string"),
+    named: items.flatMap(({ months }) => (months === undefined ? [] : [months])),
   };
 }
 

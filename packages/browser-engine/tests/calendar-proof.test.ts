@@ -186,12 +186,31 @@ void test("an arrow beside the calendar says that it turns a month, and nothing 
   assert.equal(around([next, button("x", { text: "Today" })]), undefined);
 });
 
+void test("a name longer than any arrow's is not even read", () => {
+  // Each of its words is an arrow's.
+  const long = "next month ".repeat(20);
+  assert.equal(arrow([title, button("next", { names: "next month ".repeat(5) })]), "next");
+  assert.equal(arrow([title, button("next", { names: long })]), undefined);
+  assert.equal(arrow([title, button("next", { text: long })]), undefined);
+  const next = button("next", { text: "Next month" });
+  assert.equal(arrow([title, next, { names: "date ".repeat(50) }]), undefined);
+  assert.equal(arrowOf(calendar([title, next], { names: "date ".repeat(50) })), undefined);
+  assert.equal(arrowOf(calendar([title, next], { marks: "w ".repeat(1500) })), undefined);
+});
+
+void test("a button around an arrow that stood there before makes it none", () => {
+  const inside = { id: "next", text: "Next month" };
+  assert.equal(arrow([title, button("out", { holds: [inside] })]), "next");
+  const stood = button("out", { stood: true, shows: false, holds: [inside] });
+  assert.equal(arrow([title, stood]), undefined);
+});
+
 void test("a calendar that is too much to read has no arrow", () => {
   const next = button("next", { text: "Next month" });
   const many = Array.from({ length: 20 }, () => ({ marks: "prev" }));
   assert.equal(arrow([title, next, ...many]), undefined);
   // Each part around the words reads them once more.
-  let deep: Part = { text: "‹ ".repeat(3000) };
+  let deep: Part = { marks: "w ".repeat(900) };
   for (let level = 0; level < 200; level += 1) deep = { holds: [deep] };
   assert.equal(arrow([title, next, deep]), undefined);
 });

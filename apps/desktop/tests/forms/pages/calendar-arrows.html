@@ -496,6 +496,28 @@
           setTimeout(() => void fetch("/typed/month", { method: "POST", body: "late" }), 500);
         }),
       });
+      // Asks its site for two slow things, one after the other, and then sends what the form holds.
+      const slowly = (sends) =>
+        void fetch("/late")
+          .then(() => fetch("/late"))
+          .then(sends);
+      const saves = () => void fetch("/typed/month", { method: "POST", body: new FormData(form) });
+      box("turned", "First date", AT(), {
+        html: plain(NEXT),
+        hears: arrow(({ turn }) => {
+          turn(1);
+          slowly(saves);
+        }),
+      });
+      box("chosen", "Good date", AT(), {
+        html: plain(""),
+        hears: (target, { pick }) => {
+          const day = target.closest("[data-on]");
+          if (!day) return;
+          pick(Number(day.dataset.on));
+          slowly(saves);
+        },
+      });
       // Its group asks for something else once the calendar turned.
       box("asked", "Interview date", AT(), {
         html: plain(NEXT),
@@ -518,6 +540,31 @@
           outside ? "<span></span>" : `<span data-on="${day}">${day}</span>`,
         ).join("")}</div>`;
       box("stood", "Shift date", AT(), { html: bare, hears: once, host: around });
+      // The same with a button that has no box of its own, and no part in it that has one.
+      const boxless = document.createElement("div");
+      boxless.innerHTML = '<button type="button" style="display: contents">Next month</button>';
+      presses.boxless = 0;
+      boxless.addEventListener("click", ({ target }) => {
+        if (target.closest("button")) presses.boxless += 1;
+      });
+      document.body.append(boxless);
+      box("unboxed", "Final date", AT(), { html: bare, hears: once, host: boxless });
+      // A click puts a copy in the place of what it was on. That one goes out of the calendar, and
+      // saves from then on as the mouse's button goes down on it.
+      presses.saved = 0;
+      const swaps = (one) => {
+        one.replaceWith(one.cloneNode(true));
+        one.addEventListener("mousedown", () => (presses.saved += 1));
+        document.body.append(one);
+      };
+      box("swaps", "Last day", AT(), {
+        html: plain(NEXT),
+        hears: (target, { count }) => {
+          if (target.closest(".picker-next, [data-on]")) count();
+          const one = target.closest(".picker-next, [data-on]");
+          if (one) swaps(one);
+        },
+      });
       // All of the calendar is one button, which sends.
       box("wrapped", "Next date", AT(), {
         html: (at) => `<div role="button" aria-label="Submit">${plain(NEXT)(at)}</div>`,
