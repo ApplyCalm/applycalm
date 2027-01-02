@@ -757,7 +757,7 @@
       "home": "On your home Wi‑Fi, open ApplyCalm on this phone.",
       "phone": "Get Tailscale on this phone.",
       "signIn": "Open it and allow the VPN it asks for. Sign in with the same account as on the computer, in the same way, and leave it on.",
-      "try": "Turn off Wi‑Fi on this phone, or join another network, and come back here. If your applications load, it works. Connecting can take a few seconds. Then join your home Wi‑Fi again.",
+      "try": "Turn off Wi‑Fi on this phone, or join another network, and wait a minute. Then open Settings in this app. If it shows your computer as Connected, it works. Join your home Wi‑Fi again afterwards.",
       "appStore": "Open Tailscale in the App Store",
       "playStore": "Open Tailscale in Google Play",
       "notOpened": "The store did not open. Open it yourself and search for Tailscale."

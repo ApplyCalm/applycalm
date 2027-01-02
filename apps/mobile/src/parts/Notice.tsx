@@ -36,7 +36,7 @@ export function Notice({ icon, tone, title, help, long = false, children }: Noti
         >
           <Icon icon={icon} tone={tone} size="large" />
         </View>
-        <View style={{ gap: SPACE.s }}>
+        <View style={{ gap: SPACE.s, alignSelf: long ? "stretch" : "auto" }}>
           <Words size="title" weight="strong" heading centred>
             {title}
           </Words>
