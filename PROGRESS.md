@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The check that a test removes its temporary folder knows the app's own removal, which goes through no linked folder on Windows.
 - 2027-01-02 The linter refuses `rmSync` in the code the app ships, as it empties the folder a Windows junction leads to.
 - 2027-01-02 The privacy page names the copy of the installer that Windows keeps, and Next lists what the trial on a Windows PC left open.
 - 2027-01-02 The test build and the end-to-end tests run on Windows. The made-up AI tools are programs there, no test looks into the person's own folders or runs a vendor's install script, and a hidden run takes no key press.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 The first page of a long Arabic CV says to a screen reader that it has the words of the whole CV, and a CV of more than 200,000 characters sends none, as the council asked. A CV whose language is saved by its name is Next 1451.
 - 2027-01-01 A screen reader on the phone hears every line of an Arabic CV of two pages or more. PDF.js misreads Arabic, so the first page carries the CV's own lines, and each later page says that they are there. ApplyCalm on another computer does the same (Next 1450).
 - 2027-01-01 The council's second round on the sidebar and the kept tabs found four more points, now fixed. A phone that lets a page go tells the waiting line too, and two end-to-end tests find Working on again.
-- 2027-01-01 The council found seven gaps in the sidebar and the kept tabs, now fixed. An application refused tabs during the minute of an Undo starts once the minute is over, and after a restart the Continue button of the waiting line stays in sight beside a long Settled list. Two rare cases of the page limit are Next 1452.

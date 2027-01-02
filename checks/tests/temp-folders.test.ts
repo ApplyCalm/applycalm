@@ -25,6 +25,7 @@ void test("one that is removed, one from the shared helper and one inside anothe
   const made = 'const data = mkdtempSync(join(tmpdir(), "store-"));';
   assert.deepEqual(messagesOf(made, "after(() => rmSync(data, { recursive: true }));"), []);
   assert.deepEqual(messagesOf(made, "after(() => rm(data, { recursive: true }));"), []);
+  assert.deepEqual(messagesOf(made, "after(() => removeTreeSync(data));"), []);
   assert.deepEqual(messagesOf('const data = tempFolder("store");'), []);
   assert.deepEqual(messagesOf('const data = mkdtempSync(join(runs, "store-"));'), []);
 });
