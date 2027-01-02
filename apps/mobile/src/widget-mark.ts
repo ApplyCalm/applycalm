@@ -3,7 +3,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExpoConfig } from "expo/config";
-import { withDangerousMod, withXcodeProject } from "expo/config-plugins";
+import { withDangerousMod, withXcodeProject, type XcodeProject } from "expo/config-plugins";
 
 const TARGET = "ExpoWidgetsTarget";
 const CATALOG = "Assets.xcassets";
@@ -44,11 +44,31 @@ export function writeMark(brand: string, ios: string): void {
     copyFileSync(join(brand, filename), join(picture, filename));
 }
 
+/** Adds the step to the part in `project`, which a prebuild with `--no-clean` has already. */
+export function addStep(project: XcodeProject): void {
+  if (project.pbxItemByComment(PHASE, "PBXShellScriptBuildPhase") !== null) return;
+  const target = project.findTargetKey(TARGET);
+  if (target === null) throw new Error(`The project has no target ${TARGET}.`);
+  project.addBuildPhase(
+    [],
+    "PBXShellScriptBuildPhase",
+    PHASE,
+    target,
+    { shellPath: "/bin/sh", shellScript: COMPILES, alwaysOutOfDate: true },
+    undefined,
+  );
+}
+
+/** Whether the app gets that part. A build signed with a free Apple account can go without it. */
+const hasPart = ({ plugins = [] }: ExpoConfig): boolean =>
+  plugins.some((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) === "expo-widgets");
+
 /**
  * Adds the mark to the iPhone's part. The changes to a project run in the reverse order, so this
  * comes before the plugin that makes the part, which the app's config names.
  */
 export function withMark(config: ExpoConfig): ExpoConfig {
+  if (!hasPart(config)) return config;
   const written = withDangerousMod(config, [
     "ios",
     (mod) => {
@@ -58,14 +78,7 @@ export function withMark(config: ExpoConfig): ExpoConfig {
     },
   ]);
   return withXcodeProject(written, (mod) => {
-    const project = mod.modResults;
-    const target = project.findTargetKey(TARGET);
-    if (target === null) throw new Error(`The project has no target ${TARGET}.`);
-    project.addBuildPhase([], "PBXShellScriptBuildPhase", PHASE, target, {
-      shellPath: "/bin/sh",
-      shellScript: COMPILES,
-      alwaysOutOfDate: true,
-    });
+    addStep(mod.modResults);
     return mod;
   });
 }

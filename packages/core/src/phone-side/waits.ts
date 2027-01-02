@@ -143,6 +143,10 @@ const calm = (job: PhoneJob): boolean =>
   job.questions.length === 0 &&
   job.maybeSent === undefined;
 
+/** Whether the application was sent and is at rest, so what stopped the agent before says no more. */
+export const appliedNow = ({ applied, busy, waits }: PhoneJob): boolean =>
+  applied === true && !busy && waits === null;
+
 /** Whether the application neither waits for the person nor has anything to tell them. */
 export const quiet = (job: PhoneJob): boolean => calm(job) && job.settling !== true;
 
