@@ -40,10 +40,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 When a page's own new tab finds no room, the row under the browser's bar asks the person to look at the page before they press again, as its form may have gone out already. It says so once for each press, stays with the tabs it is about, and takes no question's place.
 - 2027-01-02 With ten tabs open, a press in a page that needs a new tab says under the browser's bar that no more fit. Before, it seemed to do nothing (Next 1496).
 - 2027-01-02 A quit waits until the app has saved how each form on its way ended, and asks about the form of a button that only moves on too, as its last step may send the application (Next 1517, last round of the council).
 - 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
-- 2027-01-02 - 2027-01-02 A quit right after the person pressed Submit keeps that the form may have been sent, so the application asks after the next start and nothing sends it a second time by mistake. Select all ends the wait for the site's thanks again, as it can choose in a list (Next 1510 and 1513, after the council).
 - 2027-01-02 Copy and the zoom no longer end the reading of a job list, nor the wait for a site's thanks after the person sent a form (Next 1509, 1510).
 - 2027-01-02 The code for a new phone closes also while the phones can't be read. A screen reader hears each new line of what the guide to Tailscale waits for.
 - 2027-01-02 Settings says when the phones on show may be out of date, and Phone access can still be turned off then. The guide to Tailscale offers Add a phone beside one that was added before, and an old entry says that a newer one has its name (council on the guide, round 1).
@@ -69,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 The phone's page of a computer out of reach says what to check, and a press on Connect again shows Connecting for at least 0.8 seconds.
 - 2027-01-02 The phone's history says how an application was sent: that the site said it arrived, with the site's name, or that the person marked it as applied.
 - 2027-01-02 The council read the fixes of the iPhone trial. The phone reads its safe again by itself once it is back in front, an application that was sent says so also where the agent stopped before, and a briefcase beside the count on the iPhone says that the agent works.
-- 2027-01-02 The iPhone's lock screen and the place beside the camera show the ApplyCalm mark in place of a yellow exclamation mark, as the owner asked. The phone app ran on a real iPhone for the first time: the scan of the code, a whole application with Submit, a notification on the locked phone, VoiceOver, and the way from a mobile network through ApplyCalm's server and through Tailscale.
