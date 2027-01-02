@@ -17,7 +17,9 @@ import { SqlClient } from "effect/sql";
 import type { BackupTrouble } from "../shared/backup.ts";
 import { namesIn } from "./cv-approval.ts";
 import { SAVED, SAVED_PDF } from "./cv-saved.ts";
+import { holdsWhole } from "./downloads.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
+import { HELD_JOURNAL, HELD_UNSURE } from "./held-journal.ts";
 import { isSameOrInside } from "./workspace-export.ts";
 
 export const WORKSPACE = "workspace";
@@ -298,15 +300,26 @@ export async function readBackup(data: string, chosen: string): Promise<Backup> 
   });
 }
 
+// What a workspace holds beside its database once the app worked with it.
+const WORK = ["applications", "attachments", "cvs", HELD_JOURNAL, HELD_UNSURE];
+
+/** Whether the workspace in `folder` has work that only its database names, or that a start clears. */
+const holdsWork = (folder: string): boolean =>
+  WORK.some((name) => existsSync(join(folder, name))) || holdsWhole(folder);
+
 /**
  * Refuses the workspace in `folder` when a newer build changed its database, which this one would
- * open and misread. It only reads, so nothing of the workspace changes.
+ * open and misread, or when its database is as new beside work of the person. A crash can take the
+ * side file that held all of it. It only reads, so nothing of the workspace changes.
  */
 export function refuseNewer(folder: string): void {
   if (!existsSync(join(folder, DATABASE_FILE))) return;
   const database = new DatabaseSync(join(folder, DATABASE_FILE), { readOnly: true });
   try {
-    if (!hasMigrations(database)) return;
+    if (!hasMigrations(database)) {
+      if (holdsWork(folder)) throw new BackupRefused("damaged", true);
+      return;
+    }
     // A number may be left out of the list, so neither its length nor the newest number tells.
     if (migrationsIn(database).some((name) => !MIGRATION_NAMES.includes(name)))
       throw new BackupRefused("otherVersion");
@@ -315,15 +328,16 @@ export function refuseNewer(folder: string): void {
   }
 }
 
-// What a workspace holds beside its database once the app worked with it.
-const BESIDE_DATABASE = ["applications", "attachments", "cvs", `${DATABASE_FILE}-wal`];
-
-/** Whether the files of the workspace in `folder` are there without the database that names them. */
-function lostDatabase(folder: string): boolean {
+/**
+ * What became of the database of the workspace in `folder`, when it is gone or its file is empty and
+ * other files of the workspace are there.
+ */
+function lostDatabase(folder: string): "missing" | "damaged" | undefined {
   const database = statSync(join(folder, DATABASE_FILE), { throwIfNoEntry: false });
   // SQLite takes an empty file for a new database.
-  if (database !== undefined && database.size > 0) return false;
-  return BESIDE_DATABASE.some((name) => existsSync(join(folder, name)));
+  if (database !== undefined && database.size > 0) return undefined;
+  if (!existsSync(join(folder, `${DATABASE_FILE}-wal`)) && !holdsWork(folder)) return undefined;
+  return database === undefined ? "missing" : "damaged";
 }
 
 /**
@@ -331,20 +345,20 @@ function lostDatabase(folder: string): boolean {
  * make a new one among them, and take out the CVs that it does not name.
  */
 export function refuseLost(folder: string): void {
-  if (lostDatabase(folder)) throw new BackupRefused("damaged", true);
+  if (lostDatabase(folder) !== undefined) throw new BackupRefused("damaged", true);
 }
 
 /**
- * How the workspace is at fault: its file can't be read, this build can't use what is in a file that
- * can, or a newer build wrote it.
+ * How the workspace is at fault: its file can't be read, its file is gone, this build can't use what
+ * is in a file that can be read, or a newer build wrote it.
  */
-export type WorkspaceTrouble = "damaged" | "misread" | "newer";
+export type WorkspaceTrouble = "damaged" | "missing" | "misread" | "newer";
 
 /**
  * What is wrong with the workspace in `data` that a start failed on with `cause`, or undefined when
  * it is not at fault. Only the box of a failed start asks, so what keeps it from reading the
  * workspace is no failure of its own here: the start's is logged. It reads a copy, as `readBackup`
- * does, unless the start found a newer build's, which a second look at a damaged one would hide.
+ * does, unless the start refused the workspace for a reason that a second look would hide.
  */
 export async function workspaceTrouble(
   data: string,
@@ -353,7 +367,10 @@ export async function workspaceTrouble(
   if (cause instanceof BackupRefused && cause.reason === "otherVersion") return "newer";
   const folder = join(data, WORKSPACE);
   try {
-    if (lostDatabase(folder)) return "damaged";
+    const lost = lostDatabase(folder);
+    if (lost !== undefined) return lost;
+    // The start found a database as new beside work, which opens well in a copy.
+    if (cause instanceof BackupRefused && cause.unreadable) return "damaged";
     const files = await databaseFilesIn(folder);
     await inLook(data, async (look) => {
       for (const name of files) await copyOne(join(folder, name), join(look, name));

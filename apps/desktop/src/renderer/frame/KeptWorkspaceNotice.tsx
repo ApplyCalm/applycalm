@@ -9,6 +9,15 @@ interface KeptNoticeProps extends ShownKeptWorkspace {
   readonly onData?: boolean;
 }
 
+/** The place of the kept workspace, which the person finds by hand where no program opens a folder. */
+export function KeptFolder({ folder }: Pick<ShownKeptWorkspace, "folder">) {
+  return (
+    <p className="text-small text-ink-muted [text-align:-webkit-match-parent]" dir="ltr">
+      <FilePath path={folder} />
+    </p>
+  );
+}
+
 /**
  * Says where the damaged workspace is that an empty one took the place of, from the start after it
  * until the person puts the notice away (ARCHITECTURE §9).
@@ -28,9 +37,7 @@ export function KeptWorkspaceNotice({ folder, seen, show, dismiss, onData }: Kep
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="text-body font-medium">{t("keptWorkspace.title")}</p>
           <p className="text-small">{t("keptWorkspace.about")}</p>
-          <p className="text-small text-ink-muted [text-align:-webkit-match-parent]" dir="ltr">
-            <FilePath path={folder} />
-          </p>
+          <KeptFolder folder={folder} />
           <p className="text-small">{t("keptWorkspace.restore")}</p>
         </div>
       </div>

@@ -27,25 +27,32 @@ const whereLogged = (text: i18n, log: StartLog): string =>
 export type WayOut = "restore" | "empty" | "quit";
 
 /**
- * The box of a start on a workspace whose file can't be read, that this build can't use, or that a
- * newer build of ApplyCalm wrote. Only the first offers an empty workspace, which would hide work
- * that is whole in the others. The last advises the newest version, so its default button quits and
- * restores nothing. `ways` are its buttons.
+ * The box of a start on a workspace whose file can't be read or is gone, that this build can't use,
+ * or that a newer build of ApplyCalm wrote. Only the first two offer an empty workspace, which would
+ * hide work that is whole in the others. The last advises the newest version, so its default button
+ * quits and restores nothing. `ways` are its buttons.
  */
 export function workspaceTroubleWords(trouble: WorkspaceTrouble, text: i18n, log: StartLog) {
-  const newer = trouble === "newer";
+  const messages = {
+    damaged: text.t("errors.startDamaged"),
+    missing: text.t("errors.startDamaged"),
+    misread: text.t("errors.startMisread"),
+    newer: text.t("errors.startNewer"),
+  };
   const details = {
     damaged: text.t("errors.startDamagedDetail"),
+    missing: text.t("errors.startMissingDetail"),
     misread: text.t("errors.startMisreadDetail"),
     newer: text.t("errors.startNewerDetail"),
   };
-  const empty: readonly WayOut[] = trouble === "damaged" ? ["empty"] : [];
+  const unreadable = trouble === "damaged" || trouble === "missing";
+  const empty: readonly WayOut[] = unreadable ? ["empty"] : [];
   const ways: readonly WayOut[] = ["restore", ...empty, "quit"];
   return {
-    message: newer ? text.t("errors.startNewer") : text.t("errors.startDamaged"),
+    message: messages[trouble],
     detail: `${details[trouble]}\n\n${whereLogged(text, log)}`,
     ways,
-    quitFirst: newer,
+    quitFirst: trouble === "newer",
   };
 }
 

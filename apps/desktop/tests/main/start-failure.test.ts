@@ -9,6 +9,7 @@ import { SignInsEncrypted } from "../../src/main/kept-sign-ins.ts";
 import { NoSandbox } from "../../src/main/sandbox.ts";
 import {
   emptyStartWords,
+  notMovedWords,
   startFailureWords,
   stoppedBefore,
   workspaceTroubleWords,
@@ -102,7 +103,14 @@ void test("the box says whether the saved work is damaged or from a newer versio
   // A file that is whole keeps the two ways it had, as this build alone can't use what is in it.
   const misread = workspaceTroubleWords("misread", text, log);
   assert.deepEqual([misread.ways, misread.quitFirst], [["restore", "quit"], false]);
+  assert.equal(misread.message, text.t("errors.startMisread"));
   assert.ok(misread.detail.startsWith(text.t("errors.startMisreadDetail")));
+  // A database that is gone leaves the same ways as a damaged one.
+  const missing = workspaceTroubleWords("missing", text, log);
+  assert.deepEqual(missing, {
+    ...damaged,
+    detail: `${text.t("errors.startMissingDetail")}\n\n${where}`,
+  });
   assert.deepEqual(newer, {
     message: text.t("errors.startNewer"),
     detail: `${text.t("errors.startNewerDetail")}\n\n${where}`,
@@ -112,8 +120,41 @@ void test("the box says whether the saved work is damaged or from a newer versio
   });
   assert.match(newer.detail, /Releases/);
   // With no copy to restore, the person still reads where to turn.
-  for (const { detail } of [damaged, misread])
-    assert.match(detail, /GitHub\. Don’t post its files/);
+  for (const { detail } of [damaged, missing, misread])
+    assert.match(detail, /GitHub\. Don’t post /);
+});
+
+void test("only a file that can't be read is called damaged, in both languages", async () => {
+  const log = { written: true, file: LOG };
+  for (const [language, word, gone] of [
+    ["en", /damaged/i, /is missing/],
+    ["ar", /تالف/, /مفقود/],
+  ] as const) {
+    const text = await startMainI18n(language);
+    const said = (trouble: "damaged" | "missing" | "misread") => {
+      const { message, detail } = workspaceTroubleWords(trouble, text, log);
+      return `${message}\n${detail}`;
+    };
+    assert.match(said("damaged"), word);
+    assert.doesNotMatch(said("misread"), word);
+    assert.doesNotMatch(said("missing"), word);
+    assert.match(said("missing"), gone);
+  }
+});
+
+void test("the box of a failed move names an open file and a full disk", async () => {
+  const log = { written: true, file: LOG };
+  for (const [language, disk] of [
+    ["en", /disk may be full/],
+    ["ar", /القرص/],
+  ] as const) {
+    const text = await startMainI18n(language);
+    const { message, detail } = notMovedWords(text, log);
+    assert.equal(message, text.t("errors.startNotMoved"));
+    assert.match(detail, disk);
+    // It names the button the person presses again.
+    assert.ok(detail.includes(text.t("errors.startEmpty")));
+  }
 });
 
 void test("the question before an empty start says what goes out of sight and where it is kept", async () => {

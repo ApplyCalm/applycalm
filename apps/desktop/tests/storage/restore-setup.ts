@@ -1,6 +1,7 @@
 // A workspace with an export of it, for the tests of workspace-restore.ts (PRD §5).
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -60,3 +61,15 @@ export const inDatabase = (folder: string, change: string) => {
   database.exec(change);
   database.close();
 };
+
+/** Runs `body` with a file call of Node's own changed by `change`, which gives the way back. */
+export async function patched(change: () => () => void, body: () => Promise<void>) {
+  const undo = change();
+  syncBuiltinESMExports();
+  try {
+    await body();
+  } finally {
+    undo();
+    syncBuiltinESMExports();
+  }
+}

@@ -1,7 +1,17 @@
 // What a failed start finds wrong with its workspace, on real folders and SQLite (ARCHITECTURE §9).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { folderAtStart } from "../../src/main/command/at-start.ts";
@@ -90,13 +100,80 @@ void test("a workspace whose database is gone is refused, and no new one is made
   const refused = { reason: "damaged" };
   const start = () => folderAtStart(data, assert.fail, { keepNone: assert.fail });
   await assert.rejects(start, refused);
-  assert.equal(await workspaceTrouble(data), "damaged");
+  assert.equal(await workspaceTrouble(data), "missing");
   // An empty file in its place is no database either.
   writeFileSync(join(folder, DATABASE_FILE), "");
   await assert.rejects(start, refused);
   assert.equal(await workspaceTrouble(data), "damaged");
   rmSync(join(folder, DATABASE_FILE));
   assert.deepEqual(readdirSync(folder, { recursive: true }), before);
+});
+
+/** A data folder whose workspace holds `files` alone. */
+function holding(files: readonly string[]) {
+  const data = mkdtempSync(join(root, "holding-"));
+  const folder = join(data, "workspace");
+  mkdirSync(folder);
+  for (const file of files) {
+    mkdirSync(dirname(join(folder, file)), { recursive: true });
+    writeFileSync(join(folder, file), "[]");
+  }
+  const start = () => folderAtStart(data, assert.fail, { keepNone: assert.fail });
+  return { data, folder, start };
+}
+
+// Each is work that only the database names, or that a start on a new one would delete.
+const WORK = [
+  "applications/2026-12-20-orchard-lane/job.md",
+  "attachments/1/1.png",
+  "cvs/1/rana.pdf",
+  "held-notes.json",
+  "held-unsure.json",
+  "downloading/whole/1/7f1c/offer.pdf",
+];
+
+void test("any work beside a database that is gone shows that one is lost", async () => {
+  for (const file of WORK) {
+    const { data, start } = holding([file]);
+    await assert.rejects(start, { reason: "damaged" }, file);
+    assert.equal(await workspaceTrouble(data), "missing", file);
+  }
+  // What a page had not finished sending is no work.
+  const { data, folder, start } = holding(["downloading/half"]);
+  mkdirSync(join(folder, "downloading", "whole", "1"), { recursive: true });
+  await start();
+  assert.equal(await workspaceTrouble(data), undefined);
+});
+
+/** Puts a database in `folder` as a crash leaves it that took the side file with its first writes. */
+function blank(folder: string): void {
+  const database = new DatabaseSync(join(folder, DATABASE_FILE));
+  database.exec("PRAGMA user_version = 1");
+  database.close();
+}
+
+void test("a database with nothing in it is lost beside work, and new without any", async () => {
+  for (const file of WORK) {
+    const { data, folder, start } = holding([file]);
+    blank(folder);
+    const refused = await start().catch((error: unknown) => error);
+    assert.ok(refused instanceof BackupRefused, file);
+    assert.equal(await workspaceTrouble(data, refused), "damaged", file);
+  }
+  const { data, folder, start } = holding(["downloading/half"]);
+  blank(folder);
+  // A first start that a crash ended can leave this one too.
+  writeFileSync(join(folder, `${DATABASE_FILE}-wal`), "");
+  await start();
+  assert.equal(await workspaceTrouble(data), undefined);
+});
+
+void test("a database behind a link is not called damaged when a start fails for another reason", async () => {
+  const { data, folder } = await closed();
+  const elsewhere = join(data, "elsewhere.sqlite");
+  renameSync(join(folder, DATABASE_FILE), elsewhere);
+  symlinkSync(elsewhere, join(folder, DATABASE_FILE));
+  assert.equal(await workspaceTrouble(data, new Error("A made-up failure")), undefined);
 });
 
 void test("a workspace that is whole, new or missing is not why a start failed", async () => {

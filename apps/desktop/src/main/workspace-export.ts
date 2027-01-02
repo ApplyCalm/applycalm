@@ -81,7 +81,7 @@ export async function exportWorkspace(
   return target;
 }
 
-/** Renames a folder, and waits up to 3 seconds for a program that reads it, as a Windows scanner does. */
+/** Renames `from`, and waits up to 3 seconds for a program that reads it, as a Windows scanner does. */
 export async function renameHeld(from: string, to: string): Promise<void> {
   for (let tries = 1; ; tries += 1) {
     try {
