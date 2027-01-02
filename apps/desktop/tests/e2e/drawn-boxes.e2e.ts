@@ -53,7 +53,12 @@ const THEIRS = [
   .concat('checkbox "March"', 'checkbox "April"');
 
 const readSeen = Schema.decodeUnknownSync(
-  Schema.Struct({ several: Schema.Unknown, asked: Schema.Unknown, crowd: Schema.Unknown }),
+  Schema.Struct({
+    several: Schema.Unknown,
+    noted: Schema.Unknown,
+    asked: Schema.Unknown,
+    crowd: Schema.Unknown,
+  }),
 );
 const readCrowd = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -96,7 +101,7 @@ void test(
         "div.turns Crane",
         "div.turns Keep my details",
         "div.turns Keep my place",
-        "div.row ✓ I can cook",
+        "div I can cook",
         "div.turns By bus",
         "span Tuesdays",
       ],
@@ -111,6 +116,57 @@ void test(
       none: [],
       ticked: ["mondays", "evening", "packing", "plan", "crane", "keeps", "cook", "bus", "place"],
       address: 1,
+    });
+  },
+);
+
+// Each box of the page with its name, what takes its press and its id, in the page's order.
+const NOTED = [
+  ["I agree to the house rules *", "span.turns I agree to the house rules", "star"],
+  ["* أوافق على القواعد هذا الحقل مطلوب", "span.turns أوافق على القواعد", "arabic"],
+  ["I can lift boxes Please tick this box", "span.turns I can lift boxes", "error"],
+  ["I own safety shoes Tick this to go on", "span.turns I own safety shoes", "alert"],
+  ["I can work alone At night only", "span.turns I can work alone", "told"],
+  ["I have a badge (required)", "span.turns I have a badge", "bracket"],
+  ["I live nearby *", "span.turns I live nearby", "before"],
+  ["I speak to guests *", "span.turns I speak to guests", "deep"],
+  ["I have keys (optional)", "span.turns I have keys", "keys"],
+  ["I have a van (optional)", "span.turns I have a van", "van"],
+  ["I have a licence Please tick the box", "span.turns I have a licence", "licence"],
+  ["Monday Morning", "div.turns Monday", "monday"],
+  ["Tuesday Evening", "div.turns Evening", "evenings"],
+  // Words that take no press let it through to the row.
+  ["I have a car *", "div.row I have a car *", "through"],
+  ["(None of them) *", "span.turns (None of them)", "none"],
+  ["(Any)", "span.turns (Any)", "any"],
+  ["(Other)", "span.turns (Other)", "other"],
+  // Two parts with words on one line, or one on no line that the page tells.
+  ["I can come at once", "div.row I can come at once", "roomless"],
+  ["Yes (recommended)", "span.turns Yes", "yes"],
+  ["No (not today)", "span.turns No", "no"],
+  // Of two lines level with the box the first one wins, and not the taller.
+  ["Wednesday Night", "div.turns Wednesday", "lines"],
+  ["I can start in May", "div.row I can start in May", "parts"],
+] as const;
+
+void test(
+  "the press goes to the words where a star or a message stands beside them",
+  LIMIT,
+  async () => {
+    const { noted } = await run;
+    assert.deepEqual(noted, {
+      ticks: Object.fromEntries(NOTED.map(([name]) => [name, ACTED])),
+      pressed: NOTED.map(([, pressed]) => pressed),
+      // What takes the press says that it sends in the first three, in the last of them by a part around it. Nothing tells which part of the
+      // fourth is for the box, so the press stays on what holds both.
+      unclear: {
+        "(required) Submit application": NO_CHOICE,
+        "(required) your details": NO_CHOICE,
+        "(optional) by noon": NO_CHOICE,
+        "Read the terms I agree": { refused: "answer_not_kept" },
+      },
+      pressedUnclear: ["div.row Read the terms I agree"],
+      ticked: NOTED.map(([, , id]) => id),
     });
   },
 );

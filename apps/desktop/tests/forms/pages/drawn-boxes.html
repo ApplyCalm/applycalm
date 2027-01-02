@@ -34,6 +34,10 @@
         block-size: 0;
         margin-block-end: 40px;
       }
+      .ends {
+        display: flex;
+        align-items: flex-end;
+      }
       .asks::before {
         content: "Date of birth: ";
       }
@@ -257,6 +261,131 @@
       <div class="turns">Loose two</div>
     </template>
 
+    <template id="noted">
+      <form method="post" action="/applications">
+        <!-- Each page part listens on the words alone, and something else says more beside them. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="star" /><span class="square"></span>
+          <span class="turns">I agree to the <a href="#rules">house rules</a></span> <em>*</em>
+        </div>
+        <div class="row" dir="rtl" lang="ar">
+          <em>*</em> <input class="none" type="checkbox" id="arabic" /><span class="square"></span>
+          <span class="turns">أوافق على القواعد</span>
+          <p class="error">هذا الحقل مطلوب</p>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="error" /><span class="square"></span>
+          <span class="turns">I can lift boxes</span>
+          <p class="error">Please tick this box</p>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="alert" /><span class="square"></span>
+          <span class="turns">I own safety shoes</span> <b role="alert">Tick this to go on</b>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="told" aria-describedby="help" />
+          <span class="turns">I can work alone</span> <small id="help">At night only</small>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="bracket" /><span class="square"></span>
+          <span class="turns">I have a badge</span> <small>(required)</small>
+        </div>
+        <div class="row">
+          <span class="turns first">I live nearby</span>
+          <input class="none" type="checkbox" id="before" /> <em>*</em>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="deep" />
+          <div><span class="turns" data-box="deep">I speak to guests</span> <em>*</em></div>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="keys" />
+          <span class="turns">I have keys</span> <small>(optional)</small>
+          <input class="none" type="checkbox" id="van" />
+          <span class="turns">I have a van</span> <small>(optional)</small>
+        </div>
+        <!-- An error under words that stand before the box, and two lines of words before it. -->
+        <div class="row">
+          <span class="turns first">I have a licence</span>
+          <input class="none" type="checkbox" id="licence" />
+          <p class="error">Please tick the box</p>
+        </div>
+        <div class="row">
+          <div>
+            <div class="turns" data-box="monday">Monday</div>
+            <div>Morning</div>
+          </div>
+          <span class="square"></span><input class="none" type="checkbox" id="monday" />
+        </div>
+        <div class="row ends">
+          <div>
+            <div>Tuesday</div>
+            <div class="turns" data-box="evenings">Evening</div>
+          </div>
+          <span class="square"></span><input class="none" type="checkbox" id="evenings" />
+        </div>
+        <!-- The words take no press, so a person's goes through to the row. -->
+        <div class="row turns">
+          <input class="none" type="checkbox" id="through" />
+          <span style="pointer-events: none">I have a car</span> <em>*</em>
+        </div>
+        <!-- Options wholly in brackets, alone and side by side. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="none" />
+          <span class="turns">(None of them)</span> <em>*</em>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="any" /><span class="turns">(Any)</span>
+          <input class="none" type="checkbox" id="other" /><span class="turns">(Other)</span>
+        </div>
+        <!-- Words that take no room of their own stand on no line that the page tells. -->
+        <div class="row turns">
+          <input class="none" type="checkbox" id="roomless" />
+          <b>I can come</b> <span style="display: contents">at once</span>
+        </div>
+        <!-- What takes the press says that it sends, and the whole name does not. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="required" />
+          <small>(required)</small> <span class="turns">Submit application</span>
+        </div>
+        <!-- Words and a note with no element of its own, side by side. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="yes" /><span class="turns">Yes</span>
+          (recommended) <input class="none" type="checkbox" id="no" /><span class="turns">No</span>
+          (not today)
+        </div>
+        <!-- The square is as high as both lines of words, of which the second is the taller. -->
+        <div class="row ends">
+          <div>
+            <div class="turns" data-box="lines">Wednesday</div>
+            <div style="block-size: 40px">Night</div>
+          </div>
+          <span class="square" style="block-size: 60px"></span
+          ><input class="none" type="checkbox" id="lines" />
+        </div>
+        <!-- A style sheet says that what takes the press sends. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="written" />
+          <small>(required)</small> <span class="turns sends">your details</span>
+        </div>
+        <!-- The same for a box on its own: the click on its words goes up through a part that sends. -->
+        <div class="row">
+          <input class="none" type="checkbox" id="upward" /> <small>(optional)</small>
+          <div class="sends" onclick="this.closest('form').requestSubmit()">
+            <span>by noon</span>
+          </div>
+        </div>
+        <!-- Words in several parts on one line. The whole row turns the box, or only one part does. -->
+        <div class="row turns">
+          <input class="none" type="checkbox" id="parts" /><b>I can start</b> <span>in May</span>
+        </div>
+        <div class="row">
+          <input class="none" type="checkbox" id="unclear" />
+          <span>Read the terms</span> <span class="turns" data-box="unclear">I agree</span>
+        </div>
+      </form>
+    </template>
+
     <template id="crowd"></template>
 
     <script>
@@ -294,6 +423,7 @@
       const inside = (node) => (isBox(node) ? node : (node?.querySelector("input") ?? null));
       // The box of a part stands in it, right before it past its square, or right after it.
       const boxOf = (part) => {
+        if (part.dataset.box !== undefined) return document.getElementById(part.dataset.box);
         const own = inside(part);
         if (own !== null) return own;
         if (part.matches(".first")) return inside(part.nextElementSibling);

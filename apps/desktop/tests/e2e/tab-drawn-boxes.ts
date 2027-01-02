@@ -53,6 +53,29 @@ async function severalOf(on: Case) {
   };
 }
 
+/** Boxes whose words stand beside a star, a message or another part with words. */
+async function notedOf(on: Case) {
+  const hidden = await hiddenOf(on, "noted");
+  const tree = await treeOf(on.reader);
+  const names = hidden.map((line) => /"(.*)"/.exec(line)?.[1] ?? "");
+  const unclear = names.filter((name) =>
+    /^Read the terms|Submit application$|(?:your details|by noon)$/.test(name),
+  );
+  const ticks = await ticksOf(
+    on,
+    tree,
+    names.filter((name) => !unclear.includes(name)),
+  );
+  const pressed = await pressedIn(on);
+  return {
+    ticks,
+    pressed,
+    unclear: await ticksOf(on, tree, unclear),
+    pressedUnclear: await pressedIn(on),
+    ticked: await tickedIn(on),
+  };
+}
+
 /** Boxes whose block says something else once they were read: a count, and another question. */
 async function askedOf(on: Case) {
   await hiddenOf(on, "several");
@@ -82,6 +105,11 @@ async function crowdOf(on: Case) {
 export async function drawnBoxesOfTab(run: Run): Promise<void> {
   return withFormReader(run.result, async (reader, page, forms) => {
     const on = { page, reader, run, told: toldTo(page), forms };
-    return { several: await severalOf(on), asked: await askedOf(on), crowd: await crowdOf(on) };
+    return {
+      several: await severalOf(on),
+      noted: await notedOf(on),
+      asked: await askedOf(on),
+      crowd: await crowdOf(on),
+    };
   });
 }

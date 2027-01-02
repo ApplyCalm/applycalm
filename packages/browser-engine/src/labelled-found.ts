@@ -12,8 +12,15 @@ import {
   sharesOnPage,
   sortedOnPage,
 } from "./labelled-beside.ts";
+import { aimOnPage, linesOnPage } from "./labelled-aim.ts";
 import { GROUP_TAGS, groupsOnPage } from "./labelled-groups.ts";
-import { boxesOnPage, elementsOnPage, lookOnPage, wordsOnPage } from "./labelled-look.ts";
+import {
+  type Boxes,
+  boxesOnPage,
+  elementsOnPage,
+  lookOnPage,
+  wordsOnPage,
+} from "./labelled-look.ts";
 import {
   ASKED,
   candidatesOnPage,
@@ -115,14 +122,20 @@ const only = (pairs: Pair[], places: number[]): Pair[] =>
 type Keep = <A extends Held>(handle: A) => A;
 
 /** The search of `frame` for what stands beside a choice with no label. `keep` takes each handle. */
-async function besideIn(frame: Frame, tools: Found["tools"], keep: Keep) {
+async function besideIn(
+  frame: Frame,
+  { tools, boxes }: { tools: Found["tools"]; boxes: JSHandle<Boxes> },
+  keep: Keep,
+) {
   const others = keep(await frame.evaluateHandle(othersOnPage, tools));
   const itemsOf = keep(await frame.evaluateHandle(itemsOnPage, { tools, others }));
   const sort = keep(await frame.evaluateHandle(sortedOnPage));
   const purses = keep(await frame.evaluateHandle(pursesOnPage, tools));
   const purse = keep(await purses.evaluateHandle(({ shared }) => shared));
   const sharesOf = keep(await frame.evaluateHandle(sharesOnPage, { others, itemsOf, sort, purse }));
-  return keep(await frame.evaluateHandle(besideOnPage, { tools, others, sharesOf, purses }));
+  const lines = keep(await frame.evaluateHandle(linesOnPage, { tools, boxes }));
+  const aim = keep(await frame.evaluateHandle(aimOnPage, { tools, lines }));
+  return keep(await frame.evaluateHandle(besideOnPage, { tools, others, sharesOf, purses, aim }));
 }
 
 async function searchIn(frame: Frame, held: Set<Held>): Promise<Found | undefined> {
@@ -140,7 +153,7 @@ async function searchIn(frame: Frame, held: Set<Held>): Promise<Found | undefine
     await frame.evaluateHandle(groupsOnPage, { kit, elements, groups: GROUPS }),
   );
   const tools = { kit, look, words, groupsOf, asked: ASKED };
-  const beside = await besideIn(frame, tools, keep);
+  const beside = await besideIn(frame, { tools, boxes }, keep);
   const found = keep(await frame.evaluateHandle(candidatesOnPage, { tools, beside }));
   const says = readSays(await found.evaluate((page) => page.says));
   const taking = says.flatMap((each, index) => (takesFile(each) ? [index] : []));
