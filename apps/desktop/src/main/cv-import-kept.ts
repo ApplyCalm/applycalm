@@ -302,7 +302,8 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: K
     const from = cameFrom;
     const leftOut = leftOutOf(hand, input);
     const refuse = () => {
-      if (mine.kind !== "review" || hand.phase() !== mine) return;
+      // A phone hears of its own, and nobody at the computer pressed for that one.
+      if (phone !== undefined || mine.kind !== "review" || hand.phase() !== mine) return;
       mine.saveFailed = true;
     };
     try {

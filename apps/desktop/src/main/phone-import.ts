@@ -50,13 +50,11 @@ export interface PhoneImportOptions {
 /** A file is of no CV yet, so it names none as the parts of one for a CV do. */
 const NO_CV = { id: "", mark: "" };
 
+type Opened = ReadCvFile | Extract<NewCvAnswer, "tooBig" | "notCv" | "unopened" | "pictures">;
+
 /** The file as the import keeps it, or why it is turned away. It comes from outside this computer, so
  * it is read apart from the app. Its text may be as long as that of the computer's own files. */
-async function readSent(
-  name: string,
-  bytes: Uint8Array,
-  over: AbortSignal,
-): Promise<ReadCvFile | Extract<NewCvAnswer, "tooBig" | "notCv" | "unopened" | "pictures">> {
+async function readSent(name: string, bytes: Uint8Array, over: AbortSignal): Promise<Opened> {
   const kind = kindOf(bytes);
   if (kind === undefined) return "notCv";
   const read = await readCvText(kind, bytes, over);
@@ -112,6 +110,9 @@ interface By {
   readonly still: () => boolean;
 }
 
+/** Opens a file into `files`, as long as `isStill` says that it has a place there. */
+type Opens = (files: CvImport, isStill: () => boolean) => Promise<void>;
+
 /** What a phone has of the import: its file, and whether it may go on with what there is. */
 function handOf(kept: KeptImport) {
   const taken: Taken[] = [];
@@ -119,10 +120,10 @@ function handOf(kept: KeptImport) {
   // the file too. The numbers begin again with each start of the app.
   const none = randomUUID();
   const keyOf = (at: number) => `${taken.findLast(({ from }) => from <= at)?.id ?? none}.${at}`;
-  /** The import whose file is being opened. */
-  let opening: number | undefined;
+  /** The file being opened, and the import it is for. */
+  let opening: Pick<Taken, "from" | "file"> | undefined;
   let by: By | undefined;
-  const isOpening = (at = kept.at()) => opening === at;
+  const isOpening = (at = kept.at()) => opening?.from === at;
   /** Whether all it has, and all that still comes in, is a phone's. A file added at the computer makes
    * it the computer's own, whose review does not show all it saves. */
   const isOurs = () => {
@@ -134,37 +135,41 @@ function handOf(kept: KeptImport) {
   const goesBy = (asker: Asker) => {
     by = { at: kept.at(), still: asker.still };
   };
+  const isIdle = () => {
+    const { kind } = kept.standing();
+    return kept.settled() === undefined && kind !== "reading" && kind !== "review";
+  };
 
   return {
     keyOf,
     isOpening,
     isOurs,
     goesBy,
-    sent: () => taken.at(-1)?.file,
+    sent: () => (isOpening() ? opening?.file : taken.at(-1)?.file),
     /** Whether the import `key` is the one there is, of a phone's file, and nothing of it is being saved. */
     stands: (key: string) => key === keyOf(kept.at()) && isOurs() && kept.settled() === undefined,
-    /** Whether a phone's file may take the place of what the import has. */
-    isFree: () => {
-      const { kind, underWay } = kept.standing();
-      if (kept.settled() !== undefined || kind === "reading" || kind === "review") return false;
-      // Of two files that come at once, the second would join the first.
-      return !underWay || (isOurs() && !isOpening());
-    },
-    /** Takes `file` in the place of a phone's file before it, and holds it as being opened while `opens` runs. */
-    takes: async (file: SentFile, asker: Asker, opens: (files: CvImport) => Promise<void>) => {
-      if (kept.list().length > 0) kept.startOver("files");
-      const at = kept.at();
-      opening = at;
-      taken.push({ id: randomUUID(), from: at, file });
-      goesBy(asker);
+    /** Whether a phone's file may take the place of what the import has. Of two that come at once the
+     * second would join the first. */
+    isFree: () => isIdle() && (!kept.standing().underWay || (isOurs() && !isOpening())),
+    /** Holds the import for `file` until `opens` has read it. The file before it stays until then. */
+    holds: async (file: SentFile, opens: Opens) => {
+      const from = kept.at();
+      const replaces = kept.list().length > 0;
+      opening = { from, file };
       await kept.change(async (files) => {
         try {
-          await opens(files);
+          // Someone at the computer can have put the import to another use meanwhile.
+          await opens(files, () => kept.at() === from && isOurs() && (!replaces || isIdle()));
         } finally {
-          if (opening === at) opening = undefined;
+          if (opening?.from === from) opening = undefined;
         }
         return files.list();
       });
+    },
+    /** From here on the import is of `file`, which `asker` sent. */
+    isOf: (file: SentFile, asker: Asker) => {
+      taken.push({ id: randomUUID(), from: kept.at(), file });
+      goesBy(asker);
     },
     /** Whether the phone it goes by is allowed no more. */
     isLost: () => by !== undefined && by.at === kept.at() && !by.still(),
@@ -197,15 +202,34 @@ function nowOf(hand: Hand, state: ImportState, agent: CvReader | null): ImportNo
 }
 
 /** The file on its way from a phone. */
-function givesOf(hand: Hand) {
-  /** Opens the whole file, and takes it into the import. */
+function givesOf(hand: Hand, kept: KeptImport) {
+  /** Has `read` in the place of the file before it, whose import is over with it. */
+  const replacesBy = async (read: ReadCvFile, isOf: () => void) => {
+    kept.startOver("files");
+    isOf();
+    await kept.change((files) => {
+      files.keepSent(read);
+      return files.list();
+    });
+  };
+
+  /** Opens the whole file, and takes it into the import, in the place of a phone's file before it. */
   const opens = async (name: string, whole: Uint8Array, asker: Asker): Promise<NewCvAnswer> => {
     const file = { name, digest: createHash("sha256").update(whole).digest("hex") };
-    let came: NewCvAnswer = "here";
-    await hand.takes(file, asker, async (files) => {
+    const replaces = kept.list().length > 0;
+    const isOf = () => hand.isOf(file, asker);
+    if (!replaces) isOf();
+    let came: NewCvAnswer = "busy";
+    await hand.holds(file, async (files, isStill) => {
       const read = await inTime((over) => readSent(name, whole, over));
       checkStill(asker);
-      if (typeof read === "string") came = read;
+      if (typeof read === "string") {
+        came = read;
+        return;
+      }
+      if (!isStill()) return;
+      came = "here";
+      if (replaces) await replacesBy(read, isOf);
       else files.keepSent(read);
     });
     return came;
@@ -293,7 +317,7 @@ export function phoneImport(options: PhoneImportOptions) {
   const hand = handOf(kept);
   return {
     ...pressesOf(options, hand),
-    give: givesOf(hand),
+    give: givesOf(hand, kept),
 
     /** The import as it stands, set beside My profile as that is now. */
     look: async (_: undefined, asker: Asker): Promise<PhoneCvImport> => {

@@ -1,4 +1,5 @@
 import { Worker } from "node:worker_threads";
+import { DOCUMENT_TEXT_MAX } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
 import { oneAtATime } from "./one-at-a-time.ts";
 
@@ -6,11 +7,14 @@ const READER = new URL(
   import.meta.url.endsWith(".ts") ? "./document-read.ts" : "./document-read.js",
   import.meta.url,
 );
-const Reply = Schema.Union([
-  Schema.Struct({ text: Schema.String }),
-  Schema.Struct({ reason: Schema.Literals(["unreadable", "expanded", "noText", "longText"]) }),
+const NotRead = Schema.Struct({
+  reason: Schema.Literals(["unreadable", "expanded", "noText", "longText"]),
+});
+const Whole = Schema.Union([Schema.Struct({ text: Schema.String }), NotRead]);
+const Attached = Schema.Union([
+  Schema.Struct({ text: Schema.String.check(Schema.isMaxLength(DOCUMENT_TEXT_MAX)) }),
+  NotRead,
 ]);
-const decode = Schema.decodeUnknownSync(Reply);
 const reads = oneAtATime();
 
 // One parse at a time across applications. A stalled parser must also release the queue.
@@ -19,7 +23,7 @@ const HEAP_MB = 256;
 
 type Kind = "pdf" | "docx";
 
-async function read(kind: Kind, bytes: Uint8Array, whole: boolean): Promise<typeof Reply.Type> {
+async function read(kind: Kind, bytes: Uint8Array, whole: boolean): Promise<typeof Whole.Type> {
   const worker = new Worker(READER, {
     workerData: { kind, bytes, whole },
     resourceLimits: { maxOldGenerationSizeMb: HEAP_MB },
@@ -37,7 +41,7 @@ async function read(kind: Kind, bytes: Uint8Array, whole: boolean): Promise<type
     answer.reject(new Error(`Document reader exited without an answer (${code})`)),
   );
   try {
-    return decode(await answer.promise);
+    return Schema.decodeUnknownSync(whole ? Whole : Attached)(await answer.promise);
   } finally {
     clearTimeout(timer);
     await worker.terminate();

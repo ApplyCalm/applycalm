@@ -3,6 +3,7 @@
 // (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { listCvs } from "@applycalm/core/cvs";
 import { fieldsOf } from "@applycalm/core/import-fields";
 import { readSave } from "@applycalm/core/import-read";
@@ -18,6 +19,14 @@ import { BYTES, FILE, finds, importOn } from "./kept-import.ts";
 export const digest = createHash("sha256").update(BYTES).digest("hex");
 const wired = Schema.encodeUnknownSync(Schema.fromJsonString(PhoneCvImport));
 const heard = Schema.decodeUnknownSync(Schema.fromJsonString(PhoneCvImport));
+
+/** A file of the CV engine's own tests. */
+export const fixture = (name: string) =>
+  new Uint8Array(
+    readFileSync(
+      new URL(`../../../../packages/resume-engine/tests/fixtures/${name}`, import.meta.url),
+    ),
+  );
 
 /** An allowed phone, by its number, on a connection of its own. */
 export const phoneOf = (number: number): Asker => ({

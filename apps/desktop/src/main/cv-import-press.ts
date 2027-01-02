@@ -33,19 +33,28 @@ export function pressesOf(
   saves: (input: ImportSave, phone?: PhoneSave) => Promise<Came>,
   changed: () => void,
 ) {
-  let saving: Promise<Came> | undefined;
+  let saving: { readonly came: Promise<Came>; readonly byPhone: boolean } | undefined;
   // A second press, as after coming back while the first one saves, joins it.
   const press = (input: ImportSave, phone?: PhoneSave): Promise<Came> => {
-    saving ??= saves(input, phone).finally(() => {
-      saving = undefined;
-      changed();
-    });
-    return saving;
+    saving ??= {
+      byPhone: phone !== undefined,
+      came: saves(input, phone).finally(() => {
+        saving = undefined;
+        changed();
+      }),
+    };
+    return saving.came;
   };
   const save = async (input: ImportSave): Promise<SaveResult> => {
+    if (saving?.byPhone === true) {
+      // The phone hears why its own saved nothing. What the computer shows is then still to be saved.
+      const [end] = await Promise.allSettled([saving.came]);
+      if (end.status === "fulfilled" && end.value.kind === "saved") return end.value;
+      return save(input);
+    }
     const came = await press(input);
-    // It joined a phone's that saved nothing, so the computer's own is still to be made.
-    return came.kind === "changedSince" ? save(input) : came;
+    if (came.kind === "changedSince") throw new Error("The computer's own Save names no review.");
+    return came;
   };
   return {
     save,
@@ -55,6 +64,6 @@ export function pressesOf(
       changed();
       return came;
     },
-    settled: () => saving && Promise.allSettled([saving]).then(() => undefined),
+    settled: () => saving && Promise.allSettled([saving.came]).then(() => undefined),
   };
 }
