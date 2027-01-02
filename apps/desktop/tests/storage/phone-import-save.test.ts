@@ -32,6 +32,25 @@ void test("nothing is saved of a review that is another than the phone showed", 
 });
 
 void test(
+  "a Save that names no CV, two of them or another file's writes nothing at all",
+  LIMIT,
+  async () => {
+    const on = phoneOn();
+    await on.sends();
+    await on.reads();
+    const save = on.saveOf(await on.reviewed());
+    const [cv] = save.kept.cvs;
+    assert.ok(cv !== undefined);
+    for (const cvs of [[], [cv, { ...cv, name: "Second" }], [{ ...cv, file: "other.pdf" }]]) {
+      const other = { ...save, kept: { ...save.kept, cvs } };
+      await assert.rejects(on.phones.save(other, on.rana), Refused);
+      assert.deepEqual(await on.saved(), { cvs: [], entries: [] });
+    }
+    assert.ok(typeof (await on.phones.save(save, on.rana)) === "object");
+  },
+);
+
+void test(
   "two phones that press Save at once save it once, and the other hears that it did not",
   LIMIT,
   async () => {
