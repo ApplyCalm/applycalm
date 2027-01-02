@@ -178,6 +178,7 @@ void test("nothing over a question of its own counts, as a notice does not", () 
     "Can you work weekends?",
     "Can you work weekends? *",
     "Can you work weekends? (required)",
+    "Will you now or in the future need our help to get a visa for this job?",
     "هل يمكنك العمل في العطلات؟",
     "週末に働けますか？",
     "Μπορείτε να εργαστείτε τα Σαββατοκύριακα;",
@@ -186,6 +187,23 @@ void test("nothing over a question of its own counts, as a notice does not", () 
   const helped = [`- button "Help" ${ref()}`, "- text: Choose one"];
   const weekends = `- paragraph ${ref()}: Can you work weekends?`;
   assert.deepEqual(theirsIn(notice, weekends, ...helped, ...answers), []);
+});
+
+void test("a birth date over months, days or years counts past another question", () => {
+  const born = `- paragraph ${ref()}: Date of birth`;
+  const why = `- paragraph ${ref()}: Why do we ask?`;
+  assert.deepEqual(theirsIn(born, why, ...months()), BOTH);
+  assert.deepEqual(theirsIn(born, why, ...choice("1990"), ...choice("1991")), ["1990", "1991"]);
+  const inArabic = [`- paragraph ${ref()}: تاريخ الميلاد`, `- paragraph ${ref()}: لماذا نسأل؟`];
+  assert.deepEqual(theirsIn(...inArabic, ...choice("يناير"), ...choice("فبراير")), [
+    "يناير",
+    "فبراير",
+  ]);
+  // Other answers are none of its parts, and another private thing has none like these.
+  assert.deepEqual(theirsIn(born, why, ...choice("Yes"), ...choice("No")), []);
+  const notice = `- paragraph ${ref()}: We never ask for bank details.`;
+  const start = `- paragraph ${ref()}: Which month can you start to work with us?`;
+  assert.deepEqual(theirsIn(notice, start, ...months()), []);
 });
 
 void test("words that ask nothing by themselves leave what stands over them to count", () => {

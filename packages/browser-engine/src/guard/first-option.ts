@@ -62,7 +62,7 @@ const A_LINE = /^[\s\p{P}=<>|~+]*$/u;
 const APOSTROPHE = /(?<=\p{sc=Cyrillic})\u02BC(?=\p{sc=Cyrillic})/gu;
 
 /** Whether `option` holds a digit or the name of a month, is a part of a date and no more, or is a sign. */
-function mayBeADate(option: string): boolean {
+export function mayBeADate(option: string): boolean {
   const plain = option.normalize("NFKC");
   if (/\p{N}/u.test(plain) || HAN_DATE.test(plain.replaceAll(/[^\p{L}]/gu, ""))) return true;
   const words = wordsOf(plain);
