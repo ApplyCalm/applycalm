@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The waiting line goes by one answer for each sign-in, the newest, and looks again by itself when it changes. A run that worked ends the wait for every setup on that sign-in, and a refused Codex key frees nothing. The button says Sign in to the tool by name, and Pi and OpenCode ask for their API key.
 - 2027-01-02 The waiting line starts nothing on an AI account that nobody is signed in to. It says whose account it is, with a button to its page in Settings, and goes on by itself after a sign-in. A sign-in counts once the tool answers for the account (Next 1301).
 - 2027-01-02 The end-to-end test of Codex's traits looks for the model's name on the agent button, as the app shows it (Next 1395).
 - 2027-01-02 A workspace kept elsewhere behind a link is named after it moved aside, a restore that can still be undone leaves the notice, and a database that lost only the list of its migrations is not called damaged, as CodeRabbit asked.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A quit keeps the answer to an approval card pressed just before it, and still stops every agent at once. A yes to a step that meets the quit starts nothing (Next 1339).
 - 2027-01-01 Editing a job, a study or a certification in My profile keeps the month of a date whose year stays as it was. It fell back to the year alone (Next 1121).
 - 2027-01-01 What an import of files adds to a job kept out of CVs stays out of them too. The file it came from stops going to employers once the person corrects or removes that line (Next 1082).
-- 2027-01-01 A second computer finds the direct way again as the person comes back to its window, and says again whether they look where that did not arrive. A device cut off by Off counts as gone at once. The text for two computers on different networks says which one needs Away from home.

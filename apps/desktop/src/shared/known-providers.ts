@@ -62,6 +62,18 @@ export function troubleIn(entry: KnownEntry): Trouble | undefined {
   return "overview" in entry ? troubleOf(entry.overview.state) : undefined;
 }
 
+/**
+ * Whether `entry` shows that someone is signed in, or for Pi and OpenCode that `vendor`'s key is
+ * there. A check that failed shows neither that nor the opposite.
+ */
+export function showsSignIn(entry: KnownEntry, vendor?: string): boolean {
+  // Codex can name the account and then fail to list its models.
+  if (entry.kind === "codex") return entry.overview.signedIn;
+  if (entry.kind === "cli") return entry.catalog.state === "models";
+  if (!("models" in entry) || vendor === undefined) return false;
+  return entry.models.some(({ id }) => id.startsWith(`${vendor}/`));
+}
+
 export const KnownProvidersSchema = Schema.Array(KnownEntrySchema);
 export type KnownProviders = typeof KnownProvidersSchema.Type;
 export const parseKnownProviders = Schema.decodeUnknownSync(KnownProvidersSchema);

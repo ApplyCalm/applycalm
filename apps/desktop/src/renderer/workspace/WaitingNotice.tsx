@@ -8,6 +8,9 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { type LineRow, lineRows } from "../frame/line-rows.ts";
 import { useLineJobs, useLineWords } from "../frame/line-words.ts";
 import { RoomHolders } from "../frame/RoomHolders.tsx";
+import { statusMark } from "./words.ts";
+
+const YOURS = statusMark("needsYou");
 
 /** The one reason it waits, and below it its place. */
 function Reason({ row }: { readonly row: LineRow }) {
@@ -21,13 +24,15 @@ function Reason({ row }: { readonly row: LineRow }) {
   const rests = row.room && row.rests !== undefined;
   const alone = row.room && row.starts === undefined;
   const long = !row.room || row.why === "restart" || rests || words.longer(row) !== undefined;
-  const width = alone ? "basis-36" : long ? "basis-full" : "basis-52";
+  const width = rests || (long && !alone) ? "basis-full" : alone ? "basis-36" : "basis-52";
   const place = rests ? words.place(row.id) : undefined;
+  // Only the person can end this wait, so it has the mark of what needs them.
+  const signedOut = row.room && row.rests !== undefined && "signedOut" in row.rests;
   return (
     <div className={`flex flex-1 items-start gap-2 ${width}`}>
       {/* Words of two lines leave the icon level with the first. */}
       <span className="flex h-8 shrink-0 items-center">
-        <Icon icon={Clock} />
+        {signedOut ? <Icon icon={YOURS.icon} className={YOURS.tone} /> : <Icon icon={Clock} />}
       </span>
       <div className="min-w-0 flex-1 py-1.5 pe-2 leading-5 text-pretty">
         <p role="status" className="text-ink">

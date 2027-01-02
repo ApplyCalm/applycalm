@@ -15,13 +15,14 @@ import { signInKey } from "./signed-in-since.ts";
 
 /**
  * Tells that someone signed in to or out of `provider`'s setup `account`, its own for null. After
- * "signedOut" nobody is signed in to it. A sign-in whose tool still has to answer for the account
- * tells that first, and "confirmed" once it did.
+ * "signedOut" nobody is signed in to it. A sign-in the tool still has to answer for is "unchecked",
+ * which ends each yes for the account before, and "confirmed" once it did, which frees the waiting
+ * line. "answered" says that a run or a check found someone signed in since a sign-out here.
  */
 export type SignInChanged = (
   provider: "codex" | CliProvider,
   account?: string | null,
-  to?: "signedOut" | "confirmed",
+  to?: "signedOut" | "unchecked" | "confirmed" | "answered",
 ) => Promise<void>;
 
 const providerOf = ({ cli, pi, openCode }: AgentUsed) =>
@@ -64,29 +65,36 @@ export const signInChanged =
       provider === "codex"
         ? await onSameSignIn(place, account)
         : onSameTool(place, provider, account);
-    // The line still waits for them once nobody is signed in (line-rests.ts).
-    if (to !== "signedOut") forgetsLimits(provider, accounts);
     const ofAccount = (used: AgentUsed) =>
       providerOf(used) === provider && accounts.includes(used.account);
-    const keep = async () => {
+    const keys = accounts.map((id) => signInKey(provider, id));
+    const outWithout = ({ signedOut = [] }: Settings) =>
+      signedOut.filter((key) => !keys.includes(key));
+    // The time stays that of the sign-out, as a limit met since is of the account that answered.
+    if (to === "answered") {
+      if (outWithout(settings()).length !== (settings().signedOut ?? []).length)
+        await editSettings((now) => ({ ...now, signedOut: outWithout(now) }));
+      return;
+    }
+    const endsYeses = async () => {
+      try {
+        await watch.signInChanged(ofAccount);
+      } finally {
+        runs.accountChanged(ofAccount);
+      }
+    };
+    if (to === "unchecked") return endsYeses();
+    // The line still waits for them once nobody is signed in (line-rests.ts).
+    if (to !== "signedOut") forgetsLimits(provider, accounts);
+    try {
+      if (to !== "confirmed") await endsYeses();
+    } finally {
       const at = new Date().toISOString();
-      const keys = accounts.map((id) => signInKey(provider, id));
       const times = Object.fromEntries(keys.map((key) => [key, at]));
       await editSettings((now) => ({
         ...now,
         signedIn: { ...now.signedIn, ...times },
-        signedOut: [
-          ...(now.signedOut ?? []).filter((key) => !keys.includes(key)),
-          ...(to === "signedOut" ? keys : []),
-        ],
+        signedOut: [...outWithout(now), ...(to === "signedOut" ? keys : [])],
       }));
-    };
-    // Each yes for the account before ended as the sign-in began to count.
-    if (to === "confirmed") return keep();
-    try {
-      await watch.signInChanged(ofAccount);
-    } finally {
-      runs.accountChanged(ofAccount);
-      await keep();
     }
   };

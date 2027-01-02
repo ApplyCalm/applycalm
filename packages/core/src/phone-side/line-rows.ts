@@ -60,8 +60,10 @@ function startOf(
 ): LineRow["starts"] {
   // A computer from before would stop the one at work for it.
   if (!room || (running !== null && sideBySide === undefined)) return undefined;
+  // A start with nobody signed in only ends there, and takes it out of the line for good.
+  if (signedOut) return undefined;
   if (first === undefined) return "now";
-  if (at === 0 && why !== "restart" && !rests && !signedOut) return undefined;
+  if (at === 0 && why !== "restart" && !rests) return undefined;
   return site === undefined ? "next" : "front";
 }
 

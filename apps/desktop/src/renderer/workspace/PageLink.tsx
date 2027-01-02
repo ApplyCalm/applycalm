@@ -17,6 +17,8 @@ const KINDS = {
 
 export interface PageLinkProps {
   readonly icon?: LucideIcon | undefined;
+  /** The icon points the way the text runs, so it flips in Arabic. */
+  readonly pointing?: boolean;
   readonly kind?: keyof typeof KINDS;
   readonly size?: keyof typeof SIZES;
   /** The page, such as `applications`. */
@@ -30,6 +32,7 @@ export interface PageLinkProps {
 
 export function PageLink({
   icon,
+  pointing = false,
   kind = "quiet",
   size = "small",
   to,
@@ -44,7 +47,7 @@ export function PageLink({
       onClick={onPress}
       className={`inline-flex w-fit items-center rounded-control ${KINDS[kind]} ${SIZES[size]} ${FOCUS}`}
     >
-      {icon === undefined ? null : <Icon icon={icon} />}
+      {icon === undefined ? null : <Icon icon={icon} pointing={pointing} />}
       {words}
       {detail === undefined ? null : <span className="sr-only"> {detail}</span>}
     </a>

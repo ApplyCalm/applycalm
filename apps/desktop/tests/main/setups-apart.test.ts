@@ -171,7 +171,7 @@ void test("a setup signs in with its own tool, and the provider's own stays sign
       pages.every(({ provider, account }) => provider + account === "grok" + WORK),
   );
   deepEqual(changed, [
-    ["grok", WORK, "signedOut"],
+    ["grok", WORK, "unchecked"],
     ["grok", WORK, "confirmed"],
   ]);
   const { signal } = new AbortController();
