@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The waiting line starts nothing on an account it knows as signed out, also when the person pressed Start now at a usage limit before. A sign-in to Codex counts only for an account of the kind they chose. Setups with keys of their own are accounts of their own, and a check from before a sign-out undoes nothing.
 - 2027-01-02 The waiting line goes by one answer for each sign-in, the newest, and looks again by itself when it changes. A run that worked ends the wait for every setup on that sign-in, and a refused Codex key frees nothing. The button says Sign in to the tool by name, and Pi and OpenCode ask for their API key.
 - 2027-01-02 The waiting line starts nothing on an AI account that nobody is signed in to. It says whose account it is, with a button to its page in Settings, and goes on by itself after a sign-in. A sign-in counts once the tool answers for the account (Next 1301).
 - 2027-01-02 The end-to-end test of Codex's traits looks for the model's name on the agent button, as the app shows it (Next 1395).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 After a crash or a power cut, a form that waited for Send it says "Not sent" in place of asking for a form that is gone, and a CV can go back. The application's row offers "Open form". A form that may have been sent is left as it is (Next 1431).
 - 2027-01-02 A quit keeps the answer to an approval card pressed just before it, and still stops every agent at once. A yes to a step that meets the quit starts nothing (Next 1339).
 - 2027-01-01 Editing a job, a study or a certification in My profile keeps the month of a date whose year stays as it was. It fell back to the year alone (Next 1121).
-- 2027-01-01 What an import of files adds to a job kept out of CVs stays out of them too. The file it came from stops going to employers once the person corrects or removes that line (Next 1082).

@@ -47,7 +47,7 @@ export async function signOutTold(
   account: CodexAccountRef,
   signOut: () => Promise<CodexSignOutResult>,
 ) {
-  const told = known.asking("codex", account);
+  const told = known.asking("codex", account, "own");
   const ended = await signOut();
   if ("overview" in ended && ended.overview) told(codexEntry(account, ended.overview));
   return ended;

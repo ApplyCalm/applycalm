@@ -299,6 +299,12 @@ void test("the check that ends a sign-out is about the Codex the sign-out began 
   const ended = { kind: "signedOut", overview } as const;
   assert.equal(await signOutTold(store, null, () => Promise.resolve(ended)), ended);
   assert.deepEqual(names(store), ["codex own"]);
+  // Its own sign-out comes between, and the check that follows that one counts.
+  await signOutTold(store, null, async () => {
+    store.signInChanged("codex", null, "signedOut");
+    return ended;
+  });
+  assert.deepEqual(names(store), ["codex own"]);
   await signOutTold(store, null, () => {
     plant("codex", "echo another Codex by now");
     return Promise.resolve(ended);
@@ -354,6 +360,16 @@ void test("a sign-in or a sign-out drops what was read of that home alone", () =
   store.asking("codex", SIDE)(codexEntry(SIDE, codex));
   store.signInChanged("codex");
   assert.deepEqual(names(store), ["tool codex", "tool grok"]);
+});
+
+void test("a sign-in changed since a check began leaves what that says of the tool alone", () => {
+  const { start } = computer("version-meanwhile");
+  const store = start();
+  const [version, models] = [toolTold(store, "grok"), store.asking("grok")];
+  store.signInChanged("grok", null, "signedOut");
+  version(tool("grok"));
+  models(grok);
+  assert.deepEqual(names(store), ["tool grok"]);
 });
 
 void test("a sign-in counts for each setup in its folder, whatever is typed for either", () => {

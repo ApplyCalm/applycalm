@@ -15,7 +15,7 @@ export interface LineCalls {
   readonly remove: (application: number, still?: () => boolean) => Promise<void>;
   /**
    * Starts an entry ahead of the others. While every place is taken, or another agent is on its
-   * website, it goes first in the line and stops nobody.
+   * website, it goes first in the line and stops nobody. With nobody signed in it keeps its place.
    */
   readonly startNow: (application: number, asker?: Asker) => Promise<LineStart>;
   /** Goes on with the entries that waited as the app closed. */
@@ -27,7 +27,7 @@ export interface LineCalls {
  * anything, as phone apps from before know no more, and its next list shows what.
  */
 export const startTold = (did: LineStart, { phone }: Asker): LineStart | boolean =>
-  phone === undefined ? did : did !== "noRoom";
+  phone === undefined ? did : did === "started" || did === "first";
 
 /**
  * `line`, whose failed presses go to `failed`, as the page's other buttons report theirs. A phone

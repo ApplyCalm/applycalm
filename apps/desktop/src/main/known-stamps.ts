@@ -102,20 +102,25 @@ function programOf(place: Place, provider: ProviderId, account: string | null) {
   return pi?.cli ?? pi?.program;
 }
 
+/** What a setup of a `provider` other than Codex is signed in with: its home and its variables. */
+function signedInWith(place: Place, provider: ProviderId, account: string | null): string {
+  const { variables = [] } = toolSetupOf(place.settings(), account ?? provider);
+  // A locked value can't be told from another, so a setup with one stands for itself.
+  const locked = variables.some(({ sensitive }) => sensitive) ? account : null;
+  return JSON.stringify([homeOf(place, provider, account), variables, locked]);
+}
+
 /**
  * `account` of a `provider` other than Codex, and each other setup of it that runs in the same home
  * with the same variables, one of which can be a key.
  */
 export function onSameTool(place: Place, provider: ProviderId, account: string | null) {
-  const signedInAs = (id: string | null) => {
-    const { variables = [] } = toolSetupOf(place.settings(), id ?? provider);
-    // A locked value can't be told from another, so a setup with one stands for itself.
-    const locked = variables.some(({ sensitive }) => sensitive) ? id : null;
-    return JSON.stringify([homeOf(place, provider, id), variables, locked]);
-  };
-  const mine = signedInAs(account);
+  const mine = signedInWith(place, provider, account);
   const others = [null, ...setupsOf(place.settings(), provider).map(({ id }) => id)];
-  return [account, ...others.filter((id) => id !== account && signedInAs(id) === mine)];
+  return [
+    account,
+    ...others.filter((id) => id !== account && signedInWith(place, provider, id) === mine),
+  ];
 }
 
 /** `account` of a `provider`, and each other setup of it that keeps its sign-in in the same home. */
@@ -141,5 +146,7 @@ export const stampIn =
       ...fileAt(programOf(place, provider, account)),
       home: mark === "" ? home : digest(`${home}\n${mark}`),
       folder: digest(home),
+      // The home alone tells the accounts of Codex apart (codex-sessions.ts).
+      signIn: digest(provider === "codex" ? home : signedInWith(place, provider, account)),
     };
   };

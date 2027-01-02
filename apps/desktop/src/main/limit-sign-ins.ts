@@ -14,10 +14,9 @@ import type { SettingsKeeper } from "./settings-store.ts";
 import { signInKey } from "./signed-in-since.ts";
 
 /**
- * Tells that someone signed in to or out of `provider`'s setup `account`, its own for null. After
- * "signedOut" nobody is signed in to it. A sign-in the tool still has to answer for is "unchecked",
- * which ends each yes for the account before, and "confirmed" once it did, which frees the waiting
- * line. "answered" says that a run or a check found someone signed in since a sign-out here.
+ * Tells of a sign-in to or a sign-out of `provider`'s setup `account`, its own for null. A sign-in is
+ * "unchecked" until the tool answers for it, which makes it "confirmed". With "answered" a run or a
+ * check found someone there since a sign-out here.
  */
 export type SignInChanged = (
   provider: "codex" | CliProvider,

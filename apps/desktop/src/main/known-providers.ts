@@ -23,6 +23,8 @@ export const StampSchema = Schema.Struct({
   home: Schema.String,
   /** The home alone, whatever is typed for the tool. A file from before has none. */
   folder: Schema.optionalKey(Schema.String),
+  /** What it is signed in with, the same for setups that share it. A file from before has none. */
+  signIn: Schema.optionalKey(Schema.String),
 });
 export type Stamp = typeof StampSchema.Type;
 
@@ -90,7 +92,11 @@ function settles(entry: KnownEntry, refusal: KnownEntry): boolean {
 const sameFile = (one: Stamp, other: Stamp) =>
   one.tool === other.tool && one.changed === other.changed && one.size === other.size;
 
-/** Whether both run in one home, and so with one sign-in, whatever is typed for either. */
+/** Whether both are signed in as one, so that what one is told holds for the other. */
+const sameSignIn = (one: Stamp | undefined, other: Stamp | undefined) =>
+  one?.signIn !== undefined && one.signIn === other?.signIn;
+
+/** Whether both run in one home, where a sign-in goes, whatever is typed for either. */
 const sameHome = (one: Stamp | undefined, other: Stamp | undefined) =>
   one !== undefined &&
   other !== undefined &&
@@ -201,7 +207,8 @@ function keeping(options: KnownOptions) {
   return { all, listeners, now, changed, drop };
 }
 
-type Asking = (provider: ProviderId, account?: string | null) => Told;
+/** With `own` the asker changes the sign-in itself first, and its check follows that. */
+type Asking = (provider: ProviderId, account?: string | null, own?: "own") => Told;
 
 interface Turns {
   readonly versions: ReturnType<typeof byVersion>;
@@ -239,7 +246,7 @@ const runsTell =
       troubleIn(kept.entry) === "signedOut" &&
       (vendorOf(kept.entry) ?? vendor) === vendor &&
       providerOf(kept.entry) === provider &&
-      sameHome(kept.stamp, stamp);
+      sameSignIn(kept.stamp, stamp);
     /** Whether something newer than the run says otherwise than `refusal`. */
     const outdated = (refusal: Refusal) => {
       if (refusal.why === "signedOut" && stamp && signedIn.since(provider, stamp, began))
@@ -267,6 +274,9 @@ const runsTell =
     };
   };
 
+/** Whether `entry` says more than what tool is there, and so holds for one sign-in alone. */
+const ofSignIn = (entry: KnownEntry) => entry.kind !== "tool" && troubleIn(entry) !== "missing";
+
 /** Notes which tool and home a check asks, for what it answers. */
 const asks =
   (
@@ -274,19 +284,26 @@ const asks =
     { all, changed }: ReturnType<typeof keeping>,
     { versions, signedIn }: Omit<Turns, "asking">,
   ): Asking =>
-  (provider, account = null) => {
+  (provider, account = null, own) => {
     const stamp = options.stampOf(provider, account);
     const began = versions.begin();
+    /** Whether `entry` ends what `kept` says, which another setup on the sign-in can be told too. */
+    const ends = (entry: KnownEntry, { entry: before, stamp: of }: Kept) =>
+      (before.kind === "refused" && ofSetup(before, provider, account) && settles(entry, before)) ||
+      (troubleIn(before) === "signedOut" &&
+        keyOf(before) !== keyOf(entry) &&
+        providerOf(before) === provider &&
+        sameSignIn(of, stamp) &&
+        showsSignIn(entry, vendorOf(before)));
     return (entry) => {
       if (options.quitting.aborted) return;
       if (entry === undefined || stamp === undefined) return;
       // The tool or the account changed while the check ran, so its answer is about neither, and
       // what was known of the old one goes.
       if (!same(stamp, options.stampOf(provider, account))) return changed();
-      const settled = [...all].filter(
-        ([, { entry: before }]) =>
-          before.kind === "refused" && ofSetup(before, provider, account) && settles(entry, before),
-      );
+      // It is of the account that was there before someone signed in or out.
+      if (own === undefined && ofSignIn(entry) && signedIn.since(provider, stamp, began)) return;
+      const settled = [...all].filter(([, kept]) => ends(entry, kept));
       // A run refused while the check was under way is the newer word.
       const newer = settled.filter(([key]) => versions.since(key, began));
       for (const [key] of settled) if (!versions.since(key, began)) all.delete(key);
@@ -298,8 +315,7 @@ const asks =
         versions.keep(stamp, refusalOf(provider, account, { why: "signedOut" }), began);
       for (const [, { stamp: of, entry: refusal }] of newer) versions.keep(of, refusal, began);
       changed();
-      if (newer.length === 0 && showsSignIn(entry) && !signedIn.since(provider, stamp, began))
-        options.signedInTo?.(provider, account);
+      if (newer.length === 0 && showsSignIn(entry)) options.signedInTo?.(provider, account);
     };
   };
 
@@ -316,9 +332,9 @@ export function knownProviders(options: KnownOptions) {
     now,
     /** The same, the oldest answer first, so the last one about an account is the newest. */
     byAge: (): KnownProviders => {
-      const held = new Set(now());
+      now();
       const oldest = [...all.values()].toSorted((a, b) => (a.turn ?? 0) - (b.turn ?? 0));
-      return oldest.flatMap(({ entry }) => (held.has(entry) ? [entry] : []));
+      return oldest.map(({ entry }) => entry);
     },
     /** Notes which tool and home a check asks, for what it answers. */
     asking,

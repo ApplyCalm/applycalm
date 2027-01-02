@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chooseAgent } from "@applycalm/core/agent-choices";
+import { phoneAsker } from "../../src/main/asker.ts";
 import { choiceOfShown } from "../../src/main/run-agent.ts";
 import type { KnownEntry } from "../../src/shared/known-providers.ts";
 import type { Agent } from "../../src/shared/job.ts";
@@ -84,34 +85,92 @@ void test(
     }),
 );
 
+void test("Start now starts and moves nothing while nobody is signed in", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const before = restingLine(workspace);
+    before.places.now = 0;
+    for (const one of [first, second]) await before.ask(one);
+    // After a restart a row offers it, as an older phone app does for each.
+    const app = restingLine(workspace);
+    app.places.now = 3;
+    app.tells(OUT);
+    const order = async () =>
+      (await app.line.view()).entries.map(({ application }) => Number(application));
+    assert.deepEqual(await waitsFor(app), [undefined, undefined]);
+    assert.equal(await app.line.startNow(second), "signedOut");
+    assert.deepEqual([startedOf(app), await order()], [[], [first, second]]);
+    // The row says why it waits, and the press counts once someone signed in.
+    assert.deepEqual(await waitsFor(app), [undefined, "codex"]);
+    app.tells(CHECKED);
+    assert.equal((await app.nth(1, t.signal)).application, second);
+    app.started[0]?.end();
+  }),
+);
+
 void test(
-  "a start with nobody signed in leaves the line for good, and the others wait for it",
+  "a phone's Start now with nobody signed in leaves the person's own ask theirs",
   LIMIT,
   (t) =>
     inWorkspace(async (workspace) => {
-      const [first, second, third] = await three(workspace);
+      const [first] = await three(workspace);
       const app = restingLine(workspace);
       app.places.now = 0;
+      await app.ask(first);
+      app.places.now = 1;
       app.tells(OUT);
-      for (const one of [first, second]) await app.ask(one);
-      app.places.now = 3;
-      await app.line.next();
-      assert.deepEqual(startedOf(app), []);
-      // An older phone app still offers Start now.
-      assert.equal(await app.line.startNow(first), "started");
-      await app.nth(1, t.signal);
-      // One asked for now waits beside the try too.
-      await app.ask(third);
-      const trying = (await app.line.view()).entries.map(({ rests }) => rests?.trying);
-      assert.deepEqual([startedOf(app), trying], [[first], [true, true]]);
-      app.started[0]?.end();
-      await app.line.next();
-      assert.deepEqual(await waitsFor(app), ["codex", "codex"]);
+      let allowed = true;
+      const phone = phoneAsker(() => allowed, 9);
+      assert.equal(await app.line.startNow(first, phone), "signedOut");
+      // The person removes that phone, and the line still goes on with what they asked for.
+      allowed = false;
+      assert.deepEqual(await waitsFor(app), ["codex"]);
       app.tells(CHECKED);
-      await app.nth(3, t.signal);
-      assert.deepEqual(startedOf(app), [first, second, third]);
-      for (const turn of app.started) turn.end();
+      assert.equal((await app.nth(1, t.signal)).application, first);
+      app.started[0]?.end();
     }),
+);
+
+void test("a start anyway at a limit is none once nobody is signed in", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const app = restingLine(workspace);
+    await app.endsWith(first, [second], async () => {
+      await ran(workspace, first, OWN, inHours(3));
+      app.places.now = 0;
+    });
+    assert.equal(await app.line.startNow(second), "first");
+    assert.deepEqual(await waitsFor(app), [undefined]);
+    app.tells(OUT);
+    app.places.now = 1;
+    await app.line.next();
+    assert.deepEqual([startedOf(app), await waitsFor(app)], [[], ["codex"]]);
+    app.tells(CHECKED);
+    assert.equal((await app.nth(1, t.signal)).application, second);
+    app.started[0]?.end();
+  }),
+);
+
+void test("the others wait beside a turn that tries the account", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    const app = restingLine(workspace);
+    app.places.now = 3;
+    app.tells(OUT);
+    // As Try again does on the one that failed.
+    void app.ask(first);
+    await app.nth(1, t.signal);
+    for (const one of [second, third]) await app.ask(one);
+    const trying = (await app.line.view()).entries.map(({ rests }) => rests?.trying);
+    assert.deepEqual([startedOf(app), trying], [[first], [true, true]]);
+    app.started[0]?.end();
+    await app.line.next();
+    assert.deepEqual(await waitsFor(app), ["codex", "codex"]);
+    app.tells(CHECKED);
+    await app.nth(3, t.signal);
+    assert.deepEqual(startedOf(app), [first, second, third]);
+    for (const turn of app.started) turn.end();
+  }),
 );
 
 /** Two setups of Claude Code in one folder, so with one sign-in. */
@@ -152,18 +211,6 @@ void test(
     }),
 );
 
-void test("a check that failed proves no sign-in", LIMIT, () =>
-  inWorkspace(async (workspace) => {
-    const [first, second] = await three(workspace);
-    const settings: Settings = { ...CODEX, signedIn: { codex: inHours(-1) }, signedOut: ["codex"] };
-    const app = restingLine(workspace, {}, settings);
-    await app.endsWith(first, [second], async () => undefined);
-    app.tells({ ...CHECKED, overview: { ...CHECKED.overview, state: "error", signedIn: false } });
-    await app.line.next();
-    assert.deepEqual([startedOf(app), await waitsFor(app)], [[], ["codex"]]);
-  }),
-);
-
 void test(
   "a sign-out in the app holds the line with no check, until an account answers",
   LIMIT,
@@ -177,6 +224,10 @@ void test(
       };
       const app = restingLine(workspace, {}, settings);
       await app.endsWith(first, [second], async () => undefined);
+      assert.deepEqual([startedOf(app), await waitsFor(app)], [[], ["codex"]]);
+      // A check that failed proves nothing.
+      app.tells({ ...CHECKED, overview: { ...CHECKED.overview, state: "error", signedIn: false } });
+      await app.line.next();
       assert.deepEqual([startedOf(app), await waitsFor(app)], [[], ["codex"]]);
       // Someone signed in with Codex itself, and a check in Settings found the account.
       app.tells(CHECKED);

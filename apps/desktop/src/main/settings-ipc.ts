@@ -30,7 +30,7 @@ import {
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
-import { codexSignInTold } from "./codex-sign-in-told.ts";
+import { codexSignInsTold } from "./codex-sign-in-told.ts";
 import { codexConfig, envOf, overviewOf, signOutOf, startOf } from "./codex-overview.ts";
 import { folderOf, forgetDetails } from "./codex-sessions.ts";
 import {
@@ -133,6 +133,7 @@ function serveCodexSignIn(
   window: BrowserWindow,
   services: SettingsInfoServices,
   overview: (account: CodexAccountRef, home: string) => ReturnType<typeof probeCodexOverview>,
+  { ended }: Pick<ReturnType<typeof codexSignInsTold>, "ended">,
 ): void {
   const { signIns } = services;
   window.once("closed", signIns.close);
@@ -142,7 +143,6 @@ function serveCodexSignIn(
   };
   const start = (target: typeof CodexLoginTargetSchema.Type, apiKey?: Redacted.Redacted) => {
     const { account } = target;
-    const told = codexSignInTold(services.signInChanged, account);
     return signIns.run(account, (signal, offer) =>
       checkedSignIn({
         sessions: signIns.sessions,
@@ -176,9 +176,9 @@ function serveCodexSignIn(
               ? ({ kind: "chatgpt", openBrowser } as const)
               : ({ kind: "apiKey", apiKey, onRequest } as const);
           const started = { ...startOf(services, account), env, login, signal };
-          return told.ended(await runCodexSignIn(started), login.kind);
+          return ended(account, login.kind, await runCodexSignIn(started));
         },
-        overview: async (home) => told.checked(await overview(account, home)),
+        overview: (home) => overview(account, home),
       }),
     );
   };
@@ -190,11 +190,14 @@ function serveCodexSignIn(
 
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {
   const { inspecting } = services.signIns;
+  const signIns = codexSignInsTold(services.signInChanged);
   const overview = (account: CodexAccountRef, home?: string) =>
     inspecting.inTurn(async () => {
       const told = services.known.asking("codex", account);
+      const checked = signIns.checking(account);
       const found = await overviewOf(services, account, { home });
       told(codexEntry(account, found));
+      await checked(found);
       return found;
     });
   handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, (account) => overview(account));
@@ -216,7 +219,7 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
         : { kind: "chosen", path: chosen };
     },
   );
-  serveCodexSignIn(window, services, overview);
+  serveCodexSignIn(window, services, overview, signIns);
   serveCodexSignInLink(window, services.signIns);
 }
 

@@ -5,7 +5,7 @@ import { phoneAsker, THE_PAGE } from "../../src/main/asker.ts";
 import { startTold } from "../../src/main/line-calls.ts";
 
 void test("a phone hears of its Start now whether it did anything", () => {
-  const did = ["started", "first", "noRoom"] as const;
+  const did = ["started", "first", "noRoom", "signedOut"] as const;
   assert.deepEqual(
     did.map((one) =>
       startTold(
@@ -13,7 +13,7 @@ void test("a phone hears of its Start now whether it did anything", () => {
         phoneAsker(() => true, 9),
       ),
     ),
-    [true, true, false],
+    [true, true, false, false],
   );
   assert.deepEqual(
     did.map((one) => startTold(one, THE_PAGE)),
