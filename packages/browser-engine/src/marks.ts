@@ -45,10 +45,10 @@ export interface Marks {
   /** The refs whose elements were compared with those of the marks, as a ref names one for good. */
   readonly compared: Set<string>;
   /**
-   * The most places to write in that a box the page builds itself had at a read, by its role and
-   * name, as a new connection gives it another ref.
+   * The role and name of each box the page builds itself that a person could write in at a read, as
+   * a new connection gives it another ref.
    */
-  readonly open: Map<string, number>;
+  readonly open: Set<string>;
 }
 
 /** The refs found the person's in a document, each with its role and name. */
@@ -70,7 +70,7 @@ export const noneFound = (): Found => ({
   theirs: new Map(),
   guarded: new Map(),
   captions: new Map(),
-  marked: { tab: undefined, marks: [], compared: new Set(), open: new Map() },
+  marked: { tab: undefined, marks: [], compared: new Set(), open: new Set() },
 });
 
 /** Forgets what was found the person's, as a new document comes, which took its elements along. */
@@ -158,25 +158,22 @@ const readSame = Schema.decodeUnknownSync(
 
 const readStands = Schema.decodeUnknownSync(Schema.Boolean);
 
-/** Notes that a read shows a box the page builds itself as `seen`, with `parts` to write in. */
-export function noteOpen({ marked }: Found, seen: Seen, parts: number): void {
-  const key = keyOf(seen);
-  marked.open.set(key, Math.max(parts, marked.open.get(key) ?? 0));
-}
+/** Notes that a person can write in a box the page builds itself, which a read shows as `seen`. */
+export const noteOpen = ({ marked }: Found, seen: Seen): void => void marked.open.add(keyOf(seen));
 
-const mostOpen = ({ marked }: Found, shown: readonly Seen[]): number =>
-  Math.max(0, ...shown.map((seen) => marked.open.get(keyOf(seen)) ?? 0));
-/** The most places to write in that the box `ref` names had, shown as `seen` or as before. */
-export const openBefore = (found: Found, ref: string, seen: Seen): number =>
-  mostOpen(found, [
+const wasOneOpen = ({ marked }: Found, shown: readonly Seen[]): boolean =>
+  shown.some((seen) => marked.open.has(keyOf(seen)));
+/** Whether a person could write in the box `ref` names, shown as `seen` or as before. */
+export const wasOpen = (found: Found, ref: string, seen: Seen): boolean =>
+  wasOneOpen(found, [
     seen,
     ...found.marked.marks.filter(({ refs }) => refs.has(ref)).flatMap(({ shown }) => shown),
   ]);
 
-/** What is known of a box the page builds itself: its roles, and the places to write in it had. */
+/** What is known of a box the page builds itself: its roles, and whether a person could write in it. */
 interface Before {
   readonly roles: readonly string[];
-  readonly open: number;
+  readonly open: boolean;
 }
 
 /**
@@ -248,7 +245,7 @@ async function followElement(
     Promise.all(
       gone.map(async (one): Promise<{ one: Mark; same: boolean; now: Now }> => {
         const roles = [at[1], ...one.shown].map(({ role }) => role);
-        const before = { roles, open: mostOpen(found, one.shown) };
+        const before = { roles, open: wasOneOpen(found, one.shown) };
         const { same, holds } = await compare(one.element, element, before);
         if (one.answers === undefined || !same)
           return { one, same, now: one.told && !holds ? "asksAnew" : "answers" };
@@ -327,7 +324,7 @@ export async function looseTexts(
   const texts = await Promise.all(
     (await standing(boxes)).map(async (one) =>
       (await one.element.isVisible())
-        ? textsInBox(await lookOn(one.element), ["textbox"], mostOpen(found, one.shown))
+        ? textsInBox(await lookOn(one.element), ["textbox"], wasOneOpen(found, one.shown))
         : [],
     ),
   );

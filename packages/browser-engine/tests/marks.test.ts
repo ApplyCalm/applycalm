@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Seen } from "../src/elements.ts";
-import { forgetFound, isDrawnAgain, noneFound, noteOpen, openBefore } from "../src/marks.ts";
+import { forgetFound, isDrawnAgain, noneFound, noteOpen, wasOpen } from "../src/marks.ts";
 
 const field = (name: string, more: Partial<Seen> = {}): Seen => ({
   role: "textbox",
@@ -38,15 +38,14 @@ void test("a name that tells nothing of what is asked needs the same words aroun
   assert.equal(isDrawnAgain(yes, { ...yes, groups: ["Ertu með bílpróf?"] }), false);
 });
 
-void test("the parts of a box a person could write in are known by its role and name", () => {
+void test("a box a person could write in is known by its role and name", () => {
   const found = noneFound();
   const own = field("Kennitala");
-  assert.equal(openBefore(found, "e1", own), 0);
-  noteOpen(found, own, 2);
-  noteOpen(found, own, 1);
+  assert.equal(wasOpen(found, "e1", own), false);
+  noteOpen(found, own);
   // A new connection gives it another ref.
-  assert.equal(openBefore(found, "e7", field("Kennitala")), 2);
-  assert.equal(openBefore(found, "e7", field("Nafn")), 0);
+  assert.equal(wasOpen(found, "e7", field("Kennitala")), true);
+  assert.equal(wasOpen(found, "e7", field("Nafn")), false);
 });
 
 void test("a new document forgets every field found the person's", () => {
@@ -54,7 +53,7 @@ void test("a new document forgets every field found the person's", () => {
   found.theirs.set("e1", "textbox\nKennitala");
   found.guarded.set("e1", "textbox\nKennitala");
   found.marked.compared.add("e2");
-  noteOpen(found, field("Kennitala"), 1);
+  noteOpen(found, field("Kennitala"));
   forgetFound(found);
   assert.deepEqual(found, noneFound());
 });

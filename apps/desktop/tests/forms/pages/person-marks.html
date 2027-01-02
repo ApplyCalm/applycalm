@@ -3,10 +3,10 @@
      "Next" renames each, then draws the first again as another element, then moves it to a frame.
      The page holds what the person gave: an ID number whose name the guard has no words of, a
      passport number and a password it then shows, and five more in text boxes the page builds
-     itself: one that draws its text and a button in a shadow root, one with lines, one with a tick
-     box that has two places to write in, of which the page locks one, one whose name holds what
-     stands in it and that turns into a note later, and one with no name of its own that ends as
-     plain text. One input is empty when it goes on to ask for a town, and so is a built box that
+     itself: one that draws its text and a button in a shadow root, one with lines, one with a line
+     to write in beside a tick box, which the page locks as it adds an empty one, one whose name
+     holds what stands in it and that turns into a note later, and one with no name of its own that
+     ends as plain text. One input is empty when it goes on to ask for a town, and so is a built box that
      goes on to ask for hobbies, though it keeps a hidden hint. A city is the agent's. "?framed" is
      the frame. -->
 <html lang="en">
@@ -35,7 +35,6 @@
         <label>
           <input type="checkbox" /> Another:
           <span id="written" contenteditable="true">WD-4471-90</span>
-          <span contenteditable="true"></span>
         </label>
       </div>
       <p id="stamp">Social security number</p>
@@ -71,7 +70,11 @@
           say("permit", "Vottað leyfi sem endar á 08");
           say("lines", "Vottað númer");
           say("ticked", "Vottað kort");
-          document.getElementById("written").removeAttribute("contenteditable");
+          const written = document.getElementById("written");
+          const blank = written.cloneNode();
+          blank.id = "";
+          written.removeAttribute("contenteditable");
+          written.after(blank);
           say("emptied", "Hobbies");
           say("above", "Vottað skírteini");
           document.getElementById("own-name").setAttribute("aria-labelledby", "own-name");
