@@ -92,5 +92,5 @@ void test("a sign-out that could not be kept leaves what was known, and Settings
   const late = known.asking("grok");
   await signInChanged("grok", null, "signedOut");
   late(grok);
-  assert.equal(heard.length, 3);
+  assert.deepEqual([heard.length, known.now()], [3, []]);
 });

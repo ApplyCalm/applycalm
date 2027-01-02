@@ -61,9 +61,9 @@ export const parseWaitingLine = Schema.decodeUnknownSync(WaitingLineSchema);
 
 /**
  * What Start now did: started it, put it first in the line while every place is taken or another
- * agent is on its website, or nothing, as its page has no room.
+ * agent is on its website, or nothing, as its page has no room or nobody is signed in to its account.
  */
-const LineStartSchema = Schema.Literals(["started", "first", "noRoom"]);
+const LineStartSchema = Schema.Literals(["started", "first", "noRoom", "signedOut"]);
 export type LineStart = typeof LineStartSchema.Type;
 export const parseLineStart = Schema.decodeUnknownSync(LineStartSchema);
 

@@ -7,7 +7,7 @@ import { type Asker, checkStill, Refused, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
 import type { LineCalls } from "./line-calls.ts";
 import { type Entries, keepsPress, lineEntries, type LineOptions } from "./line-entries.ts";
-import { lineShown, restsIn, startsItself } from "./line-shown.ts";
+import { lineShown, restsIn, startsItself, stillRests } from "./line-shown.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
 export interface JobLine extends LineCalls {
@@ -131,7 +131,7 @@ function lineTurns(options: LineOptions, entries: Entries) {
       if (quitting.now || !placeLeft()) return;
       const asks = asked.get(application);
       if (asks === undefined || chains.has(application)) continue;
-      if (resting.has(application) && asks.anyway !== true) continue;
+      if (stillRests(resting.get(application), asks) !== undefined) continue;
       if (!entries.free(application, site)) continue;
       begin(one, site);
       began = true;
@@ -169,9 +169,9 @@ type Turns = ReturnType<typeof lineTurns>;
  */
 function startsNow({ workspace, changed, rests }: LineOptions, entries: Entries, turns: Turns) {
   const { chains, asked } = entries;
-  /** Whether its account is at a limit as they press, so this is their word to try all the same. */
+  /** What its account waits for as they press. At a limit it is their word to try all the same. */
   const restsNow = async (application: number) =>
-    (await rests?.of([application], [...chains.keys()]))?.rests.has(application) === true;
+    (await rests?.of([application], [...chains.keys()]))?.rests.get(application);
   return async (application: number, asker: Asker, alone: () => boolean): Promise<LineStart> => {
     const byPhone = asker.phone !== undefined;
     checkStill(asker);
@@ -179,7 +179,8 @@ function startsNow({ workspace, changed, rests }: LineOptions, entries: Entries,
     const site = await entries.siteOf(application);
     if (!one || chains.has(application)) return "noRoom";
     const keeps = entries.roomFor(application) && (await keepsPress(workspace, one, byPhone));
-    const anyway = keeps && (await restsNow(application));
+    const rest = keeps ? await restsNow(application) : undefined;
+    const signedOut = stillRests(rest, { anyway: true }) !== undefined;
     // After a restart nothing noted yet which page its turn takes.
     if (keeps) await entries.notesPage(one);
     // The person used its page since, so it leaves the line and nothing is said of its tab.
@@ -192,21 +193,25 @@ function startsNow({ workspace, changed, rests }: LineOptions, entries: Entries,
     const was = asked.get(application);
     const { pressed: before, ...asks } = was ?? {};
     const again = !byPhone && phone?.again === true ? { again: true as const } : {};
-    const starts = entries.free(application, site);
+    // With nobody signed in a start would only end there, so it keeps its place until someone is.
+    const starts = !signedOut && entries.free(application, site);
     // One that waits still goes on without this phone when the person asked for it themselves.
     const persons = was !== undefined && before === undefined && !starts;
     const pressed = byPhone && !persons ? { pressed: asker.still } : {};
-    asked.set(application, { ...asks, ...again, ...pressed, ...(anyway ? { anyway } : {}) });
+    const anyway = rest !== undefined && !signedOut ? { anyway: true as const } : {};
+    asked.set(application, { ...asks, ...again, ...pressed, ...anyway });
     // A phone removed meanwhile starts nothing, and what it pressed waits for the person.
     checkStill(asker);
     if (starts) {
       turns.begin(byPhone && phone !== undefined ? { ...due, phone } : due, site);
       return "started";
     }
-    const first = (await entries.line()).find((other) => other.application !== application);
-    if (first !== undefined) await workspace(moveInLine(application, first.application));
+    if (!signedOut) {
+      const first = (await entries.line()).find((other) => other.application !== application);
+      if (first !== undefined) await workspace(moveInLine(application, first.application));
+    }
     changed(application);
-    return "first";
+    return signedOut ? "signedOut" : "first";
   };
 }
 

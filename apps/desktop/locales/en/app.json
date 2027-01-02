@@ -1261,7 +1261,7 @@
     "placeOf": "Place {{place}} of {{total}} in the line",
     "waitsForRoom": "Waits for room",
     "waitsForLimit": "Waits for the limit to reset",
-    "waitsForSignIn": "Waits for you to sign in to {{name}}",
+    "waitsForSignIn": "Waits for sign-in to {{name}}",
     "waitsForKey": "Waits for an API key that {{name}} can use",
     "rests": "{{name}} is at its usage limit. Applications that wait for it start {{when}}. Keep ApplyCalm open.",
     "restsUnknown": "{{name}} is at its usage limit and didn’t say when it resets. ApplyCalm tries the first application that waits for it {{when}}. Keep ApplyCalm open.",

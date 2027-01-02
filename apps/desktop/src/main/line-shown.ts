@@ -1,6 +1,6 @@
 // The waiting line as the page shows it: what each entry waits for, and who is at work.
 import type { Waiting } from "@applycalm/core/waiting-line";
-import type { LineEntry, WaitingLine } from "../shared/waiting-line.ts";
+import type { LineEntry, LineRest, WaitingLine } from "../shared/waiting-line.ts";
 import type { Asks } from "./job-next.ts";
 import type { LineOptions } from "./line-entries.ts";
 import type { linePlaces } from "./line-places.ts";
@@ -27,6 +27,16 @@ export const restsIn = async (
   return (await rests?.of(waiting, [...chains.keys()])) ?? { rests: new Map(), tries: [] };
 };
 
+/**
+ * What an entry asked for with `asks` waits for of `rest`: no reset once the person started it all the
+ * same, but a sign-in still, as nothing starts without one.
+ */
+export const stillRests = (
+  rest: LineRest | undefined,
+  asks: Pick<Asks, "anyway"> | undefined,
+): LineRest | undefined =>
+  rest !== undefined && asks?.anyway === true && !("signedOut" in rest) ? undefined : rest;
+
 /** Whether an entry waits for its turn alone, so it starts once a place is free. */
 export const startsItself = ({ why, rests }: LineEntry): boolean =>
   why === "turn" && rests === undefined;
@@ -52,8 +62,7 @@ export async function lineShown(
   const waits = line
     .filter(({ application }) => !chains.has(application))
     .map(({ application }) => {
-      // One the person started all the same waits for no reset.
-      const limit = asked.get(application)?.anyway ? undefined : resting.get(application);
+      const rest = stillRests(resting.get(application), asked.get(application));
       return {
         application: String(application),
         ...why(application),
@@ -61,7 +70,7 @@ export async function lineShown(
         ...(known.placeLeft() && besideOn(application) === undefined
           ? {}
           : { first: true as const }),
-        ...(limit === undefined ? {} : { rests: limit }),
+        ...(rest === undefined ? {} : { rests: rest }),
       };
     });
   // Which one to finish matters only to one that finds no room.
