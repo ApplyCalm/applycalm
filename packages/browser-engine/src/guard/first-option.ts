@@ -3,6 +3,7 @@
 // After an ID, and wherever this finds no question it knows, it asks what the field before it does
 // (ARCHITECTURE §4.4). A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { asksToChoose, isAnyPart } from "../answer-words.ts";
+import { withCyrillicI } from "./cyrillic-i.ts";
 import { MONTHS } from "./first-option-months.ts";
 import { RUN_AROUND, RUN_TOPICS, TOPICS } from "./first-option-words.ts";
 import { fold, foldedWords } from "./fold.ts";
@@ -84,16 +85,18 @@ export interface OwnQuestion {
 
 /**
  * What the list of `options` asks by the first one, or nothing where that asks for none of the things
- * this knows, or where one of the others may be a date, a part of it or a number.
+ * this knows, or where one of the others may be a date, a part of it or a number. A Latin "i" in a
+ * Cyrillic word reads as its own letter, as in a field's words.
  */
 export function questionIn([option = "", ...others]: readonly string[]): OwnQuestion | undefined {
-  const own = option.replaceAll(AROUND, "");
-  if (own === "" || own.length > LONGEST || holdsOdd(option)) return undefined;
+  const first = withCyrillicI(option);
+  const own = first.replaceAll(AROUND, "");
+  if (own === "" || own.length > LONGEST || holdsOdd(first)) return undefined;
   const asks = lessChoose(own);
   if (asks === undefined || !isTopic(fold(asks))) return undefined;
   // What only the person answers stays theirs by the words of asking too.
   if (isSensitive({ name: own }) || isSensitive({ name: asks })) return undefined;
-  const each = others.map((other) => other.replaceAll(APOSTROPHE, "'"));
+  const each = others.map((other) => withCyrillicI(other).replaceAll(APOSTROPHE, "'"));
   const isKnown =
     each.some((one) => wordsOf(one).length > 0) &&
     !each.some((one) => holdsOdd(one) || mayBeADate(one));

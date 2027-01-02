@@ -40,3 +40,20 @@ void test("isUnsafeOptionText inspects writtenOf strings without losing the Bank
   assert.equal(isUnsafeOptionText(["Extra"], ["Cedar"], ["Bank details"]), true);
   assert.equal(isUnsafeOptionText(["Extra"], ["Cedar"], ["Ba\uFEFFnk"]), true);
 });
+
+/** Whether `words` are unsafe as an option, as the words its page wrote for it, and as a group around it. */
+const places = (words: string) => [
+  isUnsafeOptionText(["City"], [words]),
+  isUnsafeOptionText(["City"], ["Kyiv"], [words]),
+  isUnsafeOptionText([words], ["Kyiv"]),
+];
+
+// Which words read so stands in guard/cyrillic-i.test.ts. "I" and "i" are Latin in each word here.
+void test("isUnsafeOptionText reads a Latin i in a Cyrillic word of an option, its written words and its groups as a field's words are read", () => {
+  for (const words of ["Ваше мiсто", "Чернiгiв"])
+    assert.deepEqual([words, places(words)], [words, [false, false, false]]);
+  // Odd for another reason, or private in this spelling.
+  for (const words of ["ВIС", "Ваше мiсто\u200B", "Iдентифiкацiйний код"])
+    assert.deepEqual([words, places(words)], [words, [true, true, true]]);
+  assert.equal(isUnsafeOptionText(["Номер", "Посвiдчення особи"], ["АВ 12"]), true);
+});

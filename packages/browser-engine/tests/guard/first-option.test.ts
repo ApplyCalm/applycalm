@@ -204,6 +204,48 @@ void describe("the question a first option asks", () => {
   });
 });
 
+void describe("the question of a list with a Latin i in its Cyrillic words", () => {
+  void test("is there with a Latin i in a Cyrillic word of it or of another option", () => {
+    // The page is asked for the option as it wrote it.
+    assert.deepEqual(questionIn(["Оберіть мiсце народження", "Київ", "Чернiгiв"]), {
+      option: "Оберіть мiсце народження",
+      asks: "місце народження",
+    });
+    for (const country of ["Нiмеччина", "Грузiя", "Iндiя", "Чорногорiя"])
+      assert.equal(questionIn(["Select country", "Oman", country])?.asks, "country", country);
+  });
+
+  void test("is none over a month with such an i, or a word that is odd for another reason", () => {
+    const others = [
+      "Сiчень",
+      "сiчня",
+      "Квiтень",
+      "Липень",
+      "iюля",
+      "1 сiчня",
+      "День",
+      "Мiсяць",
+      "Рiк",
+      "ВIС",
+      "Нiмеччинa",
+      "Нiмеччина\u200B",
+      "Нi\u0308меччина",
+    ];
+    for (const other of others)
+      assert.equal(questionIn(["Select country", "Oman", other]), undefined, other);
+    const firsts = [
+      "Оберіть мiсяць",
+      "Оберіть мiсяць народження",
+      "Оберіть iдентифiкацiйний код",
+      "Оберіть країнy",
+      // No letter of its first word is surely Cyrillic.
+      "Оберiть країну",
+    ];
+    for (const first of firsts)
+      assert.equal(questionIn([first, "Україна", "Польща"]), undefined, first);
+  });
+});
+
 void describe("a list's other options and its question", () => {
   void test("is there over a line or stars between the options, and needs one that has words", () => {
     for (const line of ["-----", "***", "……", "= = ="])

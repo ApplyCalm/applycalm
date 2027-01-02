@@ -3,6 +3,7 @@
 // off, and a script's request shows as no form, so a button with such a name never counts as an
 // answer (ARCHITECTURE §4.4).
 
+import { withCyrillicI } from "./cyrillic-i.ts";
 import { inTwoScripts, waysOf } from "./readings.ts";
 import { sendsOrMoves } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
@@ -40,10 +41,13 @@ const stops = (word: string | undefined) => word === undefined || isOne(word, AF
  * Whether a control of `role` named `name` sends an application or moves it on, as "Submit" and
  * "Next" do. A button's name says what it does, so such a word counts anywhere in it. A box, a
  * switch or a radio button may agree to sending in a sentence, so only its first words count, but
- * for an English one among Japanese, Chinese, Korean or Hindi words, as in "지금 Submit".
+ * for an English one among Japanese, Chinese, Korean or Hindi words, as in "지금 Submit". A Latin "i"
+ * in a Cyrillic word reads as its own letter, as in the options of a drawn list (combobox-safety.ts).
  */
 export const namesSending = (name: string, role: string): boolean =>
-  waysOf(name).some((way) => sendsNamed(way, role, role === "button" || inTwoScripts(name)));
+  waysOf(withCyrillicI(name)).some((way) =>
+    sendsNamed(way, role, role === "button" || inTwoScripts(name)),
+  );
 
 function sendsNamed(name: string, role: string, anywhere: boolean): boolean {
   // "Fine" counts too, since Italian ends a form with it and no page's language is sure.
