@@ -45,7 +45,14 @@ function Training() {
 /** Who gets the text, which the person reads before they have the file read. */
 function GoesTo({ agent }: { readonly agent: PhoneAgent | null }) {
   const { t } = useTranslation();
-  if (agent === null) return <Said tone="danger">{t("newCv.noAgent")}</Said>;
+  if (agent === null)
+    return (
+      <Card title={t("newCv.goesTo.title")}>
+        <View style={{ padding: SPACE.l }}>
+          <Marked icon={Monitor} tone="inkMuted" size="body" text={t("newCv.noAgent")} />
+        </View>
+      </Card>
+    );
   return (
     <Card title={t("newCv.goesTo.title")}>
       <View style={{ gap: SPACE.m, padding: SPACE.l }}>
@@ -85,7 +92,7 @@ export function FileThere({ now, at }: { readonly now: NewCvNow; readonly at: Wi
   const way = useFileOnItsWay();
   const { open, sending, old, told } = now;
   const { file, opening, stopping, agent, ended } = at;
-  if (opening === true) return <Working title={t("newCv.opening")} file={file.name} />;
+  if (opening === true) return <Working title={t("newCv.opening")} file={file.name} old={old} />;
   const off = old || sending !== undefined || told === "lost" || stopping === true;
   return (
     <>

@@ -45,7 +45,7 @@ export function NewCvEntry({ route, navigation }: NativeStackScreenProps<Screens
     };
   };
   const { entry, group } = row;
-  const place = [group.org, group.role].filter((one) => one !== "");
+  const place = [group.role, group.org].filter((one) => one !== "");
   const done = () => {
     Keyboard.dismiss();
     navigation.goBack();

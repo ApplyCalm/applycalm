@@ -9,6 +9,10 @@ interface ToggleProps {
   readonly disabled?: boolean;
   /** What it is about, for a screen reader, where the label alone does not say. */
   readonly hint?: string;
+  /** The name of what stands under it, as a row's is in a list. */
+  readonly strong?: boolean;
+  /** Read from left to right in every language, as a link is. */
+  readonly address?: boolean;
   /** Takes the room beside other parts of its row. */
   readonly fills?: boolean;
   readonly onTurn: (on: boolean) => void;
@@ -16,7 +20,8 @@ interface ToggleProps {
 
 /** A switch behind its words. The whole row takes the press. */
 export function Toggle(props: ToggleProps) {
-  const { label, on, disabled = false, hint, fills = false, onTurn } = props;
+  const { label, on, disabled = false, hint, strong = false, fills = false, onTurn } = props;
+  const { address = false } = props;
   const colours = useColours();
   return (
     <Pressable
@@ -36,7 +41,9 @@ export function Toggle(props: ToggleProps) {
         opacity: disabled ? OFF : 1,
       })}
     >
-      <Words fills>{label}</Words>
+      <Words fills address={address} weight={strong ? "strong" : "regular"}>
+        {label}
+      </Words>
       <View
         style={{
           width: SWITCH.width,
