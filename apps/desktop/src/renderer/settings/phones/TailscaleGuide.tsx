@@ -3,7 +3,7 @@
 // more: it installs nothing, runs none of its commands and asks Tailscale nothing (ARCHITECTURE §8).
 import { Button, Dialog, Icon } from "@applycalm/ui";
 import { CircleCheck } from "lucide-react";
-import { type RefObject, useEffect } from "react";
+import { type ReactNode, type RefObject, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { count, isolated, listed } from "../../format.ts";
 import { useLanguage, useLocale } from "../../i18n.ts";
@@ -21,6 +21,7 @@ import {
 } from "./TailscaleHelp.tsx";
 import { Step } from "./TailscaleStep.tsx";
 import {
+  addedAgain,
   cameNames,
   GUIDE_STEPS,
   type GuideNow,
@@ -71,7 +72,7 @@ function Through({ view, actions }: Pick<HelpProps, "view" | "actions">) {
       {stops === undefined ? (
         <>
           <p>{t("settings.phones.guide.awake")}</p>
-          <PhoneWays phones={others} />
+          <PhoneWays phones={others} settled={addedAgain(view.phones)} />
         </>
       ) : null}
       {stops === "tailscaleOff" ? <OffHelp /> : null}
@@ -91,8 +92,10 @@ function useAbout(view: PhonesView): string {
 }
 
 interface TailscaleGuideProps extends Omit<HelpProps, "current"> {
+  /** What stands over the steps while `view` may be old. */
+  readonly old: ReactNode;
   /** Reads again what the steps know. */
-  readonly look: () => void;
+  readonly look: () => Promise<void>;
   readonly focusAfter: RefObject<HTMLButtonElement | null>;
   readonly onClose: () => void;
 }
@@ -104,8 +107,9 @@ export function TailscaleGuide(props: TailscaleGuideProps) {
   const shown = usePageShown();
   useEffect(() => {
     if (!shown) return undefined;
-    look();
-    const timer = setInterval(look, LOOK_MS);
+    const looks = () => void look();
+    looks();
+    const timer = setInterval(looks, LOOK_MS);
     return () => clearInterval(timer);
   }, [look, shown]);
   const now = guideNow(view);
@@ -120,6 +124,7 @@ export function TailscaleGuide(props: TailscaleGuideProps) {
       onClose={props.onClose}
       footer={<Button onClick={props.onClose}>{t("settings.phones.close")}</Button>}
     >
+      {props.old}
       <Progress view={view} now={now} />
       {through ? <Through {...{ view, actions }} /> : null}
       <ol className={`flex flex-col gap-4 ${through ? "pt-2" : ""}`}>

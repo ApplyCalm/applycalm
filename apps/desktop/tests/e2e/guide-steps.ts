@@ -56,7 +56,7 @@ export async function addsNamed(page: Page, say: Say, folder: string, name: stri
   const phone = await asks(page, say, invite, name);
   await press(page, say("settings.phones.allow"));
   await allowed(phone);
-  return { phone, port: invite.port };
+  return { phone, invite, port: invite.port };
 }
 
 /** Runs `body` while the app on `folder` can save no setting, and no other port with it. */

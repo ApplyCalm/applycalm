@@ -61,15 +61,32 @@ const namesOf = (phones: readonly Phone[]): readonly string[] => [
   ...new Set(phones.map(({ name }) => name)),
 ];
 
+/** The entries that must be added again and were, by their numbers. A phone has a new key each time
+ * it is added, so only its name tells: one newer entry of that name settles one old one. */
+export function addedAgain(phones: readonly Phone[]): ReadonlySet<string> {
+  const settled = new Set<string>();
+  const newer = new Map<string, number>();
+  // An entry that came later has a higher number.
+  for (const { id, name, tailscale } of phones.toSorted((a, b) => Number(b.id) - Number(a.id))) {
+    const left = newer.get(name) ?? 0;
+    if (tailscale !== "addAgain") newer.set(name, left + 1);
+    else if (left > 0) {
+      newer.set(name, left - 1);
+      settled.add(id);
+    }
+  }
+  return settled;
+}
+
 /** An old entry of a phone that was added again since is left out, as nothing waits for it. */
 export function atHome(phones: readonly Phone[]): AtHome {
   const notYet = phones.filter(({ tailscale }) => tailscale === "notYet");
-  const known = new Set(namesOf(phones.filter(({ tailscale }) => tailscale !== "addAgain")));
+  const settled = addedAgain(phones);
   return {
     saving: namesOf(notYet.filter(({ here }) => here)),
     awaited: namesOf(notYet.filter(({ here }) => !here)),
-    addAgain: namesOf(phones.filter(({ tailscale }) => tailscale === "addAgain")).filter(
-      (name) => !known.has(name),
+    addAgain: namesOf(
+      phones.filter(({ id, tailscale }) => tailscale === "addAgain" && !settled.has(id)),
     ),
   };
 }

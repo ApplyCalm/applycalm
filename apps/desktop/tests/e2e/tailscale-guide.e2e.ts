@@ -121,6 +121,18 @@ async function storeCodes(page: Page, say: Say, picture: Picture): Promise<void>
   await picture("3-phone-android");
 }
 
+/** One that is added already can be another computer, so the step at home has the code for a phone
+ * all the same. Closing it leads back. */
+async function addsAnother(page: Page, language: Language, folder: string): Promise<void> {
+  const say = messagesOf(language);
+  const another = say("settings.phones.guide.home.another");
+  await shown(stepOf(page, "home").getByText(another, { exact: true }));
+  await press(page, say("settings.phones.guide.home.add"));
+  await codeInPanel(page, say, folder);
+  await press(page, say("settings.phones.close"));
+  await isAt(page, language, "home", 1);
+}
+
 /** From nothing to the last step, where only a phone that comes over Tailscale is missing. */
 async function goesThrough(page: Page, language: Language, folder: string, picture: Picture) {
   const say = messagesOf(language);
@@ -139,6 +151,7 @@ async function goesThrough(page: Page, language: Language, folder: string, pictu
   await shown(stepOf(page, "home").getByText(saves, { exact: true }));
   await isAt(page, language, "home", 1);
   await picture("2-home-waits");
+  await addsAnother(page, language, folder);
   await keeps(phone, port);
   await isAt(page, language, "phone", 2);
   await storeCodes(page, say, picture);
@@ -253,6 +266,13 @@ async function isHeld(page: Page, language: Language, folder: string, picture: P
     const saves = say("settings.phones.guide.home.saves", { phone: isolated(name) });
     await shown(home.getByText(saves, { exact: true }));
   }
+  // What helps comes before what is there for another phone.
+  const both = [say("settings.phones.otherPort"), say("settings.phones.guide.home.add")];
+  const buttons = await home.getByRole("button").allInnerTexts();
+  assert.deepEqual(
+    buttons.filter((name) => both.includes(name)),
+    both,
+  );
   await picture("2-home-port-taken");
   const failed = page.getByText(say("settings.phones.failed"), { exact: true });
   await withNoSave(folder, async () => {
@@ -301,10 +321,13 @@ async function addsAgain(page: Page, language: Language, folder: string, picture
   await keeps(phone, invite.port);
   await isAt(page, language, "phone", 2);
   await press(page, say("settings.phones.close"));
-  const old = say("settings.phones.addAgain");
+  const [old, settled] = [say("settings.phones.addAgain"), say("settings.phones.addedAgain")];
   const [named, other] = [phoneRow(page, NAMES[language]), phoneRow(page, SECOND[language])];
   await shown(other.getByText(old, { exact: true }));
-  assert.deepEqual([await named.count(), await named.getByText(old).count()], [2, 1]);
+  // The one that was added again is asked for no more.
+  await shown(named.getByText(settled, { exact: true }));
+  assert.deepEqual([await named.count(), await named.getByText(old).count()], [2, 0]);
+  assert.equal(await page.getByText(say("settings.phones.overAddedAgain")).count(), 1);
   await other.scrollIntoViewIfNeeded();
   await picture("list-add-again");
 }

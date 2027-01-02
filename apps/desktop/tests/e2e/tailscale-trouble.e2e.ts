@@ -3,13 +3,14 @@
 // another section of Settings in its place. Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts tailscale-trouble
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { count, isolated } from "../../src/renderer/format.ts";
 import { GUIDE_STEPS } from "../../src/renderer/settings/phones/tailscale-steps.ts";
-import type { Settings } from "../../src/shared/settings.ts";
+import { parseSettings, type Settings } from "../../src/shared/settings.ts";
+import { scriptedPhone } from "../scripted-phone.ts";
 import {
   freshFolder,
   LIMIT,
@@ -30,13 +31,16 @@ import {
   NAMES,
   ON_TAILSCALE,
   openSteps,
+  SECOND,
   stepOf,
   withNoSave,
 } from "./guide-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { seesPage } from "./page-seen.ts";
 import { accessChoice, portTaken, press } from "./phone-steps.ts";
 import type { Cues, StartOptions } from "./start-options.ts";
 import { without } from "./table-away.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/tailscale-trouble");
@@ -137,59 +141,110 @@ void test("the last step waits for no phone while Phone access is off", LIMIT, (
   });
 });
 
-for (const language of ["en", "ar"] as const)
-  void test(
-    `in ${language}, a phone that is here and says nothing of the address has a way on after a minute`,
-    LIMIT,
-    () => {
-      const say = messagesOf(language);
-      return onPhones(language, ON, async ({ page, folder, picture }) => {
-        await addsNamed(page, say, folder, NAMES[language]);
-        await page.clock.install();
-        await openSteps(page, say);
-        await isAt(page, language, "home", 1);
-        const home = stepOf(page, "home");
-        const phone = isolated(NAMES[language]);
-        await shown(
-          home.getByText(say("settings.phones.guide.home.saves", { phone }), { exact: true }),
-        );
-        await page.clock.runFor(61_000);
-        const step = count(GUIDE_STEPS.indexOf("phone") + 1, language);
-        await shown(
-          home.getByText(say("settings.phones.guide.home.savesLate", { step }), { exact: true }),
-        );
-        // It is at home already, so nothing tells the person to look at the network.
-        assert.equal(await home.getByText(say("settings.phones.guide.home.late")).count(), 0);
-        await picture("2-home-saves-late");
-      });
-    },
-  );
-
 void test(
-  "a read that fails takes nothing from the page or the guide, and the next one goes on",
+  "a phone that is here and says nothing of the address has a way on after a minute, and so has the next",
   LIMIT,
   () => {
     const say = messagesOf("en");
-    return onPhones("en", { env: AWAY }, async ({ page, folder }) => {
+    return onPhones("en", ON, async ({ page, folder, picture }) => {
+      const { phone: second, invite } = await addsNamed(page, say, folder, SECOND.en);
+      second.leave();
+      await addsNamed(page, say, folder, NAMES.en);
+      await page.clock.install();
+      await openSteps(page, say);
+      await isAt(page, "en", "home", 1);
+      const home = stepOf(page, "home");
+      const has = (words: string) => home.getByText(words, { exact: true });
+      const saves = (name: string) =>
+        has(say("settings.phones.guide.home.saves", { phone: isolated(name) }));
+      const step = count(GUIDE_STEPS.indexOf("phone") + 1, "en");
+      const late = has(say("settings.phones.guide.home.savesLate", { step }));
+      const network = has(say("settings.phones.guide.home.late"));
+      await shown(saves(NAMES.en));
+      await shown(has(say("settings.phones.guide.home.waits", { phones: isolated(SECOND.en) })));
+      await page.clock.runFor(61_000);
+      await shown(late);
+      await shown(network);
+      const again = scriptedPhone(invite, second.own);
+      assert.deepEqual(await again.next(), { type: "opened" });
+      // It came just now, so nothing is late yet, and it needs no look at the network.
+      await shown(saves(SECOND.en));
+      assert.deepEqual([await late.count(), await network.count()], [0, 0]);
+      await page.clock.runFor(61_000);
+      await shown(late);
+      assert.equal(await network.count(), 0);
+      await picture("2-home-saves-late");
+    });
+  },
+);
+
+void test(
+  "a read that fails takes nothing from the page or the guide, and both say that they may be old",
+  LIMIT,
+  () => {
+    const say = messagesOf("en");
+    return onPhones("en", { env: AWAY }, async ({ page, folder, picture }) => {
+      const old = page.getByText(say("settings.phones.old"), { exact: true });
       await page.clock.install();
       const back = without(folder, "paired_devices");
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       assert.equal(await reads(page), false);
+      await shown(old);
       await shown(page.getByText(say("settings.phones.tailscaleOff"), { exact: true }));
       back();
       await says(page, TAILSCALE);
+      // Nobody looks at the page, so it is not read again until somebody does.
+      await seesPage(page, "hidden");
+      await page.clock.runFor(LOOK_MS);
+      assert.deepEqual([await reads(page), await old.count()], [true, 1]);
+      await seesPage(page, "visible");
       await page.clock.runFor(LOOK_MS);
       await shown(page.getByText(say("settings.phones.tailscaleOn"), { exact: true }));
+      assert.equal(await old.count(), 0);
       await openSteps(page, say);
       await isAt(page, "en", "home", 1);
       const again = without(folder, "paired_devices");
       await page.clock.runFor(LOOK_MS);
-      assert.equal(await reads(page), false);
+      const guide = page.getByRole("dialog", { name: say("settings.phones.guide.title") });
+      await shown(guide.getByText(say("settings.phones.old"), { exact: true }));
       await isAt(page, "en", "home", 1);
+      await picture("2-home-old");
       again();
+      await guide.getByRole("button", { name: say("run.tryAgain"), exact: true }).click();
+      await shown(old.first(), { state: "detached" });
     });
   },
 );
+
+/** What the settings on the disk say of Phone access. */
+const savedAccess = (folder: string) =>
+  parseSettings(JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"))).phones?.on;
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, Phone access that is on can be turned off while the page shows it as it was`,
+    LIMIT,
+    () => {
+      const say = messagesOf(language);
+      return onPhones(language, { env: AWAY }, async ({ page, folder, picture }) => {
+        const [on, off] = [accessChoice(page, say, "on"), accessChoice(page, say, "off")];
+        const back = without(folder, "paired_devices");
+        await on.click();
+        const old = page.getByText(say("settings.phones.old"), { exact: true });
+        await shown(old);
+        await until("Phone access on", async () => savedAccess(folder) || undefined);
+        // Off was so when it was read last. It is not said to be so now, and can be pressed.
+        assert.deepEqual([await on.isChecked(), await off.isChecked()], [false, false]);
+        await picture("row-old");
+        await off.click();
+        await until("Phone access off", async () => savedAccess(folder) === false || undefined);
+        back();
+        // The page reads again by itself, so nobody has to press Try again.
+        await shown(old, { state: "detached" });
+        assert.equal(await off.isChecked(), true);
+      });
+    },
+  );
 
 void test("the guide closes as another section of Settings takes its place", LIMIT, () => {
   const say = messagesOf("en");

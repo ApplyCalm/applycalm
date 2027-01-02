@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PhonesView } from "../../../shared/phones.ts";
 import { latestReads } from "../../latest.ts";
+import { usePageShown } from "../../page-shown.ts";
 import { ReadFailed } from "../../ReadFailed.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
 import { Phones } from "./Phones.tsx";
@@ -9,7 +10,7 @@ import { Phones } from "./Phones.tsx";
 const readPhones = (): Promise<PhonesView | "failed"> =>
   window.applycalm.getPhones().catch(() => "failed" as const);
 
-/** How soon a read that failed is tried again, while what was read before stays. */
+/** How soon a read that failed is tried again, while what was read before stays on show. */
 const AGAIN_MS = 3000;
 
 /** What the page knows: the phones as last read, or that none could be read yet. */
@@ -49,7 +50,8 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
   const { t } = useTranslation();
   const [{ view, old }, setKnown] = useState<Known>({ view: undefined, old: false });
   const again = useRef<() => Promise<void>>(undefined);
-  const look = useCallback(() => void again.current?.(), []);
+  const look = useCallback(async () => again.current?.(), []);
+  const looksAgain = usePageShown() && visible && old;
   const pairing = view === undefined || view === "failed" ? null : view.pairing;
   const ended = useEnded(pairing?.state === "code" ? pairing.until : undefined);
   useEffect(() => {
@@ -69,10 +71,10 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
     };
   }, []);
   useEffect(() => {
-    if (!old) return undefined;
-    const timer = setInterval(look, AGAIN_MS);
+    if (!looksAgain) return undefined;
+    const timer = setInterval(() => void look(), AGAIN_MS);
     return () => clearInterval(timer);
-  }, [old, look]);
+  }, [looksAgain, look]);
   // A code or a question nobody looks at any more is put away, and a phone that asks is refused.
   useEffect(() => (visible ? () => void window.applycalm.stopPairing() : undefined), [visible]);
   if (view === undefined) return null;
@@ -85,11 +87,11 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
         <ReadFailed
           small
           words={t("settings.phones.loadFailed")}
-          again={async () => again.current?.()}
+          again={look}
           className="px-4 py-3"
         />
       </SettingsSection>
     );
   const actions = window.applycalm;
-  return <Phones {...{ visible, view, actions, look }} codeEnded={ended} />;
+  return <Phones {...{ visible, view, old, actions, look }} codeEnded={ended} />;
 }
