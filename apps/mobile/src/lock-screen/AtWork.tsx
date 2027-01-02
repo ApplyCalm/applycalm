@@ -34,11 +34,10 @@ type Ended = { readonly [part in keyof Drawn]?: undefined };
 function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnvironment) {
   "widget";
   if (content.rows === undefined) return { banner: <Spacer /> };
-  const { heading, count, needs, opens, rows, more, opened, old, fromRight } = content;
-  const { colours, space } = content;
+  const { heading, count, needs, opens, rows, more, opened, old, fromRight, space } = content;
   const quiet = foregroundStyle({ type: "hierarchical", style: "secondary" });
   const tone = (waits: boolean) =>
-    isStale ? quiet : foregroundStyle(waits ? colours.needs : colours.works);
+    isStale ? quiet : foregroundStyle(content.colours[waits ? "needs" : "works"]);
   const small = font({ textStyle: "footnote" });
   const large = font({ textStyle: "headline" });
   // The app's own mark says whose status it is (widget-mark.ts). It takes its size from around it.
@@ -48,7 +47,9 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
       <Image assetName="Mark" modifiers={[resizable()]} />
     </HStack>
   );
-  const beside = mark(accessibilityLabel(heading));
+  const sum = <Text modifiers={[tone(needs), large]}>{count}</Text>;
+  // The mark and the colours alone would leave work and a wait alike to some eyes.
+  const work = <Image systemName="briefcase.fill" modifiers={[small, tone(false)]} />;
   const line = (address: string, ...parts: readonly ReactElement[]) => (
     <Link destination={address} modifiers={[buttonStyle("plain")]}>
       <HStack spacing={space.s}>{fromRight ? parts.toReversed() : parts}</HStack>
@@ -86,9 +87,9 @@ function AtWork(content: Drawn | Ended, { isStale = false }: LiveActivityEnviron
   const edge = { horizontal: space.s, bottom: space.s };
   return {
     banner: stack({ all: space.l }, [top, ...told(list, more)]),
-    compactLeading: beside,
-    compactTrailing: <Text modifiers={[tone(needs), large]}>{count}</Text>,
-    minimal: beside,
+    compactLeading: mark(accessibilityLabel(heading)),
+    compactTrailing: needs ? sum : <HStack spacing={space.s}>{[work, sum]}</HStack>,
+    minimal: mark(accessibilityLabel(heading)),
     expandedCenter: stack({ horizontal: space.s }, [top]),
     expandedBottom: stack(edge, told(list.slice(0, opened.rows), opened.more)),
   };

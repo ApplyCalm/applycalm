@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The council read the fixes of the iPhone trial. The phone reads its safe again by itself once it is back in front, an application that was sent says so also where the agent stopped before, and a briefcase beside the count on the iPhone says that the agent works.
 - 2027-01-02 The iPhone's lock screen and the place beside the camera show the ApplyCalm mark in place of a yellow exclamation mark, as the owner asked. The phone app ran on a real iPhone for the first time: the scan of the code, a whole application with Submit, a notification on the locked phone, VoiceOver, and the way from a mobile network through ApplyCalm's server and through Tailscale.
 - 2027-01-02 After Submit the phone says on both screens that the person applied for the job, where it sent them to the computer to look. The page of a computer that is not connected has Connect again.
 - 2027-01-02 The iPhone app started by a press on a notification while the phone is locked waits for the unlock before it reads what it kept. It took the computer, the language and the lock screen for lost, so it was in English, not connected and had no status on the lock screen. Found in the first trial on a real iPhone.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 No guess by a page's CSS classes tells any more whose words stand beside a box drawn in a shared block, as a note under the block could shift all of them by one. Without a question mark before the first box, the block stays the person's. Words in bold inside a sentence of a long text over tick boxes are no longer a question. A bold question between two texts still is, and so is any over radio buttons (CodeRabbit and the security review of #777).
 - 2027-01-02 The test of the sidebar's signs expects a waiting row to name the sign-in, as the line does since nobody signed in lets it rest.
 - 2027-01-02 A birth date counts over its months also past a question between them, as "Why do we ask?", and a question of more than eight words keeps a notice over it from taking its answers away.
-- 2027-01-02 A tick of a box with no label presses its words also where a star or an error stands beside them. It pressed the block around them, which a page that listens on the words alone did not hear (Next 1204).

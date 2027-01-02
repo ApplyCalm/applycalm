@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  appliedNow,
   formReady,
   heldOn,
   inPage,
@@ -25,6 +26,15 @@ const FREE = { ...ANSWERED, waits: null, busy: false, turn: null, ended: null, r
 const ended = { reason: "stopped" };
 const retry = { searchModel: null };
 const maybeSent = { site: "jobs.example" };
+
+void test("an application that was sent says so, also where the agent stopped before", () => {
+  assert.equal(appliedNow(FREE), false);
+  assert.equal(appliedNow({ ...FREE, applied: true }), true);
+  assert.equal(appliedNow({ ...FREE, applied: true, ended }), true);
+  // The person can start the agent on it again, and something of it can wait.
+  assert.equal(appliedNow({ ...FREE, applied: true, busy: true }), false);
+  assert.equal(appliedNow({ ...FREE, applied: true, waits: "form" }), false);
+});
 
 void test("a stop shows once the agent is at rest, and with its Try again", () => {
   assert.equal(stopped(FREE), false);

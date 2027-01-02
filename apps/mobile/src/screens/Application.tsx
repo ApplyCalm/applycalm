@@ -43,6 +43,7 @@ import {
   marksApplied,
   maySent,
   onComputerOnly,
+  appliedNow,
   quiet,
   stopped,
   workOf,
@@ -218,7 +219,8 @@ function FormCard({ hasPage, onOpen, ...props }: FormProps) {
 /** What the screen says once nothing of the application waits and no agent works on it. */
 function Quiet({ skipped, applied }: { readonly skipped: boolean; readonly applied: boolean }) {
   const { t } = useTranslation();
-  if (applied && !skipped) return <AppliedNotice />;
+  // The computer may have it as applied since the person skipped it here.
+  if (applied) return <AppliedNotice />;
   return skipped ? (
     <Notice
       icon={Archive}
@@ -242,6 +244,7 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
   const { job } = props;
   const atWork = job.busy && job.inLine !== true;
   const [may, site] = [maySent(job, hasPage), job.maybeSent?.site];
+  const isApplied = appliedNow(job);
   return (
     <>
       {job.questions.map((asked) => (
@@ -250,7 +253,7 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
       {job.site === null ? null : (
         <SiteCard key={job.site.asked} {...props} {...{ onOpen }} site={job.site} />
       )}
-      {stopped(job) ? <StoppedCard {...props} /> : null}
+      {stopped(job) && !isApplied ? <StoppedCard {...props} /> : null}
       {job.inLine === true ? <InLineCard {...props} /> : null}
       {atWork ? <Working {...props} hasPage={hasPage} /> : null}
       {job.fit === null ? null : <FitCard {...props} {...{ picked }} fit={job.fit} />}
@@ -261,7 +264,7 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
         <MaybeSent {...props} {...{ site, hasPage, onOpen }} />
       )}
       {may === "alone" ? null : <FormCard {...props} {...{ hasPage, onOpen }} />}
-      {quiet(job) ? <Quiet skipped={told === "skipped"} applied={job.applied === true} /> : null}
+      {quiet(job) || isApplied ? <Quiet skipped={told === "skipped"} applied={isApplied} /> : null}
     </>
   );
 }

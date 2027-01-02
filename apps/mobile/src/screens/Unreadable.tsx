@@ -1,6 +1,8 @@
 import CircleAlert from "lucide-react-native/icons/circle-alert";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AppState } from "react-native";
+import { onceInFront } from "../once-in-front.ts";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
@@ -12,6 +14,11 @@ import { SettingsRow } from "./settings/SettingsRow.tsx";
 export function Unreadable() {
   const { t } = useTranslation();
   const [notDone, setNotDone] = useState(false);
+  useEffect(() => {
+    // The person can lock the phone again as the app starts, and its safe opens once they are back.
+    if (AppState.currentState === "active") return undefined;
+    return onceInFront(AppState, () => void link.start());
+  }, []);
   return (
     <Page>
       <Notice
