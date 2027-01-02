@@ -17,6 +17,7 @@ import { SYSTEM_WORDS } from "./src/native-text.ts";
 import { RELEASED, SERVER } from "./src/notices/build.ts";
 import { COLOURS } from "./src/theme/tokens.ts";
 import { VERSION } from "./src/version.ts";
+import { withMark } from "./src/widget-mark.ts";
 
 /** Whether this build has the address of ApplyCalm's own server, without which Apple and
  * Google are asked nothing. */
@@ -153,7 +154,7 @@ const plugins = ({ served }: Build): NonNullable<ExpoConfig["plugins"]> => [
 /** The app's config for `build`. */
 export function configOf(build: Build): ExpoConfig {
   const whole = { ...config, android: android(build), plugins: plugins(build) };
-  return withOwnCode(withQuietGoogle(withScannerAlone(whole), build));
+  return withMark(withOwnCode(withQuietGoogle(withScannerAlone(whole), build)));
 }
 
 export default configOf({ served: SERVED, google: process.env["APPLYCALM_GOOGLE_SERVICES"] });
