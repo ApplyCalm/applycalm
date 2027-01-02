@@ -148,7 +148,7 @@ export interface TabOptions extends KeyOptions, SiteTabOptions {
    * not the person's, so a box a page opens there is the agent's (ARCHITECTURE §4.3).
    */
   readonly agentHas: (tabId: number) => boolean;
-  /** Which presses are the app menu's alone, and so count for no form a page sends. */
+  /** Which presses are the app menu's alone, so they are no use of a page and count for no form. */
   readonly menuOnly?: MenuOnly;
   /** Called once the page of tab `tabId` crashed. */
   readonly onCrash?: (tabId: number) => void;
@@ -424,7 +424,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   watchSent(page, tabs.options.forms, tabs.options.sends);
   watchPresses(page, Date.now, tabs.options.menuOnly);
   followForPhone(page);
-  followHands(page);
+  followHands(page, tabs.options.menuOnly);
   // The agent uses the first tab alone, so another one on show is where the person looks.
   const first = () => tabs.views[0]?.webContents;
   const personsView = () => page !== first() && page === shownPage(tabs);

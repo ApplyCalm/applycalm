@@ -1,6 +1,6 @@
-// The menu's shortcuts pressed in a page (ARCHITECTURE §4.3). Copy and the zoom ask the app for
-// something, so they neither take the tab from the agent nor begin a form. Select all changes the
-// box that has the focus, which may be the agent's, so it takes the tab as any other key does.
+// The menu's shortcuts pressed in a page (ARCHITECTURE §4.3). Copy, select all and the zoom ask the
+// app for something, so they are no use of the page: they take neither the tab nor a box the page
+// opens from the agent, and begin no form.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts menu-keys
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -22,6 +22,7 @@ import { goesTo } from "./gone-steps.ts";
 import { endings } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { drawn, MAIN, pressIn } from "./page-keys-steps.ts";
+import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -32,6 +33,9 @@ const TITLE = "Job Application for Support Engineer at Orchard Lane";
 const LOOK = { language: "en", appearance: "light" } as const;
 /** A fill turn that types one field, then works until it is stopped. */
 const WAITING_TURN = { calls: [read, type("First name *", "Rana")], waits: true };
+
+/** What the page asks in a box of its own. */
+const ASKS = () => confirm("Leave this form?");
 
 /** Has the page note the keys it hears. */
 const notes = (tab: Page) =>
@@ -49,10 +53,11 @@ const hears = (tab: Page, code: string) =>
     { timeout: STEP_MS },
   );
 
-/** Copies, zooms out and goes back to the actual size, in the page that has the keys. */
+/** Selects all, copies it, zooms out and goes back to the actual size, in the page itself. */
 async function copiesAndZooms(tab: Page): Promise<void> {
   const press = pressIn(tab);
   for (const [keys, code] of [
+    ["A mod", "KeyA"],
     ["C mod", "KeyC"],
     ["- mod", "Minus"],
     ["0 mod", "Digit0"],
@@ -63,7 +68,7 @@ async function copiesAndZooms(tab: Page): Promise<void> {
 }
 
 void test(
-  "copy and the zoom leave the tab with the agent, and select all takes it",
+  "select all, copy and the zoom leave the tab with the agent, and a letter takes it",
   LIMIT,
   async () => {
     const say = messagesOf("en");
@@ -87,7 +92,10 @@ void test(
       await copiesAndZooms(tab);
       assert.deepEqual(await endings(page), before);
       await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
-      await pressIn(tab)("A mod");
+      // ApplyCalm closes a box only while the tab is the agent's, and Playwright one nobody hears.
+      tab.on("dialog", () => undefined);
+      assert.equal(await within(tab.evaluate(ASKS), "ApplyCalm closed no box"), false);
+      await pressIn(tab)("X");
       await untilEnded(page, "ended: tookControl");
       await shown(bar.getByRole("button", { name: say("browser.handBack") }));
     } finally {
@@ -96,7 +104,7 @@ void test(
   },
 );
 
-void test("copy and the zoom begin no form in a page the person opened", LIMIT, async () => {
+void test("these keys begin no form in a page the person opened", LIMIT, async () => {
   const say = messagesOf("en");
   const app = await startApp(freshFolder("menu-keys-page"), LOOK, MAIN);
   const { page } = app;
@@ -110,6 +118,7 @@ void test("copy and the zoom begin no form in a page the person opened", LIMIT, 
     await notes(tab);
     return tab;
   };
+  const noPage = () => shown(browserBar(page).getByText(say("browser.noPage"), { exact: true }));
   try {
     const tab = await opens();
     await pressIn(tab)("X");
@@ -117,11 +126,11 @@ void test("copy and the zoom begin no form in a page the person opened", LIMIT, 
     await close.click();
     await shown(asks, { timeout: STEP_MS });
     await asks.getByRole("button", { name: say("browser.closeYes"), exact: true }).click();
-    await shown(browserBar(page).getByText(say("browser.noPage"), { exact: true }));
+    await noPage();
 
     await copiesAndZooms(await opens());
     await close.click();
-    await shown(browserBar(page).getByText(say("browser.noPage"), { exact: true }));
+    await noPage();
     assert.equal(await asks.count(), 0);
   } finally {
     await app.close();
