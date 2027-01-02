@@ -5,18 +5,19 @@
 The code audit of 2027-01-01 is closed. A council of three read its 1,318 findings. The bugs went in with #752 to #755, and the repeated code, small cuts and weak tests with #756 to #761. What the work found beside them is Next 1419 to 1450. The owner then had the thread "ApplyCalm: everything in one place" settled, and the work below goes on in one new thread ([AGENTS.md](./AGENTS.md)). One pull request is open at a time, in this order:
 
 1. The end-to-end tests are done (#762, #763), and so is what they led to: the words of a longer Arabic CV for a screen reader on the phone (#764), and a CV whose language was saved by its name (#765).
-2. Applications from another computer (T3_FEATURES row 135) are built, with the way through ApplyCalm's own server as the last part (#766). Nobody has tried that part with the real server or between two real networks.
-3. The open boxes of the roadmap that need nothing from the owner. On `main` since #768: dates and kept-out lines in My profile, answers and forms through a quit and a crash, a quit on a busy Mac, closed parts of a form, one press for one application (#772), a start on a damaged workspace (#774) and a waiting line whose account is signed out (#775). In work: boxes that a page draws itself and the question above a group of choices (`fix/drawn-boxes`, Next 1203, 1204 and 363), ordinary words that the guard takes for private ones (`fix/ordinary-words`, Next 554, 551, 787 and 879), and calendars that change their month by arrows (`feat/arrow-calendars`, Next 1193).
-4. The first trials on a real Windows PC (#773) and on a real Linux desktop (`fix/linux-trial`), as the owner asked on 2027-01-01.
+2. Applications from another computer (T3_FEATURES row 135) are built, with the way through ApplyCalm's own server as the last part (#766). The phone was tried through the real server on 2027-01-02. Nobody has tried another computer that way.
+3. The open boxes of the roadmap that need nothing from the owner. On `main` since #777: dates and kept-out lines in My profile, answers and forms through a quit and a crash, a quit on a busy Mac, closed parts of a form, one press for one application (#772), a start on a damaged workspace (#774), a waiting line whose account is signed out (#775), boxes that a page draws itself and the question above a group of choices (#777). In work: a day in a calendar whose month changes by arrows alone (#778, Next 1193), ordinary words that the guard takes for private ones (`fix/ordinary-words`, Next 551, 554, 787 and 879), and three small waits (`fix/small-waits`, Next 480, 786 and 1052).
+4. The first trials on a real Windows PC (#773), on a real Linux desktop (#776) and on a real iPhone (2027-01-02, with what it found in `fix/iphone-trial`). On the iPhone a whole application ran to Submit on the same network, over mobile data through ApplyCalm's own server and over Tailscale.
+5. What the owner asked for on 2027-01-02: a guide in the app to connect from outside with Tailscale (`feat/tailscale-guide`), a new CV from a file on the phone (`feat/phone-new-cv`, Next 1160), and the Microsoft Store as a way to Windows that costs nothing. A council of three read the last one. Two said to build it with changes, one said not yet, and a trial on the Windows PC comes before any code.
 
 Pi with the person's own setup is on `main` since 2027-01-01 (#748), so all seven AI tools have their switch there.
 
 Waiting for the owner:
 
-- The trial on their iPhone 16 Pro Max. They write "connected" when the phone is ready. A new CV from a file on the phone (Next 1160) is built after it.
-- Ten real applications, the certificate for Windows, five testers, and the phone app on a real phone.
+- Ten real applications and five testers.
+- An account for the Microsoft Store, only once the trial on the Windows PC shows that the way holds. It takes the place of a certificate for Windows, as the owner spends no money on one.
 
-Built, and still to be tried: a Windows app that updates itself, and a shutdown, Windows and a Linux desktop with the window closed. The own setups of Codex, Claude Code, OpenCode, Antigravity, Grok Build, Kiro and Pi ran on stand-ins or a scripted model, and no real AI has asked through one yet. No released build has the address of ApplyCalm's own server.
+Built, and still to be tried: a shutdown, Windows and a Linux desktop with the window closed, "Replace your file" on a real phone, and the phone app from a shop. The own setups of Codex, Claude Code, OpenCode, Antigravity, Grok Build, Kiro and Pi ran on stand-ins or a scripted model, and no real AI has asked through one yet. No released build has the address of ApplyCalm's own server.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
 
