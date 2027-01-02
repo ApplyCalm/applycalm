@@ -32,13 +32,26 @@ export function readerOnPage(_: unknown, kit: Kit): Reader {
       typeof computed === "function" ? Reflect.apply(computed, globalThis, [part]) : undefined;
     return call("CSSStyleDeclaration", "getPropertyValue", style, name);
   };
+  const textIn = (part: unknown) =>
+    listOf(call("Node", "childNodes", part))
+      .filter((node) => call("Node", "nodeType", node) === 3)
+      .map((node) => String(call("Node", "nodeValue", node)))
+      .join(" ");
   // A part with `display: contents` has no box of its own, and is drawn where the part around it is.
+  // A person sees it only by its words or by what shows in it.
   const isDrawn = (part: unknown): boolean =>
     call("Element", "checkVisibility", part) === true ||
     (part !== null &&
       part !== undefined &&
       styleOf(part, "display") === "contents" &&
       isDrawn(call("Node", "parentElement", part)));
+  const sees = (part: unknown): boolean => {
+    if (call("Element", "checkVisibility", part, { visibilityProperty: true }) === true)
+      return true;
+    if (!isDrawn(part) || styleOf(part, "display") !== "contents") return false;
+    const says = textIn(part).trim() !== "" && styleOf(part, "visibility") === "visible";
+    return says || listOf(call("Element", "children", part)).some(sees);
+  };
   const valueIn = (part: unknown) => {
     if (kind(part) === "INPUT") return String(call("HTMLInputElement", "value", part));
     if (kind(part) !== "SELECT") return undefined;
@@ -50,12 +63,8 @@ export function readerOnPage(_: unknown, kit: Kit): Reader {
     holds: (part, node) => call("Node", "contains", part, node) === true,
     around: (part) => call("Node", "parentElement", part),
     is: (part, what) => call("Element", "matches", part, what) === true,
-    sees: (part) => isDrawn(part) && styleOf(part, "visibility") === "visible",
-    textIn: (part) =>
-      listOf(call("Node", "childNodes", part))
-        .filter((node) => call("Node", "nodeType", node) === 3)
-        .map((node) => String(call("Node", "nodeValue", node)))
-        .join(" "),
+    sees,
+    textIn,
     valueIn,
     stateOf: (part) =>
       [
@@ -287,13 +296,20 @@ export function firstColumn(numbers: Numbers, { reader, at }: { reader: Reader; 
 }
 
 /**
- * What has to hold as a part is pressed: its calendar is as it was read, its day still shows, and the
- * lists of its year and its month still stand there with these values.
+ * What has to hold as a part is pressed: it stands in its calendar, which is as it was read, its day
+ * still shows, and the lists of its year and its month still stand there with these values and words.
  */
 export interface Proof {
   readonly near?: Near | undefined;
   readonly day?: string | undefined;
-  readonly lists?: readonly { readonly on: unknown; readonly value: string }[] | undefined;
+  readonly lists?: readonly Shown[] | undefined;
+}
+
+/** A list or a box, and what it held and showed as it was read. */
+interface Shown {
+  readonly on: unknown;
+  readonly value: string;
+  readonly words: string;
 }
 
 /**
@@ -306,14 +322,18 @@ export function pressPart(
   part: unknown,
   { reader, button, proof }: { reader: Reader; button: boolean; proof: Proof },
 ): boolean {
-  const { kit, is, sees, stateOf } = reader;
+  const { kit, holds, is, sees, stateOf, valueIn } = reader;
   const { call } = kit;
   const { near, day, lists = [] } = proof;
+  const isThere = () =>
+    call("Node", "isConnected", part) === true && (near === undefined || holds(near.scope, part));
   const standsIn = (what: string) => call("Element", "closest", part, what) !== null;
   if (near !== undefined && (near.scope === null || stateOf(near.scope) !== near.state))
     return false;
-  const holdsIt = ({ on, value }: { readonly on: unknown; readonly value: string }) =>
+  if (!isThere()) return false;
+  const holdsIt = ({ on, value, words }: Shown) =>
     sees(on) &&
+    valueIn(on) === words &&
     call(is(on, "select") ? "HTMLSelectElement" : "HTMLInputElement", "value", on) === value;
   if (!lists.every(holdsIt)) return false;
   if (!sees(part) || standsIn(':disabled, [aria-disabled="true" i], [inert]')) return false;
@@ -344,7 +364,7 @@ export function pressPart(
   const by = (type: string, buttons: number): unknown =>
     Reflect.construct(mouse, [type, { ...shared, button: 0, buttons }]);
   send(by("mousedown", 1), part);
-  // A part that went with the press hears no more, and its page still hears the end of it.
-  send(by("mouseup", 0), call("Node", "isConnected", part) === true ? part : doc);
+  // A part that left its calendar with the press hears no more, and its page still hears the end of it.
+  send(by("mouseup", 0), isThere() ? part : doc);
   return true;
 }

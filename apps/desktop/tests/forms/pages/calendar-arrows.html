@@ -540,15 +540,26 @@
           outside ? "<span></span>" : `<span data-on="${day}">${day}</span>`,
         ).join("")}</div>`;
       box("stood", "Shift date", AT(), { html: bare, hears: once, host: around });
-      // The same with a button that has no box of its own, and no part in it that has one.
+      // The same with a button that has no box of its own, so that only what stands in it shows.
       const boxless = document.createElement("div");
-      boxless.innerHTML = '<button type="button" style="display: contents">Next month</button>';
+      boxless.innerHTML =
+        '<button type="button" style="display: contents"><span>Next month</span></button>';
       presses.boxless = 0;
       boxless.addEventListener("click", ({ target }) => {
         if (target.closest("button")) presses.boxless += 1;
       });
       document.body.append(boxless);
       box("unboxed", "Final date", AT(), { html: bare, hears: once, host: boxless });
+      // Its arrow has a name for a screen reader alone, and shows nothing.
+      box("hollow", "Closing date", AT(), {
+        html: plain(
+          '<div role="button" aria-label="Next month" class="picker-next" style="display: contents"></div>',
+        ),
+        hears: arrow(({ turn, count }) => {
+          count();
+          turn(1);
+        }),
+      });
       // A click puts a copy in the place of what it was on. That one goes out of the calendar, and
       // saves from then on as the mouse's button goes down on it.
       presses.saved = 0;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   askedDay,
+  heldIn,
   holdsNumber,
   monthIn,
   monthValue,
@@ -121,6 +122,11 @@ void test("a date and a partial month list recognise September in full or abbrev
   }
 });
 
+void test("a list shows the words of the option it holds, and a box what it holds", () => {
+  assert.deepEqual(heldIn(list("8", [["8", "Sept."]])), { value: "8", words: "Sept." });
+  assert.deepEqual(heldIn({ value: "2027" }), { value: "2027", words: "2027" });
+});
+
 void test("numbers are the same in any script and with zeros before them", () => {
   assert.equal(numberOf("٠٩"), 9);
   assert.ok(Number.isNaN(numberOf("9th")));
@@ -202,6 +208,12 @@ void test("a box that surely names another month holds a wrong day, wherever the
   assert.equal(showsDay("abril mar 6 2027", { ...day, day: 6 }), "no");
   assert.equal(showsDay("abril mar 6 2027", { year: 2027, month: 4, day: 6 }), "unnamed");
   assert.equal(showsDay("abril mar 6 2027", { year: 2027, month: 5, day: 6 }), "no");
+  // The same beside a date in numbers.
+  for (const shown of ["2027-03-09 (April)", "09/03/2027 April", "Apr: 9.3.2027"])
+    assert.equal(showsDay(shown, day), "no", shown);
+  for (const shown of ["2027-03-09 (March)", "2027-03-09 (Tue)", "mar 2027-03-09"])
+    assert.equal(showsDay(shown, day), "yes", shown);
+  assert.equal(showsDay("Tue, 09/03/2027", day), "swapped");
   // "Mar" may be Tuesday, so it is no month for sure.
   assert.equal(showsDay("mar 9 glorp 2027", { ...day, month: 4 }), "unnamed");
 });

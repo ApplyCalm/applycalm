@@ -54,6 +54,12 @@ export interface CalendarField {
   readonly options?: readonly Listed[];
 }
 
+/** What a field holds, and what a person reads in it, as a list shows the words of its option. */
+export const heldIn = ({ value, options }: CalendarField) => ({
+  value,
+  words: options?.find((one) => one.value === value)?.words ?? value,
+});
+
 const isYear = (words: string) => numberOf(words) >= 1000 && numberOf(words) <= 9999;
 
 /** Whether an option is a year. One that shows another year than its value counts them in two ways. */
@@ -149,22 +155,22 @@ function monthWords(tokens: readonly string[]) {
     : names;
 }
 
+const tokensIn = (said: string): readonly string[] => foldedWords(said).match(/\d+|[^\d ]+/g) ?? [];
+
+/** Whether a word of `said` is surely the name of another month than `month`, wherever it stands. */
+const namesOther = (said: string, month: number): boolean =>
+  itemsIn(tokensIn(said)).some(
+    ({ word, months }) =>
+      months !== undefined && !months.includes(month) && !ALSO_WEEKDAYS.has(word),
+  );
+
 /**
- * Whether the words of `said`, which holds a day and a year, name `month`. A name that is surely
- * another month's says `no` wherever it stands. `unnamed` is a word that no language is known for, or
- * names that leave it open which month they are.
+ * Whether the words of `said`, which holds a day and a year, name `month`. `unnamed` is a word that no
+ * language is known for, or names that leave it open which month they are.
  */
 function namesMonth(said: string, month: number): "no" | "yes" | "unnamed" {
-  const tokens = foldedWords(said).match(/\d+|[^\d ]+/g) ?? [];
+  const tokens = tokensIn(said);
   if (tokens.every(isNumber)) return "no";
-  const isOther = ({
-    word,
-    months = [month],
-  }: {
-    word: string;
-    months?: readonly number[] | undefined;
-  }) => !ALSO_WEEKDAYS.has(word) && !months.includes(month);
-  if (itemsIn(tokens).some(isOther)) return "no";
   const named = monthWords(tokens).flatMap(({ months }) => (months === undefined ? [] : [months]));
   if (named.length === 0) return "unnamed";
   if (!named.some((months) => months.includes(month))) return "no";
@@ -186,7 +192,7 @@ export function showsDay(
   // A year of two digits is only one where no whole year stands.
   const short = numbers.every((one) => one < 1000);
   const at = numbers.lastIndexOf(short ? year % 100 : year);
-  if (at < 0) return "no";
+  if (at < 0 || namesOther(said, month)) return "no";
   const others = numbers.toSpliced(at, 1);
   if (others.length === 1) {
     return others[0] === day ? namesMonth(said, month) : "no";
