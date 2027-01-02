@@ -77,7 +77,10 @@ function launch(command: CliCommand, told: ToldPrograms | undefined) {
   };
 }
 
-/** How much of its tool's output a turn keeps while the app is busy. Past it, the tool waits. */
+/**
+ * About how much of its tool's output a turn keeps while the app is busy. Past it, the tool waits.
+ * One of the two sides counts characters, so text in Arabic or Chinese may take up to twice that.
+ */
 const KEPT_BYTES = 8 * 1024 * 1024;
 
 /**
