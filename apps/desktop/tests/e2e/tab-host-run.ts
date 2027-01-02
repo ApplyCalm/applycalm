@@ -48,6 +48,7 @@ type TypedRun =
   | "typed-leaves"
   | "typed-besides"
   | "typed-loads"
+  | "typed-dates"
   | "typed-shut";
 
 /** The parts of the run on a modern ATS form (tab-ats.ts). */

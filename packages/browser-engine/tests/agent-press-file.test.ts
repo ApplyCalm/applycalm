@@ -5,6 +5,7 @@ import { beforeEach, test } from "node:test";
 import {
   agentPressed,
   answerOver,
+  fileHeld,
   MOST_MS,
   noteSaved,
   noteWorkerSaved,
@@ -266,4 +267,15 @@ void test("the draft of one form opens no way out for another one that is whole"
     typing(at);
     assert.equal(weighSent(page, saying(FORM, address), at + 10), "hold");
   }
+});
+
+void test("a hold tells what it read of the form that waits, until it is over", () => {
+  const page = {};
+  agentPressed(page, 0, { answers: true, form: null, file: ANSWERS, typed: true });
+  assert.equal(fileHeld(page, 10), ANSWERS);
+  assert.equal(fileHeld(page, MOST_MS + 1), undefined);
+  // Nothing is read for a button, and no step was taken on the other page.
+  agentPressed(page, 0);
+  assert.equal(fileHeld(page, 10), undefined);
+  assert.equal(fileHeld({}, 10), undefined);
 });

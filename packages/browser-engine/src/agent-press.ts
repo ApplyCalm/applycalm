@@ -221,6 +221,10 @@ function endIn(page: object): void {
   gone.delete(page);
 }
 
+/** What the fields held whose form waits at `at` if `page` sends it, when its hold read any. */
+export const fileHeld = (page: object, at: number): PressKind["file"] =>
+  pressOn(page, at) ? countOf.get(page)?.press.file : undefined;
+
 /** The page whose button the agent pressed for what `page` sends now, if it pressed one. */
 export const pressedFor = (page: object): object | undefined => countOf.get(page)?.press.page;
 
