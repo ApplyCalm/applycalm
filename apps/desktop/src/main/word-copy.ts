@@ -1,6 +1,6 @@
 // Which file of an approved CV a form gets first, by the Word copy in its folder (ARCHITECTURE §12.4).
 import { constants } from "node:fs";
-import { lstat, open, readFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MADE_DOCX, needsWordCopy, type WordCopy } from "@applycalm/core/approved-files";
 import { cvDocx } from "@applycalm/resume-engine/docx";
@@ -17,12 +17,10 @@ export const OWN_FILE =
 
 /** Whether the file at `path`, and no link there, holds `bytes` and nothing else. */
 async function holds(path: string, bytes: Uint8Array): Promise<boolean> {
-  // Windows has no O_NOFOLLOW and would open what a link leads to, such as a pipe that never ends.
-  if (!(await lstat(path)).isFile()) return false;
   const file = await open(path, OWN_FILE);
   try {
     const opened = await file.stat({ bigint: true });
-    // Another program can put a link there between the look and the open.
+    // Windows has no O_NOFOLLOW and opens what a link leads to, so the path is asked after.
     if (!opened.isFile() || !sameFile(path, opened)) return false;
     if (opened.size !== BigInt(bytes.byteLength)) return false;
     return (await file.readFile()).equals(bytes);

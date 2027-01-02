@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 A CV's Word copy is opened first and then checked to be the file of that name and no link, as CodeQL asked.
 - 2027-01-02 The test of an app that starts without PowerShell passes on Linux, where Bun opens no script with a backslash in its name.
 - 2027-01-02 A test build on Windows refuses the folder of the installed app, whose sign-ins it would delete, and the tests' own clean-up goes through no linked folder there, as the council asked.
 - 2027-01-02 The check that a test removes its temporary folder knows the app's own removal, which goes through no linked folder on Windows.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 A second computer says that it is connected through ApplyCalm's server, and what to check when it is not, by whether it has a key or needs an update. The texts of Away from home name computers beside phones.
 - 2027-01-01 ApplyCalm on a second computer also calls the first one through ApplyCalm's own server, in a build that knows it. It gets its key for that while both are on one network, as a phone does.
 - 2027-01-01 A CV whose language an AI saved by its name, such as "Arabic", counts as one in that language. It was printed from left to right under English headings, and a form got its PDF before the Word file (Next 1451).
-- 2027-01-01 The first page of a long Arabic CV says to a screen reader that it has the words of the whole CV, and a CV of more than 200,000 characters sends none, as the council asked. A CV whose language is saved by its name is Next 1451.
