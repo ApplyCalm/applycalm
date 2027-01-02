@@ -318,9 +318,14 @@ const REWRITTEN =
 const sliderRefusal = ({ least, most, step }: Extract<ActResult, { refused: "not_on_slider" }>) =>
   `That slider takes a number from ${least} to ${most}${step === undefined ? "" : `, in steps of ${step} from ${least}`}. Type the one that is the person's true answer, in the digits 0 to 9 with no unit, and a minus sign or a decimal point where it needs one. When none is, treat the field as one you have no answer for.`;
 
+/** A calendar that ApplyCalm turned to another month and had no more time for. */
+type Reached = Extract<ActResult, { shownYear: number }>["reached"];
+
 /** The words for a box that only a calendar fills, which opened at the year `shown`. */
-const calendarRefusal = (shown: number) =>
-  `That box takes no typing: its page fills it from a calendar, which opened at the year ${shown}. ApplyCalm picks a day in it when you type the date in the box as year-month-day in that same calendar, with the months counted from 1, as ${shown}-02-28. When the page counts its years another way than the date you have, as a Persian calendar does, turn the date into that calendar first. When you typed the date that way already, its calendar did not take it: leave the box to the person, with no question for it, and go on with the other fields. Name the box, with the date that belongs in it, to the person when you hand over or end your turn. It does not hold back the handover.`;
+const calendarRefusal = (shown: number, reached: Reached) =>
+  reached !== undefined
+    ? `That box takes no typing: its page fills it from a calendar that turns one month at a time. ApplyCalm turned it from the year ${shown} as far as month ${reached.month} of ${reached.year}, and then its time was up, with no day picked. Typing the date again starts from where the calendar opens, so leave the box to the person, who picks the day, with no question for it, and go on with the other fields. Name the box, with the date that belongs in it, to the person when you hand over or end your turn. It does not hold back the handover.`
+    : `That box takes no typing: its page fills it from a calendar, which opened at the year ${shown}. ApplyCalm picks a day in it when you type the date in the box as year-month-day in that same calendar, with the months counted from 1, as ${shown}-02-28. When the page counts its years another way than the date you have, as a Persian calendar does, turn the date into that calendar first. When you typed the date that way already, its calendar did not take it: leave the box to the person, with no question for it, and go on with the other fields. Name the box, with the date that belongs in it, to the person when you hand over or end your turn. It does not hold back the handover.`;
 
 /** The words for a file of another type than the ones the field takes, which `takes` lists. */
 const typeRefusal = (takes: string) =>
@@ -338,7 +343,8 @@ function acted(result: ActResult | AfterLook, handsOver: boolean) {
   }
   if ("least" in result) return Effect.fail({ message: sliderRefusal(result) });
   if ("takes" in result) return Effect.fail({ message: typeRefusal(result.takes) });
-  if ("shownYear" in result) return Effect.fail({ message: calendarRefusal(result.shownYear) });
+  if ("shownYear" in result)
+    return Effect.fail({ message: calendarRefusal(result.shownYear, result.reached) });
   if ("refused" in result) return Effect.fail({ message: actRefusal(result.refused, handsOver) });
   if ("pagePosted" in result) {
     const message = handsOver ? POSTED_HANDED_OVER : PAGE_POSTED;

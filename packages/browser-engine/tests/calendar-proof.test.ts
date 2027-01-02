@@ -7,25 +7,46 @@ interface Part extends Partial<Omit<Piece, "around">> {
   readonly holds?: readonly Part[];
 }
 
+const PLAIN = {
+  text: "",
+  names: "",
+  marks: "",
+  presses: false,
+  shows: true,
+  stood: false,
+  inDays: false,
+  titled: false,
+  holder: false,
+  beside: false,
+};
+
 /** The parts as the page gives them, in its order, and the id of each. */
-function listed(parts: readonly Part[]) {
+function listed(root: Part) {
   const [pieces, ids]: [Piece[], string[]] = [[], []];
   const add = ({ id = "", holds = [], ...part }: Part, around: number, beside: boolean) => {
-    const own = { text: "", names: "", marks: "", presses: false, shows: true, titled: false };
     const place = pieces.length;
-    pieces.push({ ...own, beside, ...part, around });
+    pieces.push({ ...PLAIN, beside, ...part, around });
     ids.push(id);
     for (const inner of holds) add(inner, place, part.beside ?? beside);
   };
-  for (const part of parts) add(part, -1, false);
+  add(root, -1, false);
   return { pieces, ids };
 }
-/** The id of the arrow of a calendar made of `parts`, or nothing. */
-function arrow(parts: readonly Part[], way: "next" | "previous" = "next"): string | undefined {
-  const { pieces, ids } = listed(parts);
+/** The id of the arrow in the calendar `root`, or nothing. */
+function arrowOf(root: Part, way: "next" | "previous" = "next"): string | undefined {
+  const { pieces, ids } = listed(root);
   const at = arrowIn(pieces, way);
   return at === undefined ? undefined : ids[at];
 }
+/** A calendar that holds `holds`, and what else its page wrote on it. */
+const calendar = (holds: readonly Part[], more: Part = {}): Part => ({
+  holder: true,
+  titled: true,
+  holds,
+  ...more,
+});
+const arrow = (holds: readonly Part[], way: "next" | "previous" = "next") =>
+  arrowOf(calendar(holds), way);
 
 const title: Part = { text: "December 2026", titled: true };
 /** A part that holds the title, and says `text` itself. */
@@ -78,6 +99,8 @@ void test("every word on, in and around an arrow has to be known", () => {
   assert.equal(arrow([title, { names: "Previous", holds: [next] }]), undefined);
   assert.equal(arrow([title, { marks: "next-year", holds: [next] }]), undefined);
   assert.equal(arrow([title, button("next", { names: "Next year" })]), undefined);
+  // A part around it that is named as the title is says nothing against it.
+  assert.equal(arrow([title, { names: "December 2026", holds: [next] }]), "next");
 });
 
 void test("the title, the other arrow and the arrows of a year may stand around it", () => {
@@ -87,6 +110,8 @@ void test("the title, the other arrow and the arrows of a year may stand around 
   assert.equal(arrow([head([prev, next], "Submit")]), undefined);
   const year = button("year", { names: "Next year", marks: "super-next" });
   assert.equal(arrow([head([next, year, title])]), "next");
+  const arabic = button("year", { names: "السنة التالية" });
+  assert.equal(arrow([head([next, arabic, title])]), "next");
   // What else stands in a part around both has to be known too, but for the names of a week's days.
   assert.equal(arrow([head([{ text: "Submit" }, title, next])]), undefined);
   const week = "lun mar mié jue vie sáb dom".split(" ");
@@ -106,27 +131,67 @@ void test("the title, the other arrow and the arrows of a year may stand around 
 
 void test("a calendar with another button is none, but for its title, today, clear and close", () => {
   const next = button("next", { marks: "next" });
-  const aside = [button("a", { text: "Today" }), button("b", { text: "Done", marks: "close" })];
-  assert.equal(arrow([title, next, ...aside]), "next");
+  assert.equal(arrow([title, next, button("a", { text: "Today" })]), "next");
   const months = [button("m", { text: "December" }), button("y", { text: "2026" })];
   assert.equal(arrow([title, next, ...months]), "next");
   assert.equal(arrow([title, next, button("x", { text: "Save" })]), undefined);
   assert.equal(arrow([title, next, button("x", { text: "Upload CV" })]), undefined);
+  assert.equal(arrow([title, next, button("x", { text: "Submit", marks: "close" })]), undefined);
   // One that a person can't see is none of it, and no arrow either.
   assert.equal(arrow([title, next, button("x", { text: "Save", shows: false })]), "next");
   assert.equal(arrow([title, { ...next, shows: false }]), undefined);
 });
 
+void test("nothing that stood there before is an arrow, and no calendar holds such a button", () => {
+  const next = button("next", { text: "Next month" });
+  assert.equal(arrow([title, next]), "next");
+  assert.equal(arrow([title, { ...next, stood: true }]), undefined);
+  assert.equal(arrow([title, next, button("a", { text: "Today", stood: true })]), undefined);
+});
+
+void test("nothing among the days is an arrow, and no other button may stand there", () => {
+  const next = button("next", { text: "Next month" });
+  const cell = { marks: "day next-month", inDays: true };
+  assert.equal(arrow([title, next, { inDays: true, holds: [cell, cell] }]), "next");
+  assert.equal(arrow([title, { inDays: true, holds: [cell] }]), undefined);
+  assert.equal(arrow([title, { ...next, inDays: true }]), undefined);
+  const sends = button("x", { text: "Submit", inDays: true });
+  assert.equal(arrow([title, next, { inDays: true, holds: [sends] }]), undefined);
+});
+
+void test("the calendar itself may not press, send or say more", () => {
+  const holds = [title, button("next", { text: "Next month" })];
+  const named = { names: "Choose Date", marks: "datepicker dropdown-menu" };
+  assert.equal(arrowOf(calendar(holds, named)), "next");
+  assert.equal(arrowOf(calendar(holds, { presses: true })), undefined);
+  assert.equal(arrowOf(calendar(holds, { names: "Submit application" })), undefined);
+  assert.equal(arrowOf(calendar(holds, { marks: "btn-submit" })), undefined);
+  assert.equal(arrowOf(calendar(holds, { text: "Submit" })), undefined);
+});
+
+/** The arrow beside a calendar with a title alone. */
+const around = (holds: readonly Part[]) =>
+  arrowOf({
+    holder: true,
+    titled: true,
+    holds: [calendar([title]), ...holds.map((one) => ({ beside: true, ...one }))],
+  });
+
 void test("an arrow beside the calendar says that it turns a month, and nothing else stands there", () => {
-  const beside = { beside: true };
-  const next = button("next", { ...beside, names: "Next Month" });
-  const live = { ...beside, text: "December 2026" };
-  assert.equal(arrow([title, { ...beside, holds: [next] }, live]), "next");
+  const next = button("next", { names: "Next Month" });
+  assert.equal(around([{ holds: [next] }, { text: "December 2026" }]), "next");
   // A form's own step may stand below a calendar.
-  assert.equal(
-    arrow([title, button("next", { ...beside, text: "Next", marks: "next" })]),
-    undefined,
-  );
-  assert.equal(arrow([title, next, { ...beside, text: "Your start date" }]), undefined);
-  assert.equal(arrow([title, next, button("x", { ...beside, text: "Today" })]), undefined);
+  assert.equal(around([button("next", { text: "Next", marks: "next" })]), undefined);
+  assert.equal(around([next, { text: "Your start date" }]), undefined);
+  assert.equal(around([next, button("x", { text: "Today" })]), undefined);
+});
+
+void test("a calendar that is too much to read has no arrow", () => {
+  const next = button("next", { text: "Next month" });
+  const many = Array.from({ length: 20 }, () => ({ marks: "prev" }));
+  assert.equal(arrow([title, next, ...many]), undefined);
+  // Each part around the words reads them once more.
+  let deep: Part = { text: "‹ ".repeat(3000) };
+  for (let level = 0; level < 200; level += 1) deep = { holds: [deep] };
+  assert.equal(arrow([title, next, deep]), undefined);
 });

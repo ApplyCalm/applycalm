@@ -14,6 +14,8 @@ export interface Numbers {
   readonly fields: readonly unknown[];
   /** The parts a person sees whose own words hold a number of four digits, as a year has. */
   readonly years: readonly unknown[];
+  /** The buttons and links a person sees. */
+  readonly buttons: readonly unknown[];
   /** True for a page too long to read whole, of which nothing is known. */
   readonly unread?: true;
 }
@@ -27,7 +29,15 @@ export function numbersOnPage(
   { kit, before }: { kit: Kit; before?: Numbers | undefined },
 ): Numbers {
   const { call, charge, listOf, state } = kit;
-  const none = { box, cells: [], words: [], fields: [], years: [], unread: true } as const;
+  const none = {
+    box,
+    cells: [],
+    words: [],
+    fields: [],
+    years: [],
+    buttons: [],
+    unread: true,
+  } as const;
   if (before?.unread === true) return none;
   const stood = new Set(before && [...before.cells, ...before.fields, ...before.years]);
   const [cells, words, years]: [unknown[], string[], unknown[]] = [[], [], []];
@@ -57,7 +67,12 @@ export function numbersOnPage(
     cells.push(cell);
     words.push(said);
   }
-  return state.unread ? none : { box, cells, words, fields, years };
+  const pressed = new Set(before?.buttons);
+  const presses = 'a, button, summary, [role~="button" i], [role~="link" i]';
+  const buttons = listOf(call(kind, "querySelectorAll", root, presses)).filter(
+    (one) => !pressed.has(one) && sees(one),
+  );
+  return state.unread ? none : { box, cells, words, fields, years, buttons };
 }
 
 export interface Fields {

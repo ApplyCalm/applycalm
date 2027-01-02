@@ -18,6 +18,10 @@
     <script>
       const form = document.getElementById("fields");
       const kept = {};
+      // A calendar with lists is pressed by clicks alone.
+      let downs = 0;
+      document.addEventListener("mousedown", () => (downs += 1));
+      kept.downs = () => downs;
       // The calendars that stand open though they close as the focus leaves them.
       const open = new Set();
       const two = (number) => String(number).padStart(2, "0");

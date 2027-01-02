@@ -74,7 +74,17 @@ void test("one word that is no arrow's leaves nothing of a name, known or not", 
   // No words say nothing, and a year is more than a month.
   assert.deepEqual(arrowWords(" › "), { ways: [], month: false, longer: false });
   assert.equal(arrowWords("Next year")?.longer, true);
-  assert.equal(arrowWords("السنة التالية"), undefined);
+  // "Next" and "previous" in the feminine go with a year, a step or a page, and never with a month,
+  // which is masculine. So they are known, and say that they turn more than a month.
+  for (const [label, way] of [
+    ["السنة التالية", "next"],
+    ["السنة القادمة", "next"],
+    ["المقبلة", "next"],
+    ["السنة السابقة", "previous"],
+    ["الماضية", "previous"],
+  ] as const)
+    assert.deepEqual(arrowWords(label), { ways: [way], month: false, longer: true }, label);
+  assert.equal(arrowWords("الخطوة التالية"), undefined);
   assert.deepEqual(waysOf("Previous and next"), undefined);
   assert.deepEqual(waysOf("Previous next"), ["next", "previous"]);
 });
@@ -112,11 +122,8 @@ void test("marks that send, save, pay or go a step on are no arrow's", () => {
 });
 
 void test("a calendar's other buttons are for today, or empty or close it", () => {
-  assert.equal(isAside("Today", ""), true);
-  assert.equal(isAside("مسح", ""), true);
-  assert.equal(isAside("Done", "ui-datepicker-close ui-state-default"), true);
-  assert.equal(isAside("Heute", "air-datepicker-button today"), true);
-  assert.equal(isAside("Next", "btn"), false);
-  assert.equal(isAside("Done", "btn"), false);
-  assert.equal(isAside("", ""), false);
+  for (const label of ["Today", "Clear", "مسح", "Close"]) assert.equal(isAside(label), true, label);
+  // Its marks say nothing for a button, as one marked "close" may send.
+  for (const label of ["Next", "Done", "Submit", "Close and submit", ""])
+    assert.equal(isAside(label), false, label);
 });

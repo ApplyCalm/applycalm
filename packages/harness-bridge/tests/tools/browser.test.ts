@@ -277,6 +277,13 @@ void test("a box that only a calendar fills is refused with the year its calenda
   assert.match(JSON.stringify(plain), /type it once more as year-month-day/);
 });
 
+void test("a calendar that was turned as far as the time allowed is left to the person with that month", async () => {
+  const on = { refused: "read_only", shownYear: 2026, reached: { year: 2031, month: 3 } } as const;
+  const told = JSON.stringify(await heard(NEXT, { act: async () => on }));
+  assert.match(told, /from the year 2026 as far as month 3 of 2031, and then its time was up/);
+  assert.match(told, /leave the box to the person, who picks the day/);
+});
+
 const Told = Schema.decodeUnknownSync(
   Schema.Struct({
     isError: Schema.Boolean,

@@ -41,6 +41,11 @@ const MONTHLY: typeof WAYS = {
 const MONTH = setIn(
   "month شهر ay মাস месец mjesec měsíc måned maand kuu kuukausi kuukauteen mois monat μήνας μήνα חודש החודש महीना महीने माह hónap bulan mese 月 달 월 mēnesis mēnesi mėnuo mėnesį ماه miesiąc mês lună luna месяц mesec mesiac mes månad เดือน місяць مہینہ مہینے tháng",
 );
+// Arabic's feminine goes with a year, a step or a page, as a month is masculine there.
+const FEMININE: typeof WAYS = {
+  next: setIn("تاليه قادمه مقبله"),
+  previous: setIn("سابقه ماضيه"),
+};
 const LONGER = setIn(
   "year years decade decades century super سنه سنوات عام اعوام عقد il বছর година godina rok år jaar aasta vuosi an année jahr έτος שנה वर्ष साल év tahun anno 年 년 gads metai سال ano an год рік leto año ปี yıl năm سال",
 );
@@ -60,13 +65,14 @@ export function arrowWords(label: string): Says | undefined {
     .split(" ")
     .filter((word) => word !== "");
   const names = (way: Way) =>
-    words.some((word) => isOne(word, WAYS[way]) || isOne(word, MONTHLY[way]));
-  const all = [...MONTHS, WAYS.next, WAYS.previous, LONGER, AROUND];
+    words.some((word) => [WAYS, MONTHLY, FEMININE].some((of) => isOne(word, of[way])));
+  const longer = [LONGER, FEMININE.next, FEMININE.previous];
+  const all = [...MONTHS, ...longer, WAYS.next, WAYS.previous, AROUND];
   const isKnown = (word: string) => SIDE.test(word) || all.some((of) => isOne(word, of));
   if (!words.every(isKnown)) return undefined;
   const ways = (["next", "previous"] as const).filter(names);
   const month = words.some((word) => MONTHS.some((of) => isOne(word, of)));
-  return { ways, month, longer: words.some((word) => isOne(word, LONGER)) };
+  return { ways, month, longer: words.some((word) => longer.some((of) => isOne(word, of))) };
 }
 
 const NEXT = new Set(["next"]);
@@ -95,10 +101,8 @@ export function marksSay(marks: string): Says | undefined {
   return { ways, month: words.has("month"), longer };
 }
 
-/** Whether a button that says `label`, with `marks`, is for today, or empties or closes a calendar. */
-export function isAside(label: string, marks: string): boolean {
-  const words = foldedWords(label).split(" ");
-  return (
-    words.every((word) => isOne(word, ASIDE)) || wordsOf(marks).some((word) => ASIDE.has(word))
-  );
-}
+/** Whether a button that says `label` is for today, or empties or closes a calendar. */
+export const isAside = (label: string): boolean =>
+  foldedWords(label)
+    .split(" ")
+    .every((word) => isOne(word, ASIDE));

@@ -138,18 +138,18 @@ export async function heldChange<A>(
 }
 
 /** Whether `page`, or one its scripts reach, can say anything over a socket, which nothing holds. */
-export const unheld = (page: WebContents): boolean =>
-  [page, ...reachedFrom(page)].some(talksBySocket);
+const unheld = (page: WebContents): boolean => [page, ...reachedFrom(page)].some(talksBySocket);
 
 /**
- * Runs `press` on a part that answers nothing by itself, as an arrow of the calendar of `field`, and
- * holds what the page sends as for a button (agent-press.ts): a send to an address of its saves waits
- * too. Gives whether it was pressed, and presses nothing on a page that nothing holds.
+ * Runs `press` on a part of the calendar of `field`, and holds what the page sends as for a button
+ * that answers nothing (agent-press.ts): a send to an address of its saves waits too. Gives whether it
+ * was pressed. `press` calls `stamp` right before the press, as what it reads before may last longer
+ * than a hold does. That is false on a page that nothing holds, where nothing is pressed.
  */
 export async function heldPress(
   field: ElementHandle,
   { page, ...state }: Working & { readonly page: WebContents },
-  press: () => Promise<boolean>,
+  press: (stamp: () => boolean) => Promise<boolean>,
 ): Promise<boolean> {
   if (unheld(page)) return false;
   // Reading the form runs in the page, which can send as it is read, so the hold starts before.
@@ -157,12 +157,19 @@ export async function heldPress(
   const last = await lastForm(page, field);
   const own = await formOf(field, false);
   state.stillAtWork();
-  if (unheld(page)) return false;
   const names = [...(own?.names ?? []), ...(last?.names ?? [])];
   const form = own === null || last === null ? null : { ...own, names };
-  agentPressed(page, Date.now(), { form }, reachedFrom(page));
+  const stamp = () => {
+    if (unheld(page)) return false;
+    agentPressed(page, Date.now(), { form }, reachedFrom(page));
+    return true;
+  };
   try {
-    return await pressEnded(page, asAgent(page, press), (from) => loadHeld(page, from));
+    return await pressEnded(
+      page,
+      asAgent(page, () => press(stamp)),
+      (from) => loadHeld(page, from),
+    );
   } finally {
     await stepHeard(page, state);
   }

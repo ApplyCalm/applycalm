@@ -9,6 +9,7 @@ import { agentUses } from "./box-owner.ts";
 import type { WaitState } from "./combobox-probe.ts";
 import { giveFocus } from "./focus.ts";
 import { type Dated, type DayPicked, holdsDay, withCalendar, type Working } from "./calendar.ts";
+import type { YearAndMonth } from "./calendar-title.ts";
 import { blur, focusChange, untilLeft } from "./held-step.ts";
 import { postsRefused } from "./posts.ts";
 import { agentActsOn } from "./presses.ts";
@@ -24,15 +25,19 @@ const POLL_MS = 10;
  * `ready`: the box may be typed in, or can take no focus, which typing itself then tells of.
  * `picked`: the day asked for was picked in the calendar that opened with the box (calendar.ts).
  * `answer_not_kept`: the page sent something as the box was reached or left, which waits, or its
- * calendar gave the box another answer. A box that stays read-only gives the year its calendar shows,
- * and one the guard stops once it is open gives what stopped it.
+ * calendar gave the box another answer. A box that stays read-only gives the year its calendar shows
+ * and the month it got to (calendar.ts), and one the guard stops once it is open what stopped it.
  */
 export type Opened<R> =
   | "ready"
   | "picked"
   | "focus_taken"
   | "answer_not_kept"
-  | { readonly refused: "read_only"; readonly shownYear?: number }
+  | {
+      readonly refused: "read_only";
+      readonly shownYear?: number;
+      readonly reached?: YearAndMonth;
+    }
   | { readonly stopped: R };
 
 /** Whether `box` is read-only now. One that is switched off is not, as no focus opens it. */
