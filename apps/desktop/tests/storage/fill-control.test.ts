@@ -14,6 +14,7 @@ import {
   asQueued,
   fillOwner,
   formHeld,
+  freeFor,
   pageUsed,
   runBegan,
   unsentSince,
@@ -135,6 +136,21 @@ void test("a post that never opened is told of as refused, and one the person's 
   fillOwner(second.runs, second.application, second.driven, second.run);
   await tookControl(second.runs, second.application, second.driven);
   assert.equal(handOf(second), "taken");
+});
+
+void test("after a post that no tab keeps, an answer fills on only once the person hands back", async () => {
+  const { application, run, runs, driven } = await filling();
+  await fillOwner(runs, application, driven, run).refused("post");
+  // The turn it ended has gone.
+  runs.driven.delete(application);
+  const turn = { prompt: "", compactPrompt: "", task: "" };
+  const link = "https://orchard-lane.example/jobs/1";
+  const answered = { application, link, turn, fillSite: unexpected };
+  assert.equal(freeFor(runs, answered), false);
+  assert.equal(freeFor(runs, answered, driven), true);
+  // One a tab keeps waits on its own line, so the answer may go on.
+  formHeld(runs, application);
+  assert.equal(freeFor(runs, answered), true);
 });
 
 void test("a Reload as the harness of a crashed page's turn exits only takes the tab", async () => {

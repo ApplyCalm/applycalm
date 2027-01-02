@@ -151,7 +151,7 @@ export function fillOwner(runs: Runs, application: number, driven: Driven, run: 
   driven.pause = pause;
   const refusal = async (reason: "button" | "post") => {
     if (runs.driven.get(application) !== driven || driven.pause !== pause) return;
-    // A new window reports the post before its form is held. At the tab limit it never opens.
+    // A new window reports the post before its form is held. With no tab left for it, it never opens.
     if (reason === "post") {
       if (runs.control.get(application)?.owner === "agent")
         runs.control.set(application, { owner: "posted", refused: true });

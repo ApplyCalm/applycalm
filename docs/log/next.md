@@ -947,7 +947,7 @@ The numbers from 1015 to 1039 are left for other branches.
 1049. Done. Hand back is in the toolbar when the agent's page crashed and then did not open again. It stood nowhere before (`hand-back-place.ts`).
 1050. Done. A late answer about an address changes nothing in the tab the person went to since. It could take that tab's red line or typed text away before (`whileAt` in `address-draft.ts`).
 1051. Done. A tab that opens by the plus or its key leaves the focus where the person went meanwhile (`open` in `page-closing.ts`).
-1052. Offer Send it for a form that opens a new window while ten tabs are open. The person's own tabs count toward the ten, and the engine keeps nothing of a form it had no tab for (`opened` in `tab.ts`).
+1052. Done. A form the page sends to a new window with no press of the person's is held in a tab of its own also with ten tabs open, and its line offers Send it. That is the one tab past the ten. Nothing else opens there, and a second such form, sent while eleven are open, is stopped as before (`isFull` in `tab-views.ts`, `opened` in `tab.ts`).
 1053. Take the answer of the address sent last when a person sends two in one tab before the first is answered (`send` in `LiveAddress.tsx`).
 1054. Count a tab of the person's own that crashed before its first page showed as a page, so another application's turn doesn't close it (`isBlank` in `tabs-told.ts`).
 

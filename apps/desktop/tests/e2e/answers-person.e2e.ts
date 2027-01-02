@@ -5,14 +5,13 @@ import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
-import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
+import { appWith } from "./fit-steps.ts";
 import {
   browserBar,
   choose,
   click,
   handoff,
   read,
-  SUMMARY,
   tabPage,
   toFill,
   turnsIn,
@@ -245,51 +244,5 @@ for (const ready of [true, false])
       }
     },
   );
-
-void test(
-  "a form refused at the tab limit waits for Hand back after an answer",
-  LIMIT,
-  async () => {
-    const site = forms.pageUrl("choice-posts");
-    const ask = { name: "ac_ask_user", arguments: { question: WHY } };
-    const first = { calls: [read, ask, choose("Start date", "March")] };
-    const app = await appWith("answer-tab-limit", "en", turnsIn("en", site, [first]));
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      const fit = await toFitCard(page, say, { link: site, form: site });
-      await fit.getByRole("button", { name: say("fit.tailor") }).click();
-      await shown(page.getByText(SUMMARY));
-      await tabPage(app, site).evaluate(() => {
-        for (let i = 0; i < 9; i += 1) window.open("/account");
-      });
-      await page.getByRole("button", { name: say("workspace.approveCv") }).click();
-      await untilKind(page, "question");
-      await untilEnded(page, "ended");
-      assert.match(JSON.stringify(heard(app.userData, "ac_browser_act").at(-1)), /page then tried/);
-      const id = shownId(page);
-      const before = await page.evaluate((job) => window.applycalm.getJob(job), id);
-      assert.deepEqual(before.heldOpen, []);
-      await page.evaluate((reply) => window.applycalm.answerQuestion(reply), {
-        application: id,
-        number: 1,
-        text: ANSWER,
-        save: false,
-      });
-      assert.deepEqual(await answersKept(page), [ANSWER]);
-      await shown(browserBar(page).getByRole("button", { name: say("browser.handBack") }));
-      const [job] = await page.evaluate(() => window.applycalm.listApplications());
-      assert.equal(job?.status, "needsYou");
-      assert.equal((await runsShown(page)).length, before.runs.length);
-      assert.deepEqual(
-        forms.requests.filter((request) => request.submit),
-        [],
-      );
-    } finally {
-      await app.close();
-    }
-  },
-);
 
 void test("the app stayed in the background", background);

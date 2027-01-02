@@ -399,7 +399,8 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   if (refused) refusePost(page);
   // A form no line can show held opens nothing.
   if (refused && watchedBy(page) === undefined) return { action: "deny" };
-  if (isFull(tabs)) return { action: "deny" };
+  // Without a tab nothing keeps a refused form for the person, so it gets one past the limit.
+  if (isFull(tabs, refused)) return { action: "deny" };
   // A tab stays when the page that opened it moves to another site, as in a browser.
   return {
     action: "allow",
