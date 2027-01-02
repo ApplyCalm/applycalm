@@ -5,7 +5,6 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -17,11 +16,20 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { browserBar, read, tabPage, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
+import {
+  browserBar,
+  handoff,
+  read,
+  tabPage,
+  toFill,
+  turnsIn,
+  type,
+  untilEnded,
+} from "./fill-steps.ts";
 import { goesTo } from "./gone-steps.ts";
 import { endings } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { drawn, MAIN, pressIn } from "./page-keys-steps.ts";
+import { copiesAndZooms, drawn, hears, MAIN, notes, pressIn } from "./page-keys-steps.ts";
 import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
@@ -36,35 +44,6 @@ const WAITING_TURN = { calls: [read, type("First name *", "Rana")], waits: true 
 
 /** What the page asks in a box of its own. */
 const ASKS = () => confirm("Leave this form?");
-
-/** Has the page note the keys it hears. */
-const notes = (tab: Page) =>
-  tab.evaluate(() => {
-    window.addEventListener("keydown", ({ code }) => {
-      document.body.dataset["pressed"] = `${document.body.dataset["pressed"] ?? ""} ${code}`;
-    });
-  });
-/** Answers once the page heard the key `code`, which the app hears before it. */
-const hears = (tab: Page, code: string) =>
-  shownWhen(
-    tab,
-    ({ wanted }) => document.body.dataset["pressed"]?.split(" ").at(-1) === wanted,
-    { wanted: code },
-    { timeout: STEP_MS },
-  );
-
-/** Copies, zooms out and goes back to the actual size. Nothing is selected, so no clipboard changes. */
-async function copiesAndZooms(tab: Page): Promise<void> {
-  const press = pressIn(tab);
-  for (const [keys, code] of [
-    ["C mod", "KeyC"],
-    ["- mod", "Minus"],
-    ["0 mod", "Digit0"],
-  ] as const) {
-    await press(keys);
-    await hears(tab, code);
-  }
-}
 
 void test(
   "copy and the zoom leave the tab with the agent, and select all takes it",
@@ -131,6 +110,28 @@ void test("copy and the zoom begin no form in a page the person opened", LIMIT, 
     await close.click();
     await noPage();
     assert.equal(await asks.count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a copy while their form is on its way still leads it to Applied", LIMIT, async () => {
+  const say = messagesOf("en");
+  const sends = `${forms.pageUrl("person-sends")}#script=/sent/slow`;
+  const fills = [read, type("Full name", "Rana Example"), handoff("ready_to_submit", "Filled.")];
+  const folder = freshFolder("menu-keys-sent");
+  const turns = turnsIn("en", sends, [{ calls: fills }]);
+  writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
+  const app = await startApp(folder, LOOK, MAIN);
+  const { page } = app;
+  try {
+    await toFill(page, say, sends, "handoff");
+    const tab = tabPage(app, sends);
+    await notes(tab);
+    await tab.getByRole("button", { name: "Submit application" }).click();
+    await copiesAndZooms(tab);
+    const applied = say("feed.applied", { site: new URL(sends).host });
+    await shown(page.locator("[data-part=sent-form]").getByText(applied), { timeout: STEP_MS });
   } finally {
     await app.close();
   }

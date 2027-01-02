@@ -36,6 +36,7 @@ import {
 import { attachmentShot } from "./fit-steps.ts";
 import { send, siteCard, turnsBegun } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { copiesAndZooms, MAIN, notes } from "./page-keys-steps.ts";
 import { newWorkspace, opens } from "./profile-steps.ts";
 import { until } from "./until.ts";
 
@@ -141,7 +142,7 @@ async function inApp(
   const userData = freshFolder(`find-more-${name}`);
   scriptTurns(userData, turns);
   const appearance = language === "en" ? "light" : "dark";
-  const app = await startApp(userData, { language, appearance }, { siteHere: SITE });
+  const app = await startApp(userData, { language, appearance }, { ...MAIN, siteHere: SITE });
   const { page } = app;
   const picture = (shot: string) => attachmentShot(page, join(shots, `${name}-${shot}.png`));
   try {
@@ -178,6 +179,9 @@ void test("Load more is pressed until the list ends", LIMIT, async () => {
     // One press at a time: the next waits until this part is read.
     assert.equal(await rowsOnPage(app), 6);
     await picture("reading");
+    // A copy is no use of the page, so the reading goes on.
+    await notes(tab());
+    await copiesAndZooms(tab());
     writeFileSync(end, "");
     await shown(jobRow(page, titleOf("en", 7)), { timeout: STEP_MS });
     await ended(way);
