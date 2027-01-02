@@ -383,7 +383,9 @@
     "next": "Needs you next",
     "applied": {
       "ask": "Did you send this application?",
-      "help": "The application moves to Applied, and its page closes on your computer. You can move it back there."
+      "help": "The application moves to Applied, and its page closes on your computer. You can move it back there.",
+      "done": "You applied for this job",
+      "doneHelp": "The application is under Applied. If that is wrong, move it back on your computer."
     },
     "asks": "A question for you",
     "steps": {

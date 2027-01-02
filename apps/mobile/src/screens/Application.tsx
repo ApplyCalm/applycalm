@@ -22,6 +22,7 @@ import { Words } from "../parts/Words.tsx";
 import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useJobTabs, useLink } from "../use.ts";
+import { AppliedNotice } from "./application/AppliedNotice.tsx";
 import type { CardOf } from "./application/card.ts";
 import { CvCard } from "./application/CvCard.tsx";
 import { FitCard } from "./application/FitCard.tsx";
@@ -215,8 +216,9 @@ function FormCard({ hasPage, onOpen, ...props }: FormProps) {
 }
 
 /** What the screen says once nothing of the application waits and no agent works on it. */
-function Quiet({ skipped }: { readonly skipped: boolean }) {
+function Quiet({ skipped, applied }: { readonly skipped: boolean; readonly applied: boolean }) {
   const { t } = useTranslation();
+  if (applied && !skipped) return <AppliedNotice />;
   return skipped ? (
     <Notice
       icon={Archive}
@@ -259,7 +261,7 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
         <MaybeSent {...props} {...{ site, hasPage, onOpen }} />
       )}
       {may === "alone" ? null : <FormCard {...props} {...{ hasPage, onOpen }} />}
-      {quiet(job) ? <Quiet skipped={told === "skipped"} /> : null}
+      {quiet(job) ? <Quiet skipped={told === "skipped"} applied={job.applied === true} /> : null}
     </>
   );
 }
