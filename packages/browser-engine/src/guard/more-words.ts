@@ -34,7 +34,7 @@ export const MORE_WORDS: readonly MoreWords[] = [
   {
     language: "Azerbaijani",
     more: "daha çox vakansiya, daha çox vakansiya göstər, daha çox vakansiya yüklə, daha çox iş elanı, daha çox iş elanı göstər, daha çox iş elanı yüklə, daha çox elan göstər, daha çox nəticə, daha çox nəticə göstər, növbəti səhifə, növbəti səhifəyə keç",
-    some: "daha çox göstər, daha çox yüklə, daha çoxunu göstər",
+    some: "daha çox göstər, daha çoxunu göstər",
     next: "növbəti, sonrakı, irəli",
     pager: "səhifələr, səhifələmə, səhifə nömrələri, səhifə naviqasiyası",
   },

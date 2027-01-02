@@ -43,9 +43,9 @@ const INSIDE_LATIN = new RegExp(
 );
 const LATIN = /\p{sc=Latin}/u;
 // A letter or spacing modifier of the IPA, phonetic, and Latin Extended-D and -E blocks, as the
-// small capital P, IPA's alpha or U+02BB, which a person reads as a plain letter or an apostrophe.
-// U+0259 is a letter of Azerbaijani's.
-const PHONETIC = /[\u0250-\u0258\u025A-\u02FF\u1D00-\u1DBF\uA720-\uA7FF\uAB30-\uAB6F]/u;
+// small capital P, IPA's alpha or U+02BB, which a person reads as a plain letter or an apostrophe,
+// and the turned E of Pan-Nigerian, which draws as an "ə" does. U+0259 is a letter of Azerbaijani's.
+const PHONETIC = /[\u018E\u01DD\u0250-\u0258\u025A-\u02FF\u1D00-\u1DBF\uA720-\uA7FF\uAB30-\uAB6F]/u;
 // Arabic's vowels, shadda, hamza and madda, the marks its words carry.
 const VOWELS = String.raw`[\u064B-\u065F\u0670]`;
 // A mark Arabic writes past those, as the Quran's, anywhere, or another script's mark on an Arabic

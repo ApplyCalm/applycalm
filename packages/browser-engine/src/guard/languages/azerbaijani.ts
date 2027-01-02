@@ -3,18 +3,19 @@ import type { LanguageWords } from "./shape.ts";
 export const AZERBAIJANI: LanguageWords = {
   language: "Azerbaijani",
   personal: [
-    "doğum tarix*, doğum gün*, doğum il*, doğum ay*, doğulduğunuz tarix*, doğulduğun tarix*, nə vaxt doğulmusunuz, =doğum",
-    "şifrə*, parol, parolunuz*, təhlükəsizlik sual*, gizli sual*",
-    "təsdiq kod*, doğrulama kod*, təhlükəsizlik kod*, birdəfəlik kod*",
-    "fin kod*, vöen, vergi ödəyicisi*, sosial sığorta*",
-    "bank hesab*, hesab nömrə*, bankın adı, bank rekvizit*, hesab sahib*",
-    "kredit kart*, debet kart*, bank kart*, kart nömrə*, kart sahib*",
+    "doğum tarix*, doğum gün*, doğum il*, doğum ay*, doğulduğ* tarix*, doğulduğ* il*, nə vaxt doğul*, =doğum, təvəllüd*, anadan olduğ* tarix*, anadan olduğ* il*, anadan olma tarix*, nə vaxt anadan ol*, ad gün*",
+    "şifrə*, parol, parolunuz*, gizli söz*, gizli sual*, gizli cavab*, məxfi söz*, məxfi sual*, təhlükəsizlik sual*, təhlükəsizlik cavab*",
+    "təsdiq kod*, təsdiqləmə kod*, doğrulama kod*, təhlükəsizlik kod*, birdəfəlik kod*, bərpa kod*, ehtiyat kod*, aktivləşdirmə kod*, giriş kod*, məxfi kod*, sms kod*, gələn kod*, göndərilən kod*",
+    "fin kod*, fin nömrə*, fin iniz*, vəsiqə* fin, fərdi kod*, fərdi identifikasiya*, şəxsi nömrə*, şəxsi identifikasiya*, identifikasiya nömrə*, identifikasiya kod*, vöen, vergi nömrə*, vergi ödəyicisi*, sosial sığorta*",
+    "bank hesab*, hesab nömrə*, bankın adı, bankın kod*, bank məlumat*, bank rekvizit*, hesab sahib*, əmanət hesab*, hesablaşma hesab*",
+    "kredit kart*, debet kart*, bank kart*, ödəniş kart*, maaş kart*, kart nömrə*, kart sahib*, kart məlumat*, pin nömrə*",
+    "kart* bitmə tarix*, kart* etibarlılıq*, kart* üzərindəki ad*, kart* arxasındakı*",
   ],
   capitals: "FİN",
   documents:
-    "pasport*, şəxsiyyət vəsiqə*, sürücülük vəsiqə*, yaşayış icazə*, şəxsiyyəti təsdiq edən sənəd*, şəxsiyyətini təsdiq edən sənəd*",
+    "pasport*, vəsiqə*, şəxsiyyət vəsiqə*, sürücülük vəsiqə*, yaşayış icazə*, yaşama icazə*, sığorta şəhadətnamə*, şəxsiyyəti təsdiq edən sənəd*, şəxsiyyətini təsdiq edən sənəd*",
   accounts: "hesab, hesabın*, kart, kartın*",
-  numbers: "nömrə*",
+  numbers: "nömrə*, seriya*",
   endings: ["u, um, un, umu, unu, umuz, unuz, unuzu, unuzun, uma, una, unda, undan, da, dan, un"],
   asking: "zəhmət, olmasa, daxil, edin, yazın, sizin, qeyd",
   next: "növbəti, davam, irəli",
@@ -24,7 +25,7 @@ export const AZERBAIJANI: LanguageWords = {
   parts: "addım, addıma, səhifə, səhifəyə, bölmə, bölməyə, keç, keçin, et, edin",
   things: "təcrübə, iş təcrübəsi, təhsil, dil, bacarıq, iş, yeni, başqa",
   sends:
-    "göndər, göndərin, müraciət et, müraciət edin, təqdim et, təqdim edin, tamamla, tamamlayın, bitir, bitirin",
+    "göndər, göndərin, göndərmək, müraciət et, müraciət edin, müraciət etmək, =müraciət, =dərhal müraciət, =sürətli müraciət, təqdim et, təqdim edin, təqdim etmək, tamamla, tamamlayın, tamamlamaq, bitir, bitirin, bitirmək",
   refuses:
     "təsdiq*, daxil ol*, giriş*, qeydiyyat*, hesab*, qəbul*, razı*, ödə*, sifariş*, satın al*, ilə, olmadan, qonaq*, sevimli*, səbət*",
   files: "fayl*, sənəd*, şəkil, şəkli, foto*, cv, özgeçmiş*, məktub*",
