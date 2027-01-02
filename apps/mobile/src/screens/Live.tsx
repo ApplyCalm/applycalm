@@ -20,10 +20,12 @@ import { useScreenReader } from "../parts/use-screen-reader.ts";
 import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { type JobNow, QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
+import { AppliedNotice } from "./application/AppliedNotice.tsx";
 import { AddressBar } from "./live/AddressBar.tsx";
 import { formReady, heldOn, wentOut } from "@applycalm/core/phone-side/waits";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
+import { noPageOf } from "./live/no-page.ts";
 import { Offline } from "./live/Offline.tsx";
 import type { SiteAsk } from "./live/AskSite.tsx";
 import { PageField } from "./live/PageField.tsx";
@@ -42,19 +44,24 @@ interface NoPageProps extends Props {
 /** The way back, and on to the next application that waits once this one does not. */
 function NoPage({ gone, job, navigation, route }: NoPageProps) {
   const { t } = useTranslation();
+  const back = (
+    <Button label={t("live.back")} onPress={() => navigation.popTo("application", route.params)} />
+  );
+  const says = noPageOf(job, gone);
   return (
     <Page>
-      <Notice
-        icon={AppWindow}
-        tone="inkMuted"
-        title={gone ? t("live.gone") : t("browser.noPage")}
-        help={gone ? t("live.goneHelp") : t("live.noneHelp")}
-      >
-        <Button
-          label={t("live.back")}
-          onPress={() => navigation.popTo("application", route.params)}
-        />
-      </Notice>
+      {says === "applied" ? (
+        <AppliedNotice>{back}</AppliedNotice>
+      ) : (
+        <Notice
+          icon={AppWindow}
+          tone="inkMuted"
+          title={says === "gone" ? t("live.gone") : t("browser.noPage")}
+          help={says === "gone" ? t("live.goneHelp") : t("live.noneHelp")}
+        >
+          {back}
+        </Notice>
+      )}
       <NextNeed
         after={job}
         onOpen={(application) =>

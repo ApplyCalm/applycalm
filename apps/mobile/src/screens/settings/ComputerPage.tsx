@@ -1,9 +1,11 @@
 import { useTranslation } from "react-i18next";
+import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Fact } from "../../parts/Fact.tsx";
 import { Marked } from "../../parts/Marked.tsx";
 import { Page } from "../../parts/Page.tsx";
 import { Words } from "../../parts/Words.tsx";
+import { link } from "../../phone.ts";
 import { useLink } from "../../use.ts";
 import { connectionWords } from "./connection-words.ts";
 
@@ -34,6 +36,9 @@ export function ComputerPage() {
           )}
         </Fact>
       </Card>
+      {connection === "away" ? (
+        <Button label={t("action.connectAgain")} onPress={() => link.front()} />
+      ) : null}
     </Page>
   );
 }
