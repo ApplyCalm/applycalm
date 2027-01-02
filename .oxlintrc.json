@@ -60,6 +60,11 @@
                 "message": "Shipped code runs on Electron's Node (rule 27)."
               },
               {
+                "name": "node:fs",
+                "importNames": ["rmSync"],
+                "message": "On Windows, Node's rmSync deletes what is in the folder a junction leads to. Take removeTreeSync or removeFilesSync from @applycalm/core/private-file, or unlinkSync."
+              },
+              {
                 "name": "electron",
                 "importNames": ["ipcMain"],
                 "message": "Register an IPC handler through apps/desktop/src/main/ipc.ts, which parses its input with a schema (rule 26)."
@@ -136,6 +141,11 @@
               {
                 "name": "bun",
                 "message": "Shipped code runs on Electron's Node (rule 27)."
+              },
+              {
+                "name": "node:fs",
+                "importNames": ["rmSync"],
+                "message": "On Windows, Node's rmSync deletes what is in the folder a junction leads to. Take removeTreeSync or removeFilesSync from @applycalm/core/private-file, or unlinkSync."
               }
             ],
             "patterns": [
