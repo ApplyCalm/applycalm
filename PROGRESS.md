@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The test of a program that writes more than a busy app reads uses long lines, so it takes a fifth of the time and keeps its own limit on a busy computer (Next 786).
 - 2027-01-02 On Windows, Ctrl+Q in a page counts as a use of that page, as the menu has no such key there and the page alone gets it. One rule says so for the press and for the page now (Next 480, council on `small-waits`).
 - 2027-01-02 A turn keeps 8 MB of its AI tool's output at most while the app is busy, and past that the tool waits, as it did before this branch. A program that writes without a pause could fill the app's memory until then. A broken pipe is told apart from a tool that closed again (Next 786, council on `small-waits`).
 - 2027-01-02 A zoom key counts as the menu's only where the menu of that system takes it. Ctrl+Q on Windows, and on Windows and Linux Ctrl with = alone or with a key of the number pad, count as a press in the page again, as the page alone gets them (Next 480, council on `small-waits`).
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 An empty start is offered only where the workspace's file itself can't be read or is gone. Your data still shows the folder of the damaged workspace after Dismiss, a restore ends the notice, and the boxes name each step and warn against posting the files. A database that is gone while its CVs are there stops the start, where a new one would have removed them.
 - 2027-01-02 A search finds "API" beside Arabic or any other letter outside Latin-1 on a computer set to Turkish or Azerbaijani too. The agent's two searches, the search of the applications and the names of their folders now make lower case in one way everywhere (Next 1445).
 - 2027-01-02 A person whose workspace is damaged and who has no copy can start with an empty one. The damaged one moves whole to a folder with the date in its name, and a notice in the app says where it is until they dismiss it (Next 450).
-- 2027-01-02 A CV's Word copy is opened first and then checked to be the file of that name and no link, as CodeQL asked.

@@ -174,7 +174,7 @@ void test(
   LEFT,
   async (t) => {
     const wrote = Promise.withResolvers<void>();
-    const { end, exited } = await turnOf(t, ["no result", "writes"], {
+    const { end, exited } = await turnOf(t, ["no result", "short"], {
       heard: (line) => {
         if (line === "y") wrote.resolve();
       },
@@ -213,7 +213,7 @@ for (const [how, more] of [
 const MB = 1024 * 1024;
 for (const [who, words, how] of [
   ["a tool", ["long result", "holds"], "completed"],
-  ["a program its tool left", ["no result", "writes"], "closed"],
+  ["a program its tool left", ["no result", "long"], "closed"],
 ] as const)
   void test(
     `${who} that writes more than a busy app reads waits for it, and fills no memory`,

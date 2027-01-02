@@ -1,6 +1,7 @@
 // A tool that prints a turn and exits while a program it started still has its output, on Node, so
 // it runs on every system. Its first word says what it prints, and the second what it leaves behind:
-// a program that only "holds" the output until the test ends, or one that "writes" without a pause.
+// a program that only "holds" the output until the test ends, or one that writes without a pause,
+// "short" lines or "long" ones.
 // With "stays" it gives its result and goes on until it is stopped, and with "works" it gives none.
 import { spawn } from "node:child_process";
 import { connect } from "node:net";
@@ -12,16 +13,20 @@ const PRINTS: Readonly<Record<string, string>> = {
   // More than a turn keeps for an app that is busy.
   "long result": `started\nsaid\n${`${"0".repeat(999)}\n`.repeat(20_000)}ended\n`,
 };
-// The shorter the lines, the longer the app takes to read them, and so the more there is each time.
-const MORE = "y\n".repeat(30_000);
+const MORE: Readonly<Record<string, string>> = {
+  // The app takes long to read them, so there are more each time it is done.
+  short: "y\n".repeat(30_000),
+  long: `${"y".repeat(999)}\n`.repeat(60),
+};
 
-/** Writes until nobody reads the output any more. */
-const writes = (): void =>
-  void process.stdout.write(MORE, (error) => (error ? process.exit() : writes()));
+/** Writes `more` until nobody reads the output any more. */
+const writes = (more: string): void =>
+  void process.stdout.write(more, (error) => (error ? process.exit() : writes(more)));
 
 const [prints = "", leaves = ""] = process.argv.slice(2);
 if (prints === "left") {
-  if (leaves === "writes") writes();
+  const more = MORE[leaves];
+  if (more !== undefined) writes(more);
   else connect(Number(process.env["TEST_PIPE_PORT"]), "127.0.0.1").resume();
 } else if (prints === "stays" || prints === "works") {
   process.stdout.write(prints === "stays" ? "started\nended\n" : "started\nsaid\n");
