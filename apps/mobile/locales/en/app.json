@@ -569,8 +569,8 @@
     "postingClosed": "Posting closed"
   },
   "tab": {
-    "waiting_one": "Needs you, {{count}} application waits",
-    "waiting_other": "Needs you, {{count}} applications wait"
+    "waiting_one": "Needs you, {{count}} thing waits",
+    "waiting_other": "Needs you, {{count}} things wait"
   },
   "applications": {
     "title": "Applications",
@@ -792,7 +792,7 @@
       "stopped": "You stopped the AI. Nothing it found was saved."
     },
     "now": {
-      "file": "Not read yet: {{file}}",
+      "file": "Go on with {{file}}",
       "reading": "The AI is reading {{file}}",
       "review": "Check what the AI found in {{file}}"
     },

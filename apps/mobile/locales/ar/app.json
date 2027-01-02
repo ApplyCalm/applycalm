@@ -597,12 +597,12 @@
     "postingClosed": "أُغلق الإعلان"
   },
   "tab": {
-    "waiting_zero": "بانتظارك، لا توجد طلبات",
-    "waiting_one": "بانتظارك، طلب واحد",
-    "waiting_two": "بانتظارك، طلبان",
-    "waiting_few": "بانتظارك، {{count}} طلبات",
-    "waiting_many": "بانتظارك، {{count}} طلبًا",
-    "waiting_other": "بانتظارك، {{count}} طلب"
+    "waiting_zero": "بانتظارك، لا شيء",
+    "waiting_one": "بانتظارك، شيء واحد",
+    "waiting_two": "بانتظارك، شيئان",
+    "waiting_few": "بانتظارك، {{count}} أشياء",
+    "waiting_many": "بانتظارك، {{count}} شيئًا",
+    "waiting_other": "بانتظارك، {{count}} شيء"
   },
   "applications": {
     "title": "الطلبات",
@@ -828,7 +828,7 @@
       "stopped": "أوقفتَ الذكاء الاصطناعي. لم يُحفظ شيء مما وجده."
     },
     "now": {
-      "file": "لم يُقرأ بعد: {{file}}",
+      "file": "تابع العمل على {{file}}",
       "reading": "الذكاء الاصطناعي يقرأ {{file}}",
       "review": "راجع ما وجده الذكاء الاصطناعي في {{file}}"
     },
