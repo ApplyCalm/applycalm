@@ -99,6 +99,35 @@ void test("a short name of a number stays the person's alone, among its own lang
     assert.equal(asks(name), true, name);
 });
 
+void test("an amount in NIS to write in numbers is money where the whole label says so", () => {
+  for (const name of [
+    "Expected monthly salary in NIS (numbers only)",
+    "Salary in NIS (numbers only) *",
+    "Your current gross salary in NIS (please enter numbers only)",
+    "Desired salary in NIS per month (numbers only)",
+    "Expected salary in NIS, whole numbers only",
+    "Expected salary in NIS - numbers only please",
+    "Expected salary in NIS. Numbers only.",
+    "Hourly rate in NIS: only numbers",
+    "Monthly pay in NIS [numbers only]",
+    "Salary expectations in NIS (only whole numbers)",
+  ])
+    assert.equal(asks(name), false, name);
+  for (const name of [
+    "For salary payment, fill in NIS (numbers only)",
+    "Enter your NIS. Salary in NIS (numbers only)",
+    "Expected salary in NIS (numbers only), and your NIS",
+    "Salary and your number in NIS (numbers only)",
+    "Salary paid in NIS (numbers only)",
+    "Salary in NIS (numbers only of your ID)",
+    "Salary, NIS (numbers only)",
+    "NIS (numbers only)",
+    "National insurance number (numbers only)",
+    "Salário mensal em NIS (somente números)",
+  ])
+    assert.equal(asks(name), true, name);
+});
+
 void test("a choice named by such a name alone is an answer, unless it speaks of the number", () => {
   const groups = ["Which of these do you have?"];
   for (const name of ["BSN", "NIS 2", "CNP", "PIs", "NIS", "OIB", "KTP", "BI", "CI"])
