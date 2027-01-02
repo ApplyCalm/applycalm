@@ -198,6 +198,27 @@ void test("a text box the page builds reads hidden where the read leaves its tex
   );
 });
 
+void test("the choices in a box with text read hidden together where one may hold the text, as one alone would tell it", () => {
+  const tree = [
+    '- combobox "Bank" [ref=e1]:',
+    '  - option "Chase" [ref=e2]',
+    '  - option "Barclays" [ref=e3]',
+    '- option "Lloyds" [ref=e4]',
+  ].join("\n");
+  const [bank] = valueNamesOf(tree, new Set(), new Set());
+  assert.ok(bank !== undefined);
+  const { named: _named, ...box } = bank;
+  const read = (own: string) => hiddenIn(tree, [{ ...box, texts: [own] }]).split("\n");
+  assert.deepEqual(read("Chas"), [
+    '- combobox "Bank" [ref=e1]:',
+    '  - option "[hidden]" [ref=e2]',
+    '  - option "[hidden]" [ref=e3]',
+    "  - text: [hidden]",
+    '- option "Lloyds" [ref=e4]',
+  ]);
+  assert.deepEqual(read("Mill").slice(0, 3), tree.split("\n").slice(0, 3));
+});
+
 void test("a box found the person's is hidden with all in it in a role that takes no value", () => {
   const tree = [
     '- note "Mill" [ref=e1]:',
@@ -230,6 +251,15 @@ void test("the text of a box that no ref names any more is hidden in any line th
       "- text: Number 7710",
     ].join("\n"),
   );
+  // A short text stands in no role, no attribute and no escape a read writes.
+  const plain = [
+    '- heading "City" [level=2] [ref=e3]',
+    '- textbox "Say \\"no\\"" [active] [ref=e1]:',
+    "  - /placeholder: 2 e",
+    '- text: "Mill: 7"',
+  ].join("\n");
+  for (const own of ["e", "2", "3", "ref", "text"]) assert.equal(withoutTexts(plain, [own]), plain);
+  assert.equal(withoutTexts('- text: "a\\x62c: 1"', ["abc"]), "- text: [hidden]");
 });
 
 void test("a ref found theirs counts while it names an element of the same role and name, as Playwright keeps a ref", () => {

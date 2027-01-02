@@ -27,6 +27,19 @@ const CASES: readonly (readonly [string, readonly string[], readonly string[]])[
     ["Number", "Issued by"],
   ],
   [
+    "the same question, then dates whose brackets say which or how",
+    [
+      label("Do you have a passport?"),
+      ...yesNo,
+      field("Date（of issue）"),
+      field("Date (of issue)"),
+      field("Date [of expiry]"),
+      field("Date (required)"),
+      field("Date（DD/MM/YYYY）"),
+    ],
+    ["Date（of issue）", "Date (of issue)", "Date [of expiry]"],
+  ],
+  [
     "a heading over a yes or no, then another heading",
     [heading("Driving licence"), ...yesNo, heading("Education"), field("School"), field("Year")],
     [],

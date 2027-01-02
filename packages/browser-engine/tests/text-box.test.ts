@@ -16,6 +16,32 @@ void test("a box holds its own text and not a control's in it, though the two sh
   assert.deepEqual(textsInBox(look, ["group"]), []);
 });
 
+void test("what shows in a shadow root or a slot of a box, or in a part with no box of its own, is in it", () => {
+  const styled = (display: string, visibility: string, more: Partial<BoxNode>): BoxNode => ({
+    ...node({ checkVisibility: () => false, ...more }),
+    ownerDocument: { defaultView: { getComputedStyle: () => ({ display, visibility }) } },
+  });
+  const inShadow = { childNodes: [node({ childNodes: [text("PX-5520-17")] })] };
+  const host = node({ shadowRoot: inShadow, childNodes: [text("Shown in no slot")] });
+  assert.deepEqual(textsInBox(lookIn(host), ["textbox"]), ["PX-5520-17"]);
+  assert.deepEqual(textsInBox(lookIn(node({ childNodes: [host] })), ["textbox"]), ["PX-5520-17"]);
+  const slot = (given: readonly BoxNode[]) =>
+    styled("contents", "visible", { assignedNodes: () => given, childNodes: [text("Mill Lane")] });
+  const slotted = lookIn(node({ shadowRoot: { childNodes: [slot([text("PX-5520-17")])] } }));
+  assert.deepEqual(textsInBox(slotted, ["textbox"]), ["PX-5520-17"]);
+  const kept = lookIn(node({ shadowRoot: { childNodes: [slot([])] } }));
+  assert.deepEqual(textsInBox(kept, ["textbox"]), ["Mill Lane"]);
+
+  const own = { childNodes: [text("PX-5520-17"), node({ childNodes: [text("Leeds")] })] };
+  const held = (one: BoxNode) => textsInBox(lookIn(node({ childNodes: [one] })), ["textbox"]);
+  assert.deepEqual(held(styled("contents", "visible", own)), ["PX-5520-17", "Leeds"]);
+  assert.deepEqual(held(styled("contents", "hidden", own)), ["Leeds"]);
+  assert.deepEqual(held(styled("none", "visible", own)), []);
+  // Hidden itself, with a part its page shows again.
+  const hides = { checkVisibility: (how: object) => !("visibilityProperty" in how) };
+  assert.deepEqual(held(styled("block", "hidden", { ...own, ...hides })), ["Leeds"]);
+});
+
 void test("the caption of a tick box in a box is the page's, and the person's where they can write in it", () => {
   const label = (control: unknown, data: string, more: Partial<BoxNode> = {}) =>
     node({ nodeName: "LABEL", control, childNodes: [text(data)], ...more });

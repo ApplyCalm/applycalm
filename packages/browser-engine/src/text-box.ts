@@ -13,12 +13,20 @@ export interface BoxNode {
   readonly nodeType?: unknown;
   readonly data?: unknown;
   readonly childNodes?: Iterable<BoxNode>;
+  readonly shadowRoot?: { readonly childNodes: Iterable<BoxNode> } | null;
+  /** What a page puts in a slot. */
+  readonly assignedNodes?: () => Iterable<BoxNode>;
   readonly isContentEditable?: unknown;
   /** The control a label names. */
   readonly control?: unknown;
   readonly getAttribute?: (name: string) => string | null;
   readonly matches?: (which: string) => boolean;
   readonly checkVisibility?: (how: object) => boolean;
+  readonly ownerDocument?: {
+    readonly defaultView: {
+      getComputedStyle(of: BoxNode): { readonly display: string; readonly visibility: string };
+    } | null;
+  } | null;
 }
 
 const readLook = Schema.decodeUnknownSync(
@@ -49,6 +57,20 @@ export function lookIn(node: BoxNode): Look {
   const writes = (one: BoxNode) =>
     one.isContentEditable === true ||
     one.matches?.("[contenteditable], [contenteditable] *") === true;
+  const partsIn = (one: BoxNode): Iterable<BoxNode> => {
+    if (one.shadowRoot) return one.shadowRoot.childNodes;
+    const given = [...(one.assignedNodes?.() ?? [])];
+    return given.length > 0 ? given : (one.childNodes ?? []);
+  };
+  // Whether the text right in `one` shows, or nothing where no part of it can. A part with no box of
+  // its own, as a slot, shows what it holds, and a part of a hidden one may show again.
+  const showsIn = (one: BoxNode): boolean | undefined => {
+    if (one.checkVisibility?.({ visibilityProperty: true }) !== false) return true;
+    const style = one.ownerDocument?.defaultView?.getComputedStyle(one);
+    const isBare = style?.display === "contents";
+    if (!isBare && !one.checkVisibility({})) return undefined;
+    return isBare && style.visibility === "visible";
+  };
   const tickOf = ({ control }: BoxNode) =>
     typeof control === "object" &&
     control !== null &&
@@ -58,23 +80,23 @@ export function lookIn(node: BoxNode): Look {
       : undefined;
   const texts: { text: string; isOpen: boolean }[] = [];
   let isTicked = false;
-  const left = [{ at: node, isOpen: isEditable || writes(node), isCaption: false }];
+  const left = [{ at: node, isOpen: isEditable || writes(node), isCaption: false, isSeen: true }];
   for (let part = left.pop(); part !== undefined; part = left.pop())
-    for (const child of part.at.childNodes ?? []) {
+    for (const child of partsIn(part.at)) {
       const { isOpen, isCaption } = part;
-      if (child.nodeType === 3 && typeof child.data === "string" && (isOpen || !isCaption))
+      const counts = part.isSeen && (isOpen || !isCaption);
+      if (child.nodeType === 3 && typeof child.data === "string" && counts)
         texts.push({ text: child.data, isOpen });
-      const isShown =
-        child.nodeType === 1 &&
-        child.matches?.(apart) !== true &&
-        child.checkVisibility?.({ visibilityProperty: true }) !== false;
-      if (!isShown) continue;
+      if (child.nodeType !== 1 || child.matches?.(apart) === true) continue;
+      const isSeen = showsIn(child);
+      if (isSeen === undefined) continue;
       const tick = tickOf(child);
       isTicked ||= tick?.isChosen === true;
       left.push({
         at: child,
         isOpen: isOpen || writes(child),
         isCaption: isCaption || tick !== undefined,
+        isSeen,
       });
     }
   return { isNative: false, isEditable, isTicked, texts };

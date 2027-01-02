@@ -3,7 +3,14 @@
 // line by line (AGENTS.md, rule 28).
 import { answersInside } from "./answers-inside.ts";
 import { type ElementLine, elementLinesOf, type Seen } from "./elements.ts";
-import { type KeyParts, keyPartsOf, type LineParts, partsOf, textOf } from "./read-line.ts";
+import {
+  elementOf,
+  type KeyParts,
+  keyPartsOf,
+  type LineParts,
+  partsOf,
+  textOf,
+} from "./read-line.ts";
 import { isPersonsField } from "./guard/odd.ts";
 import { runOf, standsIn } from "./text-box.ts";
 import { isAnswerIn } from "./unpicked.ts";
@@ -334,26 +341,33 @@ export function withoutTexts(tree: string, texts: readonly string[]): string {
   return tree
     .split("\n")
     .map((line) => {
-      if (!holds(line)) return line;
-      const key = partsOf(line)?.key ?? "";
-      return hiddenLine(line, "value", holds(key) ? HIDDEN : undefined);
+      const { key = "", tail } = partsOf(line) ?? {};
+      const inName = holds(elementOf(line)?.seen.name ?? key);
+      const inText = holds(tail === undefined ? line : textOf(tail.replace(/^: /, "")));
+      return inName || inText ? hiddenLine(line, "value", inName ? HIDDEN : undefined) : line;
     })
     .join("\n");
 }
 
 /**
  * The places of the names that may hold what stands in a box the page builds itself: its own and
- * those in it. Such a name goes as a whole, as a cut one may show the rest.
+ * those in it. Such a name goes as a whole, as a cut one may show the rest, and with the name of one
+ * choice those of all in its box go, as it alone would tell the answer.
  */
 function boxNames(tree: string, theirs: readonly Field[]): number[] {
   const boxes = theirs.filter(({ texts = [] }) => texts.length > 0);
   if (boxes.length === 0) return [];
-  return elementLinesOf(tree).flatMap(({ index, seen: { name } }) => {
+  const named = elementLinesOf(tree).flatMap(({ index, seen: { name, role } }) => {
     const box = boxes.find((one) => one.index <= index && index < one.end);
     if (box === undefined || name === "") return [];
     const isOld = box.index === index && box.renamed === true;
-    return isOld || standsIn(name, box.texts ?? []) ? [index] : [];
+    const holds = isOld || standsIn(name, box.texts ?? []);
+    return [{ index, box, holds, chooses: isChoice(role) }];
   });
+  const told = new Set(named.flatMap(({ box, holds, chooses }) => (holds && chooses ? [box] : [])));
+  return named.flatMap(({ index, box, holds, chooses }) =>
+    holds || (chooses && told.has(box)) ? [index] : [],
+  );
 }
 
 /**
