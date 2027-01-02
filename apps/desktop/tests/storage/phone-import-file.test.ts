@@ -3,8 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CV_FILE_BYTES_MAX } from "@applycalm/core/phone-link/cvs";
+import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { zip } from "../../../../packages/resume-engine/src/zip.ts";
-import { BYTES, FILE, LIMIT } from "./kept-import.ts";
+import { asks, BYTES, FILE, finds, LIMIT } from "./kept-import.ts";
 import { fixture, phoneOf, phoneOn } from "./phone-import-setup.ts";
 
 const text = (words: string) => new TextEncoder().encode(words);
@@ -73,6 +75,57 @@ void test(
     assert.equal(await on.reads(), "done");
   },
 );
+
+void test(
+  "a file no CV can be read from leaves why the last run brought nothing",
+  LIMIT,
+  async () => {
+    const resetsAt = "2026-12-28T18:00:00.000Z";
+    const over = new CodexTurnFailed({ message: "", limit: { resetsAt } });
+    let harness = () => fakeHarness([], { fails: over });
+    const on = phoneOn(() => harness());
+    await on.sends();
+    await on.reads();
+    const ended = { why: "usageLimit", resetsAt };
+    assert.deepEqual((await on.broughtNothing()).ended, ended);
+    const sending = on.sends(fixture("blank.pdf"), "scan.pdf");
+    // None of it is about the file on its way.
+    const { now } = await on.now();
+    assert.ok(now.kind === "file");
+    assert.deepEqual([now.file.name, now.opening, now.ended], ["scan.pdf", true, undefined]);
+    assert.equal(await sending, "pictures");
+    assert.deepEqual((await on.broughtNothing()).ended, ended);
+    // A question about the AI provider waits at the computer as before, and can be answered there.
+    harness = asks;
+    await on.reads();
+    assert.deepEqual((await on.broughtNothing()).ended, { why: "provider" });
+    assert.equal(await on.sends(fixture("blank.pdf"), "scan.pdf"), "pictures");
+    harness = finds;
+    assert.equal((await on.kept.confirmProvider()).kind, "found");
+  },
+);
+
+void test("another file leaves nothing of the last run", LIMIT, async () => {
+  const on = phoneOn(() => fakeHarness([], { ended: "failed" }));
+  await on.sends();
+  await on.reads();
+  assert.deepEqual((await on.broughtNothing()).ended, { why: "stopped" });
+  assert.equal(await on.sends(fixture("cv.docx"), "rana.docx"), "here");
+  assert.equal((await on.broughtNothing()).ended, undefined);
+});
+
+void test("Remove reaches no file that is still being opened", LIMIT, async () => {
+  const on = phoneOn();
+  await on.sends();
+  const { import: before } = await on.shownTo();
+  const other = on.sends(fixture("cv.docx"), "rana.docx");
+  assert.equal(await on.phones.drop({ import: before }, on.rana), "changedSince");
+  assert.equal(await other, "here");
+  assert.deepEqual(
+    on.kept.list().map(({ name }) => name),
+    ["rana.docx"],
+  );
+});
 
 void test(
   "a file is turned away once the import became something else while it was opened",

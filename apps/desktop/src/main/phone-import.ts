@@ -24,7 +24,9 @@ import { type Asker, checkStill, Refused } from "./asker.ts";
 import { type CvImport, kindOf, mayBeCv, type ReadCvFile } from "./cv-files.ts";
 import type { KeptImport } from "./cv-import-kept.ts";
 import type { PhoneSave } from "./cv-import-press.ts";
+import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { readCvText } from "./document-reader.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { FilePart, inTime } from "./phone-file.ts";
 import { confirmedFor, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
 
@@ -44,6 +46,8 @@ export interface PhoneImportOptions {
   readonly kept: KeptImport;
   /** The agent that new applications start with, which reads the files of an import. */
   readonly agentOf: () => RunAgent;
+  /** What the person set for the AIs' own tools, as it is now. */
+  readonly tools: () => Pick<ToolReading, "for">;
   readonly failed: (error: unknown) => void;
 }
 
@@ -70,16 +74,32 @@ const markOf = (key: string, review: ImportReview, values: Readonly<Record<strin
     .digest("hex");
 };
 
-/** Who would read the file, or null while that account is gone. */
-async function readerOf(agent: RunAgent): Promise<CvReader | null> {
-  if (agent.removed) return null;
+/** Who gets the file from `agent`, whose Codex may send it to `confirmed`. It awaits nothing, so it
+ * holds for a run that starts right after. */
+function readerWith(
+  { tools }: Pick<PhoneImportOptions, "tools">,
+  agent: RunAgent,
+  confirmed: Awaited<ReturnType<typeof confirmedFor>>,
+): CvReader {
+  const provider = harnessOf(agent);
+  const set = tools().for(agent.account);
   const shown = shownAgentOf(startsWithAgent(shownAgent(agent)));
-  const { account, home = null } = agent;
-  const confirmed = harnessOf(agent) === "codex" ? await confirmedFor(agent, undefined) : undefined;
+  const { account, home = null, model } = agent;
   // A provider's file that can't be read stops the run, which then says so.
-  const provider = confirmed instanceof Error ? "unread" : (confirmed ?? null);
-  const gets = JSON.stringify([shown, account, home, provider]);
-  return { ...shown, recipient: createHash("sha256").update(gets).digest("hex") };
+  const yes = confirmed instanceof Error ? "unread" : (confirmed ?? null);
+  const gets = JSON.stringify([shown, account, home, model, yes, set.startMark(provider)]);
+  const recipient = createHash("sha256").update(gets).digest("hex");
+  return { ...shown, recipient, ...(set.anyTyped(provider) && { own: true }) };
+}
+
+/** Who would read the file, or null while that account is gone. */
+async function readerOf(
+  options: Pick<PhoneImportOptions, "tools">,
+  agent: RunAgent,
+): Promise<CvReader | null> {
+  if (agent.removed) return null;
+  const isCodex = harnessOf(agent) === "codex";
+  return readerWith(options, agent, isCodex ? await confirmedFor(agent, undefined) : undefined);
 }
 
 /** Why the last run brought nothing, or undefined where none ended so. */
@@ -156,7 +176,7 @@ function handOf(kept: KeptImport) {
       const from = kept.at();
       const replaces = kept.list().length > 0;
       opening = { from, file };
-      await kept.change(async (files) => {
+      const edit = async (files: CvImport) => {
         try {
           // Someone at the computer can have put the import to another use meanwhile.
           await opens(files, () => kept.at() === from && isOurs() && (!replaces || isIdle()));
@@ -164,7 +184,9 @@ function handOf(kept: KeptImport) {
           if (opening?.from === from) opening = undefined;
         }
         return files.list();
-      });
+      };
+      // Until then the last run's end stands too, as this file may be turned away.
+      await kept.change(edit, { keepsEnd: true });
     },
     /** From here on the import is of `file`, which `asker` sent. */
     isOf: (file: SentFile, asker: Asker) => {
@@ -190,12 +212,14 @@ function nowOf(hand: Hand, state: ImportState, agent: CvReader | null): ImportNo
     const mark = markOf(made.import, review, values);
     return { kind: "review", ...made, review, values, mark, ...(saving && { saving }) };
   }
-  const ended = endedIn(state);
+  const opens = hand.isOpening(id);
+  // The last run read the file before the one that opens.
+  const ended = opens ? undefined : endedIn(state);
   return {
     kind: "file",
     ...made,
     agent,
-    ...(hand.isOpening(id) && { opening: true }),
+    ...(opens && { opening: true }),
     ...(stopping && { stopping: true }),
     ...(ended === undefined ? {} : { ended }),
   };
@@ -254,13 +278,14 @@ function givesOf(hand: Hand, kept: KeptImport) {
 }
 
 /** The presses that go on with the import. */
-function pressesOf({ kept, agentOf, failed }: PhoneImportOptions, hand: Hand) {
+function pressesOf(options: PhoneImportOptions, hand: Hand) {
+  const { kept, agentOf, failed } = options;
   return {
     /** Has the AI the phone names read the file. It answers at once, as a run takes longer than a
      * phone waits for an answer. */
     read: async (given: Input<"read">, asker: Asker): Promise<CvImportPressed> => {
       const agent = agentOf();
-      const reader = await readerOf(agent);
+      const reader = await readerOf(options, agent);
       // From here on nothing is awaited, so the file goes as it stands now and to this agent.
       checkStill(asker);
       const { kind } = kept.standing();
@@ -268,7 +293,9 @@ function pressesOf({ kept, agentOf, failed }: PhoneImportOptions, hand: Hand) {
       if (!isReady || kind === "review") return "changedSince";
       const isSame = isDeepStrictEqual(reader, given.to) && isDeepStrictEqual(agent, agentOf());
       if (!isSame) return "agentChanged";
-      void kept.findSent(shownAgent(agent)).catch(failed);
+      const goesTo = (confirmed: ConfirmedProvider | undefined) =>
+        isDeepStrictEqual(readerWith(options, agent, confirmed), given.to);
+      void kept.findSent(shownAgent(agent), goesTo).catch(failed);
       hand.goesBy(asker);
       return "done";
     },
@@ -284,7 +311,8 @@ function pressesOf({ kept, agentOf, failed }: PhoneImportOptions, hand: Hand) {
     /** Removes the file, and what was found in it. */
     drop: async (given: Input<"press">, asker: Asker): Promise<CvImportPressed> => {
       checkStill(asker);
-      if (!hand.stands(given.import) || kept.standing().kind === "reading") return "changedSince";
+      const isReady = hand.stands(given.import) && !hand.isOpening();
+      if (!isReady || kept.standing().kind === "reading") return "changedSince";
       if (kept.standing().kind === "review") kept.startOver("review");
       kept.startOver("files");
       return "done";
@@ -321,7 +349,7 @@ export function phoneImport(options: PhoneImportOptions) {
 
     /** The import as it stands, set beside My profile as that is now. */
     look: async (_: undefined, asker: Asker): Promise<PhoneCvImport> => {
-      const agent = await readerOf(agentOf());
+      const agent = await readerOf(options, agentOf());
       const state = await kept.look();
       checkStill(asker);
       const last = kept.lastSaved();

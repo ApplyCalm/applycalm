@@ -728,7 +728,7 @@
     "title": "New CV",
     "open": "New CV from a file",
     "start": "Make a CV from a file",
-    "startHelp": "Your computer gets the file, and the AI there reads its text. Then you check here what it found. Nothing goes into My profile or your CVs until you press Save.",
+    "startHelp": "Your computer gets the file, and the AI there reads its text. Then you check here what it found. Nothing goes into My profile or your CVs until you press Save to My profile.",
     "noneHelp": "Choose a PDF or Word file on this phone. The AI on your computer reads it, and you check what it found before you save it.",
     "forJobs": "Each application needs one. Choose a PDF or Word file on this phone, and the AI on your computer makes a CV from it. Your ticks stay.",
     "forProfile": "If you have a CV as a PDF or Word file on this phone, the AI on your computer can read it and fill in this page. You check what it found before you save it. Or fill it in yourself below.",
@@ -799,7 +799,7 @@
     },
     "review": {
       "title": "Check your new CV",
-      "intro": "The AI found this in {{file}}. Nothing of it is saved until you press Save. Turn off what you don’t want. Press Edit to correct what an entry says and its skills. You can change companies, roles, dates, contact details, the summary and the language after you save.",
+      "intro": "The AI found this in {{file}}. Nothing of it is saved until you press Save to My profile. Turn off what you don’t want. Press Edit to correct what an entry says and its skills. You can change companies, roles, dates, contact details, the summary and the language after you save.",
       "stays": "What you change here stays in this app alone until you save. What the AI found stays on your computer while ApplyCalm runs there.",
       "cvName": "CV name",
       "away": "Not connected. You can go on here, and save once your computer is reached again.",

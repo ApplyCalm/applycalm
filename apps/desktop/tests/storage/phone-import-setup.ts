@@ -14,6 +14,7 @@ import { Schema } from "effect";
 import { type Asker, phoneAsker } from "../../src/main/asker.ts";
 import { FileParts } from "../../src/main/phone-file.ts";
 import { phoneImport } from "../../src/main/phone-import.ts";
+import { toolsOf } from "../main/tools-of.ts";
 import { BYTES, FILE, finds, importOn } from "./kept-import.ts";
 
 export const digest = createHash("sha256").update(BYTES).digest("hex");
@@ -39,7 +40,12 @@ export function phoneOn(harness: () => ReturnType<typeof fakeHarness> = finds) {
   const faults: unknown[] = [];
   const made = importOn(harness);
   const { kept, agentOf } = made;
-  const phones = phoneImport({ kept, agentOf, failed: (error) => void faults.push(error) });
+  const phones = phoneImport({
+    kept,
+    agentOf,
+    tools: toolsOf({}, made.settings.current).now,
+    failed: (error) => void faults.push(error),
+  });
   const rana = phoneOf(1);
   const sends = (bytes = BYTES, name = FILE, asker = rana) =>
     phones.give({ name, size: bytes.length, from: 0, bytes }, asker);
@@ -64,6 +70,14 @@ export function phoneOn(harness: () => ReturnType<typeof fakeHarness> = finds) {
       await new Promise((next) => setImmediate(next));
     }
   };
+  /** The file again, once a run brought nothing. */
+  const broughtNothing = async () => {
+    for (;;) {
+      const read = (await now()).now;
+      if (read.kind === "file") return read;
+      await new Promise((next) => setImmediate(next));
+    }
+  };
   /** The Save of what `shown` shows, with `changes` made on the phone. */
   const saveOf = (
     { import: of, mark, review, values }: Awaited<ReturnType<typeof reviewed>>,
@@ -79,6 +93,6 @@ export function phoneOn(harness: () => ReturnType<typeof fakeHarness> = finds) {
     cvs: await made.workspace(listCvs),
     entries: await made.workspace(listEntries),
   });
-  const does = { sends, now, keyNow, shownTo, reviewed, saveOf, reads, saved };
+  const does = { sends, now, keyNow, shownTo, reviewed, broughtNothing, saveOf, reads, saved };
   return { ...made, ...does, phones, rana, faults };
 }

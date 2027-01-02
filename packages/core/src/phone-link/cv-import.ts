@@ -13,9 +13,14 @@ const Import = Schema.String.check(Schema.isMaxLength(64));
  * nothing. */
 const Mark = Schema.String.check(Schema.isPattern(/^[\da-f]{64}$/u));
 
-/** Who would read the file. A phone shows no Codex account by name, so `recipient` is another once
- * the account or its AI provider is, and the person's yes holds for the one they read about. */
-const Reader = Schema.Struct({ ...PhoneAgent.fields, recipient: Mark });
+/** Who would read the file. A phone shows neither a Codex account nor what the person set for an AI's
+ * own tool, so `recipient` is another once any of it is, and a yes holds for the one it was about. */
+const Reader = Schema.Struct({
+  ...PhoneAgent.fields,
+  recipient: Mark,
+  /** The person typed launch arguments or variables for its tool, which can name another provider. */
+  own: Schema.optionalKey(Schema.Literal(true)),
+});
 export type CvReader = typeof Reader.Type;
 
 /** What a part of the file came to. After any answer but `more` the computer holds no part of it. */

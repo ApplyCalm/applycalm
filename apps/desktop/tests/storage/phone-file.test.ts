@@ -350,10 +350,12 @@ void test("a read that was given up is not made once its turn comes", async () =
   assert.ok("text" in (await readAttachment("pdf", PDF)));
 });
 
-/** Reads with `reads`, whose time is over once its turn came. */
+/** Reads with `reads`, whose time is over once its reader began. */
 const readLate = async <T>(reads: () => Promise<T>) => {
+  const began = Promise.withResolvers<void>();
+  process.once("worker", () => began.resolve());
   const read = reads();
-  await new Promise((turn) => setImmediate(turn));
+  await began.promise;
   mock.timers.tick(15_000);
   return read;
 };

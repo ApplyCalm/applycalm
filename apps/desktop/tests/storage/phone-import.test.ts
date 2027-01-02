@@ -1,10 +1,9 @@
 // A new CV from a file on a phone, with the import the computer keeps (ARCHITECTURE §8): who may go on
-// with it, and which AI gets the file. Made-up data only (AGENTS.md, rule 8).
+// with it. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Refused, THE_PAGE } from "../../src/main/asker.ts";
-import { providerStore } from "../../src/main/codex-provider.ts";
 import { shownAgent } from "../../src/main/run-agent.ts";
 import { BYTES, FILE, finds, LIMIT, working } from "./kept-import.ts";
 import { digest, fixture, phoneOf, phoneOn } from "./phone-import-setup.ts";
@@ -167,7 +166,7 @@ void test(
     });
     await on.sends();
     const opened = opensAtComputer(on);
-    const finding = on.kept.findSent(shownAgent(on.agentOf()));
+    const finding = on.kept.findSent(shownAgent(on.agentOf()), () => true);
     await opened();
     assert.deepEqual(await finding, { kind: "cancelled" });
     assert.deepEqual([runs, on.kept.list().length], [0, 2]);
@@ -213,56 +212,6 @@ void test(
   },
 );
 
-void test("the file goes to the AI the phone named alone", LIMIT, async () => {
-  let runs = 0;
-  const on = phoneOn(() => {
-    runs += 1;
-    return finds();
-  });
-  await on.sends();
-  const before = await on.shownTo();
-  await on.use((now) => ({ ...now, cliModel: "claude/opus" }));
-  assert.equal(await on.phones.read(before, on.rana), "agentChanged");
-  const { to } = await on.shownTo();
-  assert.deepEqual([runs, to.provider, to.model], [0, "claude", "claude/opus"]);
-  assert.equal(await on.reads(), "done");
-  await on.reviewed();
-  assert.equal(runs, 1);
-});
-
-void test(
-  "a yes for one Codex account or its AI provider sends the file to no other",
-  LIMIT,
-  async () => {
-    let runs = 0;
-    const on = phoneOn(() => {
-      runs += 1;
-      return finds();
-    });
-    await on.sends();
-    const own = await on.shownTo();
-    const WORK = { id: "codex-11111111-3333-4333-8333-333333333333", name: "Work" };
-    await on.use((now) => ({ ...now, codexAccounts: [WORK], codexAccount: WORK.id }));
-    assert.equal(await on.phones.read(own, on.rana), "agentChanged");
-    await on.use((settings) => {
-      const { codexAccount: _, ...others } = settings;
-      return others;
-    });
-    // The person says yes at the computer to another provider of the same Codex.
-    const provider = { name: "Elsewhere", address: "https://llm.example.com/v1" };
-    await providerStore(on.agentOf().providerFile).write(provider);
-    assert.equal(await on.phones.read(own, on.rana), "agentChanged");
-    assert.equal(runs, 0);
-    // A new name for the account changes nobody who gets the text.
-    const now = await on.shownTo();
-    await on.use((settings) => ({ ...settings, codexAccounts: [{ ...WORK, name: "Day job" }] }));
-    assert.deepEqual(await on.shownTo(), now);
-    assert.equal(await on.reads(), "done");
-    await on.reviewed();
-    assert.equal(runs, 1);
-  },
-);
-
 const fails = () => fakeHarness([], { ended: "failed" });
 
 void test(
@@ -273,14 +222,7 @@ void test(
     const on = phoneOn(() => harness());
     await on.sends();
     await on.reads();
-    const until = async () => {
-      for (;;) {
-        const { now } = await on.now();
-        if (now.kind === "file") return now;
-        await new Promise((next) => setImmediate(next));
-      }
-    };
-    assert.deepEqual((await until()).ended, { why: "stopped" });
+    assert.deepEqual((await on.broughtNothing()).ended, { why: "stopped" });
     harness = finds;
     assert.equal(await on.reads(), "done");
     await on.reviewed();

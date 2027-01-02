@@ -28,6 +28,7 @@ import { GivenDraftSchema } from "./cv-given-draft.ts";
 import { importFlow, type ImportFlowOptions } from "./cv-import-flow.ts";
 import { type KeptImport, keptImport } from "./cv-import-kept.ts";
 import { handle, handlePhone } from "./ipc.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { PHONE_IMPORT } from "./phone-calls.ts";
 import { phoneImport, PhoneImportInputs } from "./phone-import.ts";
 import type { ServedPhones } from "./phones-ipc.ts";
@@ -62,8 +63,9 @@ export interface ServedImport extends Pick<KeptImport, "quit" | "loses" | "settl
 }
 
 /** What a phone does with the import. */
-function servePhones(kept: KeptImport, { agentOf, failed }: ImportServices) {
-  const phones = phoneImport({ kept, agentOf: () => agentOf(undefined), failed });
+function servePhones(kept: KeptImport, { agentOf, toolsNow, failed }: ImportServices) {
+  const agentNow = () => agentOf(undefined);
+  const phones = phoneImport({ kept, agentOf: agentNow, tools: toolsNow, failed });
   handlePhone(PHONE_IMPORT.give, PhoneImportInputs.give, phones.give);
   handlePhone(PHONE_IMPORT.look, Schema.Undefined, phones.look);
   handlePhone(PHONE_IMPORT.read, PhoneImportInputs.read, phones.read);
@@ -74,6 +76,8 @@ function servePhones(kept: KeptImport, { agentOf, failed }: ImportServices) {
 }
 
 interface ImportServices extends ImportFlowOptions, Pick<SettingsKeeper, "onSaved"> {
+  /** What the person set for the AIs' own tools, as it is now. */
+  readonly toolsNow: () => ToolReading;
   readonly failed: (error: unknown) => void;
   /** Phone access, once it is served. */
   readonly phonesNow: () => Pick<ServedPhones, "listChanged"> | undefined;
