@@ -151,7 +151,7 @@ void test(
     const cookies = join(profile, "Cookies");
     writeFileSync(cookies, "made-up encrypted sign-ins");
     assert.equal(await exitCodeOf(userData), 1);
-    assert.match(readFileSync(logOf(userData), "utf8"), /A signed build encrypted the sign-ins/);
+    assert.match(readFileSync(logOf(userData), "utf8"), /Another build encrypted the sign-ins/);
     assert.equal(readFileSync(cookies, "utf8"), "made-up encrypted sign-ins");
     assert.deepEqual(readdirSync(profile), ["Cookies"]);
     neverInFront();
