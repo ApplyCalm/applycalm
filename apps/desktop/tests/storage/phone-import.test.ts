@@ -7,9 +7,10 @@ import { CV_FILE_BYTES_MAX } from "@applycalm/core/phone-link/cvs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { zip } from "../../../../packages/resume-engine/src/zip.ts";
 import { Refused, THE_PAGE } from "../../src/main/asker.ts";
+import { providerStore } from "../../src/main/codex-provider.ts";
 import { shownAgent } from "../../src/main/run-agent.ts";
 import { BYTES, FILE, finds, LIMIT, working } from "./kept-import.ts";
-import { CODEX, digest, phoneOf, phoneOn } from "./phone-import-setup.ts";
+import { digest, phoneOf, phoneOn } from "./phone-import-setup.ts";
 
 const fixture = (name: string) =>
   new Uint8Array(
@@ -26,9 +27,10 @@ void test(
     const on = phoneOn();
     assert.deepEqual(await on.now(), { now: { kind: "none" }, saved: null });
     assert.equal(await on.sends(), "here");
-    const of = await on.keyNow();
+    const { import: of, to: agent } = await on.shownTo();
     const file = { name: FILE, digest };
-    assert.deepEqual((await on.now()).now, { kind: "file", import: of, file, agent: CODEX });
+    assert.deepEqual((await on.now()).now, { kind: "file", import: of, file, agent });
+    assert.deepEqual([agent.provider, agent.model], ["codex", null]);
     // Nothing goes to an AI before the person presses for it.
     assert.equal(on.kept.status(), null);
     assert.equal(await on.reads(), "done");
@@ -157,11 +159,11 @@ void test(
   async () => {
     const on = phoneOn();
     await on.sends();
-    const of = await on.keyNow();
+    const shown = await on.shownTo();
     await on.add("other.pdf");
     assert.deepEqual((await on.now()).now, { kind: "other" });
-    assert.equal(await on.phones.read({ import: of, to: CODEX }, on.rana), "changedSince");
-    assert.equal(await on.phones.drop({ import: of }, on.rana), "changedSince");
+    assert.equal(await on.phones.read(shown, on.rana), "changedSince");
+    assert.equal(await on.phones.drop({ import: shown.import }, on.rana), "changedSince");
     assert.equal(on.kept.list().length, 2);
   },
 );
@@ -191,12 +193,12 @@ void test(
     let allowed = true;
     const lost = { ...on.rana, still: () => allowed };
     await on.sends(BYTES, FILE, lost);
-    const of = await on.keyNow();
+    const shown = await on.shownTo();
     const opened = opensAtComputer(on);
     assert.deepEqual((await on.now()).now, { kind: "other" });
     assert.deepEqual(on.phones.told(4), { at: 4, kind: "other" });
-    assert.equal(await on.phones.read({ import: of, to: CODEX }, lost), "changedSince");
-    assert.equal(await on.phones.drop({ import: of }, lost), "changedSince");
+    assert.equal(await on.phones.read(shown, lost), "changedSince");
+    assert.equal(await on.phones.drop({ import: shown.import }, lost), "changedSince");
     assert.equal(await on.sends(), "busy");
     allowed = false;
     on.phones.phonesChanged();
@@ -235,14 +237,14 @@ void test(
   async () => {
     const on = phoneOn();
     await on.sends();
-    const first = await on.keyNow();
+    const first = await on.shownTo();
     const [row] = on.kept.list();
     assert.ok(row !== undefined);
     await on.kept.change((files) => files.remove(row.id));
     assert.deepEqual((await on.now()).now, { kind: "none" });
     await on.sends(fixture("cv.docx"), "rana.docx");
-    assert.equal(await on.phones.read({ import: first, to: CODEX }, on.rana), "changedSince");
-    assert.equal(await on.phones.drop({ import: first }, on.rana), "changedSince");
+    assert.equal(await on.phones.read(first, on.rana), "changedSince");
+    assert.equal(await on.phones.drop({ import: first.import }, on.rana), "changedSince");
     const { now } = await on.now();
     assert.ok(now.kind === "file");
     assert.equal(now.file.name, "rana.docx");
@@ -286,16 +288,48 @@ void test("the file goes to the AI the phone named alone", LIMIT, async () => {
     return finds();
   });
   await on.sends();
-  const of = await on.keyNow();
+  const before = await on.shownTo();
   await on.use((now) => ({ ...now, cliModel: "claude/opus" }));
-  assert.equal(await on.phones.read({ import: of, to: CODEX }, on.rana), "agentChanged");
-  const claude = { provider: "claude", model: "claude/opus" } as const;
-  const { now } = await on.now();
-  assert.deepEqual([runs, now.kind === "file" && now.agent], [0, claude]);
-  assert.equal(await on.phones.read({ import: of, to: claude }, on.rana), "done");
+  assert.equal(await on.phones.read(before, on.rana), "agentChanged");
+  const { to } = await on.shownTo();
+  assert.deepEqual([runs, to.provider, to.model], [0, "claude", "claude/opus"]);
+  assert.equal(await on.reads(), "done");
   await on.reviewed();
   assert.equal(runs, 1);
 });
+
+void test(
+  "a yes for one Codex account or its AI provider sends the file to no other",
+  LIMIT,
+  async () => {
+    let runs = 0;
+    const on = phoneOn(() => {
+      runs += 1;
+      return finds();
+    });
+    await on.sends();
+    const own = await on.shownTo();
+    const WORK = { id: "codex-11111111-3333-4333-8333-333333333333", name: "Work" };
+    await on.use((now) => ({ ...now, codexAccounts: [WORK], codexAccount: WORK.id }));
+    assert.equal(await on.phones.read(own, on.rana), "agentChanged");
+    await on.use((settings) => {
+      const { codexAccount: _, ...others } = settings;
+      return others;
+    });
+    // The person says yes at the computer to another provider of the same Codex.
+    const provider = { name: "Elsewhere", address: "https://llm.example.com/v1" };
+    await providerStore(on.agentOf().providerFile).write(provider);
+    assert.equal(await on.phones.read(own, on.rana), "agentChanged");
+    assert.equal(runs, 0);
+    // A new name for the account changes nobody who gets the text.
+    const now = await on.shownTo();
+    await on.use((settings) => ({ ...settings, codexAccounts: [{ ...WORK, name: "Day job" }] }));
+    assert.deepEqual(await on.shownTo(), now);
+    assert.equal(await on.reads(), "done");
+    await on.reviewed();
+    assert.equal(runs, 1);
+  },
+);
 
 const fails = () => fakeHarness([], { ended: "failed" });
 
@@ -378,7 +412,7 @@ void test("a phone removed as the AI reads ends that, and its file goes", LIMIT,
   // Another phone changes nothing of it.
   on.phones.phonesChanged();
   assert.equal(on.kept.list().length, 1);
-  await on.phones.read({ import: await on.keyNow(), to: CODEX }, lost);
+  await on.reads(lost);
   await atWork;
   allowed = false;
   on.phones.phonesChanged();

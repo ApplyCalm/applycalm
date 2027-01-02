@@ -2,12 +2,14 @@
 // run, review and Save are the computer's own (cv-import-kept.ts). A phone goes on with an import
 // alone whose file came from a phone, and each press names the import it is about.
 import { createHash, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { CV_FILE_BYTES_MAX } from "@applycalm/core/phone-link/cvs";
 import {
   CvImportPress,
   type CvImportPressed,
   type CvImportSaved,
   type CvImportTold,
+  type CvReader,
   type ImportNow,
   type NewCvAnswer,
   type PhoneCvImport,
@@ -24,8 +26,7 @@ import type { KeptImport } from "./cv-import-kept.ts";
 import type { PhoneSave } from "./cv-import-press.ts";
 import { readCvText } from "./document-reader.ts";
 import { FilePart, inTime } from "./phone-file.ts";
-import { type RunAgent, shownAgent } from "./run-agent.ts";
-import { stillShown } from "./stand-in.ts";
+import { confirmedFor, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
 
 const { id: _id, mark: _mark, ...part } = FilePart.fields;
 const NewCvPart = Schema.Struct(part);
@@ -70,6 +71,18 @@ const markOf = (key: string, review: ImportReview, values: Readonly<Record<strin
     .update(JSON.stringify([key, review, changed]))
     .digest("hex");
 };
+
+/** Who would read the file, or null while that account is gone. */
+async function readerOf(agent: RunAgent): Promise<CvReader | null> {
+  if (agent.removed) return null;
+  const shown = shownAgentOf(startsWithAgent(shownAgent(agent)));
+  const { account, home = null } = agent;
+  const confirmed = harnessOf(agent) === "codex" ? await confirmedFor(agent, undefined) : undefined;
+  // A provider's file that can't be read stops the run, which then says so.
+  const provider = confirmed instanceof Error ? "unread" : (confirmed ?? null);
+  const gets = JSON.stringify([shown, account, home, provider]);
+  return { ...shown, recipient: createHash("sha256").update(gets).digest("hex") };
+}
 
 /** Why the last run brought nothing, or undefined where none ended so. */
 function endedIn({ phase }: ImportState) {
@@ -160,7 +173,7 @@ function handOf(kept: KeptImport) {
 type Hand = ReturnType<typeof handOf>;
 
 /** How far the import is, as a phone reads it. */
-function nowOf(hand: Hand, state: ImportState, agent: () => RunAgent): ImportNow {
+function nowOf(hand: Hand, state: ImportState, agent: CvReader | null): ImportNow {
   const { id, phase, files, opening, stopping } = state;
   if (files.length === 0 && phase.kind === "files" && !opening) return { kind: "none" };
   const file = hand.sent();
@@ -172,12 +185,11 @@ function nowOf(hand: Hand, state: ImportState, agent: () => RunAgent): ImportNow
     const mark = markOf(made.import, review, values);
     return { kind: "review", ...made, review, values, mark, ...(saving && { saving }) };
   }
-  const reads = agent();
   const ended = endedIn(state);
   return {
     kind: "file",
     ...made,
-    agent: reads.removed ? null : shownAgentOf(startsWithAgent(shownAgent(reads))),
+    agent,
     ...(hand.isOpening(id) && { opening: true }),
     ...(stopping && { stopping: true }),
     ...(ended === undefined ? {} : { ended }),
@@ -223,12 +235,15 @@ function pressesOf({ kept, agentOf, failed }: PhoneImportOptions, hand: Hand) {
     /** Has the AI the phone names read the file. It answers at once, as a run takes longer than a
      * phone waits for an answer. */
     read: async (given: Input<"read">, asker: Asker): Promise<CvImportPressed> => {
+      const agent = agentOf();
+      const reader = await readerOf(agent);
+      // From here on nothing is awaited, so the file goes as it stands now and to this agent.
       checkStill(asker);
       const { kind } = kept.standing();
       const isReady = hand.stands(given.import) && !hand.isOpening() && kind !== "reading";
       if (!isReady || kind === "review") return "changedSince";
-      const agent = agentOf();
-      if (agent.removed || !stillShown(agent, given.to)) return "agentChanged";
+      const isSame = isDeepStrictEqual(reader, given.to) && isDeepStrictEqual(agent, agentOf());
+      if (!isSame) return "agentChanged";
       void kept.findSent(shownAgent(agent)).catch(failed);
       hand.goesBy(asker);
       return "done";
@@ -282,10 +297,11 @@ export function phoneImport(options: PhoneImportOptions) {
 
     /** The import as it stands, set beside My profile as that is now. */
     look: async (_: undefined, asker: Asker): Promise<PhoneCvImport> => {
+      const agent = await readerOf(agentOf());
       const state = await kept.look();
       checkStill(asker);
       const last = kept.lastSaved();
-      const now = nowOf(hand, state, agentOf);
+      const now = nowOf(hand, state, agent);
       if (last === undefined) return { now, saved: null };
       const [cv] = last.cvs;
       const here = last.by !== undefined && last.by === asker.phone;

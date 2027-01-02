@@ -21,7 +21,7 @@ export const IMPORT_CALLS = [
   "saveCvImport",
 ];
 export const FILE = { name: "Rana.pdf", digest: "d".repeat(64) };
-export const AGENT = { provider: "codex", model: null } as const;
+export const AGENT = { provider: "codex", model: null, recipient: "e".repeat(64) } as const;
 export const REVIEW: ImportReview = {
   cvs: [{ file: FILE.name, language: "en", name: "Support", title: "Engineer", summary: "Helps." }],
   contact: [{ field: "email", choices: ["rana@example.com", ""] }],

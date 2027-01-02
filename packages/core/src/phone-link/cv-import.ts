@@ -9,8 +9,14 @@ import { PhoneAgent } from "./find-jobs.ts";
 /** Names an import from one start to the next. A run names it anew, and so does a restart of the
  * computer, so a press that comes late never meets another one. */
 const Import = Schema.String.check(Schema.isMaxLength(64));
-/** Names what the phone showed of a review. A Save that names another saves nothing. */
+/** Names what the phone showed: a review, or who gets the text. A press that names another does
+ * nothing. */
 const Mark = Schema.String.check(Schema.isPattern(/^[\da-f]{64}$/u));
+
+/** Who would read the file. A phone shows no Codex account by name, so `recipient` is another once
+ * the account or its AI provider is, and the person's yes holds for the one they read about. */
+const Reader = Schema.Struct({ ...PhoneAgent.fields, recipient: Mark });
+export type CvReader = typeof Reader.Type;
 
 /** What a part of the file came to. After any answer but `more` the computer holds no part of it. */
 export const NewCvAnswer = Schema.Literals([
@@ -56,7 +62,7 @@ const Now = Schema.Union([
     /** The person stopped the AI, whose program has not ended yet. */
     stopping: Schema.optionalKey(Schema.Literal(true)),
     /** Who would read it, or null while that account is gone. */
-    agent: Schema.NullOr(PhoneAgent),
+    agent: Schema.NullOr(Reader),
     /** Why the last run brought nothing, in the computer's own word for it, and when a limit resets. */
     ended: Schema.optionalKey(
       Schema.Struct({ why: Schema.String, resetsAt: Schema.optionalKey(Moment) }),
@@ -90,7 +96,7 @@ export type ImportNow = PhoneCvImport["now"];
 /** Stop, and Remove the file with all that was found in it. */
 export const CvImportPress = Schema.Struct({ import: Import });
 /** Has the AI read the file, and names the one the phone showed. No other gets it. */
-export const ReadCvImport = Schema.Struct({ import: Import, to: PhoneAgent });
+export const ReadCvImport = Schema.Struct({ import: Import, to: Reader });
 /** What the person keeps of the review, as the computer's own page sends it. */
 export const SaveCvImport = Schema.Struct({
   import: Import,

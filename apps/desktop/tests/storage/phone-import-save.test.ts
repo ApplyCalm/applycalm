@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { addEntry } from "@applycalm/core/profile";
 import { Refused } from "../../src/main/asker.ts";
 import { BYTES, FILE, HELP, LIMIT } from "./kept-import.ts";
-import { CODEX, phoneOf, phoneOn } from "./phone-import-setup.ts";
+import { phoneOf, phoneOn } from "./phone-import-setup.ts";
 
 void test("nothing is saved of a review that is another than the phone showed", LIMIT, async () => {
   const on = phoneOn();
@@ -109,7 +109,7 @@ void test(
     let allowed = true;
     const lost = { ...on.rana, still: () => allowed };
     await on.sends(BYTES, FILE, lost);
-    await on.phones.read({ import: await on.keyNow(), to: CODEX }, lost);
+    await on.reads(lost);
     const shown = await on.reviewed();
     allowed = false;
     on.phones.phonesChanged();
