@@ -1,17 +1,19 @@
 // Proves which part of a calendar is the arrow that turns it a month on or back. A part is one only
-// when all that is written on it, in it and around it up to the calendar is known and says so, and
-// when the calendar holds nothing of a form. Where a part stands or points proves nothing, as that
-// turns round from right to left. A change here is the owner's to read line by line (AGENTS.md,
-// rule 28).
+// when it came with the calendar, when all that is written on it, in it and around it is known and
+// says so, and when the calendar holds nothing of a form. Where a part stands or points proves
+// nothing, as that turns round from right to left. A change here is the owner's to read line by line
+// (AGENTS.md, rule 28).
 import { saysTitle } from "./calendar-title.ts";
 import { arrowWords, isAside, marksSay, type Says, type Way } from "./calendar-words.ts";
+import { doesMore } from "./guard/steps.ts";
 
 /**
- * A part of a calendar as its page wrote it (calendar-parts.ts). The calendar is the smallest part
- * that holds its title and all its days. Its days and the empty cells beside them are left out.
+ * A part of a calendar as its page wrote it (calendar-parts.ts), in the order of the page. The first
+ * is the calendar, which is the smallest part that holds its title and all its days, or the part
+ * around it. Parts that say only the number of a day are left out.
  */
 export interface Piece {
-  /** The place of the part around it in the list, or -1 when that is the calendar or the part around it. */
+  /** The place of the part around it in the list, or -1 for the first. */
   readonly around: number;
   /** The words that stand in it and in none of its parts. */
   readonly text: string;
@@ -22,17 +24,56 @@ export interface Piece {
   /** Whether it is a button or a link. */
   readonly presses: boolean;
   readonly shows: boolean;
+  /** Whether it is a button or a link that stood there before the box had the focus. */
+  readonly stood: boolean;
+  /** Whether it stands in the part that holds all the days, or is that part. */
+  readonly inDays: boolean;
   /** Whether it is the calendar's title, or holds it. */
   readonly titled: boolean;
+  /** Whether it is the calendar, or the part around it. */
+  readonly holder: boolean;
   /** Whether it stands beside the calendar and not in it. */
   readonly beside: boolean;
 }
 
+/** The parts of a calendar, and where the parts that stand in each of them end in the list. */
+interface Tree {
+  readonly pieces: readonly Piece[];
+  readonly ends: readonly number[];
+}
+
 interface Arrow {
+  readonly at: number;
   readonly way: Way;
   readonly month: boolean;
   readonly longer: boolean;
 }
+
+const wordsOn = ({ text, names }: Piece): string => `${text} ${names}`;
+
+// How many letters the parts of a calendar may have, each counted once for every part around it, and
+// how many of its parts may say a way. A calendar past either is no one's that a person uses.
+const MOST_LETTERS = 500_000;
+const MOST_ARROWS = 16;
+
+/** The tree of `pieces`, unless that is too much to read. */
+function treeOf(pieces: readonly Piece[]): Tree | undefined {
+  const ends = pieces.map((_, at) => at + 1);
+  const sizes = pieces.map((piece) => wordsOn(piece).length + piece.marks.length);
+  for (let at = pieces.length - 1; at > 0; at -= 1) {
+    const around = pieces[at]?.around ?? 0;
+    ends[around] = Math.max(ends[around] ?? 0, ends[at] ?? 0);
+    sizes[around] = (sizes[around] ?? 0) + (sizes[at] ?? 0);
+  }
+  return sizes.reduce((all, one) => all + one, 0) > MOST_LETTERS ? undefined : { pieces, ends };
+}
+
+/** Whether the part at `at` stands in the one at `outer`, or is it. */
+const isIn = ({ ends }: Tree, at: number, outer: number): boolean =>
+  outer <= at && at < (ends[outer] ?? 0);
+
+const inArrow = (tree: Tree, arrows: readonly Arrow[], at: number): boolean =>
+  arrows.some((one) => isIn(tree, at, one.at));
 
 /** The ways two readings name, and nothing when one of them was not read. */
 function bothSay(one: Says | undefined, other: Says | undefined): Says | undefined {
@@ -41,38 +82,25 @@ function bothSay(one: Says | undefined, other: Says | undefined): Says | undefin
   return { ways, month: one.month || other.month, longer: one.longer || other.longer };
 }
 
-/** Whether the part at `at` stands in the one at `outer`, or is it. */
-function isIn(pieces: readonly Piece[], at: number, outer: number): boolean {
-  let here = at;
-  while (here > outer) here = pieces[here]?.around ?? -1;
-  return here === outer;
-}
-
-const wordsOn = ({ text, names }: Piece): string => `${text} ${names}`;
-
-/** What is written on and in the part at `at`. */
-function within(pieces: readonly Piece[], at: number): { label: string; marks: string } {
-  const all = pieces.filter((_, place) => isIn(pieces, place, at));
-  return { label: all.map(wordsOn).join(" "), marks: all.map(({ marks }) => marks).join(" ") };
-}
-
 /** The part at `at` as an arrow, by what is written on it and in it. */
-function arrowAt(pieces: readonly Piece[], at: number): Arrow | undefined {
-  const piece = pieces[at];
+function arrowAt({ pieces, ends }: Tree, at: number): Arrow | undefined {
+  const inside = pieces.slice(at, ends[at]);
+  const [piece] = inside;
   if (piece === undefined || !piece.shows || piece.titled) return undefined;
-  const { label, marks } = within(pieces, at);
-  const words = arrowWords(label);
+  if (inside.some(({ stood, inDays }) => stood || inDays)) return undefined;
+  const words = arrowWords(inside.map(wordsOn).join(" "));
+  const marks = inside.map((one) => one.marks).join(" ");
   if (words === undefined || (words.ways.length === 0 && !/next|prev/i.test(marks)))
     return undefined;
   const says = bothSay(words, marksSay(marks));
   const [way, ...others] = says?.ways ?? [];
   if (says === undefined || way === undefined || others.length > 0) return undefined;
-  return { way, month: says.month, longer: says.longer };
+  return { at, way, month: says.month, longer: says.longer };
 }
 
 /** Whether `words` are an arrow's, a title's, or those of a button a calendar has beside them. */
-const isKnown = (words: string, marks: string): boolean =>
-  arrowWords(words) !== undefined || saysTitle(words) || isAside(words, marks);
+const isKnown = (words: string): boolean =>
+  arrowWords(words) !== undefined || saysTitle(words) || isAside(words);
 
 // The names of a week's days, and the heading of a column for the numbers of the weeks.
 const ROWS = new Set([7, 8]);
@@ -81,12 +109,12 @@ const ROWS = new Set([7, 8]);
  * Whether the parts at `places`, which stand with the title in one part, say nothing unknown but the
  * names of a week's days. Those are the only words of one row, each alone in it or in a part of its own.
  */
-function saysOnlyDays(pieces: readonly Piece[], places: readonly number[]): boolean {
+function saysOnlyDays({ pieces }: Tree, places: readonly number[]): boolean {
   const words = places.flatMap((place) => {
     const piece = pieces[place];
     if (piece === undefined || wordsOn(piece).trim() === "") return [];
     const row = pieces[piece.around]?.around ?? -1;
-    return [{ rows: [piece.around, row], known: isKnown(wordsOn(piece), piece.marks) }];
+    return [{ rows: [piece.around, row], known: isKnown(wordsOn(piece)) }];
   });
   return words.every(
     ({ rows, known }) =>
@@ -94,58 +122,58 @@ function saysOnlyDays(pieces: readonly Piece[], places: readonly number[]): bool
   );
 }
 
-/**
- * Whether the parts around the one at `at` say nothing but that it turns the calendar `way`, as a
- * press goes up through each of them. Their words are read without those of other arrows, and one
- * that holds the title may also say that and the days of a week.
- */
-function passes(
-  pieces: readonly Piece[],
-  arrows: ReadonlyMap<number, Arrow>,
-  at: number,
-  way: Way,
-): boolean {
+/** What `words` say beside an arrow, where a title says nothing against one. */
+const besideArrow = (words: string): Says | undefined => arrowWords(saysTitle(words) ? "" : words);
+
+/** Whether the part at `outer`, around the arrow `arrow`, says nothing but that it turns its way. */
+function saysItToo(tree: Tree, arrows: readonly Arrow[], outer: number, arrow: Arrow): boolean {
+  const { pieces, ends } = tree;
+  const part = pieces[outer];
+  if (part === undefined) return false;
+  const own = bothSay(besideArrow(part.text), marksSay(part.marks));
+  // A calendar may have a name of its own, as "Choose date".
+  if (part.holder) return own !== undefined && !part.presses && !doesMore(part.names);
+  const others = arrows.filter(({ at }) => at !== outer);
   const title = pieces.findLastIndex(({ titled }) => titled);
-  for (let outer = pieces[at]?.around ?? -1; outer >= 0; outer = pieces[outer]?.around ?? -1) {
-    const part = pieces[outer];
-    if (part === undefined) return false;
-    const inArrow = (place: number) =>
-      [...arrows.keys()].some((one) => one !== outer && isIn(pieces, place, one));
-    const inside = [...pieces.keys()].filter(
-      (place) =>
-        place !== outer &&
-        isIn(pieces, place, outer) &&
-        !inArrow(place) &&
-        !isIn(pieces, place, at),
-    );
-    // What stands in the title is the title's, whatever its parts are called.
-    const others = inside.filter((place) => !pieces[place]?.titled && !isIn(pieces, place, title));
-    if (part.titled && !saysOnlyDays(pieces, others)) return false;
-    const texts = part.titled ? [] : inside.flatMap((place) => pieces[place] ?? []).map(wordsOn);
-    const own = part.titled && saysTitle(part.text) ? "" : part.text;
-    const says = bothSay(arrowWords([own, part.names, ...texts].join(" ")), marksSay(part.marks));
-    if (says === undefined || says.ways.some((one) => one !== way)) return false;
-    if (says.longer && says.ways.length > 0) return false;
+  const inside = [...pieces.keys()]
+    .slice(outer + 1, ends[outer])
+    .filter((at) => !inArrow(tree, others, at) && !isIn(tree, at, arrow.at));
+  // What stands in the title is the title's, whatever its parts are called.
+  const rest = inside.filter((at) => pieces[at]?.titled !== true && !isIn(tree, at, title));
+  if (part.titled && !saysOnlyDays(tree, rest)) return false;
+  const texts = part.titled ? [] : inside.flatMap((at) => pieces[at] ?? []).map(wordsOn);
+  const says = [besideArrow(part.names), arrowWords(texts.join(" "))].reduce(bothSay, own);
+  if (says === undefined || says.ways.some((way) => way !== arrow.way)) return false;
+  return !says.longer || says.ways.length === 0;
+}
+
+/** Whether each part around `arrow` says it too, as a press goes up through all of them. */
+function passes(tree: Tree, arrows: readonly Arrow[], arrow: Arrow): boolean {
+  let outer = tree.pieces[arrow.at]?.around ?? -1;
+  while (outer >= 0) {
+    if (!saysItToo(tree, arrows, outer, arrow)) return false;
+    outer = tree.pieces[outer]?.around ?? -1;
   }
   return true;
 }
 
-/** Whether every button of the calendar is an arrow, its title, or one for today, to empty or to close. */
-const holdsNoOther = (pieces: readonly Piece[], arrows: ReadonlyMap<number, Arrow>): boolean =>
-  pieces.every((piece, at) => {
-    if (piece.beside || !piece.presses || !piece.shows) return true;
-    if ([...arrows.keys()].some((one) => isIn(pieces, at, one))) return true;
-    const { label, marks } = within(pieces, at);
-    return saysTitle(label) || isAside(label, marks);
+/**
+ * Whether every button of the calendar came with it and is an arrow, its title, or one for today, to
+ * empty or to close it.
+ */
+const holdsNoOther = (tree: Tree, arrows: readonly Arrow[]): boolean =>
+  tree.pieces.every((piece, at) => {
+    if (piece.beside || piece.holder || !piece.presses || !piece.shows) return true;
+    if (piece.stood || piece.inDays) return false;
+    const label = tree.pieces.slice(at, tree.ends[at]).map(wordsOn).join(" ");
+    return inArrow(tree, arrows, at) || saysTitle(label) || isAside(label);
   });
 
 /** Whether nothing stands beside the calendar but arrows, its title once more and parts with no words. */
-const standsAlone = (pieces: readonly Piece[], arrows: ReadonlyMap<number, Arrow>): boolean =>
-  pieces.every((piece, at) => {
-    if (!piece.beside || !piece.shows) return true;
-    if ([...arrows.keys()].some((one) => isIn(pieces, at, one))) return true;
-    const words = wordsOn(piece);
-    return !piece.presses && (saysTitle(words) || arrowWords(words) !== undefined);
+const standsAlone = (tree: Tree, arrows: readonly Arrow[]): boolean =>
+  tree.pieces.every((piece, at) => {
+    if (!piece.beside || !piece.shows || inArrow(tree, arrows, at)) return true;
+    return !piece.presses && besideArrow(wordsOn(piece)) !== undefined;
   });
 
 /**
@@ -155,24 +183,19 @@ const standsAlone = (pieces: readonly Piece[], arrows: ReadonlyMap<number, Arrow
  * may stand there.
  */
 export function arrowIn(pieces: readonly Piece[], way: Way): number | undefined {
-  const arrows = new Map<number, Arrow>();
-  for (const at of pieces.keys()) {
-    const arrow = arrowAt(pieces, at);
-    if (arrow !== undefined) arrows.set(at, arrow);
-  }
-  if (!holdsNoOther(pieces, arrows)) return undefined;
-  const ours = [...arrows].flatMap(([at, one]) =>
-    one.way === way && !one.longer && passes(pieces, arrows, at, way) ? [at] : [],
+  const tree = treeOf(pieces);
+  if (tree === undefined) return undefined;
+  const arrows = [...pieces.keys()].flatMap((at) => arrowAt(tree, at) ?? []);
+  if (arrows.length > MOST_ARROWS || !holdsNoOther(tree, arrows)) return undefined;
+  const ours = arrows.filter((one) => one.way === way && !one.longer && passes(tree, arrows, one));
+  const inner = ours.filter(
+    (one) => !ours.some((other) => other !== one && isIn(tree, other.at, one.at)),
   );
-  const inner = ours.filter((at) => !ours.some((one) => one !== at && isIn(pieces, one, at)));
-  const [first] = inner;
-  if (first === undefined) return undefined;
-  const around = ours.findLast(
-    (at) => pieces[at]?.presses === true && inner.every((one) => isIn(pieces, one, at)),
+  const button = ours.findLast(
+    ({ at }) => pieces[at]?.presses === true && inner.every((one) => isIn(tree, one.at, at)),
   );
-  const found = inner.length === 1 ? first : around;
-  if (found === undefined) return undefined;
-  if (pieces[found]?.beside !== true) return found;
-  const outermost = ours.find((at) => isIn(pieces, found, at)) ?? found;
-  return arrows.get(outermost)?.month === true && standsAlone(pieces, arrows) ? found : undefined;
+  const found = inner.length === 1 ? inner[0] : button;
+  if (found === undefined || pieces[found.at]?.beside !== true) return found?.at;
+  const isMonths = ours.some(({ at, month }) => month && isIn(tree, found.at, at));
+  return isMonths && standsAlone(tree, arrows) ? found.at : undefined;
 }

@@ -59,8 +59,12 @@
        * months around it, whose first weekday is `starts`.
        */
       const weeks = (at, draws, starts = 0) => {
+        // A year of the Hijri calendar has 354 days here, and its weeks go on over it as in any other.
+        const gone = Array.from({ length: at.month }, (_, month) => daysIn({ ...at, month }));
         const first =
-          at.year < 1900 ? at.month : new Date(Date.UTC(at.year, at.month, 1)).getUTCDay();
+          at.year < 1900
+            ? gone.reduce((all, days) => all + days, at.year * 354) % 7
+            : new Date(Date.UTC(at.year, at.month, 1)).getUTCDay();
         const before = (first - starts + 7) % 7;
         const [count, last] = [daysIn(at), daysIn(turned(at, -1))];
         const all = Array.from({ length: Math.ceil((before + count) / 7) * 7 }, (_, place) => {
@@ -86,6 +90,10 @@
        */
       const box = (id, label, at, kind) => {
         const { html, hears, writes = dashes, on = "click", inForm = false } = kind;
+        const group = document.createElement("fieldset");
+        const legend = document.createElement("legend");
+        legend.textContent = "Dates";
+        group.append(legend);
         const field = document.createElement("label");
         field.textContent = `${label} `;
         const input = document.createElement("input");
@@ -95,11 +103,15 @@
         field.append(input);
         const calendar = document.createElement("div");
         calendar.hidden = true;
-        form.append(field);
-        (inForm ? form : document.body).append(calendar);
+        group.append(field);
+        form.append(group);
+        (kind.host ?? (inForm ? form : document.body)).append(calendar);
         presses[id] = 0;
+        // The month whose days stand there, which a day belongs to.
+        let drawn = at;
         const draw = (now) => {
           Object.assign(at, now);
+          drawn = { ...at };
           calendar.innerHTML = html(at);
         };
         const turn = (by) => {
@@ -107,13 +119,15 @@
           draw(turned(at, by));
         };
         const pick = (day) => {
-          input.value = writes({ ...at, day });
+          input.value = writes({ ...drawn, day });
           calendar.hidden = true;
         };
         calendar.addEventListener(on, (event) => {
           // flatpickr before 4.6.4 takes the left button alone.
           if (on === "mousedown" && event.which !== 1) return;
-          hears(event.target, { at, turn, pick, draw, calendar, count: () => (presses[id] += 1) });
+          const count = () => (presses[id] += 1);
+          const late = (before) => (drawn = before);
+          hears(event.target, { at, turn, pick, draw, calendar, count, late, input, legend });
         });
         input.addEventListener("focus", () => {
           draw();
@@ -220,8 +234,8 @@
         { html: bootstrap, hears: by(".next", ".prev") },
       );
 
-      // jQuery UI: links that lead nowhere, days whose link leads to "#", empty cells, and its two
-      // buttons below.
+      // jQuery UI: links that lead nowhere, days whose link leads to "#", and empty cells. With its row
+      // of buttons below, one says "Done", which a form's may, so that calendar is the person's.
       const jquery =
         ({ months, next, previous, rtl, digits = String, starts = 0 }) =>
         (at) =>
@@ -242,7 +256,6 @@
           )
             .map((week) => `<tr>${week}</tr>`)
             .join("")}</tbody></table>
-          <div class="ui-datepicker-buttonpane ui-widget-content"><button type="button" class="ui-datepicker-current ui-state-default" data-handler="today" data-event="click">Today</button><button type="button" class="ui-datepicker-close ui-state-default" data-handler="hide" data-event="click">Done</button></div>
         </div>`;
       const jqueryHears = by("[data-handler=next]", "[data-handler=prev]");
       box(
@@ -420,13 +433,35 @@
       const late = plain(NEXT);
       box("late", "Second day", AT(), {
         html: late,
-        hears: arrow(({ at, turn, draw, calendar }) => {
+        hears: arrow(({ at, turn, draw, calendar, late: stays }) => {
           const before = { ...at };
           turn(1);
           calendar.innerHTML = late(at, before);
-          setTimeout(() => draw(), 300);
+          stays(before);
+          setTimeout(() => draw(), 800);
         }),
       });
+      // The same in a Hijri calendar, whose days stay in the same cells and only change their numbers.
+      box(
+        "lags",
+        "Notice date",
+        { year: 1448, month: 6 },
+        {
+          html: hijri,
+          writes: (day) => arabic(slashes(day)),
+          hears: (target, { at, turn, pick, draw, calendar, late: stays }) => {
+            const day = target.closest("[data-on]");
+            if (day) return pick(Number(day.dataset.on));
+            if (!target.closest("[data-action=next]")) return;
+            const before = { ...at };
+            const body = calendar.querySelector("tbody");
+            turn(1);
+            calendar.querySelector("tbody").replaceWith(body);
+            stays(before);
+            setTimeout(() => draw(), 800);
+          },
+        },
+      );
       // Its first turn comes late, after the press by the mouse's button that it has no ear for.
       let waits = 1900;
       box("slow", "Visit date", AT(), {
@@ -451,6 +486,89 @@
           turn(1);
           void fetch("/typed/month", { method: "POST", body: "turned" });
         }),
+      });
+
+      // The same half a second after the turn, when the day may be pressed already.
+      box("tells", "Return date", AT(), {
+        html: plain(NEXT),
+        hears: arrow(({ turn }) => {
+          turn(1);
+          setTimeout(() => void fetch("/typed/month", { method: "POST", body: "late" }), 500);
+        }),
+      });
+      // Its group asks for something else once the calendar turned.
+      box("asked", "Interview date", AT(), {
+        html: plain(NEXT),
+        hears: arrow(({ turn, legend }) => {
+          turn(1);
+          legend.textContent = "Date of birth";
+        }),
+      });
+      // A button that stood there before the calendar came beside it.
+      const around = document.createElement("div");
+      const before = document.createElement("button");
+      before.type = "button";
+      before.textContent = "Next month";
+      presses.before = 0;
+      before.addEventListener("click", () => (presses.before += 1));
+      around.append(before);
+      document.body.append(around);
+      const bare = (at) =>
+        `<b>${ENGLISH[at.month]} ${at.year}</b><div class="days">${weeks(at, (day, outside) =>
+          outside ? "<span></span>" : `<span data-on="${day}">${day}</span>`,
+        ).join("")}</div>`;
+      box("stood", "Shift date", AT(), { html: bare, hears: once, host: around });
+      // All of the calendar is one button, which sends.
+      box("wrapped", "Next date", AT(), {
+        html: (at) => `<div role="button" aria-label="Submit">${plain(NEXT)(at)}</div>`,
+        hears: once,
+      });
+      // A button that sends stands among the days, which are buttons as well.
+      box("among", "Other day", AT(), {
+        html: (at) => `
+          <div class="picker"><div class="top"><b>${ENGLISH[at.month]} ${at.year}</b>${NEXT}</div>
+          <div class="days">${weeks(at, (day, outside) =>
+            outside
+              ? `<button type="button">${day}</button>`
+              : `<button type="button" data-on="${day}">${day}</button>`,
+          ).join("")}<button type="button">Submit</button></div></div>`,
+        hears: once,
+      });
+      // Each day is a button that sends the form, with its number in a part of its own.
+      box("inner", "Good day", AT(), {
+        html: (at) =>
+          plain("")(at).replaceAll(
+            /<span data-on="(\d+)">\d+<\/span>/g,
+            '<button><span data-on="$1">$1</span></button>',
+          ),
+        hears: once,
+        inForm: true,
+      });
+      // Its page puts each month into the box as it turns, and hears the mouse's button alone.
+      box("follows", "Second date", AT(), {
+        html: plain(NEXT),
+        on: "mousedown",
+        hears: arrow(({ at, turn, input }) => {
+          turn(1);
+          input.value = `${ENGLISH[at.month]} ${at.year}`;
+        }),
+      });
+      // A click marks the day at once and the box shows it later. The mouse's button takes it out again.
+      const marks = {
+        html: plain(NEXT),
+        hears: (target, { at, turn, input }) => {
+          const day = target.closest("[data-on]");
+          if (target.closest(".picker-next")) turn(1);
+          if (!day) return;
+          day.classList.add("chosen");
+          const value = dashes({ ...at, day: Number(day.dataset.on) });
+          setTimeout(() => (input.value = value), 1900);
+        },
+      };
+      box("marks", "Other date", AT(), marks);
+      document.body.lastElementChild.addEventListener("mousedown", () => {
+        presses.marks += 100;
+        document.getElementById("marks").value = "";
       });
 
       window.kept = () => ({

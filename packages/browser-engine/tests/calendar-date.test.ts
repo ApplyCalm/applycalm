@@ -140,8 +140,9 @@ void test("a box shows the day in any order, with the month in words or a short 
   for (const shown of ["9 مارس 2027", "9 آذار 2027", "9 de marzo de 2027", "9 mar 2027"])
     assert.equal(showsDay(shown, day), "yes", shown);
   // A word that no language is known for may be a month's, or a weekday's beside one.
-  for (const shown of ["9 glorp 2027", "martes, 9 de marzo de 2027", "mar 9 glorp 2027"])
+  for (const shown of ["9 glorp 2027", "mar 9 glorp 2027", "Tue 9, 2027", "Mar glorp 9, 2027"])
     assert.equal(showsDay(shown, day), "unnamed", shown);
+  assert.equal(showsDay("martes, 9 de marzo de 2027", day), "yes");
   assert.equal(showsDay("Tue, March 9th, 2027 12:00 PM", day), "yes");
   const others = ["", "2027-03-10", "2027-04-09", "10 March 2027", "2026-03-09"];
   const hours = ["March 10, 2027 09:00", "Mar 09/04/2027"];
@@ -161,10 +162,31 @@ void test("a box shows the day in any order, with the month in words or a short 
   // The ninth of Ramadan, and of the month before it.
   assert.equal(showsDay("٩ رمضان ١٤٤٨", { year: 1448, month: 9, day: 9 }), "yes");
   assert.equal(showsDay("٩ شعبان ١٤٤٨", { year: 1448, month: 9, day: 9 }), "no");
-  // October in Croatian and November in Polish.
-  assert.equal(showsDay("9 listopada 2027", { ...day, month: 10 }), "yes");
-  assert.equal(showsDay("9 listopada 2027", { ...day, month: 11 }), "yes");
+  // October in Croatian and November in Polish, so the calendar decides, and it is no September.
+  assert.equal(showsDay("9 listopada 2027", { ...day, month: 10 }), "unnamed");
+  assert.equal(showsDay("9 listopada 2027", { ...day, month: 11 }), "unnamed");
+  assert.equal(showsDay("9 listopada 2027", { ...day, month: 9 }), "no");
   assert.equal(showsDay("15/05/2027 (Sat)", { year: 2015, month: 3, day: 5 }), "no");
   // The 27th of a year that ends in 27 needs both numbers.
   assert.equal(showsDay("03/27", { year: 2027, month: 3, day: 27 }), "no");
+});
+
+void test("the month is the word beside the day, also where a weekday's word is a month's", () => {
+  for (const [shown, month, day] of [
+    ["Sat, Mar 6, 2027", 3, 6],
+    // As `Date.toDateString()` writes it.
+    ["Sat Mar 06 2027", 3, 6],
+    ["lun, 9 mar 2027", 3, 9],
+    ["Sen, 3 Mei 2027", 5, 3],
+    ["Paz, 7 Mar 2027", 3, 7],
+    ["6 Mar 2027 (Sat)", 3, 6],
+    ["2027 Mar 6, Sat", 3, 6],
+    ["mar, 9 abr 2027", 4, 9],
+  ] as const) {
+    assert.equal(showsDay(shown, { year: 2027, month, day }), "yes", shown);
+    for (let other = 1; other <= 12; other += 1)
+      if (other !== month)
+        assert.equal(showsDay(shown, { year: 2027, month: other, day }), "no", shown);
+  }
+  assert.equal(showsDay("9 mar 2026", { year: 2027, month: 3, day: 9 }), "no");
 });

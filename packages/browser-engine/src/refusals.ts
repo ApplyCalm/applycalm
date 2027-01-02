@@ -51,5 +51,12 @@ export interface TypesRefusal {
 export type NumbersRefusal =
   /** The numbers of a slider that cannot show the one the agent typed. */
   | ({ readonly refused: "not_on_slider" } & SliderNumbers)
-  /** The year at which the calendar of a box that takes no typing opened (calendar.ts). */
-  | { readonly refused: "read_only"; readonly shownYear: number };
+  /**
+   * The year at which the calendar of a box that takes no typing opened, and the month ApplyCalm turned
+   * it to when it had no more time for it (calendar.ts).
+   */
+  | {
+      readonly refused: "read_only";
+      readonly shownYear: number;
+      readonly reached?: { readonly year: number; readonly month: number };
+    };

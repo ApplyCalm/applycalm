@@ -1,7 +1,7 @@
 // What a calendar a page draws says in numbers: the day the agent asks for, the run of days of one
 // month, its month and its year, and whether a box shows that day (calendar.ts). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
-import { namesIn } from "./calendar-title.ts";
+import { itemsIn } from "./calendar-title.ts";
 import { foldedWords, plainDigits } from "./guard/fold.ts";
 
 /** A day as the page's own calendar counts it, whichever that is. */
@@ -120,25 +120,35 @@ export function monthValue({ options = [] }: CalendarField, month: number): stri
 export const holdsNumber = (field: CalendarField, value: string): boolean =>
   numberOf(field.value) === numberOf(value);
 
-const WEEKDAY = /^(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?$/;
-// The names of months that are also a day of the week in some language, as "mar" is Tuesday in Spanish.
-const ALSO_WEEKDAYS = new Set("sat sub mawrth maw lun mar sab sen mei tir sht paz".split(" "));
 const TIME = /(?<!\d)\d{1,2}(?::\d{2}){1,2}\s*(?:[ap]m\b)?/giu;
 
+const isNumber = (token: string): boolean => /^\d/.test(token);
+/** The names of months in `words`, and the words that may be one, as those of two letters go with a day. */
+const mayBeMonths = (words: readonly string[]) =>
+  itemsIn(words).filter((item) => typeof item !== "string" || item.length > 2);
+
 /**
- * Whether the words of `said` name `month`: `unnamed` where a word of them is known in no language,
- * and `no` where a name among them is surely another month's.
+ * Whether the words of `said`, which holds a day and a year, name `month`. The month is what stands
+ * between those two, or else next to them, as a weekday stands apart, and its word may be another
+ * month's. `unnamed` is a word that no language is known for, or one that is two months in two.
  */
 function namesMonth(said: string, month: number): "no" | "yes" | "unnamed" {
-  const words = foldedWords(said).match(/[^\d ]+/g) ?? [];
-  const sure = namesIn(words.filter((word) => !ALSO_WEEKDAYS.has(word)));
-  const { named } = sure.named.length > 0 ? sure : namesIn(words);
-  // Words of two letters go with the day, as in "9th".
-  const rest = sure.rest.filter((word) => word.length > 2 && !WEEKDAY.test(word));
-  const isOther = named.length > 0 && !named.every((months) => months.includes(month));
-  if (isOther) return sure.named.length > 0 || rest.length === 0 ? "no" : "unnamed";
-  if (named.length > 0 && rest.length === 0) return "yes";
-  return words.length === 0 ? "no" : "unnamed";
+  const tokens = foldedWords(said).match(/\d+|[^\d ]+/g) ?? [];
+  if (tokens.every(isNumber)) return "no";
+  const [first, last] = [tokens.findIndex(isNumber), tokens.findLastIndex(isNumber)];
+  const beside = [
+    mayBeMonths(tokens.slice(first + 1, last)),
+    mayBeMonths(tokens.slice(0, first)).slice(-1),
+    mayBeMonths(tokens.slice(last + 1)).slice(0, 1),
+  ];
+  const named = (beside.find((words) => words.length > 0) ?? []).filter(
+    (item) => typeof item !== "string",
+  );
+  if (named.length === 0) return "unnamed";
+  if (!named.some((months) => months.includes(month))) return "no";
+  return named.every(([one, ...others]) => one === month && others.length === 0)
+    ? "yes"
+    : "unnamed";
 }
 
 /**

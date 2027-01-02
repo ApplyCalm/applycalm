@@ -10,48 +10,24 @@ export interface YearAndMonth {
   readonly month: number;
 }
 
-/** A month a title says, and whether it is one of our calendar, whose days and weekdays are known. */
-export interface Title extends YearAndMonth {
-  readonly ours: boolean;
-}
-
 const NAMES = new Map<string, readonly number[]>();
 for (const [at, names] of MONTH_NAMES.entries())
   for (const name of names.split("|")) NAMES.set(name, [...(NAMES.get(name) ?? []), at + 1]);
 // "كانون الثاني" has two words, and Mongolian writes some months in three.
 const MOST_WORDS = 3;
 
-/** The months the names among `words` may be, a list for each name, and the other words. */
-export function namesIn(words: readonly string[]): {
-  named: (readonly number[])[];
-  rest: string[];
-} {
-  const named: (readonly number[])[] = [];
-  const rest: string[] = [];
-  for (let at = 0; at < words.length;) {
+/** Each of `words` in its order, the name of a month as the months it may be. */
+export function itemsIn(words: readonly string[]): readonly (string | readonly number[])[] {
+  const items: (string | readonly number[])[] = [];
+  let at = 0;
+  while (at < words.length) {
     let long = MOST_WORDS;
-    while (long > 0 && !NAMES.has(words.slice(at, at + long).join(" "))) long -= 1;
-    if (long === 0) rest.push(words[at] ?? "");
-    else named.push(NAMES.get(words.slice(at, at + long).join(" ")) ?? []);
-    at += Math.max(long, 1);
+    while (long > 1 && !NAMES.has(words.slice(at, at + long).join(" "))) long -= 1;
+    const word = words.slice(at, at + long).join(" ");
+    items.push(NAMES.get(word) ?? word);
+    at += long;
   }
-  return { named, rest };
-}
-
-const isYear = (number: number) => number >= 1000 && number <= 9999;
-// Small words of a title, as "de" in Spanish and "năm" in Vietnamese. More of them, or a longer one,
-// make a sentence or the days of a week.
-const MOST_REST = 3;
-const LONGEST_REST = 5;
-
-/** The years and the other numbers of `said`, and the names of months in it, when it says little else. */
-function partsOf(said: string) {
-  const words = foldedWords(said);
-  const numbers = (words.match(/\d+/g) ?? []).map(Number);
-  const { named, rest } = namesIn(words.match(/[^\d ]+/g) ?? []);
-  if (rest.length > MOST_REST || rest.some((word) => word.length > LONGEST_REST)) return undefined;
-  const years = numbers.filter(isYear);
-  return { years, others: numbers.filter((one) => !isYear(one)), named, rest };
+  return items;
 }
 
 // The small words that titles hold beside a month and a year.
@@ -60,62 +36,71 @@ const SMALL = new Set(
     .split(" ")
     .map(foldedWords),
 );
+const isYear = (number: number) => number >= 1000 && number <= 9999;
+
+/** The years, the other numbers and the months in `said`, or nothing when it says any other word. */
+function partsOf(said: string) {
+  const words = foldedWords(said);
+  const items = itemsIn(words.match(/[^\d ]+/g) ?? []);
+  if (items.some((item) => typeof item === "string" && !SMALL.has(item))) return undefined;
+  const numbers = (words.match(/\d+/g) ?? []).map(Number);
+  return {
+    years: numbers.filter(isYear),
+    others: numbers.filter((one) => !isYear(one)),
+    named: items.filter((item) => typeof item !== "string"),
+  };
+}
 
 /** Whether `said` is a title or a part of one, as the buttons "December" and "2026" are. */
 export function saysTitle(said: string): boolean {
-  const { years = [], others = [], named = [], rest = [] } = partsOf(said) ?? {};
+  const { years = [], others = [], named = [] } = partsOf(said) ?? {};
   const isOne = years.length + named.length > 0 && years.length <= 1;
-  return (
-    isOne &&
-    rest.every((word) => SMALL.has(word)) &&
-    others.length <= (named.length === 0 && years.length === 1 ? 1 : 0)
-  );
+  return isOne && others.length <= (named.length === 0 && years.length === 1 ? 1 : 0);
 }
 
-// The years in which a month with a name is one of ours, and not of a calendar that counts otherwise.
-const OURS = { from: 1900, to: 2200 };
-
-/**
- * The month and the year `said` names as the title over `days` days, when it names one of each and
- * no day. A month of ours by its name has to have so many days, which also tells a name that two
- * languages use for two months, and a title that changed before its days did.
- */
-export function titled(said: string, days: number): Title | undefined {
+/** The year `said` names as a title, and the months it may mean, when it names one of each and no day. */
+function monthsSaid(said: string): { year: number; months: readonly number[] } | undefined {
   const { years = [], others = [], named = [] } = partsOf(said) ?? {};
   const [year, ...more] = years;
   const [number, ...numbers] = others;
   if (year === undefined || more.length + numbers.length > 0) return undefined;
   if (number !== undefined && named.length > 0) return undefined;
   const [first = [], ...rest] = number === undefined ? named : [[number]];
-  const all = first.filter((month) => month >= 1 && month <= 13);
-  const may = all.filter((month) => rest.every((months) => months.includes(month)));
-  const isNear = year >= OURS.from && year <= OURS.to;
-  const fits = (month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate() === days;
-  const [month, ...either] = isNear && number === undefined ? may.filter(fits) : may;
-  if (month === undefined || either.length > 0) return undefined;
-  return { year, month, ours: isNear && month <= 12 && fits(month) };
+  const months = first.filter(
+    (month) => month >= 1 && month <= 13 && rest.every((names) => names.includes(month)),
+  );
+  return months.length === 0 ? undefined : { year, months };
 }
+
+// The years in which a calendar is taken for ours, whose months have days that are known.
+const OURS = { from: 1900, to: 2200 };
+
+/** Where a title stands: the place of its chain, and of the link in it. */
+export type Place = readonly [chain: number, link: number];
 
 /**
  * The title over `days` days, where each of `chains` is what a part that shows a year says, then the
- * part around it and so on. Each chain's first title counts, and two that differ say nothing.
+ * part around it and so on. Each chain's first title counts, and two that differ say nothing. A month
+ * of our calendar has to have so many days, which also tells a name that two languages use for two
+ * months, and a title that changed before its days did.
  */
 export function titleIn(
   chains: readonly (readonly string[])[],
   days: number,
-):
-  | { readonly title: Title; readonly places: readonly (readonly [chain: number, link: number])[] }
-  | undefined {
+): { readonly title: YearAndMonth; readonly places: readonly Place[] } | undefined {
   const found = chains.flatMap((chain, at) => {
-    const link = chain.findIndex((said) => titled(said, days) !== undefined);
-    const title = titled(chain[link] ?? "", days);
-    return title === undefined ? [] : [{ title, place: [at, link] as const }];
+    const link = chain.findIndex((said) => monthsSaid(said) !== undefined);
+    const said = monthsSaid(chain[link] ?? "");
+    return said === undefined ? [] : [{ ...said, place: [at, link] as const }];
   });
   const [first] = found;
-  const same = found.every(
-    ({ title }) => title.year === first?.title.year && title.month === first.title.month,
-  );
-  return first !== undefined && same
-    ? { title: first.title, places: found.map(({ place }) => place) }
-    : undefined;
+  if (first === undefined) return undefined;
+  const { year, months } = first;
+  if (!found.every((one) => one.year === year && one.months.join() === months.join()))
+    return undefined;
+  const isOurs = year >= OURS.from && year <= OURS.to;
+  const fits = (month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate() === days;
+  const [month, ...others] = isOurs ? months.filter(fits) : months;
+  if (month === undefined || others.length > 0) return undefined;
+  return { title: { year, month }, places: found.map(({ place }) => place) };
 }
