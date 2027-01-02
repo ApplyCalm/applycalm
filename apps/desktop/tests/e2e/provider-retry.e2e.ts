@@ -71,7 +71,7 @@ void test(
       await trigger.click();
       const menu = page.locator("[data-part=agent-popup]");
       await menu.getByRole("option").filter({ hasText: "Plain" }).click();
-      await shown(trigger.getByText("plain", { exact: true }));
+      await shown(trigger.getByText("Plain", { exact: true }));
       await page.keyboard.press("Escape");
       const traits = () =>
         trigger
@@ -82,7 +82,7 @@ void test(
       await page.goto("applycalm://app/index.html#settings/pi");
       await shown(page.locator("[data-part=provider-detail]"));
       await page.goto("applycalm://app/index.html#workspace/" + id);
-      await shown(trigger.getByText("plain", { exact: true }));
+      await shown(trigger.getByText("Plain", { exact: true }));
       assert.equal(await traits(), 0);
     } finally {
       await app.close();

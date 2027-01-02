@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The end-to-end test of Codex's traits looks for the model's name on the agent button, as the app shows it (Next 1395).
 - 2027-01-02 A workspace kept elsewhere behind a link is named after it moved aside, a restore that can still be undone leaves the notice, and a database that lost only the list of its migrations is not called damaged, as CodeRabbit asked.
 - 2027-01-02 The two end-to-end tests of a start on another build's sign-ins look for the line that the log has since the Windows trial. They failed on main for a few hours.
 - 2027-01-02 The note of a kept damaged workspace takes its place before the folder moves, so nothing can leave that folder unnamed. A start also stops where the database is lost beside held notes or downloads that came whole. The boxes call only an unreadable file damaged, and Your data shows the folder's path.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-01 What an import of files adds to a job kept out of CVs stays out of them too. The file it came from stops going to employers once the person corrects or removes that line (Next 1082).
 - 2027-01-01 A second computer finds the direct way again as the person comes back to its window, and says again whether they look where that did not arrive. A device cut off by Off counts as gone at once. The text for two computers on different networks says which one needs Away from home.
 - 2027-01-01 A wait in the phone's tests ends after 15 seconds and names what it looked for, so a failing one keeps no run open.
-- 2027-01-01 The privacy page says when a second computer uses ApplyCalm's server, how often it calls and what a copy of its file can do.
