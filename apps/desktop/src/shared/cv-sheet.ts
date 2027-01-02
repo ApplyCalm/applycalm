@@ -2,18 +2,14 @@
 // picture the main process answers with (ARCHITECTURE §7, step 4).
 import { CV_TEMPLATES, type CvTemplate, templateOf } from "@applycalm/resume-engine/templates";
 import { Effect, Schema, SchemaTransformation } from "effect";
+import { IMPORT_ENTRIES_MAX } from "@applycalm/core/import-review";
 import { ENTRY_TEXT_MAX } from "@applycalm/core/profile-inputs";
 
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Lines = (max: number, each: number) =>
   Schema.Array(Text(each)).check(Schema.isMaxLength(max));
 
-/**
- * How many entries an import holds. An agent gives up to 500, and the new lines of each job My
- * profile holds become an entry of their own (cv-given.ts).
- */
-export const IMPORT_ENTRIES_MAX = 1000;
-/** The same of a CV, which a page and then the person's answers can both fill. */
+/** The most entries of a CV, which a page and then the person's answers can both fill. */
 export const CV_ENTRIES_MAX = 2 * IMPORT_ENTRIES_MAX;
 /** How many skills a CV prints and orders, as each entry holds up to 50 (core/profile-inputs.ts). */
 export const CV_SKILLS_MAX = 50 * CV_ENTRIES_MAX;

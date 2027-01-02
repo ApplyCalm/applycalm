@@ -5,7 +5,7 @@ import type {
   ImportReview,
   ReviewEntry,
   ReviewGroup,
-} from "../../shared/import-review.ts";
+} from "@applycalm/core/import-review";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { nameOfLanguage } from "../language-names.ts";
 import { someYears } from "../profile/parts.tsx";
@@ -13,8 +13,8 @@ import { ChoiceGroup, ContentText, Dot, TextField } from "@applycalm/ui";
 import type { Fields } from "@applycalm/core/profile-forms";
 import { jobEnd, useJobTime } from "./EntryDates.tsx";
 import { type EntryEditing, FoundRow } from "./FoundRow.tsx";
-import { FIELD } from "../../shared/import-fields.ts";
-import type { ProblemsByField } from "./live.ts";
+import { FIELD } from "@applycalm/core/import-fields";
+import type { ProblemsByField } from "@applycalm/core/import-read";
 import { isolated, listed, year } from "../format.ts";
 import { NoCvFrom } from "./NoCvFrom.tsx";
 import { useProblemWords } from "./problem-words.ts";

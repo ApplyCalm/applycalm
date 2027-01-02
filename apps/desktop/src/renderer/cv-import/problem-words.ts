@@ -2,7 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { count, year } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { FieldProblem } from "./live.ts";
+import type { FieldProblem } from "@applycalm/core/import-read";
 
 /** Gives the words of a problem, or undefined for a field with none. */
 export function useProblemWords(): (problem: FieldProblem | undefined) => string | undefined {

@@ -2,7 +2,7 @@
 // made-up data and no actions; the live screen passes the main process's answers.
 import type { RefusedReason } from "../../shared/import.ts";
 import type { AgentStep } from "@applycalm/core/run-events";
-import type { ImportReview, ImportSave } from "../../shared/import-review.ts";
+import type { ImportReview, ImportSave } from "@applycalm/core/import-review";
 import type { ImportRan } from "../../shared/import-state.ts";
 
 /** Where a file is: read, being sorted, or a file that cannot be used, and why. */

@@ -7,7 +7,7 @@ import { addEntry, listEntries } from "@applycalm/core/profile";
 import { removeEntry } from "@applycalm/core/remove";
 import { Schema } from "effect";
 import { CvEditInputSchema } from "../../src/shared/cvs.ts";
-import { ImportSaveSchema } from "../../src/shared/import-review.ts";
+import { ImportSaveSchema } from "@applycalm/core/import-review";
 import {
   appIn,
   newFolder,

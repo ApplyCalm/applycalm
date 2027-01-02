@@ -3,8 +3,9 @@
 // main process says that it moved. My profile and the CVs page show its status while they are empty.
 import { Schema } from "effect";
 import { CvFileRowSchema } from "./import.ts";
-import { FieldNameSchema } from "./import-fields.ts";
-import { FindAnswerSchema, ImportReviewSchema, SavedSchema } from "./import-review.ts";
+import { FieldNameSchema } from "@applycalm/core/import-fields";
+import { ImportReviewSchema } from "@applycalm/core/import-review";
+import { FindAnswerSchema, SavedSchema } from "./import-review.ts";
 import { CliProviderSchema } from "./settings.ts";
 
 /** Which AI read the files, so its failure is told of it whatever Settings names since. */

@@ -25,7 +25,7 @@ import type {
   ProposedEntry,
 } from "@applycalm/harness-bridge/tools/import";
 import { Data, Effect } from "effect";
-import { endsAsked, endsEarly, type ImportSave } from "../shared/import-review.ts";
+import { endsAsked, endsEarly, type ImportSave } from "@applycalm/core/import-review";
 import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { joinedBy } from "./cv-given.ts";
 import { CONTACT_FIELDS, type Given, reviewOf } from "./cv-import-review.ts";

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { openCvImport } from "../../src/main/cv-files.ts";
-import { CV_FILES_MAX } from "../../src/shared/import.ts";
+import { CV_FILES_MAX } from "@applycalm/core/import-review";
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test files.
 const fixtures = join(

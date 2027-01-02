@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import {
-  FIELD,
-  FieldNameSchema,
-  fieldsOf,
-  startingFields,
-} from "../../src/shared/import-fields.ts";
-import type { ImportReview } from "../../src/shared/import-review.ts";
+import { FIELD, FieldNameSchema, fieldsOf, startingFields } from "../src/import-fields.ts";
+import type { ImportReview } from "../src/import-review.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const REVIEW: ImportReview = {

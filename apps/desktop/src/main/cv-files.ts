@@ -3,7 +3,8 @@
 // bytes, which the CV the import saves keeps.
 import { type CvKind, textOf } from "@applycalm/resume-engine/extract";
 import { isBrokenPdf } from "@applycalm/resume-engine/pdf-text";
-import { CV_FILES_MAX, type CvFileRow, type CvFileState } from "../shared/import.ts";
+import { CV_FILES_MAX } from "@applycalm/core/import-review";
+import type { CvFileRow, CvFileState } from "../shared/import.ts";
 import type { GivenText } from "./cv-given.ts";
 
 /** A file the import read, with the text the agent will sort into CVs and entries. */

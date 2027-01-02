@@ -1,8 +1,8 @@
 // The review's fields that hold more than the app keeps of one until the person comes back to it.
 import type { Fields } from "@applycalm/core/profile-forms";
-import type { ImportReview } from "../../shared/import-review.ts";
+import type { ImportReview } from "@applycalm/core/import-review";
 import { FIELD_KEPT_MAX } from "../../shared/import-state.ts";
-import { type ProblemsByField, readSave, tooLong } from "./live.ts";
+import { type ProblemsByField, readSave, tooLong } from "@applycalm/core/import-read";
 
 /** The fields too long to be kept for when the person comes back to the review. */
 export const notKept = (values: Readonly<Record<string, string>>): ProblemsByField =>

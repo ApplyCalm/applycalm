@@ -12,7 +12,7 @@ import {
   type DroppedFile,
   RowIdSchema,
 } from "../shared/import.ts";
-import { ImportSaveSchema } from "../shared/import-review.ts";
+import { ImportSaveSchema } from "@applycalm/core/import-review";
 import {
   IMPORT_CHANNELS,
   ImportFieldSchema,

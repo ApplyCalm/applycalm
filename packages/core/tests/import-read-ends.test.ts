@@ -2,9 +2,9 @@
 // start. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsEnd, readSave } from "../../../src/renderer/cv-import/live.ts";
-import { FIELD, startingFields } from "../../../src/shared/import-fields.ts";
-import type { ImportReview } from "../../../src/shared/import-review.ts";
+import { agentsEnd, readSave } from "../src/import-read.ts";
+import { FIELD, startingFields } from "../src/import-fields.ts";
+import type { ImportReview } from "../src/import-review.ts";
 
 /** The review's fields as they start, with `edits` written over them. */
 const startedWith =
