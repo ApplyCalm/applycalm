@@ -113,7 +113,11 @@ async function judge(tab: Page, batch: readonly (readonly [string, Seen])[]) {
  */
 export async function theirsIn(tab: Page, tree: string): Promise<Set<string> | undefined> {
   const hidden = [...elementsOf(tree)].filter(([ref]) => isOwnRef(ref));
-  const others = hidden.filter(([ref]) => ownOf(tab, ref)?.theirs === undefined);
+  // The question over some choices may be another since the guard was asked of them.
+  const others = hidden.filter(([ref, { under }]) => {
+    const theirs = ownOf(tab, ref)?.theirs;
+    return theirs === undefined || (under !== undefined && !theirs);
+  });
   for (let start = 0; start < others.length; start += BATCH) {
     const said = await judge(tab, others.slice(start, start + BATCH));
     if (said === undefined) return undefined;

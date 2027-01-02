@@ -42,6 +42,9 @@ const isLongAsking = (words: string): boolean =>
   (!UNSPACED.test(words) || Array.from(words).length <= MOST_LETTERS_ASKING) &&
   asksForParts(words);
 
+/** Whether words may head fields, by their length and what they ask for. Others are a text to read. */
+export const mayHead = (words: string): boolean => isShort(words) || isLongAsking(words);
+
 const asks = (words: string): boolean => /[?？؟]\s*$/.test(words);
 
 /**
@@ -265,7 +268,7 @@ function reader(): (words: string) => Said {
       starts: startsGroup(words),
       mentions: heads && onlyMentions(words),
       isJob: heads && namesAJob(words),
-      mayHead: heads && (isShort(words) || isLongAsking(words)),
+      mayHead: heads && mayHead(words),
     };
     known.set(words, said);
     return said;

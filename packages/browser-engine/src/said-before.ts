@@ -121,7 +121,7 @@ function dropUnder(lined: Lined[], depth: number) {
 }
 
 // What a page tells a screen reader, which may repeat an answer and asks nothing.
-const TOLD = new Set(["alert", "log", "status"]);
+export const TOLD = new Set(["alert", "log", "status"]);
 // Every field and choice but a standing list, which may be the list's own.
 const FIELDS = new Set(
   [...ASKS, ...ANSWERS].filter((role) => role !== "listbox" && role !== "option"),

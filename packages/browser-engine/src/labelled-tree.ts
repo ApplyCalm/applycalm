@@ -3,6 +3,7 @@
 import { elementLinesOf, elementsOf, readFrom, type Seen } from "./elements.ts";
 import { depthOf, partsOf } from "./read-line.ts";
 import { GROUP_ROLES } from "./read-roles.ts";
+import { ANSWERS } from "./said-before.ts";
 import { endsOf } from "./values.ts";
 
 /** A control the page hides, as a read shows it. */
@@ -233,7 +234,9 @@ export function seenWith(tree: string, before: string): ReadonlyMap<string, Seen
       const [ref, { beside: _parted, own: _asks, under: over, ...seen }] = each;
       const shown = asked.get(ref);
       const { beside, own } = shown ?? {};
-      const under = shown === undefined ? over : shown.under;
+      // The question of some choices ends at the first of them, also where the page hides that one.
+      const chooses = ANSWERS.has(seen.role) && seen.role !== "option";
+      const under = shown === undefined || chooses ? over : shown.under;
       return [
         ref,
         {

@@ -91,6 +91,72 @@
       >
     </template>
 
+    <!-- Choices whose group has no name: the question stands over them as plain words. -->
+    <template id="asked">
+      <div>
+        <p>Date of birth</p>
+        <label><input type="radio" name="shown" checked />January</label>
+        <label><input type="radio" name="shown" />February</label>
+      </div>
+      <input type="text" aria-label="City" />
+      <div>
+        <label>Date of birth</label>
+        <div>
+          <input id="march" class="none" type="radio" name="beside" checked /><label for="march"
+            >March</label
+          >
+          <input id="april" class="none" type="radio" name="beside" /><label for="april"
+            >April</label
+          >
+        </div>
+      </div>
+      <input type="text" aria-label="Street" />
+      <table>
+        <tr>
+          <td>تاريخ الميلاد</td>
+          <td>
+            <label><input class="none" type="radio" name="cell" />مايو</label>
+            <label><input class="none" type="radio" name="cell" checked />يونيو</label>
+          </td>
+        </tr>
+      </table>
+      <input type="text" aria-label="Country" />
+      <p>
+        Date of birth
+        <label><input class="none" type="radio" name="inline" />July</label>
+        <label><input class="none" type="radio" name="inline" checked />August</label>
+      </p>
+      <p>How did you hear about us?</p>
+      <label><input class="none" type="checkbox" />A friend</label>
+      <label><input type="checkbox" checked />The news</label>
+      <p>Date of birth</p>
+      <input type="text" aria-label="Date of birth" />
+      <label><input class="none" type="checkbox" />I agree to the rules</label>
+      <!-- The question is the name of a button, before choices a person sees and hidden ones. -->
+      <input type="button" value="Date of birth" />
+      <label><input type="radio" name="button" />September</label>
+      <label><input type="radio" name="button" checked />October</label>
+      <input type="text" aria-label="Town" />
+      <button type="button">Date of birth</button> <button type="button">?</button>
+      <label><input class="none" type="radio" name="drawn" />November</label>
+      <label><input class="none" type="radio" name="drawn" checked />December</label>
+      <input type="text" aria-label="Region" />
+      <p>Copy of your passport</p>
+      <button type="button">Choose file</button>
+      <label><input class="none" type="checkbox" />I agree to the files</label>
+      <input type="text" aria-label="Village" />
+      <!-- A notice stands over a question of its own. -->
+      <p>We never ask for bank details.</p>
+      <p>Can you work weekends?</p>
+      <label><input type="radio" name="weekends" checked />I can</label>
+      <label><input class="none" type="radio" name="weekends" />I cannot</label>
+      <input type="text" aria-label="Team" />
+      <h3>Identity</h3>
+      <label><input type="radio" name="kind" />Employee</label>
+      <label><input type="radio" name="kind" checked />Contractor</label>
+      <input type="text" aria-label="First name" />
+    </template>
+
     <template id="groups">
       <div class="flat" role="group" aria-label="Your age">
         <input type="text" aria-label="Notes" />
