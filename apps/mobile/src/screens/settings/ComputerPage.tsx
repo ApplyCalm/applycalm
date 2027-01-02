@@ -39,6 +39,8 @@ export function ComputerPage() {
   if (view.state !== "paired") return <Page>{null}</Page>;
   const { name, host, connection, throughServer = false } = view;
   const stands = shownConnection(connection, pressed);
+  // A press in the first moment would take the ways to go on away until it is known to be offline.
+  const cannot = offline || connection === "away" || (pressed && connection !== "open");
   return (
     <Page>
       <Card note={t("settings.keepsShort")}>
@@ -60,7 +62,7 @@ export function ComputerPage() {
           )}
         </Fact>
       </Card>
-      {(offline || connection === "away") && !isOutdated(connection) ? (
+      {cannot && !isOutdated(connection) ? (
         <CannotReach off={stands === "calling"} onAgain={press} />
       ) : null}
     </Page>

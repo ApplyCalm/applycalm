@@ -47,6 +47,9 @@ void test("a phone hears how the computer knows that an application was sent", (
     // The person took that back, so nothing says any more that it was sent.
     await workspace(moveApplication(application, "ready"));
     assert.deepEqual(await last(), before);
+    await workspace(moveApplication(application, "archived"));
+    assert.deepEqual(await last(), before);
+    await workspace(moveApplication(application, "ready"));
     const since = await workspace(lastMoveOf(application));
     await workspace(appliedByItself(application, "orchard-lane.example", since));
     assert.deepEqual(await last(), ["arrived", "orchard-lane.example"]);

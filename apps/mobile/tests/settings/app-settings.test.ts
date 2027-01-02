@@ -51,6 +51,18 @@ void test("choices that cannot be read are said to be lost, and a new choice end
   assert.deepEqual(settings.view(), { choices, unread: false });
 });
 
+void test("choices that a phone locked again could not give are not taken for lost", async () => {
+  const box = new TestBox();
+  await (await started(box)).choose({ notices: "the public key of a computer" });
+  const settings = new AppSettings(box);
+  box.fault = new Error("The safe is locked.");
+  assert.equal(await settings.start(() => false), false);
+  assert.deepEqual(settings.view(), { choices: undefined, unread: false });
+  box.fault = undefined;
+  assert.equal(await settings.start(() => false), true);
+  assert.equal(settings.view().choices?.notices, "the public key of a computer");
+});
+
 void test("a choice the phone cannot keep fails, and the one before it stays", async () => {
   const box = new TestBox();
   const settings = await started(box);

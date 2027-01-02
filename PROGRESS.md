@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The council read the fixes of the iPhone trial a second time. A tap on the iPhone's lock screen opens its application also where the app was started behind the lock, choices that a phone locked again could not give are read once more, "You marked it as applied" goes as soon as the person takes the application back, and `applycalm show` names that step too.
 - 2027-01-02 Beside an iPhone's camera a small briefcase stands over the count of what the agent works on, so the phone's cellular sign stays. An iPhone set to Arabic keeps a margin at both ends of that place.
 - 2027-01-02 After Submit the live page says at once that the person applied, without half a blank second, and the notice has the icon that Applied has in the list.
 - 2027-01-02 The phone's page of a computer out of reach says what to check, and a press on Connect again shows Connecting for at least 0.8 seconds.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 With ten or eleven tabs open, the row under the browser's bar says that no more tabs fit and to close some. Before, it said that ten were open and that closing one made room, which was untrue beside an eleventh tab that held a form (Next 1052, council on `small-waits`).
 - 2027-01-02 A turn also ends two seconds after its AI tool closed where a program the tool left behind writes without a pause, and what the tool wrote is read whole with the person's own setup and with its input unread too. A tool that doesn't start now says that the program didn't open (Next 786, council on `small-waits`).
 - 2027-01-02 With ten tabs open, a form the page sends to a new window on an act of the agent's waits for the person's Send it in one tab more. Before, it was stopped and nothing kept it. Ten stays the limit for every other window and tab (Next 1052).
-- 2027-01-02 Copy, select all, the zoom and the menu's other shortcuts that change nothing in a page count no more as a press there, so a form the page sends by itself after one stays with the person. Before, it could leave for five seconds. A paste, a cut, undo, redo and every other key count as they did (Next 480).

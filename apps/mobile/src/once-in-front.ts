@@ -27,3 +27,28 @@ export function onceInFront(system: Places, begin: () => void): () => void {
   });
   return () => watching.remove();
 }
+
+/**
+ * Runs `read` once the app is in front, and once more each time it says that it got nothing, as from
+ * a phone that was locked again meanwhile. It hears whether the app stayed in front since.
+ */
+export function readInFront(
+  system: Places,
+  read: (isInFront: () => boolean) => Promise<boolean>,
+): () => void {
+  let stop: (() => void) | undefined;
+  let closed = false;
+  const begin = async () => {
+    let stayed = true;
+    const watching = system.addEventListener("change", (state) => {
+      if (state !== "active") stayed = false;
+    });
+    const got = await read(() => stayed).finally(() => watching.remove());
+    if (!got && !closed) stop = onceInFront(system, () => void begin());
+  };
+  stop = onceInFront(system, () => void begin());
+  return () => {
+    closed = true;
+    stop?.();
+  };
+}

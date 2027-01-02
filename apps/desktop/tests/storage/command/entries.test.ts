@@ -220,6 +220,19 @@ void test("a job the agent suggests is no permission it asks for", () =>
     }),
   ));
 
+void test("one application the person marked as applied says so among its last steps", () =>
+  at(
+    "marked",
+    Effect.gen(function* () {
+      const id = yield* adding("Baker");
+      const names = Effect.map(showEntry(id), ({ steps }) => steps.map(({ what }) => what));
+      yield* moveApplication(id, "applied");
+      assert.deepEqual(yield* names, ["markedApplied"]);
+      yield* moveApplication(id, "ready");
+      assert.deepEqual(yield* names, []);
+    }),
+  ));
+
 void test("one application is shown with its last steps, and with none of the person's answers", () =>
   at(
     "show",

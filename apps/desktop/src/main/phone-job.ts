@@ -192,17 +192,6 @@ function maybeSent(
   return from === undefined ? {} : { maybeSent: { site: from.site } };
 }
 
-/** When the person marked the application as applied, while it was not taken back to work since. A
- * page that said it arrived moves it at the time of its own event. */
-function markedAt(
-  events: readonly FeedEvent[],
-  { application: { status }, appliedAt }: JobView,
-): string | undefined {
-  if (appliedAt === null || status === "inbox" || AT_WORK.has(status)) return undefined;
-  const byItself = events.some(({ kind, at }) => kind === "applied" && at === appliedAt);
-  return byItself ? undefined : appliedAt;
-}
-
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
   if (last?.kind === "noCv") return { reason: "noCv" };
   if (last?.kind !== "ended") return null;
@@ -280,6 +269,6 @@ export async function phoneJob(
     ...(application.status === "applied" ? { applied: true } : {}),
     ended: endedOf(lastWord(runs.at(-1)?.events ?? [])),
     ...approved,
-    history: phoneHistory(view, markedAt(events, view)),
+    history: phoneHistory(view, view.appliedAt),
   };
 }

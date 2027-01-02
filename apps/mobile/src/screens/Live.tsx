@@ -22,7 +22,7 @@ import { HAIRLINE } from "../theme/tokens.ts";
 import { type JobNow, QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AppliedNotice } from "./application/AppliedNotice.tsx";
 import { AddressBar } from "./live/AddressBar.tsx";
-import { formReady, heldOn, wentOut } from "@applycalm/core/phone-side/waits";
+import { appliedNow, formReady, heldOn, wentOut } from "@applycalm/core/phone-side/waits";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { noPageOf } from "./live/no-page.ts";
@@ -145,7 +145,7 @@ function askOf(now: JobNow, shown: PageShown, { held, leaves }: Asking): SiteAsk
 function useEmpty({ tabs }: PageShown, job: JobNow["job"]): boolean {
   const none = tabs?.length === 0;
   const held = useHeld(none, QUIET_MS);
-  return held || (none && job?.applied === true);
+  return held || (none && job !== undefined && appliedNow(job));
 }
 
 /** One application's page, live from the computer, which the person can take and use. */

@@ -88,5 +88,13 @@ class History {
   }
 }
 
-/** The last steps of `view`, which the person marked as applied at `marked`, if they did. */
-export const phoneHistory = (view: Seen, marked?: string): Past[] => new History(view).last(marked);
+/**
+ * The last steps of `view`, which last moved to Applied at `appliedAt` (`lastMovedToApplied`). A page
+ * that said it arrived moves it at the time of its own event, and the person at any other.
+ */
+export function phoneHistory(view: Seen, appliedAt: string | null = null): Past[] {
+  const byItself = view.runs.some(({ events }) =>
+    events.some(({ kind, at }) => kind === "applied" && at === appliedAt),
+  );
+  return new History(view).last(byItself ? undefined : (appliedAt ?? undefined));
+}
