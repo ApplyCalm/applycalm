@@ -22,6 +22,7 @@ import { Said } from "../../parts/Said.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { type Colours, SPACE } from "../../theme/tokens.ts";
+import { AddCv } from "../cvs/AddCv.tsx";
 import { needMark, needWords } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
 
@@ -76,7 +77,9 @@ function CvPick({ open, off, fit, picked }: FitProps) {
       <View style={{ gap: SPACE.m, padding: SPACE.l }}>
         <Marked {...needMark("fit")} text={needWords(t, "fit")} state />
         <MissingCv {...{ fit, picked }} />
-        {fit.cvs.length === 0 ? null : (
+        {fit.cvs.length === 0 ? (
+          <AddCv />
+        ) : (
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={t("fit.cv")}

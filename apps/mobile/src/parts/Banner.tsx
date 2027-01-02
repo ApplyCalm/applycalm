@@ -13,6 +13,8 @@ interface BannerProps {
   /** The mark before the words, or a spinner while something is under way. */
   readonly icon?: LucideIcon;
   readonly tone?: keyof Colours;
+  /** The mark is drawn full, as the sign for Stop is. */
+  readonly full?: boolean;
   readonly text: string;
   /** Takes it away once the person has read it. */
   readonly onClose?: (() => void) | undefined;
@@ -35,7 +37,8 @@ function Close({ onClose }: { readonly onClose: () => void }) {
 }
 
 /** What the person has to know of the whole screen. It stays under the title bar (parts/Page.tsx). */
-export function Banner({ icon, tone = "inkMuted", text, onClose, children }: BannerProps) {
+export function Banner(props: BannerProps) {
+  const { icon, tone = "inkMuted", full = false, text, onClose, children } = props;
   const colours = useColours();
   const beside = useBeside();
   return (
@@ -62,7 +65,7 @@ export function Banner({ icon, tone = "inkMuted", text, onClose, children }: Ban
           {icon === undefined ? (
             <Spinner before="body" />
           ) : (
-            <Icon icon={icon} tone={tone} before={beside === "row" ? "body" : undefined} />
+            <Icon {...{ icon, tone, full }} before={beside === "row" ? "body" : undefined} />
           )}
           <Said fills={beside === "row"}>{text}</Said>
           {onClose === undefined ? null : <Close onClose={onClose} />}

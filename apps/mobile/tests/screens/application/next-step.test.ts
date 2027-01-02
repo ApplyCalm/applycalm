@@ -1,6 +1,8 @@
 // What the card of a stopped run says to do next, for the stops that Try again alone does not mend.
 import assert, { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
+import ar from "../../../locales/ar/app.json" with { type: "json" };
+import en from "../../../locales/en/app.json" with { type: "json" };
 import { limitWords, stepsAfter } from "../../../src/screens/application/next-step.ts";
 import { wordsIn } from "../../../src/words.ts";
 
@@ -17,6 +19,17 @@ void test("another stop, or one this phone does not know, has no step of its own
   deepEqual(stepsAfter("stopped"), {});
   deepEqual(stepsAfter("fromLaterVersion"), {});
   deepEqual(stepsAfter(null), {});
+});
+
+void test("a stop for want of a CV leads on to a new one", () => {
+  deepEqual(stepsAfter("noCv"), { cv: true });
+});
+
+void test("a card that asks for a CV leaves the place to the button or the line under it", () => {
+  // A computer that makes one from a file of this phone has a button there, and an older one a line.
+  for (const { job } of [en, ar])
+    for (const text of [job.why.noCv, job.fit.noneLeft, job.fit.pickedLast])
+      assert.doesNotMatch(text, /computer|حاسوب/);
 });
 
 void test("a limit says when it resets: by the time today, and by the day after that", () => {

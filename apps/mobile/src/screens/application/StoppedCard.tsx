@@ -12,6 +12,8 @@ import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { useComputerNow, useDayNow } from "../../use.ts";
+import { AddCv } from "../cvs/AddCv.tsx";
+import { makesNew } from "../cvs/makes-new.ts";
 import { needMark } from "../need-words.ts";
 import { StartForm } from "../start/StartForm.tsx";
 import type { CardOf } from "./card.ts";
@@ -64,7 +66,8 @@ function FromLink({ main }: { readonly main: boolean }) {
 export function StoppedCard({ job, open, off }: CardOf) {
   const { t } = useTranslation();
   const { application, ended, retry } = job;
-  const { link, signIn, limit } = stepsAfter(ended?.reason ?? null);
+  const { link, cv, signIn, limit } = stepsAfter(ended?.reason ?? null);
+  const comesFirst = link === "main" || (cv === true && makesNew());
   const again = (searchModel: string | null) =>
     void open.press({ name: "tryJobAgain", input: { application, searchModel } });
   return (
@@ -89,9 +92,10 @@ export function StoppedCard({ job, open, off }: CardOf) {
           </Words>
         ) : null}
         {link === "main" ? <FromLink main /> : null}
+        {cv ? <AddCv /> : null}
         {retry === null ? null : (
           <Button
-            kind={link === "main" ? "plain" : "main"}
+            kind={comesFirst ? "plain" : "main"}
             label={ended === null ? t("run.continue") : t("run.tryAgain")}
             disabled={off}
             onPress={() => again(retry.searchModel)}

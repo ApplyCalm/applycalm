@@ -9,6 +9,8 @@ import { Words } from "./Words.tsx";
 
 interface CardProps {
   readonly title?: string;
+  /** The card is one of a group that has a name of its own. */
+  readonly within?: boolean;
   /** Quiet words under it, which say more of the whole card. */
   readonly note?: string;
   /** How what it chooses stands, before those words. */
@@ -19,11 +21,12 @@ interface CardProps {
 }
 
 /** A group of rows on a raised ground with a hairline between them, under its own heading. */
-export function Card({ title, note, stands, inset = SPACE.l, children }: CardProps) {
+export function Card(props: CardProps) {
+  const { title, within = false, note, stands, inset = SPACE.l, children } = props;
   const colours = useColours();
   return (
     <View style={{ gap: SPACE.s }}>
-      {title === undefined ? null : <SectionTitle>{title}</SectionTitle>}
+      {title === undefined ? null : <SectionTitle within={within}>{title}</SectionTitle>}
       <View
         style={{
           overflow: "hidden",

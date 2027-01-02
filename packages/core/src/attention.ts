@@ -63,6 +63,8 @@ export interface Attention {
    * first to confirm its site again, whose yes the person took back.
    */
   readonly gone?: "refill" | "site";
+  /** The agent had no CV to propose. A phone can have one made too, unlike the other stops. */
+  readonly noCv?: true;
   /** The page to go on in is the person's already. One they took themselves is no news to them. */
   readonly page?: PagesHand;
 }
@@ -157,9 +159,12 @@ function ofRuns(runs: readonly StoredRun[], due: boolean): Attention | undefined
   }
   // The page of a form that waited for Send it closed with the app, so it is theirs to open again.
   const lost = !hands && run.events.some((event) => event.kind === "pageClosed");
-  const ended = endKind(lastWord(run.events)) ?? (lost ? "form" : undefined);
+  const last = lastWord(run.events);
+  const ended = endKind(last) ?? (lost ? "form" : undefined);
   const kind = run.state === "working" ? undefined : ended;
-  return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
+  if (kind === undefined) return undefined;
+  const noCv = last?.kind === "noCv" ? { noCv: true as const } : {};
+  return { kind, key: `ended:${String(run.id)}`, ...noCv };
 }
 
 const OF_RUNS = ["ended", "handoff", "corrected", "made"];

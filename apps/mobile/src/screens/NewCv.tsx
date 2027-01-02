@@ -15,9 +15,9 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
-import { link } from "../phone.ts";
 import type { Screens } from "../screens.ts";
 import { type NewCvNow, useFileOnItsWay, useLink, useNewCv } from "../use.ts";
+import { makesNew } from "./cvs/makes-new.ts";
 import { LoadingRows } from "./LoadingRows.tsx";
 import { ChooseFile } from "./new-cv/ChooseFile.tsx";
 import { FileThere } from "./new-cv/FileThere.tsx";
@@ -142,7 +142,7 @@ export function NewCv({ navigation }: NativeStackScreenProps<Screens, "newCv">) 
         <OutdatedNotice app={view.connection} />
       </Page>
     );
-  if (view.state === "paired" && view.connection === "open" && !link.carries("addNewCvFile"))
+  if (view.state === "paired" && view.connection === "open" && !makesNew())
     return (
       <Page>
         <TooOld />
