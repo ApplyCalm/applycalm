@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { barsDrawn } from "../native/direction.ts";
 import { useLink } from "../use.ts";
 import type { Tap } from "@applycalm/core/phone-link/app-address";
 
@@ -14,7 +15,9 @@ export function useTapped(opens: (tap: Tap) => void): (shows: Tap | undefined) =
   useEffect(() => {
     if (state === "starting" || done.current === tapped) return;
     done.current = tapped;
-    if (state === "paired" && tapped?.shows !== undefined) opens(tapped.shows);
+    const shows = state === "paired" ? tapped?.shows : undefined;
+    // Drawn in one go with the first screens, the Back arrow of an iPhone points the wrong way.
+    if (shows !== undefined) void barsDrawn().then(() => opens(shows));
   }, [state, tapped, opens]);
   return hears;
 }

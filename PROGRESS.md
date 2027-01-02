@@ -40,6 +40,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2027-01-02 The iPhone's Back arrow points the right way also when a tap on the lock screen starts the app in a language that reads the other way than the phone's.
 - 2027-01-02 The council read the fixes of the iPhone trial a second time. A tap on the iPhone's lock screen opens its application also where the app was started behind the lock, choices that a phone locked again could not give are read once more, "You marked it as applied" goes as soon as the person takes the application back, and `applycalm show` names that step too.
 - 2027-01-02 Beside an iPhone's camera a small briefcase stands over the count of what the agent works on, so the phone's cellular sign stays. An iPhone set to Arabic keeps a margin at both ends of that place.
 - 2027-01-02 After Submit the live page says at once that the person applied, without half a blank second, and the notice has the icon that Applied has in the list.
@@ -69,4 +70,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2027-01-02 A zoom key counts as the menu's only where the menu of that system takes it. Ctrl+Q on Windows, and on Windows and Linux Ctrl with = alone or with a key of the number pad, count as a press in the page again, as the page alone gets them (Next 480, council on `small-waits`).
 - 2027-01-02 With ten or eleven tabs open, the row under the browser's bar says that no more tabs fit and to close some. Before, it said that ten were open and that closing one made room, which was untrue beside an eleventh tab that held a form (Next 1052, council on `small-waits`).
 - 2027-01-02 A turn also ends two seconds after its AI tool closed where a program the tool left behind writes without a pause, and what the tool wrote is read whole with the person's own setup and with its input unread too. A tool that doesn't start now says that the program didn't open (Next 786, council on `small-waits`).
-- 2027-01-02 With ten tabs open, a form the page sends to a new window on an act of the agent's waits for the person's Send it in one tab more. Before, it was stopped and nothing kept it. Ten stays the limit for every other window and tab (Next 1052).
