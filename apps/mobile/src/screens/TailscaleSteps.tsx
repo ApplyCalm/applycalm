@@ -14,7 +14,8 @@ import { tailscaleSteps } from "./away-words.ts";
 
 const STORE = Platform.OS === "ios" ? TAILSCALE_PAGES.iPhone : TAILSCALE_PAGES.android;
 
-function OpenStore() {
+/** Opens Tailscale's page in this phone's store, where the person gets it or opens it. */
+export function OpenStore() {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
   const opens = async () => {
@@ -38,17 +39,24 @@ export function TailscaleSteps() {
   const numbers = new Intl.NumberFormat(LOCALE[useLanguage()]);
   return (
     <View style={{ gap: SPACE.m }}>
-      {tailscaleSteps(t).map(({ step, words }, at) => (
-        <View key={step} style={{ gap: SPACE.s }}>
-          <View accessible style={{ flexDirection: "row", gap: SPACE.s }}>
-            <Words tone="inkMuted" level>
-              {numbers.format(at + 1)}
-            </Words>
-            <Words fills>{words}</Words>
+      {tailscaleSteps(t).map(({ step, words, afterButton }, at) => {
+        const number = numbers.format(at + 1);
+        return (
+          <View key={step} style={{ flexDirection: "row", gap: SPACE.s }}>
+            {/* A screen reader says it with the words beside it. */}
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Words tone="inkMuted" level>
+                {number}
+              </Words>
+            </View>
+            <View style={{ flex: 1, gap: SPACE.s }}>
+              <Words accessibilityLabel={`${number}. ${words}`}>{words}</Words>
+              {step === "phone" ? <OpenStore /> : null}
+              {afterButton === undefined ? null : <Words>{afterButton}</Words>}
+            </View>
           </View>
-          {step === "phone" ? <OpenStore /> : null}
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }

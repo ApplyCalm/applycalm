@@ -14,7 +14,7 @@ import { link, SERVER_KNOWN } from "../phone.ts";
 import { SPACE } from "../theme/tokens.ts";
 import { useLink } from "../use.ts";
 import { awayWords } from "./away-words.ts";
-import { TailscaleSteps } from "./TailscaleSteps.tsx";
+import { OpenStore, TailscaleSteps } from "./TailscaleSteps.tsx";
 
 export function useAwayWords() {
   const { t } = useTranslation();
@@ -68,8 +68,9 @@ function AwayOverTailscale() {
   return (
     <View style={{ paddingTop: SPACE.m }}>
       <Card title={t("help.away")}>
-        <View style={{ padding: SPACE.l }}>
+        <View style={{ gap: SPACE.m, padding: SPACE.l }}>
           <Words>{t("help.tailscale.already")}</Words>
+          <OpenStore />
         </View>
         <View style={{ gap: SPACE.m, padding: SPACE.l }}>
           <Words>{t("help.tailscale.later")}</Words>

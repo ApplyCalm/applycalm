@@ -25,13 +25,15 @@ interface AwayWords {
 interface TailscaleStep {
   readonly step: "computer" | "home" | "phone" | "try";
   readonly words: string;
+  /** What to do once the button under `words` was of use. */
+  readonly afterButton?: string;
 }
 
 /** What sets Tailscale up, in the order of the computer's own guide (TailscaleGuide.tsx there). */
 export const tailscaleSteps = (t: TFunction): readonly TailscaleStep[] => [
   { step: "computer", words: t("help.tailscale.computer") },
   { step: "home", words: t("help.tailscale.home") },
-  { step: "phone", words: t("help.tailscale.phone") },
+  { step: "phone", words: t("help.tailscale.phone"), afterButton: t("help.tailscale.signIn") },
   { step: "try", words: t("help.tailscale.try") },
 ];
 
