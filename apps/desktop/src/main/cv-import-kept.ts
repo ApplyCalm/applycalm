@@ -299,7 +299,8 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: K
   const saveOnce = async (input: ImportSave, phone?: PhoneSave): Promise<Came> => {
     const mine = hand.phase();
     const at = hand.id();
-    const from = cameFrom;
+    // A phone's Save has nothing to do with what the computer's page was opened for.
+    const from = phone === undefined ? cameFrom : null;
     const leftOut = leftOutOf(hand, input);
     const refuse = () => {
       // A phone hears of its own, and nobody at the computer pressed for that one.
@@ -316,7 +317,7 @@ function savesOf(hand: InHand, reads: Reads, { flow, atWork, changed, built }: K
         return result;
       }
       if ("build" in back) built?.(result.cvs, unsaid);
-      const saved: Saved = { ...result, leftOut, ...back };
+      const saved: Saved = { ...result, leftOut, ...back, ...(phone && { phone: true }) };
       if (mine.kind === "review") last = { review: mine.id, result: saved };
       lastSaved = { at, by: phone?.by, cvs: result.cvs };
       if (hand.phase() === mine) {

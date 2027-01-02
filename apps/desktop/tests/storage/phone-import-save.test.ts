@@ -168,3 +168,43 @@ void test("a phone's look leaves where the computer's import leads back to", LIM
   assert.ok(came.kind === "saved");
   assert.equal(came.application, 12);
 });
+
+void test(
+  "a phone's Save leads the computer's page to no application and no CV built there",
+  LIMIT,
+  async () => {
+    for (const from of [12, { build: true }] as const) {
+      const on = phoneOn();
+      await on.kept.open(from);
+      await on.sends();
+      await on.reads();
+      assert.ok(
+        typeof (await on.phones.save(on.saveOf(await on.reviewed()), on.rana)) === "object",
+      );
+      const result = (await on.kept.look()).saved?.result;
+      assert.deepEqual([result?.application, result?.build], [undefined, undefined]);
+    }
+  },
+);
+
+void test(
+  "the computer hears that a phone saved it, also where both pressed Save at once",
+  LIMIT,
+  async () => {
+    const on = phoneOn();
+    await on.sends();
+    await on.reads();
+    const shown = await on.reviewed();
+    const [, computers] = await Promise.all([
+      on.phones.save(on.saveOf(shown, { "cv-0-name": "Help desk" }), on.rana),
+      on.kept.save(on.saveOf(shown).kept),
+    ]);
+    const { cvs } = await on.saved();
+    assert.deepEqual(
+      cvs.map(({ name }) => name),
+      ["Help desk"],
+    );
+    assert.ok(computers.kind === "saved" && computers.phone === true);
+    assert.equal((await on.kept.look()).saved?.result.phone, true);
+  },
+);

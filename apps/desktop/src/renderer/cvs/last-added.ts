@@ -7,19 +7,20 @@ interface SavedImport {
   readonly cvs: readonly number[];
   /** The files no CV was made from, by name. */
   readonly leftOut: readonly string[];
+  /** A phone saved it. */
+  readonly phone?: true;
 }
 
-export interface Added {
+export interface Added extends Pick<SavedImport, "leftOut" | "phone"> {
   readonly names: readonly string[];
-  readonly leftOut: readonly string[];
 }
 
 let last: SavedImport | undefined;
 
 export const lastAdded = (): SavedImport | undefined => last;
 
-export function keepAdded({ cvs, leftOut }: SavedImport): void {
-  last = { cvs, leftOut };
+export function keepAdded({ cvs, leftOut, phone }: SavedImport): void {
+  last = { cvs, leftOut, ...(phone && { phone }) };
 }
 
 /**
@@ -35,5 +36,5 @@ export function addedOn(
   const known = saved?.cvs.some((id) => String(id) === open) ? saved : undefined;
   const ids = known?.cvs.map(String) ?? [open];
   const names = ids.flatMap((id) => cvs.filter((cv) => cv.id === id).map((cv) => cv.name));
-  return { names, leftOut: known?.leftOut ?? [] };
+  return { names, leftOut: known?.leftOut ?? [], ...(known?.phone && { phone: true }) };
 }

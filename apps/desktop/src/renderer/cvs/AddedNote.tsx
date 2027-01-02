@@ -10,7 +10,7 @@ import type { Added } from "./last-added.ts";
 const LINE = "text-small text-pretty wrap-anywhere text-ink-muted";
 
 /** What an import saved and what it left out, over the first CV it made, and what fits next. */
-export function AddedNote({ names, leftOut }: Added) {
+export function AddedNote({ names, leftOut, phone }: Added) {
   const { t } = useTranslation();
   const language = useLanguage();
   return (
@@ -25,6 +25,7 @@ export function AddedNote({ names, leftOut }: Added) {
         <p className={LINE}>
           {t("cvs.addedCvs", { names: listed(names.map(isolated), language) })}
         </p>
+        {phone ? <p className={LINE}>{t("cvs.addedPhone")}</p> : null}
         <p className={LINE}>{t("cvs.addedNext")}</p>
         <NoCvFrom files={leftOut} />
         <div className="mt-2 flex flex-wrap gap-2">

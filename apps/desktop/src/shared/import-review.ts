@@ -58,6 +58,8 @@ export const SavedSchema = Schema.Struct({
   find: Schema.optionalKey(Schema.NullOr(Schema.Int)),
   /** The CV is built with the agent, which goes on with it. */
   build: Schema.optionalKey(Schema.Literal(true)),
+  /** A phone saved it, with what was changed there. */
+  phone: Schema.optionalKey(Schema.Literal(true)),
 });
 export type Saved = typeof SavedSchema.Type;
 

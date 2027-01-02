@@ -1,6 +1,7 @@
 import { Worker } from "node:worker_threads";
 import { DOCUMENT_TEXT_MAX } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
+import { Refused } from "./asker.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
 const READER = new URL(
@@ -30,7 +31,8 @@ async function read(kind: Kind, bytes: Uint8Array, whole: boolean): Promise<type
   });
   const answer = Promise.withResolvers<unknown>();
   const unreadable = () => answer.resolve({ reason: "unreadable" });
-  const timer = setTimeout(unreadable, READ_MS);
+  const slow = () => answer.reject(new Refused("The file took too long to be read."));
+  const timer = setTimeout(whole ? slow : unreadable, READ_MS);
   worker.once("message", answer.resolve);
   worker.once("error", (error: unknown) => {
     if (error instanceof Error && "code" in error && error.code === "ERR_WORKER_OUT_OF_MEMORY")
@@ -57,5 +59,6 @@ const readInTurn = (whole: boolean) => (kind: Kind, bytes: Uint8Array, over?: Ab
 /** Reads the document once those before it were read. One whose `over` ended by then is not read. */
 export const readAttachment = readInTurn(false);
 
-/** As `readAttachment`, with all of its text, for the import of a CV. */
+/** As `readAttachment`, with all of its text, for the import of a CV. It refuses one that takes too
+ * long, as such a file can be sent again. */
 export const readCvText = readInTurn(true);
